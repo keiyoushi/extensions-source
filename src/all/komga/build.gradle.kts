@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Komga"
-    versionCode = 76
+    versionCode = 77
     contentWarning = ContentWarning.SAFE
 
     source {
