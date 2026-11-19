@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.komga
 
+import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.Serializable
@@ -19,35 +20,48 @@ class LibraryDto(
 
 @Serializable
 class SeriesDto(
-    private val id: String,
-    private val booksCount: Int?,
+    val id: String,
+    private val booksCount: Int,
     private val metadata: SeriesMetadataDto,
-    private val booksMetadata: BookMetadataAggregationDto?,
+    private val booksMetadata: BookMetadataAggregationDto,
 ) {
     fun toSManga(apiRoot: String): SManga {
         val url = "$apiRoot/v1/series/$id"
-        val roles = booksMetadata?.authors.orEmpty().groupBy({ it.role }, { it.name })
+        val roles = booksMetadata.authors.byRole()
         return SManga(
             url = url,
             title = metadata.title,
             altTitles = metadata.alternateTitles.map { it.title },
             thumbnailUrl = "$url/thumbnail",
-            author = roles["writer"]?.distinct()?.joinToString(),
-            artist = roles["penciller"]?.distinct()?.joinToString(),
+            author = roles.names("writer"),
+            artist = roles.names("penciller"),
             status = when (metadata.status) {
-                "ENDED" -> if (metadata.totalBookCount != null && booksCount != null && booksCount < metadata.totalBookCount) SManga.Status.PUBLISHING_FINISHED else SManga.Status.COMPLETED
+                "ENDED" -> if (metadata.totalBookCount != null && booksCount < metadata.totalBookCount) SManga.Status.PUBLISHING_FINISHED else SManga.Status.COMPLETED
                 "ONGOING" -> SManga.Status.ONGOING
                 "ABANDONED" -> SManga.Status.CANCELLED
                 "HIATUS" -> SManga.Status.ON_HIATUS
                 else -> SManga.Status.UNKNOWN
             },
-            language = metadata.language?.ifBlank { null },
+            language = metadata.language.ifBlank { null },
+            contentRating = metadata.ageRating?.let {
+                when {
+                    it < 13 -> SManga.ContentRating.Everyone
+                    it < 16 -> SManga.ContentRating.Teen
+                    it < 18 -> SManga.ContentRating.Mature
+                    else -> SManga.ContentRating.Adults
+                }
+            },
             description = MarkdownDescription.Builder()
-                .description(metadata.summary?.ifBlank { null } ?: booksMetadata?.summary)
+                .description(metadata.summary.ifBlank { booksMetadata.summary })
                 .build(),
-            genres = (metadata.genres + metadata.tags + booksMetadata?.tags.orEmpty()).sorted().distinct(),
+            genres = (metadata.genres + metadata.tags + booksMetadata.tags).sorted().distinct(),
             externalLinks = metadata.links.map { SManga.ExternalLink(it.label, it.url) },
-            extraInfo = listOf(SManga.ExtraInfo("Publisher", metadata.publisher)),
+            extraInfo = listOf(
+                SManga.ExtraInfo("Year", booksMetadata.releaseDate?.take(4)),
+                SManga.ExtraInfo("Age rating", metadata.ageRating?.let { "$it+" }),
+                SManga.ExtraInfo("Books", if (metadata.totalBookCount != null) "$booksCount / ${metadata.totalBookCount}" else booksCount.toString()),
+                SManga.ExtraInfo("Publisher", metadata.publisher),
+            ) + roles.otherRoles(),
         )
     }
 }
@@ -55,22 +69,24 @@ class SeriesDto(
 @Serializable
 class SeriesMetadataDto(
     val title: String,
-    val status: String?,
-    val summary: String?,
-    val publisher: String?,
-    val language: String?,
-    val genres: Set<String> = emptySet(),
-    val tags: Set<String> = emptySet(),
+    val status: String,
+    val summary: String,
+    val publisher: String,
+    val language: String,
+    val ageRating: Int?,
+    val genres: Set<String>,
+    val tags: Set<String>,
     val totalBookCount: Int?,
-    val alternateTitles: List<AlternateTitleDto> = emptyList(),
-    val links: List<WebLinkDto> = emptyList(),
+    val alternateTitles: List<AlternateTitleDto>,
+    val links: List<WebLinkDto>,
 )
 
 @Serializable
 class BookMetadataAggregationDto(
-    val authors: List<AuthorDto> = emptyList(),
-    val tags: Set<String> = emptySet(),
-    val summary: String?,
+    val authors: List<AuthorDto>,
+    val tags: Set<String>,
+    val releaseDate: String?,
+    val summary: String,
 )
 
 @Serializable
@@ -82,30 +98,41 @@ class WebLinkDto(val label: String, val url: String)
 @Serializable
 class BookDto(
     val id: String,
-    private val seriesTitle: String?,
-    private val created: String?,
-    private val fileLastModified: String?,
-    private val sizeBytes: Long?,
-    private val size: String?,
-    val media: MediaDto?,
+    private val seriesTitle: String,
+    private val created: String,
+    private val sizeBytes: Long,
+    private val size: String,
+    val media: MediaDto,
     val metadata: BookMetadataDto,
 ) {
     fun toSManga(apiRoot: String): SManga {
         val url = "$apiRoot/v1/books/$id"
-        val authors = metadata.authors.map { it.name }.distinct().joinToString().ifEmpty { null }
+        val roles = metadata.authors.byRole()
         return SManga(
             url = url,
             title = metadata.title,
             thumbnailUrl = "$url/thumbnail",
-            author = authors,
-            artist = authors,
+            author = roles.names("writer"),
+            artist = roles.names("penciller"),
             description = MarkdownDescription.Builder().description(metadata.summary).build(),
             genres = metadata.tags.toList(),
             externalLinks = metadata.links.map { SManga.ExternalLink(it.label, it.url) },
+            extraInfo = listOf(
+                SManga.ExtraInfo("Year", metadata.releaseDate?.take(4)),
+                SManga.ExtraInfo("Pages", media.pagesCount.toString()),
+            ) + roles.otherRoles(),
         )
     }
 
-    fun getChapterName(template: String, isFromReadList: Boolean, mangaTitle: String): String {
+    fun toSChapter(url: String, isFromReadList: Boolean, mangaTitle: String, number: Double, nameTemplate: String) = SChapter(
+        url = url,
+        name = getChapterName(nameTemplate, isFromReadList, mangaTitle),
+        number = number,
+        scanlators = metadata.authors.filter { it.role == "translator" }.map { it.name },
+        dateUpload = parseDate(metadata.releaseDate ?: created),
+    )
+
+    private fun getChapterName(template: String, isFromReadList: Boolean, mangaTitle: String): String {
         val values = hashMapOf(
             "title" to metadata.title,
             "seriesTitle" to seriesTitle,
@@ -113,7 +140,8 @@ class BookDto(
             "createdDate" to created,
             "releaseDate" to metadata.releaseDate,
             "size" to size,
-            "sizeBytes" to sizeBytes?.toString(),
+            "sizeBytes" to sizeBytes.toString(),
+            "pages" to media.pagesCount.toString(),
         )
         val name = buildString {
             if (isFromReadList) {
@@ -123,19 +151,26 @@ class BookDto(
             append(StringSubstitutor(values, "{", "}").replace(template))
         }
         // Avoid the app trimming the name to empty
-        return name.takeIf { it != mangaTitle } ?: "​$mangaTitle"
+        return name.takeIf { it != mangaTitle } ?: "\u200B$mangaTitle"
     }
 
-    val scanlators get() = metadata.authors.filter { it.role == "translator" }.map { it.name }
-
-    // fileLastModified is in the server's time zone, not UTC
-    val date get() = metadata.releaseDate ?: created ?: fileLastModified
+    // Text EPUBs have no pages
+    val isReadable get() = media.mediaProfile != "EPUB" || media.epubDivinaCompatible
 }
+
+private fun List<AuthorDto>.byRole() = groupBy({ it.role }, { it.name })
+
+private fun Map<String, List<String>>.names(role: String) = this[role]?.distinct()?.joinToString()
+
+// Roles besides writer (author), penciller (artist) and translator (the scanlator)
+private fun Map<String, List<String>>.otherRoles() = filterKeys { it != "writer" && it != "penciller" && it != "translator" }
+    .map { (role, names) -> SManga.ExtraInfo(role.replaceFirstChar { it.titlecase() }, names.distinct()) }
 
 @Serializable
 class MediaDto(
-    val mediaProfile: String?,
-    val epubDivinaCompatible: Boolean = false,
+    val mediaProfile: String,
+    val epubDivinaCompatible: Boolean,
+    val pagesCount: Int,
 )
 
 @Serializable
@@ -147,13 +182,13 @@ class PageDto(
 @Serializable
 class BookMetadataDto(
     val title: String,
-    val summary: String?,
-    val number: String?,
-    val numberSort: Double?,
+    val summary: String,
+    val number: String,
+    val numberSort: Double,
     val releaseDate: String?,
-    val authors: List<AuthorDto> = emptyList(),
-    val tags: Set<String> = emptySet(),
-    val links: List<WebLinkDto> = emptyList(),
+    val authors: List<AuthorDto>,
+    val tags: Set<String>,
+    val links: List<WebLinkDto>,
 )
 
 @Serializable
@@ -166,14 +201,14 @@ class AuthorDto(
 class CollectionDto(
     val id: String,
     val name: String,
-    val ordered: Boolean = false,
+    val ordered: Boolean,
 )
 
 @Serializable
 class ReadListDto(
     private val id: String,
     private val name: String,
-    private val summary: String?,
+    private val summary: String,
 ) {
     fun toSManga(apiRoot: String): SManga {
         val url = "$apiRoot/v1/readlists/$id"
@@ -206,11 +241,21 @@ class ConditionDto(
     private val genre: OperatorDto<String>? = null,
     private val tag: OperatorDto<String>? = null,
     private val publisher: OperatorDto<String>? = null,
+    private val language: OperatorDto<String>? = null,
+    private val sharingLabel: OperatorDto<String>? = null,
+    private val ageRating: OperatorDto<Int>? = null,
+    private val releaseDate: OperatorDto<String>? = null,
+    private val complete: OperatorDto<String>? = null,
+    private val oneShot: OperatorDto<String>? = null,
     private val author: OperatorDto<AuthorMatchDto>? = null,
 )
 
 @Serializable
-class OperatorDto<T>(private val operator: String, private val value: T? = null)
+class OperatorDto<T>(
+    private val operator: String,
+    private val value: T? = null,
+    private val dateTime: String? = null,
+)
 
 @Serializable
 class AuthorMatchDto(private val name: String, private val role: String)
