@@ -24,8 +24,8 @@ class SeriesDto(
     private val metadata: SeriesMetadataDto,
     private val booksMetadata: BookMetadataAggregationDto?,
 ) {
-    fun toSManga(baseUrl: String): SManga {
-        val url = "$baseUrl/api/v1/series/$id"
+    fun toSManga(apiRoot: String): SManga {
+        val url = "$apiRoot/v1/series/$id"
         val roles = booksMetadata?.authors.orEmpty().groupBy({ it.role }, { it.name })
         return SManga(
             url = url,
@@ -90,8 +90,8 @@ class BookDto(
     val media: MediaDto?,
     val metadata: BookMetadataDto,
 ) {
-    fun toSManga(baseUrl: String): SManga {
-        val url = "$baseUrl/api/v1/books/$id"
+    fun toSManga(apiRoot: String): SManga {
+        val url = "$apiRoot/v1/books/$id"
         val authors = metadata.authors.map { it.name }.distinct().joinToString().ifEmpty { null }
         return SManga(
             url = url,
@@ -175,8 +175,8 @@ class ReadListDto(
     private val name: String,
     private val summary: String?,
 ) {
-    fun toSManga(baseUrl: String): SManga {
-        val url = "$baseUrl/api/v1/readlists/$id"
+    fun toSManga(apiRoot: String): SManga {
+        val url = "$apiRoot/v1/readlists/$id"
         return SManga(
             url = url,
             title = name,
