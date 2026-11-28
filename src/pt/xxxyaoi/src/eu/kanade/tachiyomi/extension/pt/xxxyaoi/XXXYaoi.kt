@@ -50,7 +50,7 @@ abstract class XXXYaoi : KeiSource() {
         rateLimit(3, 1.seconds)
     }
 
-    private val sitePages by lazy { SitePages({ baseUrl }) { headers["User-Agent"]!! } }
+    private val sitePages by lazy { SitePages({ baseUrl }, client) { headers["User-Agent"]!! } }
 
     override fun getHomeUrl() = "$baseUrl/biblioteca/"
 
@@ -163,17 +163,21 @@ abstract class XXXYaoi : KeiSource() {
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val read = sitePages.read(getChapterUrl(chapter), "reader.js", carrySession = true)
+        val chapterUrl = getChapterUrl(chapter)
+        val seriesUrl = chapterUrl.toHttpUrl().resolve("..")!!.toString()
+        val load = suspend { sitePages.read(chapterUrl, "reader.js", SitePages.IMAGE_START_SIZE.toString(), carrySession = true, referer = seriesUrl) }
+        val read = load().let { if (it.document.reload) load() else it }
         val reader = read.document
         if (reader.pages.isEmpty()) {
             val document = reader.html.asJsoup(reader.url)
             if (document.selectFirst("iframe[src*=player]") != null) return emptyList()
-            if (document.selectFirst("iframe[src*=challenges.cloudflare.com], input[name=cf-turnstile-response]") != null) {
+            if (document.selectFirst("iframe[src*=challenges.cloudflare.com], input[name=cf-turnstile-response]:not([value~=.])") != null) {
                 throw IOException(SitePages.SOLVE_IN_WEBVIEW)
             }
-            throw IOException("As páginas do capítulo não carregaram, tente novamente")
+            throw IOException(PAGES_NOT_LOADED)
         }
-        return reader.pages.mapIndexed { index, imageUrl ->
+        val imageUrls = read.pageUrls() ?: throw IOException(PAGES_NOT_LOADED)
+        return imageUrls.mapIndexed { index, imageUrl ->
             val siteHeaders = read.imageHeaders[imageUrl].orEmpty().toJsonString()
             Page(index, url = reader.url.toHttpUrl().newBuilder().fragment(siteHeaders).build().toString(), imageUrl = imageUrl)
         }
@@ -245,6 +249,7 @@ abstract class XXXYaoi : KeiSource() {
     }
 
     companion object {
+        private const val PAGES_NOT_LOADED = "As páginas do capítulo não carregaram, tente novamente"
         private const val DEFAULT_ORDER = "latest"
         private val SERIES_PATH = Regex("""^/bl/[^/]+/$""")
         private val RESIZED_REGEX = Regex("""-\d+x\d+(?=\.\w+$)""")
