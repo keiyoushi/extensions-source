@@ -504,7 +504,7 @@ abstract class Kemono :
                     manga
                 }
                 val updatedChapters = if (fetchChapters) {
-                    if (post.hasContent(currentType != "images")) {
+                    if (post.hasContent(includeArchives)) {
                         listOf(
                             post.toSChapter(datePref).apply {
                                 name = "Post"
