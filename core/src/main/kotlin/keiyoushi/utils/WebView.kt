@@ -169,6 +169,7 @@ class WebViewScope<T> internal constructor(
     var blockImages: Boolean by setting({ blockNetworkImage }, { blockNetworkImage = it })
     var useWideViewPort: Boolean by setting({ useWideViewPort }, { useWideViewPort = it })
     var loadWithOverviewMode: Boolean by setting({ loadWithOverviewMode }, { loadWithOverviewMode = it })
+    var mixedContentMode: Int by setting({ mixedContentMode }, { mixedContentMode = it })
 
     /**
      * Sets the user agent string and spoofs matching `Sec-CH-UA` client hints.
@@ -729,6 +730,7 @@ private fun setupWebView(webView: WebView) {
         blockNetworkImage = false
         useWideViewPort = false
         loadWithOverviewMode = false
+        mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
     }
 
     WebViewGlueBridge.setAudioMuted(webView, true)
