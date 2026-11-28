@@ -247,7 +247,7 @@ abstract class Comix :
                 excludedTagIds.forEach { addQueryParameter("genres_ex[]", it) }
 
                 if (query.isNotBlank()) {
-                    addQueryParameter("keyword", query)
+                    addQueryParameter("keyword", query.trim())
                 }
 
                 addQueryParameter("page", page.toString())
