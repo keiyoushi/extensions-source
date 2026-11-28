@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.multisrc.kemono
 
 import eu.kanade.tachiyomi.multisrc.kemono.KemonoCreatorDto.Companion.serviceName
+import eu.kanade.tachiyomi.multisrc.kemono.rar.RarEncryptionSpec
+import eu.kanade.tachiyomi.multisrc.kemono.rar.RarFormat
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
@@ -43,21 +45,21 @@ class KemonoCreatorDto(
     val indexedDate get() = indexed.toEpochMillis()
     val updatedDate get() = updated.toEpochMillis()
 
-    fun toSManga(iconUrl: String) = SManga.create().apply {
+    fun toSManga(imgUrl: String) = SManga.create().apply {
         url = "/$service/user/$id"
         title = name
         author = service.serviceName()
-        thumbnail_url = "$iconUrl/icons/$service/$id"
+        thumbnail_url = "$imgUrl/icons/$service/$id"
         description = Kemono.PROMPT
     }
 
     fun toDetailedSManga(
         baseUrl: String,
-        iconUrl: String,
+        imgUrl: String,
         tags: List<KemonoTagDto>,
         announcements: List<KemonoAnnouncementDto>,
         links: List<KemonoCreatorDto>,
-    ) = toSManga(iconUrl).apply {
+    ) = toSManga(imgUrl).apply {
         genre = tags.sortedByDescending { it.postCount }
             .mapNotNull { it.tag.trim().takeIf(String::isNotEmpty) }
             .distinct()
@@ -167,15 +169,20 @@ class KemonoPostDto(
 
     val images: List<KemonoFileDto>
         get() = files
-            .filter { it.path?.isImageFile() == true }
+            .filter { it.path?.isImageFile() == true && it.preview != true }
             .distinctBy { it.path }
 
-    val zips: List<KemonoFileDto>
+    val previews: List<KemonoFileDto>
         get() = files
-            .filter { it.path?.endsWith(".zip", ignoreCase = true) == true }
+            .filter { it.path?.isImageFile() == true && it.preview == true }
             .distinctBy { it.path }
 
-    fun hasContent(includeZips: Boolean) = images.isNotEmpty() || (includeZips && zips.isNotEmpty())
+    val archives: List<KemonoFileDto>
+        get() = files
+            .filter { it.name?.isArchive() == true || it.path?.isArchive() == true }
+            .distinctBy { it.name ?: it.path }
+
+    fun hasContent(includeZips: Boolean) = images.isNotEmpty() || (includeZips && archives.isNotEmpty())
 
     fun fillServers(servers: Map<String, String>) {
         files.forEach { if (it.server.isNullOrBlank()) it.server = it.path?.let(servers::get) }
@@ -229,12 +236,19 @@ class KemonoPostDto(
 
 @Serializable
 class KemonoFileDto(
+    val name: String? = null,
     val path: String? = null,
     var server: String? = null,
-    @SerialName("temp_url") private val tempUrl: String? = null,
+    @SerialName("preview_only") val preview: Boolean? = null,
+    @SerialName("temp_url") val tempUrl: String? = null,
 ) {
-    val dataUrl: String
-        get() = "$server/data${path.orEmpty()}"
+
+    val dataUrl: String?
+        get() = when {
+            !server.isNullOrBlank() && !path.isNullOrBlank() -> "$server/data$path"
+            !tempUrl.isNullOrBlank() -> tempUrl
+            else -> null
+        }
 
     fun thumbnailUrl(imgUrl: String) = "$imgUrl/thumbnail/data${path.orEmpty()}"
 
@@ -250,21 +264,15 @@ class KemonoFileDto(
     }
 }
 
-@Serializable
-class KemonoZipPageDto(
-    val url: String,
-    val name: String,
-    val offset: Long,
-    val compressedSize: Long,
-    val method: Int,
-    val localHeaderAllowance: Int,
-)
+internal fun String.isImageFile() = ext() in VALID_IMAGE_EXTENSIONS
+internal fun String.isArchive() = ext() in VALID_ARCHIVE_EXTENSIONS
 
-internal fun String.isImageFile() = substringAfterLast('.').lowercase() in VALID_IMAGE_EXTENSIONS
+internal fun String?.ext() = this?.substringAfterLast('.', "")?.lowercase().orEmpty()
 
 private val JST_ZONE: ZoneId = ZoneOffset.ofHours(9)
 private val chapterNameDateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd 'at' HH:mm:ss", Locale.ENGLISH)
 private val VALID_IMAGE_EXTENSIONS = setOf("png", "jpg", "gif", "jpeg", "webp")
+private val VALID_ARCHIVE_EXTENSIONS = setOf("zip", "rar")
 private val POSTGRES_ARRAY_ELEMENT_REGEX = Regex("""(?:^|,)\s*(?:"((?:[^"\\]|\\.)*)"\s*|([^,]*))""")
 private val POSTGRES_ESCAPE_REGEX = Regex("""\\(.)""")
 
@@ -299,4 +307,40 @@ private fun JsonPrimitive?.toEpochMillis(): Long {
     if (this == null) return 0L
     if (isString) return content.parseKemonoDate(ZoneOffset.UTC)
     return doubleOrNull?.times(1000)?.toLong() ?: 0L
+}
+
+@Serializable
+class ImageRequest(
+    val url: String,
+    val name: String,
+    val offset: Long,
+    val compressedSize: Long,
+    val method: Int,
+    val localHeaderAllowance: Int,
+)
+
+@Serializable
+data class RarImageRequest(
+    @SerialName("u") val url: String,
+    @SerialName("n") val name: String,
+    @SerialName("e") val endPosInclusive: Long,
+    @SerialName("se") val solidEndPosInclusive: Long = -1L,
+    @SerialName("c") val chain: List<RarChainEntry>,
+)
+
+@Serializable
+data class RarChainEntry(
+    @SerialName("h") val headerPos: Long,
+    @SerialName("p") val payloadPos: Long,
+    @SerialName("pk") val packedSize: Long,
+    @SerialName("u") val unpackSize: Long,
+    @SerialName("f") val format: RarFormat,
+    @SerialName("v") val unpackVersion: Int,
+    @SerialName("m") val method: Int,
+    @SerialName("d") val dictSize: Int,
+    @SerialName("so") val isSolid: Boolean,
+    @SerialName("cr") val dataCrc32: Int? = null,
+    @SerialName("en") val encryption: RarEncryptionSpec? = null,
+) {
+    val isEncrypted: Boolean get() = encryption != null
 }
