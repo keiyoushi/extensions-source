@@ -1,0 +1,81 @@
+package eu.kanade.tachiyomi.extension.en.theblank
+
+import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.source.model.SChapter
+import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.tryParse
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlin.time.Instant
+
+@Serializable
+class ListResponse<T>(
+    val data: List<T>,
+    @SerialName("next_cursor") val nextCursor: String?,
+)
+
+@Serializable
+class DataResponse<T>(val data: T)
+
+@Serializable
+class SeriesDto(
+    val uid: String,
+    val title: String,
+    @SerialName("alternative_titles") val alternativeTitles: List<String>,
+    private val synopsis: String?,
+    val cover: Cover?,
+    private val authors: List<String>,
+    private val artists: List<String>,
+    val genres: List<String>,
+    val type: String?,
+    val status: String,
+    @SerialName("updated_at") val updatedAt: String,
+    @SerialName("last_chapter_at") val lastChapterAt: String?,
+) {
+    @Serializable
+    class Cover(val url: String)
+
+    fun toSManga() = SManga.create().apply {
+        url = uid
+        title = this@SeriesDto.title
+        thumbnail_url = cover?.url
+        author = authors.joinToString().ifEmpty { null }
+        artist = artists.joinToString().ifEmpty { null }
+        genre = (listOfNotNull(type) + genres).joinToString()
+        status = when (this@SeriesDto.status) {
+            "ongoing", "upcoming" -> SManga.ONGOING
+            "finished" -> SManga.COMPLETED
+            "dropped" -> SManga.CANCELLED
+            "onhold" -> SManga.ON_HIATUS
+            else -> SManga.UNKNOWN
+        }
+        description = MarkdownDescription.Builder()
+            .description(synopsis)
+            .altTitles(alternativeTitles)
+            .build()
+    }
+}
+
+@Serializable
+class ChapterDto(
+    private val uid: String,
+    val number: Float,
+    private val title: String,
+    @SerialName("published_at") private val publishedAt: String,
+) {
+    fun toSChapter() = SChapter.create().apply {
+        url = uid
+        name = title
+        chapter_number = number
+        date_upload = Instant.tryParse(publishedAt)
+    }
+}
+
+@Serializable
+class ChapterPagesDto(private val pages: List<PageDto>) {
+    @Serializable
+    class PageDto(val url: String)
+
+    fun toPages() = pages.mapIndexed { index, page -> Page(index, imageUrl = page.url) }
+}

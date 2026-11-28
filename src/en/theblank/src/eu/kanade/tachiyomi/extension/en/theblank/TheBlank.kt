@@ -1,169 +1,125 @@
 package eu.kanade.tachiyomi.extension.en.theblank
 
-import eu.kanade.tachiyomi.multisrc.pam.CheckBoxGroup
-import eu.kanade.tachiyomi.multisrc.pam.NumberFilter
-import eu.kanade.tachiyomi.multisrc.pam.Pam
-import eu.kanade.tachiyomi.multisrc.pam.SortFilter
-import eu.kanade.tachiyomi.multisrc.pam.TriStateGroupFilter
-import eu.kanade.tachiyomi.multisrc.pam.TypeGroupFilter
-import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
+import eu.kanade.tachiyomi.source.model.MangasPage
+import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.source.model.SChapter
+import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.network.Fetch
+import keiyoushi.network.get
+import keiyoushi.network.rateLimit
+import keiyoushi.source.KeiSource
+import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
+import okhttp3.Headers
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import kotlin.time.Duration.Companion.seconds
 
 @Source
-abstract class TheBlank : Pam() {
+abstract class TheBlank : KeiSource() {
 
-    override val popularFilters = FilterList(SortFilter("Sort", sortValues, Filter.Sort.Selection(3, false)))
-    override val latestFilters = FilterList(SortFilter("Sort", sortValues, Filter.Sort.Selection(2, false)))
+    private val apiUrl get() = "$baseUrl/api/partner/v1"
 
-    override fun getFilterList(data: JsonElement?): FilterList = FilterList(
-        SortFilter("Sort", sortValues),
+    override val supportsLatest = false
+
+    // The partner API only answers to its agreed User-Agent
+    override fun Headers.Builder.configureHeaders(): Headers.Builder = set("User-Agent", USER_AGENT)
+        .set("Authorization", "Bearer $API_KEY")
+
+    // 120 requests per minute for the key, images included
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 2, period = 1.seconds)
+
+    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+
+    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+
+    // The API has no search or sorting, but the whole catalogue fits in one or two pages
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
+        val genres = filters.firstInstanceOrNull<GenreFilter>()
+        val included = genres?.included.orEmpty()
+        val excluded = genres?.excluded.orEmpty()
+        val types = filters.firstInstanceOrNull<TypeFilter>()?.checked.orEmpty()
+        val statuses = filters.firstInstanceOrNull<StatusFilter>()?.checked.orEmpty()
+        val sort = filters.firstInstanceOrNull<SortFilter>()?.state
+
+        val series = fetchAll<SeriesDto>("$apiUrl/series")
+            .distinctBy { it.uid }
+            .filter { series ->
+                val seriesGenres = series.genres.map { it.lowercase() }
+                (query.isBlank() || (series.alternativeTitles + series.title).any { it.contains(query.trim(), ignoreCase = true) }) &&
+                    seriesGenres.containsAll(included) &&
+                    seriesGenres.none { it in excluded } &&
+                    (types.isEmpty() || series.type?.lowercase() in types) &&
+                    (statuses.isEmpty() || series.status in statuses)
+            }
+            .let { list ->
+                when (sort?.index) {
+                    1 -> list.sortedBy { it.updatedAt }
+                    2 -> list.sortedBy { it.title.lowercase() }
+                    else -> list.sortedBy { it.lastChapterAt }
+                }
+            }
+            .let { if (sort?.ascending == true) it else it.reversed() }
+
+        return MangasPage(series.map { it.toSManga() }, false)
+    }
+
+    override fun getMangaUrl(manga: SManga): String = baseUrl.toHttpUrl().newBuilder()
+        .addPathSegment("library")
+        .addQueryParameter("search", manga.title)
+        .toString()
+
+    override suspend fun fetchMangaUpdate(
+        manga: SManga,
+        chapters: List<SChapter>,
+        fetchDetails: Boolean,
+        fetchChapters: Boolean,
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (fetchDetails) {
+                client.get("$apiUrl/series/${manga.url}", Fetch.XHR).parseAs<DataResponse<SeriesDto>>().data.toSManga()
+            } else {
+                manga
+            }
+        },
+        chapters = {
+            if (fetchChapters) {
+                fetchAll<ChapterDto>("$apiUrl/series/${manga.url}/chapters")
+                    .sortedByDescending { it.number }
+                    .map { it.toSChapter() }
+            } else {
+                chapters
+            }
+        },
+    )
+
+    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/library"
+
+    override suspend fun getPageList(chapter: SChapter): List<Page> = client.get("$apiUrl/chapters/${chapter.url}", Fetch.XHR)
+        .parseAs<DataResponse<ChapterPagesDto>>().data.toPages()
+
+    private suspend inline fun <reified T> fetchAll(url: String): List<T> = buildList {
+        val firstPage = url.toHttpUrl().newBuilder().addQueryParameter("limit", "100").build()
+        var cursor: String? = null
+        do {
+            val pageUrl = cursor?.let { firstPage.newBuilder().addQueryParameter("cursor", it).build() } ?: firstPage
+            val page = client.get(pageUrl, Fetch.XHR).parseAs<ListResponse<T>>()
+            addAll(page.data)
+            cursor = page.nextCursor
+        } while (cursor != null)
+    }
+
+    override fun getFilterList(data: JsonElement?) = FilterList(
+        SortFilter(),
         GenreFilter(),
         TypeFilter(),
         StatusFilter(),
-        NumberFilter("Year from", "year_min"),
-        NumberFilter("Year to", "year_max"),
-        NumberFilter("Chapters from", "chapters_min"),
-        NumberFilter("Chapters to", "chapters_max"),
     )
-
-    private class GenreFilter : TriStateGroupFilter("Genres", genres)
-    private class TypeFilter : TypeGroupFilter("Types", type)
-    private class StatusFilter : CheckBoxGroup("Status", status)
 }
 
-private val sortValues = listOf(
-    "New Series" to "date",
-    "Trending" to "trending",
-    "Recently Updated" to "recently",
-    "Most Views" to "views",
-    "A-Z" to "alphabetical",
-    "Chapters" to "chapters",
-)
-
-private val genres = listOf(
-    "Action" to "action",
-    "Adaptation" to "adaptation",
-    "Adventure" to "adventure",
-    "Agegap" to "agegap",
-    "Ahjussi" to "ahjussi",
-    "Ai" to "ai",
-    "Ajumma" to "ajumma",
-    "Alien" to "alien",
-    "Alpha" to "alpha",
-    "Anal" to "anal",
-    "Animated" to "animated",
-    "Anthology" to "anthology",
-    "Aunt" to "aunt",
-    "Bald" to "bald",
-    "Bdsm" to "bdsm",
-    "Big breasts" to "big-breasts",
-    "Big dick" to "big-dick",
-    "Bisexual" to "bisexual",
-    "Blackmail" to "blackmail",
-    "Blowjob" to "blowjob",
-    "Bondage" to "bondage",
-    "Boys love" to "boys-love",
-    "Brother" to "brother",
-    "Bukkake" to "bukkake",
-    "Cheating/infidelity" to "cheatinginfidelity",
-    "Childhood friend" to "childhood-friend",
-    "Cohabitation" to "cohabitation",
-    "College" to "college",
-    "Comedy" to "comedy",
-    "Corruption" to "corruption",
-    "Cousin" to "cousin",
-    "Crime" to "crime",
-    "Cuckhold" to "cuckhold",
-    "Cultivation" to "cultivation",
-    "Cunnilingus" to "cunnilingus",
-    "Different world" to "different-world",
-    "Doujinshi" to "doujinshi",
-    "Drama" to "drama",
-    "Elf" to "elf",
-    "Fantasy" to "fantasy",
-    "First time" to "first-time",
-    "Folklore" to "folklore",
-    "Friends to lovers" to "friends-to-lovers",
-    "Gender bender" to "gender-bender",
-    "Guideverse" to "guideverse",
-    "Hardcore" to "hardcore",
-    "Harem" to "harem",
-    "Historical" to "historical",
-    "Horror" to "horror",
-    "Humiliation" to "humiliation",
-    "Hypnosis" to "hypnosis",
-    "Isekai" to "isekai",
-    "Josei" to "josei",
-    "Love triangle" to "love-triangle",
-    "Married woman" to "married-woman",
-    "Martial arts" to "martial-arts",
-    "Mature" to "mature",
-    "Milf" to "milf",
-    "Monsters" to "monsters",
-    "Mother" to "mother",
-    "Mother and daughter" to "mother-and-daughter",
-    "Murim" to "murim",
-    "Mystery" to "mystery",
-    "Noir" to "noir",
-    "Novel" to "novel",
-    "Ntr" to "ntr",
-    "Office workers" to "office-workers",
-    "Omegaverse" to "omegaverse",
-    "Parody" to "parody",
-    "Psychological" to "psychological",
-    "Raw" to "raw",
-    "Reincarnation" to "reincarnation",
-    "Revenge" to "revenge",
-    "Robots" to "robots",
-    "Romance" to "romance",
-    "School life" to "school-life",
-    "Sci-fi" to "sci-fi",
-    "Seinen" to "seinen",
-    "Sex friend" to "sex-friend",
-    "Short story" to "short-story",
-    "Shoujo" to "shoujo",
-    "Shounen" to "shounen",
-    "Showbiz" to "showbiz",
-    "Sisters" to "sisters",
-    "Slice of life" to "slice-of-life",
-    "Smut" to "smut",
-    "Sports" to "sports",
-    "Stepmother" to "stepmother",
-    "Supernatural" to "supernatural",
-    "Superpower" to "superpower",
-    "Survival" to "survival",
-    "Suspense" to "suspense",
-    "Swapping" to "swapping",
-    "System" to "system",
-    "Teacher" to "teacher",
-    "Threesome" to "threesome",
-    "Thriller" to "thriller",
-    "Time travel" to "time-travel",
-    "Uncensored" to "uncensored",
-    "Vanilla" to "vanilla",
-    "Violence" to "violence",
-    "Wholesome" to "wholesome",
-    "Wife" to "wife",
-    "Workplace" to "workplace",
-)
-
-private val type = listOf(
-    "Boys love" to "boys-love",
-    "Comic" to "comic",
-    "Doujin" to "doujin",
-    "Josei" to "josei",
-    "Manga" to "manga",
-    "Manhwa" to "manhwa",
-    "Pornhwa" to "pornhwa",
-    "Webtoon" to "webtoon",
-)
-
-private val status = listOf(
-    "Ongoing" to "ongoing",
-    "Finished" to "finished",
-    "Dropped" to "dropped",
-    "On Hold" to "onhold",
-    "Upcoming" to "upcoming",
-)
+private const val USER_AGENT = "TheBlank-Partner-Keiyoushi/1.0 (+partner; tbk-3869481e2821adc16d9c)"
+private const val API_KEY = "epk_1dTedOiaKevHqQcUrb8v6lKQ84lGuHzEvU7n1HM5agY"
