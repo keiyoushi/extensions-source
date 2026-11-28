@@ -757,8 +757,8 @@ abstract class Kemono :
             async {
                 val ext = it.name.ext().ifEmpty { it.path.ext() }
                 when (ext) {
-                    "zip" -> fetchZipImageUrls(it)
-                    "rar" -> fetchRarImageUrls(it)
+                    "zip", "cbz", "epub" -> fetchZipImageUrls(it)
+                    "rar", "cbr" -> fetchRarImageUrls(it)
 
                     else -> emptyList()
                 }

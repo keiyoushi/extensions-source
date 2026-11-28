@@ -182,7 +182,7 @@ class KemonoPostDto(
             .filter { it.name?.isArchive() == true || it.path?.isArchive() == true }
             .distinctBy { it.name ?: it.path }
 
-    fun hasContent(includeZips: Boolean) = images.isNotEmpty() || (includeZips && archives.isNotEmpty())
+    fun hasContent(includeArchives: Boolean) = images.isNotEmpty() || (includeArchives && archives.isNotEmpty())
 
     fun fillServers(servers: Map<String, String>) {
         files.forEach { if (it.server.isNullOrBlank()) it.server = it.path?.let(servers::get) }
@@ -272,7 +272,7 @@ internal fun String?.ext() = this?.substringAfterLast('.', "")?.lowercase().orEm
 private val JST_ZONE: ZoneId = ZoneOffset.ofHours(9)
 private val chapterNameDateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd 'at' HH:mm:ss", Locale.ENGLISH)
 private val VALID_IMAGE_EXTENSIONS = setOf("png", "jpg", "gif", "jpeg", "webp")
-private val VALID_ARCHIVE_EXTENSIONS = setOf("zip", "rar")
+private val VALID_ARCHIVE_EXTENSIONS = setOf("zip", "rar", "cbz", "cbr", "epub")
 private val POSTGRES_ARRAY_ELEMENT_REGEX = Regex("""(?:^|,)\s*(?:"((?:[^"\\]|\\.)*)"\s*|([^,]*))""")
 private val POSTGRES_ESCAPE_REGEX = Regex("""\\(.)""")
 
