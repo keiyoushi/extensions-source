@@ -140,39 +140,9 @@ class UnifiedRarDecompressor(
                         extraDist = entry.unpackVersion == 70,
                     )
                 }
-                RarFormat.RAR15 -> {
-                    if (entry.unpackVersion !in intArrayOf(10, 13, 15)) {
-                        throw UnsupportedOperationException("Unsupported RAR4 unpack version: ${entry.unpackVersion}")
-                    }
-                    val dec = obtainDecoder(2, entry.dictSize, entry.isSolid) {
-                        Rar15Decoder()
-                    }
-                    dec.decodeEntryStream(
-                        packedInput = payloadStream,
-                        packedSize = entry.packedSize,
-                        unpackedSize = entry.unpackSize,
-                        method = entry.method,
-                        isSolid = entry.isSolid,
-                        isEncrypted = entry.isEncrypted,
-                        out = hashingOut,
-                    )
-                }
-                RarFormat.RAR20 -> {
-                    if (entry.unpackVersion !in intArrayOf(20, 26)) {
-                        throw UnsupportedOperationException("Unsupported RAR4 unpack version: ${entry.unpackVersion}")
-                    }
-                    val dec = obtainDecoder(3, entry.dictSize, entry.isSolid) {
-                        Rar20Decoder(entry.dictSize, maxDictionarySize)
-                    }
-                    dec.decodeEntryStream(
-                        packedInput = payloadStream,
-                        packedSize = entry.packedSize,
-                        unpackedSize = entry.unpackSize,
-                        method = entry.method,
-                        isSolid = entry.isSolid,
-                        isEncrypted = entry.isEncrypted,
-                        out = hashingOut,
-                    )
+
+                RarFormat.RAR15, RarFormat.RAR20 -> {
+                    throw UnsupportedOperationException("RAR1.5/RAR2.0 not supported")
                 }
                 RarFormat.RAR4 -> {
                     if (entry.unpackVersion !in intArrayOf(29, 36)) {
