@@ -182,8 +182,8 @@ class KemonoPostDto(
             .filter { it.name?.isArchive() == true || it.path?.isArchive() == true }
             .distinctBy { it.name ?: it.path }
 
-    fun hasContent(includeArchives: Boolean) = images.isNotEmpty() || (includeArchives && archives.isNotEmpty())
-
+    fun hasContent(includeImages: Boolean, includeArchives: Boolean) = (includeImages && (images.isNotEmpty() || previews.isNotEmpty())) ||
+        (includeArchives && archives.isNotEmpty())
     fun fillServers(servers: Map<String, String>) {
         files.forEach { if (it.server.isNullOrBlank()) it.server = it.path?.let(servers::get) }
     }

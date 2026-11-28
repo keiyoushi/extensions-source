@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.multisrc.kemono
 
 import android.os.SystemClock
 import android.util.LruCache
+import android.widget.Toast
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
@@ -388,7 +389,7 @@ abstract class Kemono :
             val sName = service.serviceName().lowercase()
             return (typeIncluded.isEmpty() || sName in typeIncluded) &&
                 sName !in typeExcluded &&
-                hasContent(currentType != "images")
+                hasContent(currentType != "archives", currentType != "images")
         }
 
         if (fav == true) {
@@ -492,6 +493,7 @@ abstract class Kemono :
         val segments = getMangaUrl(manga).toHttpUrl().pathSegments.filter(String::isNotEmpty)
         val (service, _, user) = segments
         val datePref = preferences.getString(POST_DATE_PREF, POST_DATE_PUBLISHED)!!
+        val includeImages = currentType != "archives"
         val includeArchives = currentType != "images"
 
         if (segments.size == 5 && segments[3] == "post") {
@@ -504,7 +506,7 @@ abstract class Kemono :
                     manga
                 }
                 val updatedChapters = if (fetchChapters) {
-                    if (post.hasContent(includeArchives)) {
+                    if (post.hasContent(includeImages, includeArchives)) {
                         listOf(
                             post.toSChapter(datePref).apply {
                                 name = "Post"
@@ -528,7 +530,7 @@ abstract class Kemono :
                 null
             }
             val chaptersDeferred = if (fetchChapters) {
-                async { fetchChapterList(manga, service, user, chapters, datePref, includeArchives) }
+                async { fetchChapterList(manga, service, user, chapters, datePref, includeImages, includeArchives) }
             } else {
                 null
             }
@@ -540,6 +542,7 @@ abstract class Kemono :
                         memo + mapOf(
                             FETCHED_PAGES_MEMO to JsonPrimitive(chapterResult.fetchedPages),
                             FETCHED_DATE_MEMO to JsonPrimitive(datePref),
+                            FETCHED_IMAGES_MEMO to JsonPrimitive(if (includeImages) 1 else 0),
                             FETCHED_ARCHIVES_MEMO to JsonPrimitive(if (includeArchives) 1 else 0),
                         ),
                     )
@@ -578,6 +581,7 @@ abstract class Kemono :
         user: String,
         chapters: List<SChapter>,
         datePref: String,
+        includeImages: Boolean,
         includeArchives: Boolean,
     ): ChapterListResult = coroutineScope {
         val pages = preferences.getString(POST_PAGES_PREF, POST_PAGES_DEFAULT)
@@ -589,11 +593,13 @@ abstract class Kemono :
         val postChapters = chapters.filterNot { it.url.endsWith("/fancards") }
         val fetchedPages = manga.memo.getIntOrNull(FETCHED_PAGES_MEMO) ?: 0
         val fetchedDatePref = manga.memo[FETCHED_DATE_MEMO]?.stringOrNull
+        val fetchedIncludeImages = manga.memo.getIntOrNull(FETCHED_IMAGES_MEMO)?.let { it == 1 }
         val fetchedIncludeArchives = manga.memo.getIntOrNull(FETCHED_ARCHIVES_MEMO)?.let { it == 1 }
 
         val dateChanged = fetchedDatePref != null && fetchedDatePref != datePref
-        val archivesChanged = fetchedIncludeArchives != null && fetchedIncludeArchives != includeArchives
-        val newOnly = fetchedPages == pages && !dateChanged && !archivesChanged && postChapters.isNotEmpty()
+        val contentChanged = (fetchedIncludeImages != null && fetchedIncludeImages != includeImages) ||
+            (fetchedIncludeArchives != null && fetchedIncludeArchives != includeArchives)
+        val newOnly = fetchedPages == pages && !dateChanged && !contentChanged && postChapters.isNotEmpty()
         val known = postChapters.mapTo(HashSet()) { it.url }
 
         val fancardsDeferred = if (showFancards) async { fetchFancardsChapter(user) } else null
@@ -612,7 +618,7 @@ abstract class Kemono :
                     matchedUrl = chapter.url
                     break
                 }
-                if (post.hasContent(includeArchives)) {
+                if (post.hasContent(includeImages, includeArchives)) {
                     newPosts.add(chapter)
                 }
             }
@@ -627,7 +633,7 @@ abstract class Kemono :
                 val remainingCached = postChapters.dropWhile { it.url != matchedUrl }
                 newPosts + remainingCached
             }
-            dateChanged || archivesChanged -> newPosts
+            dateChanged || contentChanged -> newPosts
             else -> {
                 val loaded = newPosts.mapTo(HashSet()) { it.url }
                 newPosts + postChapters.filter { it.url !in loaded }
@@ -648,7 +654,8 @@ abstract class Kemono :
             combined
         }
 
-        ChapterListResult(finalChapters, if (!newOnly || fetchedIncludeArchives == null) pages else null)
+        val needsMemoUpdate = !newOnly || fetchedIncludeImages == null || fetchedIncludeArchives == null
+        ChapterListResult(finalChapters, if (needsMemoUpdate) pages else null)
     }
 
     private suspend fun fetchFancardsChapter(user: String): SChapter? {
@@ -1153,6 +1160,16 @@ abstract class Kemono :
             )
             entryValues = arrayOf("auto", "auto_archive", "auto_image", "archives", "images", "all")
             setDefaultValue("auto")
+            setOnPreferenceChangeListener { _, newValue ->
+                if (newValue != value) {
+                    Toast.makeText(
+                        screen.context,
+                        "Please clear chapter cache.",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+                true
+            }
         }.let(screen::addPreference)
 
         SwitchPreferenceCompat(screen.context).apply {
@@ -1200,6 +1217,8 @@ abstract class Kemono :
         private const val FETCHED_DATE_MEMO = "fetchedDatePref"
 
         private const val FETCHED_ARCHIVES_MEMO = "fetchedArchives"
+        private const val FETCHED_IMAGES_MEMO = "fetchedImages"
+
         private const val INCLUDE_TYPE = "INCLUDE_TYPE"
 
         private const val USE_LOW_RES_IMG = "USE_LOW_RES_IMG"
