@@ -31,7 +31,7 @@ internal object BannerChecker {
         val sampleXPositions: IntArray,
     )
 
-    private fun sampleXPositions(width: Int, count: Int = SIGNATURE_COLS): IntArray {
+    private fun sampleXPositions(width: Int, count: Int): IntArray {
         val startCol = (width * 0.2).toInt()
         val endCol = (width * 0.8).toInt()
         val step = ((endCol - startCol).toFloat() / count).coerceAtLeast(1f)
