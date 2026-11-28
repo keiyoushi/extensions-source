@@ -1,9 +1,5 @@
 package eu.kanade.tachiyomi.extension.zh.hanabimanga
 
-import android.os.Handler
-import android.os.Looper
-import android.widget.Toast
-import androidx.preference.Preference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -17,7 +13,6 @@ import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
-import keiyoushi.utils.applicationContext
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.getLong
 import keiyoushi.utils.getPreferencesLazy
@@ -27,9 +22,6 @@ import keiyoushi.utils.hmacSha256
 import keiyoushi.utils.int
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addAll
@@ -82,12 +74,6 @@ abstract class HanabiManga :
 
     private val pref by getPreferencesLazy()
 
-    private var loginPref: Preference? = null
-
-    @Volatile private var loginError: String? = null
-
-    @Volatile private var loginPending = false
-
     @Volatile private var signedClientDisabled = false
 
     private val signingKey by lazy {
@@ -95,16 +81,7 @@ abstract class HanabiManga :
     }
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
-        preferencesInternal(
-            screen.context,
-            pref,
-            ::onCredentialsChanged,
-            ::currentLoginStatus,
-            { loginError },
-        ).forEach { p ->
-            if (p.key == PREF_EMAIL) loginPref = p
-            screen.addPreference(p)
-        }
+        preferencesInternal(screen.context, pref, ::onCredentialsChanged).forEach(screen::addPreference)
     }
 
     // Customize
@@ -140,7 +117,7 @@ abstract class HanabiManga :
         val response = client.post("$baseUrl/auth/v1/token?grant_type=password", Fetch.XHR, body.toJsonRequestBody(), false)
         if (response.code == 400) throw Exception("登录失败，邮箱或密码错误")
 
-        return response.parseAs<JsonObject>().also(::saveTokens).getString("access_token").also { loginError = null }
+        return response.parseAs<JsonObject>().also(::saveTokens).getString("access_token")
     }
 
     private fun saveTokens(json: JsonObject) {
@@ -161,45 +138,8 @@ abstract class HanabiManga :
         client.cookieJar.saveFromResponse(httpUrl, expired)
     }
 
-    private fun hasSession() = client.cookieJar.loadForRequest(getHomeUrl().toHttpUrl()).any { it.name == "access_token" }
-
-    private fun currentLoginStatus() = when {
-        loginPending -> LoginStatus.PENDING
-        loginError != null -> LoginStatus.FAILED
-        hasCredentials() || hasSession() -> LoginStatus.ACTIVE
-        else -> LoginStatus.NONE
-    }
-
-    private fun hasCredentials() = !pref.getString(PREF_EMAIL, null).isNullOrBlank() &&
-        !pref.getString(PREF_PASSWORD, null).isNullOrBlank()
-
-    /** A credential edit takes effect at once: the old session goes and a complete new pair logs in right away. */
-    private fun onCredentialsChanged() {
-        clearTokens()
-        loginError = null
-        if (!hasCredentials()) {
-            toast("已退出登录")
-            refreshLoginSummary()
-            return
-        }
-        loginPending = true
-        refreshLoginSummary()
-        CoroutineScope(Dispatchers.IO).launch {
-            val error = runCatching { login() }.exceptionOrNull()
-            loginError = error?.let { it.message?.takeIf(String::isNotBlank) ?: "网络或服务异常" }
-            loginPending = false
-            toast(if (error == null) "登录成功" else "登录失败：$loginError")
-            refreshLoginSummary()
-        }
-    }
-
-    private fun refreshLoginSummary() = Handler(Looper.getMainLooper()).post {
-        loginPref?.summary = loginSummary(pref, currentLoginStatus(), loginError)
-    }
-
-    private fun toast(text: String) = Handler(Looper.getMainLooper()).post {
-        Toast.makeText(applicationContext, text, Toast.LENGTH_SHORT).show()
-    }
+    /** A credential edit drops the old session; the next request logs in with the saved pair, if any. */
+    private fun onCredentialsChanged() = clearTokens()
 
     private fun HttpUrl.Builder.addPaginationParameters(page: Int, order: String) = addQueryParameter("select", COMIC_BODY)
         .addQueryParameter("order", order)
@@ -346,7 +286,16 @@ abstract class HanabiManga :
         response.parseAs<PagesResult>().toPages(chunk.first().toInt() - 1)
     }
 
-    private suspend fun postImageUrl(ep: String, body: JsonObject): Response = client.post(
+    private suspend fun postImageUrl(ep: String, body: JsonObject): Response {
+        val response = postOnce(ep, body)
+        if (response.code != 401) return response
+        // A rejected session outlives its cookie expiry, or the account changed since: drop it and log in again.
+        response.close()
+        clearTokens()
+        return postOnce(ep, body)
+    }
+
+    private suspend fun postOnce(ep: String, body: JsonObject): Response = client.post(
         "$baseUrl/functions/v1/$ep-image-url",
         headers.newBuilder().add("Authorization", "Bearer ${token()}").build(),
         Fetch.XHR,

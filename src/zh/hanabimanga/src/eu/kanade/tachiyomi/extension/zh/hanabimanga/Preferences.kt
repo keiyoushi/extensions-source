@@ -18,21 +18,11 @@ const val PREF_PASSWORD = "PASSWORD"
 const val PREF_POPULAR_MANGA = "POPULAR_MANGA"
 const val PREF_AI_SR = "AI_SUPER_RESOLUTION"
 
-private const val LOGIN_ADVICE = "未登录（部分章节需要登录后才能阅读）"
-private const val LOGIN_DIALOG = "使用花火漫画账号登录，登录后才能阅读需要权限的章节"
+private const val LOGIN_ADVICE = "未配置（部分章节需要登录后才能阅读）"
+private const val LOGIN_DIALOG = "填写花火漫画账号，阅读需要权限的章节时会自动登录"
 
-/** The badge beside the login item: a live session, a recorded failure, or the plain advice. */
-enum class LoginStatus { PENDING, ACTIVE, FAILED, NONE }
-
-fun loginSummary(pref: SharedPreferences, status: LoginStatus, error: String?): String {
-    val account = pref.getString(PREF_EMAIL, null)?.takeIf(String::isNotBlank) ?: return LOGIN_ADVICE
-    return when (status) {
-        LoginStatus.PENDING -> "登录中......"
-        LoginStatus.ACTIVE -> "已登录：$account"
-        LoginStatus.FAILED -> "登录失败：" + (error?.takeIf(String::isNotBlank) ?: "未知错误")
-        LoginStatus.NONE -> LOGIN_ADVICE
-    }
-}
+/** The row shows the saved account; the actual login happens on demand. */
+private fun loginSummary(pref: SharedPreferences): String = pref.getString(PREF_EMAIL, null)?.takeIf(String::isNotBlank)?.let { "已配置：$it" } ?: LOGIN_ADVICE
 
 /** The compile stub lacks the Context constructor the real androidx class has had forever. */
 private fun plainPreference(context: Context): Preference = Preference::class.java.getConstructor(Context::class.java).newInstance(context)
@@ -64,8 +54,8 @@ private fun showLoginDialog(context: Context, pref: SharedPreferences, onSaved: 
         .setTitle("登录账号")
         .setMessage(LOGIN_DIALOG)
         .setView(box)
-        .setPositiveButton("登录", null)
-        .setNegativeButton("退出账号", null)
+        .setPositiveButton("保存", null)
+        .setNegativeButton("清空", null)
         .create()
 
     dialog.setOnShowListener {
@@ -95,18 +85,16 @@ fun preferencesInternal(
     context: Context,
     pref: SharedPreferences,
     onCredentialsChanged: () -> Unit,
-    loginStatus: () -> LoginStatus,
-    loginError: () -> String?,
 ): Array<Preference> {
     lateinit var login: Preference
     login = plainPreference(context).apply {
         key = PREF_EMAIL
         title = "登录账号"
-        summary = loginSummary(pref, loginStatus(), loginError())
+        summary = loginSummary(pref)
         setOnPreferenceClickListener {
             showLoginDialog(context, pref) {
                 onCredentialsChanged()
-                login.summary = loginSummary(pref, loginStatus(), loginError())
+                login.summary = loginSummary(pref)
             }
             true
         }
