@@ -198,8 +198,8 @@ abstract class Toonkotsu :
     private suspend fun chapterList(data: SeriesResponse, mangaUrl: String): List<SChapter> {
         val allUploads = data.chapters.flatMap { it.withAlts() }
         // The site splits rows by volume when 3+ chapter numbers span several volumes
-        val byVolume = allUploads.filter { it.n != null && it.numericVolume != null }
-            .groupBy({ it.n }, { it.numericVolume })
+        val byVolume = allUploads.filter { it.number != null && it.numericVolume != null }
+            .groupBy({ it.number }, { it.numericVolume })
             .count { (_, volumes) -> volumes.distinct().size > 1 } >= 3
         val hiddenGroups = commaList(PREF_HIDDEN_GROUPS, "")
         val uploads = allUploads.filterNot { upload -> hiddenGroups.any { upload.isFromSource(it) || upload.isFromGroup(it) } }
@@ -232,7 +232,7 @@ abstract class Toonkotsu :
                 val rows = uploads.groupBy { it.row(byVolume, byGroup = false) }.values
                 val copies = rows.flatMapTo(HashSet()) { row ->
                     val kept = mutableListOf<ChapterDto>()
-                    row.sortedWith(compareByDescending<ChapterDto> { it in picks }.thenByDescending { it.mb ?: 0.0 }).filter { upload ->
+                    row.sortedWith(compareByDescending<ChapterDto> { it in picks }.thenByDescending { it.sizeMb ?: 0.0 }).filter { upload ->
                         (upload !in picks && kept.any(upload::isCopyOf)).also { if (!it) kept += upload }
                     }
                 }
@@ -263,7 +263,7 @@ abstract class Toonkotsu :
         val chapterUrl = getChapterUrl(chapter)
         val id = chapterUrl.toHttpUrl().pathSegments.last()
         return fetchChapter(id, chapterUrl).chapter.pages.mapIndexed { index, page ->
-            Page(index, imageUrl = "$baseUrl${page.src}#${page.k}.${page.n}")
+            Page(index, imageUrl = "$baseUrl${page.src}#${page.key}.${page.nonce}")
         }
     }
 

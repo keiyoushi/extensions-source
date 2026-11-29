@@ -202,26 +202,26 @@ class CoverDto(val volume: String?, val locale: String, val full: String)
 @Serializable
 class ChapterDto(
     val id: Long,
-    val n: Double?,
-    private val vol: String?,
+    @SerialName("n") val number: Double?,
+    @SerialName("vol") private val volume: String?,
     private val label: String,
-    private val at: Long?,
+    @SerialName("at") private val uploadedAt: Long?,
     private val group: GroupDto?,
     val partial: Boolean = false,
     private val src: String?,
     private val pages: Int?,
-    private val w: Int?,
-    private val f: String?,
-    val mb: Double?,
+    @SerialName("w") private val width: Int?,
+    @SerialName("f") private val format: String?,
+    @SerialName("mb") val sizeMb: Double?,
     @Transient val parentId: Long? = null,
     private val alts: List<AltChapterDto> = emptyList(),
 ) {
-    val numericVolume get() = vol?.trim()?.toDoubleOrNull()
+    val numericVolume get() = volume?.trim()?.toDoubleOrNull()
 
-    val chapterKey get() = n ?: parentId ?: id
+    val chapterKey get() = number ?: parentId ?: id
 
     fun row(byVolume: Boolean, byGroup: Boolean = true) = listOf(
-        (numericVolume ?: vol?.trim()?.lowercase().orEmpty()).takeIf { byVolume },
+        (numericVolume ?: volume?.trim()?.lowercase().orEmpty()).takeIf { byVolume },
         chapterKey,
         (group?.slug ?: group?.name).takeIf { byGroup },
     )
@@ -229,25 +229,25 @@ class ChapterDto(
     fun withAlts() = listOf(this) + alts.sortedBy { it.id }.map {
         ChapterDto(
             id = it.id,
-            n = n,
-            vol = vol,
+            number = number,
+            volume = volume,
             label = it.label ?: label,
-            at = it.at ?: at,
+            uploadedAt = it.uploadedAt ?: uploadedAt,
             group = it.group,
             partial = it.partial,
             src = it.src,
             pages = it.pages,
-            w = it.w,
-            f = it.f,
-            mb = it.mb,
+            width = it.width,
+            format = it.format,
+            sizeMb = it.sizeMb,
             parentId = id,
         )
     }
 
     // The site's version picker shows these as one option
     fun isCopyOf(other: ChapterDto) = group?.name != null && group.name == other.group?.name && partial == other.partial &&
-        pages == other.pages && w == other.w && f == other.f &&
-        (mb == null || other.mb == null || max(mb, other.mb) <= 1.15 * min(mb, other.mb))
+        pages == other.pages && width == other.width && format == other.format &&
+        (sizeMb == null || other.sizeMb == null || max(sizeMb, other.sizeMb) <= 1.15 * min(sizeMb, other.sizeMb))
 
     fun isFromSource(key: String) = key.equals(src, ignoreCase = true)
 
@@ -256,12 +256,12 @@ class ChapterDto(
     fun toSChapter(mangaUrl: String, withSourceCode: Boolean, nameFormat: String) = SChapter.create().apply {
         url = "$mangaUrl/$id"
         // The site shows the volume as a badge next to the label. Unnumbered chapters keep the label, or the app reads the volume as their number
-        val volume = vol?.trim()?.takeIf { n != null && it.isNotEmpty() && nameFormat != NAME_LABEL && !VOLUME_REGEX.containsMatchIn(label) }?.let { "Vol.$it" }
-        val number = n?.toString()?.removeSuffix(".0")?.takeIf { nameFormat == NAME_VOLUME_NUMBER && NUMBER_REGEX.findAll(label).none { match -> match.value == it } }?.let { "Ch.$it" }
-        name = listOfNotNull(volume, number, label).joinToString(" ")
+        val volumeBadge = volume?.trim()?.takeIf { number != null && it.isNotEmpty() && nameFormat != NAME_LABEL && !VOLUME_REGEX.containsMatchIn(label) }?.let { "Vol.$it" }
+        val numberPrefix = number?.toString()?.removeSuffix(".0")?.takeIf { nameFormat == NAME_VOLUME_NUMBER && NUMBER_REGEX.findAll(label).none { match -> match.value == it } }?.let { "Ch.$it" }
+        name = listOfNotNull(volumeBadge, numberPrefix, label).joinToString(" ")
         // The site's own chapter number; names can count per season or per arc, or have none
-        n?.let { chapter_number = it.toFloat() }
-        date_upload = at ?: 0L
+        number?.let { chapter_number = it.toFloat() }
+        date_upload = uploadedAt ?: 0L
         // The site has no names for its sources, only codes; "incomplete" is the site's word for a partial upload
         val notes = listOfNotNull(src?.takeIf { withSourceCode }, "incomplete".takeIf { partial })
         scanlator = group?.name?.let { name -> if (notes.isEmpty()) name else "$name (${notes.joinToString()})" }
@@ -272,14 +272,14 @@ class ChapterDto(
 class AltChapterDto(
     val id: Long,
     val label: String?,
-    val at: Long?,
+    @SerialName("at") val uploadedAt: Long?,
     val group: GroupDto?,
     val partial: Boolean = false,
     val src: String?,
     val pages: Int?,
-    val w: Int?,
-    val f: String?,
-    val mb: Double?,
+    @SerialName("w") val width: Int?,
+    @SerialName("f") val format: String?,
+    @SerialName("mb") val sizeMb: Double?,
 )
 
 @Serializable
@@ -297,8 +297,8 @@ class ChapterPagesDto(val pages: List<PageDto>)
 @Serializable
 class PageDto(
     val src: String,
-    val k: String,
-    val n: String,
+    @SerialName("k") val key: String,
+    @SerialName("n") val nonce: String,
 )
 
 @Serializable
