@@ -36,6 +36,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -173,10 +175,23 @@ abstract class Jinmantiantang :
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val chapterId = chapter.url.split('/')[2]
+        val url = apiUrl("comic_read", "id" to chapterId, "express" to "")
+        val firstImages = chapterImages(url) ?: return emptyList()
+        val images = if (firstImages.isEmpty()) {
+            // A node can return an empty image list for a chapter another node still serves.
+            val fallbackHost = FALLBACK_SERVERS.filterNot { it == url.host }.randomOrNull() ?: return emptyList()
+            currentCoroutineContext().ensureActive()
+            chapterImages(url.newBuilder().host(fallbackHost).build()).orEmpty()
+        } else {
+            firstImages
+        }
+        return images.mapIndexed { index, image -> Page(index, imageUrl = image.image) }
+    }
+
+    private suspend fun chapterImages(url: HttpUrl): List<ImageDto>? {
         // A removed chapter answers an empty array
-        val data = apiGet<JsonElement>(apiUrl("comic_read", "id" to chapterId, "express" to ""))
-        if (data !is JsonObject) return emptyList()
-        return data.parseAs<ChapterImagesDto>().images.mapIndexed { index, image -> Page(index, imageUrl = image.image) }
+        val data = apiGet<JsonElement>(url)
+        return (data as? JsonObject)?.parseAs<ChapterImagesDto>()?.images
     }
 
     private suspend fun fetchFavorites(page: Int): MangasPage {
