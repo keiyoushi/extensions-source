@@ -70,7 +70,8 @@ abstract class DCUniverseInfinite :
         val response = chain.proceed(request)
         if (response.code == 401 || response.code == 403) {
             val path = request.url.encodedPath
-            if (request.url.host == apiHost && request.url.pathSegments.any { it == "rights" || it == "download" }) {
+            // Only the rights check means a bad login; a refused HD download must reach getPageList's SD fallback.
+            if (request.url.host == apiHost && "rights" in request.url.pathSegments) {
                 response.close()
                 throw IOException("${authErrorMessage()} [HTTP ${response.code} at $path]")
             }
