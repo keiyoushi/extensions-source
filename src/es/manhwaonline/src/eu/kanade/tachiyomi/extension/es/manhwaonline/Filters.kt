@@ -34,12 +34,11 @@ class SortFilter(selection: Filter.Sort.Selection = POPULAR) :
 open class SelectFilter(
     name: String,
     private val param: String,
-    private val options: List<Pair<String, String>>,
+    private val options: List<Pair<String, String?>>,
 ) : Filter.Select<String>(name, options.map { it.first }.toTypedArray()),
     UrlFilter {
     override fun addToUrl(url: HttpUrl.Builder) {
-        val value = options[state].second
-        if (value.isNotEmpty()) url.addQueryParameter(param, value)
+        options[state].second?.let { url.addQueryParameter(param, it) }
     }
 }
 
@@ -48,7 +47,7 @@ class FieldFilter :
         "Buscar en",
         "field",
         listOf(
-            "Todo" to "",
+            "Todo" to null,
             "Título" to "title",
             "Autor" to "author",
             "Artista" to "artist",
@@ -60,7 +59,7 @@ class GenreModeFilter :
         "Condición de los géneros incluidos",
         "op",
         listOf(
-            "Cualquiera" to "",
+            "Cualquiera" to null,
             "Todos" to "1",
         ),
     )
@@ -70,7 +69,7 @@ class AdultFilter :
         "Contenido +18",
         "adult",
         listOf(
-            "Todo" to "",
+            "Todo" to null,
             "Sin +18" to "0",
             "Solo +18" to "1",
         ),
@@ -97,7 +96,6 @@ class TypeFilter :
             "Manhwa" to "manhwa",
             "Manhua" to "manhua",
             "Manga" to "manga",
-            "Novela" to "novel",
         ),
     )
 
