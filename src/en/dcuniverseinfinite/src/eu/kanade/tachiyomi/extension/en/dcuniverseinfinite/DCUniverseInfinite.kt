@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.dcuniverseinfinite
 
 import android.util.Base64
-import android.webkit.CookieManager
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
@@ -14,18 +13,25 @@ import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.aesDecryptWithPrependedIv
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.sha256
+import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -35,17 +41,10 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.asResponseBody
-import okio.buffer
-import okio.cipherSource
 import java.io.IOException
-import java.security.MessageDigest
 import java.time.Year
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import javax.crypto.Cipher
-import javax.crypto.spec.IvParameterSpec
-import javax.crypto.spec.SecretKeySpec
 
 @Source
 abstract class DCUniverseInfinite :
@@ -61,20 +60,14 @@ abstract class DCUniverseInfinite :
 
     override fun Headers.Builder.configureHeaders() = set("x-consumer-key", CONSUMER_KEY)
 
-    override fun OkHttpClient.Builder.configureClient() = addInterceptor { chain ->
+    override fun OkHttpClient.Builder.configureClient() = addCookie {
+        sessionToken().takeIf { it.isNotEmpty() }?.let { listOf("session" to it) }.orEmpty()
+    }.addInterceptor { chain ->
         var request = chain.request()
-        if (request.url.host == apiHost) {
+        if (request.url.host == apiHost && request.header("Authorization").isNullOrEmpty()) {
             val token = sessionToken()
             if (token.isNotEmpty()) {
-                val builder = request.newBuilder()
-                if (request.header("Authorization").isNullOrEmpty()) {
-                    builder.header("Authorization", "Token $token")
-                }
-                val existing = request.header("Cookie")
-                if (existing?.contains("session=") != true) {
-                    builder.header("Cookie", if (existing.isNullOrEmpty()) "session=$token" else "$existing; session=$token")
-                }
-                request = builder.build()
+                request = request.newBuilder().header("Authorization", "Token $token").build()
             }
         }
         val response = chain.proceed(request)
@@ -100,37 +93,24 @@ abstract class DCUniverseInfinite :
         val response = chain.proceed(request)
         if (keyText.isNullOrEmpty() || !response.isSuccessful) return response
 
-        val source = response.body.source()
-        source.skip(8)
-        val iv = source.readByteArray(16)
-        val key = MessageDigest.getInstance("SHA-256").digest(keyText.toByteArray())
-        val cipher = Cipher.getInstance("AES/CBC/NoPadding").apply {
-            init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), IvParameterSpec(iv))
-        }
-        val body = source.cipherSource(cipher).buffer().asResponseBody(JPEG_MEDIA_TYPE)
-        return response.newBuilder().body(body).build()
+        // body.source() returns the same stream, so the IV is read right after the size header.
+        response.body.source().skip(8)
+        return response.aesDecryptWithPrependedIv(keyText.sha256(), ivSize = 16, padding = false, contentType = JPEG_MEDIA_TYPE)
     }
 
     // Auth
 
-    // Prefer a manually pasted token; otherwise read the (HttpOnly) session cookie that
-    // WebView login stored. The native CookieManager can read HttpOnly cookies; only
-    // JavaScript is blocked from them.
+    // Prefer a manually pasted token; otherwise use the HttpOnly session cookie that
+    // WebView login stored.
     private fun sessionToken(): String {
         val pasted = preferences.getString(PREF_SESSION_COOKIE, "").orEmpty().trim()
         return pasted.ifEmpty { webViewSessionCookie() }
     }
 
-    private fun webViewSessionCookie(): String = try {
-        CookieManager.getInstance().getCookie(baseUrl).orEmpty()
-            .split(";")
-            .firstOrNull { it.trim().startsWith("session=") }
-            ?.substringAfter("session=")
-            ?.trim()
-            .orEmpty()
-    } catch (_: Exception) {
-        ""
-    }
+    // network.client shares this source's cookie jar; using `client` here would recurse,
+    // since addCookie evaluates the session while `client` is still being built.
+    private fun webViewSessionCookie(): String = network.client.cookieJar.loadForRequest(baseUrl.toHttpUrl())
+        .firstOrNull { it.name == "session" }?.value.orEmpty()
 
     private fun tokenState(): String {
         val pasted = preferences.getString(PREF_SESSION_COOKIE, "").orEmpty().trim()
@@ -243,7 +223,8 @@ abstract class DCUniverseInfinite :
     }
 
     private fun RecordDto.toSManga(): SManga = SManga.create().apply {
-        url = "/comics/series/${slug ?: "comic"}/$uuid"
+        url = uuid
+        memo = slugMemo(slug)
         title = this@toSManga.title.orEmpty()
         description = this@toSManga.description
         thumbnail_url = baseAssetUrl?.let { "$it/box.jpg?w=600&auto=format,compress" }
@@ -257,7 +238,7 @@ abstract class DCUniverseInfinite :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val seriesUuid = (baseUrl + manga.url).toHttpUrl().pathSegments.last()
+        val seriesUuid = manga.url
         val series = fetchSeries(seriesUuid)
         // Series have separate book lists per type (issues, volumes, omnibus editions).
         val types = series.numBooks.keys.ifEmpty { setOf("issue") }.sortedBy { BOOK_TYPES.indexOf(it).takeIf { i -> i >= 0 } ?: BOOK_TYPES.size }
@@ -290,7 +271,8 @@ abstract class DCUniverseInfinite :
     }
 
     private fun SeriesDto.toSManga(books: List<SeriesBookDto>): SManga = SManga.create().apply {
-        url = "/comics/series/${slug ?: "comic"}/$uuid"
+        url = uuid
+        memo = slugMemo(slug)
         title = this@toSManga.title
         description = this@toSManga.description
         thumbnail_url = baseAssetUrl?.let { "$it/box.jpg?w=600&auto=format,compress" }
@@ -329,7 +311,8 @@ abstract class DCUniverseInfinite :
     }
 
     private fun SeriesBookDto.toSChapter(index: Int, type: String): SChapter = SChapter.create().apply {
-        url = "/comics/book/${slug ?: "comic"}/$uuid"
+        url = uuid
+        memo = slugMemo(slug)
         name = title ?: issueNumber?.let { "Issue #$it" } ?: "Issue"
         // Collected editions have no issue number; -1 marks the number as unknown.
         chapter_number = if (type == "issue") issueNumber?.toFloatOrNull() ?: (index + 1).toFloat() else -1f
@@ -337,7 +320,9 @@ abstract class DCUniverseInfinite :
         date_upload = dateFormat.tryParseDate((publishDate ?: releaseDate)?.take(10), ZoneOffset.UTC)
     }
 
-    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl${chapter.url}/c/reader"
+    override fun getMangaUrl(manga: SManga): String = "$baseUrl/comics/series/${manga.memo.slug()}/${manga.url}"
+
+    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/comics/book/${chapter.memo.slug()}/${chapter.url}/c/reader"
 
     // Pages
 
@@ -345,7 +330,7 @@ abstract class DCUniverseInfinite :
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         refreshSessionCookie()
-        val uuid = (baseUrl + chapter.url).toHttpUrl().pathSegments.last()
+        val uuid = chapter.url
         val response = fetchRights(uuid)
         if (response.code != 200) {
             response.close()
@@ -485,6 +470,11 @@ abstract class DCUniverseInfinite :
 
     private fun List<SeriesBookDto>.creatorNames(select: (SeriesBookDto) -> List<CreatorDto>): String? = flatMap(select).mapNotNull { it.name }.distinct().take(5).joinToString().ifEmpty { null }
 
+    // Same "comic" fallback the site links used before when the API returned no slug.
+    private fun slugMemo(slug: String?): JsonObject = buildJsonObject { slug?.let { put(MEMO_SLUG, it) } }
+
+    private fun JsonObject.slug(): String = this[MEMO_SLUG]?.stringOrNull ?: "comic"
+
     private fun decodeJwtPayload(jwt: String): String {
         val payload = jwt.split(".").getOrNull(1)
             ?: throw IOException("Invalid rights token")
@@ -500,6 +490,7 @@ abstract class DCUniverseInfinite :
         private val JPEG_MEDIA_TYPE = "image/jpeg".toMediaType()
 
         private const val DOC_TYPE = "comicseries"
+        private const val MEMO_SLUG = "slug"
         private const val BROWSE_SECTIONS_KEY = "browse_filter_sections"
         private val BOOK_TYPES = listOf("issue", "volume", "omnibus")
         private val BOOK_TYPE_LABELS = mapOf("issue" to "Issues", "volume" to "Volumes", "omnibus" to "Omnibus")
