@@ -53,8 +53,8 @@ abstract class DCUniverseInfinite :
     KeiSource(),
     ConfigurableSource {
 
-    private val apiUrl = "$baseUrl/api"
-    private val apiHost by lazy { baseUrl.toHttpUrl().host }
+    private val apiUrl get() = "$baseUrl/api"
+    private val apiHost get() = baseUrl.toHttpUrl().host
 
     private val preferences by getPreferencesLazy()
 
