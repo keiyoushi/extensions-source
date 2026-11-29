@@ -248,7 +248,7 @@ abstract class DCUniverseInfinite :
             // Creator info only exists per book, so details need at least one page of books.
             types.firstOrNull()?.let { mapOf(it to fetchBooksPage(seriesUuid, it, 1).values) }.orEmpty()
         }
-        val details = if (fetchDetails) series.toSManga(booksByType.values.flatten()) else manga
+        val details = series.toSManga(booksByType.values.flatten())
         val chapterList = if (fetchChapters) booksByType.flatMap { (type, books) -> books.toSChapters(type) } else chapters
         return SMangaUpdate(details, chapterList)
     }
