@@ -154,7 +154,8 @@ abstract class PeachBL : KeiSource() {
             if (images.data.code == "locked") return emptyList()
             throw Exception(images.data.message ?: images.data.code)
         }
-        return images.data.urls.mapIndexed { index, url -> Page(index, imageUrl = baseUrl + url) }
+        val base = baseUrl.toHttpUrl()
+        return images.data.urls.mapIndexed { index, url -> Page(index, imageUrl = base.resolve(url)!!.toString()) }
     }
 
     override val supportsFilterFetching = true
