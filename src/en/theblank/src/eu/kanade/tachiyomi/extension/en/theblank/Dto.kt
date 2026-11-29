@@ -43,12 +43,13 @@ class SeriesDto(
     @SerialName("last_chapter_at") val lastChapterAt: String?,
 ) {
     @Serializable
-    class Cover(val url: String)
+    class Cover(val url: String, val version: String)
 
+    // Stable URL resolved by TheBlank.resolveMedia, changing only with the cover itself
     fun toSManga() = SManga.create().apply {
         url = uid
         title = this@SeriesDto.title
-        thumbnail_url = cover?.url
+        thumbnail_url = cover?.let { "http://$LOOPBACK_HOST/series/$uid/cover?v=${it.version}" }
         author = authors.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
         genre = (listOfNotNull(type) + genres).joinToString()
@@ -82,9 +83,18 @@ class ChapterDto(
 }
 
 @Serializable
-class ChapterPagesDto(private val pages: List<PageDto>) {
+class ChapterPagesDto(
+    val uid: String,
+    @SerialName("pages_version") private val pagesVersion: String,
+    private val pages: List<PageDto>,
+) {
     @Serializable
     class PageDto(val url: String)
 
-    fun toPages() = pages.mapIndexed { index, page -> Page(index, imageUrl = page.url) }
+    val pageUrls get() = pages.map { it.url }
+
+    // Stable URLs resolved by TheBlank.resolveMedia, changing only with the pages themselves
+    fun toPages() = pages.indices.map { index ->
+        Page(index, imageUrl = "http://$LOOPBACK_HOST/chapters/$uid/pages/$index?v=$pagesVersion")
+    }
 }
