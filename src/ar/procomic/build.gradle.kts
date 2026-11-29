@@ -6,7 +6,6 @@ plugins {
 
 keiyoushi {
     name = "ProComic"
-    versionCode = 12
     contentWarning = ContentWarning.MIXED
     libVersion = "1.6"
 

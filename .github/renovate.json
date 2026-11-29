@@ -52,6 +52,17 @@
       "enabled": true
     },
     {
+      "description": "Build tooling changes the apks without changing what extensions do: they keep their published version",
+      "matchPackageNames": [
+        "com.android.tools.build:gradle",
+        "com.android.tools.lint:lint-api",
+        "com.android.tools.lint:lint-checks",
+        "com.android.tools.lint:lint-tests",
+        "gradle"
+      ],
+      "addLabels": ["Skip version bump"]
+    },
+    {
       "matchDepNames": ["keiyoushi/runtime"],
       "schedule": ["at any time"],
       "enabled": true
