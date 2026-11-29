@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.ar.mangatek
 
+import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.utils.parseAs
@@ -11,8 +12,36 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlin.time.Instant
 
 @Serializable
-class MangaDto(
-    val manga: MangaData,
+class ApiResponse<T>(
+    val data: T,
+)
+
+@Serializable
+class MangaListData(
+    private val mangas: List<ListManga>,
+    private val pagination: Pagination,
+) {
+    fun toMangasPage() = MangasPage(mangas.map { it.toSManga() }, pagination.page < pagination.totalPages)
+}
+
+@Serializable
+class ListManga(
+    private val title: String,
+    private val slug: String,
+    @SerialName("cover_image")
+    private val cover: String?,
+) {
+    fun toSManga() = SManga.create().apply {
+        url = "/manga/$slug"
+        title = this@ListManga.title
+        thumbnail_url = cover
+    }
+}
+
+@Serializable
+class Pagination(
+    val page: Int,
+    val totalPages: Int,
 )
 
 @Serializable
