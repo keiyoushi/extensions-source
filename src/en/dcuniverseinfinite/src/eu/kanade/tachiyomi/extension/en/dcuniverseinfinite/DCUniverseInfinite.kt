@@ -259,7 +259,9 @@ abstract class DCUniverseInfinite :
     }
 
     private suspend fun List<SeriesBookDto>.toSChapters(type: String): List<SChapter> {
+        // The API doesn't return issues in number order, so sort them for the reader's chapter order.
         val indexed = mapIndexed { index, book -> book to book.toSChapter(index, type) }
+            .let { list -> if (type == "issue") list.sortedBy { it.second.chapter_number } else list }
         val visible = if (preferences.getBoolean(PREF_HIDE_LOCKED, false)) {
             refreshSessionCookie()
             indexed.filter { (book, _) -> canRead(book.uuid) }
@@ -286,7 +288,7 @@ abstract class DCUniverseInfinite :
         memo = slugMemo(slug)
         name = title ?: issueNumber?.let { "Issue #$it" } ?: "Issue"
         // Collected editions have no issue number; -1 marks the number as unknown.
-        chapter_number = if (type == "issue") issueNumber?.toFloatOrNull() ?: (index + 1).toFloat() else -1f
+        chapter_number = if (type == "issue") issueNumber?.let { ISSUE_NUMBER_REGEX.find(it)?.value?.toFloat() } ?: (index + 1).toFloat() else -1f
         scanlator = BOOK_TYPE_LABELS[type] ?: type.replaceFirstChar { it.uppercase() }
         date_upload = dateFormat.tryParseDate((publishDate ?: releaseDate)?.take(10), ZoneOffset.UTC)
     }
@@ -461,6 +463,7 @@ abstract class DCUniverseInfinite :
 
         private const val DOC_TYPE = "comicseries"
         private const val MEMO_SLUG = "slug"
+        private val ISSUE_NUMBER_REGEX = Regex("""\d+(\.\d+)?""")
         private const val BROWSE_SECTIONS_KEY = "browse_filter_sections"
         private val BOOK_TYPES = listOf("issue", "volume", "omnibus")
         private val BOOK_TYPE_LABELS = mapOf("issue" to "Issues", "volume" to "Volumes", "omnibus" to "Omnibus")
