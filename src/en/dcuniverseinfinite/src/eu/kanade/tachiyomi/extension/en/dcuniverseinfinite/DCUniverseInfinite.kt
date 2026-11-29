@@ -261,7 +261,7 @@ abstract class DCUniverseInfinite :
 
     private suspend fun List<SeriesBookDto>.toSChapters(type: String): List<SChapter> {
         // The API doesn't return issues in number order, so sort them for the reader's chapter order.
-        val indexed = mapIndexed { index, book -> book to book.toSChapter(index, type) }
+        val indexed = map { book -> book to book.toSChapter(type) }
             .let { list -> if (type == "issue") list.sortedBy { it.second.chapter_number } else list }
         val visible = if (preferences.getBoolean(PREF_HIDE_LOCKED, false)) {
             refreshSessionCookie()
@@ -284,12 +284,12 @@ abstract class DCUniverseInfinite :
         false
     }
 
-    private fun SeriesBookDto.toSChapter(index: Int, type: String): SChapter = SChapter.create().apply {
+    private fun SeriesBookDto.toSChapter(type: String): SChapter = SChapter.create().apply {
         url = uuid
         memo = slugMemo(slug)
         name = title ?: issueNumber?.let { "Issue #$it" } ?: "Issue"
-        // Collected editions have no issue number; -1 marks the number as unknown.
-        chapter_number = if (type == "issue") issueNumber?.let { ISSUE_NUMBER_REGEX.find(it)?.value?.toFloat() } ?: (index + 1).toFloat() else -1f
+        // Collected editions and issues without a numeric issue number (e.g. annuals) get -1, which marks the number as unknown.
+        chapter_number = issueNumber?.takeIf { type == "issue" }?.let { ISSUE_NUMBER_REGEX.find(it)?.value?.toFloat() } ?: -1f
         scanlator = BOOK_TYPE_LABELS[type] ?: type.replaceFirstChar { it.uppercase() }
         date_upload = dateFormat.tryParseDate((publishDate ?: releaseDate)?.take(10), ZoneOffset.UTC)
     }
@@ -347,7 +347,12 @@ abstract class DCUniverseInfinite :
             }
             if (pageNum >= current.numPages) break
             pageNum++
-            current = fetchDownload(pageNum, quality, pageHeaders).parseAs<DownloadDto>()
+            val res = fetchDownload(pageNum, quality, pageHeaders)
+            if (!res.isSuccessful) {
+                res.close()
+                throw IOException("Could not load page list part $pageNum of ${current.numPages} (HTTP ${res.code}).")
+            }
+            current = res.parseAs<DownloadDto>()
         }
         if (images.isEmpty()) throw IOException("No pages found for this issue.")
 
