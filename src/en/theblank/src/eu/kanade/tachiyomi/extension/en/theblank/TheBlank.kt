@@ -172,7 +172,7 @@ abstract class TheBlank : KeiSource() {
         if (response.code == 404) {
             response.close()
             // A revoked or replaced account token only shows as a 404
-            accountReady = false
+            account = null
             checkAccount()
             return client.get(url, Fetch.XHR)
         }
@@ -185,19 +185,27 @@ abstract class TheBlank : KeiSource() {
 
     private suspend fun apiGet(url: String): Response = apiGet(url.toHttpUrl())
 
+    private class AccountState(val cookies: Int, val signedIn: Boolean)
+
     @Volatile
-    private var accountReady = false
+    private var account: AccountState? = null
     private val accountMutex = Mutex()
 
+    // /me is asked again only when the API's cookies change, e.g. after signing in via WebView
     private suspend fun checkAccount() {
-        if (accountReady) return
-        accountMutex.withLock {
-            if (accountReady) return
-            val account = client.get("$apiUrl/me", Fetch.XHR).parseAs<MeDto>().account
-            if (account?.required == true && !account.signedIn) throw Exception("Log in via WebView")
-            accountReady = true
+        val state = account?.takeIf { it.cookies == apiCookies() } ?: accountMutex.withLock {
+            account?.takeIf { it.cookies == apiCookies() } ?: run {
+                val me = client.get("$apiUrl/me", Fetch.XHR).parseAs<MeDto>().account
+                AccountState(apiCookies(), me?.required != true || me.signedIn).also { account = it }
+            }
         }
+        if (!state.signedIn) throw Exception("Log in via WebView")
     }
+
+    private fun apiCookies(): Int = client.cookieJar.loadForRequest("$apiUrl/me".toHttpUrl())
+        .map { "${it.name}=${it.value}" }
+        .sorted()
+        .hashCode()
 
     // Media links expire after an hour, so covers and pages get stable loopback URLs of our own
     private class MediaIds(val ids: List<String>, val fetchedAt: Instant = Clock.System.now()) {
