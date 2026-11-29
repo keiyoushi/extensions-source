@@ -107,6 +107,13 @@ abstract class TheBlank : KeiSource() {
         return MangasPage(series.map { it.toSManga() }, false)
     }
 
+    override fun getFilterList(data: JsonElement?) = FilterList(
+        SortFilter(),
+        GenreFilter(),
+        TypeFilter(),
+        StatusFilter(),
+    )
+
     override fun getMangaUrl(manga: SManga): String = baseUrl.toHttpUrl().newBuilder()
         .addPathSegment("library")
         .addQueryParameter("search", manga.title)
@@ -176,6 +183,12 @@ abstract class TheBlank : KeiSource() {
         return response
     }
 
+    private suspend fun apiGet(url: String): Response = apiGet(url.toHttpUrl())
+
+    @Volatile
+    private var accountReady = false
+    private val accountMutex = Mutex()
+
     private suspend fun checkAccount() {
         if (accountReady) return
         accountMutex.withLock {
@@ -185,12 +198,6 @@ abstract class TheBlank : KeiSource() {
             accountReady = true
         }
     }
-
-    private suspend fun apiGet(url: String): Response = apiGet(url.toHttpUrl())
-
-    @Volatile
-    private var accountReady = false
-    private val accountMutex = Mutex()
 
     // Media links expire after an hour, so covers and pages get stable loopback URLs of our own
     private class MediaIds(val ids: List<String>, val fetchedAt: Instant = Clock.System.now()) {
@@ -266,13 +273,6 @@ abstract class TheBlank : KeiSource() {
     private fun String.mediaId() = toHttpUrl().encodedPathSegments.last()
 
     private fun mediaUrl(id: String) = "$apiUrl/media/$id"
-
-    override fun getFilterList(data: JsonElement?) = FilterList(
-        SortFilter(),
-        GenreFilter(),
-        TypeFilter(),
-        StatusFilter(),
-    )
 }
 
 const val LOOPBACK_HOST = "127.0.0.1"
