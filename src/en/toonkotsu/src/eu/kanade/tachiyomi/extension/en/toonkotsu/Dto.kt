@@ -306,6 +306,7 @@ class LimitDto(
     val error: String? = null,
     val code: String? = null,
     val reason: String? = null,
+    val retryAfterSec: Double? = null,
 )
 
 @Serializable

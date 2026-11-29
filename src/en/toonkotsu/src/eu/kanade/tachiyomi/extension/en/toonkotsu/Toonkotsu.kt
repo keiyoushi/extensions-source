@@ -17,6 +17,7 @@ import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
+import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.aesCtr
@@ -38,6 +39,11 @@ import okhttp3.OkHttpClient
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.buffer
+import kotlin.math.ceil
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Toonkotsu :
@@ -60,6 +66,7 @@ abstract class Toonkotsu :
     override val supportsRelatedMangas = true
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::decryptImage)
+        .rateLimit(1, 2.seconds) { it.pathSegments.take(3) == listOf("api", "manga", "chapter") }
 
     override suspend fun getPopularManga(page: Int): MangasPage = browse(page, "popular")
 
@@ -262,19 +269,23 @@ abstract class Toonkotsu :
 
     private suspend fun fetchChapter(id: String, chapterUrl: String, unlocked: Boolean = false): ChapterResponse {
         val unlocksBefore = unlocks
-        val response = client.get("$baseUrl/api/manga/chapter/$id", Fetch.XHR, ensureSuccess = false)
+        val response = client.get("$baseUrl/api/manga/chapter/$id", Fetch.XHR.from(chapterUrl), ensureSuccess = false)
         if (response.isSuccessful) return response.parseAs()
-        if (response.code != 429) {
+        if (response.code != 429 || response.body.contentType()?.subtype != "json") {
             response.close()
             throw HttpException(response.code)
         }
         val limit = response.parseAs<LimitDto>()
         if (unlocked || limit.code != "manga-limit" || limit.reason != "verify") {
-            throw Exception(limit.error ?: "HTTP 429")
+            val wait = limit.retryAfterSec?.takeIf { it > 0 }?.seconds
+            throw Exception(listOfNotNull(limit.error ?: "HTTP 429", wait?.let(::backIn)).joinToString(" "))
         }
         unlock(chapterUrl, unlocksBefore)
         return fetchChapter(id, chapterUrl, unlocked = true)
     }
+
+    // Site reader's "Reading Paused" countdown
+    private fun backIn(wait: Duration) = if (wait >= 1.hours) "Back in ${ceil(wait / 1.hours).toInt()} h." else "Back in ${ceil(wait / 1.minutes).toInt()} min."
 
     private val unlockMutex = Mutex()
 
