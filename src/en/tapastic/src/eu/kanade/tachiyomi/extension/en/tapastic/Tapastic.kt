@@ -290,7 +290,7 @@ abstract class Tapastic :
         SwitchPreferenceCompat(screen.context).apply {
             key = SHOW_EPISODE_NUMBER_KEY
             title = "Show episode number in chapter name"
-            summary = "Prefix chapter names with their episode number (e.g. \"1 - Title\"). Refresh the chapter list to apply. Existing downloads won't be recognized after toggling this."
+            summary = "Prefix chapter names with their episode number (e.g. \"Episode 1 | Title\"), like older versions of this extension did. Refresh the chapter list to apply."
             setDefaultValue(false)
         }.also(screen::addPreference)
     }

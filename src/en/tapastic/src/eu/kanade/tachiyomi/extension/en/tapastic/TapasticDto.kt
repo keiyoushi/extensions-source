@@ -86,7 +86,7 @@ class ChapterDto(
     val scheduled: Boolean,
 ) {
     fun toSChapter(showEpisodeNumber: Boolean) = SChapter.create().apply {
-        val displayTitle = if (showEpisodeNumber) "${scene.toString().removeSuffix(".0")} - $title" else title
+        val displayTitle = if (showEpisodeNumber) "Episode ${scene.toString().removeSuffix(".0")} | $title" else title
         name = if (unlocked || free) displayTitle else "🔒 $displayTitle "
         date_upload = DATE_FORMAT.tryParse(date)
         chapter_number = scene
