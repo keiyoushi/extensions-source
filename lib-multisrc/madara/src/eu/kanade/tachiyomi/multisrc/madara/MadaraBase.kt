@@ -355,6 +355,8 @@ abstract class MadaraBase : KeiSource() {
 
     protected open fun chapterFromElement(element: Element, mangaPath: String): SChapter? {
         val link = element.selectFirst(chapterUrlSelector) ?: return null
+        // Locked premium chapters link to "#" until bought, which would resolve to the request URL
+        if (link.attr("href").trim().let { it.startsWith("#") || it.startsWith("javascript:") }) return null
         val url = link.attr("abs:href").takeIf(String::isNotBlank) ?: return null
         val slug = url.toHttpUrl().encodedPath.trimEnd('/').substringAfterLast('/').takeIf(String::isNotEmpty) ?: return null
         return SChapter.create().apply {
