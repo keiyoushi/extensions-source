@@ -43,6 +43,7 @@ import okhttp3.Request
 import okhttp3.Response
 import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CopyOnWriteArraySet
@@ -144,6 +145,20 @@ class WebViewScope<T> internal constructor(
 
     // Counts showToUser and hideFromUser calls, so an area measured for an earlier call isn't shown; main thread only
     private var overlayCall = 0
+
+    // The main frame's page in a world of its own, where showToUser measures out of the page's sight; main thread only
+    private var measuringFrame: WebMessageReplyProxy? = null
+
+    internal fun setUpMeasuring() {
+        if (!WebViewGlueBridge.isFeatureSupported("JS_INJECTION_IN_FRAME_AND_WORLD")) return
+        // A letter first, as both are JavaScript names
+        val world = "m" + UUID.randomUUID().toString().replace("-", "")
+        val bridge = "m" + UUID.randomUUID().toString().replace("-", "")
+        webMessageBridge(bridge, worldName = world) { _, frame ->
+            if (frame.isMainFrame == true) measuringFrame = frame
+        }
+        addJavaScriptOnEvent("$bridge.postMessage('')", worldName = world)
+    }
 
     @Volatile
     internal var destroyed = false
@@ -356,7 +371,8 @@ class WebViewScope<T> internal constructor(
      * Shows the run's WebView to the user over the app, for a check that wants a tap, such as a Turnstile checkbox;
      * [hideFromUser] hides it again, and the run's end does too. With an [area], a CSS selector, only the first element
      * it matches is shown, scrolled into view, e.g. [TURNSTILE_AREA] for a Turnstile widget; the whole page shows while
-     * it matches nothing. Calling it again while shown measures the area again.
+     * it matches nothing. Calling it again while shown measures the area again. The area is measured where the page's own
+     * scripts can't see it, which needs Chromium 146+; before that the whole page shows.
      *
      * Show it once the check hasn't passed by itself for a few seconds: most pass without a tap. The run's timeout
      * waits while it's shown and the user is in the app, for at most three minutes after it was first shown. The run
@@ -389,9 +405,10 @@ class WebViewScope<T> internal constructor(
                 onFailure = ::reject,
             ).also { overlay = it }
             if (area == null) return@runOnMain dialog.show()
-            evaluateJs(measureAreaScript(area)) { json ->
+            val frame = measuringFrame ?: return@runOnMain dialog.show()
+            frame.evaluateJs(measureAreaScript(area)) { json ->
                 if (destroyed || call != overlayCall) return@evaluateJs
-                dialog.show(json.parseAs<List<Int>?>()?.let { (left, top, right, bottom) -> Rect(left, top, right, bottom) })
+                dialog.show(json?.parseAs<List<Int>?>()?.let { (left, top, right, bottom) -> Rect(left, top, right, bottom) })
             }
         }
         return true
@@ -820,6 +837,7 @@ suspend fun <T> runWebView(
     webView.webChromeClient = LoggingWebChromeClient()
     var configuring: Job? = null
     try {
+        scope.setUpMeasuring()
         configuring = launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 scope.configure()
