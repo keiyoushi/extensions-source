@@ -23,7 +23,7 @@ import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonRequestBody
-import keiyoushi.utils.tryParse
+import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.Headers
@@ -40,10 +40,9 @@ import okio.buffer
 import okio.cipherSource
 import java.io.IOException
 import java.security.MessageDigest
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Locale
-import java.util.TimeZone
+import java.time.Year
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -58,9 +57,7 @@ abstract class DCUniverseInfinite :
 
     private val preferences by getPreferencesLazy()
 
-    private val dateFormatDay = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply {
-        timeZone = TimeZone.getTimeZone("UTC")
-    }
+    private val dateFormat = DateTimeFormatter.ISO_LOCAL_DATE
 
     override fun Headers.Builder.configureHeaders() = set("x-consumer-key", CONSUMER_KEY)
 
@@ -337,7 +334,7 @@ abstract class DCUniverseInfinite :
         // Collected editions have no issue number; -1 marks the number as unknown.
         chapter_number = if (type == "issue") issueNumber?.toFloatOrNull() ?: (index + 1).toFloat() else -1f
         scanlator = BOOK_TYPE_LABELS[type] ?: type.replaceFirstChar { it.uppercase() }
-        date_upload = dateFormatDay.tryParse(publishDate ?: releaseDate)
+        date_upload = dateFormat.tryParseDate((publishDate ?: releaseDate)?.take(10), ZoneOffset.UTC)
     }
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl${chapter.url}/c/reader"
@@ -519,6 +516,6 @@ abstract class DCUniverseInfinite :
             SortOption("Title Z-A", "title", "desc"),
         )
 
-        private val YEARS = (Calendar.getInstance().get(Calendar.YEAR) downTo 1935).toList()
+        private val YEARS = (Year.now().value downTo 1935).toList()
     }
 }
