@@ -45,7 +45,6 @@ class SeriesDto(
     @Serializable
     class Cover(val url: String, val version: String)
 
-    // Stable URL resolved by TheBlank.resolveMedia, changing only with the cover itself
     fun toSManga() = SManga.create().apply {
         url = uid
         title = this@SeriesDto.title
@@ -93,7 +92,6 @@ class ChapterPagesDto(
 
     val pageUrls get() = pages.map { it.url }
 
-    // Stable URLs resolved by TheBlank.resolveMedia, changing only with the pages themselves
     fun toPages() = pages.indices.map { index ->
         Page(index, imageUrl = "http://$LOOPBACK_HOST/chapters/$uid/pages/$index?v=$pagesVersion")
     }
