@@ -19,6 +19,15 @@ class ListResponse<T>(
 class DataResponse<T>(val data: T)
 
 @Serializable
+class MeDto(val account: Account? = null) {
+    @Serializable
+    class Account(
+        val required: Boolean,
+        @SerialName("signed_in") val signedIn: Boolean,
+    )
+}
+
+@Serializable
 class SeriesDto(
     val uid: String,
     val title: String,

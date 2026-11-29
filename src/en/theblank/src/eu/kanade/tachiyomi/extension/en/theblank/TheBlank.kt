@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.theblank
 
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
@@ -13,11 +14,20 @@ import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Response
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 @Source
 abstract class TheBlank : KeiSource() {
@@ -26,18 +36,43 @@ abstract class TheBlank : KeiSource() {
 
     override val supportsLatest = false
 
-    // The partner API only answers to its agreed User-Agent
-    override fun Headers.Builder.configureHeaders(): Headers.Builder = set("User-Agent", USER_AGENT)
-        .set("Authorization", "Bearer $API_KEY")
+    // User-Agent and Key issued by G. Nox Belli
+    override fun Headers.Builder.configureHeaders(): Headers.Builder = apply {
+        set("User-Agent", "TheBlank-Partner-Keiyoushi/1.0 (+partner; tbk-3869481e2821adc16d9c)")
+        set("Authorization", "Bearer epk_1dTedOiaKevHqQcUrb8v6lKQ84lGuHzEvU7n1HM5agY")
+    }
 
-    // 120 requests per minute for the key, images included
-    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 2, period = 1.seconds)
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
+        addInterceptor(::retryAfter)
+        // our key allows 120 requests a minute; stay a bit under it
+        rateLimit(permits = 100, period = 1.minutes, interval = 500.milliseconds)
+    }
+
+    @Volatile
+    private var resumeAt = Instant.DISTANT_PAST
+
+    private fun retryAfter(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        var retries = 0
+        while (true) {
+            val wait = resumeAt - Clock.System.now()
+            if (wait.isPositive()) Thread.sleep(wait.inWholeMilliseconds)
+
+            val response = chain.proceed(request)
+            if (response.code != 429 || retries == 2) return response
+            val seconds = response.header("Retry-After")?.toLongOrNull() ?: return response
+            response.close()
+            synchronized(this) { resumeAt = maxOf(resumeAt, Clock.System.now() + seconds.seconds) }
+            retries++
+        }
+    }
+
+    override fun getHomeUrl(): String = "$baseUrl/partner/login"
 
     override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
 
-    // The API has no search or sorting, but the whole catalogue fits in one or two pages
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val genres = filters.firstInstanceOrNull<GenreFilter>()
         val included = genres?.included.orEmpty()
@@ -81,7 +116,7 @@ abstract class TheBlank : KeiSource() {
     ): SMangaUpdate = SMangaUpdate(
         manga = {
             if (fetchDetails) {
-                client.get("$apiUrl/series/${manga.url}", Fetch.XHR).parseAs<DataResponse<SeriesDto>>().data.toSManga()
+                apiGet("$apiUrl/series/${manga.url}").parseAs<DataResponse<SeriesDto>>().data.toSManga()
             } else {
                 manga
             }
@@ -99,7 +134,7 @@ abstract class TheBlank : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/library"
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> = client.get("$apiUrl/chapters/${chapter.url}", Fetch.XHR)
+    override suspend fun getPageList(chapter: SChapter): List<Page> = apiGet("$apiUrl/chapters/${chapter.url}")
         .parseAs<DataResponse<ChapterPagesDto>>().data.toPages()
 
     private suspend inline fun <reified T> fetchAll(url: String): List<T> = buildList {
@@ -107,11 +142,44 @@ abstract class TheBlank : KeiSource() {
         var cursor: String? = null
         do {
             val pageUrl = cursor?.let { firstPage.newBuilder().addQueryParameter("cursor", it).build() } ?: firstPage
-            val page = client.get(pageUrl, Fetch.XHR).parseAs<ListResponse<T>>()
+            val page = apiGet(pageUrl).parseAs<ListResponse<T>>()
             addAll(page.data)
             cursor = page.nextCursor
         } while (cursor != null)
     }
+
+    private suspend fun apiGet(url: HttpUrl): Response {
+        checkAccount()
+        val response = client.get(url, Fetch.XHR, ensureSuccess = false)
+        if (response.code == 404) {
+            response.close()
+            // A revoked or replaced account token only shows as a 404
+            accountReady = false
+            checkAccount()
+            return client.get(url, Fetch.XHR)
+        }
+        if (!response.isSuccessful) {
+            response.close()
+            throw HttpException(response.code)
+        }
+        return response
+    }
+
+    private suspend fun checkAccount() {
+        if (accountReady) return
+        accountMutex.withLock {
+            if (accountReady) return
+            val account = client.get("$apiUrl/me", Fetch.XHR).parseAs<MeDto>().account
+            if (account?.required == true && !account.signedIn) throw Exception("Log in via WebView")
+            accountReady = true
+        }
+    }
+
+    private suspend fun apiGet(url: String): Response = apiGet(url.toHttpUrl())
+
+    @Volatile
+    private var accountReady = false
+    private val accountMutex = Mutex()
 
     override fun getFilterList(data: JsonElement?) = FilterList(
         SortFilter(),
@@ -120,6 +188,3 @@ abstract class TheBlank : KeiSource() {
         StatusFilter(),
     )
 }
-
-private const val USER_AGENT = "TheBlank-Partner-Keiyoushi/1.0 (+partner; tbk-3869481e2821adc16d9c)"
-private const val API_KEY = "epk_1dTedOiaKevHqQcUrb8v6lKQ84lGuHzEvU7n1HM5agY"
