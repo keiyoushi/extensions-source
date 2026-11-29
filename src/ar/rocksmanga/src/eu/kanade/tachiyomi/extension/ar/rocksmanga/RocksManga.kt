@@ -12,12 +12,10 @@ import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.asJsoup
-import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Element
 
@@ -33,38 +31,57 @@ abstract class RocksManga : KeiSource() {
 
     // ============================== Listings ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = browse(page, sort = "most_viewed")
+    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(page, sort = "most_viewed")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = browse(page)
+    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val genres = filters.firstInstanceOrNull<GenreFilter>()?.state.orEmpty()
-        return browse(
-            page,
-            sort = filters.firstInstanceOrNull<SortFilter>()?.selected,
-            query = query,
-            type = filters.firstInstanceOrNull<TypeFilter>()?.selected,
-            status = filters.firstInstanceOrNull<StatusFilter>()?.selected,
-            include = genres.filter { it.state == Filter.TriState.STATE_INCLUDE }.map { it.value },
-            exclude = genres.filter { it.state == Filter.TriState.STATE_EXCLUDE }.map { it.value },
-        )
+        val include = genres.filter { it.state == Filter.TriState.STATE_INCLUDE }.map { it.value }
+        val exclude = genres.filter { it.state == Filter.TriState.STATE_EXCLUDE }.map { it.value }
+        val sort = filters.firstInstanceOrNull<SortFilter>()?.selected
+        val type = filters.firstInstanceOrNull<TypeFilter>()?.selected
+        val status = filters.firstInstanceOrNull<StatusFilter>()?.selected
+        // The public API has no genre filter, only the site's browse page applies one
+        if (include.isNotEmpty() || exclude.isNotEmpty()) return browse(page, sort, query, type, status, include, exclude)
+        return getMangaList(page, sort, query, type, status)
     }
 
-    private suspend fun browse(
+    private suspend fun getMangaList(
         page: Int,
         sort: String? = null,
         query: String = "",
         type: String? = null,
         status: String? = null,
-        include: List<String> = emptyList(),
-        exclude: List<String> = emptyList(),
+    ): MangasPage {
+        val url = "$apiUrl/manga".toHttpUrl().newBuilder().apply {
+            addQueryParameter("page", page.toString())
+            addSortParameters(sort)
+            if (query.isNotBlank()) addQueryParameter("search", query.trim())
+            if (!type.isNullOrEmpty()) addQueryParameter("type", type)
+            if (!status.isNullOrEmpty()) addQueryParameter("status", status)
+        }.build()
+        return client.get(url, Fetch.XHR).parseAs<MangaListDto>().toMangasPage(apiUrl)
+    }
+
+    private fun HttpUrl.Builder.addSortParameters(sort: String?) {
+        if (sort.isNullOrEmpty()) return
+        addQueryParameter("sort", sort)
+        if (sort == "alphabetical") addQueryParameter("direction", "asc")
+    }
+
+    private suspend fun browse(
+        page: Int,
+        sort: String?,
+        query: String,
+        type: String?,
+        status: String?,
+        include: List<String>,
+        exclude: List<String>,
     ): MangasPage {
         val url = "$baseUrl/browse".toHttpUrl().newBuilder().apply {
             if (page > 1) addQueryParameter("page", page.toString())
-            if (!sort.isNullOrEmpty()) {
-                addQueryParameter("sort", sort)
-                if (sort == "alphabetical") addQueryParameter("direction", "asc")
-            }
+            addSortParameters(sort)
             if (query.isNotBlank()) addQueryParameter("search", query.trim())
             if (!type.isNullOrEmpty()) addQueryParameter("type", type)
             if (!status.isNullOrEmpty()) addQueryParameter("status", status)
@@ -92,30 +109,24 @@ abstract class RocksManga : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-
-        val details = document.extractNextJs<DetailsDto> { it is JsonObject && "readHref" in it }!!.manga
-        val chapterList = document.extractNextJs<ChapterListDto> { it is JsonObject && "mangaSlug" in it && "chapters" in it }!!
+        val slug = manga.url.substringAfter("/manga/").substringBefore("/")
+        val details = client.get("$apiUrl/manga/$slug", Fetch.XHR).parseAs<DetailsDto>().manga
+        val chapterList = client.get("$apiUrl/manga/$slug/chapters", Fetch.XHR).parseAs<ChapterListDto>().chapters
 
         return SMangaUpdate(
             details.toSManga(apiUrl),
-            chapterList.chapters.sortedByDescending { it.id }.map { it.toSChapter(chapterList.mangaSlug) },
+            chapterList.sortedByDescending { it.id }.map { it.toSChapter(slug) },
         )
     }
 
     // ================================= Pages =================================
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        return document.extractNextJs<ReaderDto> { it is JsonObject && "chapter" in it && "manga" in it }!!
-            .chapter.pages.mapIndexed { i, path -> Page(i, imageUrl = "$apiUrl$path") }
-    }
+    override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(apiUrl + chapter.url, Fetch.XHR).parseAs<ReaderDto>()
+        .chapter.pages.mapIndexed { i, path -> Page(i, imageUrl = "$apiUrl$path") }
 
     // ================================= Filters =================================
 
-    override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/browse", Fetch.DOCUMENT).asJsoup()
-        .extractNextJs<GenresDto> { it is JsonObject && "genres" in it && "filters" in it }!!
-        .toJsonElement()
+    override suspend fun fetchFilterData(): JsonElement = client.get("$apiUrl/genres", Fetch.XHR).parseAs()
 
     override fun getFilterList(data: JsonElement?): FilterList {
         val filters = mutableListOf<Filter<*>>(
@@ -123,7 +134,7 @@ abstract class RocksManga : KeiSource() {
             TypeFilter(),
             StatusFilter(),
         )
-        data?.parseAs<GenresDto>()?.genres?.takeIf { it.isNotEmpty() }?.let { genres ->
+        data?.parseAs<List<GenreDto>>()?.takeIf { it.isNotEmpty() }?.let { genres ->
             filters += Filter.Separator()
             filters += GenreFilter(genres.map { Genre(it.name, it.slug) })
         }
