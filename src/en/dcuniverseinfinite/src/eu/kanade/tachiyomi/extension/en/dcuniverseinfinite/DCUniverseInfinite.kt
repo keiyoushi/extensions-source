@@ -14,6 +14,7 @@ import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
+import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
@@ -390,7 +391,7 @@ abstract class DCUniverseInfinite :
     // The reader's image host doesn't need the API headers.
     override fun getImageRequest(page: Page): Request = Request.Builder()
         .url(page.imageUrl!!)
-        .header("Referer", "$baseUrl/")
+        .fetch(Fetch.IMAGE.from("$baseUrl/"))
         .build()
 
     // Filters
