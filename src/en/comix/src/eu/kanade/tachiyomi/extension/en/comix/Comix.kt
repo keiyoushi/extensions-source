@@ -16,28 +16,29 @@ import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.cronet.cronet
 import keiyoushi.network.Fetch
+import keiyoushi.network.fetch
 import keiyoushi.network.get
-import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.TURNSTILE_AREA
 import keiyoushi.utils.booleanOrNull
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
-import keiyoushi.utils.getTurnstileToken
 import keiyoushi.utils.int
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.runWebViewBlocking
 import keiyoushi.utils.string
 import keiyoushi.utils.toJsonRequestBody
+import keiyoushi.utils.toJsonString
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okhttp3.Call
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -49,6 +50,9 @@ import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
 @Source
@@ -70,10 +74,15 @@ abstract class Comix :
 
     private val siteKeys = SiteKeys({ baseUrl }) { url, fetch -> client.get(url, fetch).body.string() }
 
-    private val captchaMutex = Mutex()
-    private val captchaSolves = AtomicInteger()
+    private val checkLock = Any()
+    private val checkPasses = AtomicInteger()
+    private var checkFailedAt: TimeMark? = null
 
-    override fun OkHttpClient.Builder.configureClient() = addInterceptor(::altHostFallback)
+    // Cloudflare's check is passed by siteCheck
+    override fun OkHttpClient.Builder.configureClient() = apply {
+        interceptors().removeAll { it.javaClass.simpleName == "CloudflareInterceptor" }
+    }.addInterceptor(::siteCheck)
+        .addInterceptor(::altHostFallback)
         .rateLimit(2) { it.host == baseUrlHost && it.pathSegments.first() !in STATIC_PATHS }
         .rateLimit(2) { it.altHosts().isNotEmpty() }
         .rateLimit(5)
@@ -149,7 +158,6 @@ abstract class Comix :
     private suspend fun callApi(url: HttpUrl, from: String, retried: Boolean = false): Pair<Response, SiteKey> {
         val key = siteKeys.current()
         val signed = url.newBuilder().addQueryParameter("_", key.sign(url)).build()
-        val solvesBefore = captchaSolves.get()
         val response = client.get(signed, apiHeaders, Fetch.XHR.from(from), ensureSuccess = false)
         if (response.isSuccessful) {
             siteKeys.noteBuild(response.header("x-build-id"))
@@ -159,11 +167,6 @@ abstract class Comix :
             if (it.body.contentType()?.subtype == "json") it.parseAs<ApiRefusal>() else null
         }
         when {
-            refusal?.error == CAPTCHA_REQUIRED -> {
-                if (retried) throw Exception(SITE_CHECK_ERROR)
-                passSiteCheck(solvesBefore)
-                return callApi(url, from, retried = true)
-            }
             refusal?.code?.content in KEY_REFUSALS && !retried -> {
                 siteKeys.onKeyRetired()
                 return callApi(url, from, retried = true)
@@ -176,21 +179,139 @@ abstract class Comix :
         throw HttpException(response.code)
     }
 
-    private suspend fun passSiteCheck(solvesBefore: Int) = captchaMutex.withLock {
-        if (captchaSolves.get() != solvesBefore) return@withLock
-        val challengeUrl = baseUrl.toHttpUrl().resolve(WAF_CHALLENGE_PATH)!!
-        val page = client.get(challengeUrl, Fetch.DOCUMENT).body.string()
-        val turnstileKey = TURNSTILE_SITE_KEY.find(page)?.groupValues?.get(1) ?: throw Exception(SITE_CHECK_ERROR)
-        val token = getTurnstileToken(challengeUrl.toString(), turnstileKey)
-        val verified = client.post(
-            baseUrl.toHttpUrl().resolve(WAF_VERIFY_PATH)!!,
-            Fetch.XHR.from(challengeUrl.toString()),
-            WafVerifyRequest(token).toJsonRequestBody(),
-            ensureSuccess = false,
-        ).use { it.isSuccessful && it.parseAs<WafVerifyResponse>().success }
-        if (!verified) throw Exception(SITE_CHECK_ERROR)
-        captchaSolves.incrementAndGet()
+    private enum class Check { SITE, CLOUDFLARE }
+
+    // The site's and Cloudflare's checks, each passed once, then the request again
+    private fun siteCheck(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        if (request.url.host != baseUrlHost) return chain.proceed(request)
+        val passed = mutableSetOf<Check>()
+        while (true) {
+            val passesBefore = checkPasses.get()
+            val response = chain.proceed(request)
+            val check = response.check() ?: return response
+            response.close()
+            if (!passed.add(check)) throw IOException(SITE_CHECK_ERROR)
+            synchronized(checkLock) {
+                // A check that just failed isn't shown again for every waiting request
+                if (checkFailedAt?.let { it + CHECK_COOLDOWN }?.hasNotPassedNow() == true) throw IOException(SITE_CHECK_ERROR)
+                if (checkPasses.get() == passesBefore) {
+                    try {
+                        when (check) {
+                            Check.SITE -> passSiteCheck(chain)
+                            Check.CLOUDFLARE -> passCloudflareCheck(chain.call(), request.url.takeIf { request.method == "GET" } ?: baseUrl.toHttpUrl())
+                        }
+                    } catch (e: IOException) {
+                        checkFailedAt = TimeSource.Monotonic.markNow()
+                        throw e
+                    }
+                    checkPasses.incrementAndGet()
+                }
+            }
+        }
     }
+
+    private fun Response.check(): Check? = when {
+        request.url.encodedPath == WAF_CHALLENGE_PATH -> Check.SITE
+        code != 403 -> null
+        header("cf-mitigated") == "challenge" -> Check.CLOUDFLARE
+        body.contentType()?.subtype == "json" &&
+            runCatching { peekBody(64 * 1024).string().parseAs<ApiRefusal>() }.getOrNull()?.error == CAPTCHA_REQUIRED -> Check.SITE
+        else -> null
+    }
+
+    // The Turnstile from the site's /@waf/challenge page, answered through /@waf/verify
+    private fun passSiteCheck(chain: Interceptor.Chain) {
+        val challengeUrl = baseUrl.toHttpUrl().resolve(WAF_CHALLENGE_PATH)!!
+        val page = chain.proceed(Request.Builder().url(challengeUrl).headers(headers).fetch(Fetch.DOCUMENT).build()).body.string()
+        val siteKey = TURNSTILE_SITE_KEY.find(page)?.groupValues?.get(1) ?: throw IOException(SITE_CHECK_ERROR)
+        val token = turnstileToken(chain.call(), challengeUrl, siteKey)
+        val verify = Request.Builder()
+            .url(baseUrl.toHttpUrl().resolve(WAF_VERIFY_PATH)!!)
+            .headers(headers)
+            .post(WafVerifyRequest(token).toJsonRequestBody())
+            .fetch(Fetch.XHR.from(challengeUrl.toString()))
+            .build()
+        val verified = chain.proceed(verify).use { it.isSuccessful && it.parseAs<WafVerifyResponse>().success }
+        if (!verified) throw IOException(SITE_CHECK_ERROR)
+    }
+
+    // A Turnstile token from the widget alone, shown to the user when it wants a tap
+    private fun turnstileToken(call: Call, pageUrl: HttpUrl, siteKey: String): String = try {
+        runWebViewBlocking(call, CHECK_TIMEOUT) {
+            val giveUpAt = TimeSource.Monotonic.markNow() + CHECK_TIMEOUT
+            var wantsTap = false
+            var shown = false
+            webMessageBridge(TURNSTILE_BRIDGE, setOf("${pageUrl.scheme}://${pageUrl.host}")) { message ->
+                when {
+                    message.startsWith("token:") -> resolve(message.removePrefix("token:"))
+                    message.startsWith("error:") -> reject(IOException(SITE_CHECK_ERROR))
+                    message == "show" -> wantsTap = true
+                }
+            }
+            // Out of the app it waits to pass by itself
+            poll {
+                if (giveUpAt.hasPassedNow()) reject(IOException(SITE_CHECK_ERROR))
+                if (wantsTap && !shown) shown = showToUser(TURNSTILE_AREA)
+            }
+            loadData(pageUrl.toString(), turnstilePage(siteKey))
+        }
+    } catch (e: IOException) {
+        throw e
+    } catch (e: Exception) {
+        throw IOException(SITE_CHECK_ERROR, e)
+    }
+
+    private fun turnstilePage(siteKey: String) = """
+        <!DOCTYPE html>
+        <html>
+        <head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,"></head>
+        <body>
+            <div id="ts"></div>
+            <script>
+                function onLoad() {
+                    turnstile.render('#ts', {
+                        sitekey: ${siteKey.toJsonString()},
+                        appearance: 'interaction-only',
+                        callback: token => $TURNSTILE_BRIDGE.postMessage('token:' + token),
+                        'before-interactive-callback': () => $TURNSTILE_BRIDGE.postMessage('show'),
+                        'error-callback': e => $TURNSTILE_BRIDGE.postMessage('error:' + e),
+                        'expired-callback': () => $TURNSTILE_BRIDGE.postMessage('error:expired'),
+                    });
+                }
+            </script>
+            <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onLoad"></script>
+        </body>
+        </html>
+    """.trimIndent()
+
+    // Cloudflare's check page; no script runs in a check the user taps, which it would refuse
+    private fun passCloudflareCheck(call: Call, url: HttpUrl) {
+        val before = clearance(url)
+        try {
+            runWebViewBlocking<Unit>(call, CHECK_TIMEOUT) {
+                userAgent = headers["User-Agent"]!!
+                onReceivedError { request, error ->
+                    if (request.isForMainFrame) reject(IOException(error.description.toString()))
+                }
+                val start = TimeSource.Monotonic.markNow()
+                var cropped = false
+                poll {
+                    if (clearance(url).let { it != null && it != before }) resolve(Unit)
+                    if ((start + CHECK_TIMEOUT).hasPassedNow()) reject(IOException(SITE_CHECK_ERROR))
+                    // Cropped once its checkbox is up
+                    if (!cropped && (start + CROP_AFTER).hasPassedNow()) cropped = showToUser(TURNSTILE_AREA)
+                }
+                loadUrl(url.toString())
+            }
+        } catch (e: IOException) {
+            throw e
+        } catch (e: Exception) {
+            throw IOException(SITE_CHECK_ERROR, e)
+        }
+    }
+
+    private fun clearance(url: HttpUrl) = client.cookieJar.loadForRequest(url).firstOrNull { it.name == "cf_clearance" }?.value
 
     private fun mangaApi(manga: SManga) = apiUrl.newBuilder()
         .addPathSegment("manga")
@@ -573,7 +694,13 @@ abstract class Comix :
         private const val WAF_VERIFY_PATH = "/@waf/verify"
         private const val WAF_PASS_COOKIE = "waf_pass"
         private val TURNSTILE_SITE_KEY = Regex("""sitekey:\s*["']([^"']+)["']""")
+        private const val TURNSTILE_BRIDGE = "turnstileBridge"
         private const val SITE_CHECK_ERROR = "Open in WebView to pass the site's check"
+
+        // Inside the app's two-minute call timeout
+        private val CHECK_TIMEOUT = 100.seconds
+        private val CHECK_COOLDOWN = 1.minutes
+        private val CROP_AFTER = 4.seconds
 
         private const val OFFICIAL_GROUP_ID = 10702
         private const val CHAPTER_DATA_VERSION = 2
