@@ -16,6 +16,7 @@ import java.util.Locale
 @Source
 abstract class OtaScans : Madara() {
     override val mangaSubString = "series"
+    override val genreDirectory = "series-genre"
     override fun archiveSelector() = "div.manga__item"
     override val mangaDetailsSelectorTitle = "h1.post-title"
     override val chapterMode = ChapterMode.MangaAjaxPaginated
