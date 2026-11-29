@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.ar.rocksmanga
 
+import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.utils.parseAs
@@ -9,9 +10,29 @@ import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
 @Serializable
-class GenresDto(val genres: List<GenreDto>) {
+class GenreDto(val name: String, val slug: String)
+
+@Serializable
+class MangaListDto(
+    private val items: List<MangaItemDto>,
+    private val total: Int,
+    private val page: Int,
+    private val pageSize: Int,
+) {
+    fun toMangasPage(apiUrl: String) = MangasPage(items.map { it.toSManga(apiUrl) }, page * pageSize < total)
+
     @Serializable
-    class GenreDto(val name: String, val slug: String)
+    class MangaItemDto(
+        private val slug: String,
+        private val title: String,
+        @SerialName("cover_url") private val coverUrl: String? = null,
+    ) {
+        fun toSManga(apiUrl: String) = SManga.create().apply {
+            url = "/manga/$slug"
+            title = this@MangaItemDto.title
+            thumbnail_url = coverUrl?.let { "$apiUrl$it" }
+        }
+    }
 }
 
 @Serializable
@@ -66,7 +87,7 @@ class DetailsDto(val manga: MangaDto) {
 }
 
 @Serializable
-class ChapterListDto(val mangaSlug: String, val chapters: List<ChapterDto>) {
+class ChapterListDto(val chapters: List<ChapterDto>) {
     @Serializable
     class ChapterDto(
         val id: Int,
