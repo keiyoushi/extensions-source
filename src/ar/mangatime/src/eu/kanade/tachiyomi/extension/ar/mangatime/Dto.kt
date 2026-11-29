@@ -106,18 +106,22 @@ class ChaptersDto(
 @Serializable
 class Chapter(
     private val number: JsonPrimitive,
-    private val title: String,
+    private val title: String? = null,
     private val publishedAt: String? = null,
 ) {
     fun toSChapter(mangaUrl: String): SChapter = SChapter.create().apply {
         url = "$mangaUrl/chapter/$number"
-        name = buildString {
-            if (!title.contains(number.content)) {
-                append("Chapter ")
-                append(number)
-                append(" - ")
+        name = if (title.isNullOrBlank()) {
+            "Chapter $number"
+        } else {
+            buildString {
+                if (!title.contains(number.content)) {
+                    append("Chapter ")
+                    append(number)
+                    append(" - ")
+                }
+                append(title)
             }
-            append(title)
         }
         date_upload = publishedAt?.let {
             Instant.parseOrNull(it)?.toEpochMilliseconds()
