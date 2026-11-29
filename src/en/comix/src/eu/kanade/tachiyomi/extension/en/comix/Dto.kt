@@ -65,7 +65,12 @@ class Manga(
         fun from(baseUrl: HttpUrl) = (large ?: medium)?.let { baseUrl.resolve(it)?.toString() }
     }
 
-    fun toSManga(baseUrl: HttpUrl) = SManga.create().apply {
+    fun toSManga(
+        baseUrl: HttpUrl,
+        altTitlesInDesc: Boolean = false,
+        showExtraInfo: Boolean = false,
+        showTags: Boolean = false,
+    ) = SManga.create().apply {
         url = this@Manga.url.substringAfter("/title")
         title = this@Manga.title
 
@@ -74,20 +79,22 @@ class Manga(
         description = MarkdownDescription.Builder().apply {
             rating(ratedAvg.takeIf { it > 0 })
             markdown(synopsis)
-            altTitles(altTitles)
-            field("Year", year?.takeIf { it > 0 }?.toString())
-            field("Language", originalLanguage?.uppercase())
-            field("Publisher", publishers?.joinToString { it.title }?.ifEmpty { null })
-            field("Content rating", contentRating.replaceFirstChar(Char::uppercase))
-            field("Rank", rank.takeIf { it > 0 }?.let { "#$it" })
-            field("Rated by", ratedCount.takeIf { it > 0 }?.toString())
-            field("Followed by", followsTotal.takeIf { it > 0 }?.toString())
-            links(getTrackerLinks(), label = "Trackers")
+            if (altTitlesInDesc) altTitles(altTitles)
+            if (showExtraInfo) {
+                field("Year", year?.takeIf { it > 0 }?.toString())
+                field("Language", originalLanguage?.uppercase())
+                field("Publisher", publishers?.joinToString { it.title }?.ifEmpty { null })
+                field("Content rating", contentRating.replaceFirstChar(Char::uppercase))
+                field("Rank", rank.takeIf { it > 0 }?.let { "#$it" })
+                field("Rated by", ratedCount.takeIf { it > 0 }?.toString())
+                field("Followed by", followsTotal.takeIf { it > 0 }?.toString())
+                links(getTrackerLinks(), label = "Trackers")
+            }
         }.build()
         initialized = true
         status = parseStatus()
         thumbnail_url = this@Manga.poster?.from(baseUrl)
-        genre = getGenres()
+        genre = getGenres(showTags)
     }
 
     fun toBasicSManga(baseUrl: HttpUrl) = SManga.create().apply {
@@ -120,7 +127,7 @@ class Manga(
         return known + unknown
     }
 
-    private fun getGenres() = buildList {
+    private fun getGenres(showTags: Boolean) = buildList {
         when (type) {
             "manhwa" -> add("Manhwa")
             "manhua" -> add("Manhua")
@@ -130,7 +137,7 @@ class Manga(
         formats?.map { it.title }?.let { addAll(it) }
         genres?.map { it.title }?.let { addAll(it) }
         demographics?.map { it.title }?.let { addAll(it) }
-        tags?.map { it.title }?.let { addAll(it) }
+        if (showTags) tags?.map { it.title }?.let { addAll(it) }
         if (contentRating == "erotica" || contentRating == "pornographic") add("NSFW")
     }.distinct().joinToString()
 }

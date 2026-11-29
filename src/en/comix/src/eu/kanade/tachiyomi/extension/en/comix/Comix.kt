@@ -338,7 +338,12 @@ abstract class Comix :
 
     private suspend fun getMangaDetail(manga: SManga): Manga = readApi<ApiResponse<Manga>>(mangaApi(manga).build(), getMangaUrl(manga)).result
 
-    private fun parseMangaDetails(detail: Manga): SManga = detail.toSManga(baseUrl.toHttpUrl())
+    private fun parseMangaDetails(detail: Manga): SManga = detail.toSManga(
+        baseUrl = baseUrl.toHttpUrl(),
+        altTitlesInDesc = preferences.alternativeNamesInDescription(),
+        showExtraInfo = preferences.showExtraInfo(),
+        showTags = preferences.showTagsInGenres(),
+    )
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/title${manga.url}"
 
@@ -515,9 +520,39 @@ abstract class Comix :
             dialogTitle = "Blocked groups"
             setDefaultValue("")
         }.let(screen::addPreference)
+
+        SwitchPreferenceCompat(screen.context).apply {
+            key = ALTERNATIVE_NAMES_IN_DESCRIPTION
+            title = "Show Alternative Names in Description"
+            setDefaultValue(false)
+        }.let(screen::addPreference)
+
+        SwitchPreferenceCompat(screen.context).apply {
+            key = PREF_SHOW_EXTRA_INFO
+            title = "Show extra info in description"
+            summary = "Append publication year, language, publisher, content rating, rank, " +
+                "ratings count, follower count, and tracker links to the manga description."
+            setDefaultValue(false)
+        }.let(screen::addPreference)
+
+        SwitchPreferenceCompat(screen.context).apply {
+            key = PREF_SHOW_TAGS_IN_GENRES
+            title = "Show tags in genre chips"
+            summary = "Include the site's narrative tag list (e.g. Demons, " +
+                "Vampires, Time Travel) alongside the curated genres in the " +
+                "manga details. Off by default — the curated set matches what " +
+                "the site itself shows on the page."
+            setDefaultValue(false)
+        }.let(screen::addPreference)
     }
 
     private fun SharedPreferences.deduplicateChapters() = getBoolean(DEDUPLICATE_CHAPTERS, false)
+
+    private fun SharedPreferences.alternativeNamesInDescription() = getBoolean(ALTERNATIVE_NAMES_IN_DESCRIPTION, false)
+
+    private fun SharedPreferences.showExtraInfo() = getBoolean(PREF_SHOW_EXTRA_INFO, false)
+
+    private fun SharedPreferences.showTagsInGenres() = getBoolean(PREF_SHOW_TAGS_IN_GENRES, false)
 
     private fun SharedPreferences.blockedGroups(): Set<String> = getString(PREF_BLOCKED_GROUPS, "")
         ?.split(",")
@@ -543,15 +578,15 @@ abstract class Comix :
         private const val LEGACY_HIDE_NSFW_PREF = "nsfw_pref"
         private const val DEDUPLICATE_CHAPTERS = "pref_deduplicate_chapters"
         private const val PREF_BLOCKED_GROUPS = "pref_scanlator_blacklist"
+        private const val ALTERNATIVE_NAMES_IN_DESCRIPTION = "pref_alt_names_in_description"
+        private const val PREF_SHOW_EXTRA_INFO = "pref_show_extra_info"
+        private const val PREF_SHOW_TAGS_IN_GENRES = "pref_show_tags_in_genres"
         private val REMOVED_PREFS = listOf(
             "pref_solve_captcha",
             "pref_poster_quality",
             "pref_default_types",
             "pref_default_demographics",
             "pref_fetch_chapters_until_known",
-            "pref_alt_names_in_description",
-            "pref_show_extra_info",
-            "pref_show_tags_in_genres",
             "pref_score_position",
         )
 
