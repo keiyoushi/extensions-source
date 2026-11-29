@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.dcuniverseinfinite
 
 import android.util.Base64
-import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -13,7 +12,6 @@ import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
-import keiyoushi.network.addCookie
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
@@ -61,9 +59,7 @@ abstract class DCUniverseInfinite :
 
     override fun Headers.Builder.configureHeaders() = set("x-consumer-key", CONSUMER_KEY)
 
-    override fun OkHttpClient.Builder.configureClient() = addCookie {
-        sessionToken().takeIf { it.isNotEmpty() }?.let { listOf("session" to it) }.orEmpty()
-    }.addInterceptor { chain ->
+    override fun OkHttpClient.Builder.configureClient() = addInterceptor { chain ->
         var request = chain.request()
         if (request.url.host == apiHost && request.header("Authorization").isNullOrEmpty()) {
             val token = sessionToken()
@@ -76,7 +72,7 @@ abstract class DCUniverseInfinite :
             val path = request.url.encodedPath
             if (request.url.host == apiHost && request.url.pathSegments.any { it == "rights" || it == "download" }) {
                 response.close()
-                throw IOException("${authErrorMessage()} [HTTP ${response.code} at $path; ${tokenState()}]")
+                throw IOException("${authErrorMessage()} [HTTP ${response.code} at $path]")
             }
             if (request.url.host == READER_HOST) {
                 response.close()
@@ -101,33 +97,15 @@ abstract class DCUniverseInfinite :
 
     // Auth
 
-    // Prefer a manually pasted token; otherwise use the HttpOnly session cookie that
-    // WebView login stored.
-    private fun sessionToken(): String {
-        val pasted = preferences.getString(PREF_SESSION_COOKIE, "").orEmpty().trim()
-        return pasted.ifEmpty { webViewSessionCookie() }
-    }
-
-    // network.client shares this source's cookie jar; using `client` here would recurse,
-    // since addCookie evaluates the session while `client` is still being built.
-    private fun webViewSessionCookie(): String = network.client.cookieJar.loadForRequest(baseUrl.toHttpUrl())
+    // The API also wants the WebView login's HttpOnly session cookie as an Authorization token.
+    private fun sessionToken(): String = client.cookieJar.loadForRequest(baseUrl.toHttpUrl())
         .firstOrNull { it.name == "session" }?.value.orEmpty()
-
-    private fun tokenState(): String {
-        val pasted = preferences.getString(PREF_SESSION_COOKIE, "").orEmpty().trim()
-        return when {
-            pasted.isNotEmpty() -> "using pasted session"
-            webViewSessionCookie().isNotEmpty() -> "using WebView session"
-            else -> "no session found"
-        }
-    }
 
     private fun authErrorMessage(): String = if (sessionToken().isEmpty()) {
         "Not logged in. Tap the WebView button on this source and sign in to " +
             "dcuniverseinfinite.com, then reopen the chapter."
     } else {
-        "Your session has expired. Open WebView, sign in again, then reopen the chapter " +
-            "(or paste a fresh 'session' cookie value in Settings)."
+        "Your session has expired. Open WebView, sign in again, then reopen the chapter."
     }
 
     // The browser calls set_cookie before every rights check; it turns the auth
@@ -145,14 +123,6 @@ abstract class DCUniverseInfinite :
     }
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
-        EditTextPreference(screen.context).apply {
-            key = PREF_SESSION_COOKIE
-            title = "Session cookie (optional)"
-            summary = "Usually not needed — just log in with the WebView button. " +
-                "Only paste a 'session' cookie value here to override WebView login."
-            setDefaultValue("")
-            dialogTitle = "Session cookie value"
-        }.also(screen::addPreference)
         SwitchPreferenceCompat(screen.context).apply {
             key = PREF_HIDE_LOCKED
             title = "Hide chapters you can't read"
@@ -335,13 +305,13 @@ abstract class DCUniverseInfinite :
         val response = fetchRights(uuid)
         if (response.code != 200) {
             response.close()
-            throw IOException("Rights check failed (HTTP ${response.code}). Check your login in the source's Settings.")
+            throw IOException("Rights check failed (HTTP ${response.code}). Check your login in WebView.")
         }
         val jwt = response.parseAs<String>()
         val rights = decodeJwtPayload(jwt).parseAs<RightsDto>()
         if (!rights.rights.canRead) {
             val message = if (rights.userGuid.isNullOrBlank()) {
-                "${authErrorMessage()} [server sees you signed out; ${tokenState()}]"
+                authErrorMessage()
             } else {
                 "This issue isn't readable on your account (it likely needs an active subscription)."
             }
@@ -486,7 +456,6 @@ abstract class DCUniverseInfinite :
         private const val CONSUMER_KEY = "DA59dtVXYLxajktV"
         private const val READER_HOST = "reader.dcuniverseinfinite.com"
         private const val PER_PAGE = 20
-        private const val PREF_SESSION_COOKIE = "pref_session_cookie"
         private const val PREF_HIDE_LOCKED = "pref_hide_locked"
         private val JPEG_MEDIA_TYPE = "image/jpeg".toMediaType()
 
