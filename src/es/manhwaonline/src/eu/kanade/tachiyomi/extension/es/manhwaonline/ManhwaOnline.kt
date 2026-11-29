@@ -12,9 +12,9 @@ import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.string
-import keiyoushi.utils.textOrNull
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
@@ -24,6 +24,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -97,9 +98,10 @@ abstract class ManhwaOnline : KeiSource() {
             "cancelado" -> SManga.CANCELLED
             else -> SManga.UNKNOWN
         }
-        val altTitles = document.selectFirst(".manga-alt")?.textOrNull()?.let { "Nombres alternativos: $it" }
-        description = listOfNotNull(document.selectFirst(".synopsis-body")?.textOrNull(), altTitles)
-            .joinToString("\n\n").ifEmpty { null }
+        description = MarkdownDescription.Builder()
+            .description(document.selectFirst(".synopsis-body"))
+            .altTitles(document.selectFirst(".manga-alt")?.text()?.split(", ").orEmpty().filterNot { it.equals(title, ignoreCase = true) }, "Nombres alternativos")
+            .build()
     }
 
     private fun parseChapters(document: Document): List<SChapter> {
@@ -118,7 +120,12 @@ abstract class ManhwaOnline : KeiSource() {
     override fun getChapterUrl(chapter: SChapter): String {
         // Chapters saved before the Madara 1.6 migration store the full path
         if (chapter.url.startsWith("/")) return baseUrl + chapter.url
-        return "$baseUrl${chapter.memo[MANGA_PATH]!!.string.trimEnd('/')}/${chapter.url}/"
+        return baseUrl.toHttpUrl().newBuilder()
+            .encodedPath(chapter.memo[MANGA_PATH]!!.string.trimEnd('/'))
+            .addEncodedPathSegment(chapter.url)
+            .addPathSegment("")
+            .build()
+            .toString()
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
@@ -142,6 +149,6 @@ abstract class ManhwaOnline : KeiSource() {
 
     companion object {
         private const val MANGA_PATH = "mangaPath"
-        private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yy")
+        private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yy", Locale.ROOT)
     }
 }
