@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.ar.alkhariqun
 
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
@@ -22,7 +23,6 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Response
 
 @Source
 abstract class Alkhariqun : KeiSource() {
@@ -46,7 +46,7 @@ abstract class Alkhariqun : KeiSource() {
             filters.firstInstanceOrNull<CategoryFilter>()?.state?.filter { it.state }?.forEach { addQueryParameter("categories[]", it.id) }
             addQueryParameter("page", page.toString())
         }.build()
-        val comics = client.get(url, Fetch.DOCUMENT).inertiaProps<ComicsProps>().comics
+        val comics = inertiaProps<ComicsProps>(url).comics
         return MangasPage(comics.data.map { it.toSManga() }, comics.meta.currentPage < comics.meta.lastPage)
     }
 
@@ -64,13 +64,13 @@ abstract class Alkhariqun : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val props = client.get(getMangaUrl(manga), Fetch.DOCUMENT).inertiaProps<ComicProps>()
+        val props = inertiaProps<ComicProps>(getMangaUrl(manga))
         return SMangaUpdate(props.comic.toSManga(), props.comic.chapters.map { it.toSChapter(props.comic.slug, props.locale) })
     }
 
     // "You may also like" carries only slugs and covers; titles come from the comics list
     override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = coroutineScope {
-        val related = async { client.get(getMangaUrl(manga), Fetch.DOCUMENT).inertiaProps<ComicProps>().youMayAlsoLike }
+        val related = async { inertiaProps<ComicProps>(getMangaUrl(manga)).youMayAlsoLike }
         val firstPage = getComicsPage(1)
         val otherPages = (2..firstPage.meta.lastPage).map { async { getComicsPage(it) } }
         val comics = (listOf(firstPage) + otherPages.awaitAll()).flatMap { it.data }.associateBy { it.slug }
@@ -78,12 +78,12 @@ abstract class Alkhariqun : KeiSource() {
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val props = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).inertiaProps<ChapterProps>()
+        val props = inertiaProps<ChapterProps>(getChapterUrl(chapter))
         return props.chapterImages.mapIndexed { index, path -> Page(index, imageUrl = "$baseUrl/storage/$path") }
     }
 
     override suspend fun fetchFilterData(): JsonElement {
-        val props = client.get("$baseUrl/comics", Fetch.DOCUMENT).inertiaProps<ComicsProps>()
+        val props = inertiaProps<ComicsProps>("$baseUrl/comics")
         return props.categories.map { it.toCategory(props.locale) }.toJsonElement()
     }
 
@@ -96,8 +96,35 @@ abstract class Alkhariqun : KeiSource() {
 
     private suspend fun getComicsPage(page: Int): Paginated {
         val url = "$baseUrl/comics".toHttpUrl().newBuilder().addQueryParameter("page", page.toString()).build()
-        return client.get(url, Fetch.DOCUMENT).inertiaProps<ComicsProps>().comics
+        return inertiaProps<ComicsProps>(url).comics
     }
 
-    private inline fun <reified T> Response.inertiaProps(): T = asJsoup().selectFirst("#app")!!.attr("data-page").parseAs<InertiaPage<T>>().props
+    @Volatile
+    private var inertiaVersion: String? = null
+
+    // Inertia answers its own requests with the page props as JSON, once the asset version matches; a 409 means it
+    // changed, and the HTML page carries the new one
+    private suspend inline fun <reified T> inertiaProps(url: String): T {
+        inertiaVersion?.let { version ->
+            val inertiaHeaders = headers.newBuilder()
+                .set("X-Inertia", "true")
+                .set("X-Inertia-Version", version)
+                .set("X-Requested-With", "XMLHttpRequest")
+                .build()
+            val response = client.get(url, inertiaHeaders, Fetch.XHR, ensureSuccess = false)
+            if (response.code != 409) {
+                if (!response.isSuccessful) {
+                    response.close()
+                    throw HttpException(response.code)
+                }
+                return response.parseAs<InertiaPage<T>>().props
+            }
+            response.close()
+        }
+        val page = client.get(url, Fetch.DOCUMENT).asJsoup().selectFirst("#app")!!.attr("data-page").parseAs<InertiaPage<T>>()
+        inertiaVersion = page.version
+        return page.props
+    }
+
+    private suspend inline fun <reified T> inertiaProps(url: HttpUrl): T = inertiaProps(url.toString())
 }

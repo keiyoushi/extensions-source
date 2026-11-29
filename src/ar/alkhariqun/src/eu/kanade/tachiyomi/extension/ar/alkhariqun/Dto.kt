@@ -12,7 +12,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Serializable
-class InertiaPage<T>(val props: T)
+class InertiaPage<T>(val props: T, val version: String)
 
 @Serializable
 class ComicsProps(
