@@ -6,7 +6,6 @@ import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.multisrc.loneseal.ChapterPagesResponseDto
 import eu.kanade.tachiyomi.multisrc.loneseal.LoneSeal
-import eu.kanade.tachiyomi.multisrc.loneseal.UrlLayout
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import keiyoushi.annotation.Source
@@ -31,7 +30,6 @@ import kotlin.time.Instant
 abstract class Mangakuri :
     LoneSeal(),
     ConfigurableSource {
-    override val urlLayout = UrlLayout.LEGACY_COMIC
     override val overloadedGenres = super.overloadedGenres + setOf("yaoi")
     override val includeOrientationFilter = true
 

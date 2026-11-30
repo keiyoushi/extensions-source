@@ -20,8 +20,8 @@ class SearchResponseDto(
     private val limit: Int,
     private val total: Int,
 ) {
-    fun toMangasPage(page: Int, urlLayout: UrlLayout) = MangasPage(
-        data.map { it.toSManga(urlLayout) },
+    fun toMangasPage(page: Int, mangaUrlPrefix: String) = MangasPage(
+        data.map { it.toSManga(mangaUrlPrefix) },
         page * limit < total,
     )
 }
@@ -32,8 +32,8 @@ class MangaDto(
     val slug: String,
     @SerialName("poster_image_url") private val posterImageUrl: String?,
 ) {
-    fun toSManga(urlLayout: UrlLayout) = SManga.create().apply {
-        url = urlLayout.mangaUrl(slug)
+    fun toSManga(mangaUrlPrefix: String) = SManga.create().apply {
+        url = "$mangaUrlPrefix$slug"
         title = this@MangaDto.title.trim()
         thumbnail_url = posterImageUrl
     }
@@ -65,8 +65,8 @@ class SeriesDetailDto(
     val genres: List<GenreDto>,
     val units: List<ChapterDto>,
 ) {
-    fun toSManga(urlLayout: UrlLayout) = SManga.create().apply {
-        url = urlLayout.mangaUrl(slug)
+    fun toSManga(mangaUrlPrefix: String) = SManga.create().apply {
+        url = "$mangaUrlPrefix$slug"
         title = this@SeriesDetailDto.title.trim()
         thumbnail_url = posterImageUrl
         author = authorName
@@ -95,12 +95,12 @@ class ChapterDto(
     @SerialName("created_at") private val createdAt: String?,
     @SerialName("is_locked") private val isLocked: Boolean = false,
 ) {
-    fun toSChapter(seriesSlug: String, urlLayout: UrlLayout, includeChapterTitle: Boolean) = SChapter.create().apply {
-        url = urlLayout.chapterUrl(seriesSlug, slug)
+    fun toSChapter(seriesSlug: String, includeChapterTitle: Boolean) = SChapter.create().apply {
+        url = "/comic/$seriesSlug/chapter/$slug"
         name = buildString {
             if (isLocked) append("🔒 ")
             append("Chapter ${number.toString().removeSuffix(".0")}")
-            if (includeChapterTitle && title != null) append(" - $title")
+            if (includeChapterTitle && title != null && !bareChapterLabelRegex.matches(title)) append(" - $title")
         }
         chapter_number = number
         date_upload = Instant.tryParse(createdAt)
@@ -139,12 +139,14 @@ class LatestComicUpdateDto(
     @SerialName("series_slug") private val seriesSlug: String,
     @SerialName("poster_image_url") private val posterImageUrl: String?,
 ) {
-    fun toSManga(urlLayout: UrlLayout) = SManga.create().apply {
-        url = urlLayout.mangaUrl(seriesSlug)
+    fun toSManga(mangaUrlPrefix: String) = SManga.create().apply {
+        url = "$mangaUrlPrefix$seriesSlug"
         title = seriesTitle.trim()
         thumbnail_url = posterImageUrl
     }
 }
+
+private val bareChapterLabelRegex = """ch\w*\.?\s*[\d.]+""".toRegex(RegexOption.IGNORE_CASE)
 
 private fun String?.parseStatus() = when (this?.lowercase()) {
     "ongoing" -> SManga.ONGOING

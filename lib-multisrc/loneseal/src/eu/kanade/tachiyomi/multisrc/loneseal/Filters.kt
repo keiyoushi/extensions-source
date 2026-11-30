@@ -16,26 +16,10 @@ open class SelectFilter(
     defaultState: Int = 0,
 ) : Filter.Select<String>(displayName, vals.map { it.first }.toTypedArray(), defaultState),
     UriQueryFilter {
-    fun selectedValue(): String? = vals[state].second
-
     override fun addToQuery(builder: HttpUrl.Builder) {
-        selectedValue()?.let { builder.addQueryParameter(field, it) }
+        vals[state].second?.let { builder.addQueryParameter(field, it) }
     }
 }
-
-class SortFilter(vals: Array<Pair<String, String?>>) : SelectFilter("Sort", "sort", vals, 2)
-
-class OrderFilter(vals: Array<Pair<String, String?>>) : SelectFilter("Order", "order", vals)
-
-class StatusFilter(vals: Array<Pair<String, String?>>) : SelectFilter("Status", "status", vals)
-
-class GenreFilter(vals: Array<Pair<String, String?>>) : SelectFilter("Genre", "genre", vals)
-
-class TypeFilter(vals: Array<Pair<String, String?>>) : SelectFilter("Type", "comic_type", vals)
-
-class ColorFilter(vals: Array<Pair<String, String?>>) : SelectFilter("Color", "color_format", vals)
-
-class ReadingFilter(vals: Array<Pair<String, String?>>) : SelectFilter("Reading", "reading_format", vals)
 
 class TextFilter(name: String, private val queryKey: String) :
     Filter.Text(name),
@@ -45,11 +29,11 @@ class TextFilter(name: String, private val queryKey: String) :
     }
 }
 
-class CheckBoxFilter(name: String, private val queryKey: String, private val checkedValue: String = "1") :
+class CheckBoxFilter(name: String, private val queryKey: String) :
     Filter.CheckBox(name),
     UriQueryFilter {
     override fun addToQuery(builder: HttpUrl.Builder) {
-        if (state) builder.addQueryParameter(queryKey, checkedValue)
+        if (state) builder.addQueryParameter(queryKey, "1")
     }
 }
 
@@ -106,42 +90,10 @@ internal val seriesTagOptions: Array<Pair<String, String?>> = arrayOf(
     "BL" to "BL",
 )
 
-internal val fallbackGenres: Array<Pair<String, String>> = arrayOf(
-    "Action" to "action",
-    "Adult" to "adult",
-    "Adventure" to "adventure",
-    "Comedy" to "comedy",
-    "Drama" to "drama",
-    "Ecchi" to "ecchi",
-    "Fantasy" to "fantasy",
-    "Gender Bender" to "gender-bender",
-    "Harem" to "harem",
-    "Historical" to "historical",
-    "Horror" to "horror",
-    "Isekai" to "isekai",
-    "Josei" to "josei",
-    "Martial Arts" to "martial-arts",
-    "Mature" to "mature",
-    "Mystery" to "mystery",
-    "Psychological" to "psychological",
-    "Romance" to "romance",
-    "School Life" to "school-life",
-    "Sci Fi" to "sci-fi",
-    "Seinen" to "seinen",
-    "Shoujo" to "shoujo",
-    "Slice Of Life" to "slice-of-life",
-    "Smut" to "smut",
-    "Sports" to "sports",
-    "Supernatural" to "supernatural",
-    "Thriller" to "thriller",
-    "Tragedy" to "tragedy",
-)
-
-internal fun genreOptions(data: JsonElement?, overloadedGenres: Set<String>) = buildList {
-    add("All" to null)
-    val genres = data?.parseAs<List<GenreDto>>()
-        ?.takeIf { it.isNotEmpty() }
-        ?.map { it.name to it.slug }
-        ?: fallbackGenres.toList()
-    addAll(genres.filterNot { it.second.isEmpty() || it.second in overloadedGenres })
-}.toTypedArray()
+internal fun genreOptions(data: JsonElement?, overloadedGenres: Set<String>): Array<Pair<String, String?>>? {
+    val genres = data?.parseAs<List<GenreDto>>()?.takeIf { it.isNotEmpty() } ?: return null
+    return buildList {
+        add("All" to null)
+        genres.filterNot { it.slug.isEmpty() || it.slug in overloadedGenres }.forEach { add(it.name to it.slug) }
+    }.toTypedArray()
+}
