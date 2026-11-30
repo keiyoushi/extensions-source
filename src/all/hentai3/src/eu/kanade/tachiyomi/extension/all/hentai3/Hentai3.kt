@@ -3,13 +3,6 @@ package eu.kanade.tachiyomi.extension.all.hentai3
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
-import eu.kanade.tachiyomi.extension.all.hentai3.Hentai3Utils.getArtists
-import eu.kanade.tachiyomi.extension.all.hentai3.Hentai3Utils.getCodes
-import eu.kanade.tachiyomi.extension.all.hentai3.Hentai3Utils.getDescriptions
-import eu.kanade.tachiyomi.extension.all.hentai3.Hentai3Utils.getGroups
-import eu.kanade.tachiyomi.extension.all.hentai3.Hentai3Utils.getNumPages
-import eu.kanade.tachiyomi.extension.all.hentai3.Hentai3Utils.getTags
-import eu.kanade.tachiyomi.extension.all.hentai3.Hentai3Utils.getTime
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
