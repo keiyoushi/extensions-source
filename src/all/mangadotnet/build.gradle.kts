@@ -58,7 +58,7 @@ keiyoushi {
     oldIds.forEach { (langCode, oldId) ->
         source {
             lang = langCode
-            baseUrl { 
+            baseUrl {
                 mirrors(
                     "https://mangadot.to",
                     "https://mangadot.net",
@@ -80,7 +80,7 @@ keiyoushi {
     newLangs.forEach { langCode ->
         source {
             lang = langCode
-            baseUrl { 
+            baseUrl {
                 mirrors(
                     "https://mangadot.to",
                     "https://mangadot.net",
