@@ -82,7 +82,7 @@ class MangaDto(
                 alternativeTitles.forEach { append("- ", it.trim(), "\n") }
             }
         }.trim().ifEmpty { null }
-        genre = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + genres.orEmpty().map { it.name })
+        genre = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + this@MangaDto.genres.orEmpty().map { it.name })
             .distinct()
             .ifEmpty { null }
             ?.joinToString()

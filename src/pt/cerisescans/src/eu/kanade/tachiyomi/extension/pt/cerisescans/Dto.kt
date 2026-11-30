@@ -35,7 +35,7 @@ class ComicDto(
         author = this@ComicDto.author
         artist = this@ComicDto.artist
         description = this@ComicDto.description
-        genre = genres?.joinToString()
+        genre = this@ComicDto.genres?.joinToString()
         status = when (this@ComicDto.status?.lowercase()) {
             "ongoing" -> SManga.ONGOING
             "completed" -> SManga.COMPLETED
@@ -55,8 +55,8 @@ class ChapterDto(
 ) {
     fun toSChapter() = SChapter.create().apply {
         url = id
-        name = title.ifBlank { "Capítulo ${number.removeSuffix(".0")}" }
-        chapter_number = number.toFloat()
+        name = title.ifBlank { "Capítulo ${this@ChapterDto.number.removeSuffix(".0")}" }
+        chapter_number = this@ChapterDto.number.toFloat()
         date_upload = Instant.tryParse(createdAt)
     }
 }

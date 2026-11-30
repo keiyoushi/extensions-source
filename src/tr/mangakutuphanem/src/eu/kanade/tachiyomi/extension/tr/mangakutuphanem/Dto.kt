@@ -73,7 +73,7 @@ class SeriesDto(
             .description(this@SeriesDto.description)
             .field("Kaynak", sourceName)
             .build()
-        genre = (listOfNotNull(format?.replaceFirstChar { it.titlecase(Locale.ROOT) }) + genres.orEmpty()).distinct().joinToString()
+        genre = (listOfNotNull(format?.replaceFirstChar { it.titlecase(Locale.ROOT) }) + this@SeriesDto.genres.orEmpty()).distinct().joinToString()
         status = when (this@SeriesDto.status?.lowercase()) {
             "devam ediyor" -> SManga.ONGOING
             "tamamlandı" -> SManga.COMPLETED
@@ -105,7 +105,7 @@ class ChapterDto(
     fun toSChapter(scanlator: String) = SChapter.create().apply {
         url = this@ChapterDto.url
         name = title
-        number?.let { chapter_number = it }
+        this@ChapterDto.number?.let { chapter_number = it }
         date_upload = parseDate(publishedAt)
         this.scanlator = scanlator
     }

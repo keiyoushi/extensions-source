@@ -45,7 +45,7 @@ class SeriesDto(
         thumbnail_url = avatar?.let { baseUrl + it.url }
         author = authors.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
-        genre = (listOfNotNull(type) + genres + tags).distinct().joinToString()
+        genre = (listOfNotNull(type) + this@SeriesDto.genres + tags).distinct().joinToString()
         status = when (this@SeriesDto.status?.lowercase()) {
             "ongoing" -> SManga.ONGOING
             "completed" -> SManga.COMPLETED

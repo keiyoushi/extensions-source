@@ -75,13 +75,13 @@ class ChapterDto(
 ) {
     fun toSChapter(manga: SManga, serieSlug: String) = SChapter.create().apply {
         val type = manga.memo["type"]!!.string
-        name = "Capítulo $number"
+        name = "Capítulo ${this@ChapterDto.number}"
         date_upload = dateFormat.tryParseDate(releaseDate)
-        chapter_number = number.toFloat()
+        chapter_number = this@ChapterDto.number.toFloat()
         url = id
         memo = buildJsonObject {
             put("id", id)
-            put("number", number)
+            put("number", this@ChapterDto.number)
             put("slug", serieSlug)
             put("type", type)
         }

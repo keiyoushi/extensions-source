@@ -46,7 +46,7 @@ class MangaDetailsDto(
         thumbnail_url = cover?.toCoverUrl(baseUrl)
         author = this@MangaDetailsDto.author?.takeIf { it.isNotBlank() }
         artist = this@MangaDetailsDto.artist?.takeIf { it.isNotBlank() }
-        genre = (listOfNotNull(type?.replaceFirstChar(Char::titlecase)) + genres).takeIf { it.isNotEmpty() }?.joinToString()
+        genre = (listOfNotNull(type?.replaceFirstChar(Char::titlecase)) + this@MangaDetailsDto.genres).takeIf { it.isNotEmpty() }?.joinToString()
         status = when (this@MangaDetailsDto.status?.lowercase()) {
             "ongoing" -> SManga.ONGOING
             "completed" -> SManga.COMPLETED
@@ -57,7 +57,7 @@ class MangaDetailsDto(
         description = MarkdownDescription.Builder()
             .field("Released", releaseYear?.toString())
             .description(this@MangaDetailsDto.description?.let { Jsoup.parseBodyFragment(it).body() })
-            .altTitles(listOfNotNull(altTitles))
+            .altTitles(listOfNotNull(this@MangaDetailsDto.altTitles))
             .build()
     }
 }

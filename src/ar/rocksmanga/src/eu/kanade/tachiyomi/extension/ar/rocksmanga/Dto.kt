@@ -40,7 +40,7 @@ class DetailsDto(val manga: MangaDto) {
                     append("أسماء أخرى:\n", it.joinToString("\n"))
                 }
             }.ifEmpty { null }
-            genre = genres.joinToString { it.name }.ifEmpty { null }
+            genre = this@MangaDto.genres.joinToString { it.name }.ifEmpty { null }
             thumbnail_url = coverUrl?.let { "$apiUrl$it" }
             status = when (this@MangaDto.status) {
                 "RELEASING" -> SManga.ONGOING
@@ -75,9 +75,9 @@ class ChapterListDto(val mangaSlug: String, val chapters: List<ChapterDto>) {
         @SerialName("created_at") private val createdAt: String? = null,
     ) {
         fun toSChapter(slug: String) = SChapter.create().apply {
-            url = "/manga/$slug/chapter/$number"
-            name = "الفصل $number" + (title?.takeIf { it.isNotBlank() }?.let { " - $it" } ?: "")
-            chapter_number = number.toFloatOrNull() ?: -1f
+            url = "/manga/$slug/chapter/${this@ChapterDto.number}"
+            name = "الفصل ${this@ChapterDto.number}" + (title?.takeIf { it.isNotBlank() }?.let { " - $it" } ?: "")
+            chapter_number = this@ChapterDto.number.toFloatOrNull() ?: -1f
             date_upload = Instant.tryParse(createdAt)
         }
     }

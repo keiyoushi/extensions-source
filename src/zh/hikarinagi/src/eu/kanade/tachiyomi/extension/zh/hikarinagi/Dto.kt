@@ -75,7 +75,7 @@ class ChapterItem(
 ) {
     fun toSChapter(cid: String, timestamp: Long) = SChapter.create().apply {
         url = id.toString()
-        name = title?.takeIf(String::isNotBlank) ?: number?.let { "第${it}话" }.orEmpty()
+        name = title?.takeIf(String::isNotBlank) ?: this@ChapterItem.number?.let { "第${it}话" }.orEmpty()
         scanlator = size?.let { "${it}P" }
         date_upload = timestamp
         memo = buildJsonObject { put("cid", cid) }

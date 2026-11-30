@@ -30,8 +30,8 @@ class ChapterDto(
 ) {
     fun toSChapter(): SChapter = SChapter.create().apply {
         name = title
-        chapter_number = number.toFloat()
-        url = "/volume-$volume/chapter-$number/#$mangaId"
+        chapter_number = this@ChapterDto.number.toFloat()
+        url = "/volume-${this@ChapterDto.volume}/chapter-${this@ChapterDto.number}/#$mangaId"
         date_upload = Instant.tryParse(releaseDate)
         scanlator = "Read Vagabond Manga"
     }

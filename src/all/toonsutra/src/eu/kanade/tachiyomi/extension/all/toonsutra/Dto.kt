@@ -67,7 +67,7 @@ class ComicDto(
         title = name.trim()
         thumbnail_url = thumbnail?.withoutExpiry()
         author = this@ComicDto.author
-        genre = genres?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct()?.joinToString()
+        genre = this@ComicDto.genres?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct()?.joinToString()
         status = if (completed == 1) SManga.COMPLETED else SManga.UNKNOWN
     }
 }
@@ -122,7 +122,7 @@ class ChapterDto(
 
     fun toSChapter(mangaUrl: String) = SChapter.create().apply {
         url = "$mangaUrl/episode/$id"
-        name = if (locked) "🔒 ${this@ChapterDto.name}" else this@ChapterDto.name
+        name = if (this@ChapterDto.locked) "🔒 ${this@ChapterDto.name}" else this@ChapterDto.name
         chapter_number = sequence
         date_upload = DATE_FORMAT.tryParseDate(publishDate, SITE_ZONE)
     }

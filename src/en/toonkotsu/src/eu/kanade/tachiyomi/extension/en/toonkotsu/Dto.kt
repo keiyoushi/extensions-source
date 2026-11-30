@@ -81,7 +81,7 @@ class SeriesDto(
     fun toSMangaDetails(baseUrl: String, showSpoilerTags: Boolean, showAdult: Boolean, mangabaka: MangabakaDto) = toSManga(baseUrl, showSpoilerTags).apply {
         val sources = mangabaka.sources
         description = MarkdownDescription.Builder().apply {
-            rating(score?.div(10.0))
+            rating(this@SeriesDto.score?.div(10.0))
             info(
                 (year ?: mangabaka.year)?.toString(),
                 (mangabaka.finalVolume ?: muStatus?.let { VOLUMES_REGEX.find(it)?.groupValues?.get(1) })?.let { "$it volumes" },
@@ -256,11 +256,11 @@ class ChapterDto(
     fun toSChapter(mangaUrl: String, withSourceCode: Boolean, nameFormat: String) = SChapter.create().apply {
         url = "$mangaUrl/$id"
         // The site shows the volume as a badge next to the label. Unnumbered chapters keep the label, or the app reads the volume as their number
-        val volumeBadge = volume?.trim()?.takeIf { number != null && it.isNotEmpty() && nameFormat != NAME_LABEL && !VOLUME_REGEX.containsMatchIn(label) }?.let { "Vol.$it" }
-        val numberPrefix = number?.toString()?.removeSuffix(".0")?.takeIf { nameFormat == NAME_VOLUME_NUMBER && NUMBER_REGEX.findAll(label).none { match -> match.value == it } }?.let { "Ch.$it" }
+        val volumeBadge = this@ChapterDto.volume?.trim()?.takeIf { this@ChapterDto.number != null && it.isNotEmpty() && nameFormat != NAME_LABEL && !VOLUME_REGEX.containsMatchIn(label) }?.let { "Vol.$it" }
+        val numberPrefix = this@ChapterDto.number?.toString()?.removeSuffix(".0")?.takeIf { nameFormat == NAME_VOLUME_NUMBER && NUMBER_REGEX.findAll(label).none { match -> match.value == it } }?.let { "Ch.$it" }
         name = listOfNotNull(volumeBadge, numberPrefix, label).joinToString(" ")
         // The site's own chapter number; names can count per season or per arc, or have none
-        number?.let { chapter_number = it.toFloat() }
+        this@ChapterDto.number?.let { chapter_number = it.toFloat() }
         date_upload = uploadedAt ?: 0L
         // The site has no names for its sources, only codes; "incomplete" is the site's word for a partial upload
         val notes = listOfNotNull(src?.takeIf { withSourceCode }, "incomplete".takeIf { partial })

@@ -37,7 +37,7 @@ class SeriesDto(
         title = if (english) titleEn ?: this@SeriesDto.title else this@SeriesDto.title
         thumbnail_url = cover
         description = if (english) synopsisEn ?: synopsis else synopsis
-        genre = (listOfNotNull(type) + genres).joinToString().ifEmpty { null }
+        genre = (listOfNotNull(type) + this@SeriesDto.genres).joinToString().ifEmpty { null }
         status = this@SeriesDto.status.orEmpty().lowercase().let {
             when {
                 "emisi" in it -> SManga.ONGOING
@@ -59,10 +59,10 @@ class ChapterDto(
     @SerialName("can_read") private val canRead: Boolean = true,
 ) {
     fun toSChapter(slug: String) = SChapter.create().apply {
-        url = "$slug/${number.toString().removeSuffix(".0")}"
+        url = "$slug/${this@ChapterDto.number.toString().removeSuffix(".0")}"
         // Early access chapters, to unlock with the site's currency until they turn free
         name = if (isPaid && !canRead) "🔒 $title" else title
-        chapter_number = number
+        chapter_number = this@ChapterDto.number
         date_upload = Instant.tryParse(date)
     }
 }

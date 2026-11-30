@@ -96,7 +96,7 @@ class ContentPageDto(
         url = slug
         title = this@ContentPageDto.title
         thumbnail_url = thumbnailUrl?.let { cdnUrl(it) }
-        genre = genres.joinToString { it.name }.ifEmpty { null }
+        genre = this@ContentPageDto.genres.joinToString { it.name }.ifEmpty { null }
         status = when (attribute("status")) {
             "ongoing" -> SManga.ONGOING
             "completed" -> SManga.COMPLETED

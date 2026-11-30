@@ -48,7 +48,7 @@ class WorkDto(
             )
             .description(fields.sinopsis?.stringValue)
             .build()
-        genre = (listOfNotNull(type) + genres).joinToString().ifEmpty { null }
+        genre = (listOfNotNull(type) + this@WorkDto.genres).joinToString().ifEmpty { null }
         status = when (this@WorkDto.status) {
             "emision" -> SManga.ONGOING
             "pausa" -> SManga.ON_HIATUS

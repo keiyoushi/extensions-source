@@ -105,7 +105,7 @@ class SMangaDto(
         genre = buildList {
             ageBracket(ageBracket)?.let { add(it) }
             add(mangaType(mangaType))
-            genres?.map { it.name }?.let { addAll(it) }
+            this@SMangaDto.genres?.map { it.name }?.let { addAll(it) }
             tags?.map { it.name }?.let { addAll(it) }
         }.joinToString()
         status = when (translationStatus) {
@@ -150,7 +150,7 @@ class ChaptersListDto(
 ) {
     fun toSChapter(mangaSlug: String, ageBracket: String?) = SChapter.create().apply {
         val vol = volumeOrder.toString().removeSuffix(".0")
-        val chp = number.toString().removeSuffix(".0")
+        val chp = this@ChaptersListDto.number.toString().removeSuffix(".0")
         val time = updatedDate ?: createdDate ?: ""
         name = when {
             this@ChaptersListDto.name.contains("Розділ") -> "Том $vol ${this@ChaptersListDto.name}"
@@ -158,7 +158,7 @@ class ChaptersListDto(
         }
         url = "$slug/$mangaSlug"
         date_upload = Instant.parseOrNull(time)?.toEpochMilliseconds() ?: 0L
-        chapter_number = number
+        chapter_number = this@ChaptersListDto.number
         scanlator = translationTeams?.joinToString { it.name }
         memo = buildJsonObject {
             put("age", ageBracket)

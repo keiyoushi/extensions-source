@@ -66,8 +66,8 @@ class GreenShitChapterSimpleDto(
     private val locked get() = if (!released) "🔒 " else ""
 
     fun toSChapter(): SChapter = SChapter.create().apply {
-        name = locked + this@GreenShitChapterSimpleDto.name
-        chapter_number = number ?: 0f
+        name = this@GreenShitChapterSimpleDto.locked + this@GreenShitChapterSimpleDto.name
+        chapter_number = this@GreenShitChapterSimpleDto.number ?: 0f
         url = "/capitulo/$id"
         date_upload = Instant.tryParse(createdAt)
     }

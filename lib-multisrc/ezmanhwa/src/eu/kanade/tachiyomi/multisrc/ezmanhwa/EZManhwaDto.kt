@@ -53,7 +53,7 @@ data class EZManhwaSeriesDto(
                 append("\n\nAlternative Titles: $alternativeTitles")
             }
         }.trim().takeIf { it.isNotBlank() }
-        genre = genres?.joinToString { it.name }
+        genre = this@EZManhwaSeriesDto.genres?.joinToString { it.name }
         status = when (this@EZManhwaSeriesDto.status) {
             "ONGOING", "MASS_RELEASED" -> SManga.ONGOING
             "COMPLETED" -> SManga.COMPLETED
@@ -89,7 +89,7 @@ data class EZManhwaChapterDto(
         // getChapterUrl uses:   $baseUrl/${chapter.url.replace("/chapters/", "/")}
         url = "series/$seriesSlug/chapters/$slug"
         val prefix = if (requiresPurchase == true) "\uD83D\uDD12 " else ""
-        val numStr = number?.let {
+        val numStr = this@EZManhwaChapterDto.number?.let {
             if (it % 1.0 == 0.0) it.toInt().toString() else it.toString()
         } ?: ""
 
@@ -107,7 +107,7 @@ data class EZManhwaChapterDto(
         }
 
         name = prefix + chapterName
-        chapter_number = number?.toFloat() ?: -1f
+        chapter_number = this@EZManhwaChapterDto.number?.toFloat() ?: -1f
         date_upload = EZMANHWA_DATE_FORMAT.tryParse(becameFreeAt ?: createdAt)
     }
 

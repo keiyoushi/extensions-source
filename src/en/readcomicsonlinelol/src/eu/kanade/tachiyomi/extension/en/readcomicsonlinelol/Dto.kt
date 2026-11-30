@@ -92,7 +92,7 @@ class SeriesDto(
         thumbnail_url = image
         author = writer?.name
         artist = illustrator?.name
-        genre = genres.joinToString().ifEmpty { null }
+        genre = this@SeriesDto.genres.joinToString().ifEmpty { null }
         status = mangaStatus
         if (status == SManga.COMPLETED) update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
         description = MarkdownDescription.Builder()

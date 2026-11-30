@@ -67,12 +67,12 @@ class SeriesDto(
         artist = artists.joinToString { it.name }.ifEmpty { null }
         description = buildString {
             synopsis?.let(::append)
-            if (altTitles.isNotEmpty()) {
+            if (this@SeriesDto.altTitles.isNotEmpty()) {
                 if (isNotEmpty()) append("\n\n")
-                append(altNamesLabel, ": ", altTitles.joinToString())
+                append(altNamesLabel, ": ", this@SeriesDto.altTitles.joinToString())
             }
         }.ifEmpty { null }
-        genre = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + genres.map { it.name } + tags.takeIf { withTags }.orEmpty().map { it.name })
+        genre = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + this@SeriesDto.genres.map { it.name } + tags.takeIf { withTags }.orEmpty().map { it.name })
             .distinctBy(String::lowercase).joinToString().ifEmpty { null }
         status = when (this@SeriesDto.status) {
             "ongoing" -> SManga.ONGOING
@@ -103,7 +103,7 @@ class ChapterDto(
 ) {
     fun toSChapter(seriesUrl: String, date: Long) = SChapter.create().apply {
         url = "$seriesUrl$slug/"
-        name = if (locked) "🔒 $label" else label
+        name = if (this@ChapterDto.locked) "🔒 $label" else label
         date_upload = date
     }
 }

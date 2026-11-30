@@ -86,7 +86,7 @@ class ChapterDto(
     @SerialName("created_at") private val date: String,
 ) {
     fun toSChapter(seriesPath: String, seriesSlug: String, intl: Intl): SChapter = SChapter.create().apply {
-        name = "${intl["chapter"]} ${number.toString().removeSuffix(".0")}"
+        name = "${intl["chapter"]} ${this@ChapterDto.number.toString().removeSuffix(".0")}"
         if (!this@ChapterDto.name.isNullOrBlank()) {
             name += " - ${this@ChapterDto.name}"
         }

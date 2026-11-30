@@ -193,8 +193,8 @@ class ChapterDto(
 
     fun toSChapter(slug: String) = SChapter.create().apply {
         url = id
-        name = listOfNotNull(volume?.let { "Том ${it.toString().removeSuffix(".0")}" }, title).joinToString(" ")
-        chapter_number = number.toFloat()
+        name = listOfNotNull(this@ChapterDto.volume?.let { "Том ${it.toString().removeSuffix(".0")}" }, title).joinToString(" ")
+        chapter_number = this@ChapterDto.number.toFloat()
         date_upload = Instant.tryParse(createdAt)
         scanlator = publisherNames
         memo = buildJsonObject { put("slug", slug) }

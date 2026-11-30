@@ -39,7 +39,7 @@ class Comic(
         author = authors.joinToString().ifEmpty { null }
         artist = author
         genre = buildList {
-            genres.mapTo(this, Name::toString)
+            this@Comic.genres.mapTo(this, Name::toString)
             add("Rating: $ageRating")
             if (isSuperHighQualitySupported) add("HD")
         }.joinToString()

@@ -16,6 +16,7 @@ import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferences
@@ -39,13 +40,13 @@ abstract class PornPics :
 
     override fun OkHttpClient.Builder.configureClient() = addCookie("pp_lang" to "")
 
-    val language: String
+    private val siteLanguage: String
         get() = when (lang) {
             "ja" -> "jp"
             else -> lang
         }
 
-    private val langPath get() = if (lang == "en") "" else "/$language"
+    private val langPath get() = if (lang == "en") "" else "/$siteLanguage"
 
     private val intl = Intl(
         language = lang,
@@ -54,13 +55,10 @@ abstract class PornPics :
         classLoader = this::class.java.classLoader!!,
     )
 
-    // Popular
     override suspend fun getPopularManga(page: Int) = getMangasPage(page, popular = true)
 
-    // Latest
     override suspend fun getLatestUpdates(page: Int) = getMangasPage(page, popular = false)
 
-    // MangasPage
     private val mangaSelector = "#main li.thumbwook > a.rel-link"
 
     private fun parseMangasPage(response: Response): MangasPage {
@@ -104,7 +102,7 @@ abstract class PornPics :
         val categoryId = 2585 + period
         val url = "$baseUrl/popular/api/galleries/list/".toHttpUrl().newBuilder()
             .addQueryParameterPage(page)
-            .addQueryParameter("lang", language)
+            .addQueryParameter("lang", siteLanguage)
             .addQueryParameter("period", period)
             .addQueryParameter("category_id", categoryId)
             .build()
@@ -124,7 +122,7 @@ abstract class PornPics :
 
     private suspend fun getSearchPage(query: String, recent: Boolean, page: Int): MangasPage {
         val url = "$baseUrl/search/srch.php".toHttpUrl().newBuilder().apply {
-            addQueryParameter("lang", language)
+            addQueryParameter("lang", siteLanguage)
             if (recent) addQueryParameter("date", "latest")
             addQueryParameterPage(page)
             addQueryParameter("q", query)
@@ -132,7 +130,6 @@ abstract class PornPics :
         return parseMangasPage(client.get(url, Fetch.XHR))
     }
 
-    // Search
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host ||
             url.pathSegments.count(String::isNotBlank) < 2 ||
@@ -165,7 +162,6 @@ abstract class PornPics :
 
     override val supportRelatedMangasBySearch = true
 
-    // Manga update
     override suspend fun fetchMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
@@ -186,7 +182,9 @@ abstract class PornPics :
             status = SManga.COMPLETED
             author = infoEl?.select("div.gallery-info__item:nth-child(2) a")?.joinToString { it.text() }
             genre = infoEl?.select("div.gallery-info__item:not(:nth-child(2)) a")?.joinToString { it.text() }
-            description = infoEl?.select(".info-rate, .info-views")?.eachText()?.joinToString(" ")
+            description = MarkdownDescription.Builder()
+                .info(*infoEl?.select(".info-rate, .info-views")?.eachText().orEmpty().toTypedArray())
+                .build()
         }
 
         return SMangaUpdate(
@@ -201,7 +199,6 @@ abstract class PornPics :
         )
     }
 
-    // Pages
     override suspend fun getPageList(chapter: SChapter) = client.get(
         getChapterUrl(chapter),
         Fetch.DOCUMENT,
@@ -209,7 +206,6 @@ abstract class PornPics :
         Page(index, imageUrl = element.absUrl("href"))
     }
 
-    // Filters
     override val supportsFilterFetching = true
 
     override suspend fun fetchFilterData(): JsonElement {
@@ -259,7 +255,6 @@ abstract class PornPics :
         },
     )
 
-    // Preferences
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         Preferences.buildPreferences(screen.context, intl).forEach(screen::addPreference)
     }

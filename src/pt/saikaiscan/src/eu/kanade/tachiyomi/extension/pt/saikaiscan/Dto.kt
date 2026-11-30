@@ -45,7 +45,7 @@ class Story(
         title = this@Story.title
         author = authors.joinToString { it.name }
         artist = artists.joinToString { it.name }
-        genre = genres.joinToString { it.name }
+        genre = this@Story.genres.joinToString { it.name }
         status = when (this@Story.status?.name) {
             "Concluído" -> SManga.COMPLETED
             "Em Andamento" -> SManga.ONGOING

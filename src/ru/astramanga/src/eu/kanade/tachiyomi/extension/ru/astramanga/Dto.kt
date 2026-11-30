@@ -69,7 +69,7 @@ class TitleDto(
         }.trim()
         genre = buildList {
             type?.let { add(typeName(it)) }
-            genres?.mapNotNull { it.name }?.let { addAll(it) }
+            this@TitleDto.genres?.mapNotNull { it.name }?.let { addAll(it) }
             tags?.mapNotNull { it.name }?.let { addAll(it) }
         }.filter { it.isNotBlank() }.distinct().joinToString()
         status = parseStatus(this@TitleDto.status)
@@ -126,7 +126,7 @@ class ChapterDto(
             append("Глава ${numberStr()}")
             this@ChapterDto.name?.takeIf { it.isNotBlank() && !chapterCheck.matches(it) }?.let { append(" — $it") }
         }
-        chapter_number = number
+        chapter_number = this@ChapterDto.number
         date_upload = Instant.tryParse(publishedAt)
         translator?.takeIf(String::isNotBlank)?.let { scanlator = translator }
     }

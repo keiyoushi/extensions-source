@@ -66,7 +66,7 @@ class MangaDto(
         }.takeIf { it.isNotBlank() }
         author = this@MangaDto.author
         artist = this@MangaDto.artist
-        genre = genres?.joinToString()
+        genre = this@MangaDto.genres?.joinToString()
         status = when (this@MangaDto.status?.lowercase()) {
             "ongoing", "em andamento" -> SManga.ONGOING
             "completed", "completo" -> SManga.COMPLETED

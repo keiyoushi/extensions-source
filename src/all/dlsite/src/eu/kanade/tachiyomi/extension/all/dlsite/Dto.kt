@@ -87,7 +87,7 @@ class ProductDto(
         genre = buildList {
             workTypeString?.let(::add)
             bookType?.name?.let(::add)
-            addAll(genres.map { it.name })
+            addAll(this@ProductDto.genres.map { it.name })
             if (options.orEmpty().split('#').any { it in DLsite.AI_OPTIONS }) add("AI Generated")
         }.joinToString().ifEmpty { null }
         description = description(null, workUrl)

@@ -134,7 +134,7 @@ class ChapterDto(
     fun toSChapter(slug: String, unlocked: Set<Int> = emptySet()) = SChapter.create().apply {
         url = path(slug)
         name = displayName(unlocked)
-        chapter_number = number
+        chapter_number = this@ChapterDto.number
         date_upload = uploadDate
         memo = buildJsonObject { put("id", id.toString()) }
     }

@@ -159,7 +159,7 @@ class PoolDto(
             description = MarkdownDescription.Builder()
                 .info(
                     if (posts.size < postCount) "${posts.size} of $postCount pages" else "$postCount pages",
-                    CONTENT_RATINGS[rating],
+                    CONTENT_RATINGS[this@PoolDto.rating],
                     tags.namesOf(TAG_LANGUAGE),
                     favCount?.takeIf { it > 0 }?.let { "♥ $it" },
                 )
