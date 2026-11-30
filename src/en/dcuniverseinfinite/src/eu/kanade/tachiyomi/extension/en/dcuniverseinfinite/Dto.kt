@@ -25,8 +25,8 @@ class DateRangeDto(
 
 @Serializable
 class SearchResponseDto(
-    private val records: Map<String, List<RecordDto>> = emptyMap(),
-    private val info: Map<String, SearchInfoDto> = emptyMap(),
+    private val records: Map<String, List<RecordDto>>,
+    private val info: Map<String, SearchInfoDto>,
 ) {
     val items: List<RecordDto>
         get() = records.values.firstOrNull().orEmpty()
@@ -37,8 +37,8 @@ class SearchResponseDto(
 
 @Serializable
 class SearchInfoDto(
-    @SerialName("current_page") val currentPage: Int = 1,
-    @SerialName("num_pages") val numPages: Int = 1,
+    @SerialName("current_page") val currentPage: Int,
+    @SerialName("num_pages") val numPages: Int,
 )
 
 @Serializable
@@ -58,20 +58,20 @@ class SeriesDto(
     val description: String? = null,
     @SerialName("age_rating") val ageRating: String? = null,
     @SerialName("base_asset_url") val baseAssetUrl: String? = null,
-    val tags: List<TagDto> = emptyList(),
-    @SerialName("num_books") val numBooks: Map<String, Int> = emptyMap(),
+    val tags: List<TagDto>? = null,
+    @SerialName("num_books") val numBooks: Map<String, Int>,
 )
 
 @Serializable
 class TagDto(
-    val name: String,
-    val categories: List<String> = emptyList(),
+    val name: String? = null,
+    val categories: List<String>? = null,
 )
 
 @Serializable
 class SeriesBooksDto(
-    @SerialName("num_pages") val numPages: Int = 1,
-    val values: List<SeriesBookDto> = emptyList(),
+    @SerialName("num_pages") val numPages: Int,
+    val values: List<SeriesBookDto>,
 )
 
 @Serializable
@@ -82,8 +82,8 @@ class SeriesBookDto(
     @SerialName("issue_number") val issueNumber: String? = null,
     @SerialName("publish_date") val publishDate: String? = null,
     @SerialName("release_date") val releaseDate: String? = null,
-    val authors: List<CreatorDto> = emptyList(),
-    val pencillers: List<CreatorDto> = emptyList(),
+    val authors: List<CreatorDto>,
+    val pencillers: List<CreatorDto>,
 )
 
 @Serializable
@@ -93,14 +93,14 @@ class CreatorDto(
 
 @Serializable
 class RightsDto(
-    val rights: RightsInfoDto = RightsInfoDto(),
+    val rights: RightsInfoDto,
     @SerialName("user_guid") val userGuid: String? = null,
 )
 
 @Serializable
 class RightsInfoDto(
-    @SerialName("can_read") val canRead: Boolean = false,
-    @SerialName("hd_available") val hdAvailable: Boolean = false,
+    @SerialName("can_read") val canRead: Boolean,
+    @SerialName("hd_available") val hdAvailable: Boolean,
 )
 
 @Serializable
@@ -108,8 +108,8 @@ class DownloadDto(
     val uuid: String,
     @SerialName("job_id") val jobId: String,
     val format: String,
-    @SerialName("num_pages") val numPages: Int = 1,
-    val images: List<DownloadImageDto> = emptyList(),
+    @SerialName("num_pages") val numPages: Int,
+    val images: List<DownloadImageDto>,
 )
 
 @Serializable
@@ -119,22 +119,47 @@ class DownloadImageDto(
 )
 
 @Serializable
+class BrowseResponseDto(
+    @SerialName("collection_items") val collectionItems: List<BrowseCollectionItemDto>,
+)
+
+@Serializable
+class BrowseCollectionItemDto(
+    val item: BrowseItemDto,
+)
+
+@Serializable
+class BrowseItemDto(
+    val metadata: BrowseMetadataDto,
+)
+
+@Serializable
+class BrowseMetadataDto(
+    @SerialName("filter_sets") val filterSets: Map<String, BrowseFilterSetDto>,
+)
+
+@Serializable
+class BrowseFilterSetDto(
+    @SerialName("browse_filter_sections") val browseFilterSections: List<BrowseSectionDto>,
+)
+
+@Serializable
 class BrowseSectionDto(
     val name: String,
     @SerialName("document_type") val documentType: String? = null,
-    @SerialName("browse_filters") val browseFilters: List<BrowseFilterDto> = emptyList(),
+    @SerialName("browse_filters") val browseFilters: List<BrowseFilterDto>,
 )
 
 @Serializable
 class BrowseFilterDto(
     val name: String,
-    val search: List<BrowseSearchDto> = emptyList(),
+    val search: List<BrowseSearchDto>,
 )
 
 @Serializable
 class BrowseSearchDto(
     @SerialName("filter_key") val filterKey: String,
-    @SerialName("filter_value") val filterValue: String = "",
+    @SerialName("filter_value") val filterValue: String? = null,
     @SerialName("filter_type") val filterType: String? = null,
 )
 

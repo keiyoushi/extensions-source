@@ -1,9 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.dcuniverseinfinite
 
 import android.util.Base64
-import androidx.preference.PreferenceScreen
-import androidx.preference.SwitchPreferenceCompat
-import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
@@ -19,7 +16,6 @@ import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.aesDecryptWithPrependedIv
 import keiyoushi.utils.firstInstanceOrNull
-import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.sha256
 import keiyoushi.utils.stringOrNull
@@ -46,14 +42,10 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 @Source
-abstract class DCUniverseInfinite :
-    KeiSource(),
-    ConfigurableSource {
+abstract class DCUniverseInfinite : KeiSource() {
 
     private val apiUrl get() = "$baseUrl/api"
     private val apiHost get() = baseUrl.toHttpUrl().host
-
-    private val preferences by getPreferencesLazy()
 
     private val dateFormat = DateTimeFormatter.ISO_LOCAL_DATE
 
@@ -68,17 +60,10 @@ abstract class DCUniverseInfinite :
             }
         }
         val response = chain.proceed(request)
-        if (response.code == 401 || response.code == 403) {
-            val path = request.url.encodedPath
-            // Only the rights check means a bad login; a refused HD download must reach getPageList's SD fallback.
-            if (request.url.host == apiHost && "rights" in request.url.pathSegments) {
-                response.close()
-                throw IOException("${authErrorMessage()} [HTTP ${response.code} at $path]")
-            }
-            if (request.url.host == READER_HOST) {
-                response.close()
-                throw IOException("Image blocked (HTTP ${response.code}). The signed image URL was rejected or expired.")
-            }
+        // Only the session and rights calls mean a bad login; a refused HD download must reach getPageList's SD fallback.
+        if ((response.code == 401 || response.code == 403) && request.url.host == apiHost && request.url.pathSegments.any { it in AUTH_PATHS }) {
+            response.close()
+            throw IOException(authErrorMessage())
         }
         response
     }.addInterceptor { decryptPage(it) }
@@ -112,25 +97,8 @@ abstract class DCUniverseInfinite :
     // The browser calls set_cookie before every rights check; it turns the auth
     // token into a fresh HttpOnly session cookie.
     private suspend fun refreshSessionCookie() {
-        runCatching {
-            client.post(
-                "$apiUrl/users/set_cookie?trans=en",
-                headers,
-                Fetch.XHR,
-                "".toRequestBody(),
-                ensureSuccess = false,
-            ).close()
-        }
-    }
-
-    override fun setupPreferenceScreen(screen: PreferenceScreen) {
-        SwitchPreferenceCompat(screen.context).apply {
-            key = PREF_HIDE_LOCKED
-            title = "Hide chapters you can't read"
-            summary = "Hide issues that need a subscription your account doesn't have. " +
-                "Checks each issue, so chapter lists load slower."
-            setDefaultValue(false)
-        }.also(screen::addPreference)
+        if (sessionToken().isEmpty()) return
+        client.post("$apiUrl/users/set_cookie?trans=en", headers, Fetch.XHR, "".toRequestBody()).close()
     }
 
     // Popular
@@ -212,8 +180,8 @@ abstract class DCUniverseInfinite :
     ): SMangaUpdate {
         val seriesUuid = manga.url
         val series = fetchSeries(seriesUuid)
-        // Series have separate book lists per type (issues, volumes, omnibus editions).
-        val types = series.numBooks.keys.ifEmpty { setOf("issue") }.sortedBy { BOOK_TYPES.indexOf(it).takeIf { i -> i >= 0 } ?: BOOK_TYPES.size }
+        // Series have separate book lists per type (issues, volumes, omnibus editions); num_books always lists every type.
+        val types = series.numBooks.filterValues { it > 0 }.keys.sortedBy { BOOK_TYPES.indexOf(it).takeIf { i -> i >= 0 } ?: BOOK_TYPES.size }
         val booksByType = if (fetchChapters) {
             types.associateWith { fetchAllBooks(seriesUuid, it) }
         } else {
@@ -248,8 +216,8 @@ abstract class DCUniverseInfinite :
         title = this@toSManga.title
         description = this@toSManga.description
         thumbnail_url = baseAssetUrl?.let { "$it/box.jpg?w=600&auto=format,compress" }
-        genre = tags
-            .filter { it.categories.none { c -> c.equals("Data Driven", true) } }
+        genre = tags.orEmpty()
+            .filter { it.categories.orEmpty().none { c -> c.equals("Data Driven", true) } }
             .map { it.name }
             .plus(ageRating?.takeIf { it.isNotBlank() })
             .filterNotNull()
@@ -259,29 +227,11 @@ abstract class DCUniverseInfinite :
         status = SManga.UNKNOWN
     }
 
-    private suspend fun List<SeriesBookDto>.toSChapters(type: String): List<SChapter> {
+    private fun List<SeriesBookDto>.toSChapters(type: String): List<SChapter> {
+        val chapters = map { it.toSChapter(type) }
         // The API doesn't return issues in number order, so sort them for the reader's chapter order.
-        val indexed = map { book -> book to book.toSChapter(type) }
-            .let { list -> if (type == "issue") list.sortedBy { it.second.chapter_number } else list }
-        val visible = if (preferences.getBoolean(PREF_HIDE_LOCKED, false)) {
-            refreshSessionCookie()
-            indexed.filter { (book, _) -> canRead(book.uuid) }
-        } else {
-            indexed
-        }
-        return visible.map { it.second }.reversed()
-    }
-
-    private suspend fun canRead(bookUuid: String): Boolean = try {
-        val response = fetchRights(bookUuid)
-        if (response.code == 200) {
-            decodeJwtPayload(response.parseAs<String>()).parseAs<RightsDto>().rights.canRead
-        } else {
-            response.close()
-            false
-        }
-    } catch (_: Exception) {
-        false
+        val sorted = if (type == "issue") chapters.sortedBy { it.chapter_number } else chapters
+        return sorted.reversed()
     }
 
     private fun SeriesBookDto.toSChapter(type: String): SChapter = SChapter.create().apply {
@@ -300,17 +250,9 @@ abstract class DCUniverseInfinite :
 
     // Pages
 
-    private suspend fun fetchRights(bookUuid: String): Response = client.get("$apiUrl/5/1/rights/comic/$bookUuid?trans=en", headers, Fetch.XHR, ensureSuccess = false)
-
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         refreshSessionCookie()
-        val uuid = chapter.url
-        val response = fetchRights(uuid)
-        if (response.code != 200) {
-            response.close()
-            throw IOException("Rights check failed (HTTP ${response.code}). Check your login in WebView.")
-        }
-        val jwt = response.parseAs<String>()
+        val jwt = client.get("$apiUrl/5/1/rights/comic/${chapter.url}?trans=en", headers, Fetch.XHR).parseAs<String>()
         val rights = decodeJwtPayload(jwt).parseAs<RightsDto>()
         if (!rights.rights.canRead) {
             val message = if (rights.userGuid.isNullOrBlank()) {
@@ -324,19 +266,11 @@ abstract class DCUniverseInfinite :
         val pageHeaders = headersBuilder().set("x-auth-jwt", jwt).build()
 
         // Ask for the HD page list when the issue has one; fall back to SD.
-        val qualities = if (rights.rights.hdAvailable) listOf("HD", "SD") else listOf("SD")
-        var quality = qualities.first()
-        var manifest: DownloadDto? = null
-        for (q in qualities) {
-            val res = fetchDownload(1, q, pageHeaders)
-            if (res.isSuccessful) {
-                manifest = res.parseAs<DownloadDto>()
-                quality = q
-                break
-            }
-            res.close()
-        }
-        var current: DownloadDto = manifest ?: throw IOException("Could not load the page list for this issue.")
+        val hd = if (rights.rights.hdAvailable) fetchDownload(1, "HD", pageHeaders, ensureSuccess = false) else null
+        if (hd != null && !hd.isSuccessful) hd.close()
+        val hdPage = hd?.takeIf { it.isSuccessful }
+        val quality = if (hdPage != null) "HD" else "SD"
+        var current = (hdPage ?: fetchDownload(1, quality, pageHeaders)).parseAs<DownloadDto>()
 
         // The full page is AES-encrypted; the fragment carries the key material for decryptPage.
         val images = mutableListOf<String>()
@@ -347,23 +281,17 @@ abstract class DCUniverseInfinite :
             }
             if (pageNum >= current.numPages) break
             pageNum++
-            val res = fetchDownload(pageNum, quality, pageHeaders)
-            if (!res.isSuccessful) {
-                res.close()
-                throw IOException("Could not load page list part $pageNum of ${current.numPages} (HTTP ${res.code}).")
-            }
-            current = res.parseAs<DownloadDto>()
+            current = fetchDownload(pageNum, quality, pageHeaders).parseAs<DownloadDto>()
         }
-        if (images.isEmpty()) throw IOException("No pages found for this issue.")
 
         return images.mapIndexed { i, url -> Page(i, imageUrl = url) }
     }
 
-    private suspend fun fetchDownload(page: Int, quality: String, headers: Headers): Response = client.get(
+    private suspend fun fetchDownload(page: Int, quality: String, headers: Headers, ensureSuccess: Boolean = true): Response = client.get(
         "$apiUrl/comics/1/book/download/?page=$page&quality=$quality&trans=en",
         headers,
         Fetch.XHR,
-        ensureSuccess = false,
+        ensureSuccess = ensureSuccess,
     )
 
     // The reader's image host doesn't need the API headers.
@@ -376,29 +304,11 @@ abstract class DCUniverseInfinite :
 
     override val supportsFilterFetching = true
 
-    // The site's /comics page embeds its browse filter config as escaped JSON.
+    // Same browse config the app's Comics tab loads.
     override suspend fun fetchFilterData(): JsonElement {
-        val html = client.get("$baseUrl/comics", headers, Fetch.DOCUMENT).body.string()
-        val sections = mutableListOf<BrowseSectionDto>()
-        var i = html.indexOf(BROWSE_SECTIONS_KEY)
-        while (i != -1) {
-            val start = html.indexOf('[', i)
-            if (start == -1) break
-            var depth = 0
-            var end = start
-            while (end < html.length) {
-                when (html[end]) {
-                    '[' -> depth++
-                    ']' -> if (--depth == 0) break
-                }
-                end++
-            }
-            if (end >= html.length) break
-            val raw = html.substring(start, end + 1).replace("\\\"", "\"").replace("\\\\", "\\")
-            sections += raw.parseAs<List<BrowseSectionDto>>()
-            i = html.indexOf(BROWSE_SECTIONS_KEY, end)
-        }
-        return sections
+        val browse = client.get("$apiUrl/5/2/homepage/browsecomics_v3?trans=en", headers, Fetch.XHR).parseAs<BrowseResponseDto>()
+        return browse.collectionItems.first().item.metadata.filterSets.values
+            .flatMap { it.browseFilterSections }
             .filter { it.documentType == DOC_TYPE }
             .distinctBy { it.name }
             .map { section ->
@@ -406,8 +316,8 @@ abstract class DCUniverseInfinite :
                     section.name,
                     section.browseFilters.mapNotNull { filter ->
                         // Date ranges have their own year filters.
-                        val search = filter.search.singleOrNull()?.takeIf { it.filterType != "range" && it.filterValue.isNotEmpty() }
-                        search?.let { FilterOption(filter.name, it.filterKey, it.filterValue) }
+                        val search = filter.search.singleOrNull()?.takeIf { it.filterType != "range" }
+                        search?.filterValue?.takeIf { it.isNotEmpty() }?.let { FilterOption(filter.name, search.filterKey, it) }
                     },
                 )
             }
@@ -454,23 +364,17 @@ abstract class DCUniverseInfinite :
 
     private fun JsonObject.slug(): String = this[MEMO_SLUG]?.stringOrNull ?: "comic"
 
-    private fun decodeJwtPayload(jwt: String): String {
-        val payload = jwt.split(".").getOrNull(1)
-            ?: throw IOException("Invalid rights token")
-        return String(Base64.decode(payload, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP))
-    }
+    private fun decodeJwtPayload(jwt: String): String = String(Base64.decode(jwt.split(".")[1], Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP))
 
     companion object {
         private const val CONSUMER_KEY = "DA59dtVXYLxajktV"
-        private const val READER_HOST = "reader.dcuniverseinfinite.com"
         private const val PER_PAGE = 20
-        private const val PREF_HIDE_LOCKED = "pref_hide_locked"
+        private val AUTH_PATHS = setOf("rights", "set_cookie")
         private val JPEG_MEDIA_TYPE = "image/jpeg".toMediaType()
 
         private const val DOC_TYPE = "comicseries"
         private const val MEMO_SLUG = "slug"
         private val ISSUE_NUMBER_REGEX = Regex("""\d+(\.\d+)?""")
-        private const val BROWSE_SECTIONS_KEY = "browse_filter_sections"
         private val BOOK_TYPES = listOf("issue", "volume", "omnibus")
         private val BOOK_TYPE_LABELS = mapOf("issue" to "Issues", "volume" to "Volumes", "omnibus" to "Omnibus")
         private const val TRENDING_KEY = "data_driven_tags"
