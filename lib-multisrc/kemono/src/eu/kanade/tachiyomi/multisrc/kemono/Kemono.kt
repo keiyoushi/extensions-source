@@ -1423,16 +1423,6 @@ abstract class Kemono :
             )
             entryValues = arrayOf("auto", "auto_archive", "auto_image", "archives", "images", "all")
             setDefaultValue("auto")
-            setOnPreferenceChangeListener { _, newValue ->
-                if (newValue != value) {
-                    Toast.makeText(
-                        screen.context,
-                        "Please clear chapter cache or wait an hour to reload pages.",
-                        Toast.LENGTH_LONG,
-                    ).show()
-                }
-                true
-            }
         }.let(screen::addPreference)
 
         SwitchPreferenceCompat(screen.context).apply {
