@@ -1,169 +1,287 @@
 package eu.kanade.tachiyomi.extension.en.theblank
 
-import eu.kanade.tachiyomi.multisrc.pam.CheckBoxGroup
-import eu.kanade.tachiyomi.multisrc.pam.NumberFilter
-import eu.kanade.tachiyomi.multisrc.pam.Pam
-import eu.kanade.tachiyomi.multisrc.pam.SortFilter
-import eu.kanade.tachiyomi.multisrc.pam.TriStateGroupFilter
-import eu.kanade.tachiyomi.multisrc.pam.TypeGroupFilter
-import eu.kanade.tachiyomi.source.model.Filter
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
+import eu.kanade.tachiyomi.source.model.MangasPage
+import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.source.model.SChapter
+import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.network.Fetch
+import keiyoushi.network.get
+import keiyoushi.network.rateLimit
+import keiyoushi.source.KeiSource
+import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.parseAs
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
+import okhttp3.Headers
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import java.io.IOException
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 @Source
-abstract class TheBlank : Pam() {
+abstract class TheBlank : KeiSource() {
 
-    override val popularFilters = FilterList(SortFilter("Sort", sortValues, Filter.Sort.Selection(3, false)))
-    override val latestFilters = FilterList(SortFilter("Sort", sortValues, Filter.Sort.Selection(2, false)))
+    private val apiUrl get() = "$baseUrl/api/partner/v1"
 
-    override fun getFilterList(data: JsonElement?): FilterList = FilterList(
-        SortFilter("Sort", sortValues),
+    override val supportsLatest = false
+
+    // User-Agent and Key issued by G. Nox Belli
+    override fun Headers.Builder.configureHeaders(): Headers.Builder = apply {
+        set("user-agent", "TheBlank-Partner-Keiyoushi/1.0 (+partner; tbk-3869481e2821adc16d9c)")
+        set("Authorization", "Bearer epk_1dTedOiaKevHqQcUrb8v6lKQ84lGuHzEvU7n1HM5agY")
+    }
+
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
+        addInterceptor(::retryAfter)
+        addInterceptor(::resolveMedia)
+        // our key allows 120 requests a minute; stay a bit under it
+        rateLimit(permits = 100, period = 1.minutes, interval = 500.milliseconds)
+    }
+
+    @Volatile
+    private var resumeAt = Instant.DISTANT_PAST
+
+    private fun retryAfter(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        var retries = 0
+        while (true) {
+            val wait = resumeAt - Clock.System.now()
+            if (wait.isPositive()) Thread.sleep(wait.inWholeMilliseconds)
+
+            val response = chain.proceed(request)
+            if (response.code != 429 || retries == 2) return response
+            val seconds = response.header("Retry-After")?.toLongOrNull() ?: return response
+            response.close()
+            synchronized(this) { resumeAt = maxOf(resumeAt, Clock.System.now() + seconds.seconds) }
+            retries++
+        }
+    }
+
+    override fun getHomeUrl(): String = "$baseUrl/partner/login"
+
+    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+
+    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
+        val genres = filters.firstInstanceOrNull<GenreFilter>()
+        val included = genres?.included.orEmpty()
+        val excluded = genres?.excluded.orEmpty()
+        val types = filters.firstInstanceOrNull<TypeFilter>()?.checked.orEmpty()
+        val statuses = filters.firstInstanceOrNull<StatusFilter>()?.checked.orEmpty()
+        val sort = filters.firstInstanceOrNull<SortFilter>()?.state
+
+        val series = fetchSeries()
+            .distinctBy { it.uid }
+            .filter { series ->
+                val seriesGenres = series.genres.map { it.lowercase() }
+                (query.isBlank() || (series.alternativeTitles + series.title).any { it.contains(query.trim(), ignoreCase = true) }) &&
+                    seriesGenres.containsAll(included) &&
+                    seriesGenres.none { it in excluded } &&
+                    (types.isEmpty() || series.type?.lowercase() in types) &&
+                    (statuses.isEmpty() || series.status in statuses)
+            }
+            .let { list ->
+                when (sort?.index) {
+                    1 -> list.sortedBy { it.updatedAt }
+                    2 -> list.sortedBy { it.title.lowercase() }
+                    else -> list.sortedBy { it.lastChapterAt }
+                }
+            }
+            .let { if (sort?.ascending == true) it else it.reversed() }
+
+        return MangasPage(series.map { it.toSManga() }, false)
+    }
+
+    override fun getFilterList(data: JsonElement?) = FilterList(
+        SortFilter(),
         GenreFilter(),
         TypeFilter(),
         StatusFilter(),
-        NumberFilter("Year from", "year_min"),
-        NumberFilter("Year to", "year_max"),
-        NumberFilter("Chapters from", "chapters_min"),
-        NumberFilter("Chapters to", "chapters_max"),
     )
 
-    private class GenreFilter : TriStateGroupFilter("Genres", genres)
-    private class TypeFilter : TypeGroupFilter("Types", type)
-    private class StatusFilter : CheckBoxGroup("Status", status)
+    override fun getMangaUrl(manga: SManga): String = baseUrl.toHttpUrl().newBuilder()
+        .addPathSegment("library")
+        .addQueryParameter("search", manga.title)
+        .toString()
+
+    override suspend fun fetchMangaUpdate(
+        manga: SManga,
+        chapters: List<SChapter>,
+        fetchDetails: Boolean,
+        fetchChapters: Boolean,
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (fetchDetails) {
+                apiGet("$apiUrl/series/${manga.url}").parseAs<DataResponse<SeriesDto>>().data
+                    .also { putCovers(listOf(it)) }
+                    .toSManga()
+            } else {
+                manga
+            }
+        },
+        chapters = {
+            if (fetchChapters) {
+                fetchAll<ChapterDto>("$apiUrl/series/${manga.url}/chapters").toSChapters()
+            } else {
+                chapters
+            }
+        },
+    )
+
+    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/library"
+
+    override suspend fun getPageList(chapter: SChapter): List<Page> = fetchChapterPages(chapter.url).toPages()
+
+    private suspend fun fetchSeries(): List<SeriesDto> = fetchAll<SeriesDto>("$apiUrl/series").also(::putCovers)
+
+    private suspend fun fetchChapterPages(uid: String): ChapterPagesDto = apiGet("$apiUrl/chapters/$uid")
+        .parseAs<DataResponse<ChapterPagesDto>>().data
+        .also(::putPages)
+
+    private suspend inline fun <reified T> fetchAll(url: String): List<T> = buildList {
+        val firstPage = url.toHttpUrl().newBuilder().addQueryParameter("limit", "100").build()
+        var cursor: String? = null
+        do {
+            val pageUrl = cursor?.let { firstPage.newBuilder().addQueryParameter("cursor", it).build() } ?: firstPage
+            val page = apiGet(pageUrl).parseAs<ListResponse<T>>()
+            addAll(page.data)
+            cursor = page.nextCursor
+        } while (cursor != null)
+    }
+
+    private suspend fun apiGet(url: HttpUrl): Response {
+        checkAccount()
+        val response = client.get(url, Fetch.XHR, ensureSuccess = false)
+        if (response.code == 404) {
+            response.close()
+            // A revoked or replaced account token only shows as a 404
+            account = null
+            checkAccount()
+            return client.get(url, Fetch.XHR)
+        }
+        if (!response.isSuccessful) {
+            response.close()
+            throw HttpException(response.code)
+        }
+        return response
+    }
+
+    private suspend fun apiGet(url: String): Response = apiGet(url.toHttpUrl())
+
+    private class AccountState(val cookies: Int, val signedIn: Boolean)
+
+    @Volatile
+    private var account: AccountState? = null
+    private val accountMutex = Mutex()
+
+    // /me is asked again only when the API's cookies change, e.g. after signing in via WebView
+    private suspend fun checkAccount() {
+        val state = account?.takeIf { it.cookies == apiCookies() } ?: accountMutex.withLock {
+            account?.takeIf { it.cookies == apiCookies() } ?: run {
+                val me = client.get("$apiUrl/me", Fetch.XHR).parseAs<MeDto>().account
+                AccountState(apiCookies(), !me.required || me.signedIn).also { account = it }
+            }
+        }
+        if (!state.signedIn) throw Exception("Log in via WebView")
+    }
+
+    private fun apiCookies(): Int = client.cookieJar.loadForRequest("$apiUrl/me".toHttpUrl())
+        .map { "${it.name}=${it.value}" }
+        .sorted()
+        .hashCode()
+
+    // Media links expire after an hour, so covers and pages get stable loopback URLs of our own
+    private class MediaIds(val ids: List<String>, val fetchedAt: Instant = Clock.System.now()) {
+        fun usable(notBefore: Instant) = fetchedAt >= notBefore && Clock.System.now() - fetchedAt < MEDIA_FRESH_FOR
+    }
+
+    private val covers = HashMap<String, MediaIds>()
+
+    private val chapterPages = object : LinkedHashMap<String, MediaIds>(MAX_CHAPTERS, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, MediaIds>) = size > MAX_CHAPTERS
+    }
+
+    private val mediaFetchLock = Any()
+
+    private fun putCovers(series: List<SeriesDto>) = synchronized(covers) {
+        val now = Clock.System.now()
+        series.forEach { s -> s.cover?.let { covers[s.uid] = MediaIds(listOf(it.url.mediaId()), now) } }
+    }
+
+    private fun putPages(chapter: ChapterPagesDto) = synchronized(chapterPages) {
+        chapterPages[chapter.uid] = MediaIds(chapter.pageUrls.map { it.mediaId() })
+    }
+
+    private fun resolveMedia(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        if (request.url.host != LOOPBACK_HOST) return chain.proceed(request)
+        val segments = request.url.pathSegments
+        val uid = segments[1]
+        return when (segments[0]) {
+            "series" -> proceedResolved(chain, request) { coverUrl(uid, it) }
+            "chapters" -> {
+                val index = segments[3].toInt()
+                proceedResolved(chain, request) { pageUrl(uid, index, it) }
+            }
+            else -> chain.proceed(request)
+        }
+    }
+
+    private fun proceedResolved(chain: Interceptor.Chain, request: Request, resolve: (notBefore: Instant) -> String): Response {
+        val attemptedAt = Clock.System.now()
+        val response = chain.proceed(request.newBuilder().url(resolve(Instant.DISTANT_PAST)).build())
+        if (response.code != 404) return response
+        response.close()
+        return chain.proceed(request.newBuilder().url(resolve(attemptedAt)).build())
+    }
+
+    private fun coverUrl(uid: String, notBefore: Instant): String {
+        cachedCover(uid, notBefore)?.let { return it }
+        synchronized(mediaFetchLock) {
+            cachedCover(uid, notBefore)?.let { return it }
+            runBlocking { fetchSeries() }
+        }
+        return cachedCover(uid, Instant.DISTANT_PAST) ?: throw IOException("Cover not found")
+    }
+
+    private fun cachedCover(uid: String, notBefore: Instant) = synchronized(covers) {
+        covers[uid]?.takeIf { it.usable(notBefore) }?.ids?.single()?.let(::mediaUrl)
+    }
+
+    private fun pageUrl(uid: String, index: Int, notBefore: Instant): String {
+        cachedPage(uid, index, notBefore)?.let { return it }
+        synchronized(mediaFetchLock) {
+            cachedPage(uid, index, notBefore)?.let { return it }
+            runBlocking { fetchChapterPages(uid) }
+        }
+        return cachedPage(uid, index, Instant.DISTANT_PAST) ?: throw IOException("Page not found")
+    }
+
+    private fun cachedPage(uid: String, index: Int, notBefore: Instant) = synchronized(chapterPages) {
+        chapterPages[uid]?.takeIf { it.usable(notBefore) }?.ids?.getOrNull(index)?.let(::mediaUrl)
+    }
+
+    private fun String.mediaId() = toHttpUrl().encodedPathSegments.last()
+
+    private fun mediaUrl(id: String) = "$apiUrl/media/$id"
 }
 
-private val sortValues = listOf(
-    "New Series" to "date",
-    "Trending" to "trending",
-    "Recently Updated" to "recently",
-    "Most Views" to "views",
-    "A-Z" to "alphabetical",
-    "Chapters" to "chapters",
-)
+const val LOOPBACK_HOST = "127.0.0.1"
 
-private val genres = listOf(
-    "Action" to "action",
-    "Adaptation" to "adaptation",
-    "Adventure" to "adventure",
-    "Agegap" to "agegap",
-    "Ahjussi" to "ahjussi",
-    "Ai" to "ai",
-    "Ajumma" to "ajumma",
-    "Alien" to "alien",
-    "Alpha" to "alpha",
-    "Anal" to "anal",
-    "Animated" to "animated",
-    "Anthology" to "anthology",
-    "Aunt" to "aunt",
-    "Bald" to "bald",
-    "Bdsm" to "bdsm",
-    "Big breasts" to "big-breasts",
-    "Big dick" to "big-dick",
-    "Bisexual" to "bisexual",
-    "Blackmail" to "blackmail",
-    "Blowjob" to "blowjob",
-    "Bondage" to "bondage",
-    "Boys love" to "boys-love",
-    "Brother" to "brother",
-    "Bukkake" to "bukkake",
-    "Cheating/infidelity" to "cheatinginfidelity",
-    "Childhood friend" to "childhood-friend",
-    "Cohabitation" to "cohabitation",
-    "College" to "college",
-    "Comedy" to "comedy",
-    "Corruption" to "corruption",
-    "Cousin" to "cousin",
-    "Crime" to "crime",
-    "Cuckhold" to "cuckhold",
-    "Cultivation" to "cultivation",
-    "Cunnilingus" to "cunnilingus",
-    "Different world" to "different-world",
-    "Doujinshi" to "doujinshi",
-    "Drama" to "drama",
-    "Elf" to "elf",
-    "Fantasy" to "fantasy",
-    "First time" to "first-time",
-    "Folklore" to "folklore",
-    "Friends to lovers" to "friends-to-lovers",
-    "Gender bender" to "gender-bender",
-    "Guideverse" to "guideverse",
-    "Hardcore" to "hardcore",
-    "Harem" to "harem",
-    "Historical" to "historical",
-    "Horror" to "horror",
-    "Humiliation" to "humiliation",
-    "Hypnosis" to "hypnosis",
-    "Isekai" to "isekai",
-    "Josei" to "josei",
-    "Love triangle" to "love-triangle",
-    "Married woman" to "married-woman",
-    "Martial arts" to "martial-arts",
-    "Mature" to "mature",
-    "Milf" to "milf",
-    "Monsters" to "monsters",
-    "Mother" to "mother",
-    "Mother and daughter" to "mother-and-daughter",
-    "Murim" to "murim",
-    "Mystery" to "mystery",
-    "Noir" to "noir",
-    "Novel" to "novel",
-    "Ntr" to "ntr",
-    "Office workers" to "office-workers",
-    "Omegaverse" to "omegaverse",
-    "Parody" to "parody",
-    "Psychological" to "psychological",
-    "Raw" to "raw",
-    "Reincarnation" to "reincarnation",
-    "Revenge" to "revenge",
-    "Robots" to "robots",
-    "Romance" to "romance",
-    "School life" to "school-life",
-    "Sci-fi" to "sci-fi",
-    "Seinen" to "seinen",
-    "Sex friend" to "sex-friend",
-    "Short story" to "short-story",
-    "Shoujo" to "shoujo",
-    "Shounen" to "shounen",
-    "Showbiz" to "showbiz",
-    "Sisters" to "sisters",
-    "Slice of life" to "slice-of-life",
-    "Smut" to "smut",
-    "Sports" to "sports",
-    "Stepmother" to "stepmother",
-    "Supernatural" to "supernatural",
-    "Superpower" to "superpower",
-    "Survival" to "survival",
-    "Suspense" to "suspense",
-    "Swapping" to "swapping",
-    "System" to "system",
-    "Teacher" to "teacher",
-    "Threesome" to "threesome",
-    "Thriller" to "thriller",
-    "Time travel" to "time-travel",
-    "Uncensored" to "uncensored",
-    "Vanilla" to "vanilla",
-    "Violence" to "violence",
-    "Wholesome" to "wholesome",
-    "Wife" to "wife",
-    "Workplace" to "workplace",
-)
-
-private val type = listOf(
-    "Boys love" to "boys-love",
-    "Comic" to "comic",
-    "Doujin" to "doujin",
-    "Josei" to "josei",
-    "Manga" to "manga",
-    "Manhwa" to "manhwa",
-    "Pornhwa" to "pornhwa",
-    "Webtoon" to "webtoon",
-)
-
-private val status = listOf(
-    "Ongoing" to "ongoing",
-    "Finished" to "finished",
-    "Dropped" to "dropped",
-    "On Hold" to "onhold",
-    "Upcoming" to "upcoming",
-)
+private val MEDIA_FRESH_FOR = 50.minutes
+private const val MAX_CHAPTERS = 5
