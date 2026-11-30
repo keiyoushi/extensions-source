@@ -1,7 +1,7 @@
 """
-Prints the package names (JSON list) whose version bump this run skips: packages changed by at least one commit
-since the base, where every such commit was merged from a pull request labelled SKIP_LABEL. publish-repo.py keeps
-their published apk and version.
+Prints the package names (JSON list) whose version bump this run skips, so publish-repo.py keeps their published
+apk and version: those listed in .github/held-extensions.txt, and those changed by at least one commit since the
+base, where every such commit was merged from a pull request labelled SKIP_LABEL.
 
 Which packages a commit changed is worked out against the current tree (themes, libs, pkgName). A commit that
 isn't labelled and left a module that a later commit moved or deleted can't be attributed, so nothing is skipped.
@@ -61,6 +61,17 @@ def changed_packages(sha: str) -> set[str]:
     }
 
 
+def held_packages() -> set[str]:
+    """generate-build-matrices.py checks the file before this runs"""
+    return {EXTENSION_PREFIX + suffix for suffix in matrices.held_extensions()}
+
+
+def released_packages(sha: str) -> set[str]:
+    """Packages the commit took off the hold list"""
+    released = matrices.held_extensions_at(f"{sha}^") - matrices.held_extensions_at(sha)
+    return {EXTENSION_PREFIX + suffix for suffix in released}
+
+
 def skipped_packages(base: str, repo: str) -> list[str]:
     if base == EMPTY_TREE:
         return []
@@ -71,6 +82,8 @@ def skipped_packages(base: str, repo: str) -> list[str]:
         moved = touches_moved_module(sha)
         if not packages and not moved:
             continue
+        # Releasing a held package ships it, label or not
+        bumped |= released_packages(sha)
         if is_labelled(repo, sha):
             skipped |= packages
         elif moved:
@@ -81,4 +94,5 @@ def skipped_packages(base: str, repo: str) -> list[str]:
 
 
 if __name__ == "__main__":
-    print(json.dumps(skipped_packages(sys.argv[1], os.environ["GITHUB_REPOSITORY"])))
+    labelled = skipped_packages(sys.argv[1], os.environ["GITHUB_REPOSITORY"])
+    print(json.dumps(sorted(held_packages().union(labelled))))

@@ -1,0 +1,3 @@
+# Extensions that keep their published version and apk while listed, when broken or untested, by package suffix
+# (pkgName, or <lang>.<directory>). New extensions on the list are still published. Taking a line out rebuilds the
+# extension and ships everything it missed while held.

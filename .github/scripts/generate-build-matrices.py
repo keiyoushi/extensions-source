@@ -13,6 +13,8 @@ MULTISRC_LIB_REGEX = re.compile(r"^lib-multisrc/(?P<multisrc>\w+)")
 LIB_REGEX = re.compile(r"^lib/(?P<lib>\w+)")
 MODULE_REGEX = re.compile(r"^:src:(?P<lang>\w+):(?P<extension>\w+)$")
 PKG_NAME_REGEX = re.compile(r"""pkgName\s*=\s*["']([^"']+)["']""")
+# Packages that keep their published version (see find-skip-bump.py)
+HELD_EXTENSIONS_FILE = ".github/held-extensions.txt"
 CORE_FILES_REGEX = re.compile(
     r"^(common/|compiler/|core/|gradle/|build\.gradle\.kts|gradle\.properties|settings\.gradle\.kts|\.github/scripts/(publish-repo\.py|versions\.py|index))"
 )
@@ -23,6 +25,42 @@ def run_command(command: str) -> str:
         print(result.stderr.strip())
         sys.exit(result.returncode)
     return result.stdout.strip()
+
+
+def parse_held_extensions(content: str) -> set[str]:
+    """package suffixes listed in HELD_EXTENSIONS_FILE: one per line, # starts a comment"""
+    content = content.removeprefix("\ufeff")
+    return {suffix for line in content.splitlines() if (suffix := line.split("#", 1)[0].strip())}
+
+
+def held_extensions_at(ref: str) -> set[str]:
+    result = subprocess.run(
+        ["git", "show", f"{ref}:{HELD_EXTENSIONS_FILE}"], capture_output=True, text=True, check=False
+    )
+    return parse_held_extensions(result.stdout) if result.returncode == 0 else set()
+
+
+def held_extensions(head: str = "") -> set[str]:
+    """the held package suffixes at head, or in the working tree"""
+    if head:
+        return held_extensions_at(head)
+    path = Path(HELD_EXTENSIONS_FILE)
+    return parse_held_extensions(path.read_text("utf-8")) if path.is_file() else set()
+
+
+def check_held_extensions() -> None:
+    """exits when HELD_EXTENSIONS_FILE lists a suffix no module in the working tree has"""
+    if unknown := held_extensions() - module_suffixes().keys():
+        sys.exit(f"{HELD_EXTENSIONS_FILE}: no extension has the package suffix {', '.join(map(repr, sorted(unknown)))}")
+
+
+def module_suffixes() -> dict[str, tuple[str, str]]:
+    """every module in the working tree by its package suffix"""
+    return {
+        resolve_module_suffix("", lang.name, extension.name): (lang.name, extension.name)
+        for lang in Path("src").iterdir()
+        for extension in lang.iterdir()
+    }
 
 
 def read_build_file_at(ref: str, lang: str, extension: str) -> str | None:
@@ -178,6 +216,7 @@ def get_module_list(ref: str, head: str = "") -> tuple[list[str], list[str], lis
     multisrcs = set()
     libs = set()
     deleted = set()
+    released = set()
     core_files_changed = False
 
     for file in (Path(x).as_posix() for x in changed_files):
@@ -200,6 +239,17 @@ def get_module_list(ref: str, head: str = "") -> tuple[list[str], list[str], lis
             lib = match.group("lib")
             if Path("lib", lib).is_dir():
                 libs.add(lib)
+
+        elif file == HELD_EXTENSIONS_FILE:
+            # Packages taken off the list ship what they missed while held
+            released = held_extensions_at(ref) - held_extensions(head)
+
+    if released:
+        suffixes = module_suffixes()
+        for suffix in released & suffixes.keys():
+            lang, extension = suffixes[suffix]
+            modules.add(f":src:{lang}:{extension}")
+            deleted.add(suffix)
 
     if core_files_changed:
         (all_modules, all_deleted) = get_all_modules(ref)
@@ -268,6 +318,7 @@ def create_matrix(modules: list[str]) -> dict:
 
 def main() -> None:
     _, ref = sys.argv
+    check_held_extensions()
     modules, deleted, lint_modules, is_full_rebuild = get_module_list(ref)
 
     matrix = create_matrix(modules)

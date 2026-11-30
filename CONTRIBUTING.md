@@ -2174,6 +2174,11 @@ A PR whose changes shouldn't reach users as an update (a build tooling change, f
 unlabelled change or a full rebuild rebuilds them. Renovate puts the label on its Android Gradle Plugin and Gradle
 updates.
 
+Extensions listed in `.github/held-extensions.txt` (by package suffix, e.g. `en.example`) keep their published version
+and apk while they're listed, for when they're broken or untested; new extensions on the list are still published.
+Taking a line out rebuilds the extension and ships everything it missed while held. A line follows the package
+suffix, so moving a held module without a `pkgName`, or deleting one, needs its line updated or removed.
+
 Local builds are versioned `<libVersion>.0`. To build with the versions CI would assign, download `versions.json` from
 the repo branch and pass `-Pkei.publishedVersions=<path>`.
 

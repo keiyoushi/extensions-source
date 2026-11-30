@@ -9,6 +9,7 @@ on:
       - '!**.md'
       - '!.github/**'
       - '.github/scripts/**'
+      - '.github/held-extensions.txt'
       - '!.github/scripts/audit-packages.py'
       - '!.github/scripts/cleanup-releases.py'
       - '.github/workflows/build_push.yml'
@@ -77,7 +78,7 @@ jobs:
           python ./.github/scripts/generate-build-matrices.py "$BASE_SHA"
 
       - id: skip-bump
-        name: Check for "Skip version bump" labels
+        name: Find held and "Skip version bump" packages
         env:
           BASE_SHA: ${{ steps.base.outputs.sha }}
           GH_TOKEN: ${{ github.token }}
