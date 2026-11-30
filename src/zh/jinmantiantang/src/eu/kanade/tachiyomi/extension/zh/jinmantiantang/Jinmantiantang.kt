@@ -36,8 +36,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -180,7 +178,6 @@ abstract class Jinmantiantang :
         val images = if (firstImages.isEmpty()) {
             // A node can return an empty image list for a chapter another node still serves.
             val fallbackHost = FALLBACK_SERVERS.filterNot { it == url.host }.randomOrNull() ?: return emptyList()
-            currentCoroutineContext().ensureActive()
             chapterImages(url.newBuilder().host(fallbackHost).build()).orEmpty()
         } else {
             firstImages
