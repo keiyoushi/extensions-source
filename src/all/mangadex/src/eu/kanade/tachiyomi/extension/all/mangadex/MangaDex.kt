@@ -122,7 +122,7 @@ class MangaDex(
         set("Extra", extraHeader)
     }
 
-    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3)
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3) { it.host == "api.mangadex.org" }
 
     // Popular
 
@@ -204,7 +204,7 @@ class MangaDex(
     // Search
 
     override suspend fun getMangasByUrl(url: HttpUrl, page: Int): MangasPage {
-        if (url.host != "mangadex.org" && url.host != "canary.mangadex.dev") return MangasPage(emptyList(), false)
+        if (url.host !in mangaDexHosts) return MangasPage(emptyList(), false)
 
         val searchPrefix = pathToSearchPrefix[url.pathSegments[0]]
         val uuid = url.pathSegments.getOrNull(1)
@@ -236,8 +236,8 @@ class MangaDex(
                 query.startsWith(PREFIX_AUTHOR_SEARCH) ->
                     url.addQueryParameter("authorOrArtist", query.removePrefix(PREFIX_AUTHOR_SEARCH).requireUuid("invalid_author_id"))
 
-                else -> query.replace(Regex("\\s"), " ")
-                    .takeIf(String::isNotEmpty)
+                else -> query.replace(whitespaceRegex, " ")
+                    .takeIf(String::isNotBlank)
                     ?.let { url.addQueryParameter("title", it) }
             }
 
@@ -298,14 +298,23 @@ class MangaDex(
         val name = filters.firstInstanceOrNull<AuthorFilter>()?.state?.trim()
         if (name.isNullOrEmpty()) return
 
+        url.addQueryParameter("authorOrArtist", authorIds.getOrPut(name.lowercase()) { getAuthorId(name) })
+    }
+
+    private val authorIds = ConcurrentHashMap<String, String>()
+
+    /** The author search isn't ranked by match, so prefer an exact name over the first result. */
+    private suspend fun getAuthorId(name: String): String {
         val authorUrl = "$API_URL/author".toHttpUrl().newBuilder()
             .addQueryParameter("name", name)
-            .addQueryParameter("limit", "1")
+            .addQueryParameter("limit", "10")
             .build()
-        val authorId = client.get(authorUrl, Fetch.XHR).parseAs<PagedDto<AuthorDto>>().data.firstOrNull()?.id
-            ?: throw Exception(intl.format("author_not_found", name))
+        val authors = client.get(authorUrl, Fetch.XHR).parseAs<PagedDto<AuthorDto>>().data
 
-        url.addQueryParameter("authorOrArtist", authorId)
+        val author = authors.firstOrNull { it.attributes.name.equals(name, ignoreCase = true) }
+            ?: authors.firstOrNull()
+            ?: throw Exception(intl.format("author_not_found", name))
+        return author.id
     }
 
     private fun String.requireUuid(errorKey: String): String = uuidRegex.find(this)?.value
@@ -352,7 +361,7 @@ class MangaDex(
             } else {
                 mainTitle ?: langTitle ?: enTitle
             }
-        }.orEmpty()
+        }!!
     }
 
     private fun List<LocalizedString>.findTitleByLang(lang: String): String? = firstNotNullOfOrNull { it[lang] }
@@ -441,7 +450,7 @@ class MangaDex(
         return toSManga(firstVolumeCover).apply {
             description = MarkdownDescription.Builder()
                 // unescaped, text like <Twilight> is dropped as an html tag
-                .markdown((attr.description[dexLang] ?: attr.description["en"])?.removeEntities()?.replace(Regex("<(?!https?://)"), "\\\\<"))
+                .markdown((attr.description[dexLang] ?: attr.description["en"])?.removeEntities()?.replace(htmlTagRegex, "\\\\<"))
                 .altTitles(altTitles, intl["alternative_titles"])
                 .field(intl["final_chapter"], formatNumber(attr.lastVolume, attr.lastChapter))
                 .build()
@@ -458,6 +467,7 @@ class MangaDex(
         .mapNotNull { it.attributes?.name }
         .distinct()
         .joinToString()
+        .ifEmpty { null }
 
     private fun getPublicationStatus(attr: MangaAttributesDto, volumes: Map<String, AggregateVolumeDto>): Int {
         val hasLastChapter = volumes.values.any { volume -> volume.chapters.values.any { it.chapter == attr.lastChapter } }
@@ -569,8 +579,6 @@ class MangaDex(
         .addQueryParameter("includeUnavailable", if (preferences.includeUnavailable) "1" else "0")
         .build()
 
-    override fun getChapterUrl(chapter: SChapter): String = baseUrl + chapter.url
-
     override suspend fun fetchMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
@@ -619,7 +627,7 @@ class MangaDex(
     override fun getImageRequest(page: Page): Request {
         val (host, atHomeUrl, fetchedAt) = page.url.split(",")
         val validHost = if (Clock.System.now() - Instant.fromEpochMilliseconds(fetchedAt.toLong()) < mdAtHomeTokenLifespan) host else atHomeHost(atHomeUrl)
-        return GET(validHost + page.imageUrl, headers).newBuilder().fetch(Fetch.IMAGE).build()
+        return GET(validHost + page.imageUrl, headers)
     }
 
     /** MD@Home urls expire, so pages loaded later need a fresh one. */
@@ -911,5 +919,11 @@ private val romanizedLangCodes = mapOf(
     "zh" to "zh-ro",
     "zh-hk" to "zh-ro",
 )
+
+private val mangaDexHosts = setOf("mangadex.org", "www.mangadex.org", "canary.mangadex.dev")
+
+private val whitespaceRegex = Regex("\\s")
+
+private val htmlTagRegex = Regex("<(?!https?://)")
 
 private val uuidRegex = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")

@@ -125,7 +125,7 @@ class CoverAttributesDto(
 )
 
 @Serializable
-class AuthorDto(val id: String)
+class AuthorDto(val id: String, val attributes: RelationshipAttributesDto)
 
 @Serializable
 class CustomListDto(val relationships: List<RelationshipDto>)
