@@ -15,6 +15,7 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -253,12 +254,16 @@ abstract class Hentai3 :
             author = authors ?: artists
             artist = artists ?: authors
 
-            val code = getCodes(document)
-            // Some people want these additional details in description
-            description = (if (title == fullTitle) "" else "Full title: $fullTitle\n\n")
-                .plus(code ?: "")
-                .plus(getNumPages(document)?.let { "Pages: $it\n" } ?: "")
-                .plus(getDescriptions(document))
+            description = MarkdownDescription.Builder().apply {
+                field("Pages", getNumPages(document))
+                field("Categories", document.tagNames("category"))
+                field("Groups", document.tagNames("groups"))
+                field("Series", document.tagNames("series"))
+                field("Characters", document.tagNames("characters"))
+                field("Languages", document.tagNames("language"))
+                links(getCodes(document, baseUrl), label = "Code")
+                altTitles(listOfNotNull(fullTitle.takeIf { it != title }), label = "Full Title")
+            }.build()
             genre = getTags(document)
 
             thumbnail_url = document.selectFirst("#main-info img")?.getImage()

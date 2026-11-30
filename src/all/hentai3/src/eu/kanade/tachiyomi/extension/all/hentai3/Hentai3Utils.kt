@@ -6,61 +6,11 @@ import org.jsoup.nodes.Element
 import java.util.Locale
 import kotlin.time.Instant
 
-internal fun getArtists(document: Document): String? {
-    val artists = document.select("#main-info a[href*=/artists/]")
-    return if (artists.isNotEmpty()) {
-        artists.joinToString { it.cleanTag() }
-    } else {
-        null
-    }
-}
+internal fun Document.tagNames(path: String): List<String> = select("#main-info a[href*=/$path/]").map { it.cleanTag() }
 
-internal fun getGroups(document: Document): String? {
-    val groups = document.select("#main-info a[href*=/groups/]")
-    return if (groups.isNotEmpty()) {
-        groups.joinToString { it.cleanTag() }
-    } else {
-        null
-    }
-}
+internal fun getArtists(document: Document): String? = document.tagNames("artists").ifEmpty { null }?.joinToString()
 
-internal fun getDescriptions(document: Document): String = buildString {
-    val categories = document.select("#main-info a[href*=/category/]")
-    if (categories.isNotEmpty()) {
-        append("Categories: ")
-        append(categories.joinToString { it.cleanTag() })
-        append("\n")
-    }
-
-    val groups = getGroups(document)
-    if (!groups.isNullOrBlank()) {
-        append("Groups: ")
-        append(groups)
-        append("\n")
-    }
-    append("\n")
-
-    val series = document.select("#main-info a[href*=/series/]")
-    if (series.isNotEmpty()) {
-        append("Series: ")
-        append(series.joinToString { it.cleanTag() })
-        append("\n")
-    }
-
-    val characters = document.select("#main-info a[href*=/characters/]")
-    if (characters.isNotEmpty()) {
-        append("Characters: ")
-        append(characters.joinToString { it.cleanTag() })
-        append("\n")
-    }
-    append("\n")
-
-    val languages = document.select("#main-info a[href*=/language/]")
-    if (languages.isNotEmpty()) {
-        append("Languages: ")
-        append(languages.joinToString { it.cleanTag() })
-    }
-}
+internal fun getGroups(document: Document): String? = document.tagNames("groups").ifEmpty { null }?.joinToString()
 
 // Everything listed under "Tags:", including the language and search links the site puts there
 internal fun getTags(document: Document): String {
@@ -72,22 +22,13 @@ internal fun getNumPages(document: Document): String? = document.selectFirst("#m
 
 internal fun getTime(document: Document): Long = Instant.tryParse(document.selectFirst("#main-info time")?.attr("datetime"))
 
-internal fun getCodes(document: Document): String? {
-    val codes = document.select("#main-info h3 > strong")
-    if (codes.isNotEmpty()) {
-        return "Code: "
-            .plus(
-                codes.eachText().joinToString {
-                    when (it.firstOrNull()) {
-                        'd' -> "3hentai - #" + it.drop(1)
-                        'g' -> "nhentai - #" + it.drop(1)
-                        else -> it
-                    }
-                },
-            )
-            .plus("\n\n")
+internal fun getCodes(document: Document, baseUrl: String): List<Pair<String, String>> = document.select("#main-info h3 > strong").eachText().mapNotNull { code ->
+    val id = code.drop(1)
+    when (code.firstOrNull()) {
+        'd' -> "3Hentai #$id" to "$baseUrl/d/$id"
+        'g' -> "nhentai #$id" to "https://nhentai.net/g/$id"
+        else -> null
     }
-    return null
 }
 
 private fun Element.cleanTag(): String = text()
