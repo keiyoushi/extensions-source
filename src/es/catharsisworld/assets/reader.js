@@ -5,9 +5,6 @@
     if (hd) localStorage.setItem(quality, 'hd');
     else if (localStorage.getItem(quality) === 'hd') localStorage.removeItem(quality);
 
-    const sent = new Set();
-    const prints = new Map();
-
     addEventListener(
         'click',
         (event) => {
@@ -21,21 +18,6 @@
         },
         true,
     );
-
-    // A sample of a canvas's pixels across its height, or null while any sampled spot is still empty
-    const fingerprint = (canvas) => {
-        const context = canvas.getContext('2d', { willReadFrequently: true });
-        let hash = 7;
-        for (const f of [0.02, 0.25, 0.5, 0.75, 0.98]) {
-            const y = Math.min(canvas.height - 1, Math.floor(canvas.height * f));
-            const row = context.getImageData(0, y, canvas.width, 1).data;
-            for (let x = 0; x < canvas.width; x += 37) {
-                if (row[x * 4 + 3] === 0) return null;
-                hash = (hash * 31 + row[x * 4] * 65536 + row[x * 4 + 1] * 256 + row[x * 4 + 2]) | 0;
-            }
-        }
-        return hash;
-    };
 
     const point = (el, box) => {
         const x = box.left + box.width / 2;
@@ -63,37 +45,23 @@
             if (turnstile && !turnstile.value) return { ...base, turnstile: true };
             return { ...base, pages: [], text: document.body.innerText.slice(0, 500) };
         }
-        let image = null;
         let bottom = 0;
-        const found = items.map((item, index) => {
+        const found = items.map((item) => {
             const canvas = item.matches('canvas') ? item : item.querySelector('canvas');
             // A page still loading may have no box of its own: it sits where the previous one ends
             let box = canvas?.getBoundingClientRect();
             if (!box || box.height === 0) box = item.getBoundingClientRect();
             const top = box.height > 0 ? box.top : bottom;
             bottom = box.height > 0 ? box.bottom : bottom + 1;
-            let ready = false;
-            if (canvas && canvas.width > 0 && canvas.height > 0) {
-                const print = fingerprint(canvas);
-                // Finished once two reads in a row see the same pixels
-                ready = print !== null && prints.get(index) === print;
-                prints.set(index, print);
-            }
-            if (ready && !sent.has(index) && image === null) {
-                // An encoding that fails gives "data:,"
-                const data = canvas.toDataURL('image/jpeg', 0.92);
-                if (data.startsWith('data:image/')) {
-                    sent.add(index);
-                    image = { index, data };
-                }
-            }
             const button = item.querySelector('button');
             const retry = button?.getBoundingClientRect();
             return {
-                index,
+                index: Number(item.dataset.pageSlot) - 1,
                 top,
+                left: box.left,
+                width: box.width,
                 height: box.height,
-                ready,
+                pixels: visible(canvas) ? { width: canvas.width, height: canvas.height } : null,
                 retry: retry && retry.height > 0 ? point(button, retry) : null,
             };
         });
@@ -119,6 +87,6 @@
                 if (!grip && hit && area.contains(hit) && !floating(hit)) grip = { x: innerWidth * fx, y: innerHeight * fy };
             }
         }
-        return { ...base, pages: found, image, grip };
+        return { ...base, pages: found, grip };
     };
 }

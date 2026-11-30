@@ -141,13 +141,14 @@ internal fun later(ms: Long, block: () -> Unit) {
 /** Taps [point] (CSS pixels on a [width] x [height] screen at [scale]) when it is clear, else scrolls it into view. */
 fun <T> WebViewScope<T>.touch(scale: Float, width: Float, height: Float, point: Point): Step<T> = Step.Act { done ->
     val travel = point.y - height * 0.3f
+    val lane = point.lane ?: (width * 0.2f)
     when {
         point.clear -> {
             tap(scale, point.x, point.y)
             later(TAP_WAIT_MS, done)
         }
         point.fromX == null && travel > height * FLING_SCREENS -> {
-            fling(scale, width * 0.2f, height * 0.85f, height * 0.25f)
+            fling(scale, lane, height * 0.85f, height * 0.25f)
             later(FLING_WAIT_MS, done)
         }
         point.fromX != null && point.fromY != null -> {
@@ -158,7 +159,7 @@ fun <T> WebViewScope<T>.touch(scale: Float, width: Float, height: Float, point: 
         else -> {
             val distance = travel.coerceIn(-height * 0.7f, height * 0.7f)
             val from = if (distance > 0) height * 0.85f else height * 0.15f
-            swipe(scale, width * 0.2f, from, width * 0.2f, from - distance)
+            swipe(scale, lane, from, lane, from - distance)
             later(SWIPE_WAIT_MS, done)
         }
     }

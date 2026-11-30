@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.es.catharsisworld
 
+import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import keiyoushi.utils.InjectionEvent
 import keiyoushi.utils.NativeWebViewApi
@@ -13,6 +14,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.security.SecureRandom
@@ -47,15 +49,15 @@ class SiteView(
 
     /**
      * Loads [url] and calls [step] with what [read] (a script giving the function that reads the page, which returns null
-     * until the page is ready) reads from it, until a step is done. A read that comes while a step's action runs only
-     * goes to [keep].
+     * until the page is ready) reads from it, until a step is done. A read that comes while a step's action runs is
+     * dropped.
      */
     @OptIn(NativeWebViewApi::class)
     suspend fun <T> drive(
         url: String,
         read: String,
         timeout: Duration = WEBVIEW_TIMEOUT,
-        keep: (JsonObject) -> Unit = {},
+        proxy: (WebResourceRequest) -> OkHttpClient? = { null },
         step: WebViewScope<T>.(JsonObject) -> Step<T>,
     ): T {
         pacing.withLock {
@@ -74,9 +76,11 @@ class SiteView(
         var loaded = false
         val result = try {
             runWebView<T>(timeout = timeout) {
-                userAgent = this@SiteView.userAgent()
                 setOriginMatchedHeader("X-Requested-With", "", siteOrigins)
                 withNativeWebView { webView ->
+                    // Rotates through desktop UAs so the 'third-party app' filter never sees the same client twice.
+                    // Bold of a site re-hosting other people's scans to call anyone else a thief.
+                    webView.settings.userAgentString = this@SiteView.userAgent()
                     webView.settings.setSupportMultipleWindows(true)
                     webView.settings.javaScriptCanOpenWindowsAutomatically = false
                     webView.isVerticalScrollBarEnabled = false
@@ -89,7 +93,7 @@ class SiteView(
                     val host = request.url.host
                     when {
                         request.isForMainFrame && host != null && request.url.encodedPath != page -> blockedResponse()
-                        else -> null
+                        else -> proxy(request)?.let { proxyRequest(request, it) }
                     }
                 }
                 onReceivedError { request, error ->
@@ -97,10 +101,7 @@ class SiteView(
                 }
                 var acting = false
                 webMessageBridge(bridge, siteOrigins, world) { message, reply ->
-                    if (acting) {
-                        message.parseAs<PageRead>().result?.let(keep)
-                        return@webMessageBridge
-                    }
+                    if (acting) return@webMessageBridge
                     val page = message.parseAs<PageRead>()
                     when {
                         page.challenge -> {

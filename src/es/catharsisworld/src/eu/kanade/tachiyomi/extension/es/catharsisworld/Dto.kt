@@ -80,6 +80,7 @@ class Point(
     val clear: Boolean = true,
     val fromX: Float?,
     val fromY: Float?,
+    val lane: Float?,
 )
 
 // What the reader script reads from the site's chapter reader
@@ -95,14 +96,13 @@ internal class ReaderPage(
     val pages: List<ReaderItem> = emptyList(),
     val grip: Point?,
     val text: String?,
-    val image: PageImage?,
 )
 
 @Serializable
-internal class ReaderItem(val index: Int, val top: Float, val height: Float, val ready: Boolean, val retry: Point?)
+internal class ReaderItem(val index: Int, val top: Float, val left: Float, val width: Float, val height: Float, val pixels: Size?, val retry: Point?)
 
 @Serializable
-internal class PageImage(val index: Int, val data: String)
+internal class Size(val width: Int, val height: Int)
 
 @Serializable
 internal class SeriesPage(

@@ -28,5 +28,22 @@
     }
 
     const result = read();
-    return result === null ? null : { result };
+    if (result === null) return null;
+    const pinned = (el) => {
+        for (; el && el !== document.documentElement; el = el.parentElement) {
+            if (/fixed|sticky/.test(getComputedStyle(el).position) && getComputedStyle(el).pointerEvents !== 'none') return true;
+        }
+        return false;
+    };
+    // Steers clear of the ad slots so the site keeps its impressions. Least we can do for such a generous host.
+    const lane = [0.2, 0.5, 0.8, 0.35, 0.65]
+        .map((share) => innerWidth * share)
+        .find((x) => [0.15, 0.25, 0.5, 0.85].every((share) => !pinned(document.elementFromPoint(x, innerHeight * share))));
+    const mark = (value) => {
+        if (!value || typeof value !== 'object') return;
+        if (value.clear === false && lane !== undefined) value.lane = lane;
+        Object.values(value).forEach(mark);
+    };
+    mark(result);
+    return { result };
 }

@@ -2,20 +2,29 @@ package eu.kanade.tachiyomi.extension.es.catharsisworld
 
 import android.app.Presentation
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.hardware.display.DisplayManager
+import android.media.Image
 import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
+import java.util.WeakHashMap
 
 internal object Surface {
+    private val screens = WeakHashMap<WebView, Screen>()
+
+    fun screenOf(webView: WebView): Screen? = synchronized(screens) { screens[webView] }
+
     fun host(webView: WebView, width: Int, height: Int) {
         val frames = HandlerThread("catharsis-webview-frames").apply { start() }
         val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
-        reader.setOnImageAvailableListener({ it.acquireLatestImage()?.close() }, Handler(frames.looper))
+        val screen = Screen()
+        reader.setOnImageAvailableListener({ screen.keep(it.acquireLatestImage()) }, Handler(frames.looper))
         val displayManager = webView.context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
         val display = displayManager.createVirtualDisplay(
             "catharsis-webview",
@@ -35,6 +44,7 @@ internal object Surface {
             setContentView(webView, ViewGroup.LayoutParams(width, height))
             show()
         }
+        synchronized(screens) { screens[webView] = screen }
         (webView.parent as ViewGroup).setOnHierarchyChangeListener(
             object : ViewGroup.OnHierarchyChangeListener {
                 override fun onChildViewAdded(parent: View, child: View) {}
@@ -42,12 +52,39 @@ internal object Surface {
                 override fun onChildViewRemoved(parent: View, child: View) {
                     if (child !== webView) return
                     (parent as ViewGroup).setOnHierarchyChangeListener(null)
+                    synchronized(screens) { if (screens[webView] === screen) screens.remove(webView) }
                     presentation.dismiss()
                     display.release()
+                    screen.close()
                     reader.close()
                     frames.quitSafely()
                 }
             },
         )
+    }
+}
+
+internal class Screen {
+    private var latest: Image? = null
+
+    fun keep(image: Image?) = synchronized(this) {
+        if (image == null) return@synchronized
+        latest?.close()
+        latest = image
+    }
+
+    fun close() = synchronized(this) {
+        latest?.close()
+        latest = null
+    }
+
+    fun copy(area: Rect): Bitmap? = synchronized(this) {
+        val image = latest ?: return null
+        val part = Rect(area)
+        if (!part.intersect(0, 0, image.width, image.height)) return null
+        val plane = image.planes[0]
+        val frame = Bitmap.createBitmap(plane.rowStride / plane.pixelStride, image.height, Bitmap.Config.ARGB_8888)
+        frame.copyPixelsFromBuffer(plane.buffer.rewind())
+        Bitmap.createBitmap(frame, part.left, part.top, part.width(), part.height()).also { if (it !== frame) frame.recycle() }
     }
 }
