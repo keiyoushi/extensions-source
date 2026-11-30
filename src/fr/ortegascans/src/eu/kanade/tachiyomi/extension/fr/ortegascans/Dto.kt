@@ -73,7 +73,7 @@ class ChapterDto(
     val createdAt: String,
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        val chapterNumber = number.toString().removeSuffix(".0")
+        val chapterNumber = this@ChapterDto.number.toString().removeSuffix(".0")
 
         url = id
         memo = buildJsonObject {
@@ -89,7 +89,7 @@ class ChapterDto(
                 append(title)
             }
         }
-        chapter_number = number
+        chapter_number = this@ChapterDto.number
         date_upload = Instant.tryParse(createdAt.removePrefix($$"$D"))
     }
 }

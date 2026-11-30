@@ -39,7 +39,7 @@ class MangaDto(
             .rating(ratingAvg?.takeIf { ratings > 0 }, max = 5, votes = ratings)
             .description(this@MangaDto.description)
             .build()
-        genre = genres.joinToString().ifEmpty { null }
+        genre = this@MangaDto.genres.joinToString().ifEmpty { null }
         status = when (this@MangaDto.status?.lowercase()) {
             "ongoing" -> SManga.ONGOING
             "completed" -> SManga.COMPLETED
@@ -65,7 +65,7 @@ class ChapterDto(
     val listOrder: Float get() = chapterNumber?.content?.toFloatOrNull()?.takeIf { it.isFinite() } ?: 0f
 
     fun toSChapter(id: String) = SChapter.create().apply {
-        val numberText = listOf(number, chapterNumber).firstNotNullOfOrNull { value -> value?.content?.takeIf { it.toFloatOrNull()?.isFinite() == true } }
+        val numberText = listOf(this@ChapterDto.number, chapterNumber).firstNotNullOfOrNull { value -> value?.content?.takeIf { it.toFloatOrNull()?.isFinite() == true } }
         url = "/?view=reader&manga=$mangaId&chapter=$id"
         name = listOfNotNull(numberText?.let { "Chapter $it" }, title?.ifEmpty { null }).joinToString(": ").ifEmpty { "Chapter" }
         numberText?.let { chapter_number = it.toFloat() }

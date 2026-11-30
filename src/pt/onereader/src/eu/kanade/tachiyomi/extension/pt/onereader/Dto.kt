@@ -64,7 +64,7 @@ internal class WorkDto(
         thumbnail_url = coverUrl
         author = this@WorkDto.author?.takeIf(String::isNotBlank)
         artist = this@WorkDto.artist?.takeIf(String::isNotBlank)
-        genre = (listOfNotNull(format) + genres.orEmpty()).distinct().joinToString().ifEmpty { null }
+        genre = (listOfNotNull(format) + this@WorkDto.genres.orEmpty()).distinct().joinToString().ifEmpty { null }
         status = this@WorkDto.status.toStatus()
         description = buildDescription()
     }
@@ -121,7 +121,7 @@ internal class ChapterDto(
             append(chapterName)
             title?.takeIf { it.isNotBlank() && it != chapterName }?.let { append(": ", it) }
         }
-        chapter_number = number.toFloat()
+        chapter_number = this@ChapterDto.number.toFloat()
         date_upload = postedAt.toChapterDate()
     }
 }

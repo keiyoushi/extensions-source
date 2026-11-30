@@ -89,8 +89,8 @@ class ChapterDto(
     fun toSChapter(chapterUrl: String) = SChapter.create().apply {
         url = chapterUrl
         name = chapterTitle?.takeIf(String::isNotBlank)
-            ?.let { "Ch. $number - $it" }
-            ?: "Chapter $number"
+            ?.let { "Ch. ${this@ChapterDto.number} - $it" }
+            ?: "Chapter ${this@ChapterDto.number}"
         chapter_number = chapterNumber
         date_upload = Instant.tryParse(chapterDatePublished)
     }

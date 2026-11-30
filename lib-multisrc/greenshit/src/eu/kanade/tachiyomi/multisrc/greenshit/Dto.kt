@@ -67,7 +67,7 @@ class GreenShitChapterSimpleDto(
 
     fun toSChapter(): SChapter = SChapter.create().apply {
         name = locked + this@GreenShitChapterSimpleDto.name
-        chapter_number = number ?: 0f
+        chapter_number = this@GreenShitChapterSimpleDto.number ?: 0f
         url = "/capitulo/$id"
         date_upload = Instant.tryParse(createdAt)
     }

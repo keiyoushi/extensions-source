@@ -45,7 +45,7 @@ class MangaDto(
         description =
             listOfNotNull(this@MangaDto.description, alternative?.takeIf { it.isNotBlank() })
                 .joinToString("\n\n")
-        genre = (genres + tags).map { it.name }.distinct().joinToString()
+        genre = (this@MangaDto.genres + tags).map { it.name }.distinct().joinToString()
         status =
             when (this@MangaDto.status?.lowercase()) {
                 "ongoing" -> SManga.ONGOING

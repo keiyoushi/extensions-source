@@ -80,8 +80,8 @@ class MangaDetailsDto(
         }
         this.description = buildString {
             append(this@MangaDetailsDto.description)
-            if (altTitles.isNotEmpty()) {
-                appendLine("\n\nTitulos alternativos: ${altTitles.joinToString()}")
+            if (this@MangaDetailsDto.altTitles.isNotEmpty()) {
+                appendLine("\n\nTitulos alternativos: ${this@MangaDetailsDto.altTitles.joinToString()}")
             }
         }
 

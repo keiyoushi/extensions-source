@@ -152,10 +152,10 @@ class ChapterDto(
         return SChapter.create().apply {
             url = id
             name = buildString {
-                if (volume > 0) {
-                    append("Vol. ", volume.toString().removeSuffix(".0"), " ")
+                if (this@ChapterDto.volume > 0) {
+                    append("Vol. ", this@ChapterDto.volume.toString().removeSuffix(".0"), " ")
                 }
-                val numberStr = number.toString().removeSuffix(".0")
+                val numberStr = this@ChapterDto.number.toString().removeSuffix(".0")
                 if (chapterName.contains(numberStr)) {
                     append(chapterName)
                 } else {
@@ -165,8 +165,8 @@ class ChapterDto(
                     }
                 }
             }
-            if (number != null) {
-                chapter_number = number
+            if (this@ChapterDto.number != null) {
+                chapter_number = this@ChapterDto.number
             }
             date_upload = dateFormat.tryParseDateTime(createdAt, ZoneOffset.UTC)
             scanlator = group?.name

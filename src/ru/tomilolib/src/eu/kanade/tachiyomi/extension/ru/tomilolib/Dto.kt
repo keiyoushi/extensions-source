@@ -44,7 +44,7 @@ class TitleDto(
         thumbnail_url = resolveImageUrl(coverImage, baseUrl)
         author = this@TitleDto.author
         artist = this@TitleDto.artist
-        genre = genres.joinToString()
+        genre = this@TitleDto.genres.joinToString()
         status = parseStatus(this@TitleDto.status)
         description = buildString {
             val desc = this@TitleDto.description

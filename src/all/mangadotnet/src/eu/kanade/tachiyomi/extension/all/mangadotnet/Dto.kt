@@ -264,7 +264,7 @@ class Manga(
                     "Source" to sourceUrl,
                 ),
             )
-            altTitles(altTitles)
+            altTitles(this@Manga.altTitles)
         }.build()
         initialized = true
     }

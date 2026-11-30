@@ -66,7 +66,7 @@ abstract class Manhuarm :
     KeiSource(),
     ConfigurableSource {
 
-    private val language: Language
+    private val languageConfig: Language
         get() = when (lang) {
             "ar" -> Language(lang, disableFontSettings = true)
             "fr", "id" -> Language(lang, supportNativeTranslation = true)
@@ -77,15 +77,15 @@ abstract class Manhuarm :
     private val preferences by getPreferencesLazy()
 
     private val fontSize get() = preferences.getString(FONT_SIZE_PREF, DEFAULT_FONT_SIZE)!!.toInt()
-    private val dialogBoxScale get() = preferences.getString(DIALOG_BOX_SCALE_PREF, language.dialogBoxScale.toString())!!.toFloat()
-    private val fontName get() = preferences.getString(FONT_NAME_PREF, language.fontName)!!
-    private val disableWordBreak get() = preferences.getBoolean(DISABLE_WORD_BREAK_PREF, language.disableWordBreak)
-    private val disableTranslator get() = preferences.getBoolean(DISABLE_TRANSLATOR_PREF, language.disableTranslator)
-    private val translateSynopsis get() = preferences.getBoolean(TRANSLATE_SYNOPSIS_PREF, language.translateSynopsis)
+    private val dialogBoxScale get() = preferences.getString(DIALOG_BOX_SCALE_PREF, languageConfig.dialogBoxScale.toString())!!.toFloat()
+    private val fontName get() = preferences.getString(FONT_NAME_PREF, languageConfig.fontName)!!
+    private val disableWordBreak get() = preferences.getBoolean(DISABLE_WORD_BREAK_PREF, languageConfig.disableWordBreak)
+    private val disableTranslator get() = preferences.getBoolean(DISABLE_TRANSLATOR_PREF, languageConfig.disableTranslator)
+    private val translateSynopsis get() = preferences.getBoolean(TRANSLATE_SYNOPSIS_PREF, languageConfig.translateSynopsis)
     private val customUserAgent get() = preferences.getString(CUSTOM_UA_PREF, "")!!.trim()
 
     private val settings: Language
-        get() = language.copy(
+        get() = languageConfig.copy(
             fontSize = fontSize,
             fontName = fontName,
             dialogBoxScale = dialogBoxScale,
@@ -164,9 +164,9 @@ abstract class Manhuarm :
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val details = document.parseDetails().apply { url = manga.url }
 
-        val language = settings
-        if (fetchDetails && language.translateSynopsis && language.target != language.origin) {
-            details.description = details.description?.let { translator.translate(language.origin, language.target, it) }
+        val config = settings
+        if (fetchDetails && config.translateSynopsis && config.target != config.origin) {
+            details.description = details.description?.let { translator.translate(config.origin, config.target, it) }
         }
 
         val chapterList = document.select("li.wp-manga-chapter").map { element ->
@@ -176,7 +176,7 @@ abstract class Manhuarm :
                 name = link.text()
                 date_upload = parseChapterDate(element.selectFirst(".chapter-release-date")?.text())
             }
-        }.filter { language.target == language.origin || it.date_upload > TRANSLATION_AVAILABILITY }
+        }.filter { config.target == config.origin || it.date_upload > TRANSLATION_AVAILABILITY }
 
         return SMangaUpdate(details, chapterList)
     }
@@ -229,9 +229,9 @@ abstract class Manhuarm :
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val chapterUrl = getChapterUrl(chapter)
         val session = sessionMutex.withLock { openChapter(chapterUrl) }
-        val language = settings
+        val config = settings
         return session.pages.mapIndexed { index, page ->
-            val dialogues = session.dialogues[page.token].orEmpty().filter { it.getTextBy(language).isNotBlank() }
+            val dialogues = session.dialogues[page.token].orEmpty().filter { it.getTextBy(config).isNotBlank() }
             // Off the site's host, so a reopen from pageInterceptor never waits behind the page loads it blocks
             val imageUrl = HttpUrl.Builder()
                 .scheme("https")
@@ -325,9 +325,9 @@ abstract class Manhuarm :
     }
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
-        val language = language
+        val config = languageConfig
         val i18n = Intl(
-            language = language.lang,
+            language = config.lang,
             baseLanguage = "en",
             availableLanguages = setOf("en", "es", "fr", "id", "it", "pt-BR"),
             classLoader = this::class.java.classLoader!!,
@@ -383,20 +383,20 @@ abstract class Manhuarm :
             }.toTypedArray()
             entryValues = scale.map(Float::toString).toTypedArray()
             summary = "${i18n["dialog_box_scale_summary"]}\n\t* %s"
-            setDefaultValue(language.dialogBoxScale.toString())
+            setDefaultValue(config.dialogBoxScale.toString())
             toastOnChange { i18n["dialog_box_scale_message"].format(it) }
         }.also(screen::addPreference)
 
-        if (!language.disableFontSettings) {
+        if (!config.disableFontSettings) {
             ListPreference(screen.context).apply {
                 key = FONT_NAME_PREF
                 title = i18n["font_name_title"]
                 entries = fonts.map {
-                    it.first + if (it.second == language.fontName) " - ${i18n["default_font_name"]}" else ""
+                    it.first + if (it.second == config.fontName) " - ${i18n["default_font_name"]}" else ""
                 }.toTypedArray()
                 entryValues = fonts.map { it.second }.toTypedArray()
                 summary = "${i18n["font_name_summary"]}\n\t* %s"
-                setDefaultValue(language.fontName)
+                setDefaultValue(config.fontName)
                 toastOnChange { i18n["font_name_message"].format(it) }
             }.also(screen::addPreference)
         }
@@ -405,7 +405,7 @@ abstract class Manhuarm :
             key = DISABLE_WORD_BREAK_PREF
             title = "⚠ ${i18n["disable_word_break_title"]}"
             summary = i18n["disable_word_break_summary"]
-            setDefaultValue(language.disableWordBreak)
+            setDefaultValue(config.disableWordBreak)
         }.also(screen::addPreference)
 
         EditTextPreference(screen.context).apply {
@@ -415,16 +415,16 @@ abstract class Manhuarm :
             setDefaultValue("")
         }.also(screen::addPreference)
 
-        if (language.target == language.origin) {
+        if (config.target == config.origin) {
             return
         }
 
-        if (language.supportNativeTranslation) {
+        if (config.supportNativeTranslation) {
             SwitchPreferenceCompat(screen.context).apply {
                 key = DISABLE_TRANSLATOR_PREF
                 title = "⚠ ${i18n["disable_translator_title"]}"
                 summary = i18n["disable_translator_summary"]
-                setDefaultValue(language.disableTranslator)
+                setDefaultValue(config.disableTranslator)
             }.also(screen::addPreference)
         }
 
@@ -432,7 +432,7 @@ abstract class Manhuarm :
             key = TRANSLATE_SYNOPSIS_PREF
             title = i18n["translate_synopsis_title"]
             summary = i18n["translate_synopsis_summary"]
-            setDefaultValue(language.translateSynopsis)
+            setDefaultValue(config.translateSynopsis)
         }.also(screen::addPreference)
 
         if (!disableTranslator || translateSynopsis) {

@@ -62,7 +62,7 @@ class SeriesInfo(
             "cancelled" -> SManga.CANCELLED
             else -> SManga.UNKNOWN
         }
-        this.genre = genres?.joinToString { it.name }
+        this.genre = this@SeriesInfo.genres?.joinToString { it.name }
         this.memo = buildJsonObject {
             put("slug", slug)
         }

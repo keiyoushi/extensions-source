@@ -47,7 +47,7 @@ class MangaDto(
             append(this@MangaDto.description)
         }
         author = authors.joinToString { it.name }
-        genre = genres.joinToString { it.name }
+        genre = this@MangaDto.genres.joinToString { it.name }
         status = SManga.UNKNOWN
         initialized = true
     }

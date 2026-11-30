@@ -19,7 +19,7 @@ internal class Card(
         url = id
         title = this@Card.title
         thumbnail_url = cover?.let { baseUrl.toHttpUrl().resolve(it)?.newBuilder()?.query(null)?.build()?.toString() }
-        genre = genres.joinToString().ifEmpty { null }
+        genre = this@Card.genres.joinToString().ifEmpty { null }
         status = statusOf(badges)
     }
 }

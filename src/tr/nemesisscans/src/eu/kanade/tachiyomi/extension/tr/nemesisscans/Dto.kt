@@ -55,7 +55,7 @@ class SeriesDto(
         description = this@SeriesDto.description?.let {
             Jsoup.parseBodyFragment(it.replace("\n", "")).wholeText().trim()
         }
-        genre = genres.joinToString()
+        genre = this@SeriesDto.genres.joinToString()
         status = when {
             isFinished || this@SeriesDto.status == "FINISHED" -> SManga.COMPLETED
             this@SeriesDto.status == "RELEASING" -> SManga.ONGOING

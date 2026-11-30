@@ -47,7 +47,7 @@ class SeriesDto(
         thumbnail_url = coverUrl
         author = this@SeriesDto.author?.trim()?.ifEmpty { null }
         artist = this@SeriesDto.artist?.trim()?.ifEmpty { null }
-        genre = (listOfNotNull(TYPE_LABELS[type]) + genres).distinct().joinToString().ifEmpty { null }
+        genre = (listOfNotNull(TYPE_LABELS[type]) + this@SeriesDto.genres).distinct().joinToString().ifEmpty { null }
         status = when (this@SeriesDto.status) {
             "ongoing", "current" -> SManga.ONGOING
             "completed" -> SManga.COMPLETED
@@ -57,7 +57,7 @@ class SeriesDto(
         }
         // Alternative names are one free text, and some of them contain commas
         description = MarkdownDescription.Builder()
-            .rating(rating, max = 5)
+            .rating(this@SeriesDto.rating, max = 5)
             .description(this@SeriesDto.description)
             .altTitles(listOfNotNull(altNames))
             .build()

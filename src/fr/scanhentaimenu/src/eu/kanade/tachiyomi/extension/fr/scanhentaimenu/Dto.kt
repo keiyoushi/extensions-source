@@ -66,7 +66,7 @@ class MangaDetail(
         author = authors.joinToString { it.name.trim() }.ifBlank { null }
         artist = artists.joinToString { it.name.trim() }.ifBlank { null }
         description = this@MangaDetail.description?.trim()?.ifBlank { null }
-        genre = (genres.map { it.name.trim() } + tags.map { it.name.trim() })
+        genre = (this@MangaDetail.genres.map { it.name.trim() } + tags.map { it.name.trim() })
             .filter(String::isNotBlank)
             .distinct()
             .joinToString()

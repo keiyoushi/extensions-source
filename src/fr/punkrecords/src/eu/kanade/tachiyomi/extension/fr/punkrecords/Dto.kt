@@ -52,7 +52,7 @@ class MangaDto(
         thumbnail_url = coverFullUrl ?: coverUrl?.let { baseUrl + it }
         author = this@MangaDto.author
         artist = this@MangaDto.artist
-        genre = (genres + tags).distinct().joinToString().ifEmpty { null }
+        genre = (this@MangaDto.genres + tags).distinct().joinToString().ifEmpty { null }
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)
             .altTitles(altTitle?.split(", ").orEmpty())
@@ -69,9 +69,9 @@ class ChapterDto(
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
         url = "/$mangaSlug/$slug"
-        val defaultName = "Chapitre ${number.toString().removeSuffix(".0")}"
+        val defaultName = "Chapitre ${this@ChapterDto.number.toString().removeSuffix(".0")}"
         name = title?.takeIf { it != defaultName }?.let { "$defaultName - $it" } ?: defaultName
-        chapter_number = number
+        chapter_number = this@ChapterDto.number
         date_upload = Instant.tryParse(publishedAt)
     }
 }

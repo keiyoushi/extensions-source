@@ -31,9 +31,9 @@ class DetailsDto(
             if (!credits.isNullOrBlank()) {
                 append("\n\n$credits")
             }
-            if (!altTitles.isNullOrEmpty()) {
+            if (!this@DetailsDto.altTitles.isNullOrEmpty()) {
                 append("\n\nAlternative Titles:")
-                altTitles
+                this@DetailsDto.altTitles
                     .map { it.name }
                     .forEach { append("\n$it") }
             }

@@ -90,10 +90,10 @@ class SeriesDetailsDto(
         }
         description = buildString {
             this@SeriesDetailsDto.description?.let { append(it.trim()) }
-            if (!altTitles.isNullOrEmpty()) {
+            if (!this@SeriesDetailsDto.altTitles.isNullOrEmpty()) {
                 if (isNotEmpty()) append("\n\n")
                 append("Alternative titles:\n")
-                altTitles.joinTo(this, "\n") { "- $it" }
+                this@SeriesDetailsDto.altTitles.joinTo(this, "\n") { "- $it" }
             }
             val links = links()
             if (links.isNotEmpty()) {

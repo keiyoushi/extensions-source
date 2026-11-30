@@ -80,7 +80,7 @@ class SeriesDto(
                 if (links.isNotEmpty()) append("**Enlaces:**\n", links.joinToString("\n") { "- $it" })
             }
         }.trim().ifEmpty { null }
-        genre = (listOfNotNull(manga.bookType, manga.demography) + genres.orEmpty())
+        genre = (listOfNotNull(manga.bookType, manga.demography) + this@SeriesDto.genres.orEmpty())
             .joinToString { it.name }
             .ifEmpty { null }
         author = manga.authors?.joinToString { it.name }
@@ -146,7 +146,7 @@ class SeriesChapterDto(
     private val jointId: Int? = null,
 ) {
     fun toSChapter(seriesSlug: String, organizationSlug: String, labelMode: String?, jointSlug: String?) = SChapter.create().apply {
-        val shownNumber = displayNumber ?: number
+        val shownNumber = displayNumber ?: this@SeriesChapterDto.number
         val chapterLabel = "Capítulo ${shownNumber.toString().removeSuffix(".0")}"
         val label = when {
             labelMode == "volume" -> "Tomo ${(volumeNumber ?: shownNumber).toString().removeSuffix(".0")}"
@@ -158,7 +158,7 @@ class SeriesChapterDto(
         name = if (trimmedTitle.isEmpty() || titleNumber == shownNumber || trimmedTitle.equals(label, ignoreCase = true)) label else "$label - $trimmedTitle"
         chapter_number = shownNumber
         date_upload = Instant.tryParse(releasedAt)
-        url = "$number/$seriesSlug/$organizationSlug"
+        url = "${this@SeriesChapterDto.number}/$seriesSlug/$organizationSlug"
         memo = buildJsonObject {
             jointId?.let {
                 put("jointId", it)

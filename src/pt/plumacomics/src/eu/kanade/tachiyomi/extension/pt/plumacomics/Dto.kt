@@ -54,9 +54,9 @@ class Chapter(
     fun toSChapter(): SChapter = SChapter.create().apply {
         name = buildString {
             if (isVipOnly) append("🔒 ")
-            append(title ?: "Capítulo ${number.toInt()}")
+            append(title ?: "Capítulo ${this@Chapter.number.toInt()}")
         }
-        chapter_number = number
+        chapter_number = this@Chapter.number
         date_upload = Instant.tryParse(publishedAt)
         url = id.toString()
     }

@@ -40,7 +40,7 @@ class ChapterDto(
     @SerialName("created_at") private val createdAt: String?,
 ) {
     fun toSChapter(mangaUrl: String) = SChapter.create().apply {
-        val number = number.toString().removeSuffix(".0")
+        val number = this@ChapterDto.number.toString().removeSuffix(".0")
         url = "$mangaUrl/$number"
         name = listOfNotNull("Capítulo $number", title?.takeIf(String::isNotBlank)).joinToString(": ")
         chapter_number = this@ChapterDto.number

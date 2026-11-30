@@ -44,7 +44,7 @@ class MangaDto(
         thumbnail_url = coverImage?.let { baseUrl + it }
         author = this@MangaDto.author?.takeIf { it.isNotBlank() }
         artist = this@MangaDto.artist?.takeIf { it.isNotBlank() }
-        genre = genres.joinToString()
+        genre = this@MangaDto.genres.joinToString()
         description = buildString {
             synopsis?.let { append(it) }
             if (alternativeNames.isNotEmpty()) {
@@ -77,10 +77,10 @@ class ChapterDto(
     @SerialName("created_at") private val createdAt: String? = null,
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        val numberText = number.toString().removeSuffix(".0")
+        val numberText = this@ChapterDto.number.toString().removeSuffix(".0")
         url = "/biblioteca/$mangaSlug/$numberText/read?chapter=$id"
         name = title?.takeIf { it.isNotBlank() } ?: "Capítulo $numberText"
-        chapter_number = number.toFloat()
+        chapter_number = this@ChapterDto.number.toFloat()
         date_upload = dateFormat.tryParseDateTime(createdAt, ZoneOffset.UTC)
     }
 }

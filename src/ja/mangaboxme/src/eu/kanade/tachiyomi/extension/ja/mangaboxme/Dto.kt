@@ -137,8 +137,8 @@ class Episode(
     fun toSChapter(mangaId: String): SChapter = SChapter.create().apply {
         val lock = if (isLocked) "🔒 " else ""
         url = id.toString()
-        name = lock + (displayVolume ?: "第${volume.toString().removeSuffix(".0")}話")
-        chapter_number = volume
+        name = lock + (displayVolume ?: "第${this@Episode.volume.toString().removeSuffix(".0")}話")
+        chapter_number = this@Episode.volume
         // Reprints backdate publishedDate, and unknown dates are filler before MangaBox's launch (2013-12) or ~2100
         date_upload = listOfNotNull(
             appearedDate,

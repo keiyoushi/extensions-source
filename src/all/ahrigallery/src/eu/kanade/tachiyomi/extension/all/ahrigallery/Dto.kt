@@ -36,8 +36,8 @@ class ComicData(
         author = (tagNames["group"] ?: tagNames["artist"])?.joinToString()
         genre = (category.map { it.name } + GENRE_TYPES.flatMap { tagNames[it].orEmpty() }).joinToString().ifEmpty { null }
         description = MarkdownDescription.Builder()
-            .rating(score?.toDoubleOrNull()?.takeIf { votes > 0 }, votes = votes)
-            .info(language.firstOrNull()?.name, "${imgs.size} pages")
+            .rating(this@ComicData.score?.toDoubleOrNull()?.takeIf { votes > 0 }, votes = votes)
+            .info(this@ComicData.language.firstOrNull()?.name, "${imgs.size} pages")
             .field("Favorites", favorites)
             .field("Parodies", tagNames["parody"].orEmpty())
             .field("Characters", tagNames["character"].orEmpty())

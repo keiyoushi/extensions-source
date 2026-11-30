@@ -50,7 +50,7 @@ class MangaDto(
         description = this@MangaDto.description?.takeIf(String::isNotBlank)
         author = this@MangaDto.author?.takeIf(String::isNotBlank)
         artist = this@MangaDto.artist?.takeIf(String::isNotBlank)
-        genre = genres.joinToString()
+        genre = this@MangaDto.genres.joinToString()
         status = when (this@MangaDto.status?.uppercase()) {
             "ONGOING" -> SManga.ONGOING
             "COMPLETED" -> SManga.COMPLETED
@@ -72,10 +72,10 @@ class ChapterDto(
     private val releaseAt: String? = null,
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        val label = number.toString().removeSuffix(".0")
+        val label = this@ChapterDto.number.toString().removeSuffix(".0")
         url = id
         name = title?.takeIf(String::isNotBlank) ?: "Capítulo $label"
-        chapter_number = number.toFloat()
+        chapter_number = this@ChapterDto.number.toFloat()
         date_upload = Instant.tryParse(releaseAt).takeIf { it != 0L } ?: DATE_FORMAT.tryParseDate(releaseDate)
         memo = buildJsonObject {
             put("slug", mangaSlug)

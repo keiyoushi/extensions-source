@@ -67,7 +67,7 @@ class MangaDto(
         title = this@MangaDto.title.trim()
         description = this@MangaDto.description
         author = authors.joinToString { it.name.trim() }.ifEmpty { null }
-        genre = (categories + genres).joinToString { it.name.trim() }.ifEmpty { null }
+        genre = (categories + this@MangaDto.genres).joinToString { it.name.trim() }.ifEmpty { null }
         status = when (this@MangaDto.status) {
             "ongoing" -> SManga.ONGOING
             "completed" -> SManga.COMPLETED

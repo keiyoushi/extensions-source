@@ -55,7 +55,7 @@ class SeriesDetailsDto(
         description = synopsis
         author = this@SeriesDetailsDto.author
         artist = this@SeriesDetailsDto.artist
-        genre = genres.map { it.name }.joinToString().ifBlank { null }
+        genre = this@SeriesDetailsDto.genres.map { it.name }.joinToString().ifBlank { null }
         status = when (this@SeriesDetailsDto.status?.lowercase()) {
             "ongoing" -> SManga.ONGOING
             "completed" -> SManga.COMPLETED
@@ -90,7 +90,7 @@ class ChapterDto(
         }
 
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        val chapterNumber = number.toString().removeSuffix(".0")
+        val chapterNumber = this@ChapterDto.number.toString().removeSuffix(".0")
 
         url = chapterId
         memo = buildJsonObject {
@@ -108,7 +108,7 @@ class ChapterDto(
                 append(title)
             }
         }
-        chapter_number = number
+        chapter_number = this@ChapterDto.number
         date_upload = Instant.tryParse(publishedAt)
     }
 

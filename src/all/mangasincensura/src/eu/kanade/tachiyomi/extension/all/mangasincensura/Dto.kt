@@ -39,7 +39,7 @@ class SeriesDto(
             .joinToString()
             .ifEmpty { null }
         description = MarkdownDescription.Builder()
-            .rating(rating)
+            .rating(this@SeriesDto.rating)
             .description(quote)
             .description(this@SeriesDto.description)
             .build()

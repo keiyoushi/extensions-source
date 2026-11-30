@@ -48,7 +48,7 @@ class MangaDto(
         thumbnail_url = cover?.let { apiUrl + it }
         description = this@MangaDto.description
         author = this@MangaDto.author
-        genre = genres?.joinToString()
+        genre = this@MangaDto.genres?.joinToString()
         status = when (updateStatus) {
             "0" -> SManga.ONGOING
             "1" -> SManga.COMPLETED

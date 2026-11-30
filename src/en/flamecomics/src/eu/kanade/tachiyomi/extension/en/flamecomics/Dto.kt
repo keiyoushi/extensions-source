@@ -71,7 +71,7 @@ class SeriesDto(
         val synopsis = this@SeriesDto.description
             ?.let { Jsoup.parseBodyFragment(it).wholeText() }
             .orEmpty()
-        val altNames = altTitles.orEmpty()
+        val altNames = this@SeriesDto.altTitles.orEmpty()
             .map { it.trim() }
             .filter { it.isNotEmpty() }
 
