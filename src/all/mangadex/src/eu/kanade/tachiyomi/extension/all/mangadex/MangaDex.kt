@@ -627,7 +627,11 @@ class MangaDex(
     override fun getImageRequest(page: Page): Request {
         val (host, atHomeUrl, fetchedAt) = page.url.split(",")
         val validHost = if (Clock.System.now() - Instant.fromEpochMilliseconds(fetchedAt.toLong()) < mdAtHomeTokenLifespan) host else atHomeHost(atHomeUrl)
-        return GET(validHost + page.imageUrl, headers)
+        return Request.Builder()
+            .url(validHost + page.imageUrl)
+            .headers(headers)
+            .fetch(Fetch.IMAGE)
+            .build()
     }
 
     /** MD@Home urls expire, so pages loaded later need a fresh one. */
