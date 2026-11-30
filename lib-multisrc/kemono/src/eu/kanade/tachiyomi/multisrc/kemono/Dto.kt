@@ -272,7 +272,7 @@ internal fun String?.ext() = this?.substringAfterLast('.', "")?.lowercase().orEm
 private val JST_ZONE: ZoneId = ZoneOffset.ofHours(9)
 private val chapterNameDateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd 'at' HH:mm:ss", Locale.ENGLISH)
 private val VALID_IMAGE_EXTENSIONS = setOf("png", "jpg", "gif", "jpeg", "webp")
-private val VALID_ARCHIVE_EXTENSIONS = setOf("zip", "rar", "cbz", "cbr", "epub")
+private val VALID_ARCHIVE_EXTENSIONS = setOf("zip", "rar", "7z", "cbz", "cbr", "cb7", "epub")
 private val POSTGRES_ARRAY_ELEMENT_REGEX = Regex("""(?:^|,)\s*(?:"((?:[^"\\]|\\.)*)"\s*|([^,]*))""")
 private val POSTGRES_ESCAPE_REGEX = Regex("""\\(.)""")
 

@@ -28,76 +28,28 @@ enum class PpmBlockOutcome {
     CONTINUE_PPM,
 }
 
-class RarVm {
-    companion object {
-        const val MEM_SIZE = 0x40000
-        const val MEM_MASK = MEM_SIZE - 1
+class Rar29VmFilterManager {
+    private companion object {
+        const val STD_E8 = 1
+        const val STD_E8E9 = 2
+        const val STD_ITANIUM = 3
+        const val STD_DELTA = 4
+        const val STD_RGB = 5
+        const val STD_AUDIO = 6
+        const val MAX_UNPACK_FILTERS = 8192
+        const val MAX_CHANNELS = 1024
+        const val STD_MEM_LIMIT = 0x40000
         const val GLOBAL_MEM_ADDR = 0x3C000
         const val GLOBAL_MEM_SIZE = 0x4000
-        const val FIXED_GLOBAL_SIZE = 64
-        private const val MAX_VM_OPS = 25_000_000
 
-        private const val FC = 1
-        private const val FZ = 2
-        private const val FS = Int.MIN_VALUE
-
-        private const val OP_NONE = 0
-        private const val OP_REG = 1
-        private const val OP_INT = 2
-        private const val OP_REGMEM = 3
-        private const val OP_MEM = 4
-
-        private const val CF_OP0 = 0x00
-        private const val CF_OP1 = 0x01
-        private const val CF_OP2 = 0x02
-        private const val CF_OPMASK = 0x03
-        private const val CF_BYTEMODE = 0x04
-        private const val CF_CHFLAGS = 0x08
-        private const val CF_JUMP = 0x10
-        private const val CF_PROC = 0x20
-        private const val CF_USEFLAGS = 0x40
-
-        private val CMD_FLAGS = intArrayOf(
-            CF_OP2 or CF_BYTEMODE,
-            CF_OP2 or CF_BYTEMODE or CF_CHFLAGS,
-            CF_OP2 or CF_BYTEMODE or CF_CHFLAGS,
-            CF_OP2 or CF_BYTEMODE or CF_CHFLAGS,
-            CF_OP1 or CF_JUMP or CF_USEFLAGS,
-            CF_OP1 or CF_JUMP or CF_USEFLAGS,
-            CF_OP1 or CF_BYTEMODE or CF_CHFLAGS,
-            CF_OP1 or CF_BYTEMODE or CF_CHFLAGS,
-            CF_OP1 or CF_JUMP,
-            CF_OP2 or CF_BYTEMODE or CF_CHFLAGS,
-            CF_OP2 or CF_BYTEMODE or CF_CHFLAGS,
-            CF_OP2 or CF_BYTEMODE or CF_CHFLAGS,
-            CF_OP2 or CF_BYTEMODE or CF_CHFLAGS,
-            CF_OP1 or CF_JUMP or CF_USEFLAGS,
-            CF_OP1 or CF_JUMP or CF_USEFLAGS,
-            CF_OP1 or CF_JUMP or CF_USEFLAGS,
-            CF_OP1 or CF_JUMP or CF_USEFLAGS,
-            CF_OP1 or CF_JUMP or CF_USEFLAGS,
-            CF_OP1 or CF_JUMP or CF_USEFLAGS,
-            CF_OP1,
-            CF_OP1,
-            CF_OP1 or CF_PROC,
-            CF_OP0 or CF_PROC,
-            CF_OP1 or CF_BYTEMODE,
-            CF_OP2 or CF_BYTEMODE or CF_CHFLAGS,
-            CF_OP2 or CF_BYTEMODE or CF_CHFLAGS,
-            CF_OP2 or CF_BYTEMODE or CF_CHFLAGS,
-            CF_OP1 or CF_BYTEMODE or CF_CHFLAGS,
-            CF_OP0,
-            CF_OP0,
-            CF_OP0 or CF_USEFLAGS,
-            CF_OP0 or CF_CHFLAGS,
-            CF_OP2,
-            CF_OP2,
-            CF_OP2 or CF_BYTEMODE,
-            CF_OP2 or CF_BYTEMODE,
-            CF_OP2 or CF_BYTEMODE,
-            CF_OP2 or CF_BYTEMODE or CF_USEFLAGS or CF_CHFLAGS,
-            CF_OP2 or CF_BYTEMODE or CF_USEFLAGS or CF_CHFLAGS,
-            CF_OP0,
+        // (code length, CRC32 of the whole program incl. XOR byte, type) as in unrar's RarVM::Prepare.
+        val STD_LIST = arrayOf(
+            Triple(53, 0xad576887L, STD_E8),
+            Triple(57, 0x3cd7e57eL, STD_E8E9),
+            Triple(120, 0x3769893fL, STD_ITANIUM),
+            Triple(29, 0x0e06077dL, STD_DELTA),
+            Triple(149, 0x1c2c5dc8L, STD_RGB),
+            Triple(216, 0xbc85e701L, STD_AUDIO),
         )
 
         fun readVmNumber(br: RarBitReader): Int = when (br.readBits(2)) {
@@ -116,464 +68,14 @@ class RarVm {
         }
     }
 
-    data class VmOperand(
-        val type: Int = OP_NONE,
-        val reg: Int = 0,
-        val value: Int = 0,
-    )
-
-    data class VmInstruction(
-        val op: Int,
-        val byteMode: Boolean,
-        val op1: VmOperand = VmOperand(),
-        val op2: VmOperand = VmOperand(),
-    )
-
-    class VmProgram(
-        val instructions: List<VmInstruction>,
-        val staticData: ByteArray,
-        var globalData: ByteArray = ByteArray(0),
-    )
-
-    val mem = ByteArray(MEM_SIZE)
-    private val r = IntArray(8)
-    private var flags = 0
-
-    fun readMem32(addr: Int): Int {
-        val a = addr and MEM_MASK
-        return (mem[a].toInt() and 0xFF) or
-            ((mem[(a + 1) and MEM_MASK].toInt() and 0xFF) shl 8) or
-            ((mem[(a + 2) and MEM_MASK].toInt() and 0xFF) shl 16) or
-            ((mem[(a + 3) and MEM_MASK].toInt() and 0xFF) shl 24)
-    }
-
-    fun writeMem32(addr: Int, value: Int) {
-        val a = addr and MEM_MASK
-        mem[a] = (value and 0xFF).toByte()
-        mem[(a + 1) and MEM_MASK] = ((value ushr 8) and 0xFF).toByte()
-        mem[(a + 2) and MEM_MASK] = ((value ushr 16) and 0xFF).toByte()
-        mem[(a + 3) and MEM_MASK] = ((value ushr 24) and 0xFF).toByte()
-    }
-
-    fun compileProgram(rawCodeWithXor: ByteArray): VmProgram {
-        require(rawCodeWithXor.size >= 2) { "RAR VM program too short (${rawCodeWithXor.size} bytes)" }
-
-        var xorCheck = 0
-        for (i in 1 until rawCodeWithXor.size) {
-            xorCheck = xorCheck xor (rawCodeWithXor[i].toInt() and 0xFF)
-        }
-        val expectedXor = rawCodeWithXor[0].toInt() and 0xFF
-        require((xorCheck and 0xFF) == expectedXor) {
-            "RAR VM program XOR checksum mismatch (expected=0x${expectedXor.toString(16)}, actual=0x${(xorCheck and 0xFF).toString(16)})"
-        }
-
-        val bytecode = rawCodeWithXor.copyOfRange(1, rawCodeWithXor.size)
-        val br = RarBitReader(ByteArrayInputStream(bytecode))
-        val totalBits = bytecode.size * 8L
-
-        val staticData = if (br.readBits(1) == 1) {
-            val staticLen = readVmNumber(br) + 1
-            require(staticLen in 1..GLOBAL_MEM_SIZE) { "Invalid RAR VM static data length: $staticLen" }
-            ByteArray(staticLen) { br.readBits(8).toByte() }
-        } else {
-            ByteArray(0)
-        }
-
-        val instructions = ArrayList<VmInstruction>()
-        while ((br.totalBitsRead ushr 3) < bytecode.size) {
-            if (totalBits - br.totalBitsRead <= 8L) {
-                val rem = (totalBits - br.totalBitsRead).toInt()
-                if (rem <= 0) break
-                val peek = br.peek16Padded(rem) and 0xFFFF
-                if (peek == 0) break
-            }
-
-            val curIp = instructions.size
-            var op = br.readBits(4)
-            if ((op and 0x08) != 0) {
-                op = ((op shl 2) or br.readBits(2)) - 24
-            }
-            require(op in CMD_FLAGS.indices) { "Invalid RAR VM opcode: $op" }
-
-            val cmdFlags = CMD_FLAGS[op]
-            val byteMode = ((cmdFlags and CF_BYTEMODE) != 0) && (br.readBits(1) == 1)
-            val opCount = cmdFlags and CF_OPMASK
-            val isJumpOrProc = (cmdFlags and (CF_JUMP or CF_PROC)) != 0
-
-            val op1 = if (opCount >= 1) decodeOperand(br, byteMode, isJumpOrProc && opCount == 1, curIp) else VmOperand()
-            val op2 = if (opCount == 2) decodeOperand(br, byteMode, false, curIp) else VmOperand()
-
-            instructions.add(VmInstruction(op, byteMode, op1, op2))
-        }
-
-        instructions.add(VmInstruction(op = 22, byteMode = false))
-        return VmProgram(instructions, staticData)
-    }
-
-    private fun decodeOperand(br: RarBitReader, byteMode: Boolean, isJumpTarget: Boolean, curIp: Int): VmOperand {
-        if (br.readBits(1) == 1) {
-            return VmOperand(type = OP_REG, reg = br.readBits(3))
-        }
-        if (br.readBits(1) == 0) {
-            var v = if (byteMode) br.readBits(8) else readVmNumber(br)
-            if (isJumpTarget) {
-                v = if (v >= 256) {
-                    v - 256
-                } else {
-                    val rel = when {
-                        v >= 136 -> v - 264
-                        v >= 16 -> v - 8
-                        v >= 8 -> v - 16
-                        else -> v
-                    }
-                    curIp + rel
-                }
-            }
-            return VmOperand(type = OP_INT, value = v)
-        }
-        if (br.readBits(1) == 0) {
-            return VmOperand(type = OP_REGMEM, reg = br.readBits(3), value = 0)
-        }
-        return if (br.readBits(1) == 0) {
-            val reg = br.readBits(3)
-            VmOperand(type = OP_REGMEM, reg = reg, value = readVmNumber(br))
-        } else {
-            VmOperand(type = OP_MEM, value = readVmNumber(br))
-        }
-    }
-
-    private fun getOperandValue(op: VmOperand, byteMode: Boolean): Int = when (op.type) {
-        OP_REG -> if (byteMode) r[op.reg] and 0xFF else r[op.reg]
-        OP_INT -> if (byteMode) op.value and 0xFF else op.value
-        OP_REGMEM -> {
-            val addr = (r[op.reg] + op.value) and MEM_MASK
-            if (byteMode) mem[addr].toInt() and 0xFF else readMem32(addr)
-        }
-        OP_MEM -> {
-            val addr = op.value and MEM_MASK
-            if (byteMode) mem[addr].toInt() and 0xFF else readMem32(addr)
-        }
-        else -> 0
-    }
-
-    private fun setOperandValue(op: VmOperand, byteMode: Boolean, value: Int) {
-        when (op.type) {
-            OP_REG -> {
-                if (byteMode) {
-                    r[op.reg] = (r[op.reg] and -256) or (value and 0xFF)
-                } else {
-                    r[op.reg] = value
-                }
-            }
-            OP_REGMEM -> {
-                val addr = (r[op.reg] + op.value) and MEM_MASK
-                if (byteMode) mem[addr] = (value and 0xFF).toByte() else writeMem32(addr, value)
-            }
-            OP_MEM -> {
-                val addr = op.value and MEM_MASK
-                if (byteMode) mem[addr] = (value and 0xFF).toByte() else writeMem32(addr, value)
-            }
-        }
-    }
-
-    private fun updateFlags(result: Int, byteMode: Boolean, carry: Int) {
-        val masked = if (byteMode) result and 0xFF else result
-        val sign = if (byteMode) {
-            if ((masked and 0x80) != 0) FS else 0
-        } else {
-            if (masked < 0) FS else 0
-        }
-        val zero = if (masked == 0) FZ else 0
-        flags = sign or zero or (carry and FC)
-    }
-
-    fun execute(program: VmProgram, initRegs: IntArray) {
-        System.arraycopy(initRegs, 0, r, 0, 8)
-        flags = 0
-
-        r[7] -= 4
-        writeMem32(r[7], -1)
-
-        var ip = 0
-        var opsExecuted = 0
-        val code = program.instructions
-
-        while (ip in code.indices) {
-            if (++opsExecuted > MAX_VM_OPS) {
-                throw IllegalStateException("RAR VM exceeded max instruction limit ($MAX_VM_OPS)")
-            }
-
-            val ins = code[ip]
-            val bm = ins.byteMode
-
-            when (ins.op) {
-                0 -> setOperandValue(ins.op1, bm, getOperandValue(ins.op2, bm))
-                1 -> {
-                    val v1 = getOperandValue(ins.op1, bm)
-                    val v2 = getOperandValue(ins.op2, bm)
-                    val res = v1 - v2
-                    val carry = if (Integer.compareUnsigned(v1, v2) < 0) FC else 0
-                    updateFlags(res, bm, carry)
-                }
-                2 -> {
-                    val v1 = getOperandValue(ins.op1, bm)
-                    val v2 = getOperandValue(ins.op2, bm)
-                    val res = v1 + v2
-                    val carry = if (bm) {
-                        if ((res and 0x100) != 0) FC else 0
-                    } else {
-                        if (Integer.compareUnsigned(res, v1) < 0) FC else 0
-                    }
-                    setOperandValue(ins.op1, bm, res)
-                    updateFlags(res, bm, carry)
-                }
-                3 -> {
-                    val v1 = getOperandValue(ins.op1, bm)
-                    val v2 = getOperandValue(ins.op2, bm)
-                    val res = v1 - v2
-                    val carry = if (Integer.compareUnsigned(v1, v2) < 0) FC else 0
-                    setOperandValue(ins.op1, bm, res)
-                    updateFlags(res, bm, carry)
-                }
-                4 -> if ((flags and FZ) != 0) {
-                    ip = ins.op1.value
-                    continue
-                }
-                5 -> if ((flags and FZ) == 0) {
-                    ip = ins.op1.value
-                    continue
-                }
-                6 -> {
-                    val res = getOperandValue(ins.op1, bm) + 1
-                    setOperandValue(ins.op1, bm, res)
-                    updateFlags(res, bm, flags and FC)
-                }
-                7 -> {
-                    val res = getOperandValue(ins.op1, bm) - 1
-                    setOperandValue(ins.op1, bm, res)
-                    updateFlags(res, bm, flags and FC)
-                }
-                8 -> {
-                    ip = ins.op1.value
-                    continue
-                }
-                9 -> {
-                    val res = getOperandValue(ins.op1, bm) xor getOperandValue(ins.op2, bm)
-                    setOperandValue(ins.op1, bm, res)
-                    updateFlags(res, bm, 0)
-                }
-                10 -> {
-                    val res = getOperandValue(ins.op1, bm) and getOperandValue(ins.op2, bm)
-                    setOperandValue(ins.op1, bm, res)
-                    updateFlags(res, bm, 0)
-                }
-                11 -> {
-                    val res = getOperandValue(ins.op1, bm) or getOperandValue(ins.op2, bm)
-                    setOperandValue(ins.op1, bm, res)
-                    updateFlags(res, bm, 0)
-                }
-                12 -> {
-                    val res = getOperandValue(ins.op1, bm) and getOperandValue(ins.op2, bm)
-                    updateFlags(res, bm, 0)
-                }
-                13 -> if ((flags and FS) != 0) {
-                    ip = ins.op1.value
-                    continue
-                }
-                14 -> if ((flags and FS) == 0) {
-                    ip = ins.op1.value
-                    continue
-                }
-                15 -> if ((flags and FC) != 0) {
-                    ip = ins.op1.value
-                    continue
-                }
-                16 -> if ((flags and (FC or FZ)) != 0) {
-                    ip = ins.op1.value
-                    continue
-                }
-                17 -> if ((flags and (FC or FZ)) == 0) {
-                    ip = ins.op1.value
-                    continue
-                }
-                18 -> if ((flags and FC) == 0) {
-                    ip = ins.op1.value
-                    continue
-                }
-                19 -> {
-                    val v = getOperandValue(ins.op1, false)
-                    r[7] -= 4
-                    writeMem32(r[7], v)
-                }
-                20 -> {
-                    val v = readMem32(r[7])
-                    r[7] += 4
-                    setOperandValue(ins.op1, false, v)
-                }
-                21 -> {
-                    r[7] -= 4
-                    writeMem32(r[7], ip + 1)
-                    ip = ins.op1.value
-                    continue
-                }
-                22 -> {
-                    val retAddr = readMem32(r[7])
-                    r[7] += 4
-                    if (retAddr == -1) return
-                    ip = retAddr
-                    continue
-                }
-                23 -> {
-                    val res = getOperandValue(ins.op1, bm).inv()
-                    setOperandValue(ins.op1, bm, res)
-                }
-                24 -> {
-                    val v1 = getOperandValue(ins.op1, bm)
-                    val shift = getOperandValue(ins.op2, bm) and 0x1F
-                    val res = v1 shl shift
-                    val width = if (bm) 8 else 32
-                    val carry = if (shift in 1..width && ((v1 ushr (width - shift)) and 1) != 0) FC else 0
-                    setOperandValue(ins.op1, bm, res)
-                    updateFlags(res, bm, carry)
-                }
-                25 -> {
-                    val v1 = getOperandValue(ins.op1, bm)
-                    val shift = getOperandValue(ins.op2, bm) and 0x1F
-                    val res = v1 ushr shift
-                    val carry = if (shift in 1..32 && ((v1 ushr (shift - 1)) and 1) != 0) FC else 0
-                    setOperandValue(ins.op1, bm, res)
-                    updateFlags(res, bm, carry)
-                }
-                26 -> {
-                    val raw = getOperandValue(ins.op1, bm)
-                    val signed = if (bm) raw.toByte().toInt() else raw
-                    val shift = getOperandValue(ins.op2, bm) and 0x1F
-                    val res = signed shr shift
-                    val carry = if (shift in 1..32 && ((signed shr (shift - 1)) and 1) != 0) FC else 0
-                    setOperandValue(ins.op1, bm, res)
-                    updateFlags(res, bm, carry)
-                }
-                27 -> {
-                    val v1 = getOperandValue(ins.op1, bm)
-                    val res = -v1
-                    val carry = if ((if (bm) v1 and 0xFF else v1) != 0) FC else 0
-                    setOperandValue(ins.op1, bm, res)
-                    updateFlags(res, bm, carry)
-                }
-                28 -> {
-                    for (regIdx in 0..7) {
-                        r[7] -= 4
-                        writeMem32(r[7], r[regIdx])
-                    }
-                }
-                29 -> {
-                    r[7] += 4
-                    for (regIdx in 6 downTo 0) {
-                        r[regIdx] = readMem32(r[7])
-                        r[7] += 4
-                    }
-                }
-                30 -> {
-                    r[7] -= 4
-                    writeMem32(r[7], flags)
-                }
-                31 -> {
-                    flags = readMem32(r[7])
-                    r[7] += 4
-                }
-                32 -> {
-                    val v2 = getOperandValue(ins.op2, byteMode = true) and 0xFF
-                    setOperandValue(ins.op1, byteMode = false, v2)
-                }
-                33 -> {
-                    val v2 = (getOperandValue(ins.op2, byteMode = true) and 0xFF).toByte().toInt()
-                    setOperandValue(ins.op1, byteMode = false, v2)
-                }
-                34 -> {
-                    val v1 = getOperandValue(ins.op1, bm)
-                    val v2 = getOperandValue(ins.op2, bm)
-                    setOperandValue(ins.op1, bm, v2)
-                    setOperandValue(ins.op2, bm, v1)
-                }
-                35 -> {
-                    val v1 = getOperandValue(ins.op1, bm)
-                    val v2 = getOperandValue(ins.op2, bm)
-                    setOperandValue(ins.op1, bm, v1 * v2)
-                }
-                36 -> {
-                    val v1 = getOperandValue(ins.op1, bm)
-                    val v2 = getOperandValue(ins.op2, bm)
-                    if (v2 != 0) {
-                        setOperandValue(ins.op1, bm, Integer.divideUnsigned(v1, v2))
-                    }
-                }
-                37 -> {
-                    val v1 = getOperandValue(ins.op1, bm)
-                    val v2 = getOperandValue(ins.op2, bm)
-                    val cIn = flags and FC
-                    val res = v1 + v2 + cIn
-                    val carry = if (bm) {
-                        if ((res and 0x100) != 0) FC else 0
-                    } else {
-                        if (Integer.compareUnsigned(res, v1) < 0 || (cIn != 0 && res == v1)) FC else 0
-                    }
-                    setOperandValue(ins.op1, bm, res)
-                    updateFlags(res, bm, carry)
-                }
-                38 -> {
-                    val v1 = getOperandValue(ins.op1, bm)
-                    val v2 = getOperandValue(ins.op2, bm)
-                    val cIn = flags and FC
-                    val res = v1 - v2 - cIn
-                    val carry = if (Integer.compareUnsigned(v1, v2) < 0 || (cIn != 0 && v1 == v2)) FC else 0
-                    setOperandValue(ins.op1, bm, res)
-                    updateFlags(res, bm, carry)
-                }
-                39 -> {}
-            }
-            ip++
-        }
-    }
-}
-
-class Rar29VmFilterManager {
-    private companion object {
-        const val STD_NONE = 0
-        const val STD_E8 = 1
-        const val STD_E8E9 = 2
-        const val STD_ITANIUM = 3
-        const val STD_DELTA = 4
-        const val STD_RGB = 5
-        const val STD_AUDIO = 6
-        const val MAX_UNPACK_FILTERS = 8192
-        const val MAX_CHANNELS = 1024
-        const val STD_MEM_LIMIT = RarVm.MEM_SIZE
-
-        // (code length, CRC32 of the whole program incl. XOR byte, type) as in unrar's RarVM::Prepare.
-        val STD_LIST = arrayOf(
-            Triple(53, 0xad576887L, STD_E8),
-            Triple(57, 0x3cd7e57eL, STD_E8E9),
-            Triple(120, 0x3769893fL, STD_ITANIUM),
-            Triple(29, 0x0e06077dL, STD_DELTA),
-            Triple(149, 0x1c2c5dc8L, STD_RGB),
-            Triple(216, 0xbc85e701L, STD_AUDIO),
-        )
-    }
-
-    private class VmFilter(val code: ByteArray, val stdType: Int) {
-        var program: RarVm.VmProgram? = null
-        var execCount = 0
-    }
-
-    private class Stage(val filter: VmFilter, val initRegs: IntArray, val globalData: ByteArray?)
+    private class Stage(val stdType: Int, val reg0: Int, val reg1: Int)
 
     private class PendingBlock(val startPos: Long, val length: Int) {
         val stages = ArrayList<Stage>()
         var applied = false
     }
 
-    private val vm = RarVm()
-    private val filters = ArrayList<VmFilter>()
+    private val filters = ArrayList<Int>()
     private val oldFilterLengths = ArrayList<Int>()
     private var lastFilter = 0
     private var lastBlock: PendingBlock? = null
@@ -589,7 +91,7 @@ class Rar29VmFilterManager {
         val br = RarBitReader(ByteArrayInputStream(vmPayload))
 
         val filterPos: Int = if ((firstByte and 0x80) != 0) {
-            val raw = RarVm.readVmNumber(br)
+            val raw = readVmNumber(br)
             if (raw == 0) {
                 reset()
                 0
@@ -609,32 +111,33 @@ class Rar29VmFilterManager {
             oldFilterLengths.add(0)
         }
 
-        var blockStartRel = RarVm.readVmNumber(br).toLong() and 0xFFFFFFFFL
+        var blockStartRel = readVmNumber(br).toLong() and 0xFFFFFFFFL
         if ((firstByte and 0x40) != 0) {
             blockStartRel += 258L
         }
 
         val blockLengthRaw = if ((firstByte and 0x20) != 0) {
-            RarVm.readVmNumber(br).also { oldFilterLengths[filterPos] = it }
+            readVmNumber(br).also { oldFilterLengths[filterPos] = it }
         } else {
             oldFilterLengths[filterPos]
         }
         val blockLength = blockLengthRaw.toLong() and 0xFFFFFFFFL
 
-        val initRegs = IntArray(8)
-        initRegs[3] = RarVm.GLOBAL_MEM_ADDR
-        initRegs[4] = blockLengthRaw
+        var reg0 = 0
+        var reg1 = 0
         if ((firstByte and 0x10) != 0) {
             val regMask = br.readBits(7)
             for (regIdx in 0 until 7) {
                 if ((regMask and (1 shl regIdx)) != 0) {
-                    initRegs[regIdx] = RarVm.readVmNumber(br)
+                    val v = readVmNumber(br)
+                    if (regIdx == 0) reg0 = v
+                    if (regIdx == 1) reg1 = v
                 }
             }
         }
 
         if (isNewFilter) {
-            val codeLen = RarVm.readVmNumber(br).toLong() and 0xFFFFFFFFL
+            val codeLen = readVmNumber(br).toLong() and 0xFFFFFFFFL
             require(codeLen in 1L until 0x10000L) { "Invalid RAR VM code size: $codeLen" }
             val rawCode = ByteArray(codeLen.toInt()) { br.readBits(8).toByte() }
 
@@ -645,21 +148,20 @@ class Rar29VmFilterManager {
             }
 
             val crc = CRC32().also { it.update(rawCode) }.value
-            val stdType = STD_LIST.firstOrNull { it.first == rawCode.size && it.second == crc }?.third ?: STD_NONE
-            filters.add(VmFilter(rawCode, stdType))
+            val stdType = STD_LIST.firstOrNull { it.first == rawCode.size && it.second == crc }?.third
+                ?: throw UnsupportedOperationException("Unsupported custom RAR4 VM filter")
+            filters.add(stdType)
         }
-        val filter = filters[filterPos]
+        val stdType = filters[filterPos]
 
-        var globalData: ByteArray? = null
         if ((firstByte and 0x08) != 0) {
-            val globalLen = RarVm.readVmNumber(br).toLong() and 0xFFFFFFFFL
-            require(globalLen <= RarVm.GLOBAL_MEM_SIZE) { "Invalid RAR VM global data length: $globalLen" }
-            globalData = ByteArray(globalLen.toInt()) { br.readBits(8).toByte() }
+            val globalLen = readVmNumber(br).toLong() and 0xFFFFFFFFL
+            require(globalLen <= GLOBAL_MEM_SIZE) { "Invalid RAR VM global data length: $globalLen" }
         }
 
-        if (blockLength == 0L || blockLength > RarVm.GLOBAL_MEM_ADDR) return
+        if (blockLength == 0L || blockLength > GLOBAL_MEM_ADDR) return
 
-        val stage = Stage(filter, initRegs, globalData)
+        val stage = Stage(stdType, reg0, reg1)
         val startPos = window.writePos + blockStartRel
         val prev = lastBlock
         if (prev != null && !prev.applied && prev.startPos == startPos && prev.length == blockLength.toInt()) {
@@ -685,17 +187,15 @@ class Rar29VmFilterManager {
     }
 
     private fun runStage(stage: Stage, data: ByteArray, fileOffset: Long): ByteArray {
-        val filter = stage.filter
-        val regs = stage.initRegs
         val offset32 = fileOffset.toInt()
-        return when (filter.stdType) {
+        return when (stage.stdType) {
             STD_E8 -> stdE8(data, offset32, false)
             STD_E8E9 -> stdE8(data, offset32, true)
             STD_ITANIUM -> stdItanium(data, offset32)
-            STD_DELTA -> stdDelta(data, regs[0])
-            STD_RGB -> stdRgb(data, regs[0], regs[1])
-            STD_AUDIO -> stdAudio(data, regs[0])
-            else -> runCustomProgram(stage, data, fileOffset)
+            STD_DELTA -> stdDelta(data, stage.reg0)
+            STD_RGB -> stdRgb(data, stage.reg0, stage.reg1)
+            STD_AUDIO -> stdAudio(data, stage.reg0)
+            else -> throw UnsupportedOperationException("Unsupported custom RAR4 VM filter")
         }
     }
 
@@ -916,54 +416,6 @@ class Rar29VmFilterManager {
             }
         }
         return out
-    }
-
-    // Fallback for non-standard programs; rar/unrar encoders only emit the six standard ones.
-    private fun runCustomProgram(stage: Stage, data: ByteArray, fileOffset: Long): ByteArray {
-        val filter = stage.filter
-        val program = filter.program ?: vm.compileProgram(filter.code).also {
-            it.globalData = ByteArray(RarVm.GLOBAL_MEM_SIZE - RarVm.FIXED_GLOBAL_SIZE)
-            if (it.staticData.isNotEmpty()) {
-                System.arraycopy(it.staticData, 0, it.globalData, 0, minOf(it.staticData.size, it.globalData.size))
-            }
-            filter.program = it
-        }
-
-        val length = data.size
-        System.arraycopy(data, 0, vm.mem, 0, length)
-        vm.mem.fill(0, RarVm.GLOBAL_MEM_ADDR, RarVm.MEM_SIZE)
-
-        val dynamicGlobalSize = RarVm.GLOBAL_MEM_SIZE - RarVm.FIXED_GLOBAL_SIZE
-        System.arraycopy(program.globalData, 0, vm.mem, RarVm.GLOBAL_MEM_ADDR + RarVm.FIXED_GLOBAL_SIZE, dynamicGlobalSize)
-        stage.globalData?.let {
-            System.arraycopy(it, 0, vm.mem, RarVm.GLOBAL_MEM_ADDR + RarVm.FIXED_GLOBAL_SIZE, minOf(it.size, dynamicGlobalSize))
-        }
-
-        val regs = stage.initRegs.copyOf()
-        regs[4] = length
-        regs[5] = filter.execCount
-        regs[6] = fileOffset.toInt()
-        for (regIdx in 0 until 7) {
-            vm.writeMem32(RarVm.GLOBAL_MEM_ADDR + regIdx * 4, regs[regIdx])
-        }
-        vm.writeMem32(RarVm.GLOBAL_MEM_ADDR + 0x1C, length)
-        vm.writeMem32(RarVm.GLOBAL_MEM_ADDR + 0x20, 0)
-        vm.writeMem32(RarVm.GLOBAL_MEM_ADDR + 0x24, fileOffset.toInt())
-        vm.writeMem32(RarVm.GLOBAL_MEM_ADDR + 0x28, (fileOffset ushr 32).toInt())
-        vm.writeMem32(RarVm.GLOBAL_MEM_ADDR + 0x2C, filter.execCount)
-
-        vm.execute(program, regs)
-        filter.execCount++
-
-        System.arraycopy(vm.mem, RarVm.GLOBAL_MEM_ADDR + RarVm.FIXED_GLOBAL_SIZE, program.globalData, 0, dynamicGlobalSize)
-
-        var newPos = vm.readMem32(RarVm.GLOBAL_MEM_ADDR + 0x20) and RarVm.MEM_MASK
-        var newSize = vm.readMem32(RarVm.GLOBAL_MEM_ADDR + 0x1C) and RarVm.MEM_MASK
-        if (newPos + newSize >= RarVm.MEM_SIZE) {
-            newPos = 0
-            newSize = 0
-        }
-        return vm.mem.copyOfRange(newPos, newPos + newSize)
     }
 }
 

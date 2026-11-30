@@ -1,31 +1,50 @@
 package eu.kanade.tachiyomi.multisrc.kemono.rar
 
+import android.os.SystemClock
 import eu.kanade.tachiyomi.multisrc.kemono.RarChainEntry
 import eu.kanade.tachiyomi.multisrc.kemono.RarImageRequest
+import keiyoushi.zip.range
 import okhttp3.CacheControl
 import okhttp3.Call
 import okhttp3.Headers
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okio.Buffer
 import okio.BufferedSource
+import okio.buffer
+import okio.source
+import java.io.BufferedInputStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.io.EOFException
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.util.concurrent.Executors
-import java.util.concurrent.ScheduledFuture
+import java.io.RandomAccessFile
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+import java.util.UUID.randomUUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 import java.util.zip.CRC32
 import kotlin.concurrent.withLock
 
 private val NO_STORE_CACHE_CONTROL = CacheControl.Builder().noStore().build()
+private const val MAX_IMAGE_BYTES = 100L * 1024L * 1024L
+private const val SOLID_LOOKBEHIND_CACHE_WINDOW = 6
 
-class CancelSignal {
+class CancelSignal(
+    private val isExternalCancelled: () -> Boolean = { false },
+) {
     @Volatile
     private var cancelled = false
 
@@ -33,11 +52,11 @@ class CancelSignal {
     private var activeCall: Call? = null
 
     val isCancelled: Boolean
-        get() = cancelled
+        get() = cancelled || isExternalCancelled()
 
     fun attach(call: Call) {
         activeCall = call
-        if (cancelled) call.cancel()
+        if (isCancelled) call.cancel()
     }
 
     fun detach(call: Call) {
@@ -47,6 +66,10 @@ class CancelSignal {
     fun cancel() {
         cancelled = true
         activeCall?.cancel()
+    }
+
+    fun checkCanceled() {
+        if (isCancelled) throw IOException("Canceled")
     }
 }
 
@@ -83,7 +106,9 @@ class UnifiedRarDecompressor(
         packedInput: InputStream,
         out: OutputStream,
         password: String? = null,
+        cancelSignal: CancelSignal? = null,
     ): Long {
+        cancelSignal?.checkCanceled()
         var hmacKey: ByteArray? = null
         val payloadStream: InputStream = if (entry.encryption != null) {
             val (decrypted, hKey) = RarCrypto.wrapEncryptedStream(packedInput, entry.encryption, password)
@@ -96,12 +121,14 @@ class UnifiedRarDecompressor(
         val crc = CRC32()
         val hashingOut = object : OutputStream() {
             override fun write(b: Int) {
+                cancelSignal?.checkCanceled()
                 crc.update(b)
                 out.write(b)
             }
 
             override fun write(b: ByteArray, off: Int, len: Int) {
                 if (len > 0) {
+                    cancelSignal?.checkCanceled()
                     crc.update(b, off, len)
                     out.write(b, off, len)
                 }
@@ -194,21 +221,46 @@ class OkHttpRangeSeeker(
     private val headers: Headers = Headers.headersOf(),
     val size: Long,
     var readAheadBytes: Int = 2 * 1024,
-    localFile: java.io.File? = null,
     private val cancelSignal: CancelSignal? = null,
     initialBuf: ByteArray = ByteArray(0),
+    initialETag: String? = null,
+    initialLastModified: String? = null,
 ) : InputStream() {
+
+    @Volatile
+    var eTag: String? = initialETag
+        private set
+
+    @Volatile
+    var lastModified: String? = initialLastModified
+        private set
 
     var pos: Long = 0L
         private set
 
-    private var buf: ByteArray = initialBuf
-    private var bufStart: Long = 0L
-    private val raf: java.io.RandomAccessFile? = localFile?.let { java.io.RandomAccessFile(it, "r") }
+    private class CachedWindow(val start: Long, val data: ByteArray)
+
+    private val pageCache = object : LinkedHashMap<Long, CachedWindow>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, CachedWindow>): Boolean = size > 8
+    }
+
+    init {
+        if (initialBuf.isNotEmpty()) {
+            pageCache[0L] = CachedWindow(0L, initialBuf)
+        }
+    }
 
     companion object {
         private const val INITIAL_PROBE_BYTES = 4 * 1024
         private const val SMALL_ARCHIVE_THRESHOLD = 256 * 1024L
+
+        private class ProbeResult(
+            val resolvedUrl: String,
+            val size: Long,
+            val initialBytes: ByteArray,
+            val eTag: String?,
+            val lastModified: String?,
+        )
 
         fun create(
             url: String,
@@ -217,13 +269,13 @@ class OkHttpRangeSeeker(
             readAheadBytes: Int = 2 * 1024,
             cancelSignal: CancelSignal? = null,
         ): OkHttpRangeSeeker {
-            if (cancelSignal?.isCancelled == true) throw IOException("Canceled")
+            cancelSignal?.checkCanceled()
 
-            fun executeProbe(rangeHeader: String): Triple<String, Long, ByteArray> {
+            fun executeProbe(range: LongRange): ProbeResult {
                 val rangeReq = Request.Builder()
                     .url(url)
                     .headers(headers)
-                    .header("Range", rangeHeader)
+                    .range(range)
                     .header("Accept-Encoding", "identity")
                     .cacheControl(NO_STORE_CACHE_CONTROL)
                     .get()
@@ -239,18 +291,21 @@ class OkHttpRangeSeeker(
                             throw IOException("Server returned HTML instead of binary archive")
                         }
 
+                        val eTag = resp.header("ETag")?.trim()?.takeIf { it.isNotEmpty() }
+                        val lastModified = resp.header("Last-Modified")?.trim()?.takeIf { it.isNotEmpty() }
+
                         return when (resp.code) {
                             206 -> {
                                 val contentRange = resp.header("Content-Range").orEmpty()
                                 val size = contentRange.substringAfterLast('/', "").toLongOrNull() ?: -1L
                                 require(size > 0L) { "Could not determine remote RAR size from $resolvedUrl" }
-                                Triple(resolvedUrl, size, resp.body.bytes())
+                                ProbeResult(resolvedUrl, size, resp.body.bytes(), eTag, lastModified)
                             }
                             200 -> {
                                 val cl = resp.header("Content-Length")?.toLongOrNull() ?: -1L
                                 if (cl in 1L..SMALL_ARCHIVE_THRESHOLD) {
                                     val bytes = resp.body.bytes()
-                                    Triple(resolvedUrl, bytes.size.toLong(), bytes)
+                                    ProbeResult(resolvedUrl, bytes.size.toLong(), bytes, eTag, lastModified)
                                 } else {
                                     throw Exception("This link doesn't support rar/zip range parse")
                                 }
@@ -265,26 +320,28 @@ class OkHttpRangeSeeker(
             }
 
             // Single initial probe reads signature + main header + first file header in 1 round-trip.
-            val (resolvedUrl, size, initialBytes) = try {
-                executeProbe("bytes=0-${INITIAL_PROBE_BYTES - 1}")
+            val probe = try {
+                executeProbe(0L..<INITIAL_PROBE_BYTES)
             } catch (_: RangeNotSatisfiableException) {
-                executeProbe("bytes=0-0")
+                executeProbe(0L..0L)
             }
 
-            val effectiveReadAhead = if (size in 1L..SMALL_ARCHIVE_THRESHOLD) {
-                size.toInt()
+            val effectiveReadAhead = if (probe.size in 1L..SMALL_ARCHIVE_THRESHOLD) {
+                probe.size.toInt()
             } else {
                 readAheadBytes
             }
 
             return OkHttpRangeSeeker(
-                url = resolvedUrl,
+                url = probe.resolvedUrl,
                 client = client,
                 headers = headers,
-                size = size,
+                size = probe.size,
                 readAheadBytes = effectiveReadAhead,
                 cancelSignal = cancelSignal,
-                initialBuf = initialBytes,
+                initialBuf = probe.initialBytes,
+                initialETag = probe.eTag,
+                initialLastModified = probe.lastModified,
             )
         }
 
@@ -292,18 +349,24 @@ class OkHttpRangeSeeker(
     }
 
     fun fetchRange(start: Long, end: Long): ByteArray {
-        if (cancelSignal?.isCancelled == true) throw IOException("Canceled")
+        cancelSignal?.checkCanceled()
         val s = maxOf(0L, start)
         val e = minOf(size - 1L, end)
         if (s > e) throw EOFException("Requested range out of bounds: $s..$e (size=$size)")
         val expectedLen = e - s + 1L
         require(expectedLen <= Int.MAX_VALUE.toLong()) { "Range exceeds 2 GB ($expectedLen bytes)" }
 
-        val rangeHeader = "bytes=$s-$e"
+        val hit = pageCache.values.firstOrNull { s >= it.start && e < it.start + it.data.size }
+        if (hit != null) {
+            pageCache[hit.start]
+            val innerStart = (s - hit.start).toInt()
+            return hit.data.copyOfRange(innerStart, innerStart + expectedLen.toInt())
+        }
+
         val req = Request.Builder()
             .url(url)
             .headers(headers)
-            .header("Range", rangeHeader)
+            .range(s..e)
             .header("Accept-Encoding", "identity")
             .cacheControl(NO_STORE_CACHE_CONTROL)
             .get()
@@ -315,13 +378,19 @@ class OkHttpRangeSeeker(
             call.execute().use { resp ->
                 val contentType = resp.header("Content-Type").orEmpty()
                 if (contentType.contains("text/html", ignoreCase = true)) {
-                    throw IOException("Server returned HTML instead of binary range ($rangeHeader)")
+                    throw IOException("Server returned HTML instead of binary range")
                 }
                 if (resp.code == 200 && (s > 0L || expectedLen < size)) {
                     throw IOException("Server ignored Range header (HTTP 200 instead of 206)")
                 }
                 if (resp.code != 206 && resp.code != 200) {
-                    throw IOException("Unexpected HTTP ${resp.code} for $rangeHeader")
+                    throw IOException("Unexpected HTTP ${resp.code}")
+                }
+                if (eTag == null) {
+                    eTag = resp.header("ETag")?.trim()?.takeIf { it.isNotEmpty() }
+                }
+                if (lastModified == null) {
+                    lastModified = resp.header("Last-Modified")?.trim()?.takeIf { it.isNotEmpty() }
                 }
                 return resp.body.bytes()
             }
@@ -332,28 +401,21 @@ class OkHttpRangeSeeker(
 
     fun readAt(offset: Long, dest: ByteArray, destOff: Int, len: Int, maxEnd: Long = size - 1L): Int {
         if (len == 0) return 0
-        if (cancelSignal?.isCancelled == true) throw IOException("Canceled")
+        cancelSignal?.checkCanceled()
         val effectiveEnd = minOf(size - 1L, maxEnd)
         if (offset > effectiveEnd) return 0
 
-        if (raf != null) {
-            val maxAvail = (effectiveEnd - offset + 1L).coerceAtMost(len.toLong()).toInt()
-            synchronized(raf) {
-                raf.seek(offset)
-                return raf.read(dest, destOff, maxAvail).coerceAtLeast(0)
-            }
-        }
-
-        val bufEnd = bufStart + buf.size
-        if (offset in bufStart..<bufEnd) {
-            val innerOff = (offset - bufStart).toInt()
+        val hit = pageCache.values.firstOrNull { offset in it.start until (it.start + it.data.size) }
+        if (hit != null) {
+            pageCache[hit.start]
+            val innerOff = (offset - hit.start).toInt()
             val maxAvail = minOf(
-                buf.size - innerOff,
+                hit.data.size - innerOff,
                 (effectiveEnd - offset + 1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
             )
             if (maxAvail > 0) {
                 val toCopy = minOf(len, maxAvail)
-                System.arraycopy(buf, innerOff, dest, destOff, toCopy)
+                System.arraycopy(hit.data, innerOff, dest, destOff, toCopy)
                 return toCopy
             }
         }
@@ -363,8 +425,7 @@ class OkHttpRangeSeeker(
         val data = fetchRange(offset, fetchEnd)
         if (data.isEmpty()) return 0
 
-        buf = data
-        bufStart = offset
+        pageCache[offset] = CachedWindow(offset, data)
 
         val toCopy = minOf(len, data.size)
         System.arraycopy(data, 0, dest, destOff, toCopy)
@@ -382,10 +443,7 @@ class OkHttpRangeSeeker(
         return if (n <= 0) -1 else single[0].toInt() and 0xFF
     }
 
-    override fun close() {
-        cancelSignal?.cancel()
-        raf?.close()
-    }
+    override fun close() = Unit
 
     override fun read(b: ByteArray, off: Int, len: Int): Int {
         if (len == 0) return 0
@@ -968,9 +1026,11 @@ private val NULL_OUTPUT_STREAM = object : OutputStream() {
 private class BoundedInputStream(
     private val input: InputStream,
     private var remaining: Long,
+    private val cancelSignal: CancelSignal? = null,
 ) : InputStream() {
     override fun read(): Int {
         if (remaining <= 0L) return -1
+        cancelSignal?.checkCanceled()
         val b = input.read()
         if (b >= 0) remaining--
         return b
@@ -979,6 +1039,7 @@ private class BoundedInputStream(
     override fun read(b: ByteArray, off: Int, len: Int): Int {
         if (len == 0) return 0
         if (remaining <= 0L) return -1
+        cancelSignal?.checkCanceled()
         val toRead = minOf(len.toLong(), remaining).toInt()
         val n = input.read(b, off, toRead)
         if (n > 0) remaining -= n
@@ -987,6 +1048,7 @@ private class BoundedInputStream(
 
     fun skipRemaining() {
         while (remaining > 0L) {
+            cancelSignal?.checkCanceled()
             val skipped = input.skip(remaining)
             if (skipped > 0L) {
                 remaining -= skipped
@@ -1005,7 +1067,15 @@ private fun decodeChainEntry(
     decompressor: UnifiedRarDecompressor,
     out: OutputStream,
     password: String? = null,
+    cancelSignal: CancelSignal? = null,
 ) {
+    cancelSignal?.checkCanceled()
+    if (out !== NULL_OUTPUT_STREAM) {
+        require(entry.unpackSize in 0L..MAX_IMAGE_BYTES) {
+            "RAR entry at headerPos=${entry.headerPos} size (${entry.unpackSize} bytes) exceeds limit ($MAX_IMAGE_BYTES bytes)"
+        }
+    }
+
     val normMethod = if (entry.format == RarFormat.RAR5) entry.method else entry.method - 0x30
     // Fast path: skip unneeded unencrypted stored entries directly without copying/hashing.
     if (out === NULL_OUTPUT_STREAM && normMethod == 0 && !entry.isEncrypted) {
@@ -1015,12 +1085,13 @@ private fun decodeChainEntry(
         return
     }
 
-    val boundedInput = BoundedInputStream(rawInput, entry.packedSize)
+    val boundedInput = BoundedInputStream(rawInput, entry.packedSize, cancelSignal)
     decompressor.decodeEntry(
         entry = entry,
         packedInput = boundedInput,
         out = out,
         password = password,
+        cancelSignal = cancelSignal,
     )
     boundedInput.skipRemaining()
 }
@@ -1030,6 +1101,7 @@ fun extractEntry(
     streamStartPos: Long,
     req: RarImageRequest,
     password: String? = null,
+    cancelSignal: CancelSignal? = null,
 ): Buffer {
     val resultBuffer = Buffer()
     if (req.chain.isEmpty()) return resultBuffer
@@ -1040,6 +1112,7 @@ fun extractEntry(
     var currentPos = streamStartPos
 
     req.chain.forEachIndexed { idx, entry ->
+        cancelSignal?.checkCanceled()
         val gap = entry.payloadPos - currentPos
         if (gap > 0L) {
             source.skip(gap)
@@ -1054,6 +1127,7 @@ fun extractEntry(
             decompressor = decompressor,
             out = if (isTarget) resultOut else NULL_OUTPUT_STREAM,
             password = password,
+            cancelSignal = cancelSignal,
         )
         currentPos += entry.packedSize
     }
@@ -1063,259 +1137,1377 @@ fun extractEntry(
 
 class RarSolidSessionPool(
     private val maxActiveSessions: Int = 2,
-    private val idleTimeoutMs: Long = 30_000L,
+    private val idleTimeoutMs: Long = 45_000L,
+    private val maxCachedEntryBytes: Long = 16L * 1024L * 1024L,
+    private val maxSessionCacheBytes: Long = 64L * 1024L * 1024L,
+    cacheDir: File? = null,
+    private val maxDiskCacheBytes: Long = DEFAULT_MAX_DISK_CACHE_BYTES,
+    private val maxArchiveDiskCacheBytes: Long = DEFAULT_MAX_DISK_CACHE_BYTES,
 ) {
     private data class SessionKey(val url: String, val firstHeaderPos: Long)
 
-    private val poolLock = ReentrantLock()
-    private val sessions = LinkedHashMap<SessionKey, SolidSession>(4, 0.75f, true)
-    private val reaper = Executors.newSingleThreadScheduledExecutor { r ->
-        Thread(r, "rar-solid-reaper").apply { isDaemon = true }
+    private val sessions = LinkedHashMap<SessionKey, SolidSession>(maxActiveSessions + 1, 0.75f, true)
+    private val diskCache: RarDiskPrefixCache? =
+        cacheDir?.let { RarDiskPrefixCache.forDirectory(it, maxDiskCacheBytes, maxArchiveDiskCacheBytes) }
+
+    fun setMaxDiskCacheBytes(maxBytes: Long) {
+        diskCache?.setMaxTotalBytes(maxBytes)
+    }
+
+    fun setMaxArchiveDiskCacheBytes(maxBytes: Long) {
+        diskCache?.setMaxPerArchiveBytes(maxBytes)
+    }
+
+    data class CachedSolidEntry(
+        val key: String,
+        val name: String,
+        val cachedBytes: Long,
+        val totalBytes: Long,
+        val lastTouchedMs: Long,
+    )
+
+    fun listCachedEntries(): List<CachedSolidEntry> = diskCache?.listCachedEntries()?.map {
+        CachedSolidEntry(
+            key = it.key,
+            name = it.name,
+            cachedBytes = it.cachedBytes,
+            totalBytes = it.totalBytes,
+            lastTouchedMs = it.lastTouchedMs,
+        )
+    }.orEmpty()
+
+    fun deleteCachedEntries(keys: Set<String>): Int = diskCache?.deleteKeys(keys) ?: 0
+
+    fun clearDiskCache() {
+        diskCache?.clear()
     }
 
     fun extract(
         req: RarImageRequest,
-        openStream: (startPos: Long) -> Response,
+        shouldCacheEntry: (RarChainEntry) -> Boolean = { true },
+        cancelSignal: CancelSignal = CancelSignal(),
+        archiveName: String? = null,
+        openStream: (startPos: Long, attemptCancelSignal: CancelSignal) -> Response,
     ): Buffer {
         val first = req.chain.firstOrNull()
             ?: throw IOException("Empty RAR chain for ${req.name}")
         val key = SessionKey(req.url, first.headerPos)
+        val initialGroupEnd = maxOf(
+            req.solidEndPosInclusive,
+            req.chain.last().let { it.payloadPos + it.packedSize - 1L },
+        )
 
         val evicted = mutableListOf<SolidSession>()
-        val session = poolLock.withLock {
-            val existing = sessions[key]
-            if (existing != null) {
-                existing
-            } else {
-                val created = SolidSession(idleTimeoutMs, reaper)
-                sessions[key] = created
-                while (sessions.size > maxActiveSessions) {
-                    val oldestKey = sessions.keys.first()
-                    if (oldestKey == key) break
-                    sessions.remove(oldestKey)?.let { evicted.add(it) }
+        val session = synchronized(sessions) {
+            val now = SystemClock.elapsedRealtime()
+            val it = sessions.entries.iterator()
+            while (it.hasNext()) {
+                val (k, s) = it.next()
+                if (k != key && now - s.lastUsedMs > idleTimeoutMs) {
+                    evicted.add(s)
+                    it.remove()
                 }
-                created
+            }
+            sessions.getOrPut(key) {
+                SolidSession(
+                    url = req.url,
+                    firstHeaderPos = first.headerPos,
+                    initialChain = req.chain,
+                    initialSolidEndPos = initialGroupEnd,
+                    maxCachedEntryBytes = maxCachedEntryBytes,
+                    maxSessionCacheBytes = maxSessionCacheBytes,
+                    diskCache = diskCache,
+                )
+            }.also {
+                while (sessions.size > maxActiveSessions) {
+                    val eldestKey = sessions.keys.firstOrNull { k -> k != key } ?: break
+                    sessions.remove(eldestKey)?.let(evicted::add)
+                }
             }
         }
-        evicted.forEach { it.closeAsync() }
+        evicted.forEach { it.close() }
 
-        return session.extract(req, openStream)
+        return session.extract(
+            req = req,
+            shouldCacheEntry = shouldCacheEntry,
+            cancelSignal = cancelSignal,
+            archiveName = archiveName,
+            openStream = openStream,
+        )
     }
 
     private class SolidSession(
-        private val idleTimeoutMs: Long,
-        private val reaper: java.util.concurrent.ScheduledExecutorService,
+        private val url: String,
+        private val firstHeaderPos: Long,
+        initialChain: List<RarChainEntry>,
+        initialSolidEndPos: Long,
+        private val maxCachedEntryBytes: Long,
+        private val maxSessionCacheBytes: Long,
+        private val diskCache: RarDiskPrefixCache?,
     ) {
-        private val lock = ReentrantLock()
-        private val orderChanged = lock.newCondition()
-        private val waitingTargets = java.util.TreeMap<Long, Int>()
+        private class Waiter(
+            val targetHeaderPos: Long,
+            val cancelSignal: CancelSignal,
+            val shouldCacheEntry: (RarChainEntry) -> Boolean,
+            val archiveName: String?,
+            val openStream: (startPos: Long, attemptCancelSignal: CancelSignal) -> Response,
+        ) {
+            var completed: Boolean = false
+            var result: ByteArray? = null
+            var error: Throwable? = null
+        }
+
+        private val stateLock = ReentrantLock()
+        private val stateChanged = stateLock.newCondition()
+
+        private var chainEntries: List<RarChainEntry> = initialChain
+        private var solidEndPosInclusive: Long = initialSolidEndPos
         private var response: Response? = null
         private var source: BufferedSource? = null
         private var rawInput: InputStream? = null
         private var decompressor: UnifiedRarDecompressor? = null
         private var currentPos = 0L
-        private var lastCompletedHeaderPos = -1L
-        private var generation = 0L
-        private var idleTask: ScheduledFuture<*>? = null
+        private var nextListIdx = 0
+        private var cachedBytesTotal = 0L
+        private val spilloverCache = LinkedHashMap<Long, ByteArray>(16, 0.75f, true)
 
-        private val skippedCache = LinkedHashMap<Long, ByteArray>(16, 0.75f, true)
-        private var skippedCacheBytes = 0L
+        private val pendingWaiters = ArrayList<Waiter>()
+        private var pumpRunning = false
+        private var sessionClosed = false
+
+        @Volatile
+        private var currentAttemptCancelSignal: CancelSignal? = null
+
+        @Volatile
+        var lastUsedMs: Long = SystemClock.elapsedRealtime()
+            private set
 
         fun extract(
             req: RarImageRequest,
-            openStream: (startPos: Long) -> Response,
-        ): Buffer = lock.withLock {
-            cancelIdleTimerLocked()
-            val target = req.chain.last()
-            waitingTargets[target.headerPos] = (waitingTargets[target.headerPos] ?: 0) + 1
+            shouldCacheEntry: (RarChainEntry) -> Boolean,
+            cancelSignal: CancelSignal,
+            archiveName: String? = null,
+            openStream: (startPos: Long, attemptCancelSignal: CancelSignal) -> Response,
+        ): Buffer {
+            lastUsedMs = SystemClock.elapsedRealtime()
+            cancelSignal.checkCanceled()
+
+            val target = req.chain.lastOrNull()
+                ?: throw IOException("Empty RAR chain for ${req.name}")
+            val reqEndPos = maxOf(
+                req.solidEndPosInclusive,
+                target.payloadPos + target.packedSize - 1L,
+            )
+
+            val waiter: Waiter
+            var becomePump: Boolean
+
+            stateLock.withLock {
+                if (sessionClosed) {
+                    throw IOException("Solid RAR session closed")
+                }
+                spilloverCache[target.headerPos]?.let { return Buffer().write(it) }
+
+                if (req.chain.size > chainEntries.size) {
+                    chainEntries = req.chain
+                } else if (chainEntries.none { it.headerPos == target.headerPos } && nextListIdx == 0) {
+                    chainEntries = req.chain
+                }
+                if (reqEndPos > solidEndPosInclusive) {
+                    solidEndPosInclusive = reqEndPos
+                }
+
+                waiter = Waiter(
+                    targetHeaderPos = target.headerPos,
+                    cancelSignal = cancelSignal,
+                    shouldCacheEntry = shouldCacheEntry,
+                    archiveName = archiveName,
+                    openStream = openStream,
+                )
+                pendingWaiters.add(waiter)
+                stateChanged.signalAll()
+
+                if (!pumpRunning) {
+                    pumpRunning = true
+                    becomePump = true
+                } else {
+                    becomePump = false
+                }
+            }
+
+            while (true) {
+                if (becomePump) {
+                    runPump(waiter)
+                    break
+                }
+
+                var takeOverPump = false
+                stateLock.withLock {
+                    while (!waiter.completed) {
+                        if (waiter.cancelSignal.isCancelled) {
+                            pendingWaiters.remove(waiter)
+                            if (pendingWaiters.isEmpty() || pendingWaiters.all { it.cancelSignal.isCancelled }) {
+                                currentAttemptCancelSignal?.cancel()
+                            }
+                            stateChanged.signalAll()
+                            throw IOException("Canceled")
+                        }
+                        if (sessionClosed) {
+                            pendingWaiters.remove(waiter)
+                            throw IOException("Solid RAR session closed")
+                        }
+                        if (!pumpRunning) {
+                            pumpRunning = true
+                            takeOverPump = true
+                            break
+                        }
+                        stateChanged.await(50L, TimeUnit.MILLISECONDS)
+                    }
+                }
+                if (takeOverPump) {
+                    becomePump = true
+                } else {
+                    break
+                }
+            }
+
+            waiter.result?.let { return Buffer().write(it) }
+            throw waiter.error ?: IOException("Failed to extract solid RAR entry '${req.name}'")
+        }
+
+        private fun pruneCanceledWaitersLocked() {
+            if (pendingWaiters.isEmpty()) return
+            var removedAny = false
+            val it = pendingWaiters.iterator()
+            while (it.hasNext()) {
+                val w = it.next()
+                if (w.cancelSignal.isCancelled) {
+                    w.error = IOException("Canceled")
+                    w.completed = true
+                    it.remove()
+                    removedAny = true
+                }
+            }
+            if (removedAny) {
+                stateChanged.signalAll()
+            }
+        }
+
+        private fun resolveTargetIndexLocked(headerPos: Long, entries: List<RarChainEntry>): Int {
+            val idx = entries.indexOfFirst { it.headerPos == headerPos }
+            return if (idx >= 0) idx else entries.lastIndex
+        }
+
+        private fun runPump(ownerWaiter: Waiter? = null) {
+            var reusedStream: Boolean
+            var staleRetries = 0
             try {
-                skippedCache.remove(target.headerPos)?.let { cached ->
-                    skippedCacheBytes -= cached.size
-                    return Buffer().write(cached)
-                }
+                while (true) {
+                    val activeParams: Waiter
+                    val minTargetIdx: Int
+                    val snapshotEntries: List<RarChainEntry>
+                    val snapshotEndPos: Long
 
-                // Let concurrent requests for earlier entries in the same solid group advance first
-                val waitDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(250L)
-                while ((waitingTargets.firstEntry()?.key ?: target.headerPos) < target.headerPos) {
-                    val remainingNanos = waitDeadline - System.nanoTime()
-                    if (remainingNanos <= 0L) break
-                    orderChanged.awaitNanos(remainingNanos)
-                    skippedCache.remove(target.headerPos)?.let { cached ->
-                        skippedCacheBytes -= cached.size
-                        return Buffer().write(cached)
+                    stateLock.withLock {
+                        pruneCanceledWaitersLocked()
+                        if (sessionClosed || pendingWaiters.isEmpty()) {
+                            return
+                        }
+                        snapshotEntries = chainEntries
+                        snapshotEndPos = solidEndPosInclusive
+                        activeParams = pendingWaiters.first()
+                        minTargetIdx = pendingWaiters.minOf { resolveTargetIndexLocked(it.targetHeaderPos, snapshotEntries) }
                     }
-                }
 
-                val lastIdx = req.chain.indexOfFirst { it.headerPos == lastCompletedHeaderPos }
-                val canContinue = response != null &&
-                    source != null &&
-                    rawInput != null &&
-                    decompressor != null &&
-                    lastIdx >= 0 &&
-                    lastIdx < req.chain.lastIndex
-
-                if (canContinue) {
-                    try {
-                        return advanceLocked(req, startIndex = lastIdx + 1)
-                    } catch (_: IOException) {
-                        closeStreamLocked()
+                    if (source == null || rawInput == null || decompressor == null || nextListIdx > minTargetIdx) {
+                        closeStream()
+                        nextListIdx = 0
+                        reusedStream = false
+                    } else {
+                        reusedStream = true
                     }
-                }
 
-                closeStreamLocked()
-                val rangeStart = req.chain.first().payloadPos
-                val resp = openStream(rangeStart)
-                if (!resp.isSuccessful) {
-                    val code = resp.code
-                    resp.close()
-                    throw IOException("HTTP $code while streaming solid RAR from $rangeStart")
-                }
-                if (resp.code == 200 && rangeStart > 0L) {
-                    resp.close()
-                    throw IOException("Server ignored Range header (HTTP 200 instead of 206)")
-                }
-
-                val bodySource = resp.body.source()
-                response = resp
-                source = bodySource
-                rawInput = bodySource.inputStream()
-                decompressor = UnifiedRarDecompressor()
-                currentPos = if (resp.code == 206) rangeStart else 0L
-                lastCompletedHeaderPos = -1L
-
-                try {
-                    return advanceLocked(req, startIndex = 0)
-                } catch (e: Exception) {
-                    closeStreamLocked()
-                    throw e
-                }
-            } finally {
-                val count = waitingTargets[target.headerPos] ?: 0
-                if (count <= 1) {
-                    waitingTargets.remove(target.headerPos)
-                } else {
-                    waitingTargets[target.headerPos] = count - 1
-                }
-                orderChanged.signalAll()
-                scheduleIdleCloseLocked()
-            }
-        }
-
-        private fun advanceLocked(req: RarImageRequest, startIndex: Int): Buffer {
-            val src = source ?: throw IOException("Solid stream closed")
-            val raw = rawInput ?: throw IOException("Solid stream closed")
-            val dec = decompressor ?: throw IOException("Solid decompressor uninitialized")
-            val resultBuffer = Buffer()
-            val resultOut = resultBuffer.outputStream()
-
-            for (idx in startIndex..req.chain.lastIndex) {
-                val entry = req.chain[idx]
-                val gap = entry.payloadPos - currentPos
-                if (gap < 0L) {
-                    throw IOException("Solid stream desynced: currentPos=$currentPos > payloadPos=${entry.payloadPos}")
-                }
-                if (gap > 0L) {
-                    src.skip(gap)
-                    currentPos += gap
-                }
-
-                val isTarget = idx == req.chain.lastIndex
-                if (isTarget) {
-                    decodeChainEntry(
-                        source = src,
-                        rawInput = raw,
-                        entry = entry,
-                        decompressor = dec,
-                        out = resultOut,
-                    )
-                } else if (entry.unpackSize in 1L..MAX_CACHE_ENTRY_BYTES && !skippedCache.containsKey(entry.headerPos)) {
-                    val baos = ByteArrayOutputStream(entry.unpackSize.toInt())
-                    decodeChainEntry(
-                        source = src,
-                        rawInput = raw,
-                        entry = entry,
-                        decompressor = dec,
-                        out = baos,
-                    )
-                    putSkippedCacheLocked(entry.headerPos, baos.toByteArray())
-                } else {
-                    decodeChainEntry(
-                        source = src,
-                        rawInput = raw,
-                        entry = entry,
-                        decompressor = dec,
-                        out = NULL_OUTPUT_STREAM,
-                    )
-                }
-
-                currentPos += entry.packedSize
-                lastCompletedHeaderPos = entry.headerPos
-            }
-
-            return resultBuffer
-        }
-
-        private fun putSkippedCacheLocked(headerPos: Long, bytes: ByteArray) {
-            if (bytes.size > MAX_CACHE_ENTRY_BYTES) return
-            skippedCache.remove(headerPos)?.let { skippedCacheBytes -= it.size }
-            while (skippedCacheBytes + bytes.size > MAX_SKIPPED_CACHE_BYTES && skippedCache.isNotEmpty()) {
-                val oldestKey = skippedCache.keys.first()
-                skippedCache.remove(oldestKey)?.let { skippedCacheBytes -= it.size }
-            }
-            skippedCache[headerPos] = bytes
-            skippedCacheBytes += bytes.size
-        }
-
-        private fun cancelIdleTimerLocked() {
-            generation++
-            idleTask?.cancel(false)
-            idleTask = null
-        }
-
-        private fun scheduleIdleCloseLocked() {
-            val token = ++generation
-            idleTask = reaper.schedule(
-                {
-                    lock.withLock {
-                        if (generation == token) {
-                            closeStreamLocked()
-                            skippedCache.clear()
-                            skippedCacheBytes = 0L
+                    val attemptCancelSignal = CancelSignal {
+                        stateLock.withLock {
+                            sessionClosed || (pendingWaiters.isNotEmpty() && pendingWaiters.all { it.cancelSignal.isCancelled })
                         }
                     }
-                },
-                idleTimeoutMs,
-                TimeUnit.MILLISECONDS,
-            )
+                    currentAttemptCancelSignal = attemptCancelSignal
+
+                    try {
+                        if (source == null || rawInput == null || decompressor == null) {
+                            openFreshStream(
+                                entries = snapshotEntries,
+                                groupEndInclusive = snapshotEndPos,
+                                openStream = activeParams.openStream,
+                                attemptCancelSignal = attemptCancelSignal,
+                                archiveName = activeParams.archiveName,
+                            )
+                        }
+
+                        val src = source ?: throw IOException("Solid stream closed")
+                        val raw = rawInput ?: throw IOException("Solid stream closed")
+                        val dec = decompressor ?: throw IOException("Solid decompressor uninitialized")
+
+                        while (true) {
+                            val curIdx = nextListIdx
+                            val currentEntries: List<RarChainEntry>
+                            val waitersForCur: List<Waiter>
+                            val maxTargetIdx: Int
+                            val stepParams: Waiter
+
+                            stateLock.withLock {
+                                pruneCanceledWaitersLocked()
+                                if (sessionClosed || pendingWaiters.isEmpty()) {
+                                    return
+                                }
+                                currentEntries = chainEntries
+                                maxTargetIdx = pendingWaiters.maxOf { resolveTargetIndexLocked(it.targetHeaderPos, currentEntries) }
+                                if (curIdx > maxTargetIdx || curIdx >= currentEntries.size) {
+                                    waitersForCur = emptyList()
+                                    stepParams = pendingWaiters.first()
+                                } else {
+                                    val entryAtCur = currentEntries[curIdx]
+                                    waitersForCur = pendingWaiters.filter { it.targetHeaderPos == entryAtCur.headerPos }
+                                    stepParams = waitersForCur.firstOrNull() ?: pendingWaiters.first()
+                                }
+                            }
+
+                            if (curIdx > maxTargetIdx || curIdx >= currentEntries.size) {
+                                break
+                            }
+
+                            val entry = currentEntries[curIdx]
+                            val gap = entry.payloadPos - currentPos
+                            if (gap < 0L) {
+                                throw IOException("Solid stream desynced: currentPos=$currentPos > payloadPos=${entry.payloadPos}")
+                            }
+                            if (gap > 0L) {
+                                attemptCancelSignal.checkCanceled()
+                                src.skip(gap)
+                                currentPos += gap
+                            }
+
+                            if (waitersForCur.isNotEmpty()) {
+                                require(entry.unpackSize in 0L..MAX_IMAGE_BYTES) {
+                                    "RAR entry at headerPos=${entry.headerPos} size (${entry.unpackSize} bytes) exceeds limit ($MAX_IMAGE_BYTES bytes)"
+                                }
+                                val baos = ByteArrayOutputStream(entry.unpackSize.toInt().coerceAtLeast(32))
+                                decodeChainEntry(
+                                    source = src,
+                                    rawInput = raw,
+                                    entry = entry,
+                                    decompressor = dec,
+                                    out = baos,
+                                    cancelSignal = attemptCancelSignal,
+                                )
+                                val bytes = baos.toByteArray()
+                                stateLock.withLock {
+                                    val allMatching = pendingWaiters.filter { it.targetHeaderPos == entry.headerPos }
+                                    for (i in allMatching.indices) {
+                                        val w = allMatching[i]
+                                        w.result = if (i == 0) bytes else bytes.copyOf()
+                                        w.completed = true
+                                    }
+                                    pendingWaiters.removeAll(allMatching.toSet())
+                                    if (bytes.size in 1..maxCachedEntryBytes.toInt()) {
+                                        putSpilloverLocked(entry.headerPos, bytes)
+                                    }
+                                    stateChanged.signalAll()
+                                }
+                            } else {
+                                val isNearTarget = (maxTargetIdx - curIdx) <= SOLID_LOOKBEHIND_CACHE_WINDOW
+                                if (isNearTarget &&
+                                    stepParams.shouldCacheEntry(entry) &&
+                                    entry.unpackSize in 1L..maxCachedEntryBytes
+                                ) {
+                                    val baos = ByteArrayOutputStream(entry.unpackSize.toInt())
+                                    decodeChainEntry(
+                                        source = src,
+                                        rawInput = raw,
+                                        entry = entry,
+                                        decompressor = dec,
+                                        out = baos,
+                                        cancelSignal = attemptCancelSignal,
+                                    )
+                                    val bytes = baos.toByteArray()
+                                    stateLock.withLock {
+                                        val lateWaiters = pendingWaiters.filter { it.targetHeaderPos == entry.headerPos }
+                                        if (lateWaiters.isNotEmpty()) {
+                                            for (i in lateWaiters.indices) {
+                                                val w = lateWaiters[i]
+                                                w.result = if (i == 0) bytes else bytes.copyOf()
+                                                w.completed = true
+                                            }
+                                            pendingWaiters.removeAll(lateWaiters.toSet())
+                                            stateChanged.signalAll()
+                                        }
+                                        putSpilloverLocked(entry.headerPos, bytes)
+                                    }
+                                } else {
+                                    decodeChainEntry(
+                                        source = src,
+                                        rawInput = raw,
+                                        entry = entry,
+                                        decompressor = dec,
+                                        out = NULL_OUTPUT_STREAM,
+                                        cancelSignal = attemptCancelSignal,
+                                    )
+                                }
+                            }
+
+                            currentPos += entry.packedSize
+                            nextListIdx = curIdx + 1
+                            lastUsedMs = SystemClock.elapsedRealtime()
+                            if (nextListIdx >= currentEntries.size) {
+                                closeStream()
+                                break
+                            }
+                            val shouldHandOff = stateLock.withLock {
+                                ownerWaiter != null &&
+                                    (ownerWaiter.completed || ownerWaiter.cancelSignal.isCancelled) &&
+                                    pendingWaiters.isNotEmpty()
+                            }
+                            if (shouldHandOff) {
+                                return
+                            }
+                        }
+                    } catch (t: Throwable) {
+                        closeStream()
+                        nextListIdx = 0
+                        if (t is Error) {
+                            stateLock.withLock {
+                                for (w in pendingWaiters) {
+                                    w.error = t
+                                    w.completed = true
+                                }
+                                pendingWaiters.clear()
+                                stateChanged.signalAll()
+                            }
+                            throw t
+                        }
+                        val allCanceledOrClosed = stateLock.withLock {
+                            pruneCanceledWaitersLocked()
+                            sessionClosed || pendingWaiters.isEmpty()
+                        }
+                        if (allCanceledOrClosed) {
+                            return
+                        }
+                        if (t is StaleRarCacheException && staleRetries++ < 1) {
+                            continue
+                        }
+                        if (!reusedStream) {
+                            stateLock.withLock {
+                                for (w in pendingWaiters) {
+                                    w.error = t
+                                    w.completed = true
+                                }
+                                pendingWaiters.clear()
+                                stateChanged.signalAll()
+                            }
+                            return
+                        }
+                    } finally {
+                        currentAttemptCancelSignal = null
+                    }
+                }
+            } finally {
+                stateLock.withLock {
+                    pumpRunning = false
+                    if (sessionClosed) {
+                        closeStream()
+                    }
+                    stateChanged.signalAll()
+                }
+            }
         }
 
-        private fun closeStreamLocked() {
-            try {
-                response?.close()
-            } catch (_: Exception) {
+        private fun openFreshStream(
+            entries: List<RarChainEntry>,
+            groupEndInclusive: Long,
+            attemptCancelSignal: CancelSignal,
+            archiveName: String?,
+            openStream: (startPos: Long, attemptCancelSignal: CancelSignal) -> Response,
+        ) {
+            closeStream()
+            val first = entries.first()
+            val rangeStart = first.payloadPos
+            val cache = diskCache
+            if (cache != null && entries.size > 1) {
+                val effectiveEnd = maxOf(
+                    groupEndInclusive,
+                    entries.last().let { it.payloadPos + it.packedSize - 1L },
+                )
+                val totalGroupLen = (effectiveEnd - rangeStart + 1L).coerceAtLeast(1L)
+                val cachedStream = cache.openCachedGroupStream(
+                    url = url,
+                    firstHeaderPos = firstHeaderPos,
+                    rangeStart = rangeStart,
+                    totalGroupLen = totalGroupLen,
+                    cancelSignal = attemptCancelSignal,
+                    openStream = { startPos -> openStream(startPos, attemptCancelSignal) },
+                    archiveName = archiveName,
+                )
+                val buffered = cachedStream.source().buffer()
+                response = null
+                source = buffered
+                rawInput = buffered.inputStream()
+                decompressor = UnifiedRarDecompressor()
+                currentPos = rangeStart
+                nextListIdx = 0
+                return
             }
+
+            val resp = openStream(rangeStart, attemptCancelSignal)
+            try {
+                if (!resp.isSuccessful) {
+                    throw IOException("HTTP ${resp.code} while streaming solid RAR from $rangeStart")
+                }
+                val contentType = resp.header("Content-Type").orEmpty()
+                if (contentType.contains("text/html", ignoreCase = true)) {
+                    throw IOException("Server returned HTML instead of solid RAR stream (HTTP ${resp.code})")
+                }
+                if (resp.code == 200 && rangeStart > 0L) {
+                    throw IOException("Server ignored Range header (HTTP 200 instead of 206)")
+                }
+            } catch (t: Throwable) {
+                resp.close()
+                throw t
+            }
+
+            val bodySource = resp.body.source()
+            response = resp
+            source = bodySource
+            rawInput = bodySource.inputStream()
+            decompressor = UnifiedRarDecompressor()
+            currentPos = if (resp.code == 206) rangeStart else 0L
+            nextListIdx = 0
+        }
+
+        private fun putSpilloverLocked(headerPos: Long, bytes: ByteArray) {
+            if (bytes.size > maxCachedEntryBytes) return
+            spilloverCache.remove(headerPos)?.let { cachedBytesTotal -= it.size }
+            while (cachedBytesTotal + bytes.size > maxSessionCacheBytes && spilloverCache.isNotEmpty()) {
+                val oldestKey = spilloverCache.keys.first()
+                spilloverCache.remove(oldestKey)?.let { cachedBytesTotal -= it.size }
+            }
+            if (bytes.size <= maxSessionCacheBytes) {
+                spilloverCache[headerPos] = bytes
+                cachedBytesTotal += bytes.size
+            }
+        }
+
+        private fun closeStream() {
+            val s = source
+            val r = response
             response = null
             source = null
             rawInput = null
             decompressor = null
             currentPos = 0L
-            lastCompletedHeaderPos = -1L
+            if (s != null) runCatching { s.close() }
+            if (r != null) runCatching { r.close() }
         }
 
-        fun closeAsync() {
-            reaper.execute {
-                lock.withLock {
-                    cancelIdleTimerLocked()
-                    closeStreamLocked()
-                    skippedCache.clear()
-                    skippedCacheBytes = 0L
+        fun close() {
+            val closeNow: Boolean
+            stateLock.withLock {
+                sessionClosed = true
+                spilloverCache.clear()
+                cachedBytesTotal = 0L
+                for (w in pendingWaiters) {
+                    w.error = IOException("Solid RAR session closed")
+                    w.completed = true
+                }
+                pendingWaiters.clear()
+                stateChanged.signalAll()
+                closeNow = !pumpRunning
+            }
+            currentAttemptCancelSignal?.cancel()
+            if (closeNow) {
+                closeStream()
+            }
+        }
+    }
+
+    companion object {
+        const val DEFAULT_MAX_DISK_CACHE_BYTES = 400L * 1024L * 1024L
+    }
+}
+
+private class StaleRarCacheException : IOException("Cached RAR prefix is stale")
+
+private class RarDiskPrefixCache private constructor(
+    private val cacheDir: File,
+    private var maxTotalBytes: Long,
+    private var maxPerArchiveBytes: Long,
+) {
+    data class CachedArchiveInfo(
+        val key: String,
+        val name: String,
+        val cachedBytes: Long,
+        val totalBytes: Long,
+        val lastTouchedMs: Long,
+    )
+
+    private data class CacheRecord(
+        val key: String,
+        var archiveName: String = "",
+        var committedLen: Long,
+        val totalGroupLen: Long,
+        var archiveSize: Long,
+        var eTag: String,
+        var lastModified: String,
+        var activeStreams: Int = 0,
+        var isWriting: Boolean = false,
+        var lastTouchedMs: Long = 0L,
+    )
+
+    private val lock = ReentrantLock()
+    private val records = LinkedHashMap<String, CacheRecord>(32, 0.75f, true)
+    private var totalCachedBytes = 0L
+    private var initialized = false
+
+    fun setMaxTotalBytes(newMaxBytes: Long) {
+        lock.withLock {
+            maxTotalBytes = newMaxBytes.coerceAtLeast(0L)
+            if (initialized) {
+                evictIfNeededLocked(protectKey = null)
+            }
+        }
+    }
+
+    fun setMaxPerArchiveBytes(newMaxBytes: Long) {
+        lock.withLock {
+            maxPerArchiveBytes = newMaxBytes.coerceAtLeast(0L)
+        }
+    }
+
+    fun clear() {
+        lock.withLock {
+            val it = records.entries.iterator()
+            while (it.hasNext()) {
+                val (_, rec) = it.next()
+                runCatching { File(cacheDir, "${rec.key}.dat").delete() }
+                runCatching { File(cacheDir, "${rec.key}.meta").delete() }
+                if (rec.activeStreams == 0 && !rec.isWriting) {
+                    it.remove()
+                } else {
+                    rec.committedLen = 0L
+                }
+            }
+            totalCachedBytes = records.values.sumOf { it.committedLen }
+        }
+    }
+
+    fun openCachedGroupStream(
+        url: String,
+        firstHeaderPos: Long,
+        rangeStart: Long,
+        totalGroupLen: Long,
+        cancelSignal: CancelSignal? = null,
+        archiveName: String? = null,
+        openStream: (startPos: Long) -> Response,
+    ): InputStream {
+        val key = computeKey(url, firstHeaderPos, rangeStart, totalGroupLen)
+        val displayName = extractDisplayName(url, firstHeaderPos, archiveName)
+        val datFile = File(cacheDir, "$key.dat")
+        val metaFile = File(cacheDir, "$key.meta")
+
+        var snapshot: CacheRecord? = null
+        var canWrite = false
+        var opened = false
+
+        lock.withLock {
+            ensureInitializedLocked()
+            val now = System.currentTimeMillis()
+            var rec = records[key]
+            val actualDatLen = if (datFile.isFile) datFile.length() else 0L
+
+            if (rec != null) {
+                if (rec.activeStreams == 0 && !rec.isWriting) {
+                    if (actualDatLen < rec.committedLen) {
+                        totalCachedBytes = (totalCachedBytes - (rec.committedLen - actualDatLen)).coerceAtLeast(0L)
+                        rec.committedLen = actualDatLen
+                    } else if (actualDatLen > rec.committedLen) {
+                        truncateQuietly(datFile, rec.committedLen)
+                    }
+                    if (rec.committedLen <= 0L) {
+                        totalCachedBytes = (totalCachedBytes - rec.committedLen).coerceAtLeast(0L)
+                        records.remove(key)
+                        metaFile.delete()
+                        datFile.delete()
+                        rec = null
+                    }
+                }
+            } else if (actualDatLen > 0L || metaFile.exists()) {
+                datFile.delete()
+                metaFile.delete()
+            }
+
+            if (rec == null) {
+                rec = CacheRecord(
+                    key = key,
+                    archiveName = displayName,
+                    committedLen = 0L,
+                    totalGroupLen = totalGroupLen,
+                    archiveSize = -1L,
+                    eTag = "",
+                    lastModified = "",
+                    lastTouchedMs = now,
+                )
+                records[key] = rec
+            } else {
+                if (rec.archiveName.isEmpty() || (isHexHashFilename(rec.archiveName) && !isHexHashFilename(displayName))) {
+                    rec.archiveName = displayName
+                    if (rec.committedLen > 0L) {
+                        writeMetaFileAtomic(metaFile, rec)
+                    }
+                }
+                if (rec.committedLen > 0L && now - rec.lastTouchedMs >= ATIME_TOUCH_INTERVAL_MS) {
+                    rec.lastTouchedMs = now
+                    try {
+                        metaFile.setLastModified(now)
+                    } catch (_: Exception) {
+                    }
+                }
+                snapshot = rec.copy()
+            }
+
+            rec.activeStreams += 1
+            val maxAllowed = minOf(totalGroupLen, maxTotalBytes, maxPerArchiveBytes)
+            if (!rec.isWriting && rec.committedLen < maxAllowed) {
+                rec.isWriting = true
+                canWrite = true
+            }
+        }
+
+        try {
+            val stream = DiskCachedRarInputStream(
+                key = key,
+                displayName = displayName,
+                datFile = datFile,
+                metaFile = metaFile,
+                rangeStart = rangeStart,
+                totalGroupLen = totalGroupLen,
+                initialRecord = snapshot,
+                canWrite = canWrite,
+                cancelSignal = cancelSignal,
+                openStream = openStream,
+            )
+            opened = true
+            return stream
+        } finally {
+            if (!opened) {
+                releaseStream(key, releaseWriter = canWrite)
+            }
+        }
+    }
+
+    private fun releaseStream(key: String, releaseWriter: Boolean) {
+        lock.withLock {
+            val rec = records[key] ?: return
+            rec.activeStreams = (rec.activeStreams - 1).coerceAtLeast(0)
+            if (releaseWriter) {
+                rec.isWriting = false
+            }
+            if (rec.committedLen <= 0L && rec.activeStreams == 0 && !rec.isWriting) {
+                records.remove(key)
+                File(cacheDir, "$key.dat").delete()
+                File(cacheDir, "$key.meta").delete()
+            } else {
+                evictIfNeededLocked(protectKey = null)
+            }
+        }
+    }
+
+    private fun ensureInitializedLocked() {
+        if (initialized) return
+        initialized = true
+        if (!cacheDir.exists()) return
+        val files = cacheDir.listFiles() ?: return
+
+        val loadedRecords = ArrayList<CacheRecord>()
+        val validDatNames = HashSet<String>()
+        for (file in files) {
+            if (!file.isFile) continue
+            val name = file.name
+            if (name.endsWith(".tmp")) {
+                file.delete()
+                continue
+            }
+            if (!name.endsWith(".meta")) continue
+
+            val key = name.removeSuffix(".meta")
+            val datFile = File(cacheDir, "$key.dat")
+            val parsed = readMetaFile(file, key)
+            if (parsed == null || !datFile.isFile) {
+                file.delete()
+                datFile.delete()
+                continue
+            }
+
+            val datLen = datFile.length()
+            if (datLen < parsed.committedLen) {
+                parsed.committedLen = datLen
+                if (parsed.committedLen <= 0L || !writeMetaFileAtomic(file, parsed)) {
+                    file.delete()
+                    datFile.delete()
+                    continue
+                }
+            } else if (datLen > parsed.committedLen) {
+                truncateQuietly(datFile, parsed.committedLen)
+            }
+
+            if (parsed.committedLen <= 0L) {
+                file.delete()
+                datFile.delete()
+                continue
+            }
+
+            parsed.lastTouchedMs = file.lastModified()
+            loadedRecords.add(parsed)
+            validDatNames.add(datFile.name)
+        }
+
+        for (file in files) {
+            if (file.isFile && file.name.endsWith(".dat") && file.name !in validDatNames) {
+                file.delete()
+            }
+        }
+
+        loadedRecords.sortBy { it.lastTouchedMs }
+        for (rec in loadedRecords) {
+            records[rec.key] = rec
+            totalCachedBytes += rec.committedLen
+        }
+
+        evictIfNeededLocked(protectKey = null)
+    }
+
+    private fun recordCommittedProgress(record: CacheRecord) {
+        lock.withLock {
+            ensureInitializedLocked()
+            val existing = records[record.key]
+            if (existing != null) {
+                totalCachedBytes = (totalCachedBytes - existing.committedLen).coerceAtLeast(0L)
+                if (existing.archiveName.isEmpty() && record.archiveName.isNotEmpty()) {
+                    existing.archiveName = record.archiveName
+                }
+                existing.committedLen = record.committedLen
+                existing.archiveSize = record.archiveSize
+                existing.eTag = record.eTag
+                existing.lastModified = record.lastModified
+                existing.lastTouchedMs = System.currentTimeMillis()
+                totalCachedBytes += existing.committedLen
+            } else {
+                val inserted = record.copy(
+                    activeStreams = 0,
+                    isWriting = false,
+                    lastTouchedMs = System.currentTimeMillis(),
+                )
+                records[record.key] = inserted
+                totalCachedBytes += inserted.committedLen
+            }
+            evictIfNeededLocked(protectKey = record.key)
+        }
+    }
+
+    private fun invalidateKey(key: String) {
+        lock.withLock {
+            ensureInitializedLocked()
+            val removed = records.remove(key)
+            if (removed != null) {
+                totalCachedBytes = (totalCachedBytes - removed.committedLen).coerceAtLeast(0L)
+            }
+            if (removed == null || (removed.activeStreams <= 1 && !removed.isWriting)) {
+                File(cacheDir, "$key.dat").delete()
+                File(cacheDir, "$key.meta").delete()
+            }
+        }
+    }
+
+    fun listCachedEntries(): List<CachedArchiveInfo> {
+        lock.withLock {
+            ensureInitializedLocked()
+            return records.values
+                .filter { it.committedLen > 0L }
+                .sortedByDescending { it.lastTouchedMs }
+                .map { rec ->
+                    CachedArchiveInfo(
+                        key = rec.key,
+                        name = rec.archiveName.ifEmpty { rec.key.take(12) },
+                        cachedBytes = rec.committedLen,
+                        totalBytes = rec.totalGroupLen,
+                        lastTouchedMs = rec.lastTouchedMs,
+                    )
+                }
+        }
+    }
+
+    fun deleteKeys(keys: Set<String>): Int {
+        if (keys.isEmpty()) return 0
+        var deletedCount = 0
+        lock.withLock {
+            ensureInitializedLocked()
+            for (key in keys) {
+                val rec = records[key] ?: continue
+                if (rec.activeStreams > 0 || rec.isWriting) continue
+                runCatching { File(cacheDir, "$key.dat").delete() }
+                runCatching { File(cacheDir, "$key.meta").delete() }
+                totalCachedBytes = (totalCachedBytes - rec.committedLen).coerceAtLeast(0L)
+                records.remove(key)
+                deletedCount++
+            }
+        }
+        return deletedCount
+    }
+
+    private fun evictIfNeededLocked(protectKey: String?) {
+        val iter = records.entries.iterator()
+        while (totalCachedBytes > maxTotalBytes && iter.hasNext()) {
+            val entry = iter.next()
+            val rec = entry.value
+            if (entry.key == protectKey || rec.activeStreams > 0 || rec.isWriting) continue
+            totalCachedBytes = (totalCachedBytes - rec.committedLen).coerceAtLeast(0L)
+            File(cacheDir, "${entry.key}.dat").delete()
+            File(cacheDir, "${entry.key}.meta").delete()
+            iter.remove()
+        }
+    }
+
+    private inner class DiskCachedRarInputStream(
+        private val key: String,
+        private val displayName: String,
+        private val datFile: File,
+        private val metaFile: File,
+        private val rangeStart: Long,
+        private val totalGroupLen: Long,
+        initialRecord: CacheRecord?,
+        private val canWrite: Boolean,
+        private val cancelSignal: CancelSignal?,
+        private val openStream: (startPos: Long) -> Response,
+    ) : InputStream() {
+        private val initialCommittedLen = initialRecord?.committedLen ?: 0L
+        private val currentRecord = initialRecord?.copy() ?: CacheRecord(
+            key = key,
+            archiveName = displayName,
+            committedLen = 0L,
+            totalGroupLen = totalGroupLen,
+            archiveSize = -1L,
+            eTag = "",
+            lastModified = "",
+        )
+
+        private var streamOffset = 0L
+        private var cachedIn: InputStream? = if (initialCommittedLen > 0L) {
+            try {
+                BufferedInputStream(
+                    BoundedInputStream(FileInputStream(datFile), initialCommittedLen, cancelSignal),
+                    65_536,
+                )
+            } catch (_: Throwable) {
+                // Fallback to streaming from byte 0 if local cache file disappeared
+                streamOffset = 0L
+                null
+            }
+        } else {
+            null
+        }
+        private val effectiveStartOffset = if (cachedIn != null) initialCommittedLen else 0L
+
+        private var remoteResponse: Response? = null
+        private var remoteIn: InputStream? = null
+        private var remoteOpened = false
+        private var datOut: FileOutputStream? = null
+        private var diskWriteFailed = !(canWrite && effectiveStartOffset == initialCommittedLen)
+        private var closed = false
+
+        private val writeBuf = if (!diskWriteFailed) ByteArray(65_536) else ByteArray(0)
+        private var writeBufUsed = 0
+        private var bytesSinceLastCommit = 0L
+
+        override fun read(): Int {
+            val one = ByteArray(1)
+            val n = read(one, 0, 1)
+            return if (n <= 0) -1 else one[0].toInt() and 0xFF
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (len == 0) return 0
+            if (streamOffset >= totalGroupLen) return -1
+            cancelSignal?.checkCanceled()
+
+            val local = cachedIn
+            if (local != null && streamOffset < initialCommittedLen) {
+                val maxLocal = minOf(len.toLong(), initialCommittedLen - streamOffset).toInt()
+                val n = local.read(b, off, maxLocal)
+                if (n > 0) {
+                    streamOffset += n
+                    if (streamOffset >= initialCommittedLen) {
+                        closeQuietly(local)
+                        cachedIn = null
+                    }
+                    return n
+                }
+                closeQuietly(local)
+                cachedIn = null
+                if (streamOffset >= totalGroupLen) return -1
+            }
+
+            val netIn = ensureRemoteTail() ?: return -1
+            val maxNet = minOf(len.toLong(), totalGroupLen - streamOffset).toInt()
+            val n = netIn.read(b, off, maxNet)
+            if (n <= 0) {
+                flushAndCommit(force = true)
+                return -1
+            }
+
+            streamOffset += n
+            appendToCache(b, off, n)
+            if (streamOffset >= totalGroupLen) {
+                flushAndCommit(force = true)
+            }
+            return n
+        }
+
+        private fun ensureRemoteTail(): InputStream? {
+            if (remoteOpened) return remoteIn
+            remoteOpened = true
+            if (streamOffset >= totalGroupLen) return null
+            cancelSignal?.checkCanceled()
+
+            val tailStart = rangeStart + streamOffset
+            val resp = openStream(tailStart)
+            try {
+                if (!resp.isSuccessful) {
+                    throw IOException("HTTP ${resp.code} while streaming solid RAR from $tailStart")
+                }
+                val contentType = resp.header("Content-Type").orEmpty()
+                if (contentType.contains("text/html", ignoreCase = true)) {
+                    throw IOException("Server returned HTML instead of solid RAR stream (HTTP ${resp.code})")
+                }
+                if (resp.code == 200 && tailStart > 0L) {
+                    throw IOException("Server ignored Range header (HTTP 200 instead of 206)")
+                }
+
+                val actualArchiveSize = resp.header("Content-Range")
+                    ?.substringAfterLast('/', "")
+                    ?.toLongOrNull()
+                    ?: -1L
+                val actualETag = resp.header("ETag")?.trim().orEmpty()
+                val actualLastMod = resp.header("Last-Modified")?.trim().orEmpty()
+
+                if (effectiveStartOffset > 0L) {
+                    val sizeMismatch = currentRecord.archiveSize > 0L &&
+                        actualArchiveSize > 0L &&
+                        currentRecord.archiveSize != actualArchiveSize
+                    val eTagMismatch = currentRecord.eTag.isNotEmpty() &&
+                        actualETag.isNotEmpty() &&
+                        currentRecord.eTag != actualETag
+                    val lastModMismatch = currentRecord.lastModified.isNotEmpty() &&
+                        actualLastMod.isNotEmpty() &&
+                        currentRecord.lastModified != actualLastMod
+
+                    if (sizeMismatch || eTagMismatch || lastModMismatch) {
+                        invalidateKey(key)
+                        throw StaleRarCacheException()
+                    }
+                }
+
+                if (actualArchiveSize > 0L) currentRecord.archiveSize = actualArchiveSize
+                if (actualETag.isNotEmpty()) currentRecord.eTag = actualETag
+                if (actualLastMod.isNotEmpty()) currentRecord.lastModified = actualLastMod
+            } catch (t: Throwable) {
+                resp.close()
+                throw t
+            }
+
+            remoteResponse = resp
+            remoteIn = resp.body.byteStream()
+            return remoteIn
+        }
+
+        private fun appendToCache(b: ByteArray, off: Int, len: Int) {
+            if (!canWrite || diskWriteFailed || len <= 0) return
+            val maxAllowed = minOf(totalGroupLen, maxTotalBytes, maxPerArchiveBytes)
+            val alreadyWritten = streamOffset - len
+            val remainingBudget = maxAllowed - alreadyWritten
+            if (remainingBudget <= 0L) {
+                flushAndCommit(force = true)
+                diskWriteFailed = true
+                closeQuietly(datOut)
+                datOut = null
+                return
+            }
+            val toCache = minOf(len.toLong(), remainingBudget).toInt()
+            try {
+                if (datOut == null) {
+                    if (!cacheDir.exists() && !cacheDir.mkdirs() && !cacheDir.isDirectory) {
+                        diskWriteFailed = true
+                        return
+                    }
+                    datOut = FileOutputStream(datFile, true)
+                }
+
+                var srcPos = off
+                var rem = toCache
+                while (rem > 0) {
+                    val space = writeBuf.size - writeBufUsed
+                    val copyLen = minOf(rem, space)
+                    System.arraycopy(b, srcPos, writeBuf, writeBufUsed, copyLen)
+                    writeBufUsed += copyLen
+                    srcPos += copyLen
+                    rem -= copyLen
+
+                    if (writeBufUsed == writeBuf.size) {
+                        flushWriteBufferLocked()
+                    }
+                }
+
+                bytesSinceLastCommit += toCache
+                val cachedUpTo = alreadyWritten + toCache
+                if (bytesSinceLastCommit >= COMMIT_INTERVAL_BYTES || cachedUpTo >= maxAllowed) {
+                    flushAndCommit(force = true, overrideCommittedLen = cachedUpTo)
+                    if (cachedUpTo >= maxAllowed) {
+                        diskWriteFailed = true
+                        closeQuietly(datOut)
+                        datOut = null
+                    }
+                }
+            } catch (_: IOException) {
+                diskWriteFailed = true
+                closeQuietly(datOut)
+                datOut = null
+            }
+        }
+
+        private fun flushWriteBufferLocked() {
+            val out = datOut ?: return
+            if (writeBufUsed > 0) {
+                out.write(writeBuf, 0, writeBufUsed)
+                writeBufUsed = 0
+            }
+        }
+
+        private fun flushAndCommit(force: Boolean, overrideCommittedLen: Long? = null) {
+            if (!canWrite || diskWriteFailed) return
+            val out = datOut ?: return
+            if (!force && bytesSinceLastCommit < COMMIT_INTERVAL_BYTES) return
+            try {
+                flushWriteBufferLocked()
+                out.flush()
+                out.fd.sync()
+                val newCommittedLen = minOf(
+                    overrideCommittedLen ?: streamOffset,
+                    minOf(totalGroupLen, maxTotalBytes, maxPerArchiveBytes),
+                )
+                if (newCommittedLen > currentRecord.committedLen) {
+                    currentRecord.committedLen = newCommittedLen
+                    if (writeMetaFileAtomic(metaFile, currentRecord)) {
+                        recordCommittedProgress(currentRecord)
+                    } else {
+                        diskWriteFailed = true
+                    }
+                }
+                bytesSinceLastCommit = 0L
+            } catch (_: IOException) {
+                diskWriteFailed = true
+                closeQuietly(datOut)
+                datOut = null
+            }
+        }
+
+        override fun close() {
+            if (closed) return
+            closed = true
+            closeQuietly(cachedIn)
+            cachedIn = null
+            try {
+                flushAndCommit(force = true)
+            } finally {
+                closeQuietly(datOut)
+                datOut = null
+                closeQuietly(remoteIn)
+                remoteIn = null
+                try {
+                    remoteResponse?.close()
+                } catch (_: Exception) {
+                }
+                remoteResponse = null
+                releaseStream(key, releaseWriter = canWrite)
+            }
+        }
+    }
+
+    companion object {
+        private const val META_MAGIC = 0x52415243
+        private const val COMMIT_INTERVAL_BYTES = 512L * 1024L
+        private const val ATIME_TOUCH_INTERVAL_MS = 10_000L
+
+        private val instancesLock = Any()
+        private val instances = HashMap<String, RarDiskPrefixCache>()
+
+        fun forDirectory(
+            dir: File,
+            maxTotalBytes: Long,
+            maxPerArchiveBytes: Long = maxTotalBytes,
+        ): RarDiskPrefixCache? {
+            if (maxTotalBytes <= 0L || maxPerArchiveBytes <= 0L) return null
+            val canonical = runCatching {
+                dir.mkdirs()
+                if (!dir.exists() || !dir.isDirectory) return null
+                dir.canonicalPath
+            }.getOrNull() ?: return null
+
+            return synchronized(instancesLock) {
+                instances.getOrPut(canonical) {
+                    RarDiskPrefixCache(File(canonical), maxTotalBytes, maxPerArchiveBytes)
+                }.also {
+                    it.setMaxTotalBytes(maxTotalBytes)
+                    it.setMaxPerArchiveBytes(maxPerArchiveBytes)
                 }
             }
         }
 
-        companion object {
-            private const val MAX_CACHE_ENTRY_BYTES = 8L * 1024L * 1024L
-            private const val MAX_SKIPPED_CACHE_BYTES = 24L * 1024L * 1024L
+        private fun computeKey(
+            url: String,
+            firstHeaderPos: Long,
+            rangeStart: Long,
+            totalGroupLen: Long,
+        ): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            val input = "$url|$firstHeaderPos|$rangeStart|$totalGroupLen".toByteArray(Charsets.UTF_8)
+            val hash = digest.digest(input)
+            val sb = StringBuilder(hash.size * 2)
+            for (b in hash) {
+                sb.append(((b.toInt() ushr 4) and 0xF).toString(16))
+                sb.append((b.toInt() and 0xF).toString(16))
+            }
+            return sb.toString()
+        }
+
+        private fun isHexHashFilename(name: String): Boolean {
+            val stem = name.substringBeforeLast('.')
+            return stem.length == 64 && stem.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+        }
+
+        private fun extractDisplayName(
+            url: String,
+            firstHeaderPos: Long,
+            explicitName: String?,
+        ): String {
+            val httpUrl = url.toHttpUrlOrNull()
+            val baseName = explicitName?.trim()?.takeIf { it.isNotEmpty() }
+                ?: httpUrl?.queryParameter("f")?.takeIf { it.isNotBlank() }
+                ?: httpUrl?.fragment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+                ?: httpUrl?.pathSegments?.lastOrNull { it.isNotEmpty() }
+                ?: url
+            return if (firstHeaderPos > 4096L) {
+                "$baseName (block @${firstHeaderPos / 1024} KB)"
+            } else {
+                baseName
+            }
+        }
+
+        private fun readMetaFile(metaFile: File, key: String): CacheRecord? {
+            return try {
+                val raw = metaFile.readBytes()
+                if (raw.size < 38) return null
+                val headerBytes = raw.copyOfRange(0, raw.size - 4)
+                val storedCrc = DataInputStream(ByteArrayInputStream(raw, raw.size - 4, 4)).readInt()
+                val crc = CRC32().apply { update(headerBytes) }.value.toInt()
+                if (crc != storedCrc) return null
+
+                val dis = DataInputStream(ByteArrayInputStream(headerBytes))
+                val magic = dis.readInt()
+                if (magic != META_MAGIC) return null
+
+                val committedLen = dis.readLong()
+                val totalGroupLen = dis.readLong()
+                val archiveSize = dis.readLong()
+                val eTag = dis.readUTF()
+                val lastModified = dis.readUTF()
+                val archiveName = dis.readUTF()
+                if (committedLen <= 0L || totalGroupLen <= 0L || committedLen > totalGroupLen) return null
+
+                CacheRecord(
+                    key = key,
+                    archiveName = archiveName,
+                    committedLen = committedLen,
+                    totalGroupLen = totalGroupLen,
+                    archiveSize = archiveSize,
+                    eTag = eTag,
+                    lastModified = lastModified,
+                )
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        private fun writeMetaFileAtomic(metaFile: File, record: CacheRecord): Boolean {
+            return try {
+                val parent = metaFile.parentFile ?: return false
+                if (!parent.exists() && !parent.mkdirs() && !parent.isDirectory) return false
+
+                val baos = ByteArrayOutputStream(128)
+                DataOutputStream(baos).use { dos ->
+                    dos.writeInt(META_MAGIC)
+                    dos.writeLong(record.committedLen)
+                    dos.writeLong(record.totalGroupLen)
+                    dos.writeLong(record.archiveSize)
+                    dos.writeUTF(record.eTag)
+                    dos.writeUTF(record.lastModified)
+                    dos.writeUTF(record.archiveName.take(256))
+                }
+                val headerBytes = baos.toByteArray()
+                val crc = CRC32().apply { update(headerBytes) }.value.toInt()
+
+                val tmpFile = File(parent, "${metaFile.name}.${randomUUID()}.tmp")
+                FileOutputStream(tmpFile).use { fos ->
+                    DataOutputStream(fos).use { dos ->
+                        dos.write(headerBytes)
+                        dos.writeInt(crc)
+                        dos.flush()
+                    }
+                    fos.fd.sync()
+                }
+
+                try {
+                    Files.move(
+                        tmpFile.toPath(),
+                        metaFile.toPath(),
+                        StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING,
+                    )
+                } catch (_: AtomicMoveNotSupportedException) {
+                    if (!tmpFile.renameTo(metaFile)) {
+                        tmpFile.delete()
+                        return false
+                    }
+                }
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        private fun truncateQuietly(file: File, targetLen: Long) {
+            try {
+                RandomAccessFile(file, "rw").use { raf ->
+                    if (raf.length() > targetLen) {
+                        raf.setLength(targetLen)
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        private fun closeQuietly(closeable: java.io.Closeable?) {
+            try {
+                closeable?.close()
+            } catch (_: Exception) {
+            }
         }
     }
 }
