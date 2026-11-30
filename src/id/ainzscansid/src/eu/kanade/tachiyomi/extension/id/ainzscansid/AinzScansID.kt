@@ -5,7 +5,7 @@ import eu.kanade.tachiyomi.multisrc.loneseal.LoneSeal
 import keiyoushi.annotation.Source
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
-private val adRegex = """99[579](?:-\d+)?\.jpe?g|00\.[01]\.jpg""".toRegex()
+private val adRegex = """99[5-9](?:-\d+)?\.\w+|00\.[01]\.jpg""".toRegex()
 
 @Source
 abstract class AinzScansID : LoneSeal() {
