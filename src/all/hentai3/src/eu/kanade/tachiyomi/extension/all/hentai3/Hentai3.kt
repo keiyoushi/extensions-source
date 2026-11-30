@@ -75,17 +75,21 @@ abstract class Hentai3 :
             "pt" -> "por"
             "id" -> "ind"
             "jv" -> "jav"
+            "tl" -> "tgl" // Guessed, the site has no flag for this language yet
             "vi" -> "vie"
             "th" -> "tha"
+            "my" -> "mya" // Guessed, the site has no flag for this language yet
             "tr" -> "tur"
             "ru" -> "rus"
             "uk" -> "ukr"
+            "pl" -> "pol" // Guessed, the site has no flag for this language yet
             "de" -> "deu"
             "it" -> "ita"
             "fr" -> "fra"
             "nl" -> "nld"
             "cs" -> "ces"
             "hu" -> "hun"
+            "bg" -> "bul" // Guessed, the site has no flag for this language yet
             "is" -> "isl"
             "la" -> "lat"
             "ar" -> "ara"
