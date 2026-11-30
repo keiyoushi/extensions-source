@@ -17,11 +17,12 @@ import kotlin.time.Instant
 @Serializable
 class SearchResponseDto(
     val data: List<MangaDto>,
-    @SerialName("total_pages") private val totalPages: Int,
+    private val limit: Int,
+    private val total: Int,
 ) {
     fun toMangasPage(page: Int, urlLayout: UrlLayout) = MangasPage(
         data.map { it.toSManga(urlLayout) },
-        page < totalPages,
+        page * limit < total,
     )
 }
 
@@ -89,7 +90,7 @@ class SeriesDetailDto(
 @Serializable
 class ChapterDto(
     private val slug: String,
-    private val number: String,
+    private val number: Float,
     private val title: String?,
     @SerialName("created_at") private val createdAt: String?,
     @SerialName("is_locked") private val isLocked: Boolean = false,
@@ -98,10 +99,10 @@ class ChapterDto(
         url = urlLayout.chapterUrl(seriesSlug, slug)
         name = buildString {
             if (isLocked) append("🔒 ")
-            append("Chapter ${formatChapterNumber(number)}")
+            append("Chapter ${number.toString().removeSuffix(".0")}")
             if (includeChapterTitle && title != null) append(" - $title")
         }
-        chapter_number = number.toFloatOrNull() ?: -1f
+        chapter_number = number
         date_upload = Instant.tryParse(createdAt)
     }
 }
@@ -144,8 +145,6 @@ class LatestComicUpdateDto(
         thumbnail_url = posterImageUrl
     }
 }
-
-private fun formatChapterNumber(number: String): String = number.removeSuffix(".00")
 
 private fun String?.parseStatus() = when (this?.lowercase()) {
     "ongoing" -> SManga.ONGOING
