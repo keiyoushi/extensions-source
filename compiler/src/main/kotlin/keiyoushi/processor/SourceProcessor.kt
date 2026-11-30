@@ -1,6 +1,7 @@
 package keiyoushi.processor
 
 import com.google.devtools.ksp.getAllSuperTypes
+import com.google.devtools.ksp.getDeclaredFunctions
 import com.google.devtools.ksp.processing.CodeGenerator
 import com.google.devtools.ksp.processing.Dependencies
 import com.google.devtools.ksp.processing.KSPLogger
@@ -8,8 +9,14 @@ import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.processing.SymbolProcessor
 import com.google.devtools.ksp.processing.SymbolProcessorEnvironment
 import com.google.devtools.ksp.processing.SymbolProcessorProvider
+import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.KSDeclaration
+import com.google.devtools.ksp.symbol.KSFunctionDeclaration
+import com.google.devtools.ksp.symbol.KSPropertyDeclaration
+import com.google.devtools.ksp.symbol.KSType
+import com.google.devtools.ksp.symbol.KSTypeReference
 import com.google.devtools.ksp.symbol.Modifier
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
@@ -17,12 +24,15 @@ import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.MemberName
+import com.squareup.kotlinpoet.ParameterSpec
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.asClassName
 import com.squareup.kotlinpoet.buildCodeBlock
+import com.squareup.kotlinpoet.joinToCode
 import com.squareup.kotlinpoet.ksp.toClassName
+import com.squareup.kotlinpoet.ksp.toTypeName
 import com.squareup.kotlinpoet.ksp.writeTo
 import java.io.File
 import kotlinx.serialization.Serializable
@@ -81,6 +91,93 @@ private val mirrorPrefsClass = ClassName("keiyoushi.source", "MirrorPreferences"
 private val customUrlPrefsClass = ClassName("keiyoushi.source", "CustomUrlPreferences")
 private val fetchableBaseUrlClass = ClassName("keiyoushi.source", "FetchableBaseUrl")
 private val getPreferencesFn = MemberName("keiyoushi.utils", "getPreferences")
+private val previewSupport = ClassName("keiyoushi.preview", "PreviewSupport")
+private val sourceFactoryType = ClassName("eu.kanade.tachiyomi.source", "SourceFactory")
+private val sourceType = ClassName("eu.kanade.tachiyomi.source", "Source")
+/** Also in gradle/build-logic/.../preview/PreviewLibrary.kt (PREVIEW_API). */
+private const val PREVIEW_API = "eu.kanade.tachiyomi.annotations.PreviewApi"
+
+/**
+ * What a source needs from its app-facing subclass (CONTRIBUTING.md, "Preview API"; named `keiyoushi.source.*$Preview`,
+ * which the build pass leaves alone, gradle/build-logic/.../preview/PreviewPass.kt): the app's preview [interfaces] it
+ * implements, and an override for each member whose JVM descriptor names a preview type (the build pass relocates those
+ * in the source itself, so only a class an app without them never loads can name the app's). The entry point creates
+ * the subclass only when the app has every class in [classes].
+ */
+private class PreviewBridging(val interfaces: List<ClassName>, val functions: List<FunSpec>, val properties: List<PropertySpec>, val classes: Set<String>)
+
+private fun KSAnnotated.hasPreviewApi() = annotations.any { it.annotationType.resolve().declaration.qualifiedName?.asString() == PREVIEW_API }
+
+private fun KSClassDeclaration.isPreviewType(): Boolean = hasPreviewApi() || (parentDeclaration as? KSClassDeclaration)?.isPreviewType() == true
+
+private fun KSType.previewDeclaration() = (declaration as? KSClassDeclaration)?.takeIf { it.isPreviewType() }
+
+private fun KSClassDeclaration.binaryName() = packageName.asString() + "." + qualifiedName!!.asString().removePrefix(packageName.asString() + ".").replace('.', '$')
+
+private fun KSFunctionDeclaration.root(): KSFunctionDeclaration = (findOverridee() as? KSFunctionDeclaration)?.root() ?: this
+
+private fun KSPropertyDeclaration.root(): KSPropertyDeclaration = (findOverridee() as? KSPropertyDeclaration)?.root() ?: this
+
+private fun KSTypeReference.isPreviewType() = resolve().previewDeclaration() != null
+
+/** Whether a parameter or the (non-suspend) result is itself a preview type, so the JVM descriptor changes with relocation. */
+private fun KSFunctionDeclaration.descriptorNamesPreviewType() = parameters.any { it.type.isPreviewType() } ||
+    (Modifier.SUSPEND !in modifiers && returnType?.isPreviewType() == true)
+
+/** A preview member of an app class (not of a preview type). */
+private fun KSDeclaration.isAppPreviewMember(annotated: KSAnnotated) = annotated.hasPreviewApi() && (parentDeclaration as? KSClassDeclaration)?.isPreviewType() == false
+
+private fun KSTypeReference.previewTypes(into: MutableSet<String>) {
+    fun walk(t: KSType) {
+        t.previewDeclaration()?.let { into += it.binaryName() }
+        t.arguments.forEach { a -> a.type?.resolve()?.let(::walk) }
+    }
+    walk(resolve())
+}
+
+/** The core object with the app-facing halves of [owner]'s members (gradle/build-logic/.../preview/PreviewLibrary.kt, overridesClass). */
+private fun overridesClass(owner: KSClassDeclaration) = ClassName("keiyoushi.preview.gen." + owner.packageName.asString(), owner.binaryName().substringAfterLast('.') + "Overrides")
+
+private fun previewBridging(source: KSClassDeclaration): PreviewBridging? {
+    val interfaces = source.getAllSuperTypes().mapNotNull { it.declaration as? KSClassDeclaration }
+        .filter { it.classKind == ClassKind.INTERFACE && it.isPreviewType() }.toList()
+    val interfaceFunctions = interfaces.flatMap { it.getDeclaredFunctions().toList() }
+    // The source's overrides of preview members of app classes.
+    val overridden = { root: KSDeclaration, all: Sequence<KSDeclaration> -> all.any { it != root } }
+    val functions = interfaceFunctions + source.getAllFunctions().map { it.root() }.distinct()
+        .filter { it.isAppPreviewMember(it) && overridden(it, source.getAllFunctions().filter { f -> f.root() == it }) }
+    val bridgedFunctions = functions.filter { it.descriptorNamesPreviewType() }
+    val bridgedProperties = source.getAllProperties().map { it.root() }.distinct()
+        .filter { p -> (p.getter ?: p).let { p.isAppPreviewMember(it) } && p.type.isPreviewType() && overridden(p, source.getAllProperties().filter { it.root() == p }) }
+        .toList()
+    if (interfaces.isEmpty() && bridgedFunctions.isEmpty() && bridgedProperties.isEmpty()) return null
+    val classes = interfaces.mapTo(LinkedHashSet()) { it.binaryName() }
+    for (f in interfaceFunctions + bridgedFunctions) {
+        f.parameters.forEach { it.type.previewTypes(classes) }
+        f.returnType?.previewTypes(classes)
+    }
+    bridgedProperties.forEach { it.type.previewTypes(classes) }
+    val functionSpecs = bridgedFunctions.map { f ->
+        val name = f.simpleName.asString()
+        FunSpec.builder(name).addModifiers(KModifier.OVERRIDE)
+            .apply { if (Modifier.SUSPEND in f.modifiers) addModifiers(KModifier.SUSPEND) }
+            .addParameters(f.parameters.map { ParameterSpec(it.name!!.asString(), it.type.toTypeName()) })
+            .returns(f.returnType!!.toTypeName())
+            .addStatement("return %T.%N(this, %L)", overridesClass(f.parentDeclaration as KSClassDeclaration), name, f.parameters.map { CodeBlock.of("%N", it.name!!.asString()) }.joinToCode())
+            .build()
+    }
+    val propertySpecs = bridgedProperties.map { p ->
+        val owner = overridesClass(p.parentDeclaration as KSClassDeclaration)
+        val accessor = p.simpleName.asString().replaceFirstChar { it.uppercase() }
+        PropertySpec.builder(p.simpleName.asString(), p.type.toTypeName(), KModifier.OVERRIDE).mutable(p.isMutable)
+            .getter(FunSpec.getterBuilder().addStatement("return %T.%N(this)", owner, "get$accessor").build())
+            .apply { if (p.isMutable) setter(FunSpec.setterBuilder().addParameter("value", p.type.toTypeName()).addStatement("%T.%N(this, value)", owner, "set$accessor").build()) }
+            .build()
+    }
+    return PreviewBridging(interfaces.map { it.toClassName() }, functionSpecs, propertySpecs, classes)
+}
+
+private fun PreviewBridging.condition() = CodeBlock.of("%T.hasClasses(%L)", previewSupport, classes.map { CodeBlock.of("%S", it) }.joinToCode())
 
 class SourceProcessor(
     private val codeGenerator: CodeGenerator,
@@ -177,19 +274,55 @@ class SourceProcessor(
         val fileProps = mutableListOf<PropertySpec>()
 
         val isConcrete = Modifier.ABSTRACT !in annotated.modifiers
-        val generatedClass = if (sources.size == 1 && !isConcrete) {
-            buildSingleSourceClass(annotatedClass, sources.single(), isConfigurable, overridden, annotated, fileProps)
+        val preview = previewBridging(annotated)
+        if (preview != null && isConcrete && Modifier.OPEN !in annotated.modifiers) {
+            logger.error("${annotated.simpleName.asString()} implements preview API the app calls; make it open so the build can generate its subclass for apps that have it", annotated)
+            return emptyList()
+        }
+        val generatedClasses = if (sources.size == 1 && !isConcrete) {
+            buildSingleSourceClasses(annotatedClass, sources.single(), isConfigurable, overridden, annotated, fileProps, preview)
         } else {
-            buildSourceFactoryClass(annotatedClass, sources, isConfigurable, overridden, annotated, fileProps)
+            buildSourceFactoryClasses(annotatedClass, sources, isConfigurable, overridden, annotated, fileProps, preview)
         }
 
         FileSpec.builder(GENERATED_CLASS_PACKAGE, GENERATED_CLASS_NAME)
-            .apply { fileProps.forEach(::addProperty) }
-            .addType(generatedClass)
+            // A source's $Preview subclass shares its stock twin's preferences property.
+            .apply { fileProps.distinctBy { it.name }.forEach(::addProperty) }
+            .apply { generatedClasses.forEach(::addType) }
             .build()
             .writeTo(codeGenerator, Dependencies(false, annotated.containingFile!!))
 
         return emptyList()
+    }
+
+    private fun TypeSpec.Builder.previewMembers(preview: PreviewBridging) = apply {
+        addSuperinterfaces(preview.interfaces)
+        addFunctions(preview.functions)
+        addProperties(preview.properties)
+    }
+
+    /**
+     * One abstract source: `Generated` is the source. With preview bridging the app's loader would need it to be the
+     * factory too, and it tests `is Source` first, so `Generated` becomes the factory and the source `GeneratedSource`.
+     */
+    private fun buildSingleSourceClasses(
+        annotatedClass: ClassName,
+        source: SourceDef,
+        isConfigurable: Boolean,
+        overridden: Set<String>,
+        node: KSClassDeclaration,
+        fileProps: MutableList<PropertySpec>,
+        preview: PreviewBridging?,
+    ): List<TypeSpec> {
+        if (preview == null) return listOf(buildSingleSourceClass(annotatedClass, source, isConfigurable, overridden, node, fileProps))
+        val stock = ClassName(GENERATED_CLASS_PACKAGE, "${GENERATED_CLASS_NAME}Source")
+        val withPreview = ClassName(GENERATED_CLASS_PACKAGE, "${stock.simpleName}\$Preview")
+        return listOf(
+            factory(CodeBlock.of("return listOf(if (%L) %T() else %T())", preview.condition(), withPreview, stock)),
+            TypeSpec.classBuilder(stock).addModifiers(KModifier.INTERNAL, KModifier.OPEN).superclass(annotatedClass)
+                .applySourceMembers(source, "", fileProps, isConfigurable, overridden, node).build(),
+            TypeSpec.classBuilder(withPreview).addModifiers(KModifier.INTERNAL).superclass(stock).previewMembers(preview).build(),
+        )
     }
 
     private fun buildSingleSourceClass(
@@ -205,17 +338,32 @@ class SourceProcessor(
         .applySourceMembers(source, "", fileProps, isConfigurable, overridden, node)
         .build()
 
-    private fun buildSourceFactoryClass(
+    private fun factory(createSources: CodeBlock) = TypeSpec.classBuilder(GENERATED_CLASS_NAME)
+        .addModifiers(KModifier.INTERNAL)
+        .addSuperinterface(sourceFactoryType)
+        .addFunction(
+            FunSpec.builder("createSources")
+                .addModifiers(KModifier.OVERRIDE)
+                .returns(List::class.asClassName().parameterizedBy(sourceType))
+                .addCode(createSources)
+                .build(),
+        )
+        .build()
+
+    /**
+     * Several sources, or a concrete one. With preview bridging each source is created as its `$Preview` subclass
+     * when the app has the preview API; the stock-path classes stay as without it.
+     */
+    private fun buildSourceFactoryClasses(
         annotatedClass: ClassName,
         sources: List<SourceDef>,
         isConfigurable: Boolean,
         overridden: Set<String>,
         node: KSClassDeclaration,
         fileProps: MutableList<PropertySpec>,
-    ): TypeSpec {
-        val sourceFactoryType = ClassName("eu.kanade.tachiyomi.source", "SourceFactory")
-        val sourceType = ClassName("eu.kanade.tachiyomi.source", "Source")
-
+        preview: PreviewBridging?,
+    ): List<TypeSpec> {
+        val previewClasses = mutableListOf<TypeSpec>()
         // A concrete @Source class is instantiated directly (preserving its FQN) instead of
         // being wrapped in an anonymous subclass, whose qualifiedName would be null and break
         // app-side deligated sources or enhanced trackers
@@ -233,34 +381,47 @@ class SourceProcessor(
             .indent()
             .apply {
                 for ((index, source) in sources.withIndex()) {
-                    if (isConcrete) {
-                        add("%L,\n", buildConcreteSource(annotatedClass, source, ctorParams))
+                    val stock = if (isConcrete) {
+                        buildConcreteSource(annotatedClass, source, ctorParams)
                     } else {
-                        add(
-                            "%L,\n",
+                        CodeBlock.of(
+                            "%L",
                             TypeSpec.anonymousClassBuilder()
                                 .superclass(annotatedClass)
                                 .applySourceMembers(source, index.toString(), fileProps, isConfigurable, overridden, node)
                                 .build(),
                         )
                     }
+                    if (preview == null) {
+                        add("%L,\n", stock)
+                        continue
+                    }
+                    val withPreview = if (isConcrete) {
+                        val subclass = ClassName(GENERATED_CLASS_PACKAGE, "${annotatedClass.simpleNames.joinToString("_")}\$Preview")
+                        if (index == 0) {
+                            val params = node.primaryConstructor!!.parameters.filter { it.name!!.asString() in ctorParams }
+                            previewClasses += TypeSpec.classBuilder(subclass).addModifiers(KModifier.PRIVATE)
+                                .primaryConstructor(FunSpec.constructorBuilder().addParameters(params.map { ParameterSpec(it.name!!.asString(), it.type.toTypeName()) }).build())
+                                .superclass(annotatedClass)
+                                .apply { params.forEach { addSuperclassConstructorParameter("%1N = %1N", it.name!!.asString()) } }
+                                .previewMembers(preview).build()
+                        }
+                        buildConcreteSource(subclass, source, ctorParams)
+                    } else {
+                        val subclass = ClassName(GENERATED_CLASS_PACKAGE, "$GENERATED_CLASS_NAME\$$index\$Preview")
+                        previewClasses += TypeSpec.classBuilder(subclass).addModifiers(KModifier.PRIVATE).superclass(annotatedClass)
+                            .applySourceMembers(source, index.toString(), fileProps, isConfigurable, overridden, node)
+                            .previewMembers(preview).build()
+                        CodeBlock.of("%T()", subclass)
+                    }
+                    add("if (%L) %L else %L,\n", preview.condition(), withPreview, stock)
                 }
             }
             .unindent()
             .add(")")
             .build()
 
-        return TypeSpec.classBuilder(GENERATED_CLASS_NAME)
-            .addModifiers(KModifier.INTERNAL)
-            .addSuperinterface(sourceFactoryType)
-            .addFunction(
-                FunSpec.builder("createSources")
-                    .addModifiers(KModifier.OVERRIDE)
-                    .returns(List::class.asClassName().parameterizedBy(sourceType))
-                    .addCode(createSourcesCode)
-                    .build(),
-            )
-            .build()
+        return listOf(factory(createSourcesCode)) + previewClasses
     }
 
     private fun validateConcreteSource(
@@ -305,11 +466,11 @@ class SourceProcessor(
     }
 
     private fun buildConcreteSource(
-        annotatedClass: ClassName,
+        sourceClass: ClassName,
         source: SourceDef,
         ctorParams: Set<String>,
     ): CodeBlock = buildCodeBlock {
-        add("%T(\n", annotatedClass)
+        add("%T(\n", sourceClass)
         indent()
         if ("name" in ctorParams) add("name = %S,\n", source.name)
         if ("lang" in ctorParams) add("lang = %S,\n", source.lang)

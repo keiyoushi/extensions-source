@@ -29,6 +29,7 @@ import io.github.keiyoushi.gradle.tasks.ComputeContentHashTask
 import io.github.keiyoushi.gradle.tasks.CreateExtensionJarTask
 import io.github.keiyoushi.gradle.tasks.GenerateManifestTask
 import io.github.keiyoushi.gradle.tasks.GenerateSourceInfoTask
+import io.github.keiyoushi.gradle.tasks.PreviewApiTask
 import io.github.keiyoushi.gradle.tasks.SignExtensionJarTask
 import kotlinx.serialization.json.Json
 import org.gradle.api.Plugin
@@ -221,6 +222,17 @@ class ExtensionPlugin : Plugin<Project> {
                     @Suppress("UnstableApiUsage")
                     output.outputFileName.set(filenameProvider.map { "$it.apk" })
                 }
+
+                // Preview API pass over every class (extension, core, theme): its output is what R8 (APK) and
+                // createReleaseExtensionJar (jar) read, so both carry the same rewritten code. The lib's classes come
+                // from the compile classpath, whether a jar or a project's output.
+                val previewTask = tasks.register<PreviewApiTask>("preview${variantName}Api") {
+                    libraryClasspath.from(variant.compileClasspath, bootClasspath)
+                    outputJar.set(layout.buildDirectory.file("intermediates/preview_api/${variant.name}/classes.jar"))
+                }
+                variant.artifacts.forScope(ScopedArtifacts.Scope.ALL)
+                    .use(previewTask)
+                    .toTransform(ScopedArtifact.CLASSES, PreviewApiTask::jars, PreviewApiTask::dirs, PreviewApiTask::outputJar)
 
                 if (variant.buildType == "release") {
                     val externalLibs = providedClasspath.incoming.artifactView {

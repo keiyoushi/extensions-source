@@ -56,3 +56,12 @@
 
 # dont obfuscate chromium boundry interfaces, needed for reflections; used by runWebView
 -keepnames interface org.chromium.support_lib_boundary.** { *; }
+
+# Preview API (CONTRIBUTING.md, "Preview API"): core's generated classes under keiyoushi.preview.gen name app types an
+# older app may lack, and $Preview subclasses implement them; they stay separate classes, so only an app that has
+# those types loads them (no inlining into or merging with classes every app loads). KSP names the subclasses
+# keiyoushi.source.*$Preview (compiler/SourceProcessor.kt).
+-keep,allowobfuscation,allowshrinking class keiyoushi.preview.gen.** { *; }
+-keep,allowobfuscation,allowshrinking class keiyoushi.source.*$Preview { *; }
+# The converters match enum constants by name.
+-keepclassmembernames enum keiyoushi.preview.gen.** { <fields>; }

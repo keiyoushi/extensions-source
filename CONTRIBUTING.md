@@ -29,6 +29,7 @@ or fix them directly by submitting a Pull Request.
       - [Multiple sources from one class](#multiple-sources-from-one-class)
     - [Core dependencies](#core-dependencies)
       - [Extension API](#extension-api)
+        - [Preview API](#preview-api)
       - [lib tools](#lib-tools)
       - [Available libs](#available-libs)
       - [Adding a lib dependency](#adding-a-lib-dependency)
@@ -53,7 +54,7 @@ or fix them directly by submitting a Pull Request.
         - [JsonElement accessor helpers](#jsonelement-accessor-helpers)
         - [ZIP streaming - `zipDirectory` / `readZipEntry`](#zip-streaming---zipdirectory--readzipentry)
         - [Jsoup helpers - `asJsoup` / `attrOrNull` / `textOrNull`](#jsoup-helpers---asjsoup--attrornull--textornull)
-        - [Description builder - `MarkdownDescription` / `toMarkdown` / `escapeMarkdown` / `ratingStars`](#description-builder---markdowndescription--tomarkdown--escapemarkdown--ratingstars)
+        - [Description builder - `describe` / `markAccess` / `toMarkdown` / `escapeMarkdown` / `ratingStars`](#description-builder---describe--markaccess--tomarkdown--escapemarkdown--ratingstars)
         - [Cryptography - `decodeHex` / `rc4` / AES helpers](#cryptography---decodehex--rc4--aes-helpers)
         - [Binary endian helpers](#binary-endian-helpers)
         - [Decompression - `Inflater.inflate`](#decompression---inflaterinflate)
@@ -525,6 +526,53 @@ Extensions rely on [extensions-lib](https://github.com/tachiyomiorg/extensions-l
 some interfaces and stubs from the [app](https://github.com/mihonapp/mihon) for compilation
 purposes. The actual implementations can be found [in the Mihon source code](https://github.com/mihonapp/mihon/tree/main/app/src/main/java/eu/kanade/tachiyomi/source).
 Referencing the actual implementation will help with understanding extensions' call flow.
+
+##### Preview API
+
+Members and types marked `@PreviewApi` in extensions-lib are new API that apps add on their own
+schedule. Use them like any other API (`manga.altTitles = titles`, `chapter.volume = "2"`,
+`override fun getMigrations()`, a source implementing `ResolvableSource`); there is nothing to check
+or opt into. The extension keeps loading and working on apps that don't have them yet: the build
+rewrites each use so that, on such an app,
+
+- a setter or `Unit` function does nothing;
+- a getter returns its absent value: `null` if nullable, empty for a `List`/`Set`/`Map`,
+  `false`/`0` for primitives, and the value its `@PreviewApi(absent = ...)` names for a non-null
+  `String` or enum (the lib's KDoc states it for each member);
+- a preview constructor falls back to the older constructor with the leading arguments;
+- an open method you override (a preview interface your source implements, too) is never called.
+
+How: core generates, from the lib's `@PreviewApi` declarations, a shim per member (it calls the
+member when the app has it), Kotlin copies of the preview types under `keiyoushi.preview.gen` with
+`toApp()`/`fromApp()` converters, and the app-facing halves of members the app calls on the source.
+A build pass (`gradle/build-logic/.../preview`) points the extension's calls at the shims and its
+preview types at the copies; KSP gives a source implementing a preview interface a `$Preview`
+subclass that the entry point creates only on apps that have it.
+
+Things to know:
+
+- Preview types are copied, so they hold immutable values; the build fails with an explanation on a
+  shape it can't support (calling a preview `suspend` function or one with no absent value, calling
+  `super` on a member whose values need converting). Code holding an app type (`HttpSource`) that
+  reads a member your class overrides gets your override on every app.
+- New `SManga`/`SChapter`/`Page`/`Source` members can capture names inside `SManga.create().apply { }`
+  or a source: a DTO's own `genres` or `rating` read there now means `this.genres`. Qualify it
+  (`this@MangaDto.genres`). The build log lists the preview API an extension's own code uses
+  (`preview API: uses ...`); a member you didn't mean to use is such a capture. What core and the
+  theme use is listed with `--info` (`preview API: via dependencies ...`).
+- Core's own helpers (not extensions) can ask whether the app has a member:
+  `keiyoushi.preview.PreviewApp.SManga.altTitles` is true when the app has it (for a property, its
+  setter), from the same one-time lookup the build's shims use.
+- On an app with a preview interface your source implements (or a preview member it overrides whose
+  signature names a preview type), the source object is a generated `$Preview` subclass, with the same
+  id; on other apps it is your class as before. Its class name is
+  `keiyoushi.source.<YourSource>$Preview`, so sources the app or a fork matches by class name (Mihon's
+  Komga/Kavita trackers, Komikku's delegated sources) shouldn't implement preview interfaces yet. A
+  concrete `@Source` class doing this must be `open`. For a single abstract `@Source` class, the entry
+  point `keiyoushi.source.Generated` becomes a factory and the source class is
+  `keiyoushi.source.GeneratedSource` (the app's loader needs the class it names to be either the
+  source or the factory). Overriding such a member in a class the entry point doesn't create fails
+  the build.
 
 #### lib tools
 
@@ -1226,25 +1274,37 @@ val title = element.textOrNull()
 val directText = element.ownTextOrNull() // excludes text of nested child elements
 ```
 
-##### Description builder - `MarkdownDescription` / `toMarkdown` / `escapeMarkdown` / `ratingStars`
+##### Description builder - `describe` / `markAccess` / `toMarkdown` / `escapeMarkdown` / `ratingStars`
 
-`SManga.description` is Markdown. `MarkdownDescription.Builder` adds sections in call order, escapes site text and skips empty input:
+`SManga.description` is Markdown. `describe { }` adds sections in call order, escapes site text and skips empty input. It also sets the manga's `rating` (and `score`), `altTitles`, `trackers`, `links` and `originalLanguage`, so apps can show them properly instead of parsing the text:
 
 ```kotlin
-import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.Tracker
+import keiyoushi.utils.describe
 
-description = MarkdownDescription.Builder()
-    .rating(score) // out of 10, or set `max`; optional `votes`. On its own line
-    .info(year, type) // a run of info and fields shares one line, right under the rating
-    .separator() // a horizontal rule, dropped when it would come first, last or doubled
-    .description(document.selectFirst(".synopsis")) // HTML or plain text; `markdown()` for site Markdown
-    .field("Publisher", publisher)
-    .altTitles(altTitles)
-    .links(listOf("AniList" to anilistUrl, "MyAnimeList" to malUrl))
-    .build() // null when empty
+describe {
+    rating(score) // out of 10, or set `max`; optional `votes`. On its own line
+    field("Type", type) // a run of fields and info shares one line
+    separator() // a horizontal rule, dropped when it would come first, last or doubled
+    description(document.selectFirst(".synopsis")) // HTML or plain text; `markdown()` for site Markdown
+    field("Publisher", publisher)
+    originalLanguage("Korean", "ko") // printed like a field, and the tag set as `originalLanguage`
+    altTitles(altTitles)
+    trackers(Tracker.ANILIST to anilistId, Tracker.MANGAUPDATES to muId)
+    links(listOf("Webtoon" to officialUrl), label = "Official", language = "en") // language: of the linked edition
+}
+sexualContent = SManga.SexualContent.Erotic // set, not printed
 ```
 
-Outside the builder, `Element.toMarkdown()`, `String.escapeMarkdown()` and `ratingStars()` do the same for one piece.
+An app that has one of these properties shows it itself, so `describe` leaves that section out of the description there. To set one without printing it, assign it after `describe` with the same checks: `rate(value, max, votes)`, `links = linksOf(pairs, language)`, `trackers = trackersOf(...)`. `links.partitionTrackers { it.url }` splits a site's links into tracker pages and the rest; `sexualContentOf(value)` reads MangaDex's `safe`/`suggestive`/`erotica`/`pornographic` scale.
+
+Tracker ids go to `trackers(...)`, or `trackers(urls)` for tracker pages (other urls are skipped, so pass those to `links`), not to `links`: apps read them to link trackers.
+
+These properties are preview API (see [Preview API](#preview-api)): set them like any other field; on an app without them the assignment does nothing.
+
+For chapters, set `name` first, then `markAccess(access)`: it sets `contentAccess` (`Open`, `Unlocked` when the site shows the reader owns it, `Locked`, or `Scheduled(unlockAt)` when the site says when it frees up, with its wording in `note`), and a `Locked` or `Scheduled` chapter gets the `🔒` in its name unless the app has `contentAccess`.
+
+Outside `describe`, `Element.toMarkdown()`, `String.escapeMarkdown()` and `ratingStars()` do the same for one piece.
 
 ##### Cryptography - `decodeHex` / `rc4` / `xor` / AES helpers
 
@@ -1461,6 +1521,8 @@ override suspend fun fetchMangaUpdate(
 ```
 
 `SMangaUpdate(manga, chapters)` takes values for the single-response case.
+The optional `related` callback returns manga the site lists as related (a preview API: `KeiSource` runs it with the
+others and apps without it drop the list).
 
 Behavior `KeiSource` gives you for free:
 
@@ -1664,20 +1726,18 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
 
 ### Misc notes
 
-- **Passing state via `memo` instead of URL fragments:** Instead of hacking URL fragments (`#data`) into `SManga.url` or `SChapter.url` to preserve internal IDs or metadata (which corrupts URLs and breaks when URLs are stripped or parsed), use the `memo: JsonObject` property on `SManga` and `SChapter`. You can attach structured JSON via `buildJsonObject { put("key", value) }` during search or popular listings, and read it back cleanly in `fetchMangaUpdate`, `getChapterList`, or `getPageList` via `manga.memo["key"]?.stringOrNull` or `chapter.memo["key"]?.stringOrNull`. URL fragments should only be used on `Page.url` to pass transient parameters to OkHttp image interceptors:
+- **Passing state via `memo` instead of URL fragments:** Instead of hacking URL fragments (`#data`) into `SManga.url` or `SChapter.url` to preserve internal IDs or metadata (which corrupts URLs and breaks when URLs are stripped or parsed), use the `memo: JsonObject` property on `SManga` and `SChapter`. Attach structured JSON with `putMemo { put("key", value) }`, never by assigning `memo` (it would drop the other keys), during search or popular listings, and read it back cleanly in `fetchMangaUpdate`, `getChapterList`, or `getPageList` via `manga.memo["key"]?.stringOrNull` or `chapter.memo["key"]?.stringOrNull`. URL fragments should only be used on `Page.url` to pass transient parameters to OkHttp image interceptors:
 
   ```kotlin
   import keiyoushi.utils.stringOrNull
-  import kotlinx.serialization.json.buildJsonObject
+  import keiyoushi.utils.putMemo
   import kotlinx.serialization.json.put
 
   // Setting memo when building SManga or SChapter:
   val manga = SManga.create().apply {
       url = "/manga/$slug"
       title = titleText
-      memo = buildJsonObject {
-          put("internal_id", id)
-      }
+      putMemo { put("internal_id", id) }
   }
 
   // Reading memo back in fetchMangaUpdate, getChapterList, or getPageList:

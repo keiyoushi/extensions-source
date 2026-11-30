@@ -15,11 +15,13 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.describe
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.partitionTrackers
+import keiyoushi.utils.sexualContentOf
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.tryParse
 import kotlinx.coroutines.async
@@ -160,13 +162,24 @@ abstract class Webnex :
             }
             // Year, original language and content rating; type and demographic are in genres
             val facts = document.select(".series-badges > li:not(:has(.dot, a[href*=kind=], a[href*=demographic=]))").map { it.text() }
-            description = MarkdownDescription.Builder().apply {
+            val audience = facts.firstNotNullOfOrNull(::sexualContentOf)
+            describe {
                 rating(document.selectFirst(".cover-score strong")?.text()?.toDoubleOrNull())
-                info(*facts.toTypedArray())
+                facts.forEach { fact ->
+                    when {
+                        sexualContentOf(fact) != null -> field("Content rating", fact)
+                        fact.toIntOrNull() != null -> field("Year", fact)
+                        fact in LANGUAGES -> originalLanguage(fact, LANGUAGES[fact], "Original language")
+                        else -> info(fact)
+                    }
+                }
                 document.select(".series-desc p").forEach { description(it) }
-                altTitles(document.select(".series-alt-name").map { it.text() }.filter { it != title }.distinct())
-                links(document.select(".tracker-row a").map { it.attr("title") to it.absUrl("href") })
-            }.build()
+                altTitles(document.select(".series-alt-name").map { it.text() })
+                val (trackerPages, otherLinks) = document.select(".tracker-row a").partitionTrackers { it.absUrl("href") }
+                trackers(trackerPages.map { it.absUrl("href") })
+                links(otherLinks.map { it.attr("title") to it.absUrl("href") })
+            }
+            audience?.let { sexualContent = it }
         }
         if (!fetchChapters) return SMangaUpdate(details, chapters)
 
@@ -344,6 +357,7 @@ abstract class Webnex :
     }
 
     companion object {
+        private val LANGUAGES = ORIGINAL_LANGUAGES.toMap()
         private const val PREF_RATING = "pref_rating"
         private const val PREF_CHAPTER_LIST = "pref_chapter_list"
         private const val PREF_PREFERRED_GROUPS = "pref_preferred_groups"

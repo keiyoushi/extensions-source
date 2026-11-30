@@ -1,8 +1,10 @@
 package eu.kanade.tachiyomi.extension.all.mangadotnet
 
 import eu.kanade.tachiyomi.source.model.SManga
-import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.Tracker
+import keiyoushi.utils.describe
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.sexualContentOf
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -177,7 +179,6 @@ class Manga(
     private val animeNewsNetworkId: Long? = null,
     @SerialName("mangadex_id")
     private val mangadexID: String? = null,
-    @SerialName("year")
     private val year: Int? = null,
     @SerialName("chapter_count")
     private val chapterCount: Int? = null,
@@ -237,7 +238,7 @@ class Manga(
                 else -> SManga.UNKNOWN
             }
         }
-        description = MarkdownDescription.Builder().apply {
+        describe {
             rating(this@Manga.rating, votes = ratingCount?.takeIf { it > 0 })
             markdown(
                 this@Manga.description?.replace("\r\n", "\n")
@@ -250,22 +251,26 @@ class Manga(
             field("Volumes", extraVolumeCount?.takeIf { it > 0 }?.toString())
             field("Tracked", trackedCount?.toString())
             field("Content Rating", this@Manga.contentRating?.replaceFirstChar { it.uppercase() })
+            trackers(
+                Tracker.ANILIST to anilistID,
+                Tracker.MANGAUPDATES to mangaupdatesID,
+                Tracker.MANGABAKA to mangabakaID,
+                Tracker.MYANIMELIST to malID,
+                Tracker.KITSU to kitsuID,
+                Tracker.ANIMEPLANET to animePlanetId,
+                Tracker.SHIKIMORI to shikimoriId,
+            )
             links(
                 listOf(
-                    "AniList" to anilistID?.let { "https://anilist.co/manga/$it" },
-                    "MangaUpdates" to mangaupdatesID?.let { "https://www.mangaupdates.com/series/$it" },
-                    "MangaBaka" to mangabakaID?.let { "https://mangabaka.org/$it" },
-                    "MyAnimeList" to malID?.let { "https://myanimelist.net/manga/$it" },
-                    "Kitsu" to kitsuID?.let { "https://kitsu.app/manga/$it" },
-                    "AnimePlanet" to animePlanetId?.let { "https://www.anime-planet.com/manga/$it" },
-                    "Shikimori" to shikimoriId?.let { "https://shikimori.io/mangas/$it" },
                     "AnimeNewsNetwork" to animeNewsNetworkId?.let { "https://www.animenewsnetwork.com/encyclopedia/manga.php?id=$it" },
                     "MangaDex" to mangadexID?.let { "https://mangadex.org/title/$it" },
+                    // The site's source is where it gets its chapters, not a publisher
                     "Source" to sourceUrl,
                 ),
             )
             altTitles(this@Manga.altTitles)
-        }.build()
+        }
+        sexualContent = sexualContentOf(this@Manga.contentRating) ?: SManga.SexualContent.Safe
         initialized = true
     }
 }

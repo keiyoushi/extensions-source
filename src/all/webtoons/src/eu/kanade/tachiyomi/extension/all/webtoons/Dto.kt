@@ -34,3 +34,26 @@ class MotionToonResponse(
 class MotionToonAssets(
     val images: Map<String, String>,
 )
+
+@Serializable
+class EpisodeBgm(
+    val audioId: String,
+    val playImageUrl: String?,
+    val stopImageUrl: String?,
+)
+
+@Serializable
+class PlayTokenResult(
+    val playToken: String,
+)
+
+@Serializable
+class PlayTokenPayload(
+    val audioInfo: AudioInfo,
+)
+
+@Serializable
+class AudioInfo(
+    val url: String,
+    val expireTime: Long,
+)

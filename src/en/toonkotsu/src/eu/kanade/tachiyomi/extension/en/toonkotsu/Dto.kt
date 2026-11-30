@@ -2,7 +2,9 @@ package eu.kanade.tachiyomi.extension.en.toonkotsu
 
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
-import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.Tracker
+import keiyoushi.utils.describe
+import keiyoushi.utils.languageTagOf
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -64,6 +66,7 @@ class SeriesDto(
     fun toSManga(baseUrl: String, showSpoilerTags: Boolean) = SManga.create().apply {
         url = "/title/$hid"
         title = this@SeriesDto.title
+        originalLanguage = languageTagOf(this@SeriesDto.originalLanguage)
         // The size the site's own title page shows
         thumbnail_url = cover?.let { "$baseUrl$it".toHttpUrl() }?.let { it.newBuilder().setPathSegment(it.pathSize - 1, "720.webp").build().toString() }
         author = authors.joinToString().ifEmpty { null }
@@ -80,7 +83,7 @@ class SeriesDto(
 
     fun toSMangaDetails(baseUrl: String, showSpoilerTags: Boolean, showAdult: Boolean, mangabaka: MangabakaDto) = toSManga(baseUrl, showSpoilerTags).apply {
         val sources = mangabaka.sources
-        description = MarkdownDescription.Builder().apply {
+        describe {
             rating(this@SeriesDto.score?.div(10.0))
             info(
                 (year ?: mangabaka.year)?.toString(),
@@ -92,37 +95,34 @@ class SeriesDto(
             field("Magazines", magazines.map { it.name })
             links(listOfNotNull(editionOf).map { it.toLink(baseUrl) }, label = "Edition of")
             links(editions.filter { showAdult || !it.adult }.map { it.toLink(baseUrl) }, label = "Editions")
-            // In the order of the site's External Links
+            // The site's External Links: the trackers, then the rest
+            trackers(
+                Tracker.ANILIST to (externalIds?.anilist ?: sources?.anilist?.id),
+                Tracker.MYANIMELIST to (externalIds?.myanimelist ?: sources?.myAnimeList?.id),
+                Tracker.MANGAUPDATES to (externalIds?.mangaupdates ?: sources?.mangaUpdates?.id),
+                Tracker.KITSU to sources?.kitsu?.id,
+                Tracker.MANGABAKA to externalIds?.mangabaka,
+                Tracker.ANIMEPLANET to sources?.animePlanet?.id,
+                Tracker.SHIKIMORI to sources?.shikimori?.id,
+            )
             links(
                 listOf(
-                    "AniList" to (externalIds?.anilist ?: sources?.anilist?.id)?.let { "https://anilist.co/manga/$it" },
-                    "MyAnimeList" to (externalIds?.myanimelist ?: sources?.myAnimeList?.id)?.let { "https://myanimelist.net/manga/$it" },
                     "MangaDex" to mangadex?.let { "https://mangadex.org/title/$it" },
-                    "MangaUpdates" to (externalIds?.mangaupdates ?: sources?.mangaUpdates?.id)?.let {
-                        // The site links numeric (old) MangaUpdates ids to the old page
-                        val page = if (it.all(Char::isDigit)) "series.html?id=$it" else "series/$it"
-                        "https://www.mangaupdates.com/$page"
-                    },
-                    "Kitsu" to sources?.kitsu?.id?.let { "https://kitsu.app/manga/$it" },
-                    "MangaBaka" to externalIds?.mangabaka?.let { "https://mangabaka.org/$it" },
-                    "Anime-Planet" to sources?.animePlanet?.id?.let { "https://www.anime-planet.com/manga/$it" },
-                    "Shikimori" to sources?.shikimori?.id?.let { "https://shikimori.io/mangas/$it" },
                     "Anime News Network" to sources?.animeNewsNetwork?.id?.let { "https://www.animenewsnetwork.com/encyclopedia/manga.php?id=$it" },
-                ) + listOfNotNull(
-                    // Adaptations with `via` belong to a related series
+                ),
+            )
+            // Adaptations with `via` belong to a related series
+            links(
+                listOfNotNull(
                     adaptation?.takeIf { it.via == null }?.let {
                         val about = listOfNotNull(it.format?.replace('_', ' '), it.year).joinToString().ifEmpty { null }
                         listOfNotNull("Anime", about?.let { "($it)" }).joinToString(" ") to "https://anilist.co/anime/${it.id}"
                     },
                 ),
+                label = "Adaptation",
             )
-            altTitles(
-                (
-                    listOfNotNull(titles?.native, mangabaka.nativeTitle, titles?.romaji, titles?.english) +
-                        alt + mangabaka.titles.map { it.title }
-                    ).filter { it.trim() != title },
-            )
-        }.build()
+            altTitles(listOfNotNull(titles?.native, mangabaka.nativeTitle, titles?.romaji, titles?.english) + alt + mangabaka.titles.map { it.title })
+        }
     }
 }
 

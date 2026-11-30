@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.webtoons
 
+import android.util.Base64
+import android.util.LruCache
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -14,32 +16,41 @@ import keiyoushi.lib.textinterceptor.TextInterceptor
 import keiyoushi.lib.textinterceptor.TextInterceptorHelper
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
+import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
+import java.io.IOException
 import java.net.SocketException
 import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.util.Calendar
+import java.util.Locale
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 @Source
 abstract class Webtoons :
@@ -49,18 +60,13 @@ abstract class Webtoons :
     private val langCode: String get() = if (lang == "zh-Hant") "zh-hant" else lang
     private val localeForCookie: String get() = if (lang == "zh-Hant") "zh_TW" else lang
 
-    private val mobileUrl = "https://m.webtoons.com"
-
-    private val mobileHeaders: Headers
-        get() = headersBuilder()
-            .set("Referer", "$mobileUrl/")
-            .build()
+    private val mobileUrl get() = "https://m.${baseUrl.toHttpUrl().host.removePrefix("www.")}"
 
     override val supportRelatedMangasBySearch = true
 
     override fun OkHttpClient.Builder.configureClient() = apply {
         addCookie(
-            domain = { "webtoons.com" },
+            domain = { baseUrl.toHttpUrl().host.removePrefix("www.") },
             cookies = {
                 listOf(
                     "ageGatePass" to "true",
@@ -78,6 +84,7 @@ abstract class Webtoons :
             }
         }
         addInterceptor(TextInterceptor())
+        addInterceptor(::audioIntercept)
         rateLimit(1) { it.host == mobileUrl.toHttpUrl().host }
     }
 
@@ -147,8 +154,9 @@ abstract class Webtoons :
 
     override fun getFilterList(data: JsonElement?): FilterList {
         // Originals and Canvas name the same genre "slice_of_life" and "SLICE_OF_LIFE"
-        fun group(key: String, slug: (String) -> String?) = data?.jsonObject?.get(key)?.jsonObject.orEmpty()
-            .mapNotNull { (path, name) -> slug(path)?.let { it.lowercase() to (path to name.jsonPrimitive.content) } }
+        val groups = data?.parseAs<Map<String, Map<String, String>>>().orEmpty()
+        fun group(key: String, slug: (String) -> String?) = groups[key].orEmpty()
+            .mapNotNull { (path, name) -> slug(path)?.let { it.lowercase() to (path to name) } }
             .toMap()
         val originals = group("originals") { it.removePrefix("genres/") }
         val canvas = group("canvas") { path -> path.substringAfter("genreTab=").takeIf { it != "ALL" } }
@@ -231,13 +239,14 @@ abstract class Webtoons :
         if (path[0] != langCode) return null
 
         val manga = SManga.create().apply {
-            this.url = buildString {
-                if (path[1] == "canvas") {
-                    append("/challenge")
-                }
-                append("/episodeList?titleNo=")
-                append(titleNo)
-            }
+            setUrlWithoutDomain(
+                baseUrl.toHttpUrl().newBuilder()
+                    .apply { if (path[1] == "canvas") addPathSegment("challenge") }
+                    .addPathSegment("episodeList")
+                    .addQueryParameter("titleNo", titleNo.toString())
+                    .build()
+                    .toString(),
+            )
         }
 
         return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
@@ -269,7 +278,9 @@ abstract class Webtoons :
             artist = detailElement?.selectFirst(".author:nth-of-type(2)")?.ownText()
                 ?: detailElement?.selectFirst(".author_area")?.ownText() ?: author
             genre = detailElement?.select(".genre").orEmpty().joinToString { it.text() }
-            description = infoElement?.selectFirst("p.summary")?.text()
+            description = MarkdownDescription.Builder()
+                .description(infoElement?.selectFirst("p.summary"))
+                .build()
             status = with(infoElement?.selectFirst("p.day_info")?.text().orEmpty()) {
                 when {
                     contains("UP") || contains("EVERY") || contains("NOUVEAU") -> SManga.ONGOING
@@ -288,7 +299,7 @@ abstract class Webtoons :
                     ?.pathSegments
                     ?.lastOrNull()
                 val thumbnail = document.selectFirst("head meta[property=\"og:image\"]")
-                    ?.attr("content")
+                    ?.absUrl("content")
 
                 // replace banner image for toons in library
                 if (oldThumbFile != null && oldThumbFile != bannerFile) {
@@ -341,7 +352,7 @@ abstract class Webtoons :
             }
         }.build()
 
-        val result = client.get(url, mobileHeaders, Fetch.XHR).parseAs<EpisodeListResponse>()
+        val result = client.get(url, Fetch.XHR.from("$mobileUrl/")).parseAs<EpisodeListResponse>()
 
         var recognized = 0
         var unrecognized = 0
@@ -396,13 +407,12 @@ abstract class Webtoons :
             }
         }
 
-        val numberFormatter = DecimalFormat("#.##")
         return chapters.map { episode ->
             SChapter.create().apply {
                 this.url = episode.viewerLink
                 name = buildString {
                     append(Parser.unescapeEntities(episode.episodeTitle, false))
-                    append(" (ch. ", numberFormatter.format(episode.chapterNumber), ")")
+                    append(" (ch. ", NUMBER_FORMAT.format(episode.chapterNumber), ")")
                     if (episode.hasBgm) {
                         append(" ♫")
                     }
@@ -425,8 +435,9 @@ abstract class Webtoons :
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
         val useMaxQuality = useMaxQualityPref()
 
-        val pages = document.select("div#_imageList > img").mapIndexed { i, element ->
-            val imageUrl = element.attr("data-url").toHttpUrl()
+        val imageUrls = document.select("div#_imageList > img").map { it.attr("data-url") }
+        val pages = imageUrls.mapIndexed { i, url ->
+            val imageUrl = url.toHttpUrl()
 
             if (useMaxQuality && imageUrl.queryParameter("type") == "q90") {
                 val newImageUrl = imageUrl.newBuilder().apply {
@@ -448,7 +459,7 @@ abstract class Webtoons :
             val note = document.select("div.creator_note p.author_text").text()
 
             if (note.isNotEmpty()) {
-                val creator = document.select("div.creator_note .author_name span").text().trim()
+                val creator = document.select("div.creator_note .author_name span").text()
 
                 pages += Page(
                     pages.size,
@@ -457,17 +468,62 @@ abstract class Webtoons :
             }
         }
 
+        document.selectFirst("script:containsData(__audioProperties__)")?.data()
+            ?.let { BGM_LIST_REGEX.find(it)?.groupValues?.get(1) }
+            ?.let {
+                try {
+                    it.parseAs<List<EpisodeBgm>>()
+                } catch (_: SerializationException) {
+                    null
+                }
+            }
+            ?.trackPerPage(imageUrls, pages.size)
+            ?.forEachIndexed { i, audioId ->
+                if (audioId != null) pages[i].backgroundMusicUrl = audioTokenUrl(audioId)
+            }
+
         return pages
+    }
+
+    private fun audioTokenUrl(audioId: String) = HttpUrl.Builder()
+        .scheme("https")
+        .host(AUDIO_HOST)
+        .addPathSegments(AUDIO_TOKEN_PATH.trim('/'))
+        .addPathSegment(audioId)
+        .addPathSegments("audio/token")
+        .addQueryParameter("quality", "MIDDLE")
+        .addQueryParameter("acceptCodecs", "AAC,MP3")
+        .build()
+        .toString()
+
+    private val audioUrls = LruCache<HttpUrl, AudioInfo>(16)
+
+    private fun audioIntercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val url = request.url
+        if (url.host != AUDIO_HOST || !url.encodedPath.startsWith(AUDIO_TOKEN_PATH)) return chain.proceed(request)
+
+        val audio = synchronized(audioUrls) {
+            audioUrls[url]?.takeIf { Instant.fromEpochSeconds(it.expireTime) - Clock.System.now() > AUDIO_URL_MARGIN }
+                ?: run {
+                    val response = chain.proceed(Request.Builder().url(url).headers(headers).fetch(Fetch.XHR).build())
+                    if (!response.isSuccessful) return response
+                    try {
+                        val playToken = response.parseAs<ResultDto<PlayTokenResult>>().result.playToken
+                        String(Base64.decode(playToken, Base64.URL_SAFE)).parseAs<PlayTokenPayload>().audioInfo
+                    } catch (e: IllegalArgumentException) {
+                        throw IOException("Unreadable audio token", e)
+                    }.also { audioUrls.put(url, it) }
+                }
+        }
+        return chain.proceed(request.newBuilder().url(audio.url).build())
     }
 
     private suspend fun fetchMotionToonPages(document: Document): List<Page> {
         val docString = document.toString()
 
-        val docUrlRegex = Regex("documentURL:.*?'(.*?)'")
-        val motionToonPathRegex = Regex("jpg:.*?'(.*?)\\{")
-
-        val docUrl = docUrlRegex.find(docString)!!.groupValues[1]
-        val motionToonPath = motionToonPathRegex.find(docString)!!.groupValues[1]
+        val docUrl = DOC_URL_REGEX.find(docString)!!.groupValues[1]
+        val motionToonPath = MOTION_TOON_PATH_REGEX.find(docString)!!.groupValues[1]
         val motionToonImages = client.get(docUrl, Fetch.XHR).parseAs<MotionToonResponse>().assets.images
 
         return motionToonImages.entries
@@ -504,6 +560,14 @@ abstract class Webtoons :
         }.also(screen::addPreference)
     }
 }
+
+private const val AUDIO_HOST = "apis.naver.com"
+private const val AUDIO_TOKEN_PATH = "/audiocweb/audiocplayogwweb/play/audio/"
+private val AUDIO_URL_MARGIN = 5.minutes
+private val BGM_LIST_REGEX = Regex("""episodeBgmList:\s*(\[.*?])\s*[,}]""")
+private val NUMBER_FORMAT = DecimalFormat("#.##", DecimalFormatSymbols(Locale.ROOT))
+private val DOC_URL_REGEX = Regex("""documentURL:.*?'(.*?)'""")
+private val MOTION_TOON_PATH_REGEX = Regex("""jpg:.*?'(.*?)\{""")
 
 private const val SHOW_AUTHORS_NOTES_KEY = "showAuthorsNotes"
 private const val USE_MAX_QUALITY_KEY = "useMaxQuality"
