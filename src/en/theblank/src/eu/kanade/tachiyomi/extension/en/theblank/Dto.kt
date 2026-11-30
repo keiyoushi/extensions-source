@@ -70,15 +70,28 @@ class SeriesDto(
 class ChapterDto(
     private val uid: String,
     val number: Float,
+    @SerialName("display_number") val displayNumber: Float,
     private val title: String,
     @SerialName("published_at") private val publishedAt: String,
 ) {
-    fun toSChapter() = SChapter.create().apply {
+    fun toSChapter(chapterNumber: Float) = SChapter.create().apply {
         url = uid
         name = title
-        chapter_number = number
+        chapter_number = chapterNumber
         date_upload = Instant.tryParse(publishedAt)
     }
+}
+
+// number is the site's order but drifts as a value; displayNumber is what readers see but can repeat or go back
+// (specials, mislabels), so a chapter that doesn't rise gets a number just after the previous one
+fun List<ChapterDto>.toSChapters(): List<SChapter> {
+    var last = Float.NEGATIVE_INFINITY
+    return sortedBy { it.number }
+        .map { chapter ->
+            last = if (chapter.displayNumber > last) chapter.displayNumber else last + 0.01f
+            chapter.toSChapter(last)
+        }
+        .reversed()
 }
 
 @Serializable

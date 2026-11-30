@@ -136,9 +136,7 @@ abstract class TheBlank : KeiSource() {
         },
         chapters = {
             if (fetchChapters) {
-                fetchAll<ChapterDto>("$apiUrl/series/${manga.url}/chapters")
-                    .sortedByDescending { it.number }
-                    .map { it.toSChapter() }
+                fetchAll<ChapterDto>("$apiUrl/series/${manga.url}/chapters").toSChapters()
             } else {
                 chapters
             }
