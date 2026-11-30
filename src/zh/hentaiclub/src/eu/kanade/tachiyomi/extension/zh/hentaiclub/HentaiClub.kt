@@ -92,8 +92,8 @@ abstract class HentaiClub : KeiSource() {
             url = manga.url
             title = document.title().substringBefore(" - 绅士会所")
 
-            val firstImage = contentEl?.selectFirst("div.post-item[data-src]")
-            thumbnail_url = firstImage?.absUrl("data-src")
+            val firstImage = contentEl?.selectFirst("img.post-item-img[data-original]")
+            thumbnail_url = firstImage?.absUrl("data-original")
 
             val tagLinks = contentEl?.select("a[href*=/tag/]") ?: emptyList()
             author = tagLinks.firstOrNull()?.text()
@@ -116,8 +116,8 @@ abstract class HentaiClub : KeiSource() {
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        return document.select("div.post-item[data-src]").mapIndexed { idx, el ->
-            Page(idx, imageUrl = el.absUrl("data-src"))
+        return document.select(".content a.gallery-item[href]").mapIndexed { idx, el ->
+            Page(idx, imageUrl = el.absUrl("href"))
         }
     }
 
@@ -135,7 +135,7 @@ abstract class HentaiClub : KeiSource() {
 
         val mangas = document.select("div.item").map { element ->
             SManga.create().apply {
-                val link = element.selectFirst("a.item-link")!!
+                val link = element.selectFirst("a.tile[href]")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = element.selectFirst(".item-link-text")!!.text()
 

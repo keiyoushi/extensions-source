@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.vi.dualeotruyen
 
-import android.util.Base64
+import android.webkit.WebResourceResponse
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
@@ -15,22 +15,25 @@ import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
-import keiyoushi.utils.hmacSha256
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.sha256
+import keiyoushi.utils.runWebView
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
-import keiyoushi.utils.xor
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class DuaLeoTruyen : KeiSource() {
@@ -137,60 +140,79 @@ abstract class DuaLeoTruyen : KeiSource() {
     private fun parseDate(dateStr: String?): Long = dateFormat.tryParseDate(dateStr, dateZone)
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        val config = document.selectFirst("script[data-v]")!!.attr("data-v")
-            .reversed()
-            .let { Base64.decode(it, Base64.URL_SAFE) }
-            .let { it.copyOfRange(1, it.size).lcgXor(it[0].toInt(), 29, 71) }
-            .decodeToString()
-            .parseAs<PageConfig>()
+        val url = getChapterUrl(chapter)
+        val capture = synchronized(pageCaptures) {
+            pageCaptures[url]
+        }
+        if (capture != null) {
+            return capture.mapIndexed { index, imageUrl -> Page(index, imageUrl = imageUrl) }
+        }
 
-        return document.allElements
-            .filter { element ->
-                val pageClass = when (element.normalName()) {
-                    "img" -> config.imageClass
-                    "canvas" -> config.canvasClass
-                    else -> return@filter false
+        val pages = captureMutex.withLock {
+            synchronized(pageCaptures) {
+                pageCaptures[url]
+            } ?: capturePages(url).also { captured ->
+                synchronized(pageCaptures) {
+                    if (pageCaptures.size >= 10) {
+                        pageCaptures.remove(pageCaptures.entries.first().key)
+                    }
+                    pageCaptures[url] = captured
                 }
-                element.hasClass(pageClass) && element.hasAttr(config.urlAttr) && element.hasAttr(config.prefixAttr) && element.hasAttr(config.seedAttr)
             }
-            .mapNotNull { config.imageUrl(it) }
-            .mapIndexed { index, imageUrl ->
-                Page(index, imageUrl = imageUrl)
-            }
+        }
+        return pages.mapIndexed { index, imageUrl -> Page(index, imageUrl = imageUrl) }
     }
 
-    private fun PageConfig.imageUrl(element: Element): String? {
-        val url = Base64.decode(element.attr(prefixAttr) + element.attr(urlAttr), Base64.URL_SAFE)
-            .lcgXor(element.attr(seedAttr).toInt(), multiplier, increment)
-            .decodeToString()
-            .toHttpUrl()
-        val fileName = url.pathSegments.last()
-        if (!fileName.startsWith(namePrefix)) return null
+    private suspend fun capturePages(chapterUrl: String): List<String> {
+        val bridgeName = randomName()
+        val errorBridgeName = randomName()
+        val passName = randomName()
+        val rejectName = randomName()
+        val siteHost = baseUrl.toHttpUrl().host
+        val siteOrigin = chapterUrl.toHttpUrl().run { "$scheme://$host" }
+        return runWebView<String>(timeout = 60.seconds) {
+            val emptyResponse = WebResourceResponse("text/plain", "utf-8", "".byteInputStream())
+            interceptRequest { request ->
+                val requestUrl = request.url?.toString()?.toHttpUrlOrNull()
+                    ?: return@interceptRequest emptyResponse
+                val host = requestUrl.host
+                val isImage = request.requestHeaders["Accept"]?.startsWith("image/") == true
+                val allowed = host == siteHost ||
+                    host.endsWith(".$siteHost") ||
+                    host.endsWith(".challenges.cloudflare.com") ||
+                    isImage
+                if (allowed) null else emptyResponse
+            }
 
-        val (version, nonce, salt, mac, cipherText) = Base64.decode(fileName.substringBefore('.').removePrefix(namePrefix), Base64.URL_SAFE)
-            .decodeToString()
-            .split('|')
-        val cipher = Base64.decode(cipherText, Base64.DEFAULT)
-        val keyStream = (0..(cipher.size - 1) / 32)
-            .map { "$key|STREAM|$nonce|$salt|$it".sha256() }
-            .reduce(ByteArray::plus)
-        val name = cipher.xor(keyStream).decodeToString()
-        if ("$version|$nonce|$salt|$name".hmacSha256(key.encodeToByteArray()).toHexString() != mac) return null
+            webMessageBridge(bridgeName, setOf(siteOrigin)) { payload ->
+                resolve(payload)
+            }
+            webMessageBridge(errorBridgeName, setOf(siteOrigin)) { message ->
+                reject(Exception(message))
+            }
 
-        return url.newBuilder()
-            .setPathSegment(url.pathSegments.lastIndex, "$name.${fileName.substringAfter('.')}")
-            .build()
-            .toString()
-    }
+            val hookScript = asset("dualeo_hook.js")
+                .replace("__DUET_PASS__", passName)
+                .replace("__DUET_REJECT__", rejectName)
+                .replace("__DUET_BRIDGE__", bridgeName)
+                .replace("__DUET_ERROR_BRIDGE__", errorBridgeName)
+            injectAtDocumentStart(hookScript, setOf(siteOrigin))
 
-    private fun ByteArray.lcgXor(seed: Int, multiplier: Int, increment: Int): ByteArray {
-        var state = seed and 0xFF
-        return ByteArray(size) { i ->
-            state = (state * multiplier + increment) and 0xFF
-            (this[i].toInt() xor state).toByte()
+            val captureScript = "((${asset("dualeo_pages.js")})(window.$passName, window.$rejectName));"
+            onPageFinished { evaluateJs(captureScript) }
+
+            loadUrl(chapterUrl)
+        }.let { payload ->
+            val result = payload.parseAs<CaptureResult>()
+            result.pages
         }
     }
+
+    private fun asset(name: String) = javaClass.getResource("/assets/$name")!!.readText()
+
+    private fun randomName() = (1..(10..20).random())
+        .map { (('a'..'z') + ('A'..'Z')).random() }
+        .joinToString("")
 
     override val supportsFilterFetching get() = true
 
@@ -208,4 +230,12 @@ abstract class DuaLeoTruyen : KeiSource() {
 
     private val dateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT)
     private val dateZone = ZoneId.of("Asia/Ho_Chi_Minh")
+
+    private val pageCaptures = LinkedHashMap<String, List<String>>(11, 0.75f, true)
+    private val captureMutex = Mutex()
+
+    @Serializable
+    private class CaptureResult(
+        val pages: List<String>,
+    )
 }

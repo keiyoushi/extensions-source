@@ -99,8 +99,10 @@
         const request = requests.findLast(({ params }) => Object.entries(wanted).every(([name, value]) => params.get(name) === value));
         if (!request) return null;
         if (request.entry.responseStatus >= 400) return { ...base, error: request.entry.responseStatus };
+        // A series card is its link, titled by the one heading inside
+        const headings = 'h1, h2, h3, h4, h5, h6';
         const cards = [...document.querySelectorAll('a[href]')].filter(
-            (card) => /^\/manga\/[^/]+\/?$/.test(new URL(card.href).pathname) && card.querySelector('h3'),
+            (card) => /^\/manga\/[^/]+\/?$/.test(new URL(card.href).pathname) && card.querySelector(headings),
         );
         const seen = cards.map((card) => card.href).join();
         if (seen !== shown) {
@@ -112,7 +114,7 @@
         return {
             ...base,
             cards: cards.map((card) => {
-                const heading = card.querySelector('h3');
+                const heading = card.querySelector(headings);
                 const spans = [...card.querySelectorAll('span')];
                 return {
                     id: new URL(card.href).pathname.split('/')[2],

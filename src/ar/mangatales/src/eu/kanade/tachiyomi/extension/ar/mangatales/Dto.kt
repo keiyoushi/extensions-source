@@ -12,9 +12,6 @@ import kotlin.time.Instant
 class EncryptedResponse(val data: String)
 
 @Serializable
-class MangaDataAction<T>(val mangaDataAction: T)
-
-@Serializable
 class LatestChaptersDto(
     val releases: List<LatestReleaseDto>,
 )
@@ -45,19 +42,15 @@ class BrowseManga(
 }
 
 @Serializable
-class FiltersDto(
-    val categories: List<FilterDto>,
-)
-
-@Serializable
 class FilterDto(
     val name: String,
     val id: Int,
 )
 
 @Serializable
-class MangaDetailsDto(
+class MangaDto(
     val mangaData: Manga,
+    val mangaReleases: List<ChapterRelease>,
 )
 
 @Serializable
@@ -133,11 +126,6 @@ class TypeDto(
 )
 
 @Serializable
-class ChapterListDto(
-    val mangaReleases: List<ChapterRelease>,
-)
-
-@Serializable
 class ChapterRelease(
     private val id: Int,
     private val chapter: JsonPrimitive,
@@ -157,29 +145,8 @@ class ChapterRelease(
 }
 
 @Serializable
-class ReaderDto(
-    val readerDataAction: ReaderData,
-    val globals: Globals,
-)
-
-@Serializable
-class Globals(
-    val mediaKey: String,
-)
-
-@Serializable
-class ReaderData(
-    val readerData: ReaderChapter,
-)
-
-@Serializable
-class ReaderChapter(
-    val release: ReaderPages,
-)
-
-@Serializable
-class ReaderPages(
-    @SerialName("hq_pages") private val page: String,
+class ReleaseDto(
+    @SerialName("hq_pages") private val hqPages: String,
 ) {
-    val pages get() = page.split("\r\n")
+    val pages get() = hqPages.split("\r\n").filter(String::isNotBlank)
 }

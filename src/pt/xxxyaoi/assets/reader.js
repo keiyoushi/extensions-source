@@ -1,60 +1,42 @@
-() => {
-    const fetched = [];
-    new PerformanceObserver((list) => {
-        for (const entry of list.getEntries()) {
-            if (entry.name.includes('/WP-manga/data/') && entry.responseStatus === 200) fetched.push([entry.name, entry.decodedBodySize]);
+(imagePath) => {
+    const lists = [];
+    new MutationObserver((records) => {
+        for (const record of records) {
+            for (const node of record.addedNodes) {
+                if (node.nodeType !== Node.ELEMENT_NODE) continue;
+                if (node.matches('script[type="text/plain"]')) lists.push(node);
+                lists.push(...node.querySelectorAll('script[type="text/plain"]'));
+            }
         }
-    }).observe({ type: 'resource', buffered: true });
+    }).observe(document, { childList: true, subtree: true });
 
-    const inOrder = async (slots) => {
-        const sizes = await Promise.all(
-            slots.map((image) =>
-                fetch(image.src)
-                    .then((response) => response.blob())
-                    .then((blob) => blob.size),
-            ),
-        );
-        const left = [...fetched];
-        return sizes.map((size) => {
-            const index = left.findIndex(([, fetchedSize]) => fetchedSize === size);
-            if (index < 0) throw new Error();
-            return left.splice(index, 1)[0][0];
-        });
-    };
-
-    let pages = null;
-    let state = '';
-    let changedAt = 0;
+    let completeAt = 0;
+    let solvedAt = 0;
     return () => {
         if (document.readyState !== 'complete') return null;
-        const snapshot = (list) => ({
+        const snapshot = (pageUrl) => ({
             url: location.href,
             html: document.documentElement.outerHTML,
             session: { ...sessionStorage },
-            pages: list,
+            lists: lists.map((node) => node.textContent),
+            pageUrl,
         });
-        if (document.querySelector('iframe[src*="player"]')) return snapshot([]);
-        if (pages) return snapshot(pages);
-        const shown = [...document.images].filter((image) => image.src.startsWith('blob:'));
-        const slots = shown.length ? [...shown[0].parentElement.parentElement.querySelectorAll('img')] : [];
-        const pending = slots.filter((image) => !image.src.startsWith('blob:'));
-        const loaded = slots.length && !pending.length && fetched.length >= slots.length;
-        if (loaded && state !== 'ordering') {
-            inOrder(slots).then(
-                (list) => {
-                    pages = list;
-                },
-                () => {
-                    pages = [];
-                },
-            );
+        if (document.querySelector('iframe[src*="player"]')) return snapshot(null);
+        const image = performance
+            .getEntriesByType('resource')
+            .find((entry) => entry.name.includes(imagePath) && entry.responseStatus === 200);
+        if (image) return snapshot(image.name);
+        if (document.querySelector('.reading-content button[onclick*="reload"]')) return { ...snapshot(null), reload: true };
+        const tokens = [...document.querySelectorAll('[name="cf-turnstile-response"]')];
+        if (tokens.some((input) => !input.value)) {
+            completeAt = 0;
+            return null;
         }
-        pending[0]?.scrollIntoView({ block: 'center' });
-        const now = loaded ? 'ordering' : `${shown.length}/${slots.length}/${fetched.length}`;
-        if (now !== state) {
-            state = now;
-            changedAt = Date.now();
+        if (tokens.length) {
+            solvedAt ||= Date.now();
+            if (Date.now() - solvedAt > 3000) return { ...snapshot(null), reload: true };
         }
-        return Date.now() - changedAt > 20000 ? snapshot([]) : null;
+        completeAt ||= Date.now();
+        return Date.now() - completeAt > 20000 ? snapshot(null) : null;
     };
 }

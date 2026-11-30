@@ -145,19 +145,6 @@ class ReleaseDto(
 
 // Pages
 
-@Serializable
-class PageListDto(
-    @SerialName("storage_key") val storageKey: String,
-    @SerialName("media_token") val mediaToken: String,
-    val pages: List<PageDto>,
-)
-
-@Serializable
-class PageDto(
-    val url: String,
-    val order: Int,
-)
-
 // common
 
 @Serializable

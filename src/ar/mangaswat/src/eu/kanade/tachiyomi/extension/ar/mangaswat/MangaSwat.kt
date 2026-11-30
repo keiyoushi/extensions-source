@@ -71,8 +71,8 @@ abstract class MangaSwat : KeiSource() {
     private suspend fun getChapterList(manga: SManga): List<SChapter> = buildList {
         var page = 1
         do {
-            val url = api("chapters/").apply {
-                addQueryParameter("serie", manga.url)
+            // The series' own chapter list leaves out the nested series object each /chapters/ entry repeats
+            val url = api("series/${manga.url}/chapters/").apply {
                 addQueryParameter("order_by", "-order")
                 addQueryParameter("page_size", "200")
                 addQueryParameter("page", (page++).toString())

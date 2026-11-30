@@ -28,7 +28,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
-import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -37,6 +36,7 @@ import org.jsoup.nodes.Element
 import org.jsoup.select.Elements
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -53,10 +53,7 @@ abstract class BiliManga :
         addNetworkInterceptor(ChapterInterceptor())
         addCookie("night" to "1")
         rateLimit(10, 10.seconds) { it.host == baseUrl.toHttpUrl().host && it.pathSegments.first() != "files" }
-    }
-
-    override fun Headers.Builder.configureHeaders() = apply {
-        add("Accept-Language", "zh")
+        rateLimit(10, 15.seconds) { it.host != baseUrl.toHttpUrl().host }
     }
 
     override suspend fun getPopularManga(page: Int): MangasPage {
@@ -163,7 +160,8 @@ abstract class BiliManga :
                 if ("電腦端" in it.text()) "不支持電腦端查看，請在高級設置中更換移動端UA標識" else "漫畫可能已下架或需要足夠的權限"
             } ?: "章节鏈接错误"
         }
-        return images.mapIndexed { index, image -> Page(index, imageUrl = image.absUrl("data-src")) }
+        val chapterId = READ_PARAMS_CHAPTER_ID_REGEX.find(document.selectFirst("script:containsData(ReadParams=)")!!.data())!!.groupValues[1].toLong()
+        return images.toReaderOrder(chapterId).mapIndexed { index, image -> Page(index, imageUrl = image.absUrl("data-src")) }
     }
 
     override fun getFilterList(data: JsonElement?) = buildFilterList()
@@ -274,7 +272,8 @@ abstract class BiliManga :
         private val DATE_REGEX = Regex("""\d{4}-\d{1,2}-\d{1,2}""")
         private val PAGE_REGEX = Regex("""第(\d+)/(\d+)页""")
         private val MANGA_ID_REGEX = Regex("""/detail/(\d+)\.html""")
-        private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-M-d").withZone(ZoneId.of("Asia/Shanghai"))
+        private val READ_PARAMS_CHAPTER_ID_REGEX = Regex("""chapterid:'(\d+)'""")
+        private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-M-d", Locale.ROOT).withZone(ZoneId.of("Asia/Shanghai"))
         private const val CAPTCHA_FORM = "form:has(img[src*=checkcode.php])"
         private const val CAPTCHA_UNSOLVED = "無法自動識別搜尋驗證碼，請在 WebView 中搜尋一次並輸入驗證碼"
     }

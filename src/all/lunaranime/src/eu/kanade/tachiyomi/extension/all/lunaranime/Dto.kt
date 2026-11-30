@@ -116,7 +116,9 @@ class LunarChapterDto(
 
 @Serializable
 class LunarReaderState(
-    val pages: List<LunarReaderPage>? = null,
+    val pages: List<String>? = null,
+    val veils: List<String> = emptyList(),
+    val bottom: Boolean = false,
     val price: Int? = null,
     val balance: Int? = null,
     val reason: String? = null,
@@ -142,12 +144,6 @@ class LunarBuyBody(
 
 @Serializable
 class LunarHeartbeatBody(val beat: String)
-
-@Serializable
-class LunarReaderPage(
-    val url: String,
-    val veil: String?,
-)
 
 @Serializable
 class LunarRecentResponse(

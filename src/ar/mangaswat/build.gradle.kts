@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "MangaSwat"
-    versionCode = 64
+    versionCode = 65
     contentWarning = ContentWarning.SAFE
     libVersion = "1.6"
 

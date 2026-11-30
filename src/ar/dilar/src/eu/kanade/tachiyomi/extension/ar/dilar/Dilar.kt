@@ -16,7 +16,6 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonRequestBody
-import keiyoushi.utils.toJsonString
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
@@ -129,64 +128,23 @@ abstract class Dilar : KeiSource() {
         .toString()
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val bridge = List(12) { ('a'..'z').random() }.joinToString("")
-        val releaseId = chapter.url.substringAfterLast("#")
-
-        val data = runWebView<String> {
+        // Decryption keeps rotating, so let the reader render and read back the image URLs it sets
+        var previous = -1
+        val images = runWebView<List<String>> {
             domStorageEnabled = true
             blockImages = true
             userAgent = headers["User-Agent"]!!
-            webMessageBridge(bridge, setOf(baseUrl)) { resolve(it) }
-            injectAtDocumentStart(captureScript(bridge, releaseId), setOf(baseUrl))
-            loadUrl(getChapterUrl(chapter))
-        }.parseAs<PageListDto>()
-
-        return data.pages.sortedBy { it.order }
-            .mapIndexed { index, page ->
-                val imageUrl = baseUrl.toHttpUrl().newBuilder()
-                    .addPathSegments("uploads/releases/${data.storageKey}/hq/${page.url}")
-                    .addQueryParameter("t", data.mediaToken)
-                    .build()
-                    .toString()
-                Page(index, imageUrl = imageUrl)
+            poll {
+                evaluateJs(RENDERED_PAGES_SCRIPT) { value ->
+                    val urls = value.parseAs<List<String>>()
+                    if (urls.isNotEmpty() && urls.size == previous) resolve(urls)
+                    previous = urls.size
+                }
             }
+            loadUrl(getChapterUrl(chapter))
+        }
+        return images.mapIndexed { index, imageUrl -> Page(index, imageUrl = imageUrl) }
     }
-
-    // Encryption keeps rotating, so let the site decrypt and catch the release + id-less assets_enc pages as they're parsed.
-    private fun captureScript(bridge: String, releaseId: String) = """
-        (() => {
-            let release = null;
-            const capture = (result) => {
-                if (!result || typeof result !== "object") return;
-                if (String(result.id) === ${releaseId.toJsonString()}) {
-                    release = {
-                        storage_key: result.storage_key || release?.storage_key,
-                        media_token: result.media_token || release?.media_token,
-                    };
-                }
-                const storageKey = result.storage_key || release?.storage_key;
-                if (release && storageKey && Array.isArray(result.pages) && result.pages.length) {
-                    window.$bridge.postMessage(JSON.stringify({
-                        storage_key: storageKey,
-                        media_token: result.media_token || release.media_token,
-                        pages: result.pages,
-                    }));
-                }
-            };
-            const parse = JSON.parse;
-            JSON.parse = function () {
-                const result = parse.apply(this, arguments);
-                capture(result);
-                return result;
-            };
-            const json = Response.prototype.json;
-            Response.prototype.json = async function () {
-                const result = await json.apply(this, arguments);
-                capture(result);
-                return result;
-            };
-        })();
-    """.trimIndent()
 
     // common
 
@@ -199,6 +157,7 @@ abstract class Dilar : KeiSource() {
     }
 
     companion object {
+        private const val RENDERED_PAGES_SCRIPT = "Array.from(document.querySelectorAll('img[src*=\"/uploads/releases/\"]'), img => img.src)"
         private const val NOVEL_TYPE = "99"
     }
 }

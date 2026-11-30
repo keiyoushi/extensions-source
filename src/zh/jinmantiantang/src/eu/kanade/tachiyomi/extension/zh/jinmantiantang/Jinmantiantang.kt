@@ -66,8 +66,8 @@ abstract class Jinmantiantang :
 
     override fun OkHttpClient.Builder.configureClient() = apply {
         addInterceptor(ScrambledImageInterceptor)
-        addInterceptor(::dropFailedApiHost)
-        rateLimit(3, 2.seconds) { it.host == apiHost }
+        addInterceptor(::handleApiHostFailure)
+        rateLimit(3, 2.seconds) { it.host == apiHost || it.host in FALLBACK_SERVERS }
     }
 
     override suspend fun getPopularManga(page: Int): MangasPage {
@@ -224,12 +224,26 @@ abstract class Jinmantiantang :
         apiHost ?: fetchServers().random().also { apiHost = it }
     }
 
-    // An API host that stops answering is picked again from the list on the next request
-    private fun dropFailedApiHost(chain: Interceptor.Chain): Response = try {
-        chain.proceed(chain.request())
-    } catch (e: IOException) {
-        if (!chain.call().isCanceled() && chain.request().url.host == apiHost) apiHost = null
-        throw e
+    private fun handleApiHostFailure(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val url = request.url
+        val response = try {
+            chain.proceed(request)
+        } catch (e: IOException) {
+            // A transport failure on the active API host forces discovery on the next request.
+            if (!chain.call().isCanceled() && url.host == apiHost) apiHost = null
+            throw e
+        }
+        if (response.code != 503 || request.method != "GET" || url.encodedPath != "/categories/filter" || url.host != apiHost) return response
+        if (chain.call().isCanceled() || response.request.url != url || response.priorResponse?.code == 503) return response
+        if (request.header("Authorization") != null || request.header("Cookie") != null) return response
+        if (response.header("Retry-After") != null || response.header("Cf-Mitigated").equals("challenge", ignoreCase = true)) return response
+
+        // A catalogue node can return 503 while another node is still serving the same list.
+        val fallbackHost = FALLBACK_SERVERS.filterNot { it == url.host }.randomOrNull() ?: return response
+        val fallbackUrl = url.newBuilder().host(fallbackHost).build()
+        response.close()
+        return chain.proceed(request.newBuilder().url(fallbackUrl).build())
     }
 
     // The app's server list, or a snapshot of it when the list fails

@@ -20,6 +20,7 @@ import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.toJsonString
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
@@ -162,22 +163,33 @@ abstract class XXXYaoi : KeiSource() {
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val reader = sitePages.read(getChapterUrl(chapter), "reader.js", carrySession = true)
-        if (reader.pages.isEmpty()) {
+        val chapterUrl = getChapterUrl(chapter)
+        val seriesUrl = chapterUrl.toHttpUrl().resolve("..")!!.toString()
+        val load = suspend { sitePages.read(chapterUrl, "reader.js", ReaderList.IMAGE_PATH.toJsonString(), carrySession = true, referer = seriesUrl) }
+        val read = load().let { if (it.document.reload) load() else it }
+        val reader = read.document
+        val pageUrl = reader.pageUrl
+        if (pageUrl == null) {
             val document = reader.html.asJsoup(reader.url)
             if (document.selectFirst("iframe[src*=player]") != null) return emptyList()
-            if (document.selectFirst("iframe[src*=challenges.cloudflare.com], input[name=cf-turnstile-response]") != null) {
+            if (document.selectFirst("iframe[src*=challenges.cloudflare.com], input[name=cf-turnstile-response]:not([value~=.])") != null) {
                 throw IOException(SitePages.SOLVE_IN_WEBVIEW)
             }
-            throw IOException("As páginas do capítulo não carregaram, tente novamente")
+            throw IOException(PAGES_NOT_LOADED)
         }
-        return reader.pages.mapIndexed { index, imageUrl -> Page(index, url = reader.url, imageUrl = imageUrl) }
+        val imageUrls = ReaderList.pageUrls(reader.lists, pageUrl) ?: throw IOException(PAGES_NOT_LOADED)
+        val siteHeaders = read.imageHeaders[pageUrl].orEmpty().toJsonString()
+        val pageListUrl = reader.url.toHttpUrl().newBuilder().fragment(siteHeaders).build().toString()
+        return imageUrls.mapIndexed { index, imageUrl -> Page(index, url = pageListUrl, imageUrl = imageUrl) }
     }
 
-    override fun getImageRequest(page: Page): Request = super.getImageRequest(page).newBuilder()
-        .header("X-XY-R", "1")
-        .fetch(Fetch.XHR.from(page.url))
-        .build()
+    override fun getImageRequest(page: Page): Request {
+        val siteHeaders = page.url.toHttpUrl().fragment?.parseAs<Map<String, String>>().orEmpty()
+        return super.getImageRequest(page).newBuilder()
+            .apply { siteHeaders.forEach { (name, value) -> header(name, value) } }
+            .fetch(Fetch.XHR.from(page.url))
+            .build()
+    }
 
     override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = seriesDocument(getMangaUrl(manga))
         .select("a.xyaoi-scan-work-item")
@@ -237,6 +249,7 @@ abstract class XXXYaoi : KeiSource() {
     }
 
     companion object {
+        private const val PAGES_NOT_LOADED = "As páginas do capítulo não carregaram, tente novamente"
         private const val DEFAULT_ORDER = "latest"
         private val SERIES_PATH = Regex("""^/bl/[^/]+/$""")
         private val RESIZED_REGEX = Regex("""-\d+x\d+(?=\.\w+$)""")
