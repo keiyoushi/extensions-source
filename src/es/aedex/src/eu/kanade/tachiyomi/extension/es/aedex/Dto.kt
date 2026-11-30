@@ -19,10 +19,10 @@ class FreeReaderDto(
 @Serializable
 class FreeReaderFrameDto(
     val type: String,
-    val challenge: String? = null,
-    val code: String? = null,
-    @SerialName("redirect_url") val redirectUrl: String? = null,
-    @SerialName("redirect_data") val redirectData: String? = null,
+    val challenge: String?,
+    val code: String?,
+    @SerialName("redirect_url") val redirectUrl: String?,
+    @SerialName("redirect_data") val redirectData: String?,
 )
 
 @Serializable
@@ -39,15 +39,4 @@ class LectorDto(
     @SerialName("h") val liveKey: String,
     val now: Long,
     val pages: List<String> = emptyList(),
-)
-
-@Serializable
-class LiveRequest(
-    @SerialName("h") private val liveKey: String,
-)
-
-@Serializable
-class LiveTokenDto(
-    @SerialName("l") val token: String,
-    val ttl: Long,
 )

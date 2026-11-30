@@ -84,7 +84,7 @@ class FreeReader {
     private fun sign(challenge: String): String {
         val der = Signature.getInstance("SHA256withECDSA").run {
             initSign(keyPair.private)
-            update(challenge.toByteArray())
+            update(challenge.encodeToByteArray())
             sign()
         }
         val rLength = der[3].toInt()

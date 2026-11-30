@@ -48,6 +48,9 @@ abstract class Catharsis : KeiSource() {
 
     protected abstract fun mangaKey(manga: MangaDto): String
 
+    // Type for series whose `tipo` is null
+    protected open val defaultType: String? = null
+
     // The source's reader interceptors, ahead of the theme's pacing and Cronet
     protected abstract fun OkHttpClient.Builder.addReaderInterceptors(): OkHttpClient.Builder
 
@@ -85,14 +88,14 @@ abstract class Catharsis : KeiSource() {
             addQueryParameter("sort", sort)
         }.build()
         val result = client.get(url, apiHeaders, Fetch.XHR).parseAs<MangaListDto>()
-        return MangasPage(result.data.map { it.toSManga(mangaKey(it), baseUrl) }, page < result.totalPages)
+        return MangasPage(result.data.map { it.toSManga(mangaKey(it), baseUrl, defaultType) }, page < result.totalPages)
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.getOrNull(0) != mangaPath) return null
         val key = url.pathSegments.getOrNull(1) ?: return null
         val dto = client.get("$apiUrl/mangas/$key", apiHeaders, Fetch.XHR).parseAs<MangaDto>()
-        return dto.toSManga(mangaKey(dto), baseUrl).apply { initialized = true }
+        return dto.toSManga(mangaKey(dto), baseUrl, defaultType).apply { initialized = true }
     }
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/$mangaPath/${manga.url}"
@@ -106,7 +109,7 @@ abstract class Catharsis : KeiSource() {
         val details = client.get("$apiUrl/mangas/${manga.url}", apiHeaders, Fetch.XHR).parseAs<JsonElement>()
         val dto = details.parseAs<MangaDto>()
         return SMangaUpdate(
-            dto.toSManga(mangaKey(dto), baseUrl),
+            dto.toSManga(mangaKey(dto), baseUrl, defaultType),
             details.parseAs<MangaChaptersDto>().capitulos
                 .filter { it.estado == null || it.estado == "publicado" }
                 .sortedWith(compareByDescending<ChapterDto> { it.temporada }.thenByDescending { it.numero })
@@ -214,12 +217,12 @@ abstract class Catharsis : KeiSource() {
     // Site error codes with a message for the user
     protected fun Response.siteError(apiCode: String?, status: Int = code): Exception = when (apiCode) {
         "CLIENT_NOT_ALLOWED" -> if (isCronet) {
-            Exception("The site refused the app's connection")
+            Exception("El sitio rechazó la conexión de la app; inténtalo más tarde")
         } else {
-            Exception("Unsupported device")
+            Exception("Dispositivo no compatible: hace falta Cronet (Google Play Services)")
         }
-        "DATACENTER_BLOCKED" -> Exception("Turn off your VPN or proxy to read on this site")
-        "EARLY_ACCESS" -> Exception("This chapter is still in early access on the site")
+        "DATACENTER_BLOCKED" -> Exception("Desactiva la VPN o el proxy para leer en este sitio")
+        "EARLY_ACCESS" -> Exception("Este capítulo aún está en acceso anticipado en el sitio; vuelve más tarde")
         else -> HttpException(status)
     }
 
