@@ -6,10 +6,10 @@ plugins {
 
 keiyoushi {
     name = "Ken Scans"
-    versionCode = 10
+    theme = "renascans"
+    versionCode = 39
     contentWarning = ContentWarning.SAFE
     libVersion = "1.6"
-    theme = "iken"
 
     source {
         baseUrl = "https://kencomics.com"

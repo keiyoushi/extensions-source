@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.en.renascans
+package eu.kanade.tachiyomi.multisrc.renascans
 
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
@@ -16,12 +16,17 @@ import kotlin.time.Instant
 class MangaDto(
     private val title: String,
     private val slug: String,
-    private val cover: String? = null,
+    private val cover: String?,
+    private val status: String?,
+    private val type: String?,
+    private val genres: List<String> = emptyList(),
 ) {
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = slug
         title = this@MangaDto.title
         thumbnail_url = cover?.toCoverUrl(baseUrl)
+        genre = genreOf(type, genres)
+        status = statusOf(this@MangaDto.status)
     }
 }
 
@@ -29,31 +34,25 @@ class MangaDto(
 class MangaDetailsDto(
     private val title: String,
     private val slug: String,
-    private val cover: String? = null,
-    private val description: String? = null,
-    private val author: String? = null,
-    private val artist: String? = null,
-    private val status: String? = null,
-    private val type: String? = null,
+    private val cover: String?,
+    private val description: String?,
+    private val author: String?,
+    private val artist: String?,
+    private val status: String?,
+    private val type: String?,
     private val genres: List<String> = emptyList(),
-    @SerialName("alt_titles") private val altTitles: String? = null,
-    @SerialName("release_year") private val releaseYear: Int? = null,
+    @SerialName("alt_titles") private val altTitles: String?,
+    @SerialName("release_year") private val releaseYear: Int?,
     val chapters: List<ChapterDto>,
 ) {
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = slug
         title = this@MangaDetailsDto.title
         thumbnail_url = cover?.toCoverUrl(baseUrl)
-        author = this@MangaDetailsDto.author?.takeIf { it.isNotBlank() }
-        artist = this@MangaDetailsDto.artist?.takeIf { it.isNotBlank() }
-        genre = (listOfNotNull(type?.replaceFirstChar(Char::titlecase)) + genres).takeIf { it.isNotEmpty() }?.joinToString()
-        status = when (this@MangaDetailsDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled", "dropped" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
-        }
+        author = this@MangaDetailsDto.author?.trim()?.takeIf { it.isNotEmpty() }
+        artist = this@MangaDetailsDto.artist?.trim()?.takeIf { it.isNotEmpty() }
+        genre = genreOf(type, genres)
+        status = statusOf(this@MangaDetailsDto.status)
         description = MarkdownDescription.Builder()
             .field("Released", releaseYear?.toString())
             .description(this@MangaDetailsDto.description?.let { Jsoup.parseBodyFragment(it).body() })
@@ -65,21 +64,17 @@ class MangaDetailsDto(
 @Serializable
 class ChapterDto(
     private val id: Int,
-    private val title: String? = null,
     @SerialName("chapter_number") val chapterNumber: Float,
     @SerialName("is_locked") val isLocked: Boolean,
-    @SerialName("created_at") private val createdAt: String? = null,
+    @SerialName("released_at") private val releasedAt: String?,
+    @SerialName("created_at") private val createdAt: String?,
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
         val number = chapterNumber.toString().removeSuffix(".0")
         url = "/manga/$mangaSlug/chapter-$number"
-        name = buildString {
-            if (isLocked) append("🔒 ")
-            append("Chapter $number")
-            title?.takeIf { it.isNotBlank() && it != "Chapter $number" }?.let { append(": $it") }
-        }
+        name = if (isLocked) "🔒 Chapter $number" else "Chapter $number"
         chapter_number = chapterNumber
-        date_upload = Instant.tryParse(createdAt)
+        date_upload = Instant.tryParse(releasedAt?.takeIf { it.isNotEmpty() } ?: createdAt)
         memo = buildJsonObject { put(MEMO_CHAPTER_ID, id) }
     }
 }
@@ -94,6 +89,16 @@ class GenreDto(
     val title: String,
 )
 
+private fun genreOf(type: String?, genres: List<String>) = (listOfNotNull(type?.replaceFirstChar(Char::titlecase)) + genres).takeIf { it.isNotEmpty() }?.joinToString()
+
+private fun statusOf(status: String?) = when (status?.lowercase()) {
+    "ongoing" -> SManga.ONGOING
+    "completed" -> SManga.COMPLETED
+    "hiatus" -> SManga.ON_HIATUS
+    "cancelled", "dropped" -> SManga.CANCELLED
+    else -> SManga.UNKNOWN
+}
+
 // Site paths are used as they are when absolute, otherwise under /uploads/
 fun String.toUploadPath() = if (startsWith("http") || startsWith("/")) this else "/uploads/$this"
 
@@ -101,7 +106,7 @@ fun String.toUploadPath() = if (startsWith("http") || startsWith("/")) this else
 private fun String.toCoverUrl(baseUrl: String): String? {
     val url = baseUrl.toHttpUrl().resolve(toUploadPath()) ?: return null
     if (url.host != "images.weserv.nl") return url.toString()
-    val origin = url.queryParameter("url") ?: return url.toString()
+    val origin = url.queryParameter("url")?.removePrefix("ssl:") ?: return url.toString()
     return if (origin.startsWith("http")) origin else "https://$origin"
 }
 
