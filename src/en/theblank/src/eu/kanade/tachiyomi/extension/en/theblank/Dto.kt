@@ -7,6 +7,8 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.time.Instant
 
 @Serializable
@@ -30,6 +32,7 @@ class MeDto(val account: Account) {
 @Serializable
 class SeriesDto(
     val uid: String,
+    val slug: String,
     val title: String,
     @SerialName("alternative_titles") val alternativeTitles: List<String>,
     private val synopsis: String?,
@@ -48,6 +51,7 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         url = uid
         title = this@SeriesDto.title
+        memo = buildJsonObject { put("slug", slug) }
         thumbnail_url = cover?.let { "http://$LOOPBACK_HOST/series/$uid/cover?v=${it.version}" }
         author = authors.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
@@ -73,10 +77,13 @@ class ChapterDto(
     @SerialName("display_number") val displayNumber: Float,
     private val title: String,
     @SerialName("published_at") private val publishedAt: String,
+    @SerialName("series_teams") private val seriesTeams: List<String>,
 ) {
-    fun toSChapter(chapterNumber: Float) = SChapter.create().apply {
+    fun toSChapter(chapterNumber: Float, seriesSlug: String?) = SChapter.create().apply {
         url = uid
         name = title
+        scanlator = seriesTeams.joinToString().ifEmpty { null }
+        seriesSlug?.let { memo = buildJsonObject { put("slug", it) } }
         chapter_number = chapterNumber
         date_upload = Instant.tryParse(publishedAt)
     }
@@ -84,12 +91,12 @@ class ChapterDto(
 
 // number is the site's order but drifts as a value; displayNumber is what readers see but can repeat or go back
 // (specials, mislabels), so a chapter that doesn't rise gets a number just after the previous one
-fun List<ChapterDto>.toSChapters(): List<SChapter> {
+fun List<ChapterDto>.toSChapters(seriesSlug: String?): List<SChapter> {
     var last = Float.NEGATIVE_INFINITY
     return sortedBy { it.number }
         .map { chapter ->
             last = if (chapter.displayNumber > last) chapter.displayNumber else last + 0.01f
-            chapter.toSChapter(last)
+            chapter.toSChapter(last, seriesSlug)
         }
         .reversed()
 }

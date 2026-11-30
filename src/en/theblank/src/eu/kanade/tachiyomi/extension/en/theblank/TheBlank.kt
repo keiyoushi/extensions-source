@@ -14,6 +14,7 @@ import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.stringOrNull
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -114,10 +115,18 @@ abstract class TheBlank : KeiSource() {
         StatusFilter(),
     )
 
-    override fun getMangaUrl(manga: SManga): String = baseUrl.toHttpUrl().newBuilder()
-        .addPathSegment("library")
-        .addQueryParameter("search", manga.title)
-        .toString()
+    override fun getMangaUrl(manga: SManga): String = manga.memo["slug"]?.stringOrNull
+        ?.let { "$baseUrl/serie/$it" }
+        ?: baseUrl.toHttpUrl().newBuilder()
+            .addPathSegment("library")
+            .addQueryParameter("search", manga.title)
+            .toString()
+
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "serie") return null
+        val slug = url.pathSegments.getOrNull(1) ?: return null
+        return fetchSeries().firstOrNull { it.slug == slug }?.toSManga()
+    }
 
     override suspend fun fetchMangaUpdate(
         manga: SManga,
@@ -136,14 +145,16 @@ abstract class TheBlank : KeiSource() {
         },
         chapters = {
             if (fetchChapters) {
-                fetchAll<ChapterDto>("$apiUrl/series/${manga.url}/chapters").toSChapters()
+                fetchAll<ChapterDto>("$apiUrl/series/${manga.url}/chapters").toSChapters(manga.memo["slug"]?.stringOrNull)
             } else {
                 chapters
             }
         },
     )
 
-    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/library"
+    override fun getChapterUrl(chapter: SChapter): String = chapter.memo["slug"]?.stringOrNull
+        ?.let { "$baseUrl/serie/$it" }
+        ?: "$baseUrl/library"
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = fetchChapterPages(chapter.url).toPages()
 
