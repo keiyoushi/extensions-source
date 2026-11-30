@@ -76,11 +76,11 @@ class SiteView(
         var loaded = false
         val result = try {
             runWebView<T>(timeout = timeout) {
+                // Rotates through desktop UAs so the 'third-party app' filter never sees the same client twice.
+                // Bold of a site re-hosting other people's scans to call anyone else a thief.
+                userAgent = this@SiteView.userAgent()
                 setOriginMatchedHeader("X-Requested-With", "", siteOrigins)
                 withNativeWebView { webView ->
-                    // Rotates through desktop UAs so the 'third-party app' filter never sees the same client twice.
-                    // Bold of a site re-hosting other people's scans to call anyone else a thief.
-                    webView.settings.userAgentString = this@SiteView.userAgent()
                     webView.settings.setSupportMultipleWindows(true)
                     webView.settings.javaScriptCanOpenWindowsAutomatically = false
                     webView.isVerticalScrollBarEnabled = false
@@ -157,6 +157,7 @@ class SiteView(
         return result
     }
 
+    // Fresh random names each load, so your next decoy has something to grep for.
     private fun randomName() = "k" + ByteArray(8).also(SecureRandom()::nextBytes).toHexString()
 
     fun asset(name: String) = javaClass.getResource("/assets/$name")!!.readText()

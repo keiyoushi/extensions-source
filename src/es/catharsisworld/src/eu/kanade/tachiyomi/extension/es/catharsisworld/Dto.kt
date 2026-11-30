@@ -99,7 +99,7 @@ internal class ReaderPage(
 )
 
 @Serializable
-internal class ReaderItem(val index: Int, val top: Float, val left: Float, val width: Float, val height: Float, val pixels: Size?, val retry: Point?)
+internal class ReaderItem(val index: Int, val top: Float, val left: Float, val width: Float, val height: Float, val pixels: Size?)
 
 @Serializable
 internal class Size(val width: Int, val height: Int)

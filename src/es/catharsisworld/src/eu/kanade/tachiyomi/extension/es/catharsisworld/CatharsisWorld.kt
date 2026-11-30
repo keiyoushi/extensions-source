@@ -47,6 +47,7 @@ import okio.buffer
 import okio.source
 import java.io.File
 import java.io.IOException
+import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -65,8 +66,24 @@ abstract class CatharsisWorld :
         .cronet()
         .callTimeout(Duration.ZERO)
 
+    // Borrows the UA of the site's own Android wrapper app, which it whitelists. Rebrand the wrapper and we'll follow.
+    // Impressive security for scans somebody else translated.
+    private val webViewUserAgent: String get() {
+        val userAgent = headers["User-Agent"]!!
+        val chrome = CHROME_MAJOR.find(userAgent)!!.groupValues[1]
+        val seed = preferences.getInt(BROWSER_PREF, -1).takeIf { it >= 0 }
+            ?: Random.nextInt(0, Int.MAX_VALUE).also { preferences.edit().putInt(BROWSER_PREF, it).apply() }
+        val random = Random(seed)
+        return when (seed % 4) {
+            0 -> userAgent.replace("Chrome/", "SamsungBrowser/${random.nextInt(27, 30)}.${random.nextInt(0, 3)} Chrome/")
+            1 -> "$userAgent EdgA/$chrome.0.${random.nextInt(3000, 3600)}.${random.nextInt(50, 150)}"
+            2 -> "$userAgent OPR/${random.nextInt(86, 92)}.${random.nextInt(0, 6)}.${random.nextInt(4000, 5000)}.${random.nextInt(80000, 90000)}"
+            else -> "$userAgent XiaoMi/MiuiBrowser/${random.nextInt(18, 20)}.${random.nextInt(0, 9)}.${random.nextInt(1, 30)}-gn"
+        }
+    }
+
     // Lazy for the source's id; baseUrl is read on each load
-    private val siteView by lazy { SiteView({ baseUrl }, PRELUDE) { headers["User-Agent"]!! } }
+    private val siteView by lazy { SiteView({ baseUrl }, PRELUDE) { webViewUserAgent } }
 
     override suspend fun getPopularManga(page: Int) = readListing(listingUrl(page, "", POPULAR_SORT, null, null, emptyList()))
 
@@ -298,6 +315,7 @@ abstract class CatharsisWorld :
 
     private val readerPassMutex = Mutex()
 
+    // Earns the 'free reading pass' the honest way: by sitting through your ads. More than the artists get from you.
     private suspend fun readerPass(chapterUrl: String) = readerPassMutex.withLock {
         val fetch = Fetch.XHR.from(chapterUrl)
         val system = client.get("$baseUrl/api/system", apiHeaders, fetch).parseAs<SystemDto>()
@@ -331,7 +349,7 @@ abstract class CatharsisWorld :
     private fun solveCap(salt: String, target: String): Int = generateSequence(0) { it + 1 }
         .first { "$salt$it".sha256().toHexString().startsWith(target) }
 
-    private val covers by lazy { Covers({ baseUrl }, File(applicationContext.cacheDir, "catharsis-covers/$id"), readerScope) { headers["User-Agent"]!! } }
+    private val covers by lazy { Covers({ baseUrl }, File(applicationContext.cacheDir, "catharsis-covers/$id"), readerScope) { webViewUserAgent } }
 
     private fun webViewInterceptor(chain: Interceptor.Chain): Response {
         val request = chain.request()
@@ -370,6 +388,8 @@ private const val MANGA_PATH = "manga"
 private const val CHAPTER_SEGMENT = "chapter/"
 
 private const val PRELUDE = "pass.js"
+private const val BROWSER_PREF = "webview_browser"
+private val CHROME_MAJOR = Regex("""Chrome/(\d+)""")
 
 // The reader's page elements, each holding the canvas its page is drawn on, in reading order, and its text reader for
 // novels
