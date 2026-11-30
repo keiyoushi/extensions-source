@@ -286,7 +286,7 @@ abstract class CatharsisWorld :
         while (readers.size >= MAX_READERS) readers.remove(readers.keys.first())?.close()
         val dir = File(applicationContext.cacheDir, "catharsis-pages/$id/${chapterPath.hashCode().toUInt()}-$index${if (hd) "-hd" else ""}")
         val chapterUrl = "$baseUrl$chapterPath"
-        return ChapterReader(chapterUrl, index, hd, siteView, dir, readerScope, READER_PAGES, READER_TEXT, ::readerRefusal) { readerPass(chapterUrl) }
+        return ChapterReader(chapterUrl, index, hd, siteView, client, dir, readerScope, READER_PAGES, READER_TEXT, ::readerRefusal) { readerPass(chapterUrl) }
             .also { readers[chapterPath] = it }
     }
 
@@ -341,7 +341,7 @@ abstract class CatharsisWorld :
         val index = fragment.takeIf { hd || it.startsWith(PAGE_FRAGMENT) }?.substringAfterLast('-')?.toIntOrNull()
         if (index != null) {
             val file = awaitFile { reader(request.url.encodedPath, index, hd).page(index).await() }
-            return fileResponse(request, file, "image/jpeg")
+            return fileResponse(request, file, "image/webp")
         }
         if (request.url.pathSegments.first() != "assets") return chain.proceed(request)
         val cover = awaitFile { covers.get(request.url.newBuilder().query(null).fragment(null).build().toString()).await() }
@@ -373,7 +373,7 @@ private const val PRELUDE = "pass.js"
 
 // The reader's page elements, each holding the canvas its page is drawn on, in reading order, and its text reader for
 // novels
-private const val READER_PAGES = ":has(> canvas)"
+private const val READER_PAGES = "[data-page-slot]"
 private const val READER_TEXT = ".catha-novel-body"
 
 // The series list's sorts as its page url takes them

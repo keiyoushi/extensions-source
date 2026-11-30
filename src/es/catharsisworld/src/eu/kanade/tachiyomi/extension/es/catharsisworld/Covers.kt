@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.catharsisworld
 
 import android.util.Base64
+import keiyoushi.utils.NativeWebViewApi
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.toJsonString
@@ -67,13 +68,15 @@ internal class Covers(
         }
     }
 
+    @OptIn(NativeWebViewApi::class)
     private suspend fun fetch(batch: Map<String, CompletableDeferred<Cover>>) {
         dir.mkdirs()
         val bridge = "k" + ByteArray(8).also(SecureRandom()::nextBytes).toHexString()
         val script = "(${javaClass.getResource("/assets/covers.js")!!.readText()})(\"$bridge\", ${batch.keys.toList().toJsonString()})"
         val origin = baseUrl().toHttpUrl().let { "${it.scheme}://${it.host}" }
         runWebView<Unit>(timeout = BATCH_TIMEOUT) {
-            userAgent = this@Covers.userAgent()
+            // Same UA rotation as the reader. Covers are 'free and open', per your own banner.
+            withNativeWebView { it.settings.userAgentString = this@Covers.userAgent() }
             var left = batch.size
             webMessageBridge(bridge, setOf(origin)) { message ->
                 val cover = message.parseAs<CoverMessage>()
