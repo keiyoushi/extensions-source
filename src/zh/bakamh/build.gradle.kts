@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Baka Manhua"
-    versionCode = 14
+    versionCode = 15
     contentWarning = ContentWarning.NSFW
     libVersion = "1.6"
     theme = "madara"
@@ -15,7 +15,7 @@ keiyoushi {
         name = "巴卡漫画"
         lang = "zh"
         baseUrl {
-            custom("https://bakamh.com")
+            custom("https://miwumh.com")
         }
     }
 }
