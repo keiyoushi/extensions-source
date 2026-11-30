@@ -8,7 +8,7 @@ import org.jsoup.nodes.Element
 @Source
 abstract class MadaraDex : MadaraNoAjax() {
 
-    override fun OkHttpClient.Builder.configureClient() = addInterceptor(MdxAuthInterceptor())
+    override fun OkHttpClient.Builder.configureClient() = addInterceptor(MdxAuthInterceptor(::client, ::headers))
 
     override val mangaSubString = "all"
 
