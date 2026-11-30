@@ -72,7 +72,7 @@ class MangaDto(
             else -> SManga.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(rating?.takeIf { it > 0 })
+            .rating(this@MangaDto.rating?.takeIf { it > 0 })
             .info(type?.toTypeName(), publication)
             .description(desc?.let { Jsoup.parseBodyFragment(it).body() })
             .field("Serialization", serialization)

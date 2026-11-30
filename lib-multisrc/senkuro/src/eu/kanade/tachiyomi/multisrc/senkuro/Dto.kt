@@ -83,7 +83,7 @@ class TachiyomiMangaDto(
         status = parseStatus(this@TachiyomiMangaDto.status)
         genre = listOfNotNull(
             getTypeName(type),
-            getAgeName(rating),
+            getAgeName(this@TachiyomiMangaDto.rating),
             formats?.mapNotNull { getFormatName(it) }?.joinToString()?.takeIf { it.isNotEmpty() },
             labels?.joinToString { git -> git.titles.find { it.lang == "RU" }?.content ?: "" }?.takeIf { it.isNotEmpty() },
         ).joinToString()

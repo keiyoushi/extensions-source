@@ -97,7 +97,7 @@ class Manga(
             author = authors.first().trim()
             artist = author
         }
-        genre = ((genres ?: emptyList()) + (tags ?: emptyList()))
+        genre = ((this@Manga.genres ?: emptyList()) + (tags ?: emptyList()))
             .joinToString { it.trim() }
         status = this@Manga.status.parseStatus()
     }

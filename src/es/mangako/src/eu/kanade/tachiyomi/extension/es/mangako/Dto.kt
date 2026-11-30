@@ -86,7 +86,7 @@ class InfoTitleDto(
         title = this@InfoTitleDto.title
         thumbnail_url = cover
         author = this@InfoTitleDto.author?.takeUnless { it == NONE }
-        genre = (listOfNotNull(type) + genres).joinToString().ifEmpty { null }
+        genre = (listOfNotNull(type) + this@InfoTitleDto.genres).joinToString().ifEmpty { null }
         status = when (this@InfoTitleDto.status?.lowercase()) {
             "en emisión" -> SManga.ONGOING
             "terminado" -> SManga.COMPLETED

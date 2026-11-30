@@ -196,7 +196,7 @@ class MangaDetailsDto(
             thumbnail_url = coverUrl.toAbsoluteUrl(baseUrl)
             author = authors.toCreditString()
             artist = artists.toCreditString()
-            genre = genres.joinToString()
+            genre = this@MangaDetailsDto.genres.joinToString()
             status = when (statusTitle?.lowercase()) {
                 "ongoing" -> SManga.ONGOING
                 "completed" -> SManga.COMPLETED

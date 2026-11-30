@@ -81,7 +81,7 @@ class SeriesDetailDto(
             .build()
         genre = buildList {
             if (primaryGenre != null) add(primaryGenre)
-            addAll(genres.map { it.name })
+            addAll(this@SeriesDetailDto.genres.map { it.name })
         }.distinct().joinToString().ifEmpty { null }
         status = comicStatus.parseStatus()
     }
@@ -99,10 +99,10 @@ class ChapterDto(
         url = "/comic/$seriesSlug/chapter/$slug"
         name = buildString {
             if (isLocked) append("🔒 ")
-            append("Chapter ${number.toString().removeSuffix(".0")}")
+            append("Chapter ${this@ChapterDto.number.toString().removeSuffix(".0")}")
             if (includeChapterTitle && title != null && !bareChapterLabelRegex.matches(title)) append(" - $title")
         }
-        chapter_number = number
+        chapter_number = this@ChapterDto.number
         date_upload = Instant.tryParse(createdAt)
     }
 }

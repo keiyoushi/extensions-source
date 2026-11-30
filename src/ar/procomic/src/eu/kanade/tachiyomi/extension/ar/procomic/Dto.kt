@@ -142,15 +142,15 @@ class ChapterDto(
         url = id.toString()
         memo = buildJsonObject {
             put("slug", seriesSlug)
-            put("number", number)
+            put("number", this@ChapterDto.number)
         }
         name = buildString {
             append("\u200F")
             if (isLocked) append("🔒 ")
-            append("الفصل ", number)
-            title?.takeIf { it.isNotBlank() && it != number }?.let { append(" \u200F- ", it) }
+            append("الفصل ", this@ChapterDto.number)
+            title?.takeIf { it.isNotBlank() && it != this@ChapterDto.number }?.let { append(" \u200F- ", it) }
         }
-        chapter_number = number.toFloatOrNull() ?: -1f
+        chapter_number = this@ChapterDto.number.toFloatOrNull() ?: -1f
         scanlator = translator
         date_upload = Instant.tryParse(publishedAt)
     }

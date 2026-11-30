@@ -73,7 +73,7 @@ class MangttoDetailData(
             "CANCELLED" -> SManga.CANCELLED
             else -> SManga.UNKNOWN
         }
-        genre = genres.joinToString { it.name }
+        genre = this@MangttoDetailData.genres.joinToString { it.name }
     }
 }
 

@@ -56,7 +56,7 @@ class Title(
             agency?.let { append("\n\nPublisher: $it") }
             if (isMature == true) append("\n\nRating: 18+")
         }
-        genre = listOfNotNull(genres, subGenres, tags)
+        genre = listOfNotNull(this@Title.genres, subGenres, tags)
             .flatten()
             .map(NamedEntity::name)
             .distinct()
@@ -86,7 +86,7 @@ class Episode(
     fun toSChapter() = SChapter.create().apply {
         val lock = if (isLocked) "🔒 " else ""
         url = id.toString()
-        name = lock + "Chapter $number"
+        name = lock + "Chapter ${this@Episode.number}"
         date_upload = dateFormat.tryParseDate(startAt)
         chapter_number = displayOrder?.toFloat() ?: -1f
     }

@@ -109,8 +109,8 @@ class ChapterDto(
 ) {
     fun toSChapter(): SChapter = SChapter.create().apply {
         url = this@ChapterDto.url
-        name = title.ifEmpty { "Chapter $number" }
-        chapter_number = number
+        name = title.ifEmpty { "Chapter ${this@ChapterDto.number}" }
+        chapter_number = this@ChapterDto.number
         date_upload = chapterDateFormat.tryParseDateTime(updatedAt, chapterDateZone)
     }
 }

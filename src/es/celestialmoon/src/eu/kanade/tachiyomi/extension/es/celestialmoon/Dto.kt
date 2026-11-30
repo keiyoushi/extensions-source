@@ -50,7 +50,7 @@ class BookDto(
         title = this@BookDto.title
         thumbnail_url = cover.takeIf(String::isNotBlank)?.let { baseUrl.resolve(it)?.toString() }
         author = this@BookDto.author.ifBlank { null }
-        genre = (genres + listOfNotNull("+18".takeIf { adult })).joinToString().ifEmpty { null }
+        genre = (this@BookDto.genres + listOfNotNull("+18".takeIf { adult })).joinToString().ifEmpty { null }
         status = when (this@BookDto.status) {
             "En emisión" -> SManga.ONGOING
             "Finalizada" -> SManga.COMPLETED
@@ -58,7 +58,7 @@ class BookDto(
             else -> SManga.UNKNOWN
         }
         description = listOfNotNull(
-            "★ ${rating.toString().removeSuffix(".0")}/10 · $ratingCount valoraciones".takeIf { ratingCount > 0 },
+            "★ ${this@BookDto.rating.toString().removeSuffix(".0")}/10 · $ratingCount valoraciones".takeIf { ratingCount > 0 },
             synopsis.replace("\r", "").replace(BLANK_LINES, "\n\n").trim().ifEmpty { null },
         ).joinToString("\n\n").ifEmpty { null }
         initialized = true
@@ -80,10 +80,10 @@ class ImportedChapterDto(
     val status: String,
 ) {
     fun toSChapter(bookId: String) = SChapter.create().apply {
-        url = chapterPath(bookId, number)
+        url = chapterPath(bookId, this@ImportedChapterDto.number)
         val label = if (label.firstOrNull()?.isDigit() == true) "Capítulo ${label.replace(LEADING_ZEROS, "")}" else label
         name = if (title.isBlank() || label.contains(title, ignoreCase = true)) label else "$label - $title"
-        chapter_number = number.toFloat()
+        chapter_number = this@ImportedChapterDto.number.toFloat()
         date_upload = dateFormat.tryParseDateTime(date, siteZone)
     }
 }
@@ -97,9 +97,9 @@ class UploadDto(
     private val date: String? = null,
 ) {
     fun toSChapter(bookId: String) = SChapter.create().apply {
-        url = chapterPath(bookId, number)
-        name = "Capítulo ${number.toString().removeSuffix(".0")}" + if (title.isBlank()) "" else " - $title"
-        chapter_number = number.toFloat()
+        url = chapterPath(bookId, this@UploadDto.number)
+        name = "Capítulo ${this@UploadDto.number.toString().removeSuffix(".0")}" + if (title.isBlank()) "" else " - $title"
+        chapter_number = this@UploadDto.number.toFloat()
         date_upload = Instant.tryParse(date)
     }
 }

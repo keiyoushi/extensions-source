@@ -61,7 +61,7 @@ class ChapterDto(
     private val releasedAt: String? = null,
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        val num = number.toString().removeSuffix(".0")
+        val num = this@ChapterDto.number.toString().removeSuffix(".0")
         url = "/chapter/$id/$mangaSlug/$num"
         name = buildString {
             append("Capítulo $num")
@@ -70,7 +70,7 @@ class ChapterDto(
                 append(it)
             }
         }
-        chapter_number = number
+        chapter_number = this@ChapterDto.number
         // Older chapters use "yyyy-MM-dd HH:mm:ss", newer ones an ISO instant
         date_upload = if (releasedAt?.contains('T') == true) {
             Instant.tryParse(releasedAt)

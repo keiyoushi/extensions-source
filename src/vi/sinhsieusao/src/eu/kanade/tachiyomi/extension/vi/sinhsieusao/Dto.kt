@@ -109,7 +109,7 @@ class ChapterDto(
 
     fun toSChapter(workId: Int) = SChapter.create().apply {
         url = "/works/$workId/chapters/$id"
-        chapter_number = number.toFloatOrNull() ?: -1f
+        chapter_number = this@ChapterDto.number.toFloatOrNull() ?: -1f
         this.name = displayName
         date_upload = Instant.tryParse(createdAt)
         memo = buildJsonObject {

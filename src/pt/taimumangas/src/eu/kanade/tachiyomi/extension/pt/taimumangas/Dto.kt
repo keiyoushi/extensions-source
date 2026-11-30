@@ -129,7 +129,7 @@ internal fun SeriesDetail.toSManga(): SManga = SManga.create().apply {
     status = parseStatus(this@toSManga.status)
     author = authors.takeIf(List<NameId>::isNotEmpty)?.joinToString { it.name }
     artist = artists.takeIf(List<NameId>::isNotEmpty)?.joinToString { it.name }
-    genre = genres.takeIf(List<Genre>::isNotEmpty)?.joinToString { it.name }
+    genre = this@toSManga.genres.takeIf(List<Genre>::isNotEmpty)?.joinToString { it.name }
     description = buildString {
         synopsis?.takeIf(String::isNotBlank)?.let { append(it) }
         type?.takeIf(String::isNotBlank)?.let {
@@ -148,7 +148,7 @@ internal fun SeriesDetail.toSManga(): SManga = SManga.create().apply {
 }
 
 internal fun ChapterSummary.toSChapter(): SChapter = SChapter.create().apply {
-    val chapterNumber = number.jsonPrimitive.floatOrNull ?: -1f
+    val chapterNumber = this@toSChapter.number.jsonPrimitive.floatOrNull ?: -1f
 
     url = identifier
     chapter_number = chapterNumber

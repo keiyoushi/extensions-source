@@ -155,7 +155,7 @@ class ChapterNodeX(
         val preview = if (isPreview) "🔒 (Preview) " else ""
         url = id
         name = lock + preview + title
-        chapter_number = number?.toFloat() ?: -1f
+        chapter_number = this@ChapterNodeX.number?.toFloat() ?: -1f
         date_upload = Instant.tryParse(publishedAt)
     }
 }

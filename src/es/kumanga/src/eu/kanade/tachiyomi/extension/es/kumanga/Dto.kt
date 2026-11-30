@@ -10,9 +10,9 @@ class OtherChapterDto(
     private val title: String?,
 ) {
     fun toSChapter(mangaId: Int) = SChapter.create().apply {
-        url = "/manga/$mangaId/capitulo/$number"
+        url = "/manga/$mangaId/capitulo/${this@OtherChapterDto.number}"
         name = buildString {
-            append("Capítulo ", number)
+            append("Capítulo ", this@OtherChapterDto.number)
             if (!title.isNullOrBlank()) append(": ", title)
         }
     }

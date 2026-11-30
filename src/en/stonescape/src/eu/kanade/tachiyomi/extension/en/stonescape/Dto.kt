@@ -60,7 +60,7 @@ class SeriesDto(
         author = this@SeriesDto.author
         artist = this@SeriesDto.artist
 
-        genre = genres?.joinToString { genreLabel(it) }
+        genre = this@SeriesDto.genres?.joinToString { genreLabel(it) }
 
         initialized = true
     }

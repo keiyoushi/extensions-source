@@ -170,7 +170,7 @@ class Episode(
         url = id
         val lock = if (isLocked) "🔒 " else ""
         name = if (title != null) "$lock$notation - $title" else "$lock$notation"
-        chapter_number = number?.toFloat() ?: -1f
+        chapter_number = this@Episode.number?.toFloat() ?: -1f
         date_upload = publishStartDatetime?.toLong() ?: 0L
         memo = buildJsonObject {
             put("seriesId", seriesId)
@@ -206,7 +206,7 @@ class Volume(
         val lock = if (isLocked) "🔒 " else ""
         val preview = if (isPreview) "(Preview) " else ""
         name = lock + preview + notation
-        chapter_number = number?.toFloat() ?: -1f
+        chapter_number = this@Volume.number?.toFloat() ?: -1f
         date_upload = publishStartDatetime?.toLong() ?: 0L
         memo = buildJsonObject {
             put("seriesId", seriesId)

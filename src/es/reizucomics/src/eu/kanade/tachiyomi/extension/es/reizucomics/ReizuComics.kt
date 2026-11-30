@@ -172,7 +172,7 @@ abstract class ReizuComics : KeiSource() {
             .ifBlank { resolveMediaUrl(cover_r2_key) }
             .ifBlank { null }
         description = this@toSManga.description
-        genre = genres?.joinToString(", ")
+        genre = this@toSManga.genres?.joinToString()
         status = parseStatus(this@toSManga.status)
     }
 
@@ -182,7 +182,7 @@ abstract class ReizuComics : KeiSource() {
         thumbnail_url = resolveMediaUrl(cover_image_url)
             .ifBlank { resolveMediaUrl(cover_r2_key) }
             .ifBlank { null }
-        genre = genres?.joinToString(", ")
+        genre = this@toSManga.genres?.joinToString()
     }
 
     private fun RecentRow.toSManga(): SManga = SManga.create().apply {
@@ -191,7 +191,7 @@ abstract class ReizuComics : KeiSource() {
         thumbnail_url = resolveMediaUrl(cover_image_url)
             .ifBlank { resolveMediaUrl(cover_r2_key) }
             .ifBlank { null }
-        genre = genres?.joinToString(", ")
+        genre = this@toSManga.genres?.joinToString()
         status = parseStatus(this@toSManga.status)
     }
 

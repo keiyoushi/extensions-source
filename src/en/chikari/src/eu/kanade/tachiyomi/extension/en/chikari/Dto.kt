@@ -51,7 +51,7 @@ class SeriesDetailsDto(
         thumbnail_url = coverUrl
         author = authors.filter { it.role != "artist" }.joinToString { it.name }.ifEmpty { null }
         artist = authors.filter { it.role == "artist" }.joinToString { it.name }.ifEmpty { null }
-        genre = (listOfNotNull(type?.replaceFirstChar { it.uppercase() }) + genres.map { it.name }).joinToString().ifEmpty { null }
+        genre = (listOfNotNull(type?.replaceFirstChar { it.uppercase() }) + this@SeriesDetailsDto.genres.map { it.name }).joinToString().ifEmpty { null }
         status = when (this@SeriesDetailsDto.status) {
             "releasing" -> SManga.ONGOING
             "completed" -> SManga.COMPLETED
@@ -60,10 +60,10 @@ class SeriesDetailsDto(
             else -> SManga.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(rating, votes = ratingCount)
+            .rating(this@SeriesDetailsDto.rating, votes = ratingCount)
             .info(year?.toString())
             .markdown(this@SeriesDetailsDto.description)
-            .altTitles(altTitles)
+            .altTitles(this@SeriesDetailsDto.altTitles)
             .links(
                 listOf(
                     "AniList" to anilistId?.let { "https://anilist.co/manga/$it" },
@@ -103,11 +103,11 @@ class ChapterDto(
         val chapter = SChapter.create().apply {
             url = "$seriesUrl/$token"
             name = buildString {
-                append(if (number == null) "Oneshot" else "Chapter $token")
+                append(if (this@ChapterDto.number == null) "Oneshot" else "Chapter $token")
                 // Titles often repeat the number ("Chapter 1 Prologue"), which the site leaves out too
                 title?.replace(TITLE_PREFIX_REGEX, "")?.takeIf { it.isNotBlank() }?.let { append(": ", it.trim()) }
             }
-            number?.let { chapter_number = it.toFloat() }
+            this@ChapterDto.number?.let { chapter_number = it.toFloat() }
             date_upload = Instant.tryParse(createdAt)
         }
         if (scans.isEmpty()) return listOf(chapter)

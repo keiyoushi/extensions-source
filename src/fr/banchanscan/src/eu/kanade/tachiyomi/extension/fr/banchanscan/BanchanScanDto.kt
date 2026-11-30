@@ -52,7 +52,7 @@ class WebtoonDto(
         thumbnail_url = coverUrl
         description = this@WebtoonDto.description
         genre = buildList {
-            addAll(genres)
+            addAll(this@WebtoonDto.genres)
             demographic?.let(::add)
             if (isAdult) add("Adulte")
         }.joinToString()

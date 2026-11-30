@@ -65,7 +65,7 @@ class DetailsDto(
         thumbnail_url = cover?.let { baseUrl.resolve(it)?.toString() }
         author = this@DetailsDto.author?.takeUnless { it.isBlank() || it == "N/A" }
         artist = this@DetailsDto.artist?.takeUnless { it.isBlank() || it == "N/A" }
-        genre = genres.joinToString().ifEmpty { null }
+        genre = this@DetailsDto.genres.joinToString().ifEmpty { null }
         status = when (this@DetailsDto.status?.lowercase()) {
             "ongoing" -> SManga.ONGOING
             "completed" -> SManga.COMPLETED
@@ -93,7 +93,7 @@ class ChapterDto(
         url = "/read/$id"
         // Sold for the site's coins
         name = if (isLocked) "🔒 $title" else title
-        chapter_number = number
+        chapter_number = this@ChapterDto.number
         date_upload = Instant.tryParse(addedAt).takeIf { it != 0L } ?: OLD_DATE_FORMAT.tryParseDateTime(addedAt, ZoneOffset.UTC)
     }
 }

@@ -99,7 +99,7 @@ class Manga(
                 }
 
                 buildList {
-                    altTitles?.split("•")
+                    this@Manga.altTitles?.split("•")
                         ?.mapTo(this, String::trim)
                     nativeTitles?.split("、")
                         ?.mapTo(this, String::trim)
@@ -117,19 +117,19 @@ class Manga(
                     buildList {
                         officialRaw?.also { add("Official Raw" to it) }
                         officialEnglish?.also { add("Official English" to it) }
-                        links.al?.also {
+                        this@Manga.links.al?.also {
                             val url = "https://anilist.co/manga/$it"
                             add("Anilist" to url)
                         }
-                        links.mal?.also {
+                        this@Manga.links.mal?.also {
                             val url = "https://myanimelist.net/manga/$it"
                             add("MyAnimeList" to url)
                         }
-                        links.mu?.also {
+                        this@Manga.links.mu?.also {
                             val url = "https://www.mangaupdates.com/series/$it"
                             add("MangaUpdates" to url)
                         }
-                        links.md?.also {
+                        this@Manga.links.md?.also {
                             val url = "https://mangadex.org/title/$it"
                             add("MangaDex" to url)
                         }

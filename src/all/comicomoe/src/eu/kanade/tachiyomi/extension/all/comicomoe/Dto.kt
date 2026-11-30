@@ -59,15 +59,15 @@ class MangaDto(
             .info(
                 year?.toString(),
                 contentRating.replaceFirstChar(Char::uppercase),
-                originalLanguage?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.ENGLISH) },
+                this@MangaDto.originalLanguage?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.ENGLISH) },
                 metadata?.publishers?.joinToString(),
                 metadata?.followCount?.let { "$it follows" },
             )
             .description(metadata?.description?.takeIf(String::isNotBlank) ?: this@MangaDto.description)
-            .altTitles(altTitles.ifEmpty { metadata?.altTitles.orEmpty() }.map { it.title })
+            .altTitles(this@MangaDto.altTitles.ifEmpty { metadata?.altTitles.orEmpty() }.map { it.title })
             // The site merges both link lists, one per host
             .links(
-                (links.map { it.label to it.url } + metadataLinks + listOfNotNull(mangaDexLink))
+                (this@MangaDto.links.map { it.label to it.url } + metadataLinks + listOfNotNull(mangaDexLink))
                     .distinctBy { (_, url) -> url.toHttpUrlOrNull()?.host ?: url },
             )
             .build()
@@ -166,12 +166,12 @@ class ChapterDto(
     fun toSChapter(provider: String) = SChapter.create().apply {
         url = id
         name = buildString {
-            volume?.let { append("Vol. ", it, " ") }
-            number?.let { append("Ch. ", it) }
+            this@ChapterDto.volume?.let { append("Vol. ", it, " ") }
+            this@ChapterDto.number?.let { append("Ch. ", it) }
             title?.let { if (isEmpty()) append(it) else append(" - ", it) }
             if (isEmpty()) append("Oneshot")
         }.trim()
-        number?.toFloatOrNull()?.let { chapter_number = it }
+        this@ChapterDto.number?.toFloatOrNull()?.let { chapter_number = it }
         date_upload = Instant.tryParse(publishedAt)
         scanlator = listOfNotNull(scanlationGroup?.trim(), provider).distinct().joinToString(" · ")
     }

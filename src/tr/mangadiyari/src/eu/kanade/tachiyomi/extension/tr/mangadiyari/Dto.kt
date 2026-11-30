@@ -49,7 +49,7 @@ class SeriesDto(
         artist = this@SeriesDto.artist
         genre = buildList {
             type?.let { add(it.replaceFirstChar(Char::uppercase)) }
-            addAll(genres)
+            addAll(this@SeriesDto.genres)
         }.joinToString().ifBlank { null }
         description = buildString {
             this@SeriesDto.description?.let {

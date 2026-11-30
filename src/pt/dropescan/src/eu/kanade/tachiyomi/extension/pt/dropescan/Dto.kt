@@ -60,7 +60,7 @@ class ObraDto(
         thumbnail_url = (banners?.firstOrNull { it.isPrimary } ?: banners?.firstOrNull())?.let { imageUrl(it.path) }
         author = authors?.joinToString { it.name }?.ifEmpty { null }
         artist = artists?.joinToString { it.name }?.ifEmpty { null }
-        genre = (formats.orEmpty().map { it.name } + genres.orEmpty().map { it.name } + themes.orEmpty().map { it.name })
+        genre = (formats.orEmpty().map { it.name } + this@ObraDto.genres.orEmpty().map { it.name } + themes.orEmpty().map { it.name })
             .joinToString().ifEmpty { null }
         status = when (this@ObraDto.status) {
             "Active" -> SManga.ONGOING
@@ -146,10 +146,10 @@ class ChapterDto(
     fun toSChapter(obraId: String) = SChapter.create().apply {
         url = "/obras/$obraId/$id/1"
         name = buildString {
-            append("Capítulo ").append(number)
-            this@ChapterDto.name?.takeUnless { it.isBlank() || it == "Capítulo $number" }?.let { append(" - ").append(it) }
+            append("Capítulo ").append(this@ChapterDto.number)
+            this@ChapterDto.name?.takeUnless { it.isBlank() || it == "Capítulo ${this@ChapterDto.number}" }?.let { append(" - ").append(it) }
         }
-        chapter_number = number.toFloatOrNull() ?: -1f
+        chapter_number = this@ChapterDto.number.toFloatOrNull() ?: -1f
         scanlator = groups?.joinToString { it.name }?.ifEmpty { null }
         date_upload = Instant.tryParse(createdAt)
     }

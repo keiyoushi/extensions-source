@@ -100,7 +100,7 @@ class MangaDetailsDto(
             "complete" -> SManga.COMPLETED
             else -> SManga.UNKNOWN
         }
-        genre = genres.takeIf { it.isNotEmpty() }?.joinToString { it.name }
+        genre = this@MangaDetailsDto.genres.takeIf { it.isNotEmpty() }?.joinToString { it.name }
         thumbnail_url = image?.let { "$THUMBNAIL_URL/$it" }
         description = buildString {
             content?.parseAs<ContentDto>()?.blocks?.forEach { block ->

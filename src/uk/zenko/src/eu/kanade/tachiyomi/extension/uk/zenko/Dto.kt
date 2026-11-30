@@ -85,7 +85,7 @@ class MangaDetailsResponse(
         }
         genre = buildList {
             ageLimit?.takeIf { it != 0 }?.let { add("$it+") }
-            genres?.map { it.name }?.let { addAll(it) }
+            this@MangaDetailsResponse.genres?.map { it.name }?.let { addAll(it) }
             tags?.map { it.name }?.let { addAll(it) }
         }.joinToString()
         author = writers?.joinToString { it.name }

@@ -32,7 +32,7 @@ class VoyceMeComic(
             "ongoing" -> SManga.ONGOING
             else -> SManga.UNKNOWN
         }
-        genre = genres.mapNotNull { it.genre?.title }.joinToString(", ")
+        genre = this@VoyceMeComic.genres.mapNotNull { it.genre?.title }.joinToString()
         url = "/series/$slug"
         thumbnail_url = VoyceMe.STATIC_URL + thumbnail
     }

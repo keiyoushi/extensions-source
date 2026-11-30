@@ -54,7 +54,7 @@ class SeriesDetailsDto(
         thumbnail_url = coverImageUrl
         genre = buildList {
             add(type.lowercase().replaceFirstChar(Char::uppercase))
-            genres.mapTo(this) { it.name }
+            this@SeriesDetailsDto.genres.mapTo(this) { it.name }
         }.joinToString()
         description = buildString {
             this@SeriesDetailsDto.description?.let {

@@ -92,7 +92,7 @@ class ChapterDto(
         memo = buildJsonObject { put("mangaId", JsonPrimitive(mangaId)) }
         name = buildString {
             append("Chương ")
-            append(number)
+            append(this@ChapterDto.number)
             this@ChapterDto.name?.takeIf { it.isNotEmpty() }?.let {
                 append(' ')
                 append(it)

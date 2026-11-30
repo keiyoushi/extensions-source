@@ -102,10 +102,10 @@ class ChapterDto(
 ) {
     // the site's chapter titles repeat the manga title in mixed casing, so the name is built from the number
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        val chapterNumber = number.toString().removeSuffix(".0")
+        val chapterNumber = this@ChapterDto.number.toString().removeSuffix(".0")
         url = "/manga/$mangaSlug/chapter-$chapterNumber"
         name = "Chapter $chapterNumber"
-        chapter_number = number
+        chapter_number = this@ChapterDto.number
         date_upload = Instant.tryParse(createdAt)
     }
 }

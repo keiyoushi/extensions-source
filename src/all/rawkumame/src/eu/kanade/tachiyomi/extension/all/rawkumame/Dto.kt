@@ -39,7 +39,7 @@ class SeriesDto(
         thumbnail_url = cover?.let { baseUrl + it }
         author = this@SeriesDto.author
         artist = this@SeriesDto.artist
-        genre = (genres + listOfNotNull(type?.replaceFirstChar { it.uppercase() })).joinToString()
+        genre = (this@SeriesDto.genres + listOfNotNull(type?.replaceFirstChar { it.uppercase() })).joinToString()
         status = when (this@SeriesDto.status) {
             "ongoing" -> SManga.ONGOING
             "completed" -> SManga.COMPLETED
@@ -49,10 +49,10 @@ class SeriesDto(
         }
         description = buildString {
             synopsis?.let { append(it) }
-            if (altTitles.isNotEmpty()) {
+            if (this@SeriesDto.altTitles.isNotEmpty()) {
                 if (isNotEmpty()) append("\n\n")
                 append("Alternative titles:\n")
-                append(altTitles.joinToString("\n") { "• $it" })
+                append(this@SeriesDto.altTitles.joinToString("\n") { "• $it" })
             }
         }
     }
@@ -70,8 +70,8 @@ class ChapterDto(
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
         url = "$mangaSlug/$slug"
-        name = "Chapter ${number.toString().removeSuffix(".0")}"
-        chapter_number = number
+        name = "Chapter ${this@ChapterDto.number.toString().removeSuffix(".0")}"
+        chapter_number = this@ChapterDto.number
         date_upload = Instant.tryParse(translatedAt ?: releasedAt)
     }
 }

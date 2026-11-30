@@ -77,7 +77,7 @@ class SeriesDetailsDto(
         url = "/detay/$pathKey"
         title = shown
         thumbnail_url = coverImage
-        genre = genres.joinToString().ifEmpty { null }
+        genre = this@SeriesDetailsDto.genres.joinToString().ifEmpty { null }
         status = when (this@SeriesDetailsDto.status) {
             "RELEASING" -> SManga.ONGOING
             "FINISHED" -> SManga.COMPLETED
@@ -86,7 +86,7 @@ class SeriesDetailsDto(
             else -> SManga.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(score, max = 100)
+            .rating(this@SeriesDetailsDto.score, max = 100)
             .description(this@SeriesDetailsDto.description)
             .altTitles((listOfNotNull(this@SeriesDetailsDto.title, titleTr) + synonyms).filter { it != shown })
             .build()

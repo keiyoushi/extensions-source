@@ -38,7 +38,7 @@ class SeriesDto(
         description = synopsis
         author = this@SeriesDto.author
         artist = this@SeriesDto.artist
-        genre = (listOf(type) + genres).joinToString()
+        genre = (listOf(type) + this@SeriesDto.genres).joinToString()
         status = when (this@SeriesDto.status) {
             "Devam Ediyor" -> SManga.ONGOING
             "Tamamlandı" -> SManga.COMPLETED
@@ -63,7 +63,7 @@ class ChapterDto(
     fun toSChapter(slug: String) = SChapter.create().apply {
         url = "$slug/$id"
         name = title
-        chapter_number = number
+        chapter_number = this@ChapterDto.number
         date_upload = dateFormat.tryParseDate(publishedDate, zone)
     }
 
