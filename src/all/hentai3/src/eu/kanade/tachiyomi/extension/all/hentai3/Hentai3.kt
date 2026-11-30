@@ -166,20 +166,19 @@ abstract class Hentai3 :
     }
 
     private fun searchMangaRequestUrl(page: Int, query: String, filters: FilterList): HttpUrl {
-        val filterList = if (filters.isEmpty()) getFilterList() else filters
         val queries = (
             listOfNotNull(
                 query.replace("♀", "female").replace("♂", "male"),
                 if (searchLang.isNotEmpty()) "language:$searchLang" else null,
             ) +
-                combineQuery(filterList)
+                combineQuery(filters)
             )
             .joinToString(" ") { it.trim() }
             .trim()
 
-        val favoriteFilter = filterList.firstInstanceOrNull<FavoriteFilter>()
+        val favoriteFilter = filters.firstInstanceOrNull<FavoriteFilter>()
         val offsetPage =
-            filterList.firstInstanceOrNull<OffsetPageFilter>()?.state?.toIntOrNull()?.coerceAtLeast(0)?.plus(page) ?: page
+            filters.firstInstanceOrNull<OffsetPageFilter>()?.state?.toIntOrNull()?.coerceAtLeast(0)?.plus(page) ?: page
 
         val searchURL = if (favoriteFilter?.state == true) {
             "$baseUrl/user/panel/favorites"
@@ -190,7 +189,7 @@ abstract class Hentai3 :
         return searchURL.toHttpUrl().newBuilder().apply {
             addQueryParameter("q", queries.ifEmpty { "pages:>0" })
             addQueryParameter("page", offsetPage.toString())
-            filterList.firstInstanceOrNull<SelectFilter>()?.let { f ->
+            filters.firstInstanceOrNull<SelectFilter>()?.let { f ->
                 addQueryParameter("sort", f.getValue())
             }
         }.build()
