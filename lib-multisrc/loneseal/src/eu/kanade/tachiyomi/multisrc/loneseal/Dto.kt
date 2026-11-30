@@ -56,7 +56,7 @@ class SeriesDetailDto(
     @SerialName("primary_genre") private val primaryGenre: String?,
     @SerialName("comic_subtype") private val comicSubtype: String?,
     @SerialName("alternative_titles") private val alternativeTitles: JsonElement?,
-    @SerialName("rating_average") private val ratingAverage: String?,
+    @SerialName("rating_average") private val ratingAverage: Double?,
     @SerialName("rating_count") private val ratingCount: Int?,
     @SerialName("age_rating") private val ageRating: String?,
     @SerialName("release_year") private val releaseYear: Int?,
@@ -71,7 +71,7 @@ class SeriesDetailDto(
         author = authorName
         artist = artistName
         description = MarkdownDescription.Builder()
-            .rating(ratingAverage?.toDoubleOrNull()?.takeIf { it > 0 && (ratingCount ?: 0) > 0 }, votes = ratingCount)
+            .rating(ratingAverage?.takeIf { it > 0 && (ratingCount ?: 0) > 0 }, votes = ratingCount)
             .info(comicSubtype?.lowercase()?.replaceFirstChar { it.uppercase() }, ageRating, releaseYear?.toString())
             .field("Publisher", publisherName)
             .separator()
