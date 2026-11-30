@@ -19,7 +19,7 @@ class ListResponse<T>(
 class DataResponse<T>(val data: T)
 
 @Serializable
-class MeDto(val account: Account? = null) {
+class MeDto(val account: Account) {
     @Serializable
     class Account(
         val required: Boolean,

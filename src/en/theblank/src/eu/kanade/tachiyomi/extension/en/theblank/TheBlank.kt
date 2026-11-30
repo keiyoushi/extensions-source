@@ -41,7 +41,7 @@ abstract class TheBlank : KeiSource() {
 
     // User-Agent and Key issued by G. Nox Belli
     override fun Headers.Builder.configureHeaders(): Headers.Builder = apply {
-        set("User-Agent", "TheBlank-Partner-Keiyoushi/1.0 (+partner; tbk-3869481e2821adc16d9c)")
+        set("user-agent", "TheBlank-Partner-Keiyoushi/1.0 (+partner; tbk-3869481e2821adc16d9c)")
         set("Authorization", "Bearer epk_1dTedOiaKevHqQcUrb8v6lKQ84lGuHzEvU7n1HM5agY")
     }
 
@@ -196,7 +196,7 @@ abstract class TheBlank : KeiSource() {
         val state = account?.takeIf { it.cookies == apiCookies() } ?: accountMutex.withLock {
             account?.takeIf { it.cookies == apiCookies() } ?: run {
                 val me = client.get("$apiUrl/me", Fetch.XHR).parseAs<MeDto>().account
-                AccountState(apiCookies(), me?.required != true || me.signedIn).also { account = it }
+                AccountState(apiCookies(), !me.required || me.signedIn).also { account = it }
             }
         }
         if (!state.signedIn) throw Exception("Log in via WebView")
