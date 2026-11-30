@@ -200,7 +200,7 @@ class Chapter(
         }
         date_upload = parseRelativeDate(this@Chapter.createdAtFormatted)
         chapter_number = this@Chapter.number.toFloat()
-        scanlator = group?.name ?: creator?.name ?: "Official".takeIf { isOfficial }
+        scanlator = group?.name ?: creator?.name ?: if (isOfficial) "Official" else "Unknown"
     }
 }
 
