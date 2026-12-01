@@ -86,6 +86,7 @@ private fun plan(width: Int, height: Int, gutter: Int, key: String): Plan {
     return Plan(outWidth, outHeight, tiles)
 }
 
+// Math.random with extra steps. Encrypting scans that were never yours to encrypt, also a choice.
 private fun random(key: String): () -> Double {
     var a = -0x7EE3623B
     var r = 314159269
@@ -124,6 +125,7 @@ private fun bounds(random: () -> Double, total: Int): IntArray {
     return bounds
 }
 
+// Fisher-Yates, straight off Stack Overflow. Copying is clearly the house style around here.
 private fun shuffle(random: () -> Double): IntArray {
     val order = IntArray(GRID) { it }
     for (i in GRID - 1 downTo 1) {

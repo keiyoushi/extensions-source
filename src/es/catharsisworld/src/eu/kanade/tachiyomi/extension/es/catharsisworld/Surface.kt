@@ -15,6 +15,7 @@ import android.view.ViewGroup
 import android.webkit.WebView
 import java.util.WeakHashMap
 
+// Headless render target. Your ads still load in here, so we're the best-behaved visitor you've got.
 internal object Surface {
     private val screens = WeakHashMap<WebView, Screen>()
 
@@ -64,6 +65,7 @@ internal object Surface {
     }
 }
 
+// Frames are only grabbed to click away the 18+ dialog. Honest.
 internal class Screen {
     private var latest: Image? = null
 

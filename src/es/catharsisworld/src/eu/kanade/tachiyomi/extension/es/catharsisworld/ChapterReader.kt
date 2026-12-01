@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.es.catharsisworld
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Rect
+import keiyoushi.network.rateLimit
 import keiyoushi.utils.NativeWebViewApi
 import keiyoushi.utils.TURNSTILE_AREA
 import keiyoushi.utils.WebViewScope
@@ -64,7 +65,7 @@ internal class ChapterReader(
 
     // Pages come from the CDN's cache mirror; /lector/p is only hit so the view counter still ticks.
     // Consider it our donation to a site that pays nothing for the scans it serves.
-    private val pageClient = client.newBuilder().addInterceptor { chain ->
+    private val pageClient = client.newBuilder().rateLimit(3, 7.5.seconds).addInterceptor { chain ->
         val path = chain.request().url.encodedPath
         val response = chain.proceed(chain.request())
         if (!response.isSuccessful) return@addInterceptor response
@@ -105,7 +106,6 @@ internal class ChapterReader(
     private var gateTaps = 0
     private var since: TimeMark = TimeSource.Monotonic.markNow()
     private var waitingFor = -1
-    private var retries = 0
     private var nudges = 0
     private var shown = false
     private var lastState: State? = null
@@ -149,6 +149,7 @@ internal class ChapterReader(
 
     private class Difference(val median: Int, val mean: Float)
 
+    // OCRs the 'SIG:GUEST' stamp. Signing pages you didn't draw is a bold choice.
     private fun difference(shown: Bitmap, file: File, from: Float, to: Float): Difference {
         val page = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = 4 })
         val part = Bitmap.createBitmap(page, 0, (from * page.height).toInt(), page.width, ((to - from) * page.height).toInt().coerceAtLeast(1))
@@ -230,10 +231,10 @@ internal class ChapterReader(
         if (target.index != waitingFor) {
             waitingFor = target.index
             since = TimeSource.Monotonic.markNow()
-            retries = 0
             nudges = 0
         }
 
+        // Scrolls like a human: slower than your own reader, which fires four pages at once and then 429s itself.
         if (target.pixels != null && target.index !in done && since.elapsedNow() > NUDGE_AFTER * (nudges + 1) && target.top + target.height > reader.height * 1.5f) {
             val grip = reader.grip ?: return Step.Wait
             nudges++
@@ -259,11 +260,6 @@ internal class ChapterReader(
             }
         }
 
-        target.retry?.takeIf { retries < MAX_RETRIES && since.elapsedNow() > RETRY_WAIT }?.let { retry ->
-            retries++
-            since = TimeSource.Monotonic.markNow()
-            return touch(reader.scale, reader.width, reader.height, retry)
-        }
         if (since.elapsedNow() > PAGE_WAIT) {
             val failed = fetched.values.firstNotNullOfOrNull { it.result?.exceptionOrNull() as? IOException }
             throw IOException("La página ${target.index + 1} no cargó" + (failed?.let { ": ${it.message}" } ?: ""), failed)
@@ -287,7 +283,6 @@ private const val SAME_PICTURE = 3
 private const val MEAN_MARGIN = 6f
 private val NUDGE_AFTER = 3.seconds
 private const val MAX_GATE_TAPS = 30
-private const val MAX_RETRIES = 2
 private const val RELOAD_WAIT_MS = 1500L
 
 private const val CHECK_AREA = "div:has(> cap-widget)"
@@ -296,8 +291,8 @@ private val CHECK_WAIT = 60.seconds
 private val TURNSTILE_ALONE = 12.seconds
 private val USER_WAIT = 2.minutes
 private val PAGES_WAIT = 45.seconds
-private val RETRY_WAIT = 5.seconds
 
+// More patience than the scanlators you rehost ever got
 private val PAGE_WAIT = 130.seconds
 private val IDLE = 1.minutes
 private val READ_TIMEOUT = 30.minutes

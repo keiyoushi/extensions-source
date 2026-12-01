@@ -53,8 +53,6 @@
             if (!box || box.height === 0) box = item.getBoundingClientRect();
             const top = box.height > 0 ? box.top : bottom;
             bottom = box.height > 0 ? box.bottom : bottom + 1;
-            const button = item.querySelector('button');
-            const retry = button?.getBoundingClientRect();
             return {
                 index: Number(item.dataset.pageSlot) - 1,
                 top,
@@ -62,7 +60,6 @@
                 width: box.width,
                 height: box.height,
                 pixels: visible(canvas) ? { width: canvas.width, height: canvas.height } : null,
-                retry: retry && retry.height > 0 ? point(button, retry) : null,
             };
         });
         let scroller = items[0].parentElement;
