@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.en.renascans
+package eu.kanade.tachiyomi.multisrc.renascans
 
 import eu.kanade.tachiyomi.source.model.Filter
 
@@ -26,3 +26,17 @@ class GenreFilter(genres: List<String>) : Filter.Group<GenreTriState>("Genres", 
 }
 
 class TextQueryFilter(name: String, val param: String) : Filter.Text(name)
+
+private val AVAILABILITY_OPTIONS = listOf(
+    "Any" to null,
+    "On sale" to "on_sale",
+    "Full price" to "full_price",
+)
+
+class AvailabilityFilter :
+    Filter.Select<String>(
+        "Availability",
+        AVAILABILITY_OPTIONS.map { it.first }.toTypedArray(),
+    ) {
+    val value get() = AVAILABILITY_OPTIONS[state].second
+}
