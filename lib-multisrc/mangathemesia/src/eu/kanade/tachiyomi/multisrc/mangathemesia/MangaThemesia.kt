@@ -136,7 +136,7 @@ abstract class MangaThemesia : KeiSource() {
         }
 
         val hasNextPage = searchMangaNextPageSelector()?.let { selector ->
-            document.select(selector).first()
+            document.selectFirst(selector)
         } != null
 
         return MangasPage(mangas, hasNextPage)
@@ -147,7 +147,7 @@ abstract class MangaThemesia : KeiSource() {
     protected open fun searchMangaFromElement(element: Element) = SManga.create().apply {
         thumbnail_url = element.select("img").imgAttr()
         title = element.select("a").attr("title")
-        setUrlWithoutDomain(element.select("a").attr("href"))
+        setUrlWithoutDomain(element.select("a").attr("abs:href"))
     }
 
     protected open fun searchMangaNextPageSelector(): String? = "div.pagination .next, div.hpage .r"
@@ -188,7 +188,7 @@ abstract class MangaThemesia : KeiSource() {
         }
     }
 
-    private fun selector(selector: String, contains: List<String>): String = contains.joinToString(", ") { selector.replace("%s", it) }
+    private fun selector(selector: String, contains: List<String>): String = contains.joinToString { selector.replace("%s", it) }
 
     open val seriesDetailsSelector = "div.bigcontent, div.animefull, div.main-info, div.postbody"
 
@@ -353,11 +353,11 @@ abstract class MangaThemesia : KeiSource() {
         return chapters
     }
 
-    private fun parseUpdatedOnDate(date: String) = DateTimeFormatter.ofPattern("yyyy-MM-dd").tryParseDate(date)
+    private fun parseUpdatedOnDate(date: String) = UPDATED_ON_DATE_FORMAT.tryParseDate(date)
 
     protected open fun chapterFromElement(element: Element) = SChapter.create().apply {
         val urlElements = element.select("a")
-        setUrlWithoutDomain(urlElements.attr("href"))
+        setUrlWithoutDomain(urlElements.attr("abs:href"))
         name = element.select(".lch a, .chapternum").text().ifBlank { urlElements.first()!!.text() }
         date_upload = element.selectFirst(".chapterdate")?.text().parseChapterDate()
     }
@@ -620,5 +620,6 @@ abstract class MangaThemesia : KeiSource() {
         val JSON_IMAGE_LIST_REGEX = """["']?(?:images|imageUrls)["']?\s*[:=]\s*(\[.*?])""".toRegex()
         private val ALT_NAME_SEPARATOR = Regex("""[|/•,;]""")
         private val IMAGE_EXTENSION_REGEX = Regex("""\.(?:webp|jpe?g|png|gif)""", RegexOption.IGNORE_CASE)
+        private val UPDATED_ON_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ROOT)
     }
 }
