@@ -11,6 +11,7 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -156,12 +157,14 @@ abstract class Bfang : KeiSource() {
         genre = document.select(".manga-detail-genre-chips a.chip")
             .joinToString { it.text() }
             .ifEmpty { null }
-        description = document.selectFirst("[data-description-content]")
-            ?.text()
-            ?.ifEmpty { null }
-            ?: document.selectFirst(".manga-description__text")
-                ?.text()
-                ?.ifEmpty { null }
+        description = MarkdownDescription.Builder()
+            .rating(document.selectFirst(".story-rating-link b")?.text()?.toDoubleOrNull())
+            .description(document.selectFirst("[data-description-content]") ?: document.selectFirst(".manga-description__text"))
+            .altTitles(
+                document.selectFirst(".manga-detail-meta-line--names .manga-detail-meta-value")?.text()?.split("•").orEmpty(),
+                "Tên khác",
+            )
+            .build()
         status = parseStatus(document.selectFirst(".manga-status-pill")?.text())
         thumbnail_url = document.selectFirst(".detail-cover img")?.absUrl("src")
     }
