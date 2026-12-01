@@ -46,7 +46,7 @@ class ThemePlugin : Plugin<Project> {
 
         dependencies {
             compileOnly(libs.bundles.common)
-            compileOnly(keiyoushi.libVersion.flatMap { libs.extensionsLib(it) })
+            addProvider("compileOnly", keiyoushi.libVersion.map { project(extensionsLib(it)) })
             implementation(project(":core"))
             lintChecks(project(":lint-rules"))
         }

@@ -272,12 +272,12 @@ class ExtensionPlugin : Plugin<Project> {
             addProvider("implementation", keiyoushi.theme.map { project(":lib-multisrc:$it") })
             implementation(project(":core"))
             compileOnly(libs.bundles.common)
-            compileOnly(keiyoushi.libVersion.flatMap { libs.extensionsLib(it) })
+            addProvider("compileOnly", keiyoushi.libVersion.map { project(extensionsLib(it)) })
             ksp(project(":compiler"))
             lintChecks(project(":lint-rules"))
 
             testImplementation(libs.bundles.common)
-            testImplementation(keiyoushi.libVersion.flatMap { libs.extensionsLib(it) })
+            addProvider("testImplementation", keiyoushi.libVersion.map { project(extensionsLib(it)) })
             testImplementation(libs.junit)
         }
 
