@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "MangaDot"
-    versionCode = 31
+    versionCode = 32
     contentWarning = ContentWarning.MIXED
     libVersion = "1.6"
     pkgName = "en.mangadotnet"
@@ -58,7 +58,12 @@ keiyoushi {
     oldIds.forEach { (langCode, oldId) ->
         source {
             lang = langCode
-            baseUrl = "https://mangadot.net"
+            baseUrl {
+                mirrors(
+                    "https://mangadot.to",
+                    "https://mangadot.net",
+                )
+            }
             id = oldId
         }
     }
@@ -75,12 +80,18 @@ keiyoushi {
     newLangs.forEach { langCode ->
         source {
             lang = langCode
-            baseUrl = "https://mangadot.net"
+            baseUrl {
+                mirrors(
+                    "https://mangadot.to",
+                    "https://mangadot.net",
+                )
+            }
         }
     }
 
     deeplink {
         host("mangadot.net")
+        host("mangadot.to")
         path("/manga/..*")
         path("/chapter/..*")
         path("/volume/..*")

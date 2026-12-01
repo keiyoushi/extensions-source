@@ -782,7 +782,7 @@ abstract class MangaDot :
 
     private fun isLoggedIn(): Boolean {
         val cookies = android.webkit.CookieManager.getInstance().getCookie(baseUrl) ?: return false
-        return cookies.contains("ory_kratos_session=")
+        return cookies.contains("__Secure-mangadot_session")
     }
 
     // ============================= Settings ==============================
