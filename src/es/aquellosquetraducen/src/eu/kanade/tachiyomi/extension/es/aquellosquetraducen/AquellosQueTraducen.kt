@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.firestore.Firestore
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
@@ -29,7 +30,9 @@ abstract class AquellosQueTraducen : KeiSource() {
 
     override val supportsFilterFetching = true
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(fetchWorks().map { it.toSManga() }, false)
+    private val firestore = Firestore("aquellosquetraducen-40706", apiKey = FIREBASE_API_KEY, client = { client }, headers = { headers })
+
+    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(fetchWorks().map { (id, work) -> work.toSManga(id) }, false)
 
     override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
 
@@ -38,13 +41,13 @@ abstract class AquellosQueTraducen : KeiSource() {
         val selectedGenres = filters.firstInstanceOrNull<GenreFilter>()?.selected.orEmpty()
         val statuses = filters.firstInstance<StatusFilter>().selected
         val search = query.trim().foldAccents()
-        val works = fetchWorks().filter { work ->
-            work.title.foldAccents().contains(search) &&
-                (types.isEmpty() || work.type in types) &&
+        val works = fetchWorks().filter { (_, work) ->
+            work.titulo.foldAccents().contains(search) &&
+                (types.isEmpty() || work.tipo in types) &&
                 (selectedGenres.isEmpty() || work.genres.any { genre -> selectedGenres.any { it.equals(genre, ignoreCase = true) } }) &&
-                (statuses.isEmpty() || work.status in statuses)
+                (statuses.isEmpty() || work.estado in statuses)
         }
-        return MangasPage(works.map { it.toSManga() }, false)
+        return MangasPage(works.map { (id, work) -> work.toSManga(id) }, false)
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -54,7 +57,7 @@ abstract class AquellosQueTraducen : KeiSource() {
             "lector.html" -> url.queryParameter("obra")
             else -> null
         }?.takeIf { it.isNotBlank() } ?: return null
-        return fetchWork(id).takeUnless { it.isNovel }?.toSManga()
+        return fetchWork(id).takeUnless { it.isNovel }?.toSManga(id)
     }
 
     override suspend fun fetchMangaUpdate(
@@ -63,18 +66,19 @@ abstract class AquellosQueTraducen : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val work = fetchWork(getMangaUrl(manga).toHttpUrl().queryParameter("id")!!)
+        val id = getMangaUrl(manga).toHttpUrl().queryParameter("id")!!
+        val work = fetchWork(id)
         return SMangaUpdate(
-            work.toSManga(),
-            if (fetchChapters) fetchChapterList(work) else chapters,
+            work.toSManga(id),
+            if (fetchChapters) fetchChapterList(id, work) else chapters,
         )
     }
 
-    private suspend fun fetchChapterList(work: WorkDto): List<SChapter> {
-        val folderId = work.folderId ?: return emptyList()
+    private suspend fun fetchChapterList(id: String, work: WorkDto): List<SChapter> {
+        val folderId = work.driveFolderId ?: return emptyList()
         return listFiles("'$folderId' in parents and mimeType = '$FOLDER_MIME_TYPE' and trashed = false", "files(id,name,createdTime)")
             .sortedWith(compareByDescending(nameOrder) { it.name })
-            .map { it.toSChapter(work.id) }
+            .map { it.toSChapter(id) }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
@@ -85,7 +89,7 @@ abstract class AquellosQueTraducen : KeiSource() {
     }
 
     override suspend fun fetchFilterData(): JsonElement = fetchWorks()
-        .flatMap { it.genres }
+        .flatMap { (_, work) -> work.genres }
         .distinctBy { it.lowercase() }
         .sortedWith(nameOrder)
         .toJsonElement()
@@ -99,27 +103,12 @@ abstract class AquellosQueTraducen : KeiSource() {
     )
 
     // The catalogue is a single Firestore collection, ordered like the site's popular list: most liked first
-    private suspend fun fetchWorks(): List<WorkDto> = buildList {
-        var pageToken: String? = null
-        do {
-            val url = "$FIRESTORE_URL/obras".toHttpUrl().newBuilder()
-                .addQueryParameter("key", FIREBASE_API_KEY)
-                .apply { pageToken?.let { addQueryParameter("pageToken", it) } }
-                .build()
-            val page = client.get(url, Fetch.XHR).parseAs<WorksDto>()
-            addAll(page.documents)
-            pageToken = page.nextPageToken
-        } while (pageToken != null)
-    }.filterNot { it.isNovel }
-        .sortedWith(compareByDescending<WorkDto> { it.likes }.thenBy(nameOrder) { it.title })
+    private suspend fun fetchWorks(): List<Pair<String, WorkDto>> = firestore.listAllDocuments("obras")
+        .map { it.id to it.fieldsAs<WorkDto>() }
+        .filterNot { (_, work) -> work.isNovel }
+        .sortedWith(compareByDescending<Pair<String, WorkDto>> { it.second.likeCount }.thenBy(nameOrder) { it.second.titulo })
 
-    private suspend fun fetchWork(id: String): WorkDto {
-        val url = "$FIRESTORE_URL/obras".toHttpUrl().newBuilder()
-            .addPathSegment(id)
-            .addQueryParameter("key", FIREBASE_API_KEY)
-            .build()
-        return client.get(url, Fetch.XHR).parseAs()
-    }
+    private suspend fun fetchWork(id: String): WorkDto = firestore.getDocument("obras/$id").fieldsAs()
 
     // Chapters are Drive folders and pages the image files in them, listed with the site's Drive API key
     private suspend fun listFiles(query: String, fields: String): List<FileDto> {
@@ -135,7 +124,6 @@ abstract class AquellosQueTraducen : KeiSource() {
     private fun String.foldAccents() = Normalizer.normalize(this, Normalizer.Form.NFD).replace(diacriticsRegex, "").lowercase()
 
     companion object {
-        private const val FIRESTORE_URL = "https://firestore.googleapis.com/v1/projects/aquellosquetraducen-40706/databases/(default)/documents"
         private const val FIREBASE_API_KEY = "AIzaSyCOL_GtBxev3zWFf2wKHppkCeO60EElMnM"
         private const val DRIVE_API_URL = "https://www.googleapis.com/drive/v3/files"
         private const val DRIVE_API_KEY = "AIzaSyAJQ2iPO6fJKzBqsfQ81N9pm9Brr4L_rOU"

@@ -1,48 +1,95 @@
 package eu.kanade.tachiyomi.extension.id.mikoroku
 
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.firestore.Firestore
+import keiyoushi.firestore.FirestoreDocument
+import keiyoushi.firestore.ListenTarget
+import keiyoushi.firestore.structuredQuery
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.stringOrNull
+import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.tryParse
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Response
 import org.jsoup.Jsoup
+import java.io.IOException
+import kotlin.time.Instant
 
 @Source
 abstract class MikoRoku : KeiSource() {
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchCatalog()
-        .sortedByDescending { it.rating }
-        .toMangasPage()
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::imageProxyInterceptor)
+        .rateLimit(3)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchCatalog().toMangasPage()
+    private val firestore = Firestore(FIREBASE_PROJECT, apiKey = FIREBASE_API_KEY, appId = FIREBASE_APP_ID, client = { client }, headers = { headers })
+
+    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(fetchCatalog().sortedByDescending { it.rating ?: 0.0 }.map { it.toSManga() }, false)
+
+    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val normalizedQuery = query.normalize()
-        if (normalizedQuery.isEmpty() && query.isNotBlank()) return MangasPage(emptyList(), false)
-
-        return fetchCatalog()
-            .filter { entry ->
-                entry.title.normalize().contains(normalizedQuery) ||
-                    entry.altTitle.split(";").any { it.normalize().contains(normalizedQuery) }
-            }
-            .toMangasPage()
+        val type = filters.firstInstanceOrNull<TypeFilter>()?.selected
+        val genre = filters.firstInstanceOrNull<GenreFilter>()?.selected
+        val entries = fetchCatalog()
+            .filter { it.title!!.contains(query, ignoreCase = true) || it.altTitle.orEmpty().contains(query, ignoreCase = true) }
+            .filter { type == null || it.isNsfw == (type == "hentai") }
+            .filter { genre == null || it.genres.orEmpty().any { tag -> tag.equals(genre, ignoreCase = true) } }
+        val sorted = when (filters.firstInstanceOrNull<SortFilter>()?.selected) {
+            "az" -> entries.sortedBy { it.title!!.lowercase() }
+            "za" -> entries.sortedByDescending { it.title!!.lowercase() }
+            else -> entries.sortedByDescending { it.updatedAt ?: 0L }
+        }
+        return MangasPage(sorted.map { it.toSManga() }, false)
     }
 
-    private fun List<CatalogEntry>.toMangasPage() = MangasPage(map { it.toSManga() }, false)
+    // The site's catalog snapshot with the series Firestore changed since it was exported
+    private suspend fun fetchCatalog(): List<MangaDto> {
+        val url = baseUrl.toHttpUrl().newBuilder().addPathSegments("api/catalog/metadata").build()
+        val catalog = client.get(url, Fetch.XHR).parseAs<CatalogDto>()
+        val changed = listen(
+            listOf(updatedSince("updatedAt", catalog.exportedAtMs), updatedSince("metadataUpdatedAt", catalog.exportedAtMs)),
+        ).map { it.toManga() }
+        // Deletion markers hide a series until it is updated again
+        val deleted = changed.filter { it.deletedSlug != null }.associate { it.deletedSlug to (it.updatedAt ?: 0L) }
+        return (catalog.manga + changed)
+            .associateBy { it.slug }
+            .values
+            .filter { it.title != null && it.isDraft != true && !it.isNovel }
+            .filter { manga -> deleted[manga.slug]?.let { (manga.updatedAt ?: 0L) > it } ?: true }
+    }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host.removePrefix("www.")) return null
-        val slug = url.queryParameter("slug") ?: return null
-
-        return buildManga(slug, fetchFirestoreDoc(slug)).apply { initialized = true }
+        // Links from either mirror
+        val siteName = baseUrl.toHttpUrl().host.substringBeforeLast('.')
+        if (url.host.removePrefix("www.").substringBeforeLast('.') != siteName || url.pathSegments.firstOrNull() !in setOf("series", "manga")) return null
+        return fetchManga(url.pathSegments.getOrNull(1) ?: return null).toSManga()
     }
+
+    override fun getMangaUrl(manga: SManga): String = "$baseUrl/series/${manga.url}"
 
     override suspend fun fetchMangaUpdate(
         manga: SManga,
@@ -50,232 +97,221 @@ abstract class MikoRoku : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val slug = "$baseUrl${manga.url}".toHttpUrl().queryParameter("slug")
-            ?: throw Exception("Invalid manga URL: ${manga.url}")
-
-        val doc = fetchFirestoreDoc(slug)
-        val details = buildManga(slug, doc)
-
-        return SMangaUpdate(manga = details, chapters = fetchChapterList(slug, doc, details.title))
+        val details = fetchManga(manga.url)
+        return SMangaUpdate(details.toSManga()) { if (fetchChapters) fetchChapterList(details) else chapters }
     }
 
-    private suspend fun buildManga(slug: String, doc: FirestoreMap?): SManga {
-        val fields = doc?.fields.orEmpty()
-        val entry = fetchCatalog().find { it.slug == slug }
-        return SManga.create().apply {
-            url = "/detail.html?slug=$slug"
-            title = fields.getString("title").nonBlank()
-                ?: entry?.title
-                ?: throw Exception("Manga tidak ditemukan")
-            author = fields.getString("author").nonBlank() ?: entry?.author.nonBlank()
-            artist = fields.getString("artist").nonBlank() ?: entry?.artist.nonBlank()
-            description = fields.getString("desc").nonBlank()?.let { Jsoup.parseBodyFragment(it).text() }
-                ?: entry?.desc.nonBlank()
-            genre = fields.getStringList("genres").takeIf { it.isNotEmpty() }?.joinToString()
-                ?: entry?.genres?.takeIf { it.isNotEmpty() }?.joinToString()
-            status = (fields.getString("status") ?: entry?.status).toMangaStatus()
-            thumbnail_url = fields.getString("img").nonBlank() ?: entry?.img.nonBlank()
-        }
-    }
-
-    private fun String?.toMangaStatus(): Int = when (this?.lowercase()) {
-        "ongoing" -> SManga.ONGOING
-        "completed" -> SManga.COMPLETED
-        "hiatus" -> SManga.ON_HIATUS
-        "dropped", "cancelled" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
-    }
-
-    private suspend fun fetchChapterList(slug: String, doc: FirestoreMap?, title: String): List<SChapter> {
-        val subcollectionChapters = fetchChaptersSubcollection(slug)
-        val fieldChapters = doc?.toChapterInfos().orEmpty()
-            .sortedWith(compareByDescending<ChapterInfo> { it.number }.thenByDescending { it.order })
-            .map { it.toSChapter(slug) }
-        val firestoreChapters = (subcollectionChapters + fieldChapters)
-            .distinctBy { it.name.chapterNumber() }
-
-        val blogger1 = searchBlogger(
-            "https://www.mikodrive.my.id/feeds/posts/default",
-            title,
-            500,
-        ).mapNotNull { it.toSChapter(slug, title) }
-        val blogger2 = searchBlogger(
-            "https://www.yomidays.my.id/feeds/posts/default",
-            title,
-            500,
-        ).mapNotNull { it.toSChapter(slug, title) }
-        val seen = firestoreChapters.mapTo(mutableSetOf()) { it.name.chapterNumber() }
-        val merged = firestoreChapters.toMutableList()
-        for (ch in blogger1 + blogger2) {
-            if (seen.add(ch.name.chapterNumber())) merged.add(ch)
-        }
-        return merged.sortedByDescending { it.name.chapterNumber() }
-    }
-
-    private suspend fun fetchChaptersSubcollection(slug: String): List<SChapter> {
-        val url = "https://firestore.googleapis.com/v1/projects/mikoroku/databases/(default)/documents/manga/$slug/chapters?pageSize=500"
-
+    // The site's series page falls back to the catalog while the detail API answers 502
+    private suspend fun fetchManga(slug: String): MangaDto {
+        val url = baseUrl.toHttpUrl().newBuilder().addPathSegments("api/manga").addPathSegment(slug).build()
         val response = client.get(url, Fetch.XHR, ensureSuccess = false)
-        if (response.code != 200) {
+        if (!response.isSuccessful) {
             response.close()
-            return emptyList()
+            if (response.code != 502) throw HttpException(response.code)
+            return fetchCatalog().firstOrNull { it.slug == slug } ?: throw Exception("Manga tidak ditemukan")
         }
-        return response.parseAs<FirestoreListResponse>().documents.mapNotNull { doc ->
-            val fields = doc.fields
-            if (fields.getBoolean("isDraft") == true) return@mapNotNull null
-            val title = fields.getString("title")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            val key = doc.name.substringAfterLast("/")
-            SChapter.create().apply {
-                name = title
-                date_upload = fields.getLong("date") ?: 0L
-                this.url = "/manga/$slug/chapter/$key"
+        return response.parseAs()
+    }
+
+    // The site's default list: SV1 (Blogger) rows, then Firestore rows for the numbers SV1 lacks
+    private suspend fun fetchChapterList(manga: MangaDto): List<SChapter> = coroutineScope {
+        val firestoreRows = async { fetchFirestoreChapters(manga.slug) }
+        val blogger = fetchBloggerChapters(manga)
+        val firestoreChapters = firestoreRows.await()
+        // The site's reader opens a chapter's Firestore pages when it has them
+        val firestorePages = firestoreChapters.filter { it.hasImages }.associate { it.number to it.chapterId }
+        (blogger + firestoreChapters)
+            .distinctBy { it.number }
+            .sortedByDescending { it.number.toDouble() }
+            .map { it.toSChapter(manga.slug, firestorePages[it.number] ?: it.chapterId) }
+    }
+
+    private suspend fun fetchBloggerChapters(manga: MangaDto): List<ChapterRow> {
+        val url = BLOGGER_FEED.toHttpUrl().newBuilder()
+            .addQueryParameter("alt", "json")
+            .addQueryParameter("max-results", "500")
+            .addQueryParameter("q", manga.title!!)
+            .build()
+        // The site matches posts on its title or slug, ignoring keys under 8 characters
+        val seriesKeys = listOf(manga.title, manga.slug).map { it.searchKey() }.filter { it.length >= 8 }
+        // The site loads the feed as JSONP
+        return client.get(url, Fetch.SCRIPT).parseAs<BloggerFeedDto>().feed.entry
+            .filter { entry -> entry.title.text.searchKey().let { title -> seriesKeys.any(title::contains) } }
+            .mapNotNull { entry ->
+                val number = entry.chapterNumber() ?: return@mapNotNull null
+                ChapterRow(number, "Chapter $number", Instant.tryParse(entry.updated.text), postId = entry.postId)
+            }
+    }
+
+    private suspend fun fetchFirestoreChapters(slug: String): List<ChapterRow> {
+        val documents = listen(listOf(collection(slug, "chapterLinks"), collection(slug, "chapters")))
+        val chapterDocs = documents.filter { "/chapters/" in it.name }
+            .associate { it.id to it.fieldsAs<ChapterDocDto>() }
+            .filterValues { it.isDraft != true }
+        val links = documents.filter { "/chapterLinks/" in it.name }
+            .map { it.id to it.fieldsAs<ChapterLinkDto>() }
+            .filter { it.second.isDraft != true }
+        // The site's fallbacks: number from num, chapterId or the document id; title "Chapter N"
+        return if (links.isNotEmpty()) {
+            links.mapNotNull { (id, link) ->
+                val chapterId = link.chapterId?.content ?: id
+                val number = (link.num?.content ?: chapterId).toChapterNumber() ?: return@mapNotNull null
+                ChapterRow(number, link.title ?: "Chapter $number", link.time.toEpochMillis(), chapterId = chapterId, hasImages = chapterDocs[chapterId]?.imageUrls().orEmpty().isNotEmpty())
+            }
+        } else {
+            chapterDocs.mapNotNull { (id, chapter) ->
+                val number = (chapter.title?.let(::findChapterNumber) ?: id.toChapterNumber()) ?: return@mapNotNull null
+                ChapterRow(number, chapter.title ?: "Chapter $number", chapter.time.toEpochMillis(), chapterId = id, hasImages = chapter.imageUrls().isNotEmpty())
             }
         }
     }
 
-    private fun FirestoreMap.toChapterInfos(): List<ChapterInfo> = fields
-        .filterKeys { it.startsWith("chapters.") }
-        .mapNotNull { (key, value) ->
-            val chapter = value.mapValue?.fields ?: return@mapNotNull null
-            if (chapter.getBoolean("isDraft") == true) return@mapNotNull null
+    private fun JsonPrimitive?.toEpochMillis(): Long = this?.longOrNull ?: Instant.tryParse(this?.contentOrNull)
 
-            ChapterInfo(
-                key = key.removePrefix("chapters."),
-                title = chapter.getString("title").nonBlank() ?: return@mapNotNull null,
-                date = chapter.getLong("date") ?: 0L,
-                order = chapter.getLong("order") ?: 0L,
+    override val supportsRelatedMangas = true
+
+    // The site's Recommendations: most shared genres, ties in FNV-1a order of "<slug>:<other slug>"
+    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+        val catalog = fetchCatalog()
+        val current = catalog.firstOrNull { it.slug == manga.url }
+        val genres = current?.genres.orEmpty().mapTo(mutableSetOf()) { it.trim().lowercase() }
+        val titleKey = (current?.title ?: manga.title).searchKey()
+        return catalog
+            .distinctBy { it.title!!.searchKey() }
+            .filter { it.slug != manga.url && it.title!!.searchKey() != titleKey }
+            .sortedWith(
+                compareByDescending<MangaDto> { other -> other.genres.orEmpty().count { it.lowercase() in genres } }
+                    .thenBy { fnv1a("${manga.url}:${it.slug}") }
+                    .thenBy { it.slug },
             )
-        }
-
-    private class ChapterInfo(
-        val key: String,
-        val title: String,
-        val date: Long,
-        val order: Long,
-    ) {
-        val number = title.chapterNumber()
-
-        fun toSChapter(slug: String) = SChapter.create().apply {
-            name = title
-            date_upload = date
-            url = "/manga/$slug/chapter/$key"
-        }
+            .take(12)
+            .map { it.toSManga() }
     }
+
+    private fun fnv1a(text: String): UInt = text.fold(0x811c9dc5.toInt()) { hash, char -> (hash xor char.code) * 0x01000193 }.toUInt()
+
+    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/manga/${chapter.url}"
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        POST_URL_REGEX.find(chapter.url)?.let { match ->
-            return fetchBloggerPostPages(match.groupValues[2])
-        }
-
-        val (slug, key) = CHAPTER_URL_REGEX.find(chapter.url)?.destructured
-            ?: throw Exception("Unsupported chapter URL: ${chapter.url}")
-
-        fetchFirestorePages(slug, key)?.let { return it }
-
-        val title = fetchCatalog().find { it.slug == slug }?.title ?: return emptyList()
-        return fetchBloggerChapterPages(title, chapter.name)
+        val slug = chapter.url.substringBefore('/')
+        val images = chapter.memo["chapterId"]?.stringOrNull?.let { chapterId ->
+            listen(listOf(ListenTarget.document("manga/$slug/chapters/$chapterId")))
+                .singleOrNull()
+                ?.fieldsAs<ChapterDocDto>()
+                ?.imageUrls()
+        } ?: chapter.memo["postId"]?.stringOrNull?.let { postId ->
+            val url = BLOGGER_FEED.toHttpUrl().newBuilder()
+                .addPathSegment(postId)
+                .addQueryParameter("alt", "json")
+                .build()
+            val content = client.get(url, Fetch.SCRIPT).parseAs<BloggerPostDto>().entry.content.text
+            Jsoup.parseBodyFragment(content, BLOGGER_FEED).select("img[src]").map { it.absUrl("src") }
+        } ?: throw Exception("Muat ulang daftar chapter")
+        return images.mapIndexed { index, url -> Page(index, imageUrl = url.toFullSize()) }
     }
 
-    private suspend fun fetchFirestorePages(slug: String, key: String): List<Page>? {
-        val subcollectionImages = run {
-            val url = "https://firestore.googleapis.com/v1/projects/mikoroku/databases/(default)/documents/manga/$slug/chapters/$key"
-            val response = client.get(url, Fetch.XHR, ensureSuccess = false)
-            if (response.code != 200) {
-                response.close()
-                null
-            } else {
-                response.parseAs<FirestoreDoc>().fields.getStringList("images").takeIf { it.isNotEmpty() }
-            }
-        }
-        if (!subcollectionImages.isNullOrEmpty()) {
-            return subcollectionImages.toPages()
-        }
-
-        val fieldImages = fetchFirestoreDoc(slug)
-            ?.fields?.get("chapters.$key")
-            ?.mapValue?.fields
-            ?.getStringList("images")
-            .orEmpty()
-        if (fieldImages.isEmpty()) return null
-
-        return fieldImages.toPages()
+    // Full-size Google-hosted originals, as the site's reader requests them
+    private fun String.toFullSize(): String {
+        if (toHttpUrlOrNull()?.host?.endsWith("googleusercontent.com") != true) return this
+        return replaceFirst(IMAGE_PATH_SIZE_REGEX, "/s0/").replaceFirst(IMAGE_PARAM_SIZE_REGEX, "=s0")
     }
 
-    private suspend fun fetchBloggerPostPages(postId: String): List<Page> {
-        val url = "https://www.mikodrive.my.id/feeds/posts/default/$postId".toHttpUrl().newBuilder()
-            .addQueryParameter("alt", "json")
+    // The site's reader loads Google-throttled images through images.weserv.nl
+    private fun imageProxyInterceptor(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val response = chain.proceed(request)
+        if (response.request.url.host != "www.google.com" || !response.request.url.encodedPath.startsWith("/sorry")) return response
+        response.close()
+        val proxied = "https://images.weserv.nl/".toHttpUrl().newBuilder()
+            .addQueryParameter("url", request.url.toString())
             .build()
-
-        return client.get(url, Fetch.XHR).parseAs<BloggerEntryResponse>().entry.imageUrls().toPages()
+        return chain.proceed(request.newBuilder().url(proxied).build())
     }
 
-    private suspend fun fetchBloggerChapterPages(mangaTitle: String, chapterName: String): List<Page> {
-        val label = chapterName.chapterLabel() ?: return emptyList()
-        val number = label.chapterNumber()
+    override val supportsFilterFetching = true
 
-        return searchBlogger("https://www.mikodrive.my.id/feeds/posts/default", "$mangaTitle $label", 5)
-            .firstOrNull { it.chapterLabel(mangaTitle)?.chapterNumber() == number }
-            ?.imageUrls()
-            .orEmpty()
-            .toPages()
+    override suspend fun fetchFilterData(): JsonElement = fetchCatalog()
+        .flatMap { it.genres.orEmpty() }
+        .distinctBy { it.lowercase() }
+        .sorted()
+        .toJsonElement()
+
+    override fun getFilterList(data: JsonElement?): FilterList = FilterList(
+        listOfNotNull(
+            SortFilter(),
+            TypeFilter(),
+            data?.parseAs<List<String>>()?.takeIf { it.isNotEmpty() }?.let(::GenreFilter),
+        ),
+    )
+
+    // Firestore through the web SDK's Listen channel (its REST API answers 429)
+    private suspend fun listen(targets: List<ListenTarget>): List<FirestoreDocument> = try {
+        firestore.listen(targets)
+    } catch (e: IOException) {
+        throw Exception(LOAD_ERROR, e)
     }
 
-    private fun List<String>.toPages(): List<Page> = mapIndexed { index, url -> Page(index, imageUrl = url) }
+    private fun updatedSince(field: String, since: Long) = ListenTarget.query(
+        "",
+        structuredQuery("manga") {
+            where(gt(field, since))
+            orderBy(field)
+            orderBy("__name__")
+        },
+    )
 
-    private suspend fun fetchCatalog(): List<CatalogEntry> {
-        val catalog = client.get("https://raw.githubusercontent.com/moemaomao/mymangadata/main/all-manga.json", Fetch.XHR).parseAs<List<CatalogEntry>>()
-        return catalog
-    }
+    private fun collection(slug: String, collectionId: String) = ListenTarget.query("manga/$slug", structuredQuery(collectionId) { orderBy("__name__") })
 
-    private suspend fun fetchFirestoreDoc(slug: String): FirestoreMap? {
-        val url = "https://firestore.googleapis.com/v1/projects/mikoroku/databases/(default)/documents/manga/$slug"
+    private fun FirestoreDocument.toManga(): MangaDto = JsonObject(fields + ("slug" to JsonPrimitive(id))).parseAs()
 
-        val response = client.get(url, Fetch.XHR, ensureSuccess = false)
-        if (response.code != 200) {
-            response.close()
-            return null
+    private fun ChapterRow.toSChapter(slug: String, pagesChapterId: String?) = SChapter.create().apply {
+        url = "$slug/$number"
+        name = this@toSChapter.name
+        date_upload = date
+        memo = buildJsonObject {
+            if (pagesChapterId != null) put("chapterId", pagesChapterId) else put("postId", postId)
         }
-        return response.parseAs<FirestoreMap>()
     }
 
-    private suspend fun searchBlogger(feedUrl: String, query: String, maxResults: Int): List<BloggerEntry> {
-        searchBloggerWithQuery(feedUrl, query, maxResults).takeIf { it.isNotEmpty() }?.let { return it }
+    private class ChapterRow(
+        val number: String,
+        val name: String,
+        val date: Long,
+        val chapterId: String? = null,
+        val postId: String? = null,
+        val hasImages: Boolean = false,
+    )
 
-        // Blogger's q= doesn't match "2" with "II", so retry with the
-        // trailing number/roman numeral stripped (e.g. "isekai furin 2" -> "isekai furin").
-        val stripped = query.replace(Regex("\\s+(\\d+|[ivxl]+)$", RegexOption.IGNORE_CASE), "").trim()
-        if (stripped.isNotBlank() && stripped != query) {
-            searchBloggerWithQuery(feedUrl, stripped, maxResults).takeIf { it.isNotEmpty() }?.let { return it }
-        }
+    private fun BloggerEntry.chapterNumber(): String? = findChapterNumber(title.text)
+        ?: link.firstOrNull { it.rel == "alternate" }?.href?.let { CHAPTER_URL_REGEX.find(it)?.groupValues?.get(1)?.toChapterNumber() }
 
-        // For conversion mismatches (e.g. "konten" vs "tamashiten"),
-        // trying progressively shorter queries. The titleWordsMatch filter in toSChapter will reject false positives.
-        val words = query.split(Regex("\\s+")).filter { it.isNotBlank() }
-        for (n in listOf(4, 3)) {
-            if (words.size > n) {
-                val short = words.take(n).joinToString(" ")
-                searchBloggerWithQuery(feedUrl, short, maxResults).takeIf { it.isNotEmpty() }?.let { return it }
-            }
-        }
-        return emptyList()
+    // The site's order: "Chapter N", "第N話", "#N", then the last number
+    private fun findChapterNumber(title: String): String? {
+        val match = CHAPTER_TITLE_REGEX.find(title)
+            ?: JAPANESE_CHAPTER_REGEX.find(title)
+            ?: HASH_CHAPTER_REGEX.find(title)
+            ?: NUMBER_REGEX.findAll(title).lastOrNull()
+        return match?.groupValues?.get(1)?.toChapterNumber()
     }
 
-    private suspend fun searchBloggerWithQuery(feedUrl: String, query: String, maxResults: Int): List<BloggerEntry> {
-        val url = feedUrl.toHttpUrl().newBuilder()
-            .addQueryParameter("alt", "json")
-            .addQueryParameter("max-results", maxResults.toString())
-            .addQueryParameter("q", query)
-            .build()
+    private fun String.toChapterNumber(): String? = replace(NUMBER_SEPARATOR_REGEX, ".").toDoubleOrNull()?.toString()?.removeSuffix(".0")
 
-        return client.get(url, Fetch.XHR).parseAs<BloggerFeedResponse>().feed.entry
-    }
-
-    private fun String.normalize(): String = normalized()
-
-    private fun String?.nonBlank(): String? = this?.takeIf { it.isNotBlank() }
+    private fun String.searchKey() = lowercase().replace(NON_ALPHANUMERIC_REGEX, "")
 
     companion object {
-        private val CHAPTER_URL_REGEX = """/manga/([^/]+)/chapter/([^/]+)""".toRegex()
-        private val POST_URL_REGEX = """/manga/([^/]+)/post/([^/]+)""".toRegex()
+        private const val FIREBASE_PROJECT = "mikoroku"
+        private const val FIREBASE_API_KEY = "AIzaSyAi8z8oGGNJSNe87UVWh3FagJZSy_uhuoI"
+        private const val FIREBASE_APP_ID = "1:271920446600:web:974b11c707ebc11a7bf33d"
+        private const val LOAD_ERROR = "Server tidak merespons, coba lagi"
+        private const val BLOGGER_FEED = "https://www.mikodrive.my.id/feeds/posts/default"
+        private val CHAPTER_TITLE_REGEX = """(?:chapters?|ch\.?|chap\.?|ep\.?|episode)\s*[:\-]?\s*(\d+(?:[.,．]\d+)?)""".toRegex(RegexOption.IGNORE_CASE)
+        private val JAPANESE_CHAPTER_REGEX = """第\s*(\d+(?:[.,．]\d+)?)""".toRegex()
+        private val HASH_CHAPTER_REGEX = """#\s*(\d+(?:[.,．]\d+)?)""".toRegex()
+        private val NUMBER_REGEX = """(\d+(?:[.,．]\d+)?)""".toRegex()
+        private val CHAPTER_URL_REGEX = """(?:chapter|ch)[_-]?(\d+(?:[.\-]\d+)?)""".toRegex(RegexOption.IGNORE_CASE)
+        private val NUMBER_SEPARATOR_REGEX = """[,_．\-]""".toRegex()
+        private val NON_ALPHANUMERIC_REGEX = """[^a-z0-9]""".toRegex()
+        private val IMAGE_PATH_SIZE_REGEX = """/(?:s\d+(?:-c)?|w\d+-h\d+(?:-[a-z0-9-]+)?)/""".toRegex(RegexOption.IGNORE_CASE)
+        private val IMAGE_PARAM_SIZE_REGEX = """=(?:s\d+(?:-c)?|w\d+-h\d+)(?:-[a-z0-9-]+)?(?=$|[?#])""".toRegex(RegexOption.IGNORE_CASE)
     }
 }

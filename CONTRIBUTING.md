@@ -1194,6 +1194,43 @@ Entry names are read as UTF-8 unless the archive stores them in a local charset 
 
 To serve entries as pages from an image interceptor, which can't suspend, put the entry's fields in the page URL (`localHeaderAllowance` too, for long names) and read it with the blocking building blocks: `chain.proceed(request.newBuilder().range(dataRange(offset, compressedSize, localHeaderAllowance)).build())`, then `readEntry(response.rangeSource(), compressedSize, method)`; `rangeSource()` throws an `IOException` when the server ignored the Range header. Malformed or encrypted entries throw `ZipException`, an `IOException`, so they fail the image load like any network error.
 
+##### Firestore - `Firestore` / `structuredQuery` / `fieldsAs`
+
+For sites that read a public Firebase Firestore database, the `keiyoushi.firestore` package reads it anonymously, the way the site's web client does, and hands back each document's fields as plain JSON:
+
+```kotlin
+import keiyoushi.firestore.Firestore
+import keiyoushi.firestore.ListenTarget
+import keiyoushi.firestore.structuredQuery
+
+private val firestore = Firestore(
+    PROJECT_ID,
+    apiKey = API_KEY,
+    appId = APP_ID, // only needed for listen
+    client = { client },
+    headers = { headers },
+)
+
+// One document, read into a @Serializable DTO:
+val manga = firestore.getDocument("manga/$id").fieldsAs<MangaDto>()
+
+// A whole collection, following every page:
+val all = firestore.listAllDocuments("manga", mask = listOf("title", "cover"))
+    .map { it.id to it.fieldsAs<MangaDto>() }
+
+// A query under a parent document:
+val query = structuredQuery("chapters") {
+    where(eq("public", true))
+    orderBy("number", descending = true)
+}
+val chapters = firestore.runQuery(query, parent = "manga/$id")
+
+// Through the Listen channel:
+val viaListen = firestore.listen(listOf(ListenTarget.document("manga/$id")))
+```
+
+Take `projectId`, `apiKey` and `appId` from the site's Firebase config. Paths are relative to the database's `documents` root. `listen` reads through the web SDK's Listen channel and keeps working for projects whose REST quota is spent (REST answers `RESOURCE_EXHAUSTED`). Errors throw `FirestoreException`, an `IOException`; check its `status` (`NOT_FOUND`, `PERMISSION_DENIED`, `RESOURCE_EXHAUSTED`, ...) to tell them apart. Each call takes an optional `headers` that replaces the constructor's, e.g. for a signed-in session.
+
 ##### Jsoup helpers - `asJsoup` / `attrOrNull` / `textOrNull`
 
 `keiyoushi.utils` provides convenient extensions for Jsoup parsing:

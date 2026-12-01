@@ -4,15 +4,7 @@ import android.content.SharedPreferences
 import androidx.preference.EditTextPreference
 import androidx.preference.MultiSelectListPreference
 import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.extension.en.mangamo.MangamoHelper.Companion.parseJson
-import eu.kanade.tachiyomi.extension.en.mangamo.dto.ChapterDto
-import eu.kanade.tachiyomi.extension.en.mangamo.dto.DocumentDto
-import eu.kanade.tachiyomi.extension.en.mangamo.dto.PageDto
-import eu.kanade.tachiyomi.extension.en.mangamo.dto.QueryResultDto
-import eu.kanade.tachiyomi.extension.en.mangamo.dto.SeriesDto
-import eu.kanade.tachiyomi.extension.en.mangamo.dto.UserDto
-import eu.kanade.tachiyomi.extension.en.mangamo.dto.documents
-import eu.kanade.tachiyomi.extension.en.mangamo.dto.elements
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
@@ -20,19 +12,29 @@ import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.firestore.Firestore
+import keiyoushi.firestore.FirestoreDocument
+import keiyoushi.firestore.StructuredQueryBuilder
+import keiyoushi.firestore.structuredQuery
 import keiyoushi.network.Fetch
-import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.utils.parseAs
+import keiyoushi.utils.toJsonRequestBody
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import okhttp3.FormBody
+import okhttp3.Headers
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
-import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.Response
-import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 @Source
 abstract class Mangamo :
@@ -41,212 +43,83 @@ abstract class Mangamo :
 
     private val preferences: SharedPreferences by getPreferencesLazy()
 
-    private val helper = MangamoHelper(headers)
-
-    private var userToken = ""
-        get() {
-            if (field == "") {
-                field = preferences.getString(MangamoConstants.USER_TOKEN_PREF, "")!!
-
-                if (field == "") {
-                    field = MangamoAuth.createAnonymousUserToken(client)
-                    preferences.edit()
-                        .putString(MangamoConstants.USER_TOKEN_PREF, field)
-                        .apply()
-                }
-            }
-            return field
-        }
-
-    private val auth by cachedBy({ userToken }) {
-        MangamoAuth(helper, client, userToken)
-    }
-
-    private val firestore by cachedBy({ auth }) {
-        FirestoreRequestFactory(helper, auth)
-    }
-
-    private suspend fun getUser(): UserDto {
-        val request = firestore.getDocument("Users/$userToken") {
-            fields = listOf(UserDto::isSubscribed.name)
-        }
-        return client.get(request.url, request.headers, Fetch.XHR).use { response ->
-            response.body.string().parseJson<DocumentDto<UserDto>>().fields
-        }
-    }
+    private val firestore = Firestore("mangamoapp1", client = { client }, headers = { headers })
 
     private val coinMangaPref
-        get() = preferences.getStringSet(MangamoConstants.HIDE_COIN_MANGA_PREF, setOf())!!
+        get() = preferences.getStringSet(HIDE_COIN_MANGA_PREF, emptySet())!!
     private val exclusivesOnlyPref
-        get() = preferences.getStringSet(MangamoConstants.EXCLUSIVES_ONLY_PREF, setOf())!!
-
-    override fun OkHttpClient.Builder.configureClient() = addNetworkInterceptor {
-        val request = it.request()
-        val response = it.proceed(request)
-
-        if (request.url.toString().startsWith("${MangamoConstants.FIREBASE_FUNCTION_BASE_PATH}/page")) {
-            if (response.code == 401) {
-                throw IOException("You don't have access to this chapter")
-            }
-        }
-        response
-    }
-        .addNetworkInterceptor {
-            val response = it.proceed(it.request())
-
-            // Add Cache-Control to Firestore queries
-            if (it.request().url.toString().startsWith(MangamoConstants.FIRESTORE_API_BASE_PATH)) {
-                return@addNetworkInterceptor response.newBuilder()
-                    .header("Cache-Control", "public, max-age=${MangamoConstants.FIRESTORE_CACHE_LENGTH}")
-                    .build()
-            }
-            response
-        }
-
-    private val seriesRequiredFields = listOf(
-        SeriesDto::id.name,
-        SeriesDto::name.name,
-        SeriesDto::name_lowercase.name,
-        SeriesDto::description.name,
-        SeriesDto::authors.name,
-        SeriesDto::genres.name,
-        SeriesDto::ongoing.name,
-        SeriesDto::releaseStatusTag.name,
-        SeriesDto::titleArt.name,
-    )
-
-    private fun processSeries(dto: SeriesDto) = SManga.create().apply {
-        author = dto.authors?.joinToString { it.name }
-        description = dto.description
-        genre = dto.genres?.joinToString { it.name }
-        status = helper.getSeriesStatus(dto)
-        thumbnail_url = dto.titleArt
-        title = dto.name!!
-        url = helper.getSeriesUrl(dto)
-        initialized = true
-    }
-
-    private fun parseMangaPage(response: Response, filterPredicate: (SeriesDto) -> Boolean = { true }): MangasPage {
-        val collection = response.body.string().parseJson<QueryResultDto<SeriesDto>>()
-
-        val isDone = collection.documents.size < MangamoConstants.BROWSE_PAGE_SIZE
-
-        val results = collection.elements.filter(filterPredicate)
-
-        return MangasPage(results.map { processSeries(it) }, !isDone)
-    }
-
-    // Popular manga
+        get() = preferences.getStringSet(EXCLUSIVES_ONLY_PREF, emptySet())!!
 
     override suspend fun getPopularManga(page: Int): MangasPage {
-        val request = firestore.getCollection("Series") {
-            limit = MangamoConstants.BROWSE_PAGE_SIZE
-            offset = (page - 1) * MangamoConstants.BROWSE_PAGE_SIZE
-
-            val fields = seriesRequiredFields.toMutableList()
-            this.fields = fields
-
-            if (coinMangaPref.contains(MangamoConstants.HIDE_COIN_MANGA_OPTION_IN_BROWSE)) {
-                fields += SeriesDto::onlyTransactional.name
-            }
-
-            val prefFilters =
-                if (exclusivesOnlyPref.contains(MangamoConstants.EXCLUSIVES_ONLY_OPTION_IN_BROWSE)) {
-                    isEqual(SeriesDto::onlyOnMangamo.name, true)
-                } else {
-                    null
-                }
-
-            filter = and(
-                *listOfNotNull(
-                    isEqual(SeriesDto::enabled.name, true),
-                    prefFilters,
-                ).toTypedArray(),
-            )
-        }
-
-        return client.post(request.url, request.headers, Fetch.XHR, request.body!!).use { response ->
-            parseMangaPage(response) {
-                !(coinMangaPref.contains(MangamoConstants.HIDE_COIN_MANGA_OPTION_IN_BROWSE) && it.onlyTransactional == true)
-            }
+        val hideCoinManga = OPTION_IN_BROWSE in coinMangaPref
+        val exclusivesOnly = OPTION_IN_BROWSE in exclusivesOnlyPref
+        return getSeriesPage("popular $hideCoinManga $exclusivesOnly", page, { !(hideCoinManga && it.onlyTransactional == true) }) {
+            val enabled = eq("enabled", true)
+            where(if (exclusivesOnly) and(enabled, eq("onlyOnMangamo", true)) else enabled)
         }
     }
-
-    // Latest manga
 
     override suspend fun getLatestUpdates(page: Int): MangasPage {
-        val request = firestore.getCollection("Series") {
-            limit = MangamoConstants.BROWSE_PAGE_SIZE
-            offset = (page - 1) * MangamoConstants.BROWSE_PAGE_SIZE
-
-            val fields = seriesRequiredFields.toMutableList()
-            this.fields = fields
-
-            fields += SeriesDto::enabled.name
-
-            if (coinMangaPref.contains(MangamoConstants.HIDE_COIN_MANGA_OPTION_IN_BROWSE)) {
-                fields += SeriesDto::onlyTransactional.name
-            }
-
-            if (exclusivesOnlyPref.contains(MangamoConstants.EXCLUSIVES_ONLY_OPTION_IN_BROWSE)) {
-                fields += SeriesDto::onlyOnMangamo.name
-            }
-
-            orderBy = listOf(descending(SeriesDto::updatedAt.name))
-
-            // Filters can't be used with orderBy because firebase wants there to be indexes
-            // on various fields to support those queries and we can't create them.
-            // Therefore, all filtering has to be done on the client in the parse method.
+        val hideCoinManga = OPTION_IN_BROWSE in coinMangaPref
+        val exclusivesOnly = OPTION_IN_BROWSE in exclusivesOnlyPref
+        // A filter next to orderBy needs a composite index the project doesn't have
+        val predicate = { series: SeriesDto ->
+            series.enabled == true &&
+                !(hideCoinManga && series.onlyTransactional == true) &&
+                !(exclusivesOnly && series.onlyOnMangamo != true)
         }
-
-        return client.post(request.url, request.headers, Fetch.XHR, request.body!!).use { response ->
-            parseMangaPage(response) {
-                it.enabled == true &&
-                    !(coinMangaPref.contains(MangamoConstants.HIDE_COIN_MANGA_OPTION_IN_BROWSE) && it.onlyTransactional == true) &&
-                    !(exclusivesOnlyPref.contains(MangamoConstants.EXCLUSIVES_ONLY_OPTION_IN_BROWSE) && it.onlyOnMangamo != true)
-            }
+        return getSeriesPage("latest $hideCoinManga $exclusivesOnly", page, predicate) {
+            orderBy("updatedAt", descending = true)
         }
     }
-
-    // Search manga
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val request = firestore.getCollection("Series") {
-            limit = MangamoConstants.BROWSE_PAGE_SIZE
-            offset = (page - 1) * MangamoConstants.BROWSE_PAGE_SIZE
-
-            val fields = seriesRequiredFields.toMutableList()
-            this.fields = fields
-
-            if (coinMangaPref.contains(MangamoConstants.HIDE_COIN_MANGA_OPTION_IN_BROWSE)) {
-                fields += SeriesDto::onlyTransactional.name
-            }
-
-            if (exclusivesOnlyPref.contains(MangamoConstants.EXCLUSIVES_ONLY_OPTION_IN_SEARCH)) {
-                fields += SeriesDto::onlyOnMangamo.name
-            }
-
-            // Adding additional filters makes Firestore complain about wanting an index
-            // so we filter on the client in parse, just like for Latest.
-
-            filter = and(
-                isEqual(SeriesDto::enabled.name, true),
-                isGreaterThanOrEqual(SeriesDto::name_lowercase.name, query.lowercase()),
-                isLessThanOrEqual(SeriesDto::name_lowercase.name, query.lowercase() + "\uf8ff"),
-            )
+        val hideCoinManga = OPTION_IN_SEARCH in coinMangaPref
+        val exclusivesOnly = OPTION_IN_SEARCH in exclusivesOnlyPref
+        val prefix = query.lowercase()
+        // Further filters need a composite index the project doesn't have
+        val predicate = { series: SeriesDto ->
+            !(hideCoinManga && series.onlyTransactional == true) &&
+                !(exclusivesOnly && series.onlyOnMangamo != true)
         }
-
-        return client.post(request.url, request.headers, Fetch.XHR, request.body!!).use { response ->
-            parseMangaPage(response) {
-                !(coinMangaPref.contains(MangamoConstants.HIDE_COIN_MANGA_OPTION_IN_SEARCH) && it.onlyTransactional == true) &&
-                    !(exclusivesOnlyPref.contains(MangamoConstants.EXCLUSIVES_ONLY_OPTION_IN_SEARCH) && it.onlyOnMangamo != true)
-            }
+        return getSeriesPage("search $hideCoinManga $exclusivesOnly $prefix", page, predicate) {
+            where(and(eq("enabled", true), ge("name_lowercase", prefix), le("name_lowercase", prefix + "\uf8ff")))
         }
     }
 
-    // Manga details
+    // Next start offset per listing; without one, page N starts where it would if no page skipped entries
+    private val nextOffsets = ConcurrentHashMap<String, Int>()
 
-    override fun getMangaUrl(manga: SManga): String = baseUrl + manga.url
+    // Filtered client-side: an empty page would end paging, so read on until one has entries
+    private suspend fun getSeriesPage(
+        key: String,
+        page: Int,
+        predicate: (SeriesDto) -> Boolean,
+        block: StructuredQueryBuilder.() -> Unit,
+    ): MangasPage {
+        var nextOffset = if (page == 1) 0 else nextOffsets[key] ?: ((page - 1) * PAGE_SIZE)
+        val headers = session().headers()
+        while (true) {
+            val query = structuredQuery("Series") {
+                select(*SERIES_FIELDS, "enabled", "onlyOnMangamo", "onlyTransactional")
+                offset(nextOffset)
+                limit(PAGE_SIZE)
+                block()
+            }
+            val series = firestore.runQuery(query, headers = headers).map { it.fieldsAs<SeriesDto>() }
+            nextOffset += series.size
+            nextOffsets[key] = nextOffset
+            val mangas = series.filter(predicate).map { it.toSManga() }
+            val hasNextPage = series.size == PAGE_SIZE
+            if (mangas.isNotEmpty() || !hasNextPage) return MangasPage(mangas, hasNextPage)
+        }
+    }
+
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host.removePrefix("www.")) return null
+        val seriesId = url.queryParameter(SERIES_QUERY_PARAM)?.toIntOrNull() ?: return null
+        return getSeries(seriesId, SERIES_FIELDS.toList()).fieldsAs<SeriesDto>().toSManga()
+    }
 
     override suspend fun fetchMangaUpdate(
         manga: SManga,
@@ -254,186 +127,185 @@ abstract class Mangamo :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate = coroutineScope {
-        val uri = getMangaUrl(manga).toHttpUrl()
-        val seriesId = uri.queryParameter(MangamoConstants.SERIES_QUERY_PARAM)!!.toInt()
-
-        val seriesDeferred = async {
-            if (fetchDetails || fetchChapters) {
-                val request = firestore.getDocument("Series/$seriesId") {
-                    fields = buildList {
-                        if (fetchDetails) {
-                            addAll(seriesRequiredFields)
-                        }
-                        if (fetchChapters) {
-                            add(SeriesDto::maxFreeChapterNumber.name)
-                            add(SeriesDto::maxMeteredReadingChapterNumber.name)
-                            add(SeriesDto::onlyTransactional.name)
-                        }
-                    }
-                }
-                client.get(request.url, request.headers, Fetch.XHR).use { response ->
-                    response.body.string().parseJson<DocumentDto<SeriesDto>>().fields
-                }
-            } else {
-                null
-            }
+        val seriesId = getMangaUrl(manga).toHttpUrl().queryParameter(SERIES_QUERY_PARAM)!!.toInt()
+        val mask = buildList {
+            if (fetchDetails) addAll(SERIES_FIELDS)
+            if (fetchChapters) addAll(SERIES_ACCESS_FIELDS)
         }
-        val chaptersDeferred = async {
-            if (fetchChapters) {
-                val request = firestore.getCollection("Series/$seriesId/chapters") {
-                    fields = listOf(
-                        ChapterDto::alwaysFree.name,
-                        ChapterDto::enabled.name,
-                        ChapterDto::id.name,
-                        ChapterDto::seriesId.name,
-                        ChapterDto::chapterNumber.name,
-                        ChapterDto::name.name,
-                        ChapterDto::createdAt.name,
-                        ChapterDto::onlyTransactional.name,
-                        ChapterDto::type.name,
-                    )
+        val series = async { getSeries(seriesId, mask) }
+        val user = async { if (fetchChapters) getUser() else null }
+        val chapterList = if (fetchChapters) getChapters(seriesId) else null
 
-                    orderBy = listOf(descending(ChapterDto::chapterNumber.name))
-                }
-                client.post(request.url, request.headers, Fetch.XHR, request.body!!).use { response ->
-                    response.body.string().parseJson<QueryResultDto<ChapterDto>>().elements
-                }
-            } else {
-                null
-            }
+        SMangaUpdate(
+            manga = if (fetchDetails) series.await().fieldsAs<SeriesDto>().toSManga() else manga,
+            chapters = chapterList?.toSChapters(series.await().fieldsAs(), user.await()?.isSubscribed == true) ?: chapters,
+        )
+    }
+
+    private suspend fun getSeries(seriesId: Int, mask: List<String>): FirestoreDocument = firestore.getDocument("Series/$seriesId", mask, session().headers())
+
+    private suspend fun getChapters(seriesId: Int): List<ChapterDto> {
+        val query = structuredQuery("chapters") {
+            select("alwaysFree", "enabled", "id", "seriesId", "chapterNumber", "name", "createdAt", "onlyTransactional", "type")
+            orderBy("chapterNumber", descending = true)
         }
+        return firestore.runQuery(query, "Series/$seriesId", session().headers()).map { it.fieldsAs<ChapterDto>() }
+    }
 
-        val series = seriesDeferred.await()
-        val chapterList = chaptersDeferred.await()
-        val hideCoinChapters = coinMangaPref.contains(MangamoConstants.HIDE_COIN_MANGA_OPTION_CHAPTERS)
+    private suspend fun getUser(): UserDto {
+        val session = session()
+        return firestore.getDocument("Users/${session.userId}", listOf("isSubscribed"), session.headers()).fieldsAs<UserDto>()
+    }
 
-        if (series == null) return@coroutineScope SMangaUpdate(manga, chapters)
+    private fun List<ChapterDto>.toSChapters(series: SeriesAccessDto, isSubscribed: Boolean): List<SChapter> {
+        val hideCoinChapters = HIDE_COIN_MANGA_OPTION_CHAPTERS in coinMangaPref
+        return mapNotNull { chapter ->
+            if (chapter.enabled != true) return@mapNotNull null
+            val chapterNumber = chapter.chapterNumber ?: return@mapNotNull null
 
-        val updatedManga = if (fetchDetails) processSeries(series) else manga
-        val updatedChapters = if (chapterList != null) {
-            val isUserSubscribed = getUser().isSubscribed == true
+            val isFree = chapter.alwaysFree == true || chapterNumber <= (series.maxFreeChapterNumber ?: 0.0)
+            val isMetered = chapterNumber <= (series.maxMeteredChapterNumber ?: 0f)
+            val isCoin = chapter.onlyTransactional == true || (series.onlyTransactional == true && chapter.isVolume && !isFree)
+            if (hideCoinChapters && isCoin) return@mapNotNull null
 
-            chapterList.mapNotNull { chapter ->
-                if (chapter.enabled != true) {
-                    return@mapNotNull null
-                }
-
-                val chapterNumber = chapter.chapterNumber!!
-                val isFreeChapter = chapter.alwaysFree == true || chapterNumber <= (series.maxFreeChapterNumber ?: 0)
-                val isMeteredChapter = chapterNumber <= (series.maxMeteredReadingChapterNumber?.toFloatOrNull() ?: 0f)
-                val isCoinChapter = chapter.onlyTransactional == true || (series.onlyTransactional == true && chapter.isVolume && !isFreeChapter)
-
-                if (hideCoinChapters && isCoinChapter) {
-                    return@mapNotNull null
-                }
-
-                SChapter.create().apply {
-                    chapter_number = chapterNumber
-                    date_upload = chapter.createdAt!!
-                    name = chapter.name +
-                        if (isCoinChapter) {
-                            " \uD83E\uDE99" // coin emoji
-                        } else if (isFreeChapter || isUserSubscribed) {
-                            ""
-                        } else if (isMeteredChapter) {
-                            " \uD83D\uDD52" // three-o-clock emoji
-                        } else {
-                            // subscriber chapter
-                            " \uD83D\uDD12" // lock emoji
-                        }
-                    url = helper.getChapterUrl(chapter)
-                }
-            }
-        } else {
-            chapters
+            chapter.toSChapter(
+                chapterNumber,
+                when {
+                    isCoin -> " \uD83E\uDE99" // coin
+                    isFree || isSubscribed -> ""
+                    isMetered -> " \uD83D\uDD52" // clock
+                    else -> " \uD83D\uDD12" // lock
+                },
+            )
         }
-
-        SMangaUpdate(updatedManga, updatedChapters)
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val uri = (baseUrl + chapter.url).toHttpUrl()
+        val url = getChapterUrl(chapter).toHttpUrl()
+        val seriesId = url.queryParameter(SERIES_QUERY_PARAM)!!.toInt()
+        val chapterId = url.queryParameter(CHAPTER_QUERY_PARAM)!!.toInt()
+        val body = PageRequestDto(session().idToken).toJsonRequestBody()
+        val pages = client.post("$FUNCTIONS_URL/page/$seriesId/$chapterId", Fetch.XHR, body, ensureSuccess = false).use { response ->
+            when {
+                response.code == 401 -> throw Exception("You don't have access to this chapter. Paying users can enter their user token in the extension settings.")
+                !response.isSuccessful -> throw HttpException(response.code)
+                else -> response.parseAs<List<PageDto>>()
+            }
+        }
+        return pages.sortedBy { it.pageNumber }.mapIndexed { index, page -> Page(index, imageUrl = page.uri) }
+    }
 
-        val seriesId = uri.queryParameter(MangamoConstants.SERIES_QUERY_PARAM)!!.toInt()
-        val chapterId = uri.queryParameter(MangamoConstants.CHAPTER_QUERY_PARAM)!!.toInt()
-        val response = client.post(
-            "${MangamoConstants.FIREBASE_FUNCTION_BASE_PATH}/page/$seriesId/$chapterId",
-            helper.jsonHeaders,
-            Fetch.XHR,
-            "{\"idToken\":\"${auth.getIdToken()}\"}".toRequestBody(),
-        )
-        val data = response.use { it.body.string().parseJson<List<PageDto>>() }
+    private val sessionMutex = Mutex()
+    private var currentSession: Session? = null
 
-        return data.map {
-            Page(it.pageNumber - 1, imageUrl = it.uri)
-        }.sortedBy { it.index }
+    private suspend fun session(): Session = sessionMutex.withLock {
+        val userId = preferences.getString(USER_TOKEN_PREF, "")!!.ifEmpty {
+            signUp().also { preferences.edit().putString(USER_TOKEN_PREF, it).apply() }
+        }
+        val session = currentSession?.takeIf { it.userId == userId }
+        when {
+            session == null -> logIn(userId)
+            session.expiresAt.hasPassedNow() -> refresh(session) ?: logIn(userId)
+            else -> session
+        }.also { currentSession = it }
+    }
+
+    private fun Session.headers(): Headers = headersBuilder().set("Authorization", "Bearer $idToken").build()
+
+    private suspend fun signUp(): String {
+        val url = "$IDENTITY_TOOLKIT_URL:signUp".toHttpUrl().newBuilder().addQueryParameter("key", FIREBASE_API_KEY).build()
+        return client.post(url, Fetch.XHR, SignUpRequestDto(returnSecureToken = true).toJsonRequestBody())
+            .parseAs<SignUpDto>().localId
+    }
+
+    private suspend fun logIn(userId: String): Session {
+        val loginBody = LoginRequestDto(PurchaserInfoDto(userId)).toJsonRequestBody()
+        val customToken = client.post("$FUNCTIONS_URL/v3/login", Fetch.XHR, loginBody).parseAs<LoginDto>().accessToken
+
+        val url = "$IDENTITY_TOOLKIT_URL:signInWithCustomToken".toHttpUrl().newBuilder().addQueryParameter("key", FIREBASE_API_KEY).build()
+        val token = client.post(url, Fetch.XHR, CustomTokenRequestDto(customToken, returnSecureToken = true).toJsonRequestBody())
+            .parseAs<TokenDto>()
+        return Session(userId, token.idToken, token.refreshToken, token.expiresIn)
+    }
+
+    // Null when the refresh token is no longer valid
+    private suspend fun refresh(session: Session): Session? {
+        val url = "https://securetoken.googleapis.com/v1/token".toHttpUrl().newBuilder().addQueryParameter("key", FIREBASE_API_KEY).build()
+        val body = FormBody.Builder()
+            .add("grant_type", "refresh_token")
+            .add("refresh_token", session.refreshToken)
+            .build()
+        val token = client.post(url, Fetch.XHR, body, ensureSuccess = false).use { response ->
+            when {
+                response.code == 400 -> return null
+                !response.isSuccessful -> throw HttpException(response.code)
+                else -> response.parseAs<RefreshedTokenDto>()
+            }
+        }
+        return Session(session.userId, token.idToken, token.refreshToken, token.expiresIn)
     }
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
-        val userTokenPref = EditTextPreference(screen.context).apply {
-            key = MangamoConstants.USER_TOKEN_PREF
-            summary = "If you are a paying user, enter your user token to authenticate."
+        EditTextPreference(screen.context).apply {
+            key = USER_TOKEN_PREF
             title = "User Token"
-
+            summary = "If you are a paying user, enter your user token to authenticate."
             dialogMessage = """
             Copy your token from the Mangamo app by going to My Manga > Profile icon (top right) > About and tapping on the "User" string at the bottom.
 
             Then replace the auto-generated token you see below with your personal token.
             """.trimIndent()
-
             setDefaultValue("")
+        }.also(screen::addPreference)
 
-            setOnPreferenceChangeListener { _, newValue ->
-                userToken = newValue as String
-                true
-            }
-        }
-
-        val hideCoinMangaPref = MultiSelectListPreference(screen.context).apply {
-            key = MangamoConstants.HIDE_COIN_MANGA_PREF
+        MultiSelectListPreference(screen.context).apply {
+            key = HIDE_COIN_MANGA_PREF
             title = "Hide Coin Manga"
-
             summary = """
             Hide manga that require coins.
 
             For technical reasons, manga where a subscription only gives access to some chapters are not considered coin manga, even if coins are required to access all chapters.
             """.trimIndent()
+            entries = arrayOf("Hide in Popular/Latest", "Hide in Search", "Hide Coin Chapters")
+            entryValues = arrayOf(OPTION_IN_BROWSE, OPTION_IN_SEARCH, HIDE_COIN_MANGA_OPTION_CHAPTERS)
+            setDefaultValue(emptySet<String>())
+        }.also(screen::addPreference)
 
-            entries = arrayOf(
-                "Hide in Popular/Latest",
-                "Hide in Search",
-                "Hide Coin Chapters",
-            )
-
-            entryValues = arrayOf(
-                MangamoConstants.HIDE_COIN_MANGA_OPTION_IN_BROWSE,
-                MangamoConstants.HIDE_COIN_MANGA_OPTION_IN_SEARCH,
-                MangamoConstants.HIDE_COIN_MANGA_OPTION_CHAPTERS,
-            )
-
-            setDefaultValue(setOf<String>())
-        }
-
-        val exclusivesOnly = MultiSelectListPreference(screen.context).apply {
-            key = MangamoConstants.EXCLUSIVES_ONLY_PREF
+        MultiSelectListPreference(screen.context).apply {
+            key = EXCLUSIVES_ONLY_PREF
             title = "Only Show Exclusives"
             summary = "Only show Mangamo-exclusive manga."
+            entries = arrayOf("In Popular/Latest", "In Search")
+            entryValues = arrayOf(OPTION_IN_BROWSE, OPTION_IN_SEARCH)
+            setDefaultValue(emptySet<String>())
+        }.also(screen::addPreference)
+    }
 
-            entries = arrayOf(
-                "In Popular/Latest",
-                "In Search",
-            )
+    private class Session(val userId: String, val idToken: String, val refreshToken: String, expiresIn: Long) {
+        val expiresAt: TimeMark = TimeSource.Monotonic.markNow() + (expiresIn - 1).seconds
+    }
 
-            entryValues = arrayOf(
-                MangamoConstants.EXCLUSIVES_ONLY_OPTION_IN_BROWSE,
-                MangamoConstants.EXCLUSIVES_ONLY_OPTION_IN_SEARCH,
-            )
+    companion object {
+        private const val USER_TOKEN_PREF = "userToken"
+        private const val HIDE_COIN_MANGA_PREF = "hideCoinManga"
+        private const val EXCLUSIVES_ONLY_PREF = "onlyShowExclusives"
 
-            setDefaultValue(setOf<String>())
-        }
+        private const val OPTION_IN_BROWSE = "inBrowse"
+        private const val OPTION_IN_SEARCH = "inSearch"
+        private const val HIDE_COIN_MANGA_OPTION_CHAPTERS = "chapters"
 
-        screen.addPreference(userTokenPref)
-        screen.addPreference(hideCoinMangaPref)
-        screen.addPreference(exclusivesOnly)
+        private const val FIREBASE_API_KEY = "AIzaSyCU00GBJ4BPSK5owyaXvHZIXwMJ5Rq5F8c"
+        private const val FUNCTIONS_URL = "https://us-central1-mangamoapp1.cloudfunctions.net/api"
+        private const val IDENTITY_TOOLKIT_URL = "https://identitytoolkit.googleapis.com/v1/accounts"
+
+        private const val PAGE_SIZE = 50
+
+        private val SERIES_FIELDS = arrayOf(
+            "id", "name", "name_lowercase", "description", "authors", "genres", "ongoing", "releaseStatusTag", "titleArt",
+        )
+        private val SERIES_ACCESS_FIELDS = listOf("maxFreeChapterNumber", "maxMeteredReadingChapterNumber", "onlyTransactional")
     }
 }
+
+const val SERIES_QUERY_PARAM = "series"
+const val CHAPTER_QUERY_PARAM = "chapter"

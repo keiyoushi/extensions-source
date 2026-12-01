@@ -3,51 +3,87 @@ package eu.kanade.tachiyomi.extension.en.lazymonkiscans
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.getStringOrNull
+import keiyoushi.utils.longOrNull
+import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.time.Instant
 
 @Serializable
-class ListDto(
-    val documents: List<DocumentDto> = emptyList(),
-    val nextPageToken: String? = null,
-)
-
-@Serializable
-class DocumentDto(
-    private val name: String,
-    private val fields: Map<String, ValueDto> = emptyMap(),
+class MangaDto(
+    val title: String,
+    val coverUrl: String?,
+    private val description: String?,
+    val genres: List<String> = emptyList(),
+    private val status: String?,
+    private val ratingAvg: Double?,
+    private val ratingCount: Int?,
+    val views: Long = 0,
+    private val createdAt: JsonPrimitive?,
 ) {
-    val id: String get() = name.substringAfterLast('/')
+    val createdAtMillis: Long get() = createdAt.toMillis()
 
-    fun text(field: String): String? = fields[field]?.text?.takeIf { it.isNotBlank() }
+    fun toSManga(id: String, coverUrl: String?) = SManga.create().apply {
+        url = "/?view=manga&manga=$id"
+        title = this@MangaDto.title
+        thumbnail_url = coverUrl
+    }
 
-    fun list(field: String): List<ValueDto> = fields[field]?.arrayValue?.values.orEmpty()
-
-    val views: Long get() = text("views")?.toLongOrNull() ?: 0L
-
-    val createdAt: Long get() = Instant.tryParse(text("createdAt"))
+    fun toSMangaDetails(id: String, coverUrl: String?) = toSManga(id, coverUrl).apply {
+        val ratings = ratingCount ?: 0
+        description = MarkdownDescription.Builder()
+            .rating(ratingAvg?.takeIf { ratings > 0 }, max = 5, votes = ratings)
+            .description(this@MangaDto.description)
+            .build()
+        genre = genres.joinToString().ifEmpty { null }
+        status = when (this@MangaDto.status?.lowercase()) {
+            "ongoing" -> SManga.ONGOING
+            "completed" -> SManga.COMPLETED
+            "hiatus" -> SManga.ON_HIATUS
+            else -> SManga.UNKNOWN
+        }
+    }
 }
 
-// A Firestore value: numbers can be stored as integers, doubles (NaN as a string) or strings
+// Chapter numbers are stored as integers, doubles (NaN for a one-shot) or strings
 @Serializable
-class ValueDto(
-    private val stringValue: String? = null,
-    private val integerValue: String? = null,
-    private val doubleValue: JsonPrimitive? = null,
-    private val timestampValue: String? = null,
-    val arrayValue: ArrayDto? = null,
-    val mapValue: MapDto? = null,
+class ChapterDto(
+    val mangaId: String,
+    private val number: JsonPrimitive?,
+    private val chapterNumber: JsonPrimitive?,
+    private val title: String?,
+    private val type: String?,
+    private val createdAt: JsonPrimitive?,
 ) {
-    val text: String? get() = stringValue ?: integerValue ?: doubleValue?.content ?: timestampValue
+    val createdAtMillis: Long get() = createdAt.toMillis()
+
+    // The site lists a series' chapters by this number, highest first
+    val listOrder: Float get() = chapterNumber?.content?.toFloatOrNull()?.takeIf { it.isFinite() } ?: 0f
+
+    fun toSChapter(id: String) = SChapter.create().apply {
+        val numberText = listOf(number, chapterNumber).firstNotNullOfOrNull { value -> value?.content?.takeIf { it.toFloatOrNull()?.isFinite() == true } }
+        url = "/?view=reader&manga=$mangaId&chapter=$id"
+        name = listOfNotNull(numberText?.let { "Chapter $it" }, title?.ifEmpty { null }).joinToString(": ").ifEmpty { "Chapter" }
+        numberText?.let { chapter_number = it.toFloat() }
+        date_upload = createdAtMillis
+        scanlator = if (type == "mtl") "MTL" else null
+    }
 }
 
 @Serializable
-class ArrayDto(val values: List<ValueDto> = emptyList())
-
-@Serializable
-class MapDto(val fields: Map<String, ValueDto> = emptyMap())
+class ChapterPagesDto(
+    private val pages: List<JsonElement> = emptyList(),
+    val source: String?,
+    val externalId: String?,
+) {
+    // A page is its image url, or a map holding it
+    val imageUrls: List<String>
+        get() = pages.mapNotNull { page -> if (page is JsonObject) page.getStringOrNull("imageUrl") else page.stringOrNull }
+}
 
 @Serializable
 class AtHomeDto(
@@ -63,33 +99,5 @@ class AtHomeChapterDto(
     val data: List<String>,
 )
 
-fun DocumentDto.toSManga(coverUrl: String?) = SManga.create().apply {
-    url = "/?view=manga&manga=$id"
-    title = text("title")!!
-    thumbnail_url = coverUrl
-}
-
-fun DocumentDto.toSMangaDetails(coverUrl: String?) = toSManga(coverUrl).apply {
-    val ratings = text("ratingCount")?.toIntOrNull() ?: 0
-    description = MarkdownDescription.Builder()
-        .rating(text("ratingAvg")?.toDoubleOrNull()?.takeIf { ratings > 0 }, max = 5, votes = ratings)
-        .description(text("description"))
-        .build()
-    genre = list("genres").mapNotNull { it.text }.joinToString().ifEmpty { null }
-    status = when (text("status")?.lowercase()) {
-        "ongoing" -> SManga.ONGOING
-        "completed" -> SManga.COMPLETED
-        "hiatus" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
-    }
-}
-
-fun DocumentDto.toSChapter(mangaId: String) = SChapter.create().apply {
-    // A one-shot can have no number (NaN)
-    val number = listOf(text("number"), text("chapterNumber")).firstOrNull { it?.toFloatOrNull()?.isFinite() == true }
-    url = "/?view=reader&manga=$mangaId&chapter=$id"
-    name = listOfNotNull(number?.let { "Chapter $it" }, text("title")).joinToString(": ").ifEmpty { "Chapter" }
-    chapter_number = number?.toFloat() ?: -1f
-    date_upload = createdAt
-    scanlator = if (text("type") == "mtl") "MTL" else null
-}
+// createdAt is an epoch-millis integer or an RFC 3339 string
+private fun JsonPrimitive?.toMillis(): Long = this?.longOrNull ?: Instant.tryParse(this?.stringOrNull)

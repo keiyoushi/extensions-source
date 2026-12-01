@@ -6,19 +6,27 @@ plugins {
 
 keiyoushi {
     name = "MikoRoku"
-    versionCode = 23
+    versionCode = 24
     contentWarning = ContentWarning.MIXED
     libVersion = "1.6"
 
     source {
         lang = "id"
-        baseUrl = "https://mikoroku.com"
-        versionId = 2
+        baseUrl {
+            mirrors(
+                "https://mikoroku.com",
+                "https://mikoroku.top",
+            )
+        }
+        versionId = 3
     }
 
     deeplink {
         host("mikoroku.com")
         host("www.mikoroku.com")
-        path("/detail.html")
+        host("mikoroku.top")
+        host("www.mikoroku.top")
+        path("/series/..*")
+        path("/manga/..*")
     }
 }

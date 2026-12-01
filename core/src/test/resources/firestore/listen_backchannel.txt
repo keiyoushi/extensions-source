@@ -1,0 +1,237 @@
+534
+[
+  [
+    1,
+    [
+      {
+        "targetChange": {
+          "targetIds": [
+            1
+          ],
+          "resumeToken": "CgkIr7ycsomxmAM=",
+          "readTime": "2026-12-01T01:38:44.953647Z",
+          "targetChangeType": "ADD"
+        }
+      }
+    ]
+  ],
+  [
+    2,
+    [
+      {
+        "targetChange": {
+          "targetIds": [
+            2
+          ],
+          "resumeToken": "CgkIr7ycsomxmAM=",
+          "readTime": "2026-12-01T01:38:44.953647Z",
+          "targetChangeType": "ADD"
+        }
+      }
+    ]
+  ]
+]2378
+[
+  [
+    3,
+    [
+      {
+        "documentChange": {
+          "document": {
+            "name": "projects/demo/databases/(default)/documents/series/sample-series/chapters/1",
+            "fields": {
+              "title": {
+                "stringValue": "第1話 – Café ☕ 🙂"
+              },
+              "date": {
+                "integerValue": "1788599577847"
+              },
+              "isDraft": {
+                "booleanValue": false
+              },
+              "images": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "https://img.example.org/1/1.jpg"
+                    },
+                    {
+                      "stringValue": "https://img.example.org/1/2.jpg"
+                    }
+                  ]
+                }
+              }
+            },
+            "createTime": "2026-11-30T10:51:10.981645Z",
+            "updateTime": "2026-11-30T10:51:10.981645Z"
+          },
+          "targetIds": [
+            2
+          ]
+        }
+      }
+    ]
+  ],
+  [
+    4,
+    [
+      {
+        "documentChange": {
+          "document": {
+            "name": "projects/demo/databases/(default)/documents/series/sample-series/chapters/2",
+            "fields": {
+              "title": {
+                "stringValue": "Chapter 2"
+              },
+              "date": {
+                "integerValue": "1788599577848"
+              },
+              "isDraft": {
+                "booleanValue": false
+              },
+              "images": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "https://img.example.org/2/1.jpg"
+                    },
+                    {
+                      "stringValue": "https://img.example.org/2/2.jpg"
+                    }
+                  ]
+                }
+              }
+            },
+            "createTime": "2026-11-30T10:51:10.981645Z",
+            "updateTime": "2026-11-30T10:51:10.981645Z"
+          },
+          "targetIds": [
+            2
+          ]
+        }
+      }
+    ]
+  ],
+  [
+    5,
+    [
+      {
+        "targetChange": {
+          "targetIds": [
+            2
+          ],
+          "resumeToken": "CgkIr7ycsomxmAM=",
+          "readTime": "2026-12-01T01:38:44.953647Z",
+          "targetChangeType": "CURRENT"
+        }
+      }
+    ]
+  ]
+]1734
+[
+  [
+    6,
+    [
+      {
+        "documentChange": {
+          "document": {
+            "name": "projects/demo/databases/(default)/documents/series/sample-series/chapterLinks/link-1",
+            "fields": {
+              "num": {
+                "stringValue": "1"
+              },
+              "title": {
+                "stringValue": "第1話 – Café ☕ 🙂"
+              },
+              "url": {
+                "stringValue": "/series/sample-series/1"
+              },
+              "order": {
+                "integerValue": "1"
+              },
+              "date": {
+                "stringValue": "2026-11-30T10:51:10.932Z"
+              }
+            },
+            "createTime": "2026-11-30T10:51:10.981645Z",
+            "updateTime": "2026-11-30T10:51:10.981645Z"
+          },
+          "targetIds": [
+            1
+          ]
+        }
+      }
+    ]
+  ],
+  [
+    7,
+    [
+      {
+        "documentChange": {
+          "document": {
+            "name": "projects/demo/databases/(default)/documents/series/sample-series/chapterLinks/link-2",
+            "fields": {
+              "num": {
+                "stringValue": "2"
+              },
+              "title": {
+                "stringValue": "Chapter 2"
+              },
+              "url": {
+                "stringValue": "/series/sample-series/2"
+              },
+              "order": {
+                "integerValue": "2"
+              },
+              "date": {
+                "stringValue": "2026-11-30T10:51:10.932Z"
+              }
+            },
+            "createTime": "2026-11-30T10:51:10.981645Z",
+            "updateTime": "2026-11-30T10:51:10.981645Z"
+          },
+          "targetIds": [
+            1
+          ]
+        }
+      }
+    ]
+  ]
+]476
+[
+  [
+    8,
+    [
+      {
+        "targetChange": {
+          "targetIds": [
+            1
+          ],
+          "resumeToken": "CgkIr7ycsomxmAM=",
+          "readTime": "2026-12-01T01:38:44.953647Z",
+          "targetChangeType": "CURRENT"
+        }
+      }
+    ]
+  ],
+  [
+    9,
+    [
+      {
+        "targetChange": {
+          "targetIds": [],
+          "resumeToken": "CgkIr7ycsomxmAM=",
+          "readTime": "2026-12-01T01:38:44.953647Z"
+        }
+      }
+    ]
+  ]
+]44
+[
+  [
+    10,
+    [
+      "noop"
+    ]
+  ]
+]
