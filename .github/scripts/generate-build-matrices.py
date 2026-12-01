@@ -5,6 +5,7 @@ import os
 import re
 import subprocess
 import sys
+from functools import cache
 from pathlib import Path
 
 EXTENSION_REGEX = re.compile(r"^src/(?P<lang>\w+)/(?P<extension>\w+)")
@@ -12,8 +13,10 @@ MULTISRC_LIB_REGEX = re.compile(r"^lib-multisrc/(?P<multisrc>\w+)")
 LIB_REGEX = re.compile(r"^lib/(?P<lib>\w+)")
 MODULE_REGEX = re.compile(r"^:src:(?P<lang>\w+):(?P<extension>\w+)$")
 PKG_NAME_REGEX = re.compile(r"""pkgName\s*=\s*["']([^"']+)["']""")
+# Packages that keep their published version (see find-skip-bump.py)
+HELD_EXTENSIONS_FILE = ".github/held-extensions.txt"
 CORE_FILES_REGEX = re.compile(
-    r"^(common/|compiler/|core/|gradle/|build\.gradle\.kts|gradle\.properties|settings\.gradle\.kts|\.github/scripts/(publish-repo\.py|index))"
+    r"^(common/|compiler/|core/|gradle/|build\.gradle\.kts|gradle\.properties|settings\.gradle\.kts|\.github/scripts/(publish-repo\.py|versions\.py|index))"
 )
 
 def run_command(command: str) -> str:
@@ -24,33 +27,83 @@ def run_command(command: str) -> str:
     return result.stdout.strip()
 
 
+def parse_held_extensions(content: str) -> set[str]:
+    """package suffixes listed in HELD_EXTENSIONS_FILE: one per line, # starts a comment"""
+    content = content.removeprefix("\ufeff")
+    return {suffix for line in content.splitlines() if (suffix := line.split("#", 1)[0].strip())}
+
+
+def held_extensions_at(ref: str) -> set[str]:
+    result = subprocess.run(
+        ["git", "show", f"{ref}:{HELD_EXTENSIONS_FILE}"], capture_output=True, text=True, check=False
+    )
+    return parse_held_extensions(result.stdout) if result.returncode == 0 else set()
+
+
+def held_extensions(head: str = "") -> set[str]:
+    """the held package suffixes at head, or in the working tree"""
+    if head:
+        return held_extensions_at(head)
+    path = Path(HELD_EXTENSIONS_FILE)
+    return parse_held_extensions(path.read_text("utf-8")) if path.is_file() else set()
+
+
+def check_held_extensions() -> None:
+    """exits when HELD_EXTENSIONS_FILE lists a suffix no module in the working tree has"""
+    if unknown := held_extensions() - module_suffixes().keys():
+        sys.exit(f"{HELD_EXTENSIONS_FILE}: no extension has the package suffix {', '.join(map(repr, sorted(unknown)))}")
+
+
+def module_suffixes() -> dict[str, tuple[str, str]]:
+    """every module in the working tree by its package suffix"""
+    return {
+        resolve_module_suffix("", lang.name, extension.name): (lang.name, extension.name)
+        for lang in Path("src").iterdir()
+        for extension in lang.iterdir()
+    }
+
+
+def read_build_file_at(ref: str, lang: str, extension: str) -> str | None:
+    """a module's build file at ref, None if the module didn't exist there"""
+    result = subprocess.run(
+        f"git show {ref}:src/{lang}/{extension}/build.gradle.kts",
+        capture_output=True,
+        text=True,
+        shell=True,
+        check=False,
+    )
+    return result.stdout if result.returncode == 0 else None
+
+
+def suffix_from_build_file(content: str | None, lang: str, extension: str) -> str:
+    """the DSL override (pkgName) if set, else the directory-derived default"""
+    match = PKG_NAME_REGEX.search(content or "")
+    return match.group(1) if match else f"{lang}.{extension}"
+
+
 def resolve_module_suffix(ref: str, lang: str, extension: str) -> str:
     """
-    returns the effective applicationId suffix of a module: the DSL override
-    (pkgName) if set, else the directory-derived default
+    returns the effective applicationId suffix of a module, read from the
+    working tree, or from the base ref if the module was deleted
     """
     build_file = Path("src", lang, extension, "build.gradle.kts")
-    content = None
     if build_file.is_file():
         content = build_file.read_text("utf-8")
-    elif ref:
-        # the module was deleted; read its build file from the base ref
-        result = subprocess.run(
-            f"git show {ref}:src/{lang}/{extension}/build.gradle.kts",
-            capture_output=True,
-            text=True,
-            shell=True,
-            check=False,
-        )
-        if result.returncode == 0:
-            content = result.stdout
+    else:
+        content = read_build_file_at(ref, lang, extension) if ref else None
+    return suffix_from_build_file(content, lang, extension)
 
-    if content:
-        match = PKG_NAME_REGEX.search(content)
-        if match:
-            return match.group(1)
 
-    return f"{lang}.{extension}"
+@cache
+def changed_module_suffixes(ref: str, lang: str, extension: str) -> set[str]:
+    """
+    the suffixes a changed module had at the base ref and has now: a changed
+    pkgName replaces the old package, so both are rebuilt or dropped
+    """
+    suffixes = {resolve_module_suffix(ref, lang, extension)}
+    if ref and (content := read_build_file_at(ref, lang, extension)) is not None:
+        suffixes.add(suffix_from_build_file(content, lang, extension))
+    return suffixes
 
 
 def resolve_dependent_libs(libs: set[str]) -> set[str]:
@@ -149,8 +202,9 @@ def resolve_ext(multisrcs: set[str], libs: set[str]) -> set[tuple[str, str]]:
 
     return extensions
 
-def get_module_list(ref: str) -> tuple[list[str], list[str], list[str], bool]:
-    diff_output = run_command(f"git diff --name-status {ref}").splitlines()
+def get_module_list(ref: str, head: str = "") -> tuple[list[str], list[str], list[str], bool]:
+    """modules changed between ref and head (the working tree by default)"""
+    diff_output = run_command(f"git diff --name-status {ref} {head}").splitlines()
 
     changed_files = [
         file
@@ -162,9 +216,10 @@ def get_module_list(ref: str) -> tuple[list[str], list[str], list[str], bool]:
     multisrcs = set()
     libs = set()
     deleted = set()
+    released = set()
     core_files_changed = False
 
-    for file in map(lambda x: Path(x).as_posix(), changed_files):
+    for file in (Path(x).as_posix() for x in changed_files):
         if CORE_FILES_REGEX.search(file):
             core_files_changed = True
 
@@ -173,7 +228,7 @@ def get_module_list(ref: str) -> tuple[list[str], list[str], list[str], bool]:
             extension = match.group("extension")
             if Path("src", lang, extension).is_dir():
                 modules.add(f':src:{lang}:{extension}')
-            deleted.add(resolve_module_suffix(ref, lang, extension))
+            deleted.update(changed_module_suffixes(ref, lang, extension))
 
         elif match := MULTISRC_LIB_REGEX.search(file):
             multisrc = match.group("multisrc")
@@ -184,6 +239,17 @@ def get_module_list(ref: str) -> tuple[list[str], list[str], list[str], bool]:
             lib = match.group("lib")
             if Path("lib", lib).is_dir():
                 libs.add(lib)
+
+        elif file == HELD_EXTENSIONS_FILE:
+            # Packages taken off the list ship what they missed while held
+            released = held_extensions_at(ref) - held_extensions(head)
+
+    if released:
+        suffixes = module_suffixes()
+        for suffix in released & suffixes.keys():
+            lang, extension = suffixes[suffix]
+            modules.add(f":src:{lang}:{extension}")
+            deleted.add(suffix)
 
     if core_files_changed:
         (all_modules, all_deleted) = get_all_modules(ref)
@@ -252,6 +318,7 @@ def create_matrix(modules: list[str]) -> dict:
 
 def main() -> None:
     _, ref = sys.argv
+    check_held_extensions()
     modules, deleted, lint_modules, is_full_rebuild = get_module_list(ref)
 
     matrix = create_matrix(modules)

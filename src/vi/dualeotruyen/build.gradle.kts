@@ -6,7 +6,6 @@ plugins {
 
 keiyoushi {
     name = "Dua Leo Truyen"
-    versionCode = 41
     contentWarning = ContentWarning.NSFW
     libVersion = "1.6"
 

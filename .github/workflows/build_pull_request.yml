@@ -6,6 +6,7 @@ on:
       - '**'
       - '!**.md'
       - '!.github/**'
+      - '.github/held-extensions.txt'
       - '.github/workflows/build_pull_request.yml'
 
 permissions: {}

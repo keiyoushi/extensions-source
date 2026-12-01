@@ -7,7 +7,6 @@ dependencies {
 }
 
 keiyoushi {
-    baseVersionCode = 62
     libVersion = "1.6"
 
     deeplink {
