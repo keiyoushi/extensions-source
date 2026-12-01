@@ -1,67 +1,37 @@
 package eu.kanade.tachiyomi.multisrc.bfang
 
 import eu.kanade.tachiyomi.source.model.Filter
-import eu.kanade.tachiyomi.source.model.FilterList
 import kotlinx.serialization.Serializable
 
 @Serializable
-class GenreOption(
-    val name: String,
-    val id: String,
+class FilterData(
+    val selects: List<SelectData>,
+    val genres: List<FilterOption>,
 )
 
-fun getFilters(genres: List<GenreOption>?): FilterList {
-    val filters = mutableListOf<Filter<*>>(
-        StatusFilter(),
-        SortFilter(),
-    )
-    if (!genres.isNullOrEmpty()) {
-        filters += GenreFilter(genres)
-    }
-    return FilterList(filters)
+@Serializable
+class SelectData(
+    val title: String,
+    val param: String,
+    val options: List<FilterOption>,
+)
+
+@Serializable
+class FilterOption(
+    val name: String,
+    val value: String,
+)
+
+class SelectFilter(data: SelectData) : Filter.Select<String>(data.title, data.options.map { it.name }.toTypedArray()) {
+    val param = data.param
+    private val values = data.options.map { it.value }
+    val value get() = values[state]
 }
-
-open class UriPartFilter(
-    displayName: String,
-    private val vals: Array<Pair<String, String>>,
-    defaultIndex: Int = 0,
-) : Filter.Select<String>(displayName, vals.map { it.first }.toTypedArray(), defaultIndex) {
-    fun toUriPart(): String = vals[state].second
-}
-
-class StatusFilter :
-    UriPartFilter(
-        "Trạng thái",
-        arrayOf(
-            "Tất cả" to "",
-            "Còn tiếp" to "Còn tiếp",
-            "Hoàn thành" to "Hoàn thành",
-            "Tạm dừng" to "Tạm dừng",
-        ),
-    )
-
-class SortFilter :
-    UriPartFilter(
-        "Sắp xếp theo",
-        arrayOf(
-            "Mới cập nhật" to "updated_desc",
-            "Lượt xem cao nhất" to "views_desc",
-            "Lượt xem thấp nhất" to "views_asc",
-            "Lượt lưu nhiều nhất" to "bookmarks_desc",
-            "Lượt lưu ít nhất" to "bookmarks_asc",
-            "Tên truyện A-Z" to "title_asc",
-            "Tên truyện Z-A" to "title_desc",
-            "Nhiều chương nhất" to "chapters_desc",
-            "Ít chương nhất" to "chapters_asc",
-            "Bình luận nhiều nhất" to "comments_desc",
-            "Bình luận ít nhất" to "comments_asc",
-        ),
-    )
 
 class GenreTriStateFilter(name: String, val id: String) : Filter.TriState(name)
 
-class GenreFilter(genres: List<GenreOption>) :
+class GenreFilter(genres: List<FilterOption>) :
     Filter.Group<GenreTriStateFilter>(
         "Thể loại",
-        genres.map { GenreTriStateFilter(it.name, it.id) },
+        genres.map { GenreTriStateFilter(it.name, it.value) },
     )

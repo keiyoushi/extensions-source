@@ -111,26 +111,19 @@ abstract class Bfang : KeiSource() {
     // ============================== Search ================================
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val status = filters.firstInstanceOrNull<StatusFilter>()?.toUriPart()?.ifEmpty { null }
-        val sort = filters.firstInstanceOrNull<SortFilter>()?.toUriPart()?.ifEmpty { null }
-        val genres = filters.firstInstanceOrNull<GenreFilter>()?.state.orEmpty()
-        val includedGenres = genres.filter { it.isIncluded() }
-        val excludedGenres = genres.filter { it.isExcluded() }
-        val hasFilter = status != null ||
-            (sort != null && sort != "updated_desc") ||
-            includedGenres.isNotEmpty() ||
-            excludedGenres.isNotEmpty()
-
-        if (query.isBlank() && !hasFilter) return getLatestUpdates(page)
-
         val url = "$baseUrl/manga".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .apply {
                 if (query.isNotBlank()) addQueryParameter("q", query)
-                status?.let { addQueryParameter("status", it) }
-                sort?.let { addQueryParameter("sort", it) }
-                includedGenres.forEach { addQueryParameter("include", it.id) }
-                excludedGenres.forEach { addQueryParameter("exclude", it.id) }
+                filters.filterIsInstance<SelectFilter>()
+                    .filter { it.value.isNotEmpty() }
+                    .forEach { addQueryParameter(it.param, it.value) }
+                filters.firstInstanceOrNull<GenreFilter>()?.state?.forEach {
+                    when {
+                        it.isIncluded() -> addQueryParameter("include", it.id)
+                        it.isExcluded() -> addQueryParameter("exclude", it.id)
+                    }
+                }
             }
             .build()
 
@@ -412,18 +405,36 @@ abstract class Bfang : KeiSource() {
 
     override val supportsFilterFetching get() = true
 
-    override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/manga", Fetch.DOCUMENT).asJsoup()
-        .select(".filter-option[data-genre]")
-        .mapNotNull { element ->
-            val id = element.attr("data-genre").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-            val name = element.selectFirst(".filter-name")?.text()?.takeIf { it.isNotEmpty() }
-                ?: return@mapNotNull null
-            GenreOption(name, id)
+    override suspend fun fetchFilterData(): JsonElement {
+        val document = client.get("$baseUrl/manga", Fetch.DOCUMENT).asJsoup()
+        val selects = document.select("form[data-manga-catalog-form] label.filter-field:has(select)").map { label ->
+            val select = label.selectFirst("select")!!
+            SelectData(
+                title = label.selectFirst("span")!!.text(),
+                param = select.attr("name"),
+                options = select.select("option").map {
+                    FilterOption(it.text().replace(optionCountRegex, ""), it.attr("value"))
+                },
+            )
         }
-        .distinctBy { it.id }
-        .toJsonElement()
+        val genres = document.select(".filter-option[data-genre]")
+            .mapNotNull { element ->
+                val id = element.attr("data-genre").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val name = element.selectFirst(".filter-name")?.text()?.takeIf { it.isNotEmpty() }
+                    ?: return@mapNotNull null
+                FilterOption(name, id)
+            }
+            .distinctBy { it.value }
+        return FilterData(selects, genres).toJsonElement()
+    }
 
-    override fun getFilterList(data: JsonElement?): FilterList = getFilters(data?.parseAs<List<GenreOption>>())
+    override fun getFilterList(data: JsonElement?): FilterList {
+        val filterData = data?.parseAs<FilterData>() ?: return FilterList()
+        return FilterList(
+            filterData.selects.map(::SelectFilter) +
+                listOfNotNull(filterData.genres.takeIf { it.isNotEmpty() }?.let(::GenreFilter)),
+        )
+    }
 
     // =============================== Related ==============================
 
@@ -453,6 +464,7 @@ abstract class Bfang : KeiSource() {
 
     private val dateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT).withZone(ZoneId.of("Asia/Ho_Chi_Minh"))
     private val numberRegex = Regex("""\d+""")
+    private val optionCountRegex = Regex("""\s*\(\d+\)$""")
 }
 
 private const val LOGIN_REQUIRED_MESSAGE = "Chương này cần đăng nhập webview bằng tài khoản phù hợp để xem"
