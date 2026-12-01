@@ -3,13 +3,18 @@
     "mirrorTitle": "Preferred Mirror",
     "customUrlTitle": "Custom Base URL",
     "customUrlDialogMessage": "Leave blank to use the default URL.",
-    "filterFetchHint": "Tap 'Reset' to load filters"
+    "filterFetchHint": "Tap 'Reset' to load filters",
+    "descriptionOriginalLanguage": "Original Language",
+    "descriptionAltTitles": "Alternative Names",
+    "descriptionTrackers": "Trackers",
+    "descriptionLinks": "Links"
   },
   "ar": {
     "mirrorTitle": "الخادم البديل المفضل",
     "customUrlTitle": "عنوان أساسي مخصص",
     "customUrlDialogMessage": "اترك الحقل فارغًا لاستخدام العنوان الافتراضي",
-    "filterFetchHint": "اضغط على 'إعادة تعيين' لتحميل الفلاتر"
+    "filterFetchHint": "اضغط على 'إعادة تعيين' لتحميل الفلاتر",
+    "descriptionAltTitles": "أسماء أخرى"
   },
   "de": {
     "filterFetchHint": "Tippe auf „Zurücksetzen“, um die Filter zu laden"
@@ -18,7 +23,14 @@
     "mirrorTitle": "Dominio preferido",
     "customUrlTitle": "URL base personalizada",
     "customUrlDialogMessage": "Dejar en blanco para usar la predeterminada",
-    "filterFetchHint": "Pulse 'Restablecer' para cargar los filtros"
+    "filterFetchHint": "Pulse 'Restablecer' para cargar los filtros",
+    "descriptionAltTitles": "Nombres alternativos"
+  },
+  "fr": {
+    "descriptionAltTitles": "Noms alternatifs"
+  },
+  "id": {
+    "descriptionAltTitles": "Nama lain"
   },
   "ja": {
     "filterFetchHint": "「リセット」をタップしてフィルターを読み込む"
@@ -27,7 +39,8 @@
     "mirrorTitle": "Domínio preferido",
     "customUrlTitle": "URL base personalizada",
     "customUrlDialogMessage": "Deixe em branco para usar a URL padrão",
-    "filterFetchHint": "Toque em 'Redefinir' para carregar os filtros"
+    "filterFetchHint": "Toque em 'Redefinir' para carregar os filtros",
+    "descriptionAltTitles": "Nomes alternativos"
   },
   "ru": {
     "mirrorTitle": "Домен",
@@ -35,8 +48,12 @@
     "customUrlDialogMessage": "Оставьте пустым, чтобы использовать домен по умолчанию",
     "filterFetchHint": "Нажмите «Сбросить», чтобы загрузить фильтры"
   },
+  "tr": {
+    "descriptionAltTitles": "Diğer Adlar"
+  },
   "uk": {
-    "filterFetchHint": "Натисніть «Скинути», щоб завантажити фільтри"
+    "filterFetchHint": "Натисніть «Скинути», щоб завантажити фільтри",
+    "descriptionAltTitles": "Альтернативні назви"
   },
   "vi": {
     "mirrorTitle": "Chọn tên miền",

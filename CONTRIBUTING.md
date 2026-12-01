@@ -1263,9 +1263,33 @@ val title = element.textOrNull()
 val directText = element.ownTextOrNull() // excludes text of nested child elements
 ```
 
-##### Description builder - `MarkdownDescription` / `toMarkdown` / `escapeMarkdown` / `ratingStars`
+##### Description builder - `describe` / `MarkdownDescription` / `toMarkdown` / `escapeMarkdown` / `ratingStars`
 
-`SManga.description` is Markdown. `MarkdownDescription.Builder` adds sections in call order, escapes site text and skips empty input:
+`SManga.description` is Markdown. In manga details, set it with `describe(lang) { }`. It lays the description out the
+same way for every source: the rating first, then the text in call order (a run of `info` and `field` shares one line),
+then the original language, alternative titles, trackers and links, each under its own label. A link to a known
+tracker's series page goes under the trackers. The labels come from `core/assets/strings.json` in the source's
+`lang`, English where it has none. A source setting only decides whether a section is added:
+
+```kotlin
+import keiyoushi.utils.Tracker
+import keiyoushi.utils.describe
+import keiyoushi.utils.percentOf
+
+describe(lang) {
+    rating(percentOf(score, max = 10), votes = votes) // 0-100, shown out of 10
+    info(year, type)
+    description(document.selectFirst(".synopsis")) // HTML or plain text; `markdown()` for site Markdown
+    field("Publisher", publisher)
+    originalLanguage("ko") // a BCP 47 tag
+    if (showAltTitles) altTitles(altTitles)
+    trackers(Tracker.ANILIST to anilistId)
+    links(listOf("Official" to officialUrl, "MyAnimeList" to malUrl)) // the MAL page goes under the trackers
+}
+```
+
+For other Markdown (a chapter's or a page's), `MarkdownDescription.Builder` adds sections in call order, escapes site
+text and skips empty input:
 
 ```kotlin
 import keiyoushi.utils.MarkdownDescription

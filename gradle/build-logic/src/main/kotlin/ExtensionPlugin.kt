@@ -298,7 +298,7 @@ class ExtensionPlugin : Plugin<Project> {
                 ).get()
                 ResolvedSource(name, lang, id, baseUrl)
             }
-            val translationsFile = project(":core").projectDir.resolve("translations/strings.json")
+            val translationsFile = project(":core").projectDir.resolve("assets/strings.json")
             extensions.configure<KspExtension> {
                 arg("kei_sources", Json.encodeToString<List<ResolvedSource>>(resolvedSources))
                 arg("kei_translations", translationsFile.absolutePath)
