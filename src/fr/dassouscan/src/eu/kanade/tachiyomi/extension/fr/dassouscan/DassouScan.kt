@@ -87,14 +87,18 @@ abstract class DassouScan :
     }
 
     private fun parseCatalogue(document: Document): MangasPage {
-        val mangas = document.select("article.dsc-cat-card").map { element ->
-            SManga.create().apply {
-                title = element.attr("data-title")
-                    .ifEmpty { element.selectFirst(".dsc-cat-card__title a")?.text().orEmpty() }
-                    .ifEmpty { throw Exception("Title is empty") }
-                setUrlWithoutDomain(element.selectFirst("a.dsc-cat-card__cover-link, .dsc-cat-card__title a, a.dsc-cat-card__open")!!.absUrl("href"))
+        val mangas = document.select("article.ap-rel").map { element ->
+            val titleElement = element.selectFirst("a.ap-rel__title")
+                ?: throw Exception("Title is empty")
 
-                thumbnail_url = element.selectFirst(".dsc-cat-card__cover img")?.attr("abs:src")
+            SManga.create().apply {
+                title = titleElement.text()
+                    .ifEmpty { throw Exception("Title is empty") }
+
+                setUrlWithoutDomain(titleElement.absUrl("href"))
+
+                thumbnail_url = element.selectFirst("img.dsc-cover-img")
+                    ?.attr("abs:src")
             }
         }
 
