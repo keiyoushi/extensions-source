@@ -1,159 +1,151 @@
 package eu.kanade.tachiyomi.extension.id.mikoroku
 
-import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
-import keiyoushi.utils.tryParse
+import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.get
+import keiyoushi.utils.stringOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import org.jsoup.Jsoup
-import kotlin.time.Instant
-
-private val CHAPTER_REGEX = """Chapter\s+(\d+(?:\.\d+)?)""".toRegex(RegexOption.IGNORE_CASE)
-private val POST_ID_REGEX = """post-(\d+)""".toRegex()
-
-internal fun String.chapterLabel(): String? = CHAPTER_REGEX.find(this)?.value
-
-internal fun String.chapterNumber(): Double = CHAPTER_REGEX.find(this)?.groupValues?.get(1)?.toDoubleOrNull() ?: -1.0
-
-// Roman numerals mapped to digits so "Isekai Furin II" matches "isekai furin 2".
-// Ordered longest-first to avoid partial replacements.
-private val ROMAN_TO_DIGIT = listOf(
-    "viii" to "8",
-    "vii" to "7",
-    "iii" to "3",
-    "ii" to "2",
-    "ix" to "9",
-    "iv" to "4",
-    "vi" to "6",
-    "v" to "5",
-    "x" to "10",
-    "i" to "1",
-)
-
-internal fun String.normalized(): String {
-    var s = lowercase()
-    for ((roman, digit) in ROMAN_TO_DIGIT) {
-        s = s.replace(Regex("\\b$roman\\b"), digit)
-    }
-    return s.filter { it.isLetterOrDigit() }
-}
-
-// Split into words (with Roman numerals normalized) for lenient title matching.
-// Handles conversion variants like "konten" vs "tamashiten" where only
-// one word differs between the catalog title and the Blogger post title.
-internal fun String.titleWords(): List<String> {
-    var s = lowercase()
-    for ((roman, digit) in ROMAN_TO_DIGIT) {
-        s = s.replace(Regex("\\b$roman\\b"), digit)
-    }
-    return s.split(Regex("[^a-z0-9]+")).filter { it.isNotBlank() }
-}
-
-internal fun titleWordsMatch(postTitle: String, mangaTitle: String): Boolean {
-    val mangaWords = mangaTitle.titleWords()
-    if (mangaWords.isEmpty()) return false
-    val postWords = postTitle.titleWords().toSet()
-    val matched = mangaWords.count { it in postWords }
-    return when {
-        mangaWords.size <= 2 -> matched == mangaWords.size
-        else -> matched >= (mangaWords.size * 0.7).toInt()
-    }
-}
 
 @Serializable
-class CatalogEntry(
-    val title: String,
+class CatalogDto(
+    val exportedAtMs: Long,
+    val manga: List<MangaDto>,
+)
+
+@Serializable
+class MangaDto(
     val slug: String,
-    val altTitle: String = "",
-    val img: String = "",
-    val desc: String = "",
-    val genres: List<String> = emptyList(),
-    val rating: Double = 0.0,
-    val status: String = "",
-    val author: String = "",
-    val artist: String = "",
+    val title: String?,
+    val altTitle: String?,
+    private val author: String?,
+    private val artist: String?,
+    private val desc: String?,
+    val genres: List<String>?,
+    private val demographic: List<String>?,
+    val tags: List<String>?,
+    private val femaleTags: List<String>?,
+    private val maleTags: List<String>?,
+    private val characters: List<String>?,
+    private val circle: String?,
+    private val group: String?,
+    private val series: String?,
+    private val serialization: String?,
+    private val publication: String?,
+    val rating: Double?,
+    private val status: String?,
+    val type: String?,
+    private val nsfw: Boolean?,
+    private val cover: String?,
+    private val img: String?,
+    val updatedAt: Long?,
+    val isDraft: Boolean?,
+    val deletedSlug: String?,
 ) {
+    val isNovel get() = type.orEmpty().contains("novel")
+
+    // Site's adult rule: the nsfw flag, else an adult type, genre or tag
+    val isNsfw get() = nsfw ?: (listOfNotNull(type) + genres.orEmpty() + tags.orEmpty())
+        .map { it.lowercase().replace('_', ' ').replace('-', ' ') }
+        .any { it == "cg" || "cg collection" in it || ADULT_WORDS.any(it::contains) }
+
     fun toSManga() = SManga.create().apply {
-        title = this@CatalogEntry.title
-        thumbnail_url = img.takeIf { it.isNotBlank() }
-        url = "/detail.html?slug=$slug"
+        url = slug
+        title = this@MangaDto.title!!
+        thumbnail_url = cover?.takeIf { it.isNotEmpty() } ?: img?.takeIf { it.isNotEmpty() }
+        author = this@MangaDto.author?.takeIf { it.isNotEmpty() }
+        artist = this@MangaDto.artist?.takeIf { it.isNotEmpty() }
+        genre = (listOfNotNull(type?.toTypeName()) + demographic.orEmpty() + genres.orEmpty() + tags.orEmpty() + femaleTags.orEmpty() + maleTags.orEmpty())
+            .distinctBy { it.lowercase() }
+            .joinToString()
+            .takeIf { it.isNotEmpty() }
+        status = when (this@MangaDto.status) {
+            "ongoing" -> SManga.ONGOING
+            "completed" -> SManga.COMPLETED
+            "hiatus" -> SManga.ON_HIATUS
+            "dropped" -> SManga.CANCELLED
+            else -> SManga.UNKNOWN
+        }
+        description = MarkdownDescription.Builder()
+            .rating(rating?.takeIf { it > 0 })
+            .info(type?.toTypeName(), publication)
+            .description(desc?.let { Jsoup.parseBodyFragment(it).body() })
+            .field("Serialization", serialization)
+            .field("Circle", circle)
+            .field("Group", group)
+            .field("Series", series)
+            .field("Characters", characters.orEmpty())
+            .altTitles(altTitle.orEmpty().split(';'))
+            .build()
+        initialized = true
+    }
+
+    private fun String.toTypeName() = split('_').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
+
+    companion object {
+        private val ADULT_WORDS = listOf("hentai", "doujin", "smut", "adult")
     }
 }
 
 @Serializable
-class FirestoreMap(val fields: Map<String, FirestoreValue> = emptyMap())
-
-@Serializable
-class FirestoreListResponse(val documents: List<FirestoreDoc> = emptyList())
-
-@Serializable
-class FirestoreDoc(
-    val name: String = "",
-    val fields: Map<String, FirestoreValue> = emptyMap(),
-)
-
-@Serializable
-class FirestoreValue(
-    val stringValue: String? = null,
-    val integerValue: String? = null,
-    val booleanValue: Boolean? = null,
-    val arrayValue: FirestoreArray? = null,
-    val mapValue: FirestoreMap? = null,
-)
-
-@Serializable
-class FirestoreArray(val values: List<FirestoreValue> = emptyList())
-
-internal fun Map<String, FirestoreValue>.getString(key: String): String? = get(key)?.stringValue
-
-internal fun Map<String, FirestoreValue>.getLong(key: String): Long? = get(key)?.integerValue?.toLongOrNull()
-
-internal fun Map<String, FirestoreValue>.getBoolean(key: String): Boolean? = get(key)?.booleanValue
-
-internal fun Map<String, FirestoreValue>.getStringList(key: String): List<String> = get(key)?.arrayValue?.values?.mapNotNull { it.stringValue }.orEmpty()
-
-@Serializable
-class BloggerFeedResponse(val feed: BloggerFeed)
+class BloggerFeedDto(val feed: BloggerFeed)
 
 @Serializable
 class BloggerFeed(val entry: List<BloggerEntry> = emptyList())
 
 @Serializable
-class BloggerEntryResponse(val entry: BloggerEntry)
+class BloggerPostDto(val entry: BloggerEntry)
+
+@Serializable
+class BloggerEntry(
+    private val id: BloggerText,
+    val title: BloggerText,
+    val link: List<BloggerLink>,
+    val updated: BloggerText,
+    val content: BloggerText,
+) {
+    val postId get() = id.text.substringAfterLast("post-")
+}
 
 @Serializable
 class BloggerText(@SerialName("\$t") val text: String)
 
 @Serializable
-class BloggerEntry(
-    private val id: BloggerText,
-    private val title: BloggerText,
-    private val published: BloggerText? = null,
-    private val content: BloggerText? = null,
+class BloggerLink(val rel: String, val href: String)
+
+@Serializable
+class ChapterLinkDto(
+    val num: JsonPrimitive?,
+    val chapterId: JsonPrimitive?,
+    val title: String?,
+    private val date: JsonPrimitive?,
+    private val createdAt: JsonPrimitive?,
+    private val updatedAt: JsonPrimitive?,
+    val isDraft: Boolean?,
 ) {
-    fun chapterLabel(mangaTitle: String): String? {
-        val postNorm = title.text.normalized()
-        val mangaNorm = mangaTitle.normalized()
-        // exact substring match
-        if (postNorm.contains(mangaNorm)) return title.text.chapterLabel()
-        // Fallback: word overlap for conversion variants (e.g. "konten" vs "tamashiten")
-        if (titleWordsMatch(title.text, mangaTitle)) return title.text.chapterLabel()
-        return null
-    }
+    val time get() = date ?: createdAt ?: updatedAt
+}
 
-    fun toSChapter(slug: String, mangaTitle: String): SChapter? {
-        val label = chapterLabel(mangaTitle) ?: return null
-        val postId = POST_ID_REGEX.find(id.text)?.groupValues?.get(1) ?: return null
+@Serializable
+class ChapterDocDto(
+    val title: String?,
+    private val date: JsonPrimitive?,
+    private val createdAt: JsonPrimitive?,
+    private val updatedAt: JsonPrimitive?,
+    private val images: List<JsonElement>?,
+    private val content: String?,
+    private val html: String?,
+    val isDraft: Boolean?,
+) {
+    val time get() = date ?: createdAt ?: updatedAt
 
-        return SChapter.create().apply {
-            name = label
-            date_upload = Instant.tryParse(published?.text)
-            url = "/manga/$slug/post/$postId"
-        }
-    }
-
-    fun imageUrls(): List<String> = Jsoup.parseBodyFragment(content?.text.orEmpty())
-        .select("img[src^=http]")
-        .map { it.attr("src") }
-        .distinct()
+    // Image entries are urls or {url}/{src} objects; without them the site reads the content HTML
+    fun imageUrls(): List<String> = images?.mapNotNull { image ->
+        (image as? JsonPrimitive)?.contentOrNull ?: (image as? JsonObject)?.let { (it["url"] ?: it["src"])?.stringOrNull }
+    }?.filter { it.isNotEmpty() } ?: Jsoup.parseBodyFragment(content ?: html.orEmpty()).select("img[src]").map { it.attr("src") }
 }
