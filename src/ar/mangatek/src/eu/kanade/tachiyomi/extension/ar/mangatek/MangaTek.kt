@@ -101,7 +101,7 @@ abstract class MangaTek : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val slug = manga.url.substringAfter("/manga/").substringBefore("/")
+        val slug = "$baseUrl${manga.url}".toHttpUrl().pathSegments[1]
         val data = client.get("$API_BASE/api/manga/slug/$slug", Fetch.XHR).parseAs<ApiResponse<MangaData>>().data
 
         return SMangaUpdate(
