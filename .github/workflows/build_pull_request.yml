@@ -127,5 +127,8 @@ jobs:
             if [ "$module" = ":core" ] || [ -d "${dir//://}/test" ]; then
               TASKS+=("${module}:testDebugUnitTest")
             fi
+            if [ "$module" = ":core" ]; then
+              TASKS+=(":compiler:test")
+            fi
           done
           ./gradlew "${TASKS[@]}"

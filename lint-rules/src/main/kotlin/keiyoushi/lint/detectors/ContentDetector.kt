@@ -12,6 +12,7 @@ import keiyoushi.lint.BuildScript
 import keiyoushi.lint.SCHAPTER
 import keiyoushi.lint.SMANGA
 import keiyoushi.lint.asCall
+import keiyoushi.lint.asLibModel
 import keiyoushi.lint.issue
 import keiyoushi.lint.loc
 import keiyoushi.lint.stringValue
@@ -90,7 +91,7 @@ class ContentDetector :
 
     private fun checkAssignment(context: JavaContext, node: UBinaryExpression) {
         val target = node.leftOperand.tryResolve() as? PsiMember ?: return
-        val owner = target.containingClass?.qualifiedName ?: return
+        val owner = target.containingClass?.qualifiedName.asLibModel() ?: return
         if (owner != SMANGA && owner != SCHAPTER) return
         val field = target.name?.removePrefix("set")?.replaceFirstChar { it.lowercase() } ?: return
         val value = node.rightOperand.sourcePsi?.text ?: return
@@ -164,7 +165,7 @@ class ContentDetector :
                 if (separator != "/" && separator != "?") return
                 val receiver = node.receiver?.sourcePsi?.text ?: return
                 // Stored SManga/SChapter urls are relative paths or slugs, which HttpUrl can't parse
-                val storedUrl = (node.receiver?.tryResolve() as? PsiMember)?.containingClass?.qualifiedName in setOf(SMANGA, SCHAPTER)
+                val storedUrl = (node.receiver?.tryResolve() as? PsiMember)?.containingClass?.qualifiedName.asLibModel() in setOf(SMANGA, SCHAPTER)
                 if (!storedUrl && URL_RECEIVER.containsMatchIn(receiver)) {
                     context.report(
                         URL_STRING_SPLIT,

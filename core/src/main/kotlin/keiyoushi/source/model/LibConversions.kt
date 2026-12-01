@@ -1,5 +1,6 @@
 package keiyoushi.source.model
 
+import keiyoushi.utils.fallbackDescription
 import eu.kanade.tachiyomi.source.model.MangasPage as LibMangasPage
 import eu.kanade.tachiyomi.source.model.SChapter as LibSChapter
 import eu.kanade.tachiyomi.source.model.SManga as LibSManga
@@ -14,7 +15,10 @@ internal fun SManga.toLibByHand(lib: LibSManga) {
     // An unset url or title stays unset, as the app expects of a details-only manga
     if (url.isNotEmpty()) lib.url = url
     if (title.isNotEmpty()) lib.title = title
-    lib.description = description
+    lib.description = fallbackDescription()
+    // An app with the older score, but not the rating, gets the rating's percentile
+    @Suppress("DEPRECATION")
+    if (!AppSupport.rating && AppSupport.score) lib.score = rating?.score
     lib.status = when {
         status == SManga.DROPPED && !AppSupport.mangaDropped -> SManga.CANCELLED
         status == SManga.UPCOMING && !AppSupport.mangaUpcoming -> SManga.UNKNOWN

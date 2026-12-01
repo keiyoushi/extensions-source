@@ -13,6 +13,7 @@ import keiyoushi.lint.detectors.JsonDetector
 import keiyoushi.lint.detectors.JsoupDetector
 import keiyoushi.lint.detectors.KotlinIdiomDetector
 import keiyoushi.lint.detectors.NetworkDetector
+import keiyoushi.lint.detectors.PreviewApiDetector
 import keiyoushi.lint.detectors.SourceDetector
 
 class KeiIssueRegistry : IssueRegistry() {
@@ -26,7 +27,8 @@ class KeiIssueRegistry : IssueRegistry() {
             FlowDetector.ISSUES +
             ContentDetector.ISSUES +
             BuildScriptDetector.ISSUES +
-            IconDetector.ISSUES
+            IconDetector.ISSUES +
+            PreviewApiDetector.ISSUES
 
     override val api: Int = CURRENT_API
 

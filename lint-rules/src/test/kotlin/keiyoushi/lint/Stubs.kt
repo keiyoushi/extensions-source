@@ -216,5 +216,59 @@ object Stubs {
         """,
     ).indented()
 
+    val previewApi: TestFile = kotlin(
+        """
+        package eu.kanade.tachiyomi.annotations
+
+        @Retention(AnnotationRetention.BINARY)
+        annotation class PreviewApi(val since: String, val absent: String = "")
+        """,
+    ).indented()
+
+    val previewModel: TestFile = kotlin(
+        """
+        package eu.kanade.tachiyomi.source
+
+        import eu.kanade.tachiyomi.annotations.PreviewApi
+
+        interface Source {
+            @get:PreviewApi("t")
+            val language: String
+
+            @PreviewApi("t")
+            fun getMigrations(): List<Migration> = emptyList()
+        }
+        interface PreviewManga {
+            var title: String
+
+            @get:PreviewApi("t")
+            @set:PreviewApi("t")
+            var altTitles: List<String>
+
+            @PreviewApi("t")
+            enum class Rating { Safe }
+
+            @PreviewApi("t")
+            sealed interface Access {
+                @PreviewApi("t")
+                data object Open : Access
+            }
+
+            companion object {
+                @PreviewApi("t")
+                const val DROPPED = 7
+            }
+        }
+
+        @PreviewApi("t")
+        interface ResolvableSource
+
+        interface Resolving : ResolvableSource
+
+        @PreviewApi("t")
+        interface Migration
+        """,
+    ).indented()
+
     val all = arrayOf(androidExtra, androidContext, injekt, okhttp, jsoup, jsoupElements, jsoupParser, serialization, jsonElement, json, model, source, keiSource, network, android)
 }

@@ -26,6 +26,7 @@ import keiyoushi.source.model.toLib
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.jsonInstance
+import keiyoushi.utils.keepDetailsOf
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
@@ -456,7 +457,11 @@ abstract class KeiSource : HttpSource() {
                 val related = update.related?.takeIf { AppSupport.mangaUpdateWithRelated }?.let { async { it() } }
 
                 newSMangaUpdate(
-                    manga = details.await().apply { initialized = true }.toLib(),
+                    manga = details.await().apply {
+                        initialized = true
+                        // Keep the stored details describe sets when a chapters-only refresh returns none
+                        if (!fetchDetails) keepDetailsOf(stored)
+                    }.toLib(),
                     chapters = chapterList.await().map { it.toLib() },
                     related = related?.await()?.map { it.toLib() },
                 )

@@ -526,6 +526,51 @@ some interfaces and stubs from the [app](https://github.com/mihonapp/mihon) for 
 purposes. The actual implementations can be found [in the Mihon source code](https://github.com/mihonapp/mihon/tree/main/app/src/main/java/eu/kanade/tachiyomi/source).
 Referencing the actual implementation will help with understanding extensions' call flow.
 
+The lib is the in-repo `stub/` module. Sources don't use its models directly: they build core's
+`keiyoushi.source.model.SManga`, `SChapter`, `Page` and `MangasPage`, and `KeiSource` converts them to
+and from the app's at its boundary.
+
+##### Preview API
+
+Members and types marked `@PreviewApi` in the stub are new API that apps add on their own schedule
+(tachiyomix 1.7 members, open tachiyomix PRs, keiyoushi additions). An app without one fails a direct
+use, so:
+
+- **Model members** (`altTitles`, `sexualContent`, `rating`, chapter `contentAccess`, page
+  `backgroundMusicUrl`, ...) are plain properties of core's models; set them like any other field. The
+  conversion sets the app's member only when the app has it (`keiyoushi.source.model.AppSupport`),
+  converts enum values by name and sealed cases one by one, so an app with an older set keeps its
+  default instead of failing, and puts what the app can't show into the description
+  (`fallbackDescription`). `describe { }` sets the rating, alt titles, trackers, external links and original
+  language; it doesn't print them.
+- **Members the app calls on the source**: override `language` as usual, and KeiSource's core-typed
+  `getFullChapter(chapter)` and `getMigrationList()` (core's `keiyoushi.source.Migration`); an app
+  without them never calls them.
+- **Preview interfaces a source implements** (`ResolvableSource`): implement core's copy,
+  `keiyoushi.source.ResolvableSource`. A member whose type differs from the app's has the suffix
+  `Core` (`getResourceCore`). On an app with the interface the entry point creates the source as a
+  generated `keiyoushi.source.<YourSource>$Preview` subclass implementing the app's interface through
+  `ResolvableSourceToApp`; on other apps it is your class as before. A concrete `@Source` class doing
+  this must be `open`; for a single abstract `@Source` class the entry point becomes a factory and the
+  source class is `keiyoushi.source.GeneratedSource`. A concrete class's `$Preview` subclass has its own
+  class name (KSP warns), so sources the app matches by class name (Komga, Kavita trackers; Komikku's
+  delegated sources) shouldn't implement preview interfaces yet.
+- **Preview objects** (`ImageDecoder`): core's copy, `keiyoushi.utils.ImageDecoder`, throws the
+  documented `IOException` on an app without it; `lib/imagedecoder` tries it first.
+
+The legacy `genre`, `chapter_number` and `scanlator` stay on core's models as deprecated aliases of
+`genres`, `number` and `scanlators` (hand-written in `ModelExtras.kt`): set the new member; set the alias
+as well only for text the app should show as it is (a site's own scanlator line), since apps without the
+1.7 members show only that. An alias reads what the app sent until the source writes it, and only a
+written alias goes back to the app.
+
+Core's models, their conversions, `AppSupport` and the copies above are generated at build time from
+the stub (`compiler/.../ModelProcessor.kt`, run by KSP on `:core`), so a new stub member needs no hand
+edits; the by-hand part of the conversions (the legacy aliases, url and title, the description, the
+lock mark on a locked chapter's name and statuses an app lacks) is in `LibConversions.kt`. The
+processor fails on a `@PreviewApi` declaration it has no rule for. Lint (`KeiPreviewApi`) fails on any
+direct use of a preview member or type outside such an override.
+
 #### lib tools
 
 The `lib/` directory contains reusable Gradle modules that solve common problems shared across
@@ -830,7 +875,7 @@ favor of these `kotlin.time` and `java.time` helpers.
 
 Always make requests with the `keiyoushi.network` suspend extensions on `OkHttpClient` - `get`,
 `post`, `put`, and `head`. Use them for every request inside your `KeiSource` suspend functions
-(`getPopularManga`, `getSearchMangaList`, `fetchMangaUpdate`, `getPageList`, etc.) instead of
+(`getPopularMangaList`, `getSearchMangaList`, `fetchMangaUpdate`, `getPageList`, etc.) instead of
 building a `Request` and calling `client.newCall(request).execute()`/`.await()` by hand.
 
 `get` and `post` take a `Fetch`, which sends the headers a browser sends for that kind of request (see
@@ -1263,9 +1308,33 @@ val title = element.textOrNull()
 val directText = element.ownTextOrNull() // excludes text of nested child elements
 ```
 
-##### Description builder - `MarkdownDescription` / `toMarkdown` / `escapeMarkdown` / `ratingStars`
+##### Description builder - `describe` / `MarkdownDescription` / `toMarkdown` / `escapeMarkdown` / `ratingStars`
 
-`SManga.description` is Markdown. `MarkdownDescription.Builder` adds sections in call order, escapes site text and skips empty input:
+`SManga.description` is Markdown. In manga details, set it with `describe(lang) { }`: it builds the text, and sets the
+rating (0-100), alternative titles, trackers, external links and original language on the manga instead of printing
+them; the app shows those itself, and on an app without one of them the conversion prints it after the description,
+under its label in the source's `lang` (`core/assets/strings.json`). A link to a tracker's page is a tracker. With
+`inPlace = true`, `altTitles` and `links` are printed where they're added on such apps instead:
+
+```kotlin
+import keiyoushi.source.model.SManga
+import keiyoushi.utils.describe
+import keiyoushi.utils.percentOf
+
+describe(lang) {
+    rating(percentOf(score, max = 10), votes = votes) // sets SManga.rating, 0-100
+    info(year, type)
+    description(document.selectFirst(".synopsis"))
+    field("Publisher", publisher)
+    originalLanguage("ko") // a BCP 47 tag
+    altTitles(altTitles)
+    trackers(SManga.Tracker.AniList to anilistId)
+    links(listOf("Official" to officialUrl))
+}
+```
+
+Use `MarkdownDescription.Builder` directly for text that isn't a manga's details (a chapter's or a page's), where it
+prints everything. It adds sections in call order, escapes site text and skips empty input:
 
 ```kotlin
 import keiyoushi.utils.MarkdownDescription
@@ -1446,8 +1515,8 @@ Methods you must implement (no default - the class will not compile without them
 
 | Method                                                                                                                               | Notes                                                                                                                                      |
 |--------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
-| `suspend fun getPopularManga(page: Int): MangasPage`                                                                                 | Make your HTTP calls with `client` (see [HTTP requests](#http-requests---okhttpclientget--post--put--head)) directly inside this function. |
-| `suspend fun getLatestUpdates(page: Int): MangasPage`                                                                                | Only called when `supportsLatest` is `true` (defaults to `true` on `KeiSource`).                                                           |
+| `suspend fun getPopularMangaList(page: Int): MangasPage`                                                                             | Make your HTTP calls with `client` (see [HTTP requests](#http-requests---okhttpclientget--post--put--head)) directly inside this function. |
+| `suspend fun getLatestMangaList(page: Int): MangasPage`                                                                              | Only called when `supportsLatest` is `true` (defaults to `true` on `KeiSource`).                                                           |
 | `suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage`                                          | Plain-text/filter search only; URL search queries are already routed to `getMangaByUrl`/`getMangasByUrl` instead.                          |
 | `suspend fun fetchMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate` | See below - whether to honor the flags depends on whether details and chapters come from the same request.                                 |
 | `suspend fun getPageList(chapter: SChapter): List<Page>`                                                                             | Fetch and parse the page list directly here.                                                                                               |
@@ -1462,7 +1531,7 @@ Optional overrides (each has a working default; override only when your source n
 | `val imageFetch: Fetch`                                               | `Fetch.IMAGE`.                                                  | The site's page images or covers must go out as built, without browser image headers: `Fetch.NONE`.                                                                                     |
 | `fun getMangaUrl(manga: SManga): String`                              | Returns `baseUrl + manga.url`.                                  | That doesn't land on the manga's real page. Since `SManga.url` is recommended to hold just an ID/slug rather than a full relative path (see [Misc notes](#misc-notes)), the default concatenation often isn't a valid path by itself - override to build the real URL from the ID/slug (e.g. `"$baseUrl/manga/${manga.url}"`).      |
 | `fun getChapterUrl(chapter: SChapter): String`                        | Returns `baseUrl + chapter.url`.                                | Same reasoning as `getMangaUrl`, for chapters.                                                                                                                                                            |
-| `suspend fun getMangaByUrl(url: HttpUrl): SManga?`                    | Throws (unimplemented).                                         | Almost always: this backs URL search (pasting/opening a manga link for this source). Return `null` if the URL isn't recognized - leaving this unimplemented means URL search crashes for this source.  |
+| `suspend fun getMangaByUrl(url: HttpUrl): SManga?`                    | Throws (unimplemented).                                         | Almost always: this backs URL search (pasting/opening a manga link for this source). Return the manga with its details (it is marked `initialized`), or `null` if the URL isn't recognized - leaving this unimplemented means URL search crashes for this source.  |
 | `suspend fun getMangasByUrl(url: HttpUrl, page: Int): MangasPage`     | Wraps `getMangaByUrl`'s result into a single-item `MangasPage`. | A URL can resolve to more than one manga (e.g. a listing/category page URL) - override this instead of/alongside `getMangaByUrl`.                                                                       |
 | `val supportsRelatedMangas: Boolean`                                  | `false`.                                                         | Recommended whenever the site itself surfaces related/similar manga - set to `true` and implement `fetchRelatedMangaList`. **Only works on Komikku.**                                                   |
 | `val supportRelatedMangasBySearch: Boolean`                           | `false`.                                                         | Related manga should fall back to searching the source by title when a direct related-manga list isn't available. **Only works on Komikku.**                                                           |
@@ -1582,7 +1651,7 @@ behind each `KeiSource` method - see [KeiSource](#keisource) for the method sign
 
 a.k.a. the Browse source entry point in the app (invoked by tapping on the source name).
 
-- The app calls `getPopularManga` which should return a `MangasPage` containing the first batch of
+- The app calls `getPopularMangaList` which should return a `MangasPage` containing the first batch of
   found `SManga` entries.
   - This method supports pagination. When user scrolls the manga list and more results must be fetched,
       the app calls it again with increasing `page` values (starting with `page=1`). This continues while
@@ -1598,12 +1667,12 @@ the source name).
 - Enabled if `supportsLatest` is `true` for a source (defaults to `true` on `KeiSource`; set it to
   `false` if the source has no separate latest listing).
 - Similar to popular manga, but should be fetching the latest entries from a source via
-  `getLatestUpdates`.
+  `getLatestMangaList`.
 
 #### Manga Search
 
 - When the user searches inside the app, `getSearchMangaList` will be called and the rest of the
-  flow is similar to what happens with `getPopularManga`.
+  flow is similar to what happens with `getPopularMangaList`.
   - If search functionality is not available, return `MangasPage(emptyList(), false)`.
   - If the query itself is a URL, `getMangaByUrl` is called instead - see [KeiSource](#keisource).
 - `getFilterList` will be called to get all filters and filter types.
@@ -1649,7 +1718,7 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
   - `SManga.initialized` tells the app whether details need fetching. You do not need to set it
       yourself: `getMangaUpdate` (the `final` wrapper around `fetchMangaUpdate`) always sets it to
       `true` on the returned manga.
-  - `SManga.genre` is a string containing a list of all genres separated by `", "`.
+  - `SManga.genres` is the list of genres, in the site's order.
   - `SManga.status` is an "enum" value. Refer to [the values in the `SManga` companion object](https://github.com/tachiyomiorg/extensions-lib/blob/8240b5cfecbd281bc737ac159ea7d4e5825ed3df/library/src/main/java/eu/kanade/tachiyomi/source/model/SManga.kt#L26).
   - Backups store nearly all known manga fields (author, genre, description, thumbnail, chapters,
       etc.), not just `url`/`title` - restoring a backup writes that stored data straight into the
@@ -1805,20 +1874,19 @@ If the extension uses a theme (via `theme = "<theme_name>"`), deeplinks defined 
 Once deeplinks are declared, implement URL handling. When a deeplink is opened on the device, the app fires a
 search with the full URL as the query.
 
-On `KeiSource` (`libVersion = "1.6"`), simply implement `getMangaByUrl`:
+On `KeiSource` (`libVersion = "1.6"`), simply implement `getMangaByUrl`. It returns the manga with its details,
+which `KeiSource` marks `initialized`:
 
 ```kotlin
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
     if (url.host != baseUrl.toHttpUrl().host) return null
     val id = url.pathSegments.getOrNull(1) ?: return null
-    return SManga.create().apply {
-        this.url = "/manga/$id"
-        title = ...
-    }
+    val manga = SManga.create().apply { this.url = "/manga/$id" }
+    return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
 }
 ```
 

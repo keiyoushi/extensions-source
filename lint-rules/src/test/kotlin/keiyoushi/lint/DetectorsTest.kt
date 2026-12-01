@@ -14,6 +14,7 @@ import keiyoushi.lint.detectors.JsonDetector
 import keiyoushi.lint.detectors.JsoupDetector
 import keiyoushi.lint.detectors.KotlinIdiomDetector
 import keiyoushi.lint.detectors.NetworkDetector
+import keiyoushi.lint.detectors.PreviewApiDetector
 import keiyoushi.lint.detectors.SourceDetector
 import org.junit.Test
 
@@ -37,6 +38,40 @@ class DetectorsTest {
         .run()
 
     private fun TestLintResult.count(n: Int) = expectWarningCount(n)
+
+    @Test
+    fun previewApiUsedDirectly() {
+        check(
+            PreviewApiDetector.PREVIEW_API,
+            """
+            package test.pkg
+            import eu.kanade.tachiyomi.source.*
+            fun set(manga: PreviewManga): Any {
+                manga.title = "kept"
+                manga.altTitles = listOf("a") // 1
+                val read = manga.altTitles // 2
+                val rating = PreviewManga.Rating.Safe // 3
+                val status = PreviewManga.DROPPED
+                val open = PreviewManga.Access.Open // 4
+                val getter = PreviewManga::altTitles // 5
+                val typed: PreviewManga.Rating? = null // 6
+                return listOf(read, rating, status, open, getter, typed)
+            }
+            abstract class Direct : Source, ResolvableSource // 7
+            abstract class Indirect : Source, Resolving // 8
+            abstract class Own : Source {
+                override val language = "en"
+                fun lang() = language
+                override fun getMigrations(): List<Migration> = listOf(object : Migration {})
+            }
+            abstract class Reading : Source {
+                fun lang() = language // 9
+            }
+            """,
+            Stubs.previewApi,
+            Stubs.previewModel,
+        ).expectErrorCount(9)
+    }
 
     // region Network
 
@@ -580,6 +615,24 @@ class DetectorsTest {
     }
 
     @Test
+    fun coreModelsCountAsTheLibs() {
+        check(
+            KotlinIdiomDetector.PAGE_EMPTY_URL,
+            """
+            package test.pkg
+            import keiyoushi.source.model.Page
+            val a = Page(0, "", "https://img")
+            """,
+            kotlin(
+                """
+                package keiyoushi.source.model
+                class Page(val index: Int, val url: String = "", var imageUrl: String? = null)
+                """,
+            ).indented(),
+        ).count(1)
+    }
+
+    @Test
     fun pageEmptyUrl() {
         check(
             KotlinIdiomDetector.PAGE_EMPTY_URL,
@@ -791,28 +844,6 @@ class DetectorsTest {
     """.trimIndent()
 
     @Test
-    fun urlLookupNotInitialized() {
-        check(
-            FlowDetector.INITIALIZED,
-            sourceHeader + """
-
-            abstract class A : KeiSource() {
-                private fun parseDetails(s: String): SManga = TODO()
-                override suspend fun getMangaByUrl(url: HttpUrl): SManga? = parseDetails("x")
-            }
-            abstract class B : KeiSource() {
-                private fun parseDetails(s: String): SManga = TODO()
-                override suspend fun getMangaByUrl(url: HttpUrl): SManga? = parseDetails("x").apply { initialized = true }
-            }
-            abstract class C : KeiSource() {
-                private fun parseDetails(s: String): SManga = SManga.create().apply { initialized = true }
-                override suspend fun getMangaByUrl(url: HttpUrl): SManga? = parseDetails("x")
-            }
-            """,
-        ).count(1)
-    }
-
-    @Test
     fun singleMangaByUrl() {
         check(
             FlowDetector.SINGLE_MANGA_BY_URL,
@@ -833,7 +864,7 @@ class DetectorsTest {
             sourceHeader + """
 
             abstract class A : KeiSource() {
-                suspend fun getPopularManga(page: Int): MangasPage {
+                suspend fun getPopularMangaList(page: Int): MangasPage {
                     val ids = listOf("a", "b")
                     ids.map { client.get("/cover/${'$'}it") }
                     client.get("/list")
@@ -854,7 +885,7 @@ class DetectorsTest {
             FlowDetector.RANDOM_LISTING,
             sourceHeader + """
 
-            fun getPopularManga(all: List<SManga>) = MangasPage(all.shuffled(), false)
+            fun getPopularMangaList(all: List<SManga>) = MangasPage(all.shuffled(), false)
             """,
         ).count(1)
         check(
@@ -862,7 +893,7 @@ class DetectorsTest {
             sourceHeader + """
 
             abstract class A : KeiSource() {
-                suspend fun getPopularManga(page: Int) = randomListing(page)
+                suspend fun getPopularMangaList(page: Int) = randomListing(page)
                 private fun randomListing(page: Int) = pick(page)
                 private fun pick(page: Int) = MangasPage(emptyList<SManga>().shuffled(), false)
                 private fun unrelated() = listOf(1).shuffled()

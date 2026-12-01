@@ -14,6 +14,7 @@ import keiyoushi.lint.HTTP_SOURCE
 import keiyoushi.lint.KEI_SOURCE
 import keiyoushi.lint.SCHAPTER
 import keiyoushi.lint.SMANGA
+import keiyoushi.lint.asLibModel
 import keiyoushi.lint.issue
 import keiyoushi.lint.loc
 import org.jetbrains.kotlin.psi.KtClassOrObject
@@ -174,7 +175,7 @@ class SourceDetector :
 
     private fun checkMandatoryField(context: JavaContext, node: UBinaryExpression) {
         val target = node.leftOperand.tryResolve() as? PsiMember ?: return
-        val owner = target.containingClass?.qualifiedName ?: return
+        val owner = target.containingClass?.qualifiedName.asLibModel() ?: return
         val field = target.name?.removePrefix("set")?.replaceFirstChar { it.lowercase() } ?: return
         val mandatory = when (owner) {
             SMANGA -> field == "title" || field == "url"

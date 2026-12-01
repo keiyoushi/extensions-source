@@ -36,15 +36,6 @@ class FlowDetector :
             val anchor = context.getNameLocation(node)
 
             when (node.name) {
-                "getMangaByUrl" -> if (DETAILS_CALL.containsMatchIn(body) && "initialized" !in body && !node.callsInitializingParser()) {
-                    context.report(
-                        INITIALIZED,
-                        node,
-                        anchor,
-                        "This parses the full details; set `initialized = true` on the result so the app doesn't fetch them again",
-                    )
-                }
-
                 "getMangasByUrl" -> if (SINGLE_ITEM_PAGE.containsMatchIn(body)) {
                     context.report(
                         SINGLE_MANGA_BY_URL,
@@ -82,23 +73,6 @@ class FlowDetector :
                 }
             }
         }
-    }
-
-    /** A details parser called here that sets `initialized` itself. */
-    private fun UMethod.callsInitializingParser(): Boolean {
-        var found = false
-        accept(
-            object : AbstractUastVisitor() {
-                override fun visitCallExpression(node: UCallExpression): Boolean {
-                    val name = node.methodName.orEmpty()
-                    // Only source methods: a compiled one (a theme from another module) would need decompiling, which crashes lint
-                    val method = node.resolve()?.takeIf { it !is PsiCompiledElement }
-                    if (DETAILS_NAME.containsMatchIn(name) && method?.navigationElement?.text?.contains("initialized") == true) found = true
-                    return super.visitCallExpression(node)
-                }
-            },
-        )
-        return found
     }
 
     override fun getApplicableMethodNames(): List<String> = listOf("get", "post", "subList", "shuffled", "shuffle", "nextInt", "random")
@@ -188,18 +162,10 @@ class FlowDetector :
     }
 
     companion object {
-        private val LISTINGS = setOf("getPopularManga", "getLatestUpdates", "getSearchMangaList")
+        private val LISTINGS = setOf("getPopularMangaList", "getLatestMangaList", "getSearchMangaList")
         private val ITERATORS = setOf("map", "mapNotNull", "mapIndexed", "forEach", "forEachIndexed", "flatMap", "associate", "associateWith")
-        private val DETAILS_NAME = Regex("""(?i)details""")
-        private val DETAILS_CALL = Regex("""(?i)details\w*\(""")
         private val SINGLE_ITEM_PAGE = Regex("""MangasPage\(\s*(mangas\s*=\s*)?listOf(NotNull)?\(|\bmangas\s*=\s*listOf(NotNull)?\(""")
         private val EMPTY_THROW = Regex("""isEmpty\(\)\)?\s*\{?\s*throw\b|\?:\s*throw\s+\w*Exception\("[^"]*(?i:no pages|not found|pages not)""")
-
-        val INITIALIZED = issue<FlowDetector>(
-            "KeiUrlLookupNotInitialized",
-            "`getMangaByUrl` result not marked initialized",
-            "When `getMangaByUrl` already parsed the full details, set `initialized = true`, or the app fetches them again right away.",
-        )
 
         val SINGLE_MANGA_BY_URL = issue<FlowDetector>(
             "KeiSingleMangaByUrl",
@@ -253,8 +219,14 @@ class FlowDetector :
         )
 
         val ISSUES = listOf(
-            INITIALIZED, SINGLE_MANGA_BY_URL, IMAGE_URL_STUB, IMAGE_REQUEST_FROM_SCRATCH, EMPTY_PAGES_THROW,
-            REQUEST_PER_ITEM, CLIENT_SIDE_PAGING, RANDOM_LISTING, DEFAULT_HEADERS_ARGUMENT,
+            SINGLE_MANGA_BY_URL,
+            IMAGE_URL_STUB,
+            IMAGE_REQUEST_FROM_SCRATCH,
+            EMPTY_PAGES_THROW,
+            REQUEST_PER_ITEM,
+            CLIENT_SIDE_PAGING,
+            RANDOM_LISTING,
+            DEFAULT_HEADERS_ARGUMENT,
         )
     }
 }

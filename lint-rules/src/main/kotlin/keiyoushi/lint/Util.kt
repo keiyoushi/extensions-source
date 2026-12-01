@@ -30,6 +30,12 @@ const val HTTP_SOURCE = "eu.kanade.tachiyomi.source.online.HttpSource"
 const val KEI_SOURCE = "keiyoushi.source.KeiSource"
 const val SMANGA = "eu.kanade.tachiyomi.source.model.SManga"
 const val SCHAPTER = "eu.kanade.tachiyomi.source.model.SChapter"
+const val PAGE = "eu.kanade.tachiyomi.source.model.Page"
+private const val LIB_MODEL = "eu.kanade.tachiyomi.source.model."
+private const val CORE_MODEL = "keiyoushi.source.model."
+
+/** This class name with core's models (`keiyoushi.source.model`) named as the lib's, which they stand for in sources. */
+fun String?.asLibModel(): String? = this?.let { if (it.startsWith(CORE_MODEL)) LIB_MODEL + it.removePrefix(CORE_MODEL) else it }
 const val OKHTTP_INTERCEPTOR = "okhttp3.Interceptor"
 
 inline fun <reified T : Detector> issue(

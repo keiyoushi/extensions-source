@@ -17,6 +17,10 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+
+    // assets/strings.json: read at build time by the KSP processor, at runtime by describe
+    sourceSets["main"].assets.directories.add("assets")
+    sourceSets["test"].resources.directories.add("assets")
 }
 
 dependencies {

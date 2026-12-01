@@ -21,8 +21,8 @@ abstract class SMangaExtras {
      */
     var fallbackLeavesOut: Set<String> = emptySet()
 
-    // The rating on the site's own scale, to print it that way on apps without SManga.rating
-    internal var siteRating: SiteRating? = null
+    // The source's lang, for the fallback's labels; null on a manga not described
+    internal var descriptionLanguage: String? = null
 
     internal var genreWritten = false
     internal var sourceGenre: String? = null
@@ -60,6 +60,3 @@ abstract class SChapterExtras {
     internal var appNumber: String? = null
     internal var appScanlators: List<String>? = null
 }
-
-/** A rating on the site's own scale: [value] out of [max], from [votes] votes. */
-internal class SiteRating(val value: Double, val max: Int, val votes: Int?)

@@ -1,10 +1,12 @@
 package keiyoushi.utils
 
+import keiyoushi.source.model.SManga
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.util.Locale
 import kotlin.math.ceil
 
 private val MARKDOWN_INDENT = Regex("""^[ \t]+""", RegexOption.MULTILINE)
@@ -60,6 +62,7 @@ private fun String.escapeMarkdownBackticks() = replace(MARKDOWN_BACKTICK) { "\\$
  */
 object MarkdownDescription {
     class Builder {
+
         private val sections = mutableListOf<String>()
         private var lastIsInline = false
         private var lastIsRating = false
@@ -105,9 +108,7 @@ object MarkdownDescription {
         fun markdown(markdown: String?) = add(markdown?.trim())
 
         /** Adds [value] after a bold [label]. */
-        fun field(label: String, value: String?) = addInline(
-            value?.trim()?.takeIf { it.isNotEmpty() }?.let { "**${label.escapeMarkdown()}:** ${it.escapeMarkdown()}" },
-        )
+        fun field(label: String, value: String?) = addInline(markdownField(label, value))
 
         /** Adds [values], separated by commas, after a bold [label]. */
         fun field(label: String, values: Collection<String>) = field(label, values.filterNot { it.isBlank() }.joinToString { it.trim() })
@@ -124,6 +125,17 @@ object MarkdownDescription {
                 links.mapNotNull { (text, url) -> url?.takeIf { it.isNotBlank() }?.let { "[${text.escapeMarkdown()}](${it.encodeMarkdownUrl()})" } },
             ),
         )
+
+        // Tracker pages as a list, for the fallback description
+        internal fun trackers(ids: Map<SManga.Tracker, String>, label: String) = add(
+            markdownList(label, ids.map { (tracker, id) -> "[${tracker.title}](${tracker.url(id).encodeMarkdownUrl()})" }),
+        )
+
+        // The language of BCP 47 [tag] as the original language, for the fallback description
+        internal fun originalLanguage(tag: String?, label: String, locale: Locale) = apply {
+            val kept = languageTagOf(tag) ?: return@apply
+            add(markdownField(label, Locale.forLanguageTag(kept).getDisplayLanguage(locale).ifEmpty { kept }))
+        }
 
         /** Adds a horizontal rule (`---`). */
         fun separator() = add(SEPARATOR)
@@ -142,7 +154,12 @@ object MarkdownDescription {
     private const val SEPARATOR = "---"
 }
 
-private fun markdownList(label: String, items: List<String>): String? {
+internal fun markdownField(label: String, value: String?): String? {
+    val text = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return "**${label.escapeMarkdown()}:** ${text.escapeMarkdown()}"
+}
+
+internal fun markdownList(label: String, items: List<String>): String? {
     val lines = items.filter { it.isNotBlank() }
     if (lines.isEmpty()) return null
     return lines.joinToString("\n", prefix = "**${label.escapeMarkdown()}:**\n") { "- $it" }
@@ -154,7 +171,7 @@ fun ratingStars(rating: Double, max: Int = 10): String {
     return "★".repeat(halves / 2) + "✬".repeat(halves % 2) + "☆".repeat(5 - (halves + 1) / 2)
 }
 
-private fun String.encodeMarkdownUrl() = replace(" ", "%20").replace("(", "%28").replace(")", "%29").replace("`", "%60")
+internal fun String.encodeMarkdownUrl() = replace(" ", "%20").replace("(", "%28").replace(")", "%29").replace("`", "%60")
 
 /**
  * Converts this element's content to Markdown, escaping its text. Paragraphs, line breaks, bold, italics, links and

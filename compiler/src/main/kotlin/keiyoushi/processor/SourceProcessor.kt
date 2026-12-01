@@ -64,6 +64,9 @@ data class SourceDef(
     val baseUrl: BaseUrlSpecData,
 )
 
+// The file also holds strings only core reads (describe's labels)
+private val TRANSLATIONS_JSON = Json { ignoreUnknownKeys = true }
+
 private const val HTTP_SOURCE = "eu.kanade.tachiyomi.source.online.HttpSource"
 private const val KEI_SOURCE = "keiyoushi.source.KeiSource"
 
@@ -91,7 +94,7 @@ class SourceProcessor(
     private val translations: Map<String, PartialLocaleStrings> by lazy {
         val path = options["kei_translations"] ?: return@lazy emptyMap()
         runCatching {
-            Json.decodeFromString<Map<String, PartialLocaleStrings>>(File(path).readText())
+            TRANSLATIONS_JSON.decodeFromString<Map<String, PartialLocaleStrings>>(File(path).readText())
         }.getOrElse {
             logger.warn("kei_translations: ${it.message}")
             emptyMap()
@@ -330,7 +333,7 @@ class SourceProcessor(
         val className = node.simpleName.asString()
 
         if ("filterFetchHint" in overridden) {
-            logger.error("filterFetchHint is owned by the DSL; remove 'override val filterFetchHint' from $className (it is generated per language from core/translations)", node)
+            logger.error("filterFetchHint is owned by the DSL; remove 'override val filterFetchHint' from $className (it is generated per language from core/assets/strings.json)", node)
         } else {
             addProperty(
                 PropertySpec.builder("filterFetchHint", String::class.asClassName(), KModifier.OVERRIDE, KModifier.PROTECTED)
