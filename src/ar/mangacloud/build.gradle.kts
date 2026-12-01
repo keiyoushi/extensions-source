@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "MangaCloud"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.SAFE
     libVersion = "1.6"
 
@@ -14,4 +14,8 @@ keiyoushi {
         lang = "ar"
         baseUrl = "https://mangacloud.online"
     }
+}
+
+dependencies {
+    implementation(project(":lib:firestore"))
 }

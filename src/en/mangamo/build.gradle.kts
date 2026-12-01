@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Mangamo"
-    versionCode = 9
+    versionCode = 10
     contentWarning = ContentWarning.SAFE
     libVersion = "1.6"
 
@@ -14,4 +14,8 @@ keiyoushi {
         lang = "en"
         baseUrl = "https://www.mangamo.com"
     }
+}
+
+dependencies {
+    implementation(project(":lib:firestore"))
 }

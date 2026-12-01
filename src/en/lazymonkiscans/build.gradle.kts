@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Lazy Monki Scans"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.MIXED
     libVersion = "1.6"
 
@@ -18,4 +18,8 @@ keiyoushi {
     deeplink {
         path("/")
     }
+}
+
+dependencies {
+    implementation(project(":lib:firestore"))
 }
