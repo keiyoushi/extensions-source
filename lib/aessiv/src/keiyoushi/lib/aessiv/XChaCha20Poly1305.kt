@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.vi.moetruyen.cipher
+package keiyoushi.lib.aessiv
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -8,7 +8,7 @@ import java.nio.ByteOrder
  *  - p03: XChaCha20-Poly1305 IETF one-shot AEAD
  *  - p05: libsodium crypto_secretstream_xchacha20poly1305
  */
-internal object XChaCha20Poly1305 {
+object XChaCha20Poly1305 {
 
     private fun rotl(x: Int, n: Int): Int = (x shl n) or (x ushr (32 - n))
 

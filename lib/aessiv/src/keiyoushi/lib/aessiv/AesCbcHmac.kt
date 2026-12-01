@@ -1,10 +1,10 @@
-package eu.kanade.tachiyomi.extension.vi.tuitruyen.cipher
+package keiyoushi.lib.aessiv
 
+import keiyoushi.utils.aesCbc
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import javax.crypto.Cipher
+import java.security.MessageDigest
 import javax.crypto.Mac
-import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
@@ -13,7 +13,7 @@ import javax.crypto.spec.SecretKeySpec
  * Body: iv(16) || ciphertext || mac(32).
  * MAC = HMAC-SHA512(macKey, aad||iv||ct||be64(aadBits*8)).take(32).
  */
-internal object AesCbcHmac {
+object AesCbcHmac {
 
     fun decrypt(key: ByteArray, body: ByteArray, aad: ByteArray): ByteArray {
         require(key.size == 64) { "IMGX p06 key must be 64 bytes" }
@@ -31,12 +31,8 @@ internal object AesCbcHmac {
             val macInstance = Mac.getInstance("HmacSHA512")
             macInstance.init(SecretKeySpec(macKey, "HmacSHA512"))
             val expected = macInstance.doFinal(macInput).copyOfRange(0, 32)
-            var diff = 0
-            for (i in 0 until 32) diff = diff or (mac[i].toInt() xor expected[i].toInt())
-            require(diff == 0) { "IMGX p06 authentication failed" }
-            val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
-            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(encKey, "AES"), IvParameterSpec(iv))
-            return cipher.doFinal(ct)
+            require(MessageDigest.isEqual(mac, expected)) { "IMGX p06 authentication failed" }
+            return aesCbc(encKey, iv).doFinal(ct)
         } finally {
             macKey.fill(0)
             encKey.fill(0)

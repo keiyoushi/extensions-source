@@ -1,14 +1,14 @@
 package eu.kanade.tachiyomi.extension.vi.moetruyen
 
 import android.util.Base64
-import eu.kanade.tachiyomi.extension.vi.moetruyen.cipher.Aegis128l
-import eu.kanade.tachiyomi.extension.vi.moetruyen.cipher.Aegis256
-import eu.kanade.tachiyomi.extension.vi.moetruyen.cipher.AesCbcHmac
-import eu.kanade.tachiyomi.extension.vi.moetruyen.cipher.ChaCha20Poly1305
-import eu.kanade.tachiyomi.extension.vi.moetruyen.cipher.XChaCha20Poly1305
-import eu.kanade.tachiyomi.extension.vi.moetruyen.cipher.Xsalsa20Poly1305
+import keiyoushi.lib.aessiv.Aegis128l
+import keiyoushi.lib.aessiv.Aegis256
+import keiyoushi.lib.aessiv.AesCbcHmac
 import keiyoushi.lib.aessiv.AesGcmSiv
 import keiyoushi.lib.aessiv.AesSiv
+import keiyoushi.lib.aessiv.ChaCha20Poly1305
+import keiyoushi.lib.aessiv.XChaCha20Poly1305
+import keiyoushi.lib.aessiv.Xsalsa20Poly1305
 import keiyoushi.lib.ece.Ece
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.readIntBigEndian
