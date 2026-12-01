@@ -56,3 +56,12 @@
 
 # dont obfuscate chromium boundry interfaces, needed for reflections; used by runWebView
 -keepnames interface org.chromium.support_lib_boundary.** { *; }
+
+# Preview API (CONTRIBUTING.md, "Preview API"): KSP's keiyoushi.source.*$Preview subclasses and core's
+# keiyoushi.source.*ToApp interfaces (with their DefaultImpls) implement app interfaces an older app lacks. They stay
+# separate classes, so only an app that has those interfaces loads them (no merging with classes every app loads).
+-keep,allowobfuscation,allowshrinking class keiyoushi.source.*$Preview { *; }
+-keep,allowobfuscation,allowshrinking interface keiyoushi.source.*ToApp { *; }
+-keep,allowobfuscation,allowshrinking class keiyoushi.source.*ToApp$* { *; }
+# KeiSource's bridge to the app's Migration, loaded only when the app asks for migrations
+-keep,allowobfuscation,allowshrinking class keiyoushi.source.KeiSource$MigrationToApp { *; }
