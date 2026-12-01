@@ -2,14 +2,15 @@ package eu.kanade.tachiyomi.multisrc.keyoapp
 
 import app.cash.quickjs.QuickJs
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.describe
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
@@ -25,7 +26,7 @@ abstract class Keyoapp : KeyoappBase() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int) = popularMangaParse(client.get(baseUrl, Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int) = popularMangaParse(client.get(baseUrl, Fetch.DOCUMENT).asJsoup())
 
     open val popularMangaTitleSelector = listOf(
         "Popular",
@@ -56,7 +57,7 @@ abstract class Keyoapp : KeyoappBase() {
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int) = latestUpdatesParse(client.get("$baseUrl/latest/", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int) = latestUpdatesParse(client.get("$baseUrl/latest/", Fetch.DOCUMENT).asJsoup())
 
     open fun latestUpdatesSelector(): String = "div.grid > div.group"
 
@@ -141,7 +142,6 @@ abstract class Keyoapp : KeyoappBase() {
 
     protected open val descriptionSelector: String = "#expand_content p"
     protected open val altNameSelector: String = "div.font-medium:containsOwn(Alternative titles) ~ div span"
-    protected open val altNamePrefix: String = "${intl["alt_names_heading"]} "
     protected open val statusSelector: String = "div:has(span:containsOwn(Status)) ~ div"
     protected open val authorSelector: String = "div:has(span:containsOwn(Author)) ~ div"
     protected open val artistSelector: String = "div:has(span:containsOwn(Artist)) ~ div"
@@ -157,26 +157,20 @@ abstract class Keyoapp : KeyoappBase() {
         status = document.selectFirst(statusSelector).parseStatus()
         author = document.selectFirst(authorSelector)?.text()
         artist = document.selectFirst(artistSelector)?.text()
-        genre = buildList {
+        genres = buildList {
             document.selectFirst(typeSelector)?.text()?.replaceFirstChar {
                 it.titlecase(Locale.ENGLISH)
             }?.let(::add)
             document.select(genreSelector).forEach { add(it.text().trim(',', ' ')) }
-        }.filter(String::isNotBlank).joinToString()
+        }.filter(String::isNotBlank)
 
-        val synopsis = document.selectFirst(descriptionSelector)?.text().orEmpty()
         val altNames = document.select(altNameSelector)
             .map { it.text() }
-            .filter { it.isNotEmpty() && it != "No alternative titles." }
-        description = buildString {
-            append(synopsis)
-            if (altNames.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append(altNamePrefix.trim())
-                append("\n")
-                altNames.joinTo(this, "\n") { "- $it" }
-            }
-        }.takeIf { it.isNotEmpty() }
+            .filter { it != "No alternative titles." }
+        describe(lang) {
+            description(document.selectFirst(descriptionSelector))
+            altTitles(altNames)
+        }
     }
 
     protected open val paidChapterSelector: String = "img[alt~=Coin]"
@@ -196,9 +190,7 @@ abstract class Keyoapp : KeyoappBase() {
         element.selectFirst(dateSelector)?.run {
             date_upload = text().parseDate()
         }
-        if (element.select(paidChapterSelector).isNotEmpty()) {
-            name = "🔒 $name"
-        }
+        contentAccess = if (element.select(paidChapterSelector).isNotEmpty()) SChapter.ContentAccess.Locked else SChapter.ContentAccess.Open
     }
 
     // =============================== Pages ===============================

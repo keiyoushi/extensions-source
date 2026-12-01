@@ -1,8 +1,9 @@
 package eu.kanade.tachiyomi.extension.en.toonkotsu
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import keiyoushi.utils.MarkdownDescription
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.utils.describe
+import keiyoushi.utils.languageTagOf
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -64,11 +65,14 @@ class SeriesDto(
     fun toSManga(baseUrl: String, showSpoilerTags: Boolean) = SManga.create().apply {
         url = "/title/$hid"
         title = this@SeriesDto.title
+        originalLanguage = languageTagOf(this@SeriesDto.originalLanguage)
+        // Set for apps that show it; the site prints no original language
+        fallbackLeavesOut += "originalLanguage"
         // The size the site's own title page shows
         thumbnail_url = cover?.let { "$baseUrl$it".toHttpUrl() }?.let { it.newBuilder().setPathSegment(it.pathSize - 1, "720.webp").build().toString() }
         author = authors.joinToString().ifEmpty { null }
         val shownTags = if (showSpoilerTags) tags else tags - spoilerTags.toSet()
-        genre = (listOfNotNull(type, shownTags.firstOrNull(DEMOGRAPHICS::contains)) + shownTags).distinct().joinToString().ifEmpty { null }
+        genres = (listOfNotNull(type, shownTags.firstOrNull(DEMOGRAPHICS::contains)) + shownTags).distinct()
         status = when (this@SeriesDto.status) {
             "Ongoing" -> SManga.ONGOING
             "Complete" -> SManga.COMPLETED
@@ -78,10 +82,10 @@ class SeriesDto(
         }
     }
 
-    fun toSMangaDetails(baseUrl: String, showSpoilerTags: Boolean, showAdult: Boolean, mangabaka: MangabakaDto) = toSManga(baseUrl, showSpoilerTags).apply {
+    fun toSMangaDetails(baseUrl: String, lang: String, showSpoilerTags: Boolean, showAdult: Boolean, mangabaka: MangabakaDto) = toSManga(baseUrl, showSpoilerTags).apply {
         val sources = mangabaka.sources
-        description = MarkdownDescription.Builder().apply {
-            rating(this@SeriesDto.score?.div(10.0))
+        describe(lang) {
+            rating(this@SeriesDto.score)
             info(
                 (year ?: mangabaka.year)?.toString(),
                 (mangabaka.finalVolume ?: muStatus?.let { VOLUMES_REGEX.find(it)?.groupValues?.get(1) })?.let { "$it volumes" },
@@ -90,39 +94,35 @@ class SeriesDto(
             )
             markdown(this@SeriesDto.description?.takeIf { it.isNotBlank() } ?: mangabaka.description)
             field("Magazines", magazines.map { it.name })
-            links(listOfNotNull(editionOf).map { it.toLink(baseUrl) }, label = "Edition of")
-            links(editions.filter { showAdult || !it.adult }.map { it.toLink(baseUrl) }, label = "Editions")
-            // In the order of the site's External Links
+            links(listOfNotNull(editionOf).map { it.toLink(baseUrl).let { (title, url) -> "Edition of $title" to url } })
+            links(editions.filter { showAdult || !it.adult }.map { it.toLink(baseUrl) })
+            // The site's External Links: the trackers, then the rest
+            trackers(
+                SManga.Tracker.AniList to (externalIds?.anilist ?: sources?.anilist?.id),
+                SManga.Tracker.MyAnimeList to (externalIds?.myanimelist ?: sources?.myAnimeList?.id),
+                SManga.Tracker.MangaUpdates to (externalIds?.mangaupdates ?: sources?.mangaUpdates?.id),
+                SManga.Tracker.Kitsu to sources?.kitsu?.id,
+                SManga.Tracker.MangaBaka to externalIds?.mangabaka,
+                SManga.Tracker.AnimePlanet to sources?.animePlanet?.id,
+                SManga.Tracker.Shikimori to sources?.shikimori?.id,
+            )
             links(
                 listOf(
-                    "AniList" to (externalIds?.anilist ?: sources?.anilist?.id)?.let { "https://anilist.co/manga/$it" },
-                    "MyAnimeList" to (externalIds?.myanimelist ?: sources?.myAnimeList?.id)?.let { "https://myanimelist.net/manga/$it" },
                     "MangaDex" to mangadex?.let { "https://mangadex.org/title/$it" },
-                    "MangaUpdates" to (externalIds?.mangaupdates ?: sources?.mangaUpdates?.id)?.let {
-                        // The site links numeric (old) MangaUpdates ids to the old page
-                        val page = if (it.all(Char::isDigit)) "series.html?id=$it" else "series/$it"
-                        "https://www.mangaupdates.com/$page"
-                    },
-                    "Kitsu" to sources?.kitsu?.id?.let { "https://kitsu.app/manga/$it" },
-                    "MangaBaka" to externalIds?.mangabaka?.let { "https://mangabaka.org/$it" },
-                    "Anime-Planet" to sources?.animePlanet?.id?.let { "https://www.anime-planet.com/manga/$it" },
-                    "Shikimori" to sources?.shikimori?.id?.let { "https://shikimori.io/mangas/$it" },
                     "Anime News Network" to sources?.animeNewsNetwork?.id?.let { "https://www.animenewsnetwork.com/encyclopedia/manga.php?id=$it" },
-                ) + listOfNotNull(
-                    // Adaptations with `via` belong to a related series
+                ),
+            )
+            // Adaptations with `via` belong to a related series
+            links(
+                listOfNotNull(
                     adaptation?.takeIf { it.via == null }?.let {
                         val about = listOfNotNull(it.format?.replace('_', ' '), it.year).joinToString().ifEmpty { null }
                         listOfNotNull("Anime", about?.let { "($it)" }).joinToString(" ") to "https://anilist.co/anime/${it.id}"
                     },
                 ),
             )
-            altTitles(
-                (
-                    listOfNotNull(titles?.native, mangabaka.nativeTitle, titles?.romaji, titles?.english) +
-                        alt + mangabaka.titles.map { it.title }
-                    ).filter { it.trim() != title },
-            )
-        }.build()
+            altTitles(listOfNotNull(titles?.native, mangabaka.nativeTitle, titles?.romaji, titles?.english) + alt + mangabaka.titles.map { it.title })
+        }
     }
 }
 
@@ -260,11 +260,11 @@ class ChapterDto(
         val numberPrefix = this@ChapterDto.number?.toString()?.removeSuffix(".0")?.takeIf { nameFormat == NAME_VOLUME_NUMBER && NUMBER_REGEX.findAll(label).none { match -> match.value == it } }?.let { "Ch.$it" }
         name = listOfNotNull(volumeBadge, numberPrefix, label).joinToString(" ")
         // The site's own chapter number; names can count per season or per arc, or have none
-        this@ChapterDto.number?.let { chapter_number = it.toFloat() }
+        number = this@ChapterDto.number?.toString()?.removeSuffix(".0")
         date_upload = uploadedAt ?: 0L
         // The site has no names for its sources, only codes; "incomplete" is the site's word for a partial upload
         val notes = listOfNotNull(src?.takeIf { withSourceCode }, "incomplete".takeIf { partial })
-        scanlator = group?.name?.let { name -> if (notes.isEmpty()) name else "$name (${notes.joinToString()})" }
+        scanlators = listOfNotNull(group?.name?.let { name -> if (notes.isEmpty()) name else "$name (${notes.joinToString()})" })
     }
 }
 

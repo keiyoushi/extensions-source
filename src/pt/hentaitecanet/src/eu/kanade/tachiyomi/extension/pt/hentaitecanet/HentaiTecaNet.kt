@@ -14,6 +14,7 @@ import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.describe
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.ownTextOrNull
 import keiyoushi.utils.parseAs
@@ -85,11 +86,11 @@ abstract class HentaiTecaNet :
         val synopsis = (summary?.selectFirst("> h3")?.nextElementSiblings() ?: summary?.children())
             ?.eachText()?.filter(String::isNotBlank)?.joinToString("\n\n")?.ifEmpty { null }
         val altNames = document.selectFirst(altNameSelector)?.ownTextOrNull()?.takeUnless(::isUpdating)
-        description = listOfNotNull(
-            listOfNotNull(rating, year).joinToString(" · ").ifEmpty { null },
-            synopsis,
-            altNames?.let { "${intl["alt_names_heading"]} $it" },
-        ).joinToString("\n\n").ifEmpty { null }
+        describe(lang) {
+            markdown(listOfNotNull(rating, year).joinToString(" · "))
+            markdown(synopsis)
+            altTitles(listOfNotNull(altNames))
+        }
     }
 
     override suspend fun fetchChapters(mangaPath: String, id: String, mangaPage: Document?): List<SChapter> {

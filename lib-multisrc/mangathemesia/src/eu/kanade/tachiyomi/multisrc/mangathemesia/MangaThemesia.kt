@@ -4,25 +4,25 @@ import android.util.Base64
 import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.describe
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.putMemo
 import keiyoushi.utils.string
-import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.Call
 import okhttp3.Callback
@@ -60,10 +60,10 @@ abstract class MangaThemesia : KeiSource() {
     open val projectPageString = "/project"
 
     // Popular (Search with popular order and nothing else)
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", popularFilter)
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", popularFilter)
 
     // Latest (Search with update order and nothing else)
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", latestFilter)
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", latestFilter)
 
     // Search
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -172,7 +172,7 @@ abstract class MangaThemesia : KeiSource() {
             sendView(postId)
             val doc = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
             SMangaUpdate(
-                mangaDetailsParse(doc).apply { memo = manga.memo },
+                mangaDetailsParse(doc).apply { putMemo { put("postId", postId) } },
                 chapterListParse(doc),
             )
         } else {
@@ -181,7 +181,7 @@ abstract class MangaThemesia : KeiSource() {
             sendView(postId)
             SMangaUpdate(
                 mangaDetailsParse(doc).apply {
-                    if (postId != null) memo = buildJsonObject { put("postId", postId) }
+                    if (postId != null) putMemo { put("postId", postId) }
                 },
                 chapterListParse(doc),
             )
@@ -275,8 +275,6 @@ abstract class MangaThemesia : KeiSource() {
 
     open val seriesThumbnailSelector = ".infomanga > div[itemprop=image] img, .thumb img"
 
-    open val altNamePrefix = "${intl["alt_names_heading"]} "
-
     open suspend fun getMangaDetails(manga: SManga) = mangaDetailsParse(client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup())
 
     protected open fun mangaDetailsParse(document: Document) = SManga.create().apply {
@@ -285,17 +283,15 @@ abstract class MangaThemesia : KeiSource() {
             title = seriesDetails.selectFirst(seriesTitleSelector)!!.text()
             artist = seriesDetails.selectFirst(seriesArtistSelector)?.ownText().removeEmptyPlaceholder()
             author = seriesDetails.selectFirst(seriesAuthorSelector)?.ownText().removeEmptyPlaceholder()
-            description = seriesDetails.selectFirst(seriesDescriptionSelector)?.textOrNull()
-            // Add alternative name to manga description
-            val altName = seriesDetails.selectFirst(seriesAltNameSelector)?.ownText()
-            if (!altName.isNullOrBlank()) {
-                val names = altName.split(ALT_NAME_SEPARATOR).joinToString("\n") { "- ${it.trim()}" }
-                description = description?.let { "$it\n\n" }.orEmpty() + "$altNamePrefix\n$names".trim()
+            val altNames = seriesDetails.selectFirst(seriesAltNameSelector)?.ownText().removeEmptyPlaceholder()?.split(ALT_NAME_SEPARATOR).orEmpty()
+            describe(lang) {
+                description(seriesDetails.selectFirst(seriesDescriptionSelector))
+                altTitles(altNames)
             }
             val genres = seriesDetails.select(seriesGenreSelector).map { it.text() }.toMutableList()
             // Add series type (manga/manhwa/manhua/other) to genre
             seriesDetails.selectFirst(seriesTypeSelector)?.ownText().takeIf { it.isNullOrBlank().not() }?.let { genres.add(it) }
-            genre = genres.map { genre ->
+            this.genres = genres.map { genre ->
                 genre.lowercase(Locale.forLanguageTag(lang)).replaceFirstChar { char ->
                     if (char.isLowerCase()) {
                         char.titlecase(Locale.forLanguageTag(lang))
@@ -304,7 +300,7 @@ abstract class MangaThemesia : KeiSource() {
                     }
                 }
             }
-                .joinToString { it.trim() }
+                .map { it.trim() }
 
             status = seriesDetails.selectFirst(seriesStatusSelector)?.text().parseStatus()
             thumbnail_url = seriesDetails.select(seriesThumbnailSelector).imgAttr()

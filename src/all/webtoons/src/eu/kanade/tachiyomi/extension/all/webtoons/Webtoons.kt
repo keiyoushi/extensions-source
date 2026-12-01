@@ -1,29 +1,34 @@
 package eu.kanade.tachiyomi.extension.all.webtoons
 
+import android.util.Base64
+import android.util.LruCache
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.textinterceptor.TextInterceptor
 import keiyoushi.lib.textinterceptor.TextInterceptorHelper
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
+import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.describe
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -33,13 +38,20 @@ import kotlinx.serialization.json.putJsonObject
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
+import java.io.IOException
 import java.net.SocketException
 import java.text.DecimalFormat
 import java.util.Calendar
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 @Source
 abstract class Webtoons :
@@ -78,12 +90,13 @@ abstract class Webtoons :
             }
         }
         addInterceptor(TextInterceptor())
+        addInterceptor(::audioIntercept)
         rateLimit(1) { it.host == mobileUrl.toHttpUrl().host }
     }
 
     private val preferences by getPreferencesLazy()
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val ranking = when (page) {
             1 -> "trending"
             2 -> "popular"
@@ -105,7 +118,7 @@ abstract class Webtoons :
         thumbnail_url = element.selectFirst("img")?.absUrl("src")
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val day = when (Calendar.getInstance().get(Calendar.DAY_OF_WEEK)) {
             Calendar.MONDAY -> "monday"
             Calendar.TUESDAY -> "tuesday"
@@ -181,7 +194,7 @@ abstract class Webtoons :
                 genre != null -> if ((type == "canvas" && genre.canvas != null) || genre.originals == null) genre.canvas else genre.originals
                 type == "canvas" -> "canvas/list?genreTab=ALL"
                 type == "originals" -> "ranking/originals"
-                else -> return getPopularManga(page)
+                else -> return getPopularMangaList(page)
             }!!
             return browseManga(path, filters.firstInstanceOrNull<SortFilter>()?.selected, page)
         }
@@ -240,7 +253,7 @@ abstract class Webtoons :
             }
         }
 
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(
@@ -268,8 +281,8 @@ abstract class Webtoons :
                 ?: detailElement?.selectFirst(".author_area")?.ownText()
             artist = detailElement?.selectFirst(".author:nth-of-type(2)")?.ownText()
                 ?: detailElement?.selectFirst(".author_area")?.ownText() ?: author
-            genre = detailElement?.select(".genre").orEmpty().joinToString { it.text() }
-            description = infoElement?.selectFirst("p.summary")?.text()
+            genres = detailElement?.select(".genre").orEmpty().map { it.text() }
+            describe(lang) { description(infoElement?.selectFirst("p.summary")) }
             status = with(infoElement?.selectFirst("p.day_info")?.text().orEmpty()) {
                 when {
                     contains("UP") || contains("EVERY") || contains("NOUVEAU") -> SManga.ONGOING
@@ -408,7 +421,7 @@ abstract class Webtoons :
                     }
                 }
                 date_upload = episode.exposureDateMillis
-                chapter_number = episode.chapterNumber
+                number = episode.chapterNumber.toString().removeSuffix(".0")
             }
         }.asReversed()
     }
@@ -425,8 +438,9 @@ abstract class Webtoons :
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
         val useMaxQuality = useMaxQualityPref()
 
-        val pages = document.select("div#_imageList > img").mapIndexed { i, element ->
-            val imageUrl = element.attr("data-url").toHttpUrl()
+        val imageUrls = document.select("div#_imageList > img").map { it.attr("data-url") }
+        val pages = imageUrls.mapIndexed { i, url ->
+            val imageUrl = url.toHttpUrl()
 
             if (useMaxQuality && imageUrl.queryParameter("type") == "q90") {
                 val newImageUrl = imageUrl.newBuilder().apply {
@@ -457,7 +471,56 @@ abstract class Webtoons :
             }
         }
 
+        document.selectFirst("script:containsData(__audioProperties__)")?.data()
+            ?.let { BGM_LIST_REGEX.find(it)?.groupValues?.get(1) }
+            ?.let {
+                // The music is optional: a track list it can't read must not stop the pages loading
+                try {
+                    it.parseAs<List<EpisodeBgm>>()
+                } catch (_: SerializationException) {
+                    null
+                }
+            }
+            ?.trackPerPage(imageUrls, pages.size)
+            ?.forEachIndexed { i, audioId ->
+                if (audioId != null) pages[i].backgroundMusicUrl = audioTokenUrl(audioId)
+            }
+
         return pages
+    }
+
+    private fun audioTokenUrl(audioId: String) = HttpUrl.Builder()
+        .scheme("https")
+        .host(AUDIO_HOST)
+        .addPathSegments(AUDIO_TOKEN_PATH.trim('/'))
+        .addPathSegment(audioId)
+        .addPathSegments("audio/token")
+        .addQueryParameter("quality", "MIDDLE")
+        .addQueryParameter("acceptCodecs", "AAC,MP3")
+        .build()
+        .toString()
+
+    private val audioUrls = LruCache<HttpUrl, AudioInfo>(16)
+
+    private fun audioIntercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val url = request.url
+        if (url.host != AUDIO_HOST || !url.encodedPath.startsWith(AUDIO_TOKEN_PATH)) return chain.proceed(request)
+
+        val audio = synchronized(audioUrls) {
+            audioUrls[url]?.takeIf { Instant.fromEpochSeconds(it.expireTime) - Clock.System.now() > AUDIO_URL_MARGIN }
+                ?: run {
+                    val response = chain.proceed(Request.Builder().url(url).headers(headers).fetch(Fetch.XHR).build())
+                    if (!response.isSuccessful) return response
+                    try {
+                        val playToken = response.parseAs<ResultDto<PlayTokenResult>>().result.playToken
+                        String(Base64.decode(playToken, Base64.URL_SAFE)).parseAs<PlayTokenPayload>().audioInfo
+                    } catch (e: IllegalArgumentException) {
+                        throw IOException("Unreadable audio token", e)
+                    }.also { audioUrls.put(url, it) }
+                }
+        }
+        return chain.proceed(request.newBuilder().url(audio.url).build())
     }
 
     private suspend fun fetchMotionToonPages(document: Document): List<Page> {
@@ -504,6 +567,11 @@ abstract class Webtoons :
         }.also(screen::addPreference)
     }
 }
+
+private const val AUDIO_HOST = "apis.naver.com"
+private const val AUDIO_TOKEN_PATH = "/audiocweb/audiocplayogwweb/play/audio/"
+private val AUDIO_URL_MARGIN = 5.minutes
+private val BGM_LIST_REGEX = Regex("""episodeBgmList:\s*(\[.*?])\s*[,}]""")
 
 private const val SHOW_AUTHORS_NOTES_KEY = "showAuthorsNotes"
 private const val USE_MAX_QUALITY_KEY = "useMaxQuality"

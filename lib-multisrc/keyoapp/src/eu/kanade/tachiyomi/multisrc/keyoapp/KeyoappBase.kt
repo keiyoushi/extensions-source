@@ -3,9 +3,9 @@ package eu.kanade.tachiyomi.multisrc.keyoapp
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.source.KeiSource
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.tryParseDate
 import org.jsoup.nodes.Element

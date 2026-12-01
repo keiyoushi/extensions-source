@@ -6,20 +6,22 @@ import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
-import keiyoushi.utils.MarkdownDescription
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.describe
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.percentOf
+import keiyoushi.utils.sexualContentOf
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.tryParse
 import kotlinx.coroutines.async
@@ -69,9 +71,9 @@ abstract class Webnex :
         return true
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchManga(page, "", FilterList(SortFilter("coverage"), RatingFilter(preferences.rating)))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("coverage"), RatingFilter(preferences.rating)))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getCards(
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getCards(
         baseUrl.toHttpUrl().newBuilder().addQueryParameter("latest", page.toString()).build(),
         "section.latest-section",
     )
@@ -93,7 +95,7 @@ abstract class Webnex :
                 this.url = element.absUrl("href").toHttpUrl().pathSegments[1]
                 title = element.selectFirst(".card-title")!!.text()
                 thumbnail_url = element.selectFirst("img.cover-img")?.absUrl("src")
-                genre = element.selectFirst(".card-kind")?.textOrNull()
+                genres = listOfNotNull(element.selectFirst(".card-kind")?.textOrNull())
             }
         }
         val hasNextPage = document.selectFirst("a[aria-label=Next page]") != null
@@ -124,12 +126,12 @@ abstract class Webnex :
             else -> return null
         }
 
-        return getMangaUpdate(
+        return fetchMangaUpdate(
             manga = SManga.create().apply { this.url = slug },
             chapters = emptyList(),
             fetchDetails = true,
             fetchChapters = false,
-        ).manga
+        ).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${manga.url}"
@@ -149,8 +151,7 @@ abstract class Webnex :
             artist = document.select(".series-credits a[href*=artist=]").joinToString { it.text() }.ifEmpty { null }
             // Every genre and tag, including those behind the tag cloud's "+N more"
             val tags = document.extractNextJs<TagsDto> { it is JsonObject && "genres" in it && "tags" in it }!!
-            genre = (document.select(".series-badges a[href*=kind=], .series-badges a[href*=demographic=]").map { it.text() } + tags.genres + tags.tags)
-                .distinct().joinToString().ifEmpty { null }
+            genres = (document.select(".series-badges a[href*=kind=], .series-badges a[href*=demographic=]").map { it.text() } + tags.genres + tags.tags).distinct()
             status = when (document.selectFirst(".series-badges li:has(.dot)")?.text()?.lowercase()) {
                 "ongoing" -> SManga.ONGOING
                 "completed" -> SManga.COMPLETED
@@ -160,13 +161,22 @@ abstract class Webnex :
             }
             // Year, original language and content rating; type and demographic are in genres
             val facts = document.select(".series-badges > li:not(:has(.dot, a[href*=kind=], a[href*=demographic=]))").map { it.text() }
-            description = MarkdownDescription.Builder().apply {
-                rating(document.selectFirst(".cover-score strong")?.text()?.toDoubleOrNull())
-                info(*facts.toTypedArray())
+            val audience = facts.firstNotNullOfOrNull(::sexualContentOf)
+            describe(lang) {
+                rating(percentOf(document.selectFirst(".cover-score strong")?.text()?.toDoubleOrNull(), max = 10))
+                facts.forEach { fact ->
+                    when {
+                        sexualContentOf(fact) != null -> field("Content rating", fact)
+                        fact.toIntOrNull() != null -> field("Year", fact)
+                        fact in LANGUAGES -> originalLanguage(LANGUAGES[fact])
+                        else -> info(fact)
+                    }
+                }
                 document.select(".series-desc p").forEach { description(it) }
-                altTitles(document.select(".series-alt-name").map { it.text() }.filter { it != title }.distinct())
+                altTitles(document.select(".series-alt-name").map { it.text() })
                 links(document.select(".tracker-row a").map { it.attr("title") to it.absUrl("href") })
-            }.build()
+            }
+            audience?.let { sexualContent = it }
         }
         if (!fetchChapters) return SMangaUpdate(details, chapters)
 
@@ -194,15 +204,15 @@ abstract class Webnex :
             val link = element.selectFirst("a.ch-link")!!
             val number = link.selectFirst(".ch-num")!!.ownText()
             val chapterName = link.selectFirst(".ch-title")?.let { "Chapter $number: ${it.text()}" } ?: "Chapter $number"
-            val chapterNumber = number.toFloatOrNull()
+            val chapterNumber = number.toFloatOrNull()?.toString()?.removeSuffix(".0")
 
             val picked = Upload(
                 SChapter.create().apply {
                     url = link.absUrl("href").toHttpUrl().pathSegments[1]
                     name = chapterName
-                    chapterNumber?.let { chapter_number = it }
+                    this.number = chapterNumber
                     // Rows with a single upload use .ch-source, rows with several put the group in a dropdown trigger.
-                    scanlator = element.selectFirst(".ch-source, .ch-source-name")?.textOrNull()
+                    scanlators = listOfNotNull(element.selectFirst(".ch-source, .ch-source-name")?.textOrNull())
                     date_upload = Instant.tryParse(element.selectFirst("time.ch-time")?.attr("datetime"))
                 },
                 warning = false,
@@ -212,8 +222,8 @@ abstract class Webnex :
                     SChapter.create().apply {
                         url = item.absUrl("href").toHttpUrl().pathSegments[1]
                         name = chapterName
-                        chapterNumber?.let { chapter_number = it }
-                        scanlator = item.selectFirst(".ch-sources-name")?.textOrNull()
+                        this.number = chapterNumber
+                        scanlators = listOfNotNull(item.selectFirst(".ch-sources-name")?.textOrNull())
                         date_upload = knownDates[url]?.takeIf { it != 0L } ?: item.selectFirst(".ch-sources-time")?.text().parseTimeAgo()
                     },
                     // The site's warning dot, drawn only on the dropdown's other uploads
@@ -231,7 +241,7 @@ abstract class Webnex :
     }
 
     private class Upload(val chapter: SChapter, val warning: Boolean) {
-        fun isFrom(group: String) = group.equals(chapter.scanlator, ignoreCase = true)
+        fun isFrom(group: String) = chapter.scanlators.any { group.equals(it, ignoreCase = true) }
     }
 
     // Inverts the site's timeAgo(): "4w ago" means 4 weeks up to the 30 days where "1mo" takes over, so take the middle.
@@ -344,6 +354,7 @@ abstract class Webnex :
     }
 
     companion object {
+        private val LANGUAGES = ORIGINAL_LANGUAGES.toMap()
         private const val PREF_RATING = "pref_rating"
         private const val PREF_CHAPTER_LIST = "pref_chapter_list"
         private const val PREF_PREFERRED_GROUPS = "pref_preferred_groups"

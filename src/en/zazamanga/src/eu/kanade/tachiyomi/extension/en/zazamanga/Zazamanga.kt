@@ -11,6 +11,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.describe
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.ratingStars
 import keiyoushi.utils.toJsonElement
@@ -72,12 +73,12 @@ abstract class Zazamanga : MadaraNoAjax() {
             "${ratingStars(rating, max = 5)} $rating ($ratingCount ratings)"
         }
         val altNames = document.selectFirst(altNameSelector)?.ownText()?.takeIf { it.isNotEmpty() && !isUpdating(it) }
-        description = listOfNotNull(
-            ratingLine,
-            document.selectFirst("div.summary-content-release a")?.text()?.let { "**Year:** $it" },
-            synopsis.ifEmpty { null },
-            altNames?.let { "**${intl["alt_names_heading"]}** $it" },
-        ).joinToString("\n\n").ifEmpty { null }
+        describe(lang) {
+            markdown(ratingLine)
+            markdown(document.selectFirst("div.summary-content-release a")?.text()?.let { "**Year:** $it" })
+            markdown(synopsis)
+            altTitles(listOfNotNull(altNames))
+        }
     }
 
     override fun chapterListSelector() = "div.wp-manga-chapter"

@@ -1,15 +1,16 @@
 package eu.kanade.tachiyomi.multisrc.keyoapp
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.describe
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
@@ -23,11 +24,11 @@ abstract class KeyoappV2 : KeyoappBase() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int) = fetchMangaListPage(page, sort = "popular")
+    override suspend fun getPopularMangaList(page: Int) = fetchMangaListPage(page, sort = "popular")
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addQueryParameter("_ajax", "recent-chapters")
             .addQueryParameter("page", page.toString())
@@ -124,9 +125,9 @@ abstract class KeyoappV2 : KeyoappBase() {
     protected open fun parseMangaDetails(document: Document, slug: String): SManga = SManga.create().apply {
         url = seriesUrl(slug).encodedPath
         title = document.selectFirst("h1")!!.text()
-        description = document.selectFirst("#series-desc")?.wholeText()?.trim()
+        describe(lang) { description(document.selectFirst("#series-desc"), keepNewlines = true) }
         thumbnail_url = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
-        genre = document.select("a[href*=\"?browse&tag\"]").eachText().joinToString().ifBlank { null }
+        genres = document.select("a[href*=\"?browse&tag\"]").eachText()
         author = metaValue(document, "Author")
         artist = metaValue(document, "Artist")
         status = document.selectFirst("div.text-xs:containsOwn(Status) + div span.text-sm").parseStatus()
@@ -149,11 +150,16 @@ abstract class KeyoappV2 : KeyoappBase() {
         return rowsDocument.select("a.chapter-row[href]")
             .filter { showPaidChapters || it.attr("data-ch-locked") != "1" }
             .map { element ->
-                val locked = element.attr("data-ch-locked") == "1"
-                val label = element.attr("data-ch-label")
                 SChapter.create().apply {
                     setUrlWithoutDomain(element.absUrl("href"))
-                    name = if (locked) "🔒 $label" else label
+                    name = element.attr("data-ch-label")
+                    contentAccess =
+                        when {
+                            element.attr("data-ch-locked") == "1" -> SChapter.ContentAccess.Locked
+                            // A paid chapter the reader bought or unlocked with a tier
+                            element.attr("data-ch-paid") == "1" -> SChapter.ContentAccess.Unlocked
+                            else -> SChapter.ContentAccess.Open
+                        }
                     element.selectFirst(".ch-date-row span:last-child")?.text()?.let { date_upload = it.parseDate() }
                 }
             }

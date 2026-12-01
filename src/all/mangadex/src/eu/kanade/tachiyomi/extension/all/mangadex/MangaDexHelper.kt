@@ -21,6 +21,7 @@ import eu.kanade.tachiyomi.extension.all.mangadex.dto.ListAttributesDto
 import eu.kanade.tachiyomi.extension.all.mangadex.dto.ListDataDto
 import eu.kanade.tachiyomi.extension.all.mangadex.dto.MangaAttributesDto
 import eu.kanade.tachiyomi.extension.all.mangadex.dto.MangaDataDto
+import eu.kanade.tachiyomi.extension.all.mangadex.dto.MangaStatisticsDto
 import eu.kanade.tachiyomi.extension.all.mangadex.dto.ScanlationGroupAttributes
 import eu.kanade.tachiyomi.extension.all.mangadex.dto.ScanlationGroupDto
 import eu.kanade.tachiyomi.extension.all.mangadex.dto.StatusDto
@@ -30,13 +31,19 @@ import eu.kanade.tachiyomi.extension.all.mangadex.dto.UnknownEntity
 import eu.kanade.tachiyomi.extension.all.mangadex.dto.UserAttributes
 import eu.kanade.tachiyomi.extension.all.mangadex.dto.UserDto
 import eu.kanade.tachiyomi.network.GET
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.utils.describe
+import keiyoushi.utils.languageTagOf
+import keiyoushi.utils.linksOf
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.percentOf
+import keiyoushi.utils.sexualContentOf
+import keiyoushi.utils.trackersOf
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
@@ -205,6 +212,9 @@ class MangaDexHelper(private val lang: String) {
         val titleSpecialCharactersRegex = "[^a-z0-9]+".toRegex()
 
         val trailingHyphenRegex = "-+$".toRegex()
+
+        // SChapter.volume's format
+        private val volumeRegex = """^-?\d+(\.\d+)?[a-z]?$""".toRegex()
     }
 
     /**
@@ -299,7 +309,7 @@ class MangaDexHelper(private val lang: String) {
                     listOf(mainTitle, langTitle, enTitle)
                 }.firstNotNullOfOrNull { it }
             }
-        }?.removeEntities().orEmpty()
+        }?.removeEntities() ?: throw Exception("No title for ${mangaDataDto.id}")
 
         coverFileName?.let {
             thumbnail_url = when (!coverSuffix.isNullOrEmpty()) {
@@ -316,6 +326,7 @@ class MangaDexHelper(private val lang: String) {
         mangaDataDto: MangaDataDto,
         chapters: Map<String, AggregateVolume>,
         firstVolumeCover: String?,
+        statistics: MangaStatisticsDto?,
         lang: String,
         coverSuffix: String?,
         altTitlesInDesc: Boolean,
@@ -362,50 +373,70 @@ class MangaDexHelper(private val lang: String) {
 
         val genreList = MDConstants.TAG_GROUPS_ORDER.flatMap { genresMap[it].orEmpty() } + nonGenres
 
-        // Build description
-        val desc = mutableListOf<String>()
-
-        (attr.description[lang] ?: attr.description["en"])
-            ?.removeEntitiesAndMarkdown()
-            ?.let { desc.add(it) }
-
-        if (altTitlesInDesc) {
-            val romanizedOriginalLang = MDConstants.romanizedLangCodes[attr.originalLanguage].orEmpty()
-            val allLanguages = lang == MDConstants.ALL_LANGUAGES
-            val altTitles = attr.altTitles
-                .filter { allLanguages || it.containsKey(lang) || it.containsKey(romanizedOriginalLang) }
-                .mapNotNull { it.entries.singleOrNull() }
-                .filter { it.value.isNotEmpty() }
-                .map { (code, title) -> if (allLanguages) "[$code] $title" else title }
-
-            if (altTitles.isNotEmpty()) {
-                val altTitlesDesc = altTitles
-                    .joinToString("\n", "${intl["alternative_titles"]}\n") { "• $it" }
-                desc.add(altTitlesDesc.removeEntities())
-            }
-        }
-
-        if (finalChapterInDesc) {
-            val finalChapter = mutableListOf<String>()
-            attr.lastVolume?.takeIf { it.isNotEmpty() }?.let { finalChapter.add("Vol.$it") }
-            attr.lastChapter?.takeIf { it.isNotEmpty() }?.let { finalChapter.add("Ch.$it") }
-
-            if (finalChapter.isNotEmpty()) {
-                val finalChapterDesc = finalChapter
-                    .joinToString(" ", "${intl["final_chapter"]}\n")
-                desc.add(finalChapterDesc.removeEntities())
-            }
-        }
-
         return createBasicManga(mangaDataDto, coverFileName, coverSuffix, lang, preferExtensionLangTitle).apply {
-            description = desc.joinToString("\n\n")
             author = authors.joinToString()
             artist = artists.joinToString()
             status = getPublicationStatus(attr, chapters)
-            genre = genreList
-                .filter(String::isNotEmpty)
-                .joinToString()
+            genres = genreList.filter(String::isNotEmpty)
+            describe(lang) {
+                // An unrated title still has MangaDex's starting score
+                statistics?.rating?.let { stats -> stats.distribution.values.sum().takeIf { it > 0 }?.let { votes -> rating(percentOf(stats.bayesian, max = 10), votes = votes.toInt()) } }
+                description((attr.description[lang] ?: attr.description["en"])?.removeEntitiesAndMarkdown())
+                if (altTitlesInDesc) {
+                    val romanizedOriginalLang = MDConstants.romanizedLangCodes[attr.originalLanguage].orEmpty()
+                    val allLanguages = lang == MDConstants.ALL_LANGUAGES
+                    altTitles(
+                        attr.altTitles
+                            .filter { allLanguages || it.containsKey(lang) || it.containsKey(romanizedOriginalLang) }
+                            .mapNotNull { it.entries.singleOrNull() }
+                            .filter { it.value.isNotEmpty() }
+                            .map { (code, title) -> (if (allLanguages) "[$code] $title" else title).removeEntities() },
+                        inPlace = true,
+                    )
+                }
+                if (finalChapterInDesc) {
+                    val finalChapter = listOfNotNull(
+                        attr.lastVolume?.takeIf { it.isNotEmpty() }?.let { "Vol.$it" },
+                        attr.lastChapter?.takeIf { it.isNotEmpty() }?.let { "Ch.$it" },
+                    ).joinToString(" ").removeEntities()
+                    field(intl["final_chapter"].removeSuffix(":"), finalChapter)
+                }
+            }
+            // The language the source serves; the original language is a different fact
+            language = if (this@MangaDexHelper.lang == MDConstants.ALL_LANGUAGES) "mul" else languageTagOf(this@MangaDexHelper.lang)
+            originalLanguage = languageTagOf(attr.originalLanguage?.toLanguageTag())
+            // Every language's, whatever the setting prints
+            altTitles = attr.altTitles.flatMap { it.values }.map { it.removeEntities().trim() }.filter { it.isNotEmpty() && it != title }.distinct()
+            // Set for apps that show them; the description keeps to what the source prints (the setting's alt titles, in place)
+            fallbackLeavesOut += setOf("originalLanguage", "trackers", "externalLinks", "altTitles")
+            sexualContent = sexualContentOf(attr.contentRating?.value) ?: SManga.SexualContent.Safe
+            trackers = trackersOf(
+                SManga.Tracker.AniList to attr.links["al"],
+                SManga.Tracker.AnimePlanet to attr.links["ap"],
+                SManga.Tracker.Kitsu to attr.links["kt"],
+                SManga.Tracker.MangaUpdates to attr.links["mu"],
+                SManga.Tracker.NovelUpdates to attr.links["nu"],
+                SManga.Tracker.MyAnimeList to attr.links["mal"],
+            )
+            externalLinks = linksOf(
+                listOf(
+                    "BookWalker" to attr.links["bw"]?.takeIf(String::isNotBlank)?.let { "https://bookwalker.jp/$it" },
+                    "Amazon" to attr.links["amz"],
+                    "eBookJapan" to attr.links["ebj"],
+                    "CDJapan" to attr.links["cdj"],
+                ),
+            ) + linksOf(listOf("Raw" to attr.links["raw"]), language = attr.originalLanguage?.toLanguageTag()) +
+                linksOf(listOf("English" to attr.links["engtl"]), language = "en")
         }
+    }
+
+    // MangaDex's language codes as BCP 47 tags
+    private fun String.toLanguageTag() = when (this) {
+        "es-la" -> "es-419"
+        "ja-ro" -> "ja-Latn"
+        "ko-ro" -> "ko-Latn"
+        "zh-ro" -> "zh-Latn"
+        else -> this
     }
 
     /**
@@ -414,10 +445,11 @@ class MangaDexHelper(private val lang: String) {
     fun createChapter(chapterDataDto: ChapterDataDto): SChapter {
         val attr = chapterDataDto.attributes!!
 
-        val groups = chapterDataDto.relationships
+        val groupNames = chapterDataDto.relationships
             .filterIsInstance<ScanlationGroupDto>()
             .filterNot { it.id == MDConstants.LEGACY_NO_GROUP_ID } // 'no group' left over from MDv3
-            .mapNotNull { it.attributes?.name }
+            .mapNotNull { it.attributes?.name?.trim()?.ifEmpty { null } }
+        val groups = groupNames
             .joinToString(" & ")
             .ifEmpty {
                 // Fallback to uploader name if no group is set.
@@ -471,7 +503,12 @@ class MangaDexHelper(private val lang: String) {
             url = "/chapter/${chapterDataDto.id}"
             name = chapterName.joinToString(" ").removeEntities()
             date_upload = Instant.tryParse(attr.publishAt)
+            // The site's own line for apps that show only the legacy scanlator text
+            @Suppress("DEPRECATION")
             scanlator = languagePrefix + unavailablePrefix + groups
+            scanlators = groupNames
+            volume = attr.volume?.takeIf(volumeRegex::matches)
+            language = if (lang == MDConstants.ALL_LANGUAGES) languageTagOf(attr.translatedLanguage.toLanguageTag()) else languageTagOf(lang)
         }
     }
 

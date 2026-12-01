@@ -2,35 +2,38 @@ package eu.kanade.tachiyomi.multisrc.zeistmanga
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.describe
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.putMemo
+import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParse
 import keiyoushi.utils.tryParseDate
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.time.Instant
 
 abstract class ZeistManga : KeiSource() {
 
-    protected open val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+    protected open val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ROOT)
 
     open fun apiUrl(feed: String = ""): HttpUrl.Builder {
         val url = "$baseUrl/feeds/posts/default/".toHttpUrl().newBuilder()
@@ -56,10 +59,10 @@ abstract class ZeistManga : KeiSource() {
     protected open val popularMangaSelectorTitle = "figcaption > a"
     protected open val popularMangaSelectorUrl = "figcaption > a"
 
-    override suspend fun getPopularManga(page: Int) = if (supportsLatest) {
+    override suspend fun getPopularMangaList(page: Int) = if (supportsLatest) {
         parsePopularManga(client.get(popularMangaUrl(page), Fetch.DOCUMENT))
     } else {
-        getLatestUpdates(page)
+        getLatestMangaList(page)
     }
 
     open fun parsePopularManga(response: Response): MangasPage {
@@ -67,7 +70,7 @@ abstract class ZeistManga : KeiSource() {
             SManga.create().apply {
                 thumbnail_url = element.selectFirst("img")!!.attr("abs:src")
                 title = element.selectFirst(popularMangaSelectorTitle)!!.text()
-                setUrlWithoutDomain(element.selectFirst(popularMangaSelectorUrl)!!.attr("href"))
+                setUrlWithoutDomain(element.selectFirst(popularMangaSelectorUrl)!!.absUrl("href"))
             }
         }
         return MangasPage(mangas, false)
@@ -84,7 +87,7 @@ abstract class ZeistManga : KeiSource() {
             .build().toString()
     }
 
-    override suspend fun getLatestUpdates(page: Int) = parseSearchManga(client.get(latestUpdatesUrl(page), Fetch.XHR))
+    override suspend fun getLatestMangaList(page: Int) = parseSearchManga(client.get(latestUpdatesUrl(page), Fetch.XHR))
 
     // Search
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -198,7 +201,7 @@ abstract class ZeistManga : KeiSource() {
                 val mangaDeferred = async {
                     if (fetchDetails) {
                         val doc = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-                        mangaDetailsParse(doc).apply { memo = manga.memo }
+                        mangaDetailsParse(doc).apply { putMemo { put("feedUrl", feedUrl.toJsonElement()) } }
                     } else {
                         manga
                     }
@@ -211,17 +214,7 @@ abstract class ZeistManga : KeiSource() {
             val url = getChapterFeedUrl(doc, manga.title)
 
             val updatedManga = mangaDetailsParse(doc).apply {
-                memo = buildJsonObject {
-                    put(
-                        "feedUrl",
-                        FeedUrl(
-                            url,
-                            useOldChapterFeed,
-                            useNewChapterFeed,
-                            chapterCategory,
-                        ).toJsonElement(),
-                    )
-                }
+                putMemo { put("feedUrl", FeedUrl(url, useOldChapterFeed, useNewChapterFeed, chapterCategory).toJsonElement()) }
             }
             SMangaUpdate(
                 manga = updatedManga,
@@ -267,24 +260,19 @@ abstract class ZeistManga : KeiSource() {
         val profileManga = document.selectFirst(mangaDetailsSelector)!!
         return SManga.create().apply {
             thumbnail_url = profileManga.selectFirst(mangaDetailsSelectorThumbnail)!!.attr("abs:src")
-            description = buildString {
-                append(profileManga.select(mangaDetailsSelectorDescription).text())
-                append("\n\n")
-                profileManga.selectFirst(mangaDetailsSelectorAltName)?.text()?.takeIf { it.isNotBlank() }?.let {
-                    append(intl["alternative_names"])
-                    append(it)
-                }
-            }.trim()
-            genre = profileManga.select(mangaDetailsSelectorGenres)
-                .joinToString { it.text() }
+            describe(lang) {
+                profileManga.select(mangaDetailsSelectorDescription).forEach { description(it) }
+                altTitles(listOfNotNull(profileManga.selectFirst(mangaDetailsSelectorAltName)?.textOrNull()))
+            }
+            genres = profileManga.select(mangaDetailsSelectorGenres).map { it.text() }
             author = profileManga.selectFirst(mangaDetailsSelectorAuthor)?.text()
             artist = profileManga.selectFirst(mangaDetailsSelectorArtist)?.text()
             status = parseStatus(profileManga.selectFirst(mangaDetailsSelectorStatus)?.text() ?: "")
 
             val infoElement = profileManga.select(mangaDetailsSelectorInfo)
             infoElement.forEach { element ->
-                val infoText = element.ownText().trim().ifEmpty { element.selectFirst(mangaDetailsSelectorInfoTitle)?.text()?.trim() ?: "" }
-                val descText = element.select(mangaDetailsSelectorInfoDescription).text().trim()
+                val infoText = element.ownText().ifEmpty { element.selectFirst(mangaDetailsSelectorInfoTitle)?.text() ?: "" }
+                val descText = element.select(mangaDetailsSelectorInfoDescription).text()
                 when {
                     status == SManga.UNKNOWN && statusSelectorList.any { infoText.contains(it) } -> {
                         status = parseStatus(descText)
@@ -417,7 +405,7 @@ abstract class ZeistManga : KeiSource() {
     open fun pageListParse(document: Document): List<Page> {
         val images = document.select(pageListSelector)
         return images.select("img[src]").mapIndexed { i, img ->
-            Page(i, "", img.attr("abs:src"))
+            Page(i, imageUrl = img.attr("abs:src"))
         }
     }
 

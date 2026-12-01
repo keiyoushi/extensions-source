@@ -8,10 +8,6 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -19,9 +15,14 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.putMemo
 import keiyoushi.utils.string
 import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.toJsonElement
@@ -122,7 +123,7 @@ abstract class Kagane :
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(
         page,
         "",
         FilterList(
@@ -136,7 +137,7 @@ abstract class Kagane :
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(
         page,
         "",
         FilterList(
@@ -371,7 +372,7 @@ abstract class Kagane :
         val sourceName = details.sourceId?.let { sourceId ->
             sources[sourceId]
         }
-        return details.toSManga(apiUrl, sourceName, baseUrl, showEdition, showSource, showDetails, cleanTitle)
+        return details.toSManga(apiUrl, lang, sourceName, baseUrl, showEdition, showSource, showDetails, cleanTitle)
     }
 
     override fun getMangaUrl(manga: SManga): String {
@@ -391,7 +392,7 @@ abstract class Kagane :
         val updatedManga = if (fetchDetails) {
             val dto = getMangaById(seriesId)
             parseMangaDetails(dto).apply {
-                memo = buildJsonObject {
+                putMemo {
                     if (!dto.trackerId.isNullOrEmpty()) {
                         put("trackerId", dto.trackerId)
                     }
@@ -419,7 +420,7 @@ abstract class Kagane :
     private fun SManga.memoString(key: String): String? = memo[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
 
     private fun chapterFormat(manga: SManga): String? = manga.memoString("format")
-        ?: manga.genre?.substringBefore(", ")
+        ?: manga.genres.firstOrNull()
 
     private fun parseChapterList(books: List<ChapterDto.Book>, format: String?, seriesId: String, slug: String?): List<SChapter> {
         val useSourceChapterNumber = format in setOf(

@@ -2,9 +2,6 @@ package eu.kanade.tachiyomi.multisrc.madara
 
 import android.util.Base64
 import eu.kanade.tachiyomi.network.HttpException
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
@@ -12,10 +9,14 @@ import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
-import keiyoushi.utils.MarkdownDescription
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.describe
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.putMemo
 import keiyoushi.utils.toMarkdown
 import keiyoushi.utils.tryParseDate
 import kotlinx.coroutines.async
@@ -227,11 +228,8 @@ abstract class MadaraBase : KeiSource() {
         title = document.selectFirst(mangaDetailsSelectorTitle)!!.ownText()
         author = document.select(mangaDetailsSelectorAuthor).eachText().filterNot(::isUpdating).joinToString().ifBlank { null }
         artist = document.select(mangaDetailsSelectorArtist).eachText().filterNot(::isUpdating).joinToString().ifBlank { null }
-        val alternative = document.selectFirst(altNameSelector)?.ownText()?.takeIf { it != title && !isUpdating(it) }
-        description = MarkdownDescription.Builder()
-            .apply { descriptionParagraphs(document).forEach(::markdown) }
-            .altTitles(listOfNotNull(alternative), intl["alt_names_heading"].removeSuffix(":"))
-            .build()
+        val altNames = document.selectFirst(altNameSelector)?.ownText()?.takeUnless(::isUpdating)
+            ?.split(ALT_TITLE_SEPARATOR).orEmpty()
         thumbnail_url = document.selectFirst(mangaDetailsSelectorThumbnail)?.let { processThumbnail(imageFromElement(it)) }
         status = document.select(mangaDetailsSelectorStatus).lastOrNull()?.text()?.toStatus() ?: SManga.UNKNOWN
         val genres = document.select(mangaDetailsSelectorGenre).mapNotNull { element ->
@@ -240,16 +238,22 @@ abstract class MadaraBase : KeiSource() {
             val slug = path.trimEnd('/').substringAfterLast('/').takeIf(String::isNotEmpty) ?: return@mapNotNull null
             GenreRoute(element.text(), slug, path)
         }
-        genre = buildList {
+        this.genres = buildList {
             addAll(genres.map(GenreRoute::name))
             addAll(document.select(mangaDetailsSelectorTag).eachText())
             document.selectFirst(seriesTypeSelector)?.text()?.takeIf(String::isNotEmpty)?.let(::add)
-        }.distinctBy(String::lowercase).joinToString().ifBlank { null }
-        memo = mangaMemo(
-            path = mangaPath,
-            genres = genres,
-            legacyId = id.takeIf { preserveUrl?.all(Char::isDigit) == false },
+        }.distinctBy(String::lowercase)
+        putMemo(
+            mangaMemo(
+                path = mangaPath,
+                genres = genres,
+                legacyId = id.takeIf { preserveUrl?.all(Char::isDigit) == false },
+            ),
         )
+        describe(lang) {
+            descriptionParagraphs(document).forEach(::markdown)
+            altTitles(altNames)
+        }
     }
 
     /** The synopsis as Markdown paragraphs: the description's `p` elements, or the whole element without any */
@@ -340,7 +344,7 @@ abstract class MadaraBase : KeiSource() {
             url = id.takeIf { it.isNotEmpty() && supportsPostId } ?: mangaPath
             title = archiveTitleSelector?.let { element.selectFirst(it)?.text() } ?: link.text()
             thumbnail_url = element.selectFirst("img")?.let { processThumbnail(imageFromElement(it), true) }
-            memo = mangaMemo(mangaPath, emptyList())
+            putMemo(mangaMemo(mangaPath, emptyList()))
         }
     }
 
@@ -367,7 +371,7 @@ abstract class MadaraBase : KeiSource() {
                     ?: element.selectFirst("span a")?.attr("title")?.takeIf(String::isNotBlank)
                     ?: element.selectFirst(chapterDateSelector)?.text(),
             )
-            memo = buildJsonObject { put("mangaPath", mangaPath) }
+            putMemo { put("mangaPath", mangaPath) }
         }
     }
 
@@ -622,6 +626,9 @@ abstract class MadaraBase : KeiSource() {
         private val GENERIC_GENRES = setOf("manga", "manhwa", "manhua", "webtoon")
         private val URL_REGEX = Regex("""^https?://[^\s/$.?#].[^\s]*$""")
         private val WHITESPACE_REGEX = Regex("""\s+""")
+
+        // Commas stay: titles hold them too
+        private val ALT_TITLE_SEPARATOR = Regex("""\s*[;|]\s*|\s+[/•]\s+""")
         private val IMAGE_DESCRIPTOR_REGEX = Regex("""^(\d+|\d+\.\d+)[wx]$""")
         private val NUMBER_REGEX = Regex("""\d+""")
         private val WORDPRESS_SIZE_REGEX = Regex("""-\d+x\d+(?=\.\w+$)""")
