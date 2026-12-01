@@ -11,6 +11,7 @@ import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.longOrNull
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -76,23 +77,25 @@ abstract class MangaDar : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate {
-        val details = getManga(manga.url)
-        val chapterList = if (fetchChapters) {
-            client.get("$apiUrl/manga/${details.id}/chapters", Fetch.XHR).parseAs<ListResponse<ChapterDto>>()
-                .items.filterNot { it.locked }.map { it.toSChapter() }
-        } else {
-            chapters
-        }
-        return SMangaUpdate(details.toSManga(), chapterList)
-    }
+    ): SMangaUpdate = SMangaUpdate(
+        manga = { if (fetchDetails) getManga(manga.url).toSManga() else manga },
+        chapters = {
+            if (fetchChapters) {
+                val id = manga.memo[MANGA_ID]?.longOrNull ?: getManga(manga.url).id
+                client.get("$apiUrl/manga/$id/chapters", Fetch.XHR).parseAs<ListResponse<ChapterDto>>()
+                    .items.filterNot { it.locked }.map { it.toSChapter() }
+            } else {
+                chapters
+            }
+        },
+    )
 
     private suspend fun getManga(slug: String): MangaDto = client.get("$apiUrl/manga/slug/$slug", Fetch.XHR).parseAs()
 
     // ============================== Pages ===============================
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val id = chapter.url.substringAfter("p=")
+        val id = chapter.memo[CHAPTER_ID]?.longOrNull ?: throw Exception("Refresh chapter list")
         val pages = client.get("$apiUrl/chapter/$id", Fetch.XHR).parseAs<ChapterResponse>().chapter.pages
         return pages.mapIndexed { index, imageUrl -> Page(index, imageUrl = imageUrl) }
     }
@@ -102,4 +105,9 @@ abstract class MangaDar : KeiSource() {
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${manga.url}/"
 
     override fun getChapterUrl(chapter: SChapter): String = baseUrl + chapter.url
+
+    companion object {
+        const val MANGA_ID = "mangaId"
+        const val CHAPTER_ID = "chapterId"
+    }
 }

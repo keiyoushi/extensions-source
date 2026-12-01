@@ -7,6 +7,8 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.jsoup.Jsoup
 import kotlin.time.Instant
 
@@ -39,6 +41,7 @@ class MangaDto(
 ) {
     fun toSManga() = SManga.create().apply {
         url = slug
+        memo = buildJsonObject { put(MangaDar.MANGA_ID, id) }
         title = this@MangaDto.title
         thumbnail_url = coverHd ?: cover
         author = this@MangaDto.author?.takeIf { it.isNotBlank() }
@@ -77,11 +80,12 @@ class ChapterDto(
     private val id: Long,
     private val number: String,
     private val date: String? = null,
+    private val url: String,
     val locked: Boolean = false,
 ) {
-    // WordPress redirects /?p=<id> to the chapter page, and the id is what the API reads pages by
     fun toSChapter() = SChapter.create().apply {
-        url = "/?p=$id"
+        url = "/" + this@ChapterDto.url.substringAfter("://").substringAfter("/")
+        memo = buildJsonObject { put(MangaDar.CHAPTER_ID, id) }
         name = "الفصل $number"
         chapter_number = number.toFloatOrNull() ?: -1f
         date_upload = Instant.tryParse(date)
