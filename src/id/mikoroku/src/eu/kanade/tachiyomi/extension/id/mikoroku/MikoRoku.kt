@@ -45,7 +45,7 @@ abstract class MikoRoku : KeiSource() {
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::imageProxyInterceptor)
         .rateLimit(3)
 
-    private val firestore = Firestore("mikoroku", apiKey = "AIzaSyAi8z8oGGNJSNe87UVWh3FagJZSy_uhuoI", appId = "1:271920446600:web:974b11c707ebc11a7bf33d", client = { client }, headers = { headers })
+    private val firestore = Firestore(FIREBASE_PROJECT, apiKey = FIREBASE_API_KEY, appId = FIREBASE_APP_ID, client = { client }, headers = { headers })
 
     override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(fetchCatalog().sortedByDescending { it.rating ?: 0.0 }.map { it.toSManga() }, false)
 
@@ -299,6 +299,9 @@ abstract class MikoRoku : KeiSource() {
     private fun String.searchKey() = lowercase().replace(NON_ALPHANUMERIC_REGEX, "")
 
     companion object {
+        private const val FIREBASE_PROJECT = "mikoroku"
+        private const val FIREBASE_API_KEY = "AIzaSyAi8z8oGGNJSNe87UVWh3FagJZSy_uhuoI"
+        private const val FIREBASE_APP_ID = "1:271920446600:web:974b11c707ebc11a7bf33d"
         private const val LOAD_ERROR = "Server tidak merespons, coba lagi"
         private const val BLOGGER_FEED = "https://www.mikodrive.my.id/feeds/posts/default"
         private val CHAPTER_TITLE_REGEX = """(?:chapters?|ch\.?|chap\.?|ep\.?|episode)\s*[:\-]?\s*(\d+(?:[.,．]\d+)?)""".toRegex(RegexOption.IGNORE_CASE)

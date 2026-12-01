@@ -1203,15 +1203,33 @@ import keiyoushi.firestore.Firestore
 import keiyoushi.firestore.ListenTarget
 import keiyoushi.firestore.structuredQuery
 
-private val firestore = Firestore("<project id>", apiKey = API_KEY, client = { client }, headers = { headers })
+private val firestore = Firestore(
+    PROJECT_ID,
+    apiKey = API_KEY,
+    appId = APP_ID, // only needed for listen
+    client = { client },
+    headers = { headers },
+)
 
+// One document, read into a @Serializable DTO:
 val manga = firestore.getDocument("manga/$id").fieldsAs<MangaDto>()
-val all = firestore.listAllDocuments("manga", mask = listOf("title", "cover")).map { it.id to it.fieldsAs<MangaDto>() }
-val chapters = firestore.runQuery(structuredQuery("chapters") { where(eq("public", true)); orderBy("number", descending = true) }, parent = "manga/$id")
+
+// A whole collection, following every page:
+val all = firestore.listAllDocuments("manga", mask = listOf("title", "cover"))
+    .map { it.id to it.fieldsAs<MangaDto>() }
+
+// A query under a parent document:
+val query = structuredQuery("chapters") {
+    where(eq("public", true))
+    orderBy("number", descending = true)
+}
+val chapters = firestore.runQuery(query, parent = "manga/$id")
+
+// Through the Listen channel:
 val viaListen = firestore.listen(listOf(ListenTarget.document("manga/$id")))
 ```
 
-Take `projectId`, `apiKey` and `appId` from the site's Firebase config. Paths are relative to the database's `documents` root. `listen` reads through the web SDK's Listen channel and keeps working for projects whose REST quota is spent (REST answers `RESOURCE_EXHAUSTED`). Errors throw `FirestoreException`, an `IOException`; check its `status` (`NOT_FOUND`, `PERMISSION_DENIED`, `RESOURCE_EXHAUSTED`, ...) to tell them apart. Each call takes its own `headers`, e.g. for a signed-in session.
+Take `projectId`, `apiKey` and `appId` from the site's Firebase config. Paths are relative to the database's `documents` root. `listen` reads through the web SDK's Listen channel and keeps working for projects whose REST quota is spent (REST answers `RESOURCE_EXHAUSTED`). Errors throw `FirestoreException`, an `IOException`; check its `status` (`NOT_FOUND`, `PERMISSION_DENIED`, `RESOURCE_EXHAUSTED`, ...) to tell them apart. Each call takes an optional `headers` that replaces the constructor's, e.g. for a signed-in session.
 
 ##### Jsoup helpers - `asJsoup` / `attrOrNull` / `textOrNull`
 

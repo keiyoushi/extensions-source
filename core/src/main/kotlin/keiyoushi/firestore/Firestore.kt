@@ -25,8 +25,8 @@ import kotlin.random.Random
  * @param projectId Firebase project id.
  * @param apiKey web API key of the site's Firebase config, if the project requires one.
  * @param appId web app id of the site's Firebase config (`1:...:web:...`), sent on [listen] when set.
- * @param client returns the client every request goes through; called on each request.
- * @param headers returns the headers of every request whose call doesn't pass its own; called on each such request.
+ * @param client returns the client requests go through; called on each request.
+ * @param headers returns the headers for a call that doesn't pass its own; called once per such call.
  */
 class Firestore(
     private val projectId: String,
