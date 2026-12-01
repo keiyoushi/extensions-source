@@ -1,11 +1,9 @@
 package io.github.keiyoushi.gradle.internal
 
-import org.gradle.accessors.dm.LibrariesForLibs
-
-// To support a new libVersion, add it here, map it in extensionsLib() and add a tachiyomi-lib-vXY catalog entry
+// To support a new libVersion, add it here and map it to its stub module in extensionsLib()
 internal val VALID_LIB_VERSIONS = listOf("1.6")
 
-internal fun LibrariesForLibs.extensionsLib(libVersion: String) = when (libVersion) {
-    "1.6" -> tachiyomi.lib.v16
+internal fun extensionsLib(libVersion: String) = when (libVersion) {
+    "1.6" -> ":stub"
     else -> error("libVersion $libVersion is not supported. Supported versions: $VALID_LIB_VERSIONS")
 }

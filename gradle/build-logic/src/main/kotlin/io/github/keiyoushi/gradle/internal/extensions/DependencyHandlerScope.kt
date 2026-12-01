@@ -57,3 +57,7 @@ internal fun DependencyHandlerScope.testImplementation(dependencyNotation: Provi
 internal fun DependencyHandlerScope.testImplementation(dependencyNotation: Provider<MinimalExternalModuleDependency>) {
     add("testImplementation", dependencyNotation)
 }
+
+internal fun DependencyHandlerScope.testImplementation(dependencyNotation: ProjectDependency) {
+    add("testImplementation", dependencyNotation)
+}
