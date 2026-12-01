@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.atsumaru
 
 import androidx.preference.EditTextPreference
+import androidx.preference.ListPreference
 import androidx.preference.MultiSelectListPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
@@ -40,7 +41,12 @@ abstract class Atsumaru :
         rateLimit(2)
     }
 
-    private val prefs by getPreferencesLazy()
+    private val prefs by getPreferencesLazy {
+        if (!contains(PREF_SEARCH_ADULT)) {
+            val default = if (getBoolean(PREF_SHOW_18, false)) AdultContent.ONLY else AdultContent.HIDE
+            edit().putString(PREF_SEARCH_ADULT, default.name).apply()
+        }
+    }
 
     private var randomSeed = 1
 
@@ -55,6 +61,7 @@ abstract class Atsumaru :
         includedTags: List<String> = emptyList(),
         excludedTags: Collection<String> = excludedGenres,
         timeframe: String? = null,
+        adult: Boolean = adultMode,
     ): MangasPage {
         val url = "$baseUrl/api/home2/$path".toHttpUrl().newBuilder().apply {
             addQueryParameter("offset", ((page - 1) * BROWSE_LIMIT).toString())
@@ -62,7 +69,7 @@ abstract class Atsumaru :
             if (types.isNotEmpty()) addQueryParameter("types", types.joinToString(","))
             addQueryParameter("mediums", "Comic")
             timeframe?.let { addQueryParameter("timeframe", it) }
-            if (adultMode) addQueryParameter("adult", "1")
+            if (adult) addQueryParameter("adult", "1")
             if (includedTags.isNotEmpty()) addQueryParameter("includedTags", includedTags.joinToString(","))
             if (excludedTags.isNotEmpty()) addQueryParameter("excludedTags", excludedTags.joinToString(","))
         }.build()
@@ -81,6 +88,7 @@ abstract class Atsumaru :
         val includedTags = tagFilters?.ids(Filter.TriState.STATE_INCLUDE).orEmpty()
         val excludedTags = tagFilters?.ids(Filter.TriState.STATE_EXCLUDE).orEmpty()
         val types = filters.firstInstanceOrNull<TypeFilter>()?.selectedIds.orEmpty()
+        val adult = filters.firstInstanceOrNull<AdultFilter>()?.selected ?: searchAdult
 
         val home2Path = sort.home2Path(timeframe)
         if (query.isEmpty() && home2Path != null) {
@@ -91,6 +99,7 @@ abstract class Atsumaru :
                 includedTags = includedGenres + includedTags,
                 excludedTags = filterExcludedGenres + excludedTags,
                 timeframe = timeframe.takeIf { sort.supportsTimeframe },
+                adult = adult == AdultContent.ONLY,
             )
         }
 
@@ -98,7 +107,6 @@ abstract class Atsumaru :
         val years = filters.firstInstanceOrNull<YearFilter>()?.state.orEmpty().split(",").mapNotNull { it.trim().toIntOrNull() }
         val minChapters = filters.firstInstanceOrNull<MinChaptersFilter>()?.state?.trim()?.toIntOrNull()
         val maxChapters = filters.firstInstanceOrNull<MaxChaptersFilter>()?.state?.trim()?.toIntOrNull()
-        val showAdult = filters.firstInstanceOrNull<AdultFilter>()?.state == true
         val official = filters.firstInstanceOrNull<OfficialFilter>()?.state == true
 
         val filterBy = buildList {
@@ -113,10 +121,10 @@ abstract class Atsumaru :
             if (years.isNotEmpty()) add("releaseYear:=[${years.joinToString(",")}]")
             minChapters?.let { add("chapterCount:>=$it") }
             maxChapters?.let { add("chapterCount:<=$it") }
-            if (adultMode) {
+            if (adult == AdultContent.ONLY) {
                 add("isAdult:=true")
             } else {
-                if (!showAdult) add("isAdult:=false")
+                if (adult == AdultContent.HIDE) add("isAdult:=false")
                 if (query.isEmpty()) add("mbContentRating:!=[`Pornographic`]")
             }
             if (official) add("officialTranslation:=true")
@@ -269,8 +277,9 @@ abstract class Atsumaru :
                 MaxChaptersFilter(),
                 SortFilter(),
                 TimeframeFilter(),
-                Filter.Header("Hot Updates and the sorts below it, and Popularity with a timeframe, ignore status, year, chapter, adult and official filters"),
-                AdultFilter(),
+                Filter.Header("Hot Updates and the sorts below it, and Popularity with a timeframe, ignore status, year, chapter and official filters"),
+                Filter.Header("Those sorts treat Adult Content Show as Hide"),
+                AdultFilter(searchAdult),
                 OfficialFilter(),
             ),
         )
@@ -278,6 +287,9 @@ abstract class Atsumaru :
 
     private val adultMode: Boolean
         get() = prefs.getBoolean(PREF_SHOW_18, false)
+
+    private val searchAdult: AdultContent
+        get() = AdultContent.valueOf(prefs.getString(PREF_SEARCH_ADULT, AdultContent.HIDE.name)!!)
 
     private val excludedGenres: Set<String>
         get() = prefs.getStringSet(PREF_EXCLUDE_GENRES, emptySet()).orEmpty()
@@ -295,9 +307,18 @@ abstract class Atsumaru :
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         SwitchPreferenceCompat(screen.context).apply {
             key = PREF_SHOW_18
-            title = "Toggle adult mode"
-            summaryOff = "Safe (default)"
-            summaryOn = "18+: adult titles only"
+            title = "18+ mode for Popular and Latest"
+            summaryOff = "Safe titles (default)"
+            summaryOn = "Adult titles only, the site serves no mixed list"
+        }.let(screen::addPreference)
+
+        ListPreference(screen.context).apply {
+            key = PREF_SEARCH_ADULT
+            title = "Adult titles in search"
+            entries = AdultContent.entries.map { it.toString() }.toTypedArray()
+            entryValues = AdultContent.entries.map { it.name }.toTypedArray()
+            summary = "%s"
+            setDefaultValue(searchAdult.name)
         }.let(screen::addPreference)
 
         val genres = getFilterList().firstInstanceOrNull<GenreFilter>()?.state.orEmpty()
@@ -346,6 +367,7 @@ abstract class Atsumaru :
 
     companion object {
         private const val PREF_SHOW_18 = "pref_18_mode"
+        private const val PREF_SEARCH_ADULT = "pref_search_adult"
         private const val PREF_EXCLUDE_GENRES = "pref_exclude_genres"
         private const val PREF_DEDUPLICATE_CHAPTERS = "pref_deduplicate_chapters"
         private const val PREF_SCANLATOR_BLACKLIST = "pref_scanlator_blacklist"

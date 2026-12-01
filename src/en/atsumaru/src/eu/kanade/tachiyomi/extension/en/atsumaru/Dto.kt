@@ -50,9 +50,9 @@ class MangaDto(
     val id: String,
     val title: String,
     // Browse and related entries carry largeImage, search documents only posterMedium
-    private val largeImage: String? = null,
-    private val posterMedium: String? = null,
-    val medium: String? = null,
+    private val largeImage: String?,
+    private val posterMedium: String?,
+    val medium: String?,
 ) {
     fun toSManga(baseUrl: String): SManga = SManga.create().apply {
         url = id
@@ -67,27 +67,27 @@ class MangaPageDto(
     private val title: String,
     private val poster: PosterDto,
     private val authors: List<AuthorDto>,
-    private val synopsis: String? = null,
+    private val synopsis: String?,
     private val genres: List<NameDto>,
     private val tags: List<NameDto>,
-    private val released: Long? = null,
-    private val status: String? = null,
-    private val type: String? = null,
-    private val views: String? = null,
+    private val released: Long?,
+    private val status: String?,
+    private val type: String?,
+    private val views: String?,
     private val otherNames: List<String>,
-    private val avgRating: Float? = null,
+    private val avgRating: Float?,
     val scanlators: List<ScanlatorDto>,
-    private val anilistId: String? = null,
-    private val malId: String? = null,
-    private val mangaUpdatesId: String? = null,
-    private val mangaBakaId: String? = null,
-    private val kitsuId: String? = null,
-    private val annId: String? = null,
-    private val apId: String? = null,
-    private val kenmeiUrl: String? = null,
-    private val relations: List<RelationDto>? = null,
-    private val recommendations: List<MangaDto>? = null,
-    private val similarManga: List<MangaDto>? = null,
+    private val anilistId: String?,
+    private val malId: String?,
+    private val mangaUpdatesId: String?,
+    private val mangaBakaId: String?,
+    private val kitsuId: String?,
+    private val annId: String?,
+    private val apId: String?,
+    private val kenmeiUrl: String?,
+    private val relations: List<RelationDto>?,
+    private val recommendations: List<MangaDto>?,
+    private val similarManga: List<MangaDto>?,
 ) {
     fun toSManga(baseUrl: String): SManga = SManga.create().apply {
         url = id
@@ -148,7 +148,7 @@ class MangaPageDto(
     @Serializable
     class AuthorDto(
         val name: String,
-        val type: String? = null,
+        val type: String?,
     )
 
     @Serializable
@@ -189,8 +189,8 @@ class ChapterDto(
     val id: String,
     val number: Float,
     private val title: String,
-    val scanlationMangaId: String? = null,
-    @SerialName("createdAt") private val date: JsonElement? = null,
+    val scanlationMangaId: String?,
+    @SerialName("createdAt") private val date: JsonElement?,
 ) {
     fun dateUploadMillis(): Long = when (date) {
         is JsonPrimitive -> date.longOrNull ?: Instant.tryParse(date.content)

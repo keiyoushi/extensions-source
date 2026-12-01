@@ -95,6 +95,17 @@ internal class SortOption(
     }
 }
 
-internal class AdultFilter : Filter.CheckBox("Show Adult Content")
+internal enum class AdultContent(private val title: String) {
+    HIDE("Hide"),
+    SHOW("Show"),
+    ONLY("Only"),
+    ;
+
+    override fun toString() = title
+}
+
+internal class AdultFilter(default: AdultContent) : Filter.Select<AdultContent>("Adult Content", AdultContent.entries.toTypedArray(), default.ordinal) {
+    val selected get() = values[state]
+}
 
 internal class OfficialFilter : Filter.CheckBox("Only Official Translations", false)
