@@ -333,11 +333,10 @@ abstract class Bfang : KeiSource() {
         val requestId = UUID.randomUUID().toString()
         val body = CommentRequest(content, requestId).toJsonRequestBody()
         val requestHeaders = headers.newBuilder()
-            .set("Referer", referer)
             .set("Accept", "application/json")
             .set("Idempotency-Key", requestId)
             .build()
-        val response = client.post("$previousChapterUrl/comments", requestHeaders, Fetch.XHR, body, ensureSuccess = false)
+        val response = client.post("$previousChapterUrl/comments", requestHeaders, Fetch.XHR.from(referer), body, ensureSuccess = false)
         if (!response.isSuccessful) {
             val code = response.code
             val errorBody = response.body.string()

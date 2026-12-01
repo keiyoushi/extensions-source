@@ -8,8 +8,6 @@ class ReaderMediaEntry(
     val pageIndex: Int,
     val storageKey: String,
     val downloadUrl: String,
-    val width: Int? = null,
-    val height: Int? = null,
 )
 
 @Serializable
@@ -25,10 +23,10 @@ class BootstrapResponse(
     val ok: Boolean,
     val chapterId: Long,
     val serverTime: Long,
-    val readerInstanceId: String? = null,
-    val sealedCapability: SealedChannel? = null,
-    val sealedInitialPages: SealedChannel? = null,
-    val code: String? = null,
+    val readerInstanceId: String?,
+    val sealedCapability: SealedChannel?,
+    val sealedInitialPages: SealedChannel?,
+    val code: String?,
 )
 
 @Serializable
@@ -57,25 +55,25 @@ class PageAccessRequest(
 @Serializable
 class PageAccessResponse(
     val ok: Boolean,
-    val sealedPages: SealedChannel? = null,
-    val code: String? = null,
+    val sealedPages: SealedChannel?,
+    val code: String?,
 )
 
 @Serializable
 class ImgxGrant(
-    val version: Int? = null,
-    val algorithm: String? = null,
-    val imageId: String? = null,
-    val issuedAt: Long? = null,
-    val expiresAt: Long? = null,
-    val nonce: String? = null,
-    val keyNonce: String? = null,
-    val signature: String? = null,
-    val wrappedDecodeKey: String? = null,
-    val wrappedContentKey: String? = null,
-    val wrappedV4Key: String? = null,
-    val decodeKey: String? = null,
-    val channelKeys: ChannelKeys? = null,
+    val version: Int?,
+    val algorithm: String?,
+    val imageId: String?,
+    val issuedAt: Long?,
+    val expiresAt: Long?,
+    val nonce: String?,
+    val keyNonce: String?,
+    val signature: String?,
+    val wrappedDecodeKey: String?,
+    val wrappedContentKey: String?,
+    val wrappedV4Key: String?,
+    val decodeKey: String?,
+    val channelKeys: ChannelKeys?,
 )
 
 @Serializable
@@ -87,10 +85,10 @@ class ChannelKeys(
 
 @Serializable
 class DecryptedChannelKeys(
-    val decodeKey: String? = null,
-    val wrappedDecodeKey: String? = null,
-    val wrappedContentKey: String? = null,
-    val wrappedV4Key: String? = null,
+    val decodeKey: String?,
+    val wrappedDecodeKey: String?,
+    val wrappedContentKey: String?,
+    val wrappedV4Key: String?,
 )
 
 @Serializable
@@ -98,9 +96,7 @@ class ImgxPageAccess(
     val pageIndex: Int,
     val storageKey: String,
     val downloadUrl: String,
-    val width: Int? = null,
-    val height: Int? = null,
-    val grant: ImgxGrant? = null,
+    val grant: ImgxGrant?,
 )
 
 class ReaderBootstrapConfig(
@@ -125,10 +121,10 @@ class CommentRequest(
 
 @Serializable
 class AuthSession(
-    val session: JsonObject? = null,
+    val session: JsonObject?,
 )
 
 @Serializable
 class ApiError(
-    val error: String? = null,
+    val error: String?,
 )

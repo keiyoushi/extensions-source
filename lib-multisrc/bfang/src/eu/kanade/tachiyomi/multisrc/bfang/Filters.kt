@@ -24,8 +24,8 @@ class FilterOption(
 
 class SelectFilter(data: SelectData) : Filter.Select<String>(data.title, data.options.map { it.name }.toTypedArray()) {
     val param = data.param
-    private val values = data.options.map { it.value }
-    val value get() = values[state]
+    private val optionValues = data.options.map { it.value }
+    val value get() = optionValues[state]
 }
 
 class GenreTriStateFilter(name: String, val id: String) : Filter.TriState(name)
