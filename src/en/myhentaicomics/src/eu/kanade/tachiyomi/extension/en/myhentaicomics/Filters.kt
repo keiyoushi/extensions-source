@@ -36,11 +36,6 @@ internal class ArtistFilter : Filter.Text("Artist (exact names — comma or semi
 
 internal class ParodyFilter : Filter.Text("Parody (exact names — comma or semicolon separated)")
 
-// On by default, so a tapped author or parody chip means that tag, the way picking the
-// exact suggestion in the site's picker does. Categories and groups do not need it:
-// their chips select the matching checkbox above.
-internal class ResolveNamesFilter : Filter.CheckBox("Resolve artist and parody names typed or tapped", true)
-
 @Serializable
 internal data class TagOption(
     val id: Long,
