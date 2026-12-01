@@ -2,14 +2,14 @@ package eu.kanade.tachiyomi.extension.ja.nihonkuni
 
 import android.util.Base64
 import eu.kanade.tachiyomi.multisrc.fmreader.FMReader
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl

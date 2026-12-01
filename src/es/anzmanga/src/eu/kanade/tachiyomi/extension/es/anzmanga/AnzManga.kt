@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.es.anzmanga
 
 import eu.kanade.tachiyomi.multisrc.mmrcms.MMRCMS
-import eu.kanade.tachiyomi.source.model.Page
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.Page
 import org.jsoup.nodes.Document
 
 @Source

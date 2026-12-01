@@ -5,16 +5,16 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -100,7 +100,7 @@ abstract class Hentai3 :
     private val prefs by getPreferencesLazy()
 
     // Popular + Latest
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = when {
             searchLang.isEmpty() -> "$baseUrl/search?q=pages%3A>0&sort=$defaultPopularSort&page=$page"
             page == 1 -> "$baseUrl/language/$searchLang?sort=$defaultPopularSort"
@@ -110,7 +110,7 @@ abstract class Hentai3 :
         return parseMangasPage(doc)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = if (searchLang.isNotEmpty()) {
             "$baseUrl/language/$searchLang/$page"
         } else {

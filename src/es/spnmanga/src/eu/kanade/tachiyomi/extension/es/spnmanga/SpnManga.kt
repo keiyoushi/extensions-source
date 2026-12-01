@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.es.spnmanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
@@ -23,9 +23,9 @@ import java.time.format.DateTimeFormatter
 @Source
 abstract class SpnManga : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int) = getBrowsePage(page) { addQueryParameter("sort", "popular") }
+    override suspend fun getPopularMangaList(page: Int) = getBrowsePage(page) { addQueryParameter("sort", "popular") }
 
-    override suspend fun getLatestUpdates(page: Int) = getBrowsePage(page) { addQueryParameter("sort", "latest") }
+    override suspend fun getLatestMangaList(page: Int) = getBrowsePage(page) { addQueryParameter("sort", "latest") }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getBrowsePage(page) {
         if (query.isNotBlank()) addQueryParameter("q", query.trim())

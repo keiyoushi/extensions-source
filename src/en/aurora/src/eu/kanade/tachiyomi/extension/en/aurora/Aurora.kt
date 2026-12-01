@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.aurora
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import kotlinx.coroutines.async
@@ -31,7 +31,7 @@ abstract class Aurora : KeiSource() {
      *
      * @return List of all Chapters as separate mangas
      */
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val chapterOverviewDoc = client.get("$baseUrl/archive/", Fetch.DOCUMENT).asJsoup()
         val chapterBlockElements = chapterOverviewDoc.select(".wp-block-image:has(a)")
         val mangasFromChapters = chapterBlockElements
@@ -117,6 +117,6 @@ abstract class Aurora : KeiSource() {
         Page(idx, imageUrl = page.attr("src"))
     }
 
-    override suspend fun getLatestUpdates(page: Int) = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = throw UnsupportedOperationException()
 }

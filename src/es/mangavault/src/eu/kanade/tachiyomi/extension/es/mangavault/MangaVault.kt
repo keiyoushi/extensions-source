@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.es.mangavault
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.array
 import keiyoushi.utils.asJsoup
@@ -30,7 +30,7 @@ abstract class MangaVault : KeiSource() {
     override val supportsFilterFetching = true
 
     // The site's only ranking is the home page's trending series of the week
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val section = document.selectFirst("h2:containsOwn(Tendencias de la semana)")!!.closest("section")!!
         val mangas = section.select("a[href^=/manga/]").map { card ->
@@ -43,7 +43,7 @@ abstract class MangaVault : KeiSource() {
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/api/mangas/search".toHttpUrl().newBuilder().apply {
@@ -63,7 +63,7 @@ abstract class MangaVault : KeiSource() {
         val segments = url.pathSegments
         if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host || segments.first() != "manga" || segments.size < 2) return null
         val manga = SManga.create().apply { this.url = "/manga/${segments[1]}" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(

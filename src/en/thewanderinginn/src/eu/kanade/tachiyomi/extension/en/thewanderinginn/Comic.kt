@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.thewanderinginn
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 
 enum class Comic(
     val title: String,

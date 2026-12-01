@@ -6,10 +6,6 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -17,6 +13,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -49,9 +49,9 @@ abstract class RinkoComics :
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3) { it.encodedPath == AJAX_PATH }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = browse(page, "views")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = browse(page, "views")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = browse(page, "updated")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = browse(page, "updated")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = comicsUrl(page)

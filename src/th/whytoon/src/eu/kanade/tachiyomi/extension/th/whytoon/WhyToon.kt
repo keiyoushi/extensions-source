@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.th.whytoon
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
@@ -25,9 +25,9 @@ import org.jsoup.nodes.Document
 @Source
 abstract class WhyToon : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int) = search(SearchQuery(sort = "popularity", page = page, limit = PAGE_SIZE))
+    override suspend fun getPopularMangaList(page: Int) = search(SearchQuery(sort = "popularity", page = page, limit = PAGE_SIZE))
 
-    override suspend fun getLatestUpdates(page: Int) = search(SearchQuery(sort = "recent", page = page, limit = PAGE_SIZE))
+    override suspend fun getLatestMangaList(page: Int) = search(SearchQuery(sort = "recent", page = page, limit = PAGE_SIZE))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val q = query.trim().ifEmpty { null }
@@ -105,7 +105,7 @@ abstract class WhyToon : KeiSource() {
         val path = url.sitePath() ?: return null
         if (path.size < 2 || path[0] != "content") return null
         val manga = SManga.create().apply { this.url = "/content/${path[1]}" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     private fun HttpUrl.sitePath() = pathSegments.filter(String::isNotEmpty)

@@ -3,10 +3,6 @@ package eu.kanade.tachiyomi.extension.all.sxypix
 import android.util.LruCache
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -16,6 +12,10 @@ import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -49,9 +49,9 @@ abstract class SxyPix : KeiSource() {
         .addInterceptor(::resignInterceptor)
 
     // The homepage's list
-    override suspend fun getPopularManga(page: Int) = getListing(siteUrl("x", "trend", "week"), page)
+    override suspend fun getPopularMangaList(page: Int) = getListing(siteUrl("x", "trend", "week"), page)
 
-    override suspend fun getLatestUpdates(page: Int) = getListing(siteUrl("x", "latest", "all"), page)
+    override suspend fun getLatestMangaList(page: Int) = getListing(siteUrl("x", "latest", "all"), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstance<SortFilter>().value

@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.tr.sunsetmanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -48,9 +48,9 @@ abstract class SunsetManga : KeiSource() {
 
     private inline fun <reified T> Response.parseJson(): T = parseAs { it.removePrefix("\uFEFF") }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getCatalog(page, "rating")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getCatalog(page, "rating")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getCatalog(page, "latest")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getCatalog(page, "latest")
 
     private suspend fun getCatalog(page: Int, sort: String): MangasPage {
         val filters = buildJsonObject {

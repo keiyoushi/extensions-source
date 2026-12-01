@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.ru.unicomics
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -34,7 +34,7 @@ abstract class UniComics : KeiSource() {
         rateLimit(3)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = comicsGridPage(client.get("$baseUrl/comics/series/page/$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = comicsGridPage(client.get("$baseUrl/comics/series/page/$page", Fetch.DOCUMENT).asJsoup())
 
     private fun comicsGridPage(document: Document): MangasPage {
         val mangas = document.select(".comics-grid .comic-card").mapNotNull(::popularMangaFromElement)
@@ -58,7 +58,7 @@ abstract class UniComics : KeiSource() {
         }
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = comicsGridPage(client.get("$baseUrl/comics/online/page/$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = comicsGridPage(client.get("$baseUrl/comics/online/page/$page", Fetch.DOCUMENT).asJsoup())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val events = filters.firstInstanceOrNull<GetEventsList>()
@@ -72,7 +72,7 @@ abstract class UniComics : KeiSource() {
                 return comicsGridPage(client.get("$baseUrl$PATH_PUBLISHERS/$publisherName/page/$page", Fetch.DOCUMENT).asJsoup())
             }
 
-            else -> return getPopularManga(page)
+            else -> return getPopularMangaList(page)
         }
     }
 

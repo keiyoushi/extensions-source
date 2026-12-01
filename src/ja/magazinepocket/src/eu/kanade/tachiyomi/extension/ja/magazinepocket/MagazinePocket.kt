@@ -4,16 +4,16 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -54,7 +54,7 @@ abstract class MagazinePocket :
         }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getRanking("30", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getRanking("30", page)
 
     private suspend fun getRanking(rankingId: String, page: Int): MangasPage {
         val offset = (page - 1) * pageLimit
@@ -79,7 +79,7 @@ abstract class MagazinePocket :
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val result = hashedGet("$apiUrl/web/title/weekly".toHttpUrl()).parseAs<TitleListResponse>()
         val mangas = result.titleList
             .sortedByDescending { it.episodeFreeUpdated }

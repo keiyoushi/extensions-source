@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.pt.hentaicomics
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import okhttp3.HttpUrl
@@ -21,12 +21,12 @@ import org.jsoup.nodes.Element
 @Source
 abstract class HentaiComics : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/top-hentais/", Fetch.DOCUMENT).asJsoup()
         return MangasPage(document.select("div.post").map(::postParse), false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = if (page == 1) baseUrl else "$baseUrl/page/$page/"
         return listingParse(client.get(url, Fetch.DOCUMENT).asJsoup(), page)
     }
@@ -66,7 +66,7 @@ abstract class HentaiComics : KeiSource() {
         val segments = url.encodedPathSegments.filter { it.isNotEmpty() }
         if (segments.size != 2 || segments[0] in setOf("page", "search")) return null
         val manga = SManga.create().apply { this.url = segments.joinToString("/", postfix = "/") }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/${manga.url}"

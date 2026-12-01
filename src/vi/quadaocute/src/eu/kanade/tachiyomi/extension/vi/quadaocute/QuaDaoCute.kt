@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.vi.quadaocute
 
 import eu.kanade.tachiyomi.multisrc.madara.Madara
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDate
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document

@@ -3,10 +3,6 @@ package eu.kanade.tachiyomi.extension.en.characterdesignreferences
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -14,6 +10,10 @@ import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -33,9 +33,9 @@ abstract class CharacterDesignReferences : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int) = getSectionListing(Section.ART_OF_ANIMATION, page)
+    override suspend fun getPopularMangaList(page: Int) = getSectionListing(Section.ART_OF_ANIMATION, page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // Collection numbers can be password-protected or empty, so a page is the next collection with posts
     private var collectionCursor = 1
@@ -103,7 +103,7 @@ abstract class CharacterDesignReferences : KeiSource() {
         if (!isPostPath(url)) return null
         val segments = url.pathSegments.filter { it.isNotEmpty() }
         val manga = SManga.create().apply { this.url = "/${segments[0]}/${segments[1]}" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // Search also returns the collections themselves and posts of the video and review sections

@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.pt.mangaonline
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl
@@ -28,9 +28,9 @@ abstract class MangaOnline : KeiSource() {
     // WordPress builds the pages on each request, the images are static files
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3, 1.seconds) { !it.encodedPath.startsWith("/wp-content/") }
 
-    override suspend fun getPopularManga(page: Int) = getCatalog(page, "popular")
+    override suspend fun getPopularMangaList(page: Int) = getCatalog(page, "popular")
 
-    override suspend fun getLatestUpdates(page: Int) = getCatalog(page, "recentes")
+    override suspend fun getLatestMangaList(page: Int) = getCatalog(page, "recentes")
 
     private suspend fun getCatalog(page: Int, order: String): MangasPage {
         val url = listUrl(page, "manga").addQueryParameter("ordem", order).build()
@@ -73,7 +73,7 @@ abstract class MangaOnline : KeiSource() {
 
     private suspend fun getManga(path: String): SManga {
         val manga = SManga.create().apply { url = path }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // Details and chapters come from the same page

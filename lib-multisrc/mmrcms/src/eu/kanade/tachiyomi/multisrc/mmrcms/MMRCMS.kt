@@ -3,16 +3,16 @@ package eu.kanade.tachiyomi.multisrc.mmrcms
 import android.annotation.SuppressLint
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -68,7 +68,7 @@ abstract class MMRCMS : KeiSource() {
 
     protected open fun popularMangaUrl(page: Int) = "$baseUrl/filterList?page=$page&sortBy=views&asc=false"
 
-    override suspend fun getPopularManga(page: Int) = popularMangaParse(client.get(popularMangaUrl(page), Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int) = popularMangaParse(client.get(popularMangaUrl(page), Fetch.DOCUMENT).asJsoup())
 
     protected open fun popularMangaParse(document: Document): MangasPage {
         val mangas = document.select(popularMangaSelector()).map { popularMangaFromElement(it) }
@@ -84,7 +84,7 @@ abstract class MMRCMS : KeiSource() {
 
     protected open fun latestUpdatesUrl(page: Int) = "$baseUrl/latest-release?page=$page"
 
-    override suspend fun getLatestUpdates(page: Int) = latestUpdatesParse(client.get(latestUpdatesUrl(page), Fetch.DOCUMENT))
+    override suspend fun getLatestMangaList(page: Int) = latestUpdatesParse(client.get(latestUpdatesUrl(page), Fetch.DOCUMENT))
 
     protected open fun latestUpdatesParse(response: Response): MangasPage {
         val document = response.asJsoup()
@@ -189,7 +189,7 @@ abstract class MMRCMS : KeiSource() {
 
         val mangaUrl = "/$itemPath/${url.pathSegments[1]}"
         val manga = SManga.create().apply { this.url = mangaUrl }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga.apply { this.url = mangaUrl }
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga().apply { this.url = mangaUrl }
     }
 
     // Details and chapters come from the same page

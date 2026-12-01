@@ -6,16 +6,16 @@ import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -136,11 +136,11 @@ abstract class HanaBook :
 
     // =============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getProduitsInfo(7)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getProduitsInfo(7)
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getProduitsInfo(6)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getProduitsInfo(6)
 
     private suspend fun getProduitsInfo(id: Int): MangasPage {
         val data = client.get("$apiUrl/produits/info/?id=$id&option=0&filterAbo=false&filterPasDejaLu=false", Fetch.XHR)

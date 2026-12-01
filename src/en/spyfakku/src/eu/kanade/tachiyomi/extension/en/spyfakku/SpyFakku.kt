@@ -5,10 +5,6 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -16,6 +12,10 @@ import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.array
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.int
@@ -96,7 +96,7 @@ abstract class SpyFakku :
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get("$baseApiUrl/library?sort=released_at&page=$page", Fetch.XHR).toMangasPage()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get("$baseApiUrl/library?sort=released_at&page=$page", Fetch.XHR).toMangasPage()
 
     private fun Response.toMangasPage(): MangasPage {
         val library = parseAs<HentaiLib>()
@@ -108,7 +108,7 @@ abstract class SpyFakku :
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = client.get("$baseApiUrl/library?sort=created_at&page=$page", Fetch.XHR).toMangasPage()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = client.get("$baseApiUrl/library?sort=created_at&page=$page", Fetch.XHR).toMangasPage()
 
     // ============================== Search ===============================
 

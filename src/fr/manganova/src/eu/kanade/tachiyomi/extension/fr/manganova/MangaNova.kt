@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.fr.manganova
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -31,10 +31,10 @@ abstract class MangaNova : KeiSource() {
     }
 
     // Popular
-    override suspend fun getPopularManga(page: Int) = parseSearch(client.get("$apiUrl/catalogue/", Fetch.XHR))
+    override suspend fun getPopularMangaList(page: Int) = parseSearch(client.get("$apiUrl/catalogue/", Fetch.XHR))
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int) = client.get(
+    override suspend fun getLatestMangaList(page: Int) = client.get(
         "$apiUrl/catalogue/",
         Fetch.XHR,
     ).parseAs<Catalogue>().newSeries.map {

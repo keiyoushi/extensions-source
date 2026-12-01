@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.zh.cmanhua
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.parseAs
@@ -30,9 +30,9 @@ abstract class CManhua : KeiSource() {
     // Listing pages are only reachable through ASP.NET postbacks from the previous page
     private var lastListing: Triple<HttpUrl, Int, Document>? = null
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchMangaList(browseUrl("views_desc", ""), page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchMangaList(browseUrl("views_desc", ""), page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchMangaList(browseUrl("updated_desc", ""), page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchMangaList(browseUrl("updated_desc", ""), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {

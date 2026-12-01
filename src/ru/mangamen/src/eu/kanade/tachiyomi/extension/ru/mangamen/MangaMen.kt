@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.ru.mangamen
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -39,11 +39,11 @@ abstract class MangaMen : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = makeCatalogRequest(SORT_POPULAR, page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = makeCatalogRequest(SORT_POPULAR, page)
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = makeCatalogRequest(SORT_LATEST, page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = makeCatalogRequest(SORT_LATEST, page)
 
     // =============================== Search ===============================
 
@@ -138,7 +138,7 @@ abstract class MangaMen : KeiSource() {
             val tmpManga = SManga.create().apply {
                 this.url = "/${url.pathSegments[0]}"
             }
-            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+            return fetchMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
         return null
     }

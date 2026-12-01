@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.hcomic
 
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.array
 import keiyoushi.utils.get
 import keiyoushi.utils.getInt

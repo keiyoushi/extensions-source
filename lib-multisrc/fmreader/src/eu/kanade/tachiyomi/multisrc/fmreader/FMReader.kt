@@ -3,14 +3,14 @@ package eu.kanade.tachiyomi.multisrc.fmreader
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
@@ -54,7 +54,7 @@ abstract class FMReader : KeiSource() {
 
     protected open fun popularMangaUrl(page: Int) = "$baseUrl/$requestPath?listType=pagination&page=$page&$popularSort&sort_type=DESC"
 
-    override suspend fun getPopularManga(page: Int) = popularMangaParse(client.get(popularMangaUrl(page), Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int) = popularMangaParse(client.get(popularMangaUrl(page), Fetch.DOCUMENT).asJsoup())
 
     protected open fun searchMangaUrl(page: Int, query: String, filters: FilterList): HttpUrl {
         val url = "$baseUrl/$requestPath?".toHttpUrl().newBuilder()
@@ -100,7 +100,7 @@ abstract class FMReader : KeiSource() {
 
     protected open fun latestUpdatesUrl(page: Int) = "$baseUrl/$requestPath?listType=pagination&page=$page&sort=last_update&sort_type=DESC"
 
-    override suspend fun getLatestUpdates(page: Int) = popularMangaParse(client.get(latestUpdatesUrl(page), Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int) = popularMangaParse(client.get(latestUpdatesUrl(page), Fetch.DOCUMENT).asJsoup())
 
     open fun popularMangaParse(document: Document): MangasPage {
         val mangas = document.select(popularMangaSelector()).map { popularMangaFromElement(it) }

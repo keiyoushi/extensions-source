@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.extrafabulouscomics
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant

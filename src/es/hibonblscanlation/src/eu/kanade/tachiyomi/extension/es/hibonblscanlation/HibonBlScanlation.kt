@@ -5,15 +5,15 @@ import eu.kanade.tachiyomi.multisrc.zeistmanga.Status
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistManga
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistMangaDto
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistMangaEntryDto
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -58,7 +58,7 @@ abstract class HibonBlScanlation : ZeistManga() {
             client.get(seriesUrl, Fetch.XHR).parseAs<ZeistMangaDto>().feed?.entry?.firstOrNull() ?: return null
         }
         if (MANGA_LABEL !in series.labels()) return null
-        return getMangaUpdate(series.toSManga(baseUrl), emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(series.toSManga(baseUrl), emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(

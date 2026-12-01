@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.mangabolt
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.SerialName
@@ -20,7 +20,7 @@ import java.net.URLEncoder
 abstract class MangaBolt : KeiSource() {
 
     // Popular
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(page, "")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(page, "")
 
     // The site 301s any path without a trailing slash by appending "/" to the whole URL, so a
     // throwaway "_=/" parameter keeps the real query parameters intact.
@@ -59,7 +59,7 @@ abstract class MangaBolt : KeiSource() {
     )
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/latest", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("div.bg-bg-secondary:has(a[href*=/chapter/])").asSequence().mapNotNull { element ->
             val link = element.selectFirst("a[href*=/chapter/]")?.attr("href") ?: return@mapNotNull null

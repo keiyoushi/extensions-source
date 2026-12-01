@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.all.kiutaku
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import okhttp3.Headers
 import okhttp3.HttpUrl
@@ -26,7 +26,7 @@ abstract class Kiutaku : KeiSource() {
     // ============================== Popular ===============================
     private fun getPage(page: Int) = (page - 1) * 20
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/hot?start=${getPage(page)}", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/hot?start=${getPage(page)}", Fetch.DOCUMENT).asJsoup())
 
     private fun parseMangaList(document: Document): MangasPage {
         val mangas = document.select("div.blog > div.items-row").map(::mangaFromElement)
@@ -41,7 +41,7 @@ abstract class Kiutaku : KeiSource() {
     }
 
     // =============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/?start=${getPage(page)}", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/?start=${getPage(page)}", Fetch.DOCUMENT).asJsoup())
 
     // =============================== Search ===============================
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {

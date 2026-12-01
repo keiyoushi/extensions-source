@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.ar.yokai
 
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistManga
-import eu.kanade.tachiyomi.source.model.SChapter
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SChapter
 import org.jsoup.nodes.Document
 
 @Source

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.id.bacakomikpics
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -32,7 +32,7 @@ abstract class BacaKomikPics : KeiSource() {
     private val chapterDataRegex = Regex("""chapterData\s*=\s*(\[.*?]);""", RegexOption.DOT_MATCHES_ALL)
     private val chapterNumberRegex = Regex("""\d+(?:\.\d+)?""")
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/komik-populer/", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".grid a.card").map { card ->
             SManga.create().apply {
@@ -44,7 +44,7 @@ abstract class BacaKomikPics : KeiSource() {
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = seriesList(page, null, "modified", "desc", null)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = seriesList(page, null, "modified", "desc", null)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstanceOrNull<SortFilter>()

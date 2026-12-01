@@ -3,7 +3,7 @@ package eu.kanade.tachiyomi.extension.all.globalcomix.dto
 import eu.kanade.tachiyomi.extension.all.globalcomix.GlobalComix.Companion.dateFormatter
 import eu.kanade.tachiyomi.extension.all.globalcomix.LOCK_SYMBOL
 import eu.kanade.tachiyomi.extension.all.globalcomix.RELEASE
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

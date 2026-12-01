@@ -8,10 +8,6 @@ import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -19,6 +15,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
@@ -75,9 +75,9 @@ abstract class Japscan :
     // a cloudflare protected page
     override fun getHomeUrl() = "$baseUrl/mangas/?sort=popular&p=1"
 
-    override suspend fun getPopularManga(page: Int) = parseMangaList(client.get("$baseUrl/mangas/?sort=popular&p=$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int) = parseMangaList(client.get("$baseUrl/mangas/?sort=popular&p=$page", Fetch.DOCUMENT).asJsoup())
 
-    override suspend fun getLatestUpdates(page: Int) = parseMangaList(client.get("$baseUrl/mangas/?sort=updated&p=$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int) = parseMangaList(client.get("$baseUrl/mangas/?sort=updated&p=$page", Fetch.DOCUMENT).asJsoup())
 
     private fun parseMangaList(document: Document): MangasPage {
         val mangas = document.select(".mangas-list .manga-block:not(:has(a[href='']))").map { element ->
@@ -94,7 +94,7 @@ abstract class Japscan :
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        if (query.isBlank()) return getPopularManga(page)
+        if (query.isBlank()) return getPopularMangaList(page)
         val body = FormBody.Builder().add("search", query).build()
         val searchHeaders = headers.newBuilder().add("X-Requested-With", "XMLHttpRequest").build()
         val results = client.post("$baseUrl/ls/", searchHeaders, Fetch.XHR, body).parseAs<List<SearchResultDto>>()

@@ -5,10 +5,6 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.textinterceptor.TextInterceptor
 import keiyoushi.lib.textinterceptor.TextInterceptorHelper
@@ -17,6 +13,10 @@ import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -56,7 +56,7 @@ abstract class Tapastic :
 
     // ============================== Popular ===================================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$apiUrl/cosmos/api/v1/landing/ranking".toHttpUrl().newBuilder()
             .addQueryParameter("category_type", "COMIC")
             .addQueryParameter("subtab_id", "17")
@@ -75,7 +75,7 @@ abstract class Tapastic :
 
     // ============================== Latest ====================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$apiUrl/cosmos/api/v1/landing/genre".toHttpUrl().newBuilder()
             .addQueryParameter("category_type", "COMIC")
             .addQueryParameter("sort_option", "NEWEST_EPISODE")
@@ -129,8 +129,8 @@ abstract class Tapastic :
             this.url = mangaUrl
         }
 
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false)
-            .manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false)
+            .manga()
             .apply {
                 initialized = true
                 this.url = mangaUrl

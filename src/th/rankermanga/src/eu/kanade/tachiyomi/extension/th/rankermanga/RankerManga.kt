@@ -2,11 +2,11 @@ package eu.kanade.tachiyomi.extension.th.rankermanga
 
 import eu.kanade.tachiyomi.multisrc.zmanga.ZManga
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -22,7 +22,7 @@ abstract class RankerManga : ZManga() {
     override val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH)
 
     // The site has no advanced search page: popular is the home page's ranking
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("div.popular div.flexbox-item > a").map { link ->
             SManga.create().apply {
@@ -35,7 +35,7 @@ abstract class RankerManga : ZManga() {
     }
 
     // The home page lists every series by its latest chapter
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/${pagePathSegment(page)}", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("div.flexbox4-item").map { item ->
             SManga.create().apply {

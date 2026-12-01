@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.mangacloud
 
 import android.app.Application
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

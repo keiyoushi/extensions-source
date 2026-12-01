@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.zh.mangaxiaosi
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -31,7 +31,7 @@ abstract class MangaXiaoSi : KeiSource() {
     // Set a desktop User-Agent to prevent the site from serving the mobile layout
     override fun Headers.Builder.configureHeaders() = set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36")
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/rank", Fetch.DOCUMENT).asJsoup()
 
         val popularSection = document.selectFirst(".mh-list.col3.top-cat > li:has(.title:contains(总榜))")
@@ -43,7 +43,7 @@ abstract class MangaXiaoSi : KeiSource() {
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList("$baseUrl/update?page=$page".toHttpUrl())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList("$baseUrl/update?page=$page".toHttpUrl())
 
     private suspend fun getMangaList(url: HttpUrl): MangasPage {
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()

@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.all.hentaipaw
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
@@ -23,9 +23,9 @@ import org.jsoup.nodes.Element
 @Source
 abstract class HentaiPaw : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int) = getListing(searchUrl("", SortOption.POPULAR), page)
+    override suspend fun getPopularMangaList(page: Int) = getListing(searchUrl("", SortOption.POPULAR), page)
 
-    override suspend fun getLatestUpdates(page: Int) = getListing(baseUrl.toHttpUrl(), page)
+    override suspend fun getLatestMangaList(page: Int) = getListing(baseUrl.toHttpUrl(), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getListing(searchUrl(query.trim(), filters.firstInstance<SortFilter>().selected), page)
 
@@ -62,7 +62,7 @@ abstract class HentaiPaw : KeiSource() {
             else -> null
         }?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return null
         val manga = SManga.create().apply { this.url = "/articles/$id" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(

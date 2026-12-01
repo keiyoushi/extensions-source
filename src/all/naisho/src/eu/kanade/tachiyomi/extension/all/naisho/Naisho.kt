@@ -1,10 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.naisho
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -13,6 +9,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -39,7 +39,7 @@ abstract class Naisho : KeiSource() {
     private val livewireHeaders get() = headers.newBuilder().set("X-Livewire", "1").build()
 
     // The site's ranking, which it loads into the page afterwards
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/trending"
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         val snapshot = document.selectFirst("[wire:name=pages::trending]")!!.attr("wire:snapshot")
@@ -60,7 +60,7 @@ abstract class Naisho : KeiSource() {
         thumbnail_url = selectFirst("img")?.absUrl("src")
     }
 
-    override suspend fun getLatestUpdates(page: Int) = getGrid("$baseUrl/g".toHttpUrl(), page)
+    override suspend fun getLatestMangaList(page: Int) = getGrid("$baseUrl/g".toHttpUrl(), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val text = query.trim()
@@ -88,11 +88,11 @@ abstract class Naisho : KeiSource() {
         val segments = url.pathSegments.filter(String::isNotEmpty)
         return when {
             segments == listOf("g") -> getGrid(url, page)
-            segments.isEmpty() || segments == listOf("home") -> getLatestUpdates(page)
-            segments == listOf("trending") -> getPopularManga(page)
+            segments.isEmpty() || segments == listOf("home") -> getLatestMangaList(page)
+            segments == listOf("trending") -> getPopularMangaList(page)
             segments.size >= 2 && segments[0] == "g" -> {
                 val manga = SManga.create().apply { this.url = "/g/${segments[1]}" }
-                MangasPage(listOf(getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga), false)
+                MangasPage(listOf(fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga().apply { initialized = true }), false)
             }
             else -> MangasPage(emptyList(), false)
         }

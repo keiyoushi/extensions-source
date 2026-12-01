@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.vi.thegioitruyen
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -33,7 +33,7 @@ abstract class TheGioiTruyen : KeiSource() {
     // ============================== Popular ===============================
 
     // /truyen/ is the full list sorted by latest update
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = if (page == 1) "$baseUrl/truyen/" else "$baseUrl/truyen/page/$page/"
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         return parseMangaList(document)
@@ -44,7 +44,7 @@ abstract class TheGioiTruyen : KeiSource() {
     // No dedicated latest page on this site
     override val supportsLatest get() = false
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // =============================== Search ===============================
 
@@ -74,7 +74,7 @@ abstract class TheGioiTruyen : KeiSource() {
             return parseMangaList(document)
         }
 
-        return getPopularManga(page)
+        return getPopularMangaList(page)
     }
 
     private fun parseMangaList(document: Document): MangasPage {

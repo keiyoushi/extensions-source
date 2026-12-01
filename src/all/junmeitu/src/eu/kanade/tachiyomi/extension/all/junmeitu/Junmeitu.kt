@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.all.junmeitu
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -25,9 +25,9 @@ abstract class Junmeitu : KeiSource() {
 
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ENGLISH)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaList("$baseUrl/beauty/index-$page.html")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList("$baseUrl/beauty/index-$page.html")
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList("$baseUrl/beauty/hot-$page.html")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList("$baseUrl/beauty/hot-$page.html")
 
     private suspend fun parseMangaList(url: String): MangasPage {
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()

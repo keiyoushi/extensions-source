@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.all.v2ph
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.tryParseDate
@@ -35,7 +35,7 @@ abstract class V2ph : KeiSource() {
     }
 
     // ============================== Popular ==============================
-    override suspend fun getPopularManga(page: Int) = popularMangaParse(
+    override suspend fun getPopularMangaList(page: Int) = popularMangaParse(
         client.get(
             "$baseUrl/category/best-quality?page=$page",
             Fetch.DOCUMENT,
@@ -50,7 +50,7 @@ abstract class V2ph : KeiSource() {
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/?page=$page", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("#latest-albums-title ~ .albums-list .card").mapNotNull(::mangaFromElement)
         val hasNextPage = document.selectFirst("ul.pagination li.page-item a:contains(Next)") != null

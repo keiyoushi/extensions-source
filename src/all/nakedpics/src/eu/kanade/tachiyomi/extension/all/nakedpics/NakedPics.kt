@@ -2,10 +2,6 @@ package eu.kanade.tachiyomi.extension.all.nakedpics
 
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -13,6 +9,10 @@ import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -30,9 +30,9 @@ abstract class NakedPics : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3) { it.host == baseUrl.toHttpUrl().host }
 
-    override suspend fun getPopularManga(page: Int) = getListing(siteUrl("popular"), page)
+    override suspend fun getPopularMangaList(page: Int) = getListing(siteUrl("popular"), page)
 
-    override suspend fun getLatestUpdates(page: Int) = getListing(siteUrl("recent"), page)
+    override suspend fun getLatestMangaList(page: Int) = getListing(siteUrl("recent"), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val newest = filters.firstInstance<SortFilter>().newest
@@ -41,8 +41,8 @@ abstract class NakedPics : KeiSource() {
             // The site's search form lands on /search/<words joined by "-">/
             query.isNotBlank() -> getListing(siteUrl("search", query.trim().split(WHITESPACE).joinToString("-")), page, newest)
             category != null -> getListing(if (newest) siteUrl(category, "newest") else siteUrl(category), page)
-            newest -> getLatestUpdates(page)
-            else -> getPopularManga(page)
+            newest -> getLatestMangaList(page)
+            else -> getPopularMangaList(page)
         }
     }
 
@@ -115,7 +115,7 @@ abstract class NakedPics : KeiSource() {
         val segments = url.siteSegments()
         if (url.host != baseUrl.toHttpUrl().host || segments.size != 2 || segments[0] != "gals") return null
         val manga = SManga.create().apply { this.url = "/gals/${segments[1]}/" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // Path segments without the site's language prefix (/de/, /jp/...)

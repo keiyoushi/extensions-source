@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.manhwa210
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -27,9 +27,9 @@ import java.time.format.DateTimeFormatter
 @Source
 abstract class Manhwa210 : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(searchUrl("-views", page), page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(searchUrl("-views", page), page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(searchUrl("-updated_at", page), page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(searchUrl("-updated_at", page), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstanceOrNull<SortFilter>()?.value ?: "-views"
@@ -53,7 +53,7 @@ abstract class Manhwa210 : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.first() != "manga") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf(String::isNotEmpty) ?: return null
         val manga = SManga.create().apply { this.url = "/manga/$slug" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(

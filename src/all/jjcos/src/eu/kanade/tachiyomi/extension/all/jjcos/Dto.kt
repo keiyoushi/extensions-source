@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.jjcos
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import java.io.IOException
 

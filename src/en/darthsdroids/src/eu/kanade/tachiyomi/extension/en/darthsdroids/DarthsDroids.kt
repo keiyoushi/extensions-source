@@ -1,10 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.darthsdroids
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -12,6 +8,10 @@ import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import keiyoushi.utils.tryParseZonedDateTime
@@ -144,7 +144,7 @@ abstract class DarthsDroids : KeiSource() {
     // even worse in terms of user experience. Maybe one day we’ll have new
     // extension APIs for dealing with unique webcomic weirdnesses. ’cause
     // trust me, there’s worse.
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mainArchive = client.get("$baseUrl/archive.html", Fetch.DOCUMENT).asJsoup()
         val archiveData = mainArchive.select("div.text > table.text > tbody > tr")
 
@@ -175,7 +175,7 @@ abstract class DarthsDroids : KeiSource() {
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = throw UnsupportedOperationException()
 
@@ -192,7 +192,7 @@ abstract class DarthsDroids : KeiSource() {
     // Not efficient, but the simplest way for me to refresh.
     // We also can’t really use the `mangaDetailsRequest + mangaDetailsParse`
     // approach, for we actually expect one of the books’ `url`s to change.
-    private suspend fun fetchMangaDetails(manga: SManga): SManga = getPopularManga(0)
+    private suspend fun fetchMangaDetails(manga: SManga): SManga = getPopularMangaList(0)
         .mangas
         // Do not test for URL-equality, for the last book will always
         // eventually migrate its archive page from `/archive.html` to

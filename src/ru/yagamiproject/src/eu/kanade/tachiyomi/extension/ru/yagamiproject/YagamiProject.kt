@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.ru.yagamiproject
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.tryParseDate
@@ -25,7 +25,7 @@ import java.time.format.DateTimeFormatter
 @Source
 abstract class YagamiProject : KeiSource() {
     // Popular
-    override suspend fun getPopularManga(page: Int): MangasPage = searchMangaParse(client.get("$baseUrl/list-new/$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = searchMangaParse(client.get("$baseUrl/list-new/$page", Fetch.DOCUMENT).asJsoup())
 
     private fun searchMangaParse(document: Document): MangasPage {
         val mangas = document.select(".list .group").map { element ->
@@ -43,7 +43,7 @@ abstract class YagamiProject : KeiSource() {
     }
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage = searchMangaParse(client.get("$baseUrl/latest/$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = searchMangaParse(client.get("$baseUrl/latest/$page", Fetch.DOCUMENT).asJsoup())
 
     // Search
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -70,7 +70,7 @@ abstract class YagamiProject : KeiSource() {
                 return searchMangaParse(client.get(url, Fetch.DOCUMENT).asJsoup())
             }
         }
-        return getPopularManga(page)
+        return getPopularMangaList(page)
     }
 
     // Deeplink
@@ -79,7 +79,7 @@ abstract class YagamiProject : KeiSource() {
             val tmpManga = SManga.create().apply {
                 this.url = "/${url.pathSegments[0]}/${url.pathSegments[1]}/"
             }
-            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+            return fetchMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
         return null
     }

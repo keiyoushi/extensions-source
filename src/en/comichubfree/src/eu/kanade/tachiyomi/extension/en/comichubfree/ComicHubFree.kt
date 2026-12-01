@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.comichubfree
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.tryParseDate
@@ -23,7 +23,7 @@ import java.util.Locale
 abstract class ComicHubFree : KeiSource() {
     private val dateFormat = DateTimeFormatter.ofPattern("d-MMM-yyyy", Locale.ENGLISH)
 
-    override suspend fun getPopularManga(page: Int) = parsePopular(
+    override suspend fun getPopularMangaList(page: Int) = parsePopular(
         client.get("$baseUrl/popular-comic?page=$page", Fetch.DOCUMENT).asJsoup(),
     )
 
@@ -41,7 +41,7 @@ abstract class ComicHubFree : KeiSource() {
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int) = parsePopular(
+    override suspend fun getLatestMangaList(page: Int) = parsePopular(
         client.get("$baseUrl/new-comic?page=$page", Fetch.DOCUMENT).asJsoup(),
     )
 

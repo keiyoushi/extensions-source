@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.multisrc.crunchyscanst
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getTurnstileToken
 import keiyoushi.utils.parseAs
@@ -44,9 +44,9 @@ abstract class CrunchyScanSt : KeiSource() {
         // Every reader page is its own HTML document; images are static files.
         .rateLimit(permits = 4, period = 1.seconds) { !it.encodedPath.startsWith("/cdn/") }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchCatalogue(page, "", listOf(SortFilter()))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchCatalogue(page, "", listOf(SortFilter()))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchCatalogue(page, "", listOf(SortFilter().apply { state = 1 }))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchCatalogue(page, "", listOf(SortFilter().apply { state = 1 }))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = fetchCatalogue(page, query, filters.filterIsInstance<UrlFilter>())
 

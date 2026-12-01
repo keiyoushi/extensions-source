@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.pt.brasilhentai
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -29,7 +29,7 @@ abstract class BrasilHentai : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(4)
 
-    override suspend fun getPopularManga(page: Int) = popularMangaParse(client.get("$baseUrl/page/$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int) = popularMangaParse(client.get("$baseUrl/page/$page", Fetch.DOCUMENT).asJsoup())
 
     private fun popularMangaParse(document: Document): MangasPage {
         val mangas = document.select(".content-area article").map { element ->
@@ -44,7 +44,7 @@ abstract class BrasilHentai : KeiSource() {
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int) = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val category = filters.firstInstanceOrNull<CategoryFilter>()?.selectedValue() ?: ""

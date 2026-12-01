@@ -2,8 +2,8 @@ package eu.kanade.tachiyomi.extension.th.doodmanga
 
 import app.cash.quickjs.QuickJs
 import eu.kanade.tachiyomi.multisrc.madara.MadaraNoAjax
-import eu.kanade.tachiyomi.source.model.Page
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.Page
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element

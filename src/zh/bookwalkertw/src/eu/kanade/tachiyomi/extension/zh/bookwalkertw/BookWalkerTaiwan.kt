@@ -1,10 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.bookwalkertw
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.publus.PublusContent
 import keiyoushi.lib.publus.PublusInterceptor
@@ -14,6 +10,10 @@ import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -36,9 +36,9 @@ abstract class BookWalkerTaiwan : KeiSource() {
         addInterceptor(PublusInterceptor())
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = searchPage(searchUrl(page, "rank").build())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = searchPage(searchUrl(page, "rank").build())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = searchPage(searchUrl(page, "sell_desc").build())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = searchPage(searchUrl(page, "sell_desc").build())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = searchUrl(page, filters.firstInstance<SortFilter>().value!!).apply {
@@ -64,7 +64,7 @@ abstract class BookWalkerTaiwan : KeiSource() {
         val id = segments.getOrNull(1)
         return when (segments.first()) {
             "search" -> url.queryParameter("series")?.let {
-                getMangaUpdate(SManga.create().apply { this.url = seriesUrl(it) }, emptyList(), fetchDetails = true, fetchChapters = false).manga
+                fetchMangaUpdate(SManga.create().apply { this.url = seriesUrl(it) }, emptyList(), fetchDetails = true, fetchChapters = false).manga()
             }
             "serial" -> id?.let { pageManga("$baseUrl/serial/$it") }
             "product", "browserViewer" -> id?.takeIf { it.all(Char::isDigit) }?.let { pageManga("$baseUrl/product/$it") }

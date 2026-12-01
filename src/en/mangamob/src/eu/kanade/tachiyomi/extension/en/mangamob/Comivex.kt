@@ -4,15 +4,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -33,13 +33,13 @@ abstract class Comivex :
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get("$baseUrl/explore/?sort_by=Views&results=$page&ajax=1", Fetch.DOCUMENT).exploreParse()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get("$baseUrl/explore/?sort_by=Views&results=$page&ajax=1", Fetch.DOCUMENT).exploreParse()
 
     // =============================== Latest ===============================
     // /latest/ orders by chapter publication; /explore/?sort_by=Updated
     // orders by metadata mtime and surfaces stale series.
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val mangas = client.get("$baseUrl/latest/", Fetch.DOCUMENT).asJsoup().select("article.u-card")
             .mapNotNull(::parseLatestCard)
             .distinctBy { it.url }

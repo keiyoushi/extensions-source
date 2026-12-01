@@ -3,15 +3,15 @@ package eu.kanade.tachiyomi.extension.en.hiveworks
 import android.net.Uri
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
@@ -38,7 +38,7 @@ abstract class Hiveworks : KeiSource() {
 
     // Popular
 
-    override suspend fun getPopularManga(page: Int): MangasPage = comicBlocksParse(client.get(baseUrl, Fetch.DOCUMENT))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = comicBlocksParse(client.get(baseUrl, Fetch.DOCUMENT))
 
     private fun comicBlocksParse(response: Response): MangasPage {
         val document = response.asJsoup()
@@ -55,7 +55,7 @@ abstract class Hiveworks : KeiSource() {
 
     // Latest
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val day = LocalDate.now().dayOfWeek.name.lowercase(Locale.US)
         return comicBlocksParse(client.get("$baseUrl/home/update-day/$day", Fetch.DOCUMENT))
     }

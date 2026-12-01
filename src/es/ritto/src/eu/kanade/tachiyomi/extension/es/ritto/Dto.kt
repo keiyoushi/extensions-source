@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.es.ritto
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
 import java.time.ZoneId

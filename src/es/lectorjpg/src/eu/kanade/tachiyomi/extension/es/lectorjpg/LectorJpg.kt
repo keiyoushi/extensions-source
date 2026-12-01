@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.es.lectorjpg
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -41,13 +41,13 @@ abstract class LectorJpg : KeiSource() {
     private var latestMangaCursor: String? = null
     private var searchMangaCursor: String? = null
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val result = client.get("$apiUrl/home/trending", Fetch.XHR).parseAs<SeriesQueryDto>()
         val mangas = result.data.map { it.toSManga() }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         if (page == 1) latestMangaCursor = null
         val cursor = latestMangaCursor ?: createLatestCursor()
         val url = "$apiUrl/home/lastest-updates".toHttpUrl().newBuilder()

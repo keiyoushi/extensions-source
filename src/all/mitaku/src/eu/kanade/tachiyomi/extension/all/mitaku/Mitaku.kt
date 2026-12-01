@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.all.mitaku
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.tryParse
@@ -30,13 +30,13 @@ abstract class Mitaku : KeiSource() {
     override val supportsLatest = false
 
     // ========================= Popular =========================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/category/ero-cosplay/page/$page".toHttpUrl()
         return parseMangasPage(client.get(url, Fetch.DOCUMENT).asJsoup())
     }
 
     // ========================= Latest =========================
-    override suspend fun getLatestUpdates(page: Int) = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
 
     // ========================= Search =========================
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -61,7 +61,7 @@ abstract class Mitaku : KeiSource() {
             tagFilter.toUriPart().isNotEmpty() ->
                 "$baseUrl/tag/${tagFilter.toUriPart()}/page/$page".toHttpUrl()
 
-            else -> return getPopularManga(page)
+            else -> return getPopularMangaList(page)
         }
 
         return parseSearch(client.get(url, Fetch.DOCUMENT))

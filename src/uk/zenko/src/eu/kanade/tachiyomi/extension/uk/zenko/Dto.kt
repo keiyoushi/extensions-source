@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.uk.zenko
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 // ============================= Utilities ==============================

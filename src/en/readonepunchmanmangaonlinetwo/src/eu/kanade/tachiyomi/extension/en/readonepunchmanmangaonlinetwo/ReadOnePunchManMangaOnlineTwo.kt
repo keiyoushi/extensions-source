@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.en.readonepunchmanmangaonlinetwo
 
 import eu.kanade.tachiyomi.multisrc.mangacatalog.MangaCatalog
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDate
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element

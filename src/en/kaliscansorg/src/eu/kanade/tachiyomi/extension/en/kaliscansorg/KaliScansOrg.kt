@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.kaliscansorg
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstance
@@ -38,9 +38,9 @@ abstract class KaliScansOrg : KeiSource() {
     // Image host 403s requests with a Referer
     override fun Headers.Builder.configureHeaders(): Headers.Builder = removeAll("Referer")
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(listingUrl("popular", page))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(listingUrl("popular", page))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(listingUrl("latest", page))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(listingUrl("latest", page))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val genres = filters.firstInstanceOrNull<GenreFilter>()?.state?.filter { it.state }?.map { it.value }.orEmpty()
@@ -90,7 +90,7 @@ abstract class KaliScansOrg : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.getOrNull(0) != "series") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf(String::isNotEmpty) ?: return null
         val manga = SManga.create().apply { this.url = slug }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/series/${manga.url}"

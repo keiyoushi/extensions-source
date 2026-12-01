@@ -4,10 +4,6 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.lib.i18n.Intl
@@ -16,6 +12,10 @@ import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferences
@@ -55,10 +55,10 @@ abstract class PornPics :
     )
 
     // Popular
-    override suspend fun getPopularManga(page: Int) = getMangasPage(page, popular = true)
+    override suspend fun getPopularMangaList(page: Int) = getMangasPage(page, popular = true)
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int) = getMangasPage(page, popular = false)
+    override suspend fun getLatestMangaList(page: Int) = getMangasPage(page, popular = false)
 
     // MangasPage
     private val mangaSelector = "#main li.thumbwook > a.rel-link"

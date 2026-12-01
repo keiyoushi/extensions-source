@@ -2,13 +2,13 @@ package eu.kanade.tachiyomi.extension.ja.mangakoma
 
 import eu.kanade.tachiyomi.multisrc.liliana.FilterData
 import eu.kanade.tachiyomi.multisrc.liliana.Liliana
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl
@@ -22,7 +22,7 @@ import java.time.ZonedDateTime
 @Source
 abstract class MangaKoma : Liliana() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = popularMangaParse(client.get("$baseUrl/all-manga/$page/?sort=views", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = popularMangaParse(client.get("$baseUrl/all-manga/$page/?sort=views", Fetch.DOCUMENT).asJsoup())
 
     override fun popularMangaSelector() = "div.items div.item"
 
@@ -35,7 +35,7 @@ abstract class MangaKoma : Liliana() {
 
     override fun popularMangaNextPageSelector() = "ul.pagination li.active + li a"
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = popularMangaParse(client.get("$baseUrl/all-manga/$page/?sort=latest-updated", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = popularMangaParse(client.get("$baseUrl/all-manga/$page/?sort=latest-updated", Fetch.DOCUMENT).asJsoup())
 
     override fun parseFilters(document: Document) = FilterData(
         genreName = document.selectFirst("div.form-group:has(div.genre-item) > label")?.text() ?: "",

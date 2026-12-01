@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.multisrc.koi
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -55,7 +55,7 @@ abstract class Koi : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/$popularPath/", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("ul.most-views.single-list-comic li.position-relative")
             .mapNotNull(::mangaFromListItem)
@@ -64,7 +64,7 @@ abstract class Koi : KeiSource() {
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = if (page == 1) baseUrl else "$baseUrl/page/$page/"
         return mangaGridParse(client.get(url, Fetch.DOCUMENT).asJsoup())
     }
@@ -96,7 +96,7 @@ abstract class Koi : KeiSource() {
         }
 
         val filterPath = filters.filterIsInstance<UriPartFilter>().firstNotNullOfOrNull { it.toUriPart() }
-            ?: return getLatestUpdates(page)
+            ?: return getLatestMangaList(page)
         return getFilterMangaList(filterPath, page)
     }
 
@@ -160,7 +160,7 @@ abstract class Koi : KeiSource() {
         if (mangaUrl.pathSegments.getOrNull(1).isNullOrEmpty()) return null
 
         val manga = SManga.create().apply { setUrlWithoutDomain(mangaUrl.toString()) }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.kanman
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.ja.idolgravureprincessdate
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -26,7 +26,7 @@ import kotlin.time.Instant
 abstract class IdolGravureprincessDate : KeiSource() {
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get(apiUrlBuilder(page).build(), Fetch.XHR).parseAs<BloggerDto>().toMangasPage()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get(apiUrlBuilder(page).build(), Fetch.XHR).parseAs<BloggerDto>().toMangasPage()
 
     private fun BloggerDto.toMangasPage(): MangasPage {
         val manga = feed.entry.map { entry ->
@@ -47,7 +47,7 @@ abstract class IdolGravureprincessDate : KeiSource() {
         return MangasPage(manga, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val searchQuery = buildString {

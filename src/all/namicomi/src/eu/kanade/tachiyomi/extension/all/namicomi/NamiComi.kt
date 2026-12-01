@@ -27,10 +27,6 @@ import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -38,6 +34,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.getBooleanOrNull
 import keiyoushi.utils.getLocalStorage
 import keiyoushi.utils.getPreferences
@@ -102,7 +102,7 @@ abstract class NamiComi :
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3) { !it.encodedPath.contains("/covers/") }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$apiUrl/title/search".toHttpUrl().newBuilder()
             .addQueryParameter("order[views]", "desc")
             .addQueryParameter("availableTranslatedLanguages[]", extLang)
@@ -116,7 +116,7 @@ abstract class NamiComi :
         return mangaListParse(response)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$apiUrl/title/search".toHttpUrl().newBuilder()
             .addQueryParameter("order[publishedAt]", "desc")
             .addQueryParameter("availableTranslatedLanguages[]", extLang)

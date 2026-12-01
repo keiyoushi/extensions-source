@@ -1,10 +1,6 @@
 package eu.kanade.tachiyomi.extension.vi.metruyen18sbs
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
@@ -12,6 +8,10 @@ import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -59,9 +59,9 @@ abstract class MeTruyen18 : KeiSource() {
         chain.proceed(request)
     }
 
-    override suspend fun getPopularManga(page: Int) = getMangaList(listUrl(page).addQueryParameter("sort", "popular").build())
+    override suspend fun getPopularMangaList(page: Int) = getMangaList(listUrl(page).addQueryParameter("sort", "popular").build())
 
-    override suspend fun getLatestUpdates(page: Int) = getMangaList(listUrl(page).addQueryParameter("sort", "updated").build())
+    override suspend fun getLatestMangaList(page: Int) = getMangaList(listUrl(page).addQueryParameter("sort", "updated").build())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = listUrl(page).apply {
@@ -86,7 +86,7 @@ abstract class MeTruyen18 : KeiSource() {
         if (!isSiteUrl(url) || url.pathSegments.firstOrNull() != "truyen") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
         val manga = SManga.create().apply { this.url = "/truyen/$slug" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     private fun isSiteUrl(url: HttpUrl) = url.host.removePrefix("www.") == baseUrl.toHttpUrl().host

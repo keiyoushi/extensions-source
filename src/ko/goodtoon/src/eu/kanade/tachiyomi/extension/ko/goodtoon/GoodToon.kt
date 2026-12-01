@@ -3,13 +3,13 @@ package eu.kanade.tachiyomi.extension.ko.goodtoon
 import eu.kanade.tachiyomi.multisrc.madara.MadaraNoAjax
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
@@ -61,8 +61,8 @@ abstract class GoodToon : MadaraNoAjax() {
         if (query.isNotEmpty()) addQueryParameter(searchQueryParameter, query)
     }
 
-    override suspend fun getPopularManga(page: Int) = archivePage(page, "", "/recommend/")
-    override suspend fun getLatestUpdates(page: Int) = archivePage(page, "", "/")
+    override suspend fun getPopularMangaList(page: Int) = archivePage(page, "", "/recommend/")
+    override suspend fun getLatestMangaList(page: Int) = archivePage(page, "", "/")
 
     // The site ignores ?q= on genre pages, so the query always wins over the genre filter.
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {

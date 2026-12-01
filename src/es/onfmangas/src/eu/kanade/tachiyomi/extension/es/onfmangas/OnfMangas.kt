@@ -6,10 +6,6 @@ import androidx.preference.SwitchPreferenceCompat
 import app.cash.quickjs.QuickJs
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
@@ -17,6 +13,10 @@ import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.JSON_MEDIA_TYPE
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
@@ -111,7 +111,7 @@ abstract class OnfMangas :
 
     private val authorPlaceholders = setOf("Autor Desconocido", "Desconocido", "Sin dato")
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/populares.php", Fetch.DOCUMENT).asJsoup()
         // The podium lists #2 before #1
         val entries = document.select("a.pop-podium-card.gold") + document.select("a.pop-podium-card:not(.gold), a.pop-card")
@@ -125,7 +125,7 @@ abstract class OnfMangas :
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/mangas.php".toHttpUrl().newBuilder()

@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.tr.mangaship
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
@@ -76,14 +76,14 @@ abstract class MangaBahcesi : KeiSource() {
         return chain.proceed(request)
     }
 
-    override suspend fun getPopularManga(page: Int) = parseMangas(
+    override suspend fun getPopularMangaList(page: Int) = parseMangas(
         client.get(
             "$baseUrl/Tr/PopulerMangalar?page=$page",
             Fetch.DOCUMENT,
         ),
     )
 
-    override suspend fun getLatestUpdates(page: Int) = parseMangas(
+    override suspend fun getLatestMangaList(page: Int) = parseMangas(
         client.get(
             "$baseUrl/Tr/YeniMangalar?page=$page",
             Fetch.DOCUMENT,

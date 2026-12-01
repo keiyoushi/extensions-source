@@ -1,10 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.xsnvshen
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -12,6 +8,10 @@ import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -35,9 +35,9 @@ import java.time.format.DateTimeFormatter
 @Source
 abstract class Xsnvshen : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getAlbumList("album/", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getAlbumList("album/", page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getAlbumList("album/new/", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getAlbumList("album/new/", page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isBlank()) return getAlbumList(filters.firstInstance<TagFilter>().value, page)
@@ -87,7 +87,7 @@ abstract class Xsnvshen : KeiSource() {
         if (!url.isSiteUrl() || url.pathSegments.firstOrNull() != "album") return null
         val id = url.pathSegments.getOrNull(1)?.takeIf { ALBUM_ID_REGEX.matches(it) } ?: return null
         val manga = SManga.create().apply { this.url = "/album/$id" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun getMangasByUrl(url: HttpUrl, page: Int): MangasPage {

@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.extension.pt.universohentai
 
 import eu.kanade.tachiyomi.multisrc.gattsu.Gattsu
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.fr.animesama
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -28,7 +28,7 @@ abstract class AnimeSama : KeiSource() {
     override fun Headers.Builder.configureHeaders(): Headers.Builder = add("Accept-Language", "fr-FR")
 
     // ========================= Popular =========================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/catalogue".toHttpUrl().newBuilder()
             .addQueryParameter("type[]", "Scans")
             .addQueryParameter("page", page.toString())
@@ -37,7 +37,7 @@ abstract class AnimeSama : KeiSource() {
     }
 
     // ========================= Latest =========================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangasPage(client.get(baseUrl, Fetch.DOCUMENT).asJsoup(), "div#containerAjoutsScans > div", "scan/vf/")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangasPage(client.get(baseUrl, Fetch.DOCUMENT).asJsoup(), "div#containerAjoutsScans > div", "scan/vf/")
 
     // ========================= Search =========================
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {

@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.extension.ja.sundaywebevery
 
 import eu.kanade.tachiyomi.multisrc.gigaviewer.GigaViewer
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 
 @Source

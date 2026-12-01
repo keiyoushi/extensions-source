@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.kuramanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -24,7 +24,7 @@ import java.util.Locale
 abstract class KuraManga : KeiSource() {
 
     // ============================== Popular ===============================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("section:has(h2:contains(Popular)) a.sp-card").mapNotNull { element ->
             val titleEl = element.selectFirst(".sp-cap h3") ?: return@mapNotNull null
@@ -38,7 +38,7 @@ abstract class KuraManga : KeiSource() {
     }
 
     // =============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val pageUrl = if (page > 1) "$baseUrl/?page=$page" else "$baseUrl/"
         val document = client.get(pageUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".update-list .update-row").mapNotNull { element ->

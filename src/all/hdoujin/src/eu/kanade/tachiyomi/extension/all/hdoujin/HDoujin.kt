@@ -11,10 +11,6 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.extension.all.hdoujin.Entries.Entry
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import getFilters
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -24,6 +20,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getLocalStorage
 import keiyoushi.utils.getPreferences
@@ -125,7 +125,7 @@ abstract class HDoujin :
         return response
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = bookApiUrl.toHttpUrl().newBuilder().apply {
             addQueryParameter("sort", "8")
             addQueryParameter("page", page.toString())
@@ -141,7 +141,7 @@ abstract class HDoujin :
         return clearanceRequest(url.toString()).parseEntries()
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = bookApiUrl.toHttpUrl().newBuilder().apply {
             addQueryParameter("page", page.toString())
 

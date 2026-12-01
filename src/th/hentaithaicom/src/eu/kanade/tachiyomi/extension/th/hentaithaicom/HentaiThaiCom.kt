@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.th.hentaithaicom
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Element
@@ -20,12 +20,12 @@ abstract class HentaiThaiCom : KeiSource() {
 
     private val itemsPerPage = 24
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/top-doujin/", Fetch.DOCUMENT).asJsoup()
         return MangasPage(document.select("a.doujin-item").map(::listingParse), false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val startId = getStartId()
         val url = "$baseUrl/next-${startId - (page - 1) * itemsPerPage}"
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()

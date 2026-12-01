@@ -6,10 +6,6 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.textinterceptor.TextInterceptor
 import keiyoushi.lib.textinterceptor.TextInterceptorHelper
@@ -17,6 +13,10 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.tryParseDate
@@ -49,10 +49,10 @@ abstract class ComicFury :
         .addInterceptor(TextInterceptor())
 
     // ========================= Popular =========================
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", buildFilterList(1))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", buildFilterList(1))
 
     // ========================= Latest =========================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", buildFilterList(2))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", buildFilterList(2))
 
     // ========================= Search =========================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {

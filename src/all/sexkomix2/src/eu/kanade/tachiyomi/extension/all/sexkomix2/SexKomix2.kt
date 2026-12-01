@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.all.sexkomix2
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -35,9 +35,9 @@ abstract class SexKomix2 : KeiSource() {
     // Comic pages live under a folder per language; Russian is the site's original one
     private val comicFolder get() = if (lang == "ru") "comicsx" else "comicsx_$lang"
 
-    override suspend fun getPopularManga(page: Int) = fetchList(listUrl("home", page, SORT_VIEWS))
+    override suspend fun getPopularMangaList(page: Int) = fetchList(listUrl("home", page, SORT_VIEWS))
 
-    override suspend fun getLatestUpdates(page: Int) = fetchList(listUrl("home", page, SORT_DATE))
+    override suspend fun getLatestMangaList(page: Int) = fetchList(listUrl("home", page, SORT_DATE))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstance<SortFilter>().value

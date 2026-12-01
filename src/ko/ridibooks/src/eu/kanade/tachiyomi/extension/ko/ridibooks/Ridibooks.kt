@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.ko.ridibooks
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.graphQLBody
 import keiyoushi.utils.parseAs
@@ -26,9 +26,9 @@ import java.util.UUID
 @Source
 abstract class Ridibooks : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getCategoryBooks(page, CategoryFilter().toUriPart(), "popular")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getCategoryBooks(page, CategoryFilter().toUriPart(), "popular")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getCategoryBooks(page, CategoryFilter().toUriPart(), "recent")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getCategoryBooks(page, CategoryFilter().toUriPart(), "recent")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val category = (filters.firstInstanceOrNull<CategoryFilter>() ?: CategoryFilter()).toUriPart()

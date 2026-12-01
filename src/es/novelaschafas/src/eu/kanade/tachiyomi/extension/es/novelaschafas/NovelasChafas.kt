@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.es.novelaschafas
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -34,9 +34,9 @@ abstract class NovelasChafas : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(getMangaList(), false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(getMangaList(), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // The blog's search only finds posts, and chapters are titled by their number
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -45,7 +45,7 @@ abstract class NovelasChafas : KeiSource() {
     }
 
     override suspend fun getMangasByUrl(url: HttpUrl, page: Int): MangasPage {
-        if (url.host == baseUrl.toHttpUrl().host && url.encodedPath == MANGA_LIST_PATH) return getPopularManga(page)
+        if (url.host == baseUrl.toHttpUrl().host && url.encodedPath == MANGA_LIST_PATH) return getPopularMangaList(page)
         return super.getMangasByUrl(url, page)
     }
 
@@ -53,7 +53,7 @@ abstract class NovelasChafas : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val mangas = getMangaList()
         mangas.firstOrNull { it.url == url.encodedPath }?.let {
-            return getMangaUpdate(it, emptyList(), fetchDetails = true, fetchChapters = false).manga
+            return fetchMangaUpdate(it, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
         if (!POST_PATH.matches(url.encodedPath)) return null
         // Chapter posts don't link to their series, so the series pages are searched for the chapter

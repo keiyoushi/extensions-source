@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.all.mangatoon
 
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.md5
 import keiyoushi.utils.parseAs
@@ -40,7 +40,7 @@ abstract class MangaToon : KeiSource() {
     // Page images and covers come from the *-pic hosts, which have no limit
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(1, 1.seconds) { "-pic" !in it.host }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         // Portuguese website doesn't seem to have popular titles.
         val path = if (lang == "pt-BR") "comic" else "hot"
         return mangaListParse(client.get(listUrl(path, page), Fetch.DOCUMENT))
@@ -57,7 +57,7 @@ abstract class MangaToon : KeiSource() {
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val mangas = mangaListParse(client.get(listUrl("new", page), Fetch.DOCUMENT)).mangas
         // This list has no next link, but every page but the last has a full page of entries
         return MangasPage(mangas, mangas.size >= LIST_PAGE_SIZE)

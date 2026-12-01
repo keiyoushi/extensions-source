@@ -5,16 +5,16 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.SManga.Companion.COMPLETED
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import kotlinx.serialization.json.JsonElement
@@ -34,7 +34,7 @@ abstract class Gensura :
     private var tagsList: Map<String, String> = emptyMap()
 
     // Popular
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get("$advSearchURL/?search=1&type=0&sort=1&page=$page", Fetch.XHR).toMangasPage()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get("$advSearchURL/?search=1&type=0&sort=1&page=$page", Fetch.XHR).toMangasPage()
 
     private fun Response.toMangasPage(): MangasPage {
         val doc = asJsoup()
@@ -53,7 +53,7 @@ abstract class Gensura :
     }
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage = client.get("$advSearchURL/?search=1&type=0&sort=2&page=$page", Fetch.XHR).toMangasPage()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = client.get("$advSearchURL/?search=1&type=0&sort=2&page=$page", Fetch.XHR).toMangasPage()
 
     // Search
 

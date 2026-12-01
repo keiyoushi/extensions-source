@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.es.lectormonline
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getArrayOrNull
 import keiyoushi.utils.getIntOrNull
@@ -68,10 +68,10 @@ abstract class MangoLibreria : KeiSource() {
     // ============================== Popular ==============================
     // The list pages render card <img> tags without src (covers are set by JS
     // during hydration), so covers are read from SvelteKit's data endpoint instead.
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get(dataJsonUrl(page, sort = "views"), Fetch.XHR).parseAsDataJson()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get(dataJsonUrl(page, sort = "views"), Fetch.XHR).parseAsDataJson()
 
     // ============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = client.get(dataJsonUrl(page), Fetch.XHR).parseAsDataJson()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = client.get(dataJsonUrl(page), Fetch.XHR).parseAsDataJson()
 
     // ============================== Search ===============================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = if (query.isBlank()) {

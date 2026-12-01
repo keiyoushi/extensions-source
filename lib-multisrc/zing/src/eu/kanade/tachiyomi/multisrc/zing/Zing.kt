@@ -3,11 +3,11 @@ package eu.kanade.tachiyomi.multisrc.zing
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -29,12 +29,12 @@ abstract class Zing : ZingBase() {
     // Synopsis on the series page
     protected open val descriptionSelector = ".z-single-mg .content-text p"
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         return MangasPage(document.select(".hero-banners .swiper-slide").map(::mangaFromCard), false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = gridPage(pageUrl(page).build())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = gridPage(pageUrl(page).build())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         // The site's tag slugs: lowercase, spaces and commas as "-"

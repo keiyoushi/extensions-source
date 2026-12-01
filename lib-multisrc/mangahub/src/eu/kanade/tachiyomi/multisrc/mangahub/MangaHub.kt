@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.multisrc.mangahub
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.GraphQLException
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.get
@@ -139,9 +139,9 @@ abstract class MangaHub : KeiSource() {
         }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(page, order = "POPULAR")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(page, order = "POPULAR")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(page, order = "LATEST")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(page, order = "LATEST")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val order = filters.firstInstanceOrNull<OrderFilter>()?.selected ?: "POPULAR"

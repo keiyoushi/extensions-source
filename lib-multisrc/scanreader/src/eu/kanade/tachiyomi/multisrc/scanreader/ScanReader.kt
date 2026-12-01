@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.multisrc.scanreader
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -33,7 +33,7 @@ abstract class ScanReader : KeiSource() {
 
     // ====================== Popular ======================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = if (page > 1) {
             val url = if (page > 2) {
                 "$baseUrl/bibliotheque/page/${page - 1}/?sort=views"
@@ -66,7 +66,7 @@ abstract class ScanReader : KeiSource() {
 
     // ====================== Latest ======================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = if (page > 1) "$baseUrl/dernieres-sorties/page/$page/" else "$baseUrl/dernieres-sorties/"
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("div.manga-cover")
@@ -97,7 +97,7 @@ abstract class ScanReader : KeiSource() {
         val manga = SManga.create().apply {
             this.url = "/mangas/${url.pathSegments[1]}/"
         }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // ====================== Manga Details & Chapters ======================

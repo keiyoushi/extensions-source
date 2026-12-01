@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.ar.reuomanga
 
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistManga
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import org.jsoup.nodes.Document
 

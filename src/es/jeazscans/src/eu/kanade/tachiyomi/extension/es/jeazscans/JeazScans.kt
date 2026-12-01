@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.es.jeazscans
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -34,7 +34,7 @@ abstract class JeazScans : KeiSource() {
         .toFormatter(Locale.US)
 
     // The site migrated to custom home sections and PHP routes for search.
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("a.popular-card[href*='manga.php?id=']").map { element ->
             SManga.create().apply {
@@ -46,7 +46,7 @@ abstract class JeazScans : KeiSource() {
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("article.release-card").map { element ->
             SManga.create().apply {
@@ -61,7 +61,7 @@ abstract class JeazScans : KeiSource() {
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        if (query.isBlank()) return getLatestUpdates(page)
+        if (query.isBlank()) return getLatestMangaList(page)
 
         val url = "$baseUrl/ajax_search.php".toHttpUrl().newBuilder()
             .addQueryParameter("q", query.trim())

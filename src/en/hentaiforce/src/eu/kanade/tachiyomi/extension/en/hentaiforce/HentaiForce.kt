@@ -3,10 +3,6 @@ package eu.kanade.tachiyomi.extension.en.hentaiforce
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -14,6 +10,10 @@ import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -39,9 +39,9 @@ abstract class HentaiForce : KeiSource() {
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == baseUrlHost }
 
     // The site has no overall popular list, so this uses the English one
-    override suspend fun getPopularManga(page: Int): MangasPage = galleryList(listUrl(englishPopular, page))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = galleryList(listUrl(englishPopular, page))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = galleryList(listUrl(emptyList(), page))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = galleryList(listUrl(emptyList(), page))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstance<SortFilter>().value
@@ -100,7 +100,7 @@ abstract class HentaiForce : KeiSource() {
         if (url.host != baseUrlHost || url.pathSegments.firstOrNull() != "view") return null
         val id = url.pathSegments.getOrNull(1)?.toIntOrNull() ?: return null
         val manga = SManga.create().apply { this.url = id.toString() }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/view/${manga.url}"

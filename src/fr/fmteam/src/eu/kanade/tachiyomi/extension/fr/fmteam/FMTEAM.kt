@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.fr.fmteam
 
 import eu.kanade.tachiyomi.multisrc.pizzareader.PizzaReader
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SManga
 
 @Source
 abstract class FMTEAM : PizzaReader() {

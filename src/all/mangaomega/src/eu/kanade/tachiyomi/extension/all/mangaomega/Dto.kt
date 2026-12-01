@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.mangaomega
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName

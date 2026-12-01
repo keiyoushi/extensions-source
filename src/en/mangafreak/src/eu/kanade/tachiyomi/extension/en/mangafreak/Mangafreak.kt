@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.en.mangafreak
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
@@ -44,7 +44,7 @@ abstract class Mangafreak : KeiSource() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/Genre/All/$page", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("div.ranking_item").map { mangaFromElement(it, "a") }
         val hasNextPage = document.select("a.next_p").isNotEmpty()
@@ -53,7 +53,7 @@ abstract class Mangafreak : KeiSource() {
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         // The homepage mixes today's, yesterday's and older titles, so use the site's Latest page.
         val url = if (page == 1) {
             "$baseUrl/Latest_Releases"

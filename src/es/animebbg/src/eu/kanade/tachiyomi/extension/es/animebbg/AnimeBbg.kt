@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.es.animebbg
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -27,10 +27,10 @@ import kotlin.time.Instant
 @Source
 abstract class AnimeBbg : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
     // The catalogue's own order: recently updated first
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/obras/".toHttpUrl().newBuilder()
             .addQueryParameter("order", "updated")
             .addQueryParameter("page", page.toString())
@@ -66,7 +66,7 @@ abstract class AnimeBbg : KeiSource() {
         val segments = url.pathSegments.filter { it.isNotEmpty() }
         if (!isSiteUrl(url) || segments.size < 2 || segments[0] != "obras" || !WORK_SEGMENT.matches(segments[1])) return null
         val manga = SManga.create().apply { this.url = "/obras/${segments[1]}/" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // The work page has the details and the first 100 chapters; the other chapters come 100 at a time

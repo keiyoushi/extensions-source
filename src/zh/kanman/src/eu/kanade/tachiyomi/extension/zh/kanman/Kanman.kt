@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.zh.kanman
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.booleanOrNull
@@ -38,9 +38,9 @@ abstract class Kanman : KeiSource() {
     private val fullListEnds = ConcurrentHashMap<String, Int>()
     private val fullListStarts = ConcurrentHashMap<String, Int>()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getFullList(page, "click")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getFullList(page, "click")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getFullList(page, "date")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getFullList(page, "date")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstanceOrNull<SortFilter>()?.value ?: "click"
@@ -106,7 +106,7 @@ abstract class Kanman : KeiSource() {
         if (url.host != domain && !url.host.endsWith(".$domain")) return null
         val comicId = url.pathSegments.first().takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return null
         val manga = SManga.create().apply { this.url = "/$comicId/" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // Unlike the mobile site, the desktop page also lists the paid chapters, with a lock

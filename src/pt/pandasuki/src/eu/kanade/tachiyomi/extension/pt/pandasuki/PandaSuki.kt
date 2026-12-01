@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.pt.pandasuki
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -32,12 +32,12 @@ abstract class PandaSuki : KeiSource() {
 
     private val apiUrl get() = "$baseUrl/wp-json/wp/v2"
 
-    override suspend fun getPopularManga(page: Int) = fetchManhwas(page) {
+    override suspend fun getPopularMangaList(page: Int) = fetchManhwas(page) {
         addQueryParameter("orderby", "post_views")
     }
 
     // The site's latest updates are the grid of its home page, which has no other pages
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val mangas = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
             .select(".elementor-widget-loop-grid .e-loop-item")
             .map { item ->

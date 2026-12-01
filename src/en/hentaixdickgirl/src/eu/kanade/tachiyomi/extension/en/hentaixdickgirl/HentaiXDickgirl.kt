@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.en.hentaixdickgirl
 
 import eu.kanade.tachiyomi.multisrc.madara.Madara
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SManga
 import org.jsoup.nodes.Document
 
 @Source

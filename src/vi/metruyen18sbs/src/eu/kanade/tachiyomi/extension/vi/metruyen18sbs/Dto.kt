@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.vi.metruyen18sbs
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
 

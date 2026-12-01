@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.en.onepunchmanonline
 
 import eu.kanade.tachiyomi.multisrc.solomanga.SoloManga
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SManga
 import okhttp3.Request
 import org.jsoup.nodes.Document
 

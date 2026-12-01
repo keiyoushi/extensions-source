@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.zh.mh160
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -30,9 +30,9 @@ abstract class Mh160 : KeiSource() {
 
     private val mobileUrl: String get() = baseUrl.replace("www.", "m.")
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMobileList("$mobileUrl/kanmanhua/zaixian_hit.html")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMobileList("$mobileUrl/kanmanhua/zaixian_hit.html")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMobileList("$mobileUrl/kanmanhua/zaixian_recent.html")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMobileList("$mobileUrl/kanmanhua/zaixian_recent.html")
 
     private suspend fun parseMobileList(url: String): MangasPage {
         val mangas = client.get(url, Fetch.DOCUMENT).asJsoup().select(".itemBox").mapNotNull(::mangaFromItemBox)

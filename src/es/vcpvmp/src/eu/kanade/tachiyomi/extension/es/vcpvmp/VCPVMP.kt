@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.es.vcpvmp
 
 import eu.kanade.tachiyomi.multisrc.vercomics.VerComics
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SManga
 import org.jsoup.nodes.Element
 
 @Source

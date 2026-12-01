@@ -2,10 +2,6 @@ package eu.kanade.tachiyomi.extension.pt.mundohentai
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -13,6 +9,10 @@ import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import kotlinx.serialization.json.JsonElement
@@ -34,7 +34,7 @@ abstract class MundoHentai : KeiSource() {
         setUrlWithoutDomain(element.select("a:has(span.thumb-imagem)").attr("href"))
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val newHeaders = headers.newBuilder()
             .set("Referer", if (page == 1) baseUrl else "$baseUrl/category/doujinshi/page/${page - 1}")
             .build()
@@ -59,7 +59,7 @@ abstract class MundoHentai : KeiSource() {
             val tagSlug = tagFilter.values[tagFilter.state].slug
 
             if (tagSlug.isEmpty()) {
-                return getPopularManga(page)
+                return getPopularMangaList(page)
             }
 
             val newHeaders = headers.newBuilder()
@@ -143,5 +143,5 @@ abstract class MundoHentai : KeiSource() {
         TagFilter(getTags()),
     )
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 }

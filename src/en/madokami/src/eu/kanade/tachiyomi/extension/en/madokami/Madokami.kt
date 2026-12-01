@@ -7,15 +7,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -189,7 +189,7 @@ abstract class Madokami :
         else -> "image/jpeg"
     }.toMediaType()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get("$baseUrl/recent", Fetch.DOCUMENT).use { response ->
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get("$baseUrl/recent", Fetch.DOCUMENT).use { response ->
         val document = response.asJsoup()
         val mangas = document.select("table.mobile-files-table tbody tr td:nth-child(1) a:nth-child(1)").mapNotNull { element ->
             mangaFromElement(element)
@@ -197,7 +197,7 @@ abstract class Madokami :
         MangasPage(mangas, hasNextPage = false)
     }
 
-    override suspend fun getLatestUpdates(page: Int) = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = when {

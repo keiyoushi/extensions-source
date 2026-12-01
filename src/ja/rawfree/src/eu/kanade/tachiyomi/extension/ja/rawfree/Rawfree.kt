@@ -4,12 +4,12 @@ import eu.kanade.tachiyomi.multisrc.zing.GenreFilter
 import eu.kanade.tachiyomi.multisrc.zing.ZingBase
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -28,12 +28,12 @@ import java.util.Locale
 
 @Source
 abstract class Rawfree : ZingBase() {
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(pageUrl(1, "ranking").build(), Fetch.DOCUMENT).asJsoup()
         return MangasPage(document.select(".entry-ma").map(::mangaFromCard), false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = listPage(pageUrl(page, "browse"))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = listPage(pageUrl(page, "browse"))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotEmpty()) {
@@ -43,7 +43,7 @@ abstract class Rawfree : ZingBase() {
             return MangasPage(mangas, mangas.isNotEmpty())
         }
         val genre = filters.firstInstanceOrNull<GenreFilter>()?.value
-            ?: return getLatestUpdates(page)
+            ?: return getLatestMangaList(page)
         return listPage(pageUrl(page, CATEGORY_PATH, genre))
     }
 

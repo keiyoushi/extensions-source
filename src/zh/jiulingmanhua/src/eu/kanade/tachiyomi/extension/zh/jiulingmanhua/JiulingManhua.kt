@@ -1,12 +1,12 @@
 package eu.kanade.tachiyomi.extension.zh.jiulingmanhua
 
 import eu.kanade.tachiyomi.multisrc.sinmh.SinMH
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl
@@ -21,7 +21,7 @@ abstract class JiulingManhua : SinMH() {
         if (url.host != baseUrl.toHttpUrl().host && url.host != mobileUrl.toHttpUrl().host) return null
         val slug = url.pathSegments.takeIf { it.firstOrNull() == "manhua" }?.getOrNull(1)?.ifEmpty { null } ?: return null
         val manga = SManga.create().apply { this.url = "/manhua/$slug/" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
             .apply { this.url = manga.url }
     }
 

@@ -2,14 +2,14 @@ package eu.kanade.tachiyomi.multisrc.yiimanga
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.ownTextOrNull
@@ -39,15 +39,15 @@ abstract class Yiimanga : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
-        val path = popularPath ?: return getLatestUpdates(page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
+        val path = popularPath ?: return getLatestMangaList(page)
         val url = listUrl(path, page = page).addQueryParameter("order", "views").build()
         return mangaListParse(client.get(url, Fetch.DOCUMENT).asJsoup())
     }
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = mangaListParse(client.get(listUrl(page = page).build(), Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = mangaListParse(client.get(listUrl(page = page).build(), Fetch.DOCUMENT).asJsoup())
 
     // =============================== Search ===============================
 
@@ -60,7 +60,7 @@ abstract class Yiimanga : KeiSource() {
                 .build()
         } else {
             val genre = filters.firstInstanceOrNull<GenreFilter>()?.slug.orEmpty()
-            if (genre.isEmpty()) return getLatestUpdates(page)
+            if (genre.isEmpty()) return getLatestMangaList(page)
             genreUrl(genre, page)
         }
         return mangaListParse(client.get(url, Fetch.DOCUMENT).asJsoup())
@@ -93,7 +93,7 @@ abstract class Yiimanga : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != mangaPath) return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
         val manga = SManga.create().apply { this.url = "/$mangaPath/$slug/" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(

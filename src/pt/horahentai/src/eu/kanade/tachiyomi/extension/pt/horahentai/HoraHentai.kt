@@ -2,10 +2,6 @@ package eu.kanade.tachiyomi.extension.pt.horahentai
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -13,6 +9,10 @@ import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -31,9 +31,9 @@ abstract class HoraHentai : KeiSource() {
         rateLimit(2) { !it.encodedPath.startsWith("/wp-content/uploads/") }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchListing("$baseUrl/popular/", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchListing("$baseUrl/popular/", page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchListing("$baseUrl/", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchListing("$baseUrl/", page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -50,7 +50,7 @@ abstract class HoraHentai : KeiSource() {
         return when {
             tag.isNotEmpty() -> fetchListing("$baseUrl/tag/$tag/", page)
             category.isNotEmpty() -> fetchListing("$baseUrl/category/$category/", page)
-            else -> getLatestUpdates(page)
+            else -> getLatestMangaList(page)
         }
     }
 

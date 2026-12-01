@@ -1,10 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.airibox
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -12,6 +8,10 @@ import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.stringOrNull
@@ -35,9 +35,9 @@ abstract class Airibox : KeiSource() {
     // The site has a single list, newest first
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int) = getPostList(listUrl(page).build())
+    override suspend fun getPopularMangaList(page: Int) = getPostList(listUrl(page).build())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getPostList(listUrl(page).addQueryParameter("s", query.trim()).build())
 
@@ -75,7 +75,7 @@ abstract class Airibox : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || segments.size != 1) return null
         // The site writes its percent escapes in lower case
         val manga = SManga.create().apply { this.url = "/${segments[0].replace(ESCAPE_REGEX) { it.value.lowercase() }}/" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(

@@ -4,13 +4,13 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.WebViewScope
 import keiyoushi.utils.applicationContext
@@ -60,9 +60,9 @@ abstract class Pam :
 
     private val siteView = SiteView(baseUrl) { headers["User-Agent"]!! }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", popularFilters)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", popularFilters)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", latestFilters)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", latestFilters)
 
     protected abstract val popularFilters: FilterList
     protected abstract val latestFilters: FilterList
@@ -106,7 +106,7 @@ abstract class Pam :
         val segments = url.pathSegments
         if (segments.size < 2 || segments[0] != "serie") return null
         val manga = SManga.create().apply { this.url = segments[1] }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(

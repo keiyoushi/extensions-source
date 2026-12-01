@@ -4,15 +4,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
@@ -44,7 +44,7 @@ abstract class ParadiseScans :
         }.also(screen::addPreference)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangasPage(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangasPage(
         client.get(
             baseUrl.toHttpUrl().newBuilder()
                 .addPathSegments("api/series")
@@ -57,7 +57,7 @@ abstract class ParadiseScans :
         ),
     )
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangasPage(
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangasPage(
         client.get(
             baseUrl.toHttpUrl().newBuilder()
                 .addPathSegments("api/series")

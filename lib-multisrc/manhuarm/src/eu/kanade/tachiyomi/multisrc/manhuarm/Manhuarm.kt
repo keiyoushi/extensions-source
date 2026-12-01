@@ -13,10 +13,6 @@ import eu.kanade.tachiyomi.multisrc.manhuarm.translator.bing.BingTranslator
 import eu.kanade.tachiyomi.multisrc.manhuarm.translator.google.GoogleTranslator
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.lib.i18n.Intl.Companion.createDefaultMessageFileName
 import keiyoushi.network.Fetch
@@ -26,6 +22,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
@@ -116,9 +116,9 @@ abstract class Manhuarm :
         customUserAgent.takeIf(String::isNotEmpty)?.let { set("User-Agent", it) }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = archive(page, "trending")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = archive(page, "trending")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = archive(page, "latest")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = archive(page, "latest")
 
     private suspend fun archive(page: Int, sort: String): MangasPage {
         val path = if (page == 1) "/manga/" else "/manga/page/$page/"

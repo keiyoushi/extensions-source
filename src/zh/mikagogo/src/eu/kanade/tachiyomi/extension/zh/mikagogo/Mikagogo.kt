@@ -2,10 +2,6 @@ package eu.kanade.tachiyomi.extension.zh.mikagogo
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -13,6 +9,10 @@ import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -35,9 +35,9 @@ import java.util.Locale
 @Source
 abstract class Mikagogo : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getPostList(page, "0", "views")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getPostList(page, "0", "views")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getPostList(page, "0", "date")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getPostList(page, "0", "date")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val category = filters.firstInstance<CategoryFilter>().selected
@@ -82,7 +82,7 @@ abstract class Mikagogo : KeiSource() {
         if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host) return null
         val id = url.pathSegments[0].takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return null
         val manga = SManga.create().apply { this.url = id }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(

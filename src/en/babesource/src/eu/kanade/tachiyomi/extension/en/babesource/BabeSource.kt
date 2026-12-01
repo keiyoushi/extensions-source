@@ -3,10 +3,6 @@ package eu.kanade.tachiyomi.extension.en.babesource
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -14,6 +10,10 @@ import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -50,9 +50,9 @@ abstract class BabeSource : KeiSource() {
 
     private val gateClient by lazy { client.newBuilder().followRedirects(false).build() }
 
-    override suspend fun getPopularManga(page: Int) = getListing("$baseUrl/most-viewed/".toHttpUrl(), page)
+    override suspend fun getPopularMangaList(page: Int) = getListing("$baseUrl/most-viewed/".toHttpUrl(), page)
 
-    override suspend fun getLatestUpdates(page: Int) = getListing("$baseUrl/newest/".toHttpUrl(), page)
+    override suspend fun getLatestMangaList(page: Int) = getListing("$baseUrl/newest/".toHttpUrl(), page)
 
     // Search path the site's search gate resolved for the last query
     private var searchPath: Pair<String, HttpUrl>? = null
@@ -124,7 +124,7 @@ abstract class BabeSource : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments[0] != "galleries" || url.pathSegments.size != 2 || !url.pathSegments[1].endsWith(".html")) return null
         val manga = SManga.create().apply { this.url = url.encodedPath }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(

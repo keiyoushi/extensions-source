@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.zh.rumanhuaunoriginal
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
@@ -31,9 +31,9 @@ import java.time.format.DateTimeFormatter
 @Source
 abstract class Rumanhua : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getList("custom/top", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getList("custom/top", page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getList("custom/update", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getList("custom/update", page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -71,7 +71,7 @@ abstract class Rumanhua : KeiSource() {
             else -> return null
         }
         val manga = SManga.create().apply { this.url = mangaPath }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.manhwax
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -22,9 +22,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 @Source
 abstract class ManhwaX : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(page, sort = "popular")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(page, sort = "popular")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = getMangaList(
         page,
@@ -37,7 +37,7 @@ abstract class ManhwaX : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.first() != "webtoon") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf(String::isNotEmpty) ?: return null
         val manga = SManga.create().apply { this.url = "/webtoon/$slug" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(

@@ -3,15 +3,15 @@ package eu.kanade.tachiyomi.extension.all.achymanga
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -38,7 +38,7 @@ abstract class AchyManga : KeiSource() {
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::descrambleImage)
 
     // The site only ranks its Spanish series
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = if (lang == "es") {
             baseUrl.toHttpUrl().newBuilder().addPathSegment("populares").addQueryParameter("adulto", "0").build()
         } else {
@@ -47,7 +47,7 @@ abstract class AchyManga : KeiSource() {
         return parseSeriesList(client.get(url, Fetch.DOCUMENT).asJsoup())
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = catalogueUrl(adult = false).addQueryParameter("orden", "actualizadas").build()
         return parseSeriesList(client.get(url, Fetch.DOCUMENT).asJsoup())
     }

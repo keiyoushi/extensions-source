@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.ja.dokiraw
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -27,7 +27,7 @@ abstract class Dokiraw : KeiSource() {
 
     // =============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/hot".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .build()
@@ -43,7 +43,7 @@ abstract class Dokiraw : KeiSource() {
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/search/manga".toHttpUrl().newBuilder()
             .addQueryParameter("status", "-1")
             .addQueryParameter("sort", "15")
@@ -92,7 +92,7 @@ abstract class Dokiraw : KeiSource() {
         val manga = SManga.create().apply {
             this.url = "/manga/$slug"
         }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     private fun mangaFromElement(element: Element): SManga = SManga.create().apply {

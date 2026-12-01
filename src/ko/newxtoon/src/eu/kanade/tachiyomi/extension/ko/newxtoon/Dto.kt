@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.ko.newxtoon
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

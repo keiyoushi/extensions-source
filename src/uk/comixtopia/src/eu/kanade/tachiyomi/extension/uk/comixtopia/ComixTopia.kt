@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.uk.comixtopia
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.array
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
@@ -42,10 +42,10 @@ abstract class ComixTopia : KeiSource() {
         .build()
 
     // =========================== Popular ============================
-    override suspend fun getPopularManga(page: Int): MangasPage = getComixList(page, "metadata(views).desc")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getComixList(page, "metadata(views).desc")
 
     // =========================== Latest ============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getComixList(page, "updated_at.desc")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getComixList(page, "updated_at.desc")
 
     // =========================== Search ============================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = getComixList(page, "", query, filters)

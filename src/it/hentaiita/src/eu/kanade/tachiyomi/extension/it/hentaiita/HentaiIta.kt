@@ -2,10 +2,6 @@ package eu.kanade.tachiyomi.extension.it.hentaiita
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -13,6 +9,10 @@ import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -44,9 +44,9 @@ abstract class HentaiIta : KeiSource() {
 
     override fun getHomeUrl(): String = "$baseUrl/it/"
 
-    override suspend fun getPopularManga(page: Int): MangasPage = apiListing(page, Query(section = BEST_SECTION))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = apiListing(page, Query(section = BEST_SECTION))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = apiListing(page, Query())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = apiListing(page, Query())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstanceOrNull<SortFilter>()

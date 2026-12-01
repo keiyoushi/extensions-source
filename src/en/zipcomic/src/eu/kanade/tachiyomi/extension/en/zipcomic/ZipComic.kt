@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.zipcomic
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.textOrNull
@@ -30,14 +30,14 @@ abstract class ZipComic : KeiSource() {
     // No ranking on the site: Popular is its list of ongoing series by last update, which the home page starts
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList("$baseUrl/status/ongoing?p=$page".toHttpUrl())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("$baseUrl/status/ongoing?p=$page".toHttpUrl())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val params = filters.filterIsInstance<QueryFilter>().mapNotNull { filter -> filter.value?.let { filter.param to it } }
         // A search without keyword or filter shows the home page
-        if (query.isBlank() && params.isEmpty()) return getPopularManga(page)
+        if (query.isBlank() && params.isEmpty()) return getPopularMangaList(page)
         val url = "$baseUrl/search".toHttpUrl().newBuilder().apply {
             if (query.isNotBlank()) addQueryParameter("kwd", query.trim())
             params.forEach { (name, value) -> addQueryParameter(name, value) }

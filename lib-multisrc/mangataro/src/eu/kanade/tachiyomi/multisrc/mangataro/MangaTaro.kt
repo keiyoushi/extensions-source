@@ -10,16 +10,16 @@ import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
@@ -46,10 +46,10 @@ import java.util.Locale
 abstract class MangaTaro : KeiSource() {
 
     // ========================= Popular =========================
-    override suspend fun getPopularManga(page: Int) = browseManga(page, "", SortFilter.popular)
+    override suspend fun getPopularMangaList(page: Int) = browseManga(page, "", SortFilter.popular)
 
     // ========================== Latest =========================
-    override suspend fun getLatestUpdates(page: Int) = browseManga(page, "", SortFilter.latest)
+    override suspend fun getLatestMangaList(page: Int) = browseManga(page, "", SortFilter.latest)
 
     // ========================== Search =========================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = if (
@@ -403,7 +403,7 @@ abstract class MangaTaroGroup :
 
     val groupsMapped: List<Long> by lazy { (groups + userGroups).distinct() }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         if (libraryCached.isNotEmpty()) return MangasPage(libraryCached, hasNextPage = false)
 
         return client.get("$baseUrl/auth/groups/${groupsMapped[page - 1]}/titles?page=$page", Fetch.XHR)
@@ -415,7 +415,7 @@ abstract class MangaTaroGroup :
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (libraryCached.isEmpty()) {
             do {
-                val mangasPage = getPopularManga(page)
+                val mangasPage = getPopularMangaList(page)
                 libraryCached += mangasPage.mangas
             } while (mangasPage.hasNextPage)
         }

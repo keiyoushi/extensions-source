@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.bn.banglamanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import okhttp3.HttpUrl
@@ -61,9 +61,9 @@ abstract class BanglaManga : KeiSource() {
         return MangasPage(results.map { it.toSManga() }, false)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchPage(page, "views.desc")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchPage(page, "views.desc")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchPage(page, "updated_at.desc")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchPage(page, "updated_at.desc")
 
     private suspend fun fetchPage(page: Int, order: String): MangasPage {
         val pageSize = 20

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.tr.monomanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.multisrc.mmlook
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.unpacker.Unpacker
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -42,7 +42,7 @@ abstract class MMLook : KeiSource() {
 
     private suspend fun fetchRanking(id: String) = parseRanking(client.get("$desktopUrl/rank/$id", Fetch.DOCUMENT).asJsoup())
 
-    override suspend fun getPopularManga(page: Int) = fetchRanking("1")
+    override suspend fun getPopularMangaList(page: Int) = fetchRanking("1")
 
     private fun parseRanking(document: Document): MangasPage {
         val entries = document.select(".likedata").map { element ->
@@ -57,7 +57,7 @@ abstract class MMLook : KeiSource() {
         return MangasPage(entries, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int) = fetchRanking("5")
+    override suspend fun getLatestMangaList(page: Int) = fetchRanking("5")
 
     override fun getFilterList(data: JsonElement?) = FilterList(
         RankingFilter(),
@@ -89,7 +89,7 @@ abstract class MMLook : KeiSource() {
                 else -> {}
             }
         }
-        return getPopularManga(page)
+        return getPopularMangaList(page)
     }
 
     private fun parseSearch(document: Document): MangasPage {

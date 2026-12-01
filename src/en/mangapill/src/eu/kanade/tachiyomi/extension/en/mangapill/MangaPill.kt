@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.en.mangapill
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -20,7 +20,7 @@ import java.util.Locale
 @Source
 abstract class MangaPill : KeiSource() {
     // Popular fetches the homepage where the "Trending Mangas" section is
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("div:has(h4:contains(Trending)) > .grid > div:not([class])").map { element ->
             latestUpdatesFromElement(element)
@@ -29,7 +29,7 @@ abstract class MangaPill : KeiSource() {
     }
 
     // Latest fetches the /chapters url
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/chapters", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".grid > div:not([class])").map { element ->
             latestUpdatesFromElement(element)

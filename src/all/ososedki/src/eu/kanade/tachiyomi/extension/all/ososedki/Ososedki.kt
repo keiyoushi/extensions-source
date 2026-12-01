@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.all.ososedki
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
@@ -30,7 +30,7 @@ abstract class Ososedki : KeiSource() {
 
     // ========================= Popular =========================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getAlbums(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getAlbums(
         page = page,
         type = "top",
         value = "1",
@@ -38,7 +38,7 @@ abstract class Ososedki : KeiSource() {
 
     // ========================= Latest =========================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getAlbums(page = page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getAlbums(page = page)
 
     // ========================= Search =========================
 
@@ -54,7 +54,7 @@ abstract class Ososedki : KeiSource() {
                 chapters = emptyList(),
                 fetchDetails = true,
                 fetchChapters = false,
-            ).manga()
+            ).manga().apply { initialized = true }
 
             return MangasPage(listOf(manga), false)
         }
@@ -69,7 +69,7 @@ abstract class Ososedki : KeiSource() {
         val trimmedQuery = query.trim()
 
         if (trimmedQuery.isBlank()) {
-            return getPopularManga(page)
+            return getPopularMangaList(page)
         }
 
         return getAlbums(

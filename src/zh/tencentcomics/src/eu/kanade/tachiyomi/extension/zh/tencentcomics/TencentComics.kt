@@ -4,15 +4,15 @@ import android.util.Base64
 import app.cash.quickjs.QuickJs
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.parseAs
@@ -32,9 +32,9 @@ abstract class TencentComics : KeiSource() {
 
     override fun Headers.Builder.configureHeaders(): Headers.Builder = set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36")
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parsePopularMangaPage(client.get("$desktopUrl/Comic/all/search/hot/page/$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parsePopularMangaPage(client.get("$desktopUrl/Comic/all/search/hot/page/$page", Fetch.DOCUMENT).asJsoup())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parsePopularMangaPage(client.get("$desktopUrl/Comic/all/search/time/page/$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parsePopularMangaPage(client.get("$desktopUrl/Comic/all/search/time/page/$page", Fetch.DOCUMENT).asJsoup())
 
     // desktop version of the site has more info
     override suspend fun fetchMangaUpdate(

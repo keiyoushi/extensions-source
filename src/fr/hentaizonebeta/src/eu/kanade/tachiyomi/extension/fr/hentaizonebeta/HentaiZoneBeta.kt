@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.fr.hentaizonebeta
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -22,7 +22,7 @@ abstract class HentaiZoneBeta : KeiSource() {
 
     private var popularCursor: String? = null
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         if (page == 1) popularCursor = null
         val result = getSearchMangaListInternal(popularCursor, "", FilterList(SortFilter("views")))
         popularCursor = result.nextCursor
@@ -33,7 +33,7 @@ abstract class HentaiZoneBeta : KeiSource() {
 
     private var latestCursor: String? = null
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         if (page == 1) latestCursor = null
         val result = getSearchMangaListInternal(latestCursor, "", FilterList(SortFilter("latest")))
         latestCursor = result.nextCursor

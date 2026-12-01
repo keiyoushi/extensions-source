@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ja.twi4
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -31,7 +31,7 @@ abstract class Twi4 : KeiSource() {
     // Both latest and popular only lists 4 manga in total
     // As the full catalog is consists of less than 50 manga, it is not worth implementing
     // We'll just list all manga in the catalog instead
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val doc = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         // Manga that are recently updated don't show up on the full catalog
         // So we'll need to parse the recent updates section as well
@@ -54,12 +54,12 @@ abstract class Twi4 : KeiSource() {
         return MangasPage(ret, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // There is no search functionality in the site
     // It is possible to implement something rudimentary for search to function
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val mp = getPopularManga(page)
+        val mp = getPopularMangaList(page)
         return mp.copy(
             mangas = mp.mangas.filter {
                 it.title.contains(query, true)
@@ -72,7 +72,7 @@ abstract class Twi4 : KeiSource() {
         val slug = url.pathSegments.getOrNull(2) ?: return null
         // Explicitly ignore anything that ends with .html or starts with zadankai
         // These will include the completed manga page, about page and zadankai submissions
-        // For reasons to exclude zadankai, see getPopularManga()
+        // For reasons to exclude zadankai, see getPopularMangaList()
 
         // There will still be some urls that would accidentally activate the intent (like the news page),
         // but there's no way to avoid it.

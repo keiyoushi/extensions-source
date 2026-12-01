@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.id.cgbum
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -42,9 +42,9 @@ abstract class Cgbum : KeiSource() {
             .set("X-Reader-Access", "1")
             .build()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList("$baseUrl/populer".toHttpUrl(), page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("$baseUrl/populer".toHttpUrl(), page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(listUrl().addQueryParameter("sort", "latest").build(), page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(listUrl().addQueryParameter("sort", "latest").build(), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {

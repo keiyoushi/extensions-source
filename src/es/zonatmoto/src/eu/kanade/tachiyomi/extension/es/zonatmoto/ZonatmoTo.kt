@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.es.zonatmoto
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.coroutines.async
@@ -31,7 +31,7 @@ abstract class ZonatmoTo : KeiSource() {
 
     // ========================= Popular =========================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = apiUrl.newBuilder()
             .addPathSegments("tops/views/month")
             .addQueryParameter("postType", "any")
@@ -45,7 +45,7 @@ abstract class ZonatmoTo : KeiSource() {
 
     // ========================= Latest =========================
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
     // ========================= Search =========================
 
@@ -53,12 +53,12 @@ abstract class ZonatmoTo : KeiSource() {
         if (url.host.removePrefix("www.") !in MIRROR_HOSTS || url.pathSegments[0] != "manga") return null
         val mangaSlug = url.pathSegments.getOrNull(1)?.ifEmpty { null } ?: return null
 
-        return getMangaUpdate(
+        return fetchMangaUpdate(
             SManga.create().apply { this.url = mangaSlug },
             emptyList(),
             fetchDetails = true,
             fetchChapters = false,
-        ).manga
+        ).manga()
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = apiUrl.newBuilder().apply {

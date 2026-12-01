@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.ru.mangashi
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -34,10 +34,10 @@ abstract class MangaShi : KeiSource() {
     }
 
     // ========================= Popular =========================
-    override suspend fun getPopularManga(page: Int): MangasPage = makeCatalogRequest(page, "popular")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = makeCatalogRequest(page, "popular")
 
     // ========================= Latest =========================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = makeCatalogRequest(page, "updated")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = makeCatalogRequest(page, "updated")
 
     // ========================= Search =========================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = makeCatalogRequest(page, "", query, filters)
@@ -120,7 +120,7 @@ abstract class MangaShi : KeiSource() {
             val tmpManga = SManga.create().apply {
                 this.url = "/${url.pathSegments[0]}/${url.pathSegments[1]}/"
             }
-            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+            return fetchMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
         return null
     }

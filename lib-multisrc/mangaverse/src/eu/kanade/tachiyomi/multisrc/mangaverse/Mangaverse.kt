@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.multisrc.mangaverse
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -36,7 +36,7 @@ abstract class Mangaverse : KeiSource() {
     private var gridNonce: String? = null
 
     // The home page's series grid, then the theme's "load more", one page each
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         if (page == 1) {
             val document = client.get(langUrl, Fetch.DOCUMENT).asJsoup()
             gridNonce = document.nonce()
@@ -48,10 +48,10 @@ abstract class Mangaverse : KeiSource() {
         return MangasPage(series, more.hasMore)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        if (query.isBlank()) return getPopularManga(page)
+        if (query.isBlank()) return getPopularMangaList(page)
         val url = langUrl.newBuilder()
             .addQueryParameter("s", query.trim())
             .addQueryParameter("lang", siteLang)

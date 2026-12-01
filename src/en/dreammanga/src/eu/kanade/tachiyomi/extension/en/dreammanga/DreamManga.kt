@@ -1,10 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.dreammanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -12,6 +8,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -36,9 +36,9 @@ abstract class DreamManga : KeiSource() {
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor { passGuard(it) }
         .rateLimit(3)
 
-    override suspend fun getPopularManga(page: Int) = getList("/comix/", page, "news_read", "desc", "cat_1")
+    override suspend fun getPopularMangaList(page: Int) = getList("/comix/", page, "news_read", "desc", "cat_1")
 
-    override suspend fun getLatestUpdates(page: Int) = getList("/comix/", page, "editdate", "desc", "cat_1")
+    override suspend fun getLatestMangaList(page: Int) = getList("/comix/", page, "editdate", "desc", "cat_1")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {

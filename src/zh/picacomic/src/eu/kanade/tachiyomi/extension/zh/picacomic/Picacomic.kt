@@ -7,10 +7,6 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
@@ -18,6 +14,10 @@ import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.hmacSha256
 import keiyoushi.utils.parseAs
@@ -94,9 +94,9 @@ abstract class Picacomic :
     )
 
     // Latest + Popular
-    override suspend fun getPopularManga(page: Int) = parseSearchManga(apiGet("$apiUrl/comics?page=$page&s=dd"))
+    override suspend fun getPopularMangaList(page: Int) = parseSearchManga(apiGet("$apiUrl/comics?page=$page&s=dd"))
 
-    override suspend fun getLatestUpdates(page: Int) = singlePageParse(apiGet("$apiUrl/comics/random"), true)
+    override suspend fun getLatestMangaList(page: Int) = singlePageParse(apiGet("$apiUrl/comics/random"), true)
 
     private fun singlePageParse(response: Response, isRandom: Boolean = false): MangasPage {
         val comics = response.parseAs<PicaResponse>().data.comics!!.parseAs<List<PicaSearchComic>>()

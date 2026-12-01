@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.all.miauscan
 
 import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesia
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 

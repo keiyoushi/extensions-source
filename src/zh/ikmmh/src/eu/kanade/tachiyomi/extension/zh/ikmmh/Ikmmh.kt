@@ -1,10 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.ikmmh
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -12,6 +8,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -82,7 +82,7 @@ abstract class Ikmmh : KeiSource() {
 
     // ---- 热门（与分类浏览共用 booklists） ----
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         warmupSession()
         val document = client.get("$baseUrl/booklists/9/全部/3/$page.html", Fetch.DOCUMENT).asJsoup()
         return MangasPage(parseListItemMangas(document), document.hasNextPage())
@@ -90,7 +90,7 @@ abstract class Ikmmh : KeiSource() {
 
     // ---- 最新 ----
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         warmupSession()
         val document = client.get("$baseUrl/update/$page.html", Fetch.DOCUMENT).asJsoup()
         return MangasPage(parseListItemMangas(document), page < LATEST_MAX_PAGES)

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.cubari
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.string
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

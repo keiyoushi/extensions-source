@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.otranslations
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
 

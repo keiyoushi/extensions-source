@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ja.dennomavo
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
@@ -26,9 +26,9 @@ abstract class DennoMavo : KeiSource() {
     override val supportsLatest = false
 
     // Every title is on one page
-    override suspend fun getPopularManga(page: Int) = MangasPage(parseTitleCards(client.get("$baseUrl/all-list.php", Fetch.DOCUMENT).asJsoup()), false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(parseTitleCards(client.get("$baseUrl/all-list.php", Fetch.DOCUMENT).asJsoup()), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/search.php".toHttpUrl().newBuilder().addQueryParameter("keywords", query).build()

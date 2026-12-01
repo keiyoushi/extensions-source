@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.allanime
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import java.util.Locale
 
 fun String.parseThumbnailUrl(): String = if (this.matches(urlRegex)) {

@@ -3,12 +3,12 @@ package eu.kanade.tachiyomi.extension.vi.sangchanhteam
 import eu.kanade.tachiyomi.multisrc.initmanga.InitManga
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -70,9 +70,9 @@ abstract class SangChanhTeam : InitManga() {
         .addInterceptor(thumbnailFallbackInterceptor)
         .rateLimit(3)
 
-    override suspend fun getPopularManga(page: Int): MangasPage = super.getPopularManga(page).withFullThumbnails()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = super.getPopularMangaList(page).withFullThumbnails()
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = super.getLatestUpdates(page).withFullThumbnails()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = super.getLatestMangaList(page).withFullThumbnails()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) return super.getSearchMangaList(page, query, filters).withFullThumbnails()

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.tailspace
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject

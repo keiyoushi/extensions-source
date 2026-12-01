@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.hentaiyoga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -30,9 +30,9 @@ abstract class HentaiYoga : KeiSource() {
     // The site lists series by update only
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(listUrl("manga", null, null, page))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(listUrl("manga", null, null, page))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val typeFilter = filters.firstInstanceOrNull<TypeFilter>()
@@ -44,7 +44,7 @@ abstract class HentaiYoga : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.first() !in URL_TYPES) return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() && it != "genre" } ?: return null
         val manga = SManga.create().apply { this.url = "/${url.pathSegments.first()}/$slug" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(

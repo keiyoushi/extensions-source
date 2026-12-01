@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.multisrc.multichan
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -37,7 +37,7 @@ abstract class MultiChan : KeiSource() {
 
     protected open fun popularMangaUrl(page: Int) = "$baseUrl/mostfavorites?offset=${20 * (page - 1)}"
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(popularMangaUrl(page), Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(popularMangaSelector()).map(::popularMangaFromElement)
         val hasNextPage = document.selectFirst(popularMangaNextPageSelector()) != null
@@ -46,7 +46,7 @@ abstract class MultiChan : KeiSource() {
 
     protected open fun latestUpdatesUrl(page: Int) = "$baseUrl/manga/new?offset=${20 * (page - 1)}"
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get(latestUpdatesUrl(page), Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(latestUpdatesSelector()).map(::latestUpdatesFromElement)
         val hasNextPage = document.selectFirst(latestUpdatesNextPageSelector()) != null
@@ -90,7 +90,7 @@ abstract class MultiChan : KeiSource() {
         val segments = url.pathSegments
         if (!isSiteHost || segments.size != 2 || segments[0] != "manga" || !segments[1].endsWith(".html")) return null
         val manga = SManga.create().apply { this.url = url.encodedPath }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga.apply { this.url = manga.url }
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga().apply { this.url = manga.url }
     }
 
     override suspend fun fetchMangaUpdate(

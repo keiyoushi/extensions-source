@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.es.ritto
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
@@ -23,9 +23,9 @@ import org.jsoup.nodes.Document
 @Source
 abstract class Ritto : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int) = getCatalog(page) { addQueryParameter("orden", "vistas") }
+    override suspend fun getPopularMangaList(page: Int) = getCatalog(page) { addQueryParameter("orden", "vistas") }
 
-    override suspend fun getLatestUpdates(page: Int) = getCatalog(page) { addQueryParameter("orden", "reciente") }
+    override suspend fun getLatestMangaList(page: Int) = getCatalog(page) { addQueryParameter("orden", "reciente") }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getCatalog(page) {
         if (query.isNotBlank()) addQueryParameter("busqueda", query.trim())

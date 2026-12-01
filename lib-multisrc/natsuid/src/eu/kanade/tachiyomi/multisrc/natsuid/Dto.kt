@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.multisrc.natsuid
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.toJsonString
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

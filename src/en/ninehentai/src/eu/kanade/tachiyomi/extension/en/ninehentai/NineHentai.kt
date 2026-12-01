@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.en.ninehentai
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -31,10 +31,10 @@ abstract class NineHentai : KeiSource() {
     private fun coverUrl(id: Int) = "$imageBaseUrl/$id/cover.jpg"
 
     // ============================== Popular ==============================
-    override suspend fun getPopularManga(page: Int): MangasPage = search(page = page, sort = 1)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = search(page = page, sort = 1)
 
     // ============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = search(page = page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = search(page = page)
 
     // ============================== Search ===============================
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {

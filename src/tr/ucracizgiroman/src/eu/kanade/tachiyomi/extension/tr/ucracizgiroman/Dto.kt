@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.tr.ucracizgiroman
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl

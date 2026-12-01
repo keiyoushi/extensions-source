@@ -9,10 +9,6 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.cronet.cronet
 import keiyoushi.network.Fetch
@@ -21,6 +17,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.booleanOrNull
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -206,9 +206,9 @@ abstract class Comix :
         .addPathSegment("manga")
         .addPathSegment(manga.url.removePrefix("/").substringBefore('-'))
 
-    override suspend fun getPopularManga(page: Int) = getBrowseList(page, "score")
+    override suspend fun getPopularMangaList(page: Int) = getBrowseList(page, "score")
 
-    override suspend fun getLatestUpdates(page: Int) = getBrowseList(page, "chapter_updated_at")
+    override suspend fun getLatestMangaList(page: Int) = getBrowseList(page, "chapter_updated_at")
 
     private suspend fun getBrowseList(page: Int, order: String): MangasPage {
         val url = apiUrl.newBuilder().apply {

@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.fr.furyosquad
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import okhttp3.HttpUrl
@@ -31,7 +31,7 @@ abstract class FuryoSquad : KeiSource() {
 
     // ========================= Popular =========================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/mangas", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("div#fs-tous div.fs-card-body").mapNotNull { element ->
             val titleElement = element.selectFirst("span.fs-comic-title a") ?: return@mapNotNull null
@@ -47,7 +47,7 @@ abstract class FuryoSquad : KeiSource() {
 
     // ========================= Latest =========================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("table.table-striped tr").mapNotNull { element ->
             val titleElement = element.selectFirst("span.fs-comic-title a") ?: return@mapNotNull null
@@ -86,7 +86,7 @@ abstract class FuryoSquad : KeiSource() {
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val mangasPage = getPopularManga(1)
+        val mangasPage = getPopularMangaList(1)
         val filteredMangas = mangasPage.mangas.filter { it.title.contains(query, ignoreCase = true) }
         return MangasPage(filteredMangas, false)
     }

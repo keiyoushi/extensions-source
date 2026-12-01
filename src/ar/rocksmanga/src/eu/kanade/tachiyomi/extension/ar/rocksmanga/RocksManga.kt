@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.ar.rocksmanga
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
@@ -33,9 +33,9 @@ abstract class RocksManga : KeiSource() {
 
     // ============================== Listings ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = browse(page, sort = "most_viewed")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = browse(page, sort = "most_viewed")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = browse(page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = browse(page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val genres = filters.firstInstanceOrNull<GenreFilter>()?.state.orEmpty()

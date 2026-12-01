@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.mangauno
 
 import eu.kanade.tachiyomi.extension.en.mangauno.Mangauno.Companion.IMG_API_URL
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse

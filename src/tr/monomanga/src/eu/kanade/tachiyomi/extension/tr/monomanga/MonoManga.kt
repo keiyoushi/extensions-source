@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.tr.monomanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
@@ -33,7 +33,7 @@ abstract class MonoManga : KeiSource() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList("$baseUrl/manga?page=$page&sort=most_chapters".toHttpUrl())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList("$baseUrl/manga?page=$page&sort=most_chapters".toHttpUrl())
 
     private suspend fun parseMangaList(url: HttpUrl): MangasPage {
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
@@ -55,7 +55,7 @@ abstract class MonoManga : KeiSource() {
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaList("$baseUrl/manga?page=$page&sort=newest".toHttpUrl())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList("$baseUrl/manga?page=$page&sort=newest".toHttpUrl())
 
     // ============================== Search ===============================
 

@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.all.yaoihavenreborn
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getBooleanOrNull
@@ -34,9 +34,9 @@ abstract class YaoiHavenReborn : KeiSource() {
     override val supportsFilterFetching = true
 
     // The site lists its doujinshi by upload date only
-    override suspend fun getPopularManga(page: Int) = getDoujinshi(listUrl(page).build())
+    override suspend fun getPopularMangaList(page: Int) = getDoujinshi(listUrl(page).build())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = listUrl(page).apply {
@@ -143,7 +143,7 @@ abstract class YaoiHavenReborn : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         val path = url.sitePath() ?: return null
         if (path.size != 2 || path[0] != "doujinshi") return null
-        return getMangaUpdate(SManga.create().apply { this.url = "/doujinshi/${path[1]}/" }, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(SManga.create().apply { this.url = "/doujinshi/${path[1]}/" }, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     private fun HttpUrl.sitePath() = pathSegments.filter(String::isNotEmpty)

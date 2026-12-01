@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.hypercomic
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.booleanOrNull
@@ -36,12 +36,12 @@ abstract class Hypercomic : KeiSource() {
     private val ajaxHeaders: Headers
         get() = headers.newBuilder().set("X-Requested-With", "XMLHttpRequest").build()
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/Webtoon/searchlist", Fetch.DOCUMENT).asJsoup()
         return MangasPage(document.select("ul.search_list > li > a").map(::listItem), false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = browse(page, ALL_DAYS)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = browse(page, ALL_DAYS)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isBlank()) return browse(page, filters.firstInstance<DayFilter>().weekday)
@@ -73,7 +73,7 @@ abstract class Hypercomic : KeiSource() {
         if (url.pathSegments.getOrNull(0) != "Webtoon" || url.pathSegments.getOrNull(1) !in SERIES_PATHS) return null
         val id = url.pathSegments.getOrNull(2)?.toIntOrNull() ?: return null
         val manga = SManga.create().apply { this.url = "/Webtoon/episode/$id/1/" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(

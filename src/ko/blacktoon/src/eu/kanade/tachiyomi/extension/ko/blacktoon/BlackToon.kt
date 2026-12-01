@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ko.blacktoon
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.selectLast
@@ -73,9 +73,9 @@ abstract class BlackToon : KeiSource() {
         hasNextPage = (page + 1) * 24 <= size,
     )
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getDb().sortedByDescending { it.hot }.getPageChunk(page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getDb().sortedByDescending { it.hot }.getPageChunk(page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getDb().sortedByDescending { it.updatedAt }.getPageChunk(page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getDb().sortedByDescending { it.updatedAt }.getPageChunk(page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         var list = getDb()

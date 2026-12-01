@@ -2,10 +2,6 @@ package eu.kanade.tachiyomi.extension.en.lazymonkiscans
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.firestore.Firestore
 import keiyoushi.firestore.parseAsFirestoreDocument
@@ -13,6 +9,10 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
@@ -37,12 +37,12 @@ abstract class LazyMonkiScans : KeiSource() {
 
     private val firestore = Firestore("lazymonkiscan", apiKey = API_KEY, client = { client }, headers = { headers })
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(
         fetchMangas().entries.sortedByDescending { it.value.views }.map { (id, manga) -> manga.toSManga(id, coverUrl(id, manga.coverUrl)) },
         false,
     )
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = coroutineScope {
+    override suspend fun getLatestMangaList(page: Int): MangasPage = coroutineScope {
         val chapters = async { fetchChapters(listOf("mangaId", "createdAt")) }
         val mangas = fetchMangas()
         val lastUpdate = chapters.await().values.groupBy({ it.mangaId }, { it.createdAtMillis }).mapValues { (_, dates) -> dates.max() }
@@ -66,7 +66,7 @@ abstract class LazyMonkiScans : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val id = url.queryParameter("manga") ?: return null
         val manga = SManga.create().apply { this.url = "/?view=manga&manga=$id" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(

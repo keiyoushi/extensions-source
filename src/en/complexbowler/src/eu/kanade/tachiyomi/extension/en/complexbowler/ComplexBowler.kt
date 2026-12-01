@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.complexbowler
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -27,9 +27,9 @@ abstract class ComplexBowler : KeiSource() {
     // The home page is the site's only list: the group's few projects
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(getProjects(), false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(getProjects(), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = MangasPage(getProjects().filter { it.title.contains(query.trim(), ignoreCase = true) }, false)
 
@@ -54,7 +54,7 @@ abstract class ComplexBowler : KeiSource() {
         }
 
     override suspend fun getMangasByUrl(url: HttpUrl, page: Int): MangasPage {
-        if (url.host == baseUrl.toHttpUrl().host && url.encodedPath.removeSuffix(".html") in HOME_PATHS) return getPopularManga(page)
+        if (url.host == baseUrl.toHttpUrl().host && url.encodedPath.removeSuffix(".html") in HOME_PATHS) return getPopularMangaList(page)
         return super.getMangasByUrl(url, page)
     }
 
@@ -66,7 +66,7 @@ abstract class ComplexBowler : KeiSource() {
         val project = projects.firstOrNull { it.url == path }
             ?: projects.firstOrNull { project -> getProjectSection(project).select(CHAPTER_SELECTOR).any { it.toSChapter().url == path } }
             ?: return null
-        return getMangaUpdate(project, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(project, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(

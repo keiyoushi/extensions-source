@@ -2,10 +2,6 @@ package eu.kanade.tachiyomi.extension.tr.hattorimanga
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -13,6 +9,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -32,7 +32,7 @@ abstract class HattoriManga : KeiSource() {
     override fun OkHttpClient.Builder.configureClient() = rateLimit(4)
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val dto = client.get("$baseUrl/latest-chapters?page=$page", Fetch.XHR).parseAs<HMLatestUpdateDto>()
 
         val mangas = dto.chapters.map { chapter ->
@@ -47,7 +47,7 @@ abstract class HattoriManga : KeiSource() {
     }
 
     // Popular
-    override suspend fun getPopularManga(page: Int) = parsePopular(client.get("$baseUrl/manga?page=$page", Fetch.DOCUMENT))
+    override suspend fun getPopularMangaList(page: Int) = parsePopular(client.get("$baseUrl/manga?page=$page", Fetch.DOCUMENT))
 
     private fun parsePopular(response: Response) = response.asJsoup().let {
         val mangas = it.select(".product-card.grow-box").map { it ->

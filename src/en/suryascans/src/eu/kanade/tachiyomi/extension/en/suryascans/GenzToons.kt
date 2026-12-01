@@ -17,5 +17,5 @@ abstract class GenzToons : Keyoapp() {
         rateLimit(3)
     }
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 }

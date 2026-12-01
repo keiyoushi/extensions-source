@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.zh.zazhimi
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 @Serializable

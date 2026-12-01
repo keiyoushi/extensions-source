@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.all.leagueoflegends
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.coroutines.async
@@ -28,7 +28,7 @@ abstract class LOLUniverse : KeiSource() {
 
     override fun Headers.Builder.configureHeaders() = set("Origin", UNIVERSE_URL).set("Referer", "$UNIVERSE_URL/")
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get("$MEEPS_URL/$siteLang/comics/index.json", Fetch.XHR)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get("$MEEPS_URL/$siteLang/comics/index.json", Fetch.XHR)
         .parseAs<LOLHub>()
         .mapNotNull {
             SManga.create().apply {
@@ -40,9 +40,9 @@ abstract class LOLUniverse : KeiSource() {
             }
         }.run { MangasPage(this, false) }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = getPopularManga(page).filter(query)
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = getPopularMangaList(page).filter(query)
 
     override suspend fun fetchMangaUpdate(
         manga: SManga,

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.onisaga
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.Serializable
 

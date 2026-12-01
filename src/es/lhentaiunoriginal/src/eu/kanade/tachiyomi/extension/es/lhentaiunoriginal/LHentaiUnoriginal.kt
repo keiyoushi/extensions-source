@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.es.lhentaiunoriginal
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
@@ -27,9 +27,9 @@ import org.jsoup.nodes.Document
 @Source
 abstract class LHentaiUnoriginal : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int) = getListing("popular", page)
+    override suspend fun getPopularMangaList(page: Int) = getListing("popular", page)
 
-    override suspend fun getLatestUpdates(page: Int) = getListing("new", page)
+    override suspend fun getLatestMangaList(page: Int) = getListing("new", page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -57,7 +57,7 @@ abstract class LHentaiUnoriginal : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host) return MangasPage(emptyList(), false)
         val segments = url.pathSegments
         return when (segments[0]) {
-            "g" -> MangasPage(listOfNotNull(getMangaByUrl(url)), false)
+            "g" -> super.getMangasByUrl(url, page)
             "tag", "artist" -> segments.getOrNull(1)?.takeIf { it.isNotEmpty() }
                 ?.let { getListing("${segments[0]}/$it", page) }
                 ?: MangasPage(emptyList(), false)
@@ -71,7 +71,7 @@ abstract class LHentaiUnoriginal : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments[0] != "g") return null
         val id = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
 
-        return getMangaUpdate(SManga.create().apply { this.url = "/g/$id" }, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(SManga.create().apply { this.url = "/g/$id" }, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     private suspend fun getListing(path: String, page: Int): MangasPage {

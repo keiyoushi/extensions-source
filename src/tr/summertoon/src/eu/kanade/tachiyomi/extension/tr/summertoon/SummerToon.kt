@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.extension.tr.summertoon
 
 import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesia
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document

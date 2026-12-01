@@ -7,10 +7,6 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.unpacker.Unpacker
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
@@ -18,6 +14,10 @@ import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
@@ -49,9 +49,9 @@ abstract class Dm5 :
         get("User-Agent")?.let { set("User-Agent", it.toDesktopUserAgent()) }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList("$baseUrl/manhua-list-p$page/")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("$baseUrl/manhua-list-p$page/")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList("$baseUrl/manhua-list-s2-p$page/")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList("$baseUrl/manhua-list-s2-p$page/")
 
     private suspend fun getMangaList(url: String): MangasPage {
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()

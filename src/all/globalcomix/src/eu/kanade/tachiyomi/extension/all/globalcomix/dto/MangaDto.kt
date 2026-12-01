@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.globalcomix.dto
 
 import eu.kanade.tachiyomi.extension.all.globalcomix.COMIC
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

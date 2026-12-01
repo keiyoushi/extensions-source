@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.zh.nnhanman
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -65,11 +65,11 @@ abstract class NNHanman : KeiSource() {
 
     // ---- 热门（排行页，单页无分页） ----
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(parseItemBoxes(client.get("$baseUrl/ranking", Fetch.DOCUMENT).asJsoup()), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(parseItemBoxes(client.get("$baseUrl/ranking", Fetch.DOCUMENT).asJsoup()), false)
 
     // ---- 最新（更新页，无分页） ----
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = MangasPage(parseItemBoxes(client.get("$baseUrl/update", Fetch.DOCUMENT).asJsoup()), false)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = MangasPage(parseItemBoxes(client.get("$baseUrl/update", Fetch.DOCUMENT).asJsoup()), false)
 
     // ---- 搜索与筛选 ----
 

@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.all.sankakucomplex
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.escapeMarkdown
 import keiyoushi.utils.tryParseDateTime

@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.all.susunova
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -32,9 +32,9 @@ abstract class Susunova : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3, 1.seconds)
 
-    override suspend fun getPopularManga(page: Int): MangasPage = catalog(page, "", "popular", FilterList())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = catalog(page, "", "popular", FilterList())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = catalog(page, "", "latest", FilterList())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = catalog(page, "", "latest", FilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = catalog(page, query.trim(), filters.firstInstance<SortFilter>().toUriPart(), filters)
 

@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.th.nekopost
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.cryptoJsDecrypt
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
@@ -35,7 +35,7 @@ abstract class Nekopost : KeiSource() {
         .set("Content-Type", "application/json")
         .build()
 
-    override suspend fun getPopularManga(page: Int) = parseProjectList(
+    override suspend fun getPopularMangaList(page: Int) = parseProjectList(
         getProject(
             "list/popular",
             UpdatesRequest("mc", PagingInfo(1, POPULAR_PAGE_SIZE)),
@@ -44,7 +44,7 @@ abstract class Nekopost : KeiSource() {
         false,
     )
 
-    override suspend fun getLatestUpdates(page: Int) = parseLatestUpdates(
+    override suspend fun getLatestMangaList(page: Int) = parseLatestUpdates(
         getProject(
             "latest",
             UpdatesRequest("m", PagingInfo(page, LATEST_PAGE_SIZE)),

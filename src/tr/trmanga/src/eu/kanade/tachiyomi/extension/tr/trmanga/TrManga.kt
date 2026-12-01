@@ -3,15 +3,15 @@
 package eu.kanade.tachiyomi.extension.tr.trmanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -26,7 +26,7 @@ abstract class TrManga : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/webtoon-listesi?sort=views&short_type=DESC&page=$page", Fetch.DOCUMENT).asJsoup()
         return mangaListFromDocument(document)
     }
@@ -45,7 +45,7 @@ abstract class TrManga : KeiSource() {
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/son-eklenenler?page=$page", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("article:has(h3 a)").map { latestUpdatesFromElement(it) }
         val hasNextPage = document.selectFirst("a[rel=next]") != null

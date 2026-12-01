@@ -2,10 +2,6 @@ package eu.kanade.tachiyomi.extension.en.infinityscans
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -13,6 +9,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.extractNextJsRsc
@@ -63,9 +63,9 @@ abstract class InfinityScans : KeiSource() {
 
     // ============================== Popular + Latest ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(page, SortType.Popularity.value)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(page, SortType.Popularity.value)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(page, SortType.Latest.value)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(page, SortType.Latest.value)
 
     private suspend fun getMangaList(page: Int, sort: String): MangasPage {
         val response = client.get("$baseUrl/api/comics?page=$page&sort=$sort", apiHeaders, Fetch.XHR)

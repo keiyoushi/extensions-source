@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.all.cosplaytele
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -31,7 +31,7 @@ abstract class CosplayTele : KeiSource() {
 
     // ========================= Popular =========================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/wp-json/wordpress-popular-posts/v1/popular-posts".toHttpUrl().newBuilder()
             .addQueryParameter("offset", (page * popularPageLimit).toString())
             .addQueryParameter("limit", popularPageLimit.toString())
@@ -54,7 +54,7 @@ abstract class CosplayTele : KeiSource() {
 
     // ========================= Latest =========================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/page/$page/", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/page/$page/", Fetch.DOCUMENT).asJsoup())
 
     // ========================= Search =========================
 
@@ -102,7 +102,7 @@ abstract class CosplayTele : KeiSource() {
                     .addQueryParameter("s", query)
                     .build()
             }
-            else -> return getLatestUpdates(page)
+            else -> return getLatestMangaList(page)
         }
 
         return parseMangaList(client.get(url, Fetch.DOCUMENT).asJsoup())

@@ -1,10 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.cosplayrule34
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -13,6 +9,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.int
@@ -39,9 +39,9 @@ abstract class CosplayRule34 : KeiSource() {
     // Pages and the photo API answer 503 to bursts; images aren't limited
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 3, period = 1.seconds) { !it.encodedPath.startsWith("/images/") }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchList(listOf("top"), page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchList(listOf("top"), page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchList(emptyList(), page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchList(emptyList(), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val category = filters.firstInstanceOrNull<CategoryFilter>()?.selected
@@ -89,7 +89,7 @@ abstract class CosplayRule34 : KeiSource() {
             "post" -> {
                 val id = segments.getOrNull(1)?.takeIf { it.all(Char::isDigit) } ?: return MangasPage(emptyList(), false)
                 val manga = SManga.create().apply { this.url = id }
-                MangasPage(listOf(getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga), false)
+                MangasPage(listOf(fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga().apply { initialized = true }), false)
             }
             "top" -> fetchList(listOf("top"), page)
             in LIST_TYPES -> if (segments.size > 1) fetchList(segments.take(2), page) else MangasPage(emptyList(), false)

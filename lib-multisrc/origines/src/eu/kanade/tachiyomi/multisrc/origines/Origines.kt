@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.multisrc.origines
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
@@ -125,9 +125,9 @@ abstract class Origines : KeiSource() {
         thumbnail_url = element.selectFirst("img")?.absUrl("src")
     }
 
-    override suspend fun getPopularManga(page: Int) = getCatalogue(page, sort = "populaire")
+    override suspend fun getPopularMangaList(page: Int) = getCatalogue(page, sort = "populaire")
 
-    override suspend fun getLatestUpdates(page: Int) = getCatalogue(page, sort = "recents")
+    override suspend fun getLatestMangaList(page: Int) = getCatalogue(page, sort = "recents")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getCatalogue(
         page = page,
@@ -162,7 +162,7 @@ abstract class Origines : KeiSource() {
 
         val manga = SManga.create().apply { this.url = url.encodedPath.toMangaSlug() }
 
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(

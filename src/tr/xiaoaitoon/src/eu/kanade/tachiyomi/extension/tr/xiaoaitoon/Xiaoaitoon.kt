@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.tr.xiaoaitoon
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -23,9 +23,9 @@ import kotlin.time.Instant
 @Source
 abstract class Xiaoaitoon : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList("$baseUrl/manga/?m_orderby=views".toHttpUrl())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("$baseUrl/manga/?m_orderby=views".toHttpUrl())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList("$baseUrl/manga/?m_orderby=latest".toHttpUrl())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList("$baseUrl/manga/?m_orderby=latest".toHttpUrl())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isBlank()) {

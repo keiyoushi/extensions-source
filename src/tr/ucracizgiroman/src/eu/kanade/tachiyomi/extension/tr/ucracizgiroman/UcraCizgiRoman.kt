@@ -5,16 +5,16 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.asJsoup
@@ -58,9 +58,9 @@ abstract class UcraCizgiRoman : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::renderPdfPage)
 
-    override suspend fun getPopularManga(page: Int) = getSeries(page, "", "published")
+    override suspend fun getPopularMangaList(page: Int) = getSeries(page, "", "published")
 
-    override suspend fun getLatestUpdates(page: Int) = getSeries(page, "", "updated")
+    override suspend fun getLatestMangaList(page: Int) = getSeries(page, "", "updated")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getSeries(page, query.trim(), "published")
 

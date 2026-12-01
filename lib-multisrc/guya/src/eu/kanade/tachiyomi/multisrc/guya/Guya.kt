@@ -7,14 +7,14 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.AppInfo
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import kotlinx.coroutines.CoroutineScope
@@ -66,9 +66,9 @@ abstract class Guya :
     // Allows sources to limit which series are shown
     protected open fun filterMangas(mangasPage: MangasPage): MangasPage = mangasPage
 
-    override suspend fun getPopularManga(page: Int): MangasPage = filterMangas(parseManga(fetchAllSeries()))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = filterMangas(parseManga(fetchAllSeries()))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val mangas = fetchAllSeries().entries
             .sortedByDescending { it.value.lastUpdated }
             .map { (title, series) -> series.toSManga(title) }

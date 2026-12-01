@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.it.zeurelscan
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -23,7 +23,7 @@ abstract class ZeurelScan : KeiSource() {
 
     // Popular (not actually sorted as site has no such functionality)
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(fetchSeries(), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(fetchSeries(), false)
 
     private suspend fun fetchSeries(): List<SManga> = client.get("$baseUrl/series", Fetch.DOCUMENT).asJsoup().select("a.series-card").map {
         SManga.create().apply {
@@ -35,7 +35,7 @@ abstract class ZeurelScan : KeiSource() {
 
     // Latest
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/ultimi", Fetch.DOCUMENT).asJsoup()
         // Cache titles for deduplication
         val titles = mutableListOf<String>()

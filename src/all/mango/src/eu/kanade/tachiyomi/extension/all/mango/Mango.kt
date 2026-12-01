@@ -8,10 +8,6 @@ import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.UnmeteredSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import info.debatty.java.stringsimilarity.JaroWinkler
 import info.debatty.java.stringsimilarity.Levenshtein
 import keiyoushi.annotation.Source
@@ -19,6 +15,10 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import okhttp3.Dns
@@ -41,7 +41,7 @@ abstract class Mango :
 
     // ============================== Popular ==============================
     // Our popular manga are just our library of manga
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val result = client.get("$apiUrl/library?depth=0", Fetch.XHR).parseOrLoginError<LibraryDto>()
         val mangas = result.titles ?: return MangasPage(emptyList(), false)
 
@@ -55,14 +55,14 @@ abstract class Mango :
     }
 
     // ============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // ============================== Search ===============================
     // Default is to just return the whole library for searching
     // Here the best we can do is just match manga based on their titles
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val queryLower = query.lowercase()
-        val mangas = getPopularManga(1).mangas
+        val mangas = getPopularMangaList(1).mangas
         val exactMatch = mangas.firstOrNull { it.title.lowercase() == queryLower }
         if (exactMatch != null) {
             return MangasPage(listOf(exactMatch), false)
