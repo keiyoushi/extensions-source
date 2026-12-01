@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.multisrc.vinetheme
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.booleanOrNull
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.string
 import keiyoushi.utils.tryParse
@@ -184,6 +185,7 @@ class MangaDto(
         memo = buildJsonObject {
             put("id", id)
             put("slug", canonicalSlug)
+            put("webtoon", type in webtoonTypes)
         }
         status = this@MangaDto.status.toSMangaStatus()
         this.author = author
@@ -208,6 +210,10 @@ class MangaDto(
             .description(this@MangaDto.description?.let { Jsoup.parseBodyFragment(it, baseUrl).body() })
             .altTitles((listOfNotNull(originalTitle) + aliases).filterNot { it.trim().equals(title, ignoreCase = true) })
             .build()
+    }
+
+    companion object {
+        private val webtoonTypes = setOf("Manhua", "Manhwa", "Webtoon")
     }
 }
 
@@ -262,6 +268,7 @@ class ChapterDto(
             put("slug", mangaSlug)
             put("number", numberString)
             put("isLocked", isLocked)
+            put("webtoon", manga.memo["webtoon"]?.booleanOrNull == true)
         }
     }
 }

@@ -9,6 +9,8 @@ import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.lib.imagesize.ImageSize
+import keiyoushi.lib.imagesize.WebpSizeGetter
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
@@ -27,17 +29,23 @@ import keiyoushi.utils.toJsonString
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 abstract class VineTheme :
     KeiSource(),
     ConfigurableSource {
 
-    override fun OkHttpClient.Builder.configureClient() = addInterceptor(FragmentInterceptor())
+    override fun OkHttpClient.Builder.configureClient() = apply {
+        addInterceptor(SplitImageInterceptor())
+        addInterceptor(FragmentInterceptor())
+    }
 
     private val preferences by getPreferencesLazy()
 
@@ -94,7 +102,11 @@ abstract class VineTheme :
         val details = body.extractNextJsRsc<DetailDto>(DetailDto::nextJsFilter)
 
         val updatedManga = details?.series?.toSManga(baseUrl, manga, author = body.parseAuthor()) ?: manga
-        val updatedChapters = if (fetchChapters) fetchAllChapters(manga, details, chapters) else chapters
+        val updatedChapters = if (fetchChapters) {
+            fetchAllChapters(manga, details, chapters, updatedManga.memo["webtoon"]?.booleanOrNull == true)
+        } else {
+            chapters
+        }
 
         return SMangaUpdate(updatedManga, updatedChapters)
     }
@@ -121,7 +133,12 @@ abstract class VineTheme :
         .addQueryParameter("sort", "desc")
         .build()
 
-    private suspend fun fetchAllChapters(manga: SManga, details: DetailDto?, existing: List<SChapter>): List<SChapter> {
+    private suspend fun fetchAllChapters(
+        manga: SManga,
+        details: DetailDto?,
+        existing: List<SChapter>,
+        webtoon: Boolean = false,
+    ): List<SChapter> {
         if (details == null) return emptyList()
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF, true)
         val allChapters = if (existing.isEmpty() && details.totalPages > 1) {
@@ -163,13 +180,76 @@ abstract class VineTheme :
         } else {
             null
         }
-        return pages.mapIndexed { index, page ->
-            val imageUrl = if (page.fragmentMap != null) page.toLayoutUrl(masterKey!!) else page.imageUrl!!.toAbsoluteUrl(baseUrl)
-            Page(index, imageUrl = imageUrl)
+        if (preferences.getBoolean(SPLIT_IMAGES_PREF, false) && chapter.memo["webtoon"]?.booleanOrNull != true) {
+            return coroutineScope {
+                val headers = headersBuilder().set("Range", WebpSizeGetter.RANGE).build()
+                val deferredUrlToSize = pages.map { page ->
+                    async {
+                        if (page.fragmentMap == null) {
+                            val url = page.imageUrl!!.toAbsoluteUrl(baseUrl)!!
+                            for (attempt in 0..IMAGE_SIZE_RETRIES) {
+                                if (attempt > 0) {
+                                    delay((500 * (1 shl attempt)..<1000 * (1 shl attempt)).random().milliseconds)
+                                }
+                                try {
+                                    WebpSizeGetter(client.get(url, headers, Fetch.IMAGE).body.byteStream()).get()?.let {
+                                        return@async url to it
+                                    }
+                                } catch (_: Exception) {}
+                            }
+                            url to null
+                        } else {
+                            val (url, map) = page.toLayoutUrl(masterKey!!)
+                            url to ImageSize(map.w, map.h)
+                        }
+                    }
+                }
+
+                val result = mutableListOf<Page>()
+                for (deferred in deferredUrlToSize) {
+                    val (url, size) = deferred.await()
+                    if (size == null) {
+                        result.add(Page(result.size, imageUrl = url))
+                        continue
+                    }
+                    // The ratio of height to width of a page is approximately 1.42
+                    val numPages = (1.0 * size.h / size.w / 1.42).roundToInt()
+                    if (numPages == 1) {
+                        result.add(Page(result.size, imageUrl = url))
+                    } else {
+                        val pageHeight = size.h / numPages
+                        for (i in 0..<numPages) {
+                            result.add(
+                                Page(
+                                    result.size,
+                                    imageUrl = SplitImageInterceptor.HTTP_URL.toHttpUrl().newBuilder()
+                                        .addQueryParameter("url", url)
+                                        .addQueryParameter("x0", "0")
+                                        .addQueryParameter("y0", (i * pageHeight).toString())
+                                        .addQueryParameter("x1", size.w.toString())
+                                        .addQueryParameter("y1", ((i + 1) * pageHeight).toString())
+                                        .build()
+                                        .toString(),
+                                ),
+                            )
+                        }
+                    }
+                }
+                result
+            }
+        } else {
+            return pages.mapIndexed { index, page ->
+                val imageUrl = if (page.fragmentMap != null) {
+                    page.toLayoutUrl(masterKey!!).first
+                } else {
+                    page.imageUrl!!.toAbsoluteUrl(baseUrl)
+                }
+                Page(index, imageUrl = imageUrl)
+            }
         }
     }
 
-    private fun PageDto.toLayoutUrl(masterKey: ByteArray): String {
+    private fun PageDto.toLayoutUrl(masterKey: ByteArray): Pair<String, FragmentMapDto> {
         val pageKey = id.hmacSha256(masterKey)
         val map = fragmentMap!!.decodeBase64()
             .aesDecrypt(aesGcm(pageKey, fragmentMapIv!!.decodeBase64()))
@@ -184,7 +264,7 @@ abstract class VineTheme :
         return layout.parts.first().url.toHttpUrl().newBuilder()
             .fragment(layout.toJsonString())
             .build()
-            .toString()
+            .toString() to map
     }
 
     override val supportsFilterFetching: Boolean get() = true
@@ -221,6 +301,15 @@ abstract class VineTheme :
             summary = "Hide chapters that require coins to read"
             setDefaultValue(true)
         }.also(screen::addPreference)
+
+        SwitchPreferenceCompat(screen.context).apply {
+            key = SPLIT_IMAGES_PREF
+            title = "Split Images"
+            summary = "Multiple pages sometimes are concatenated vertically as a single image. " +
+                "This setting enables detecting and splitting those pages into separate pages. " +
+                "Note that this isn't 100% accurate and requires clearing chapter cache."
+            setDefaultValue(false)
+        }.also(screen::addPreference)
     }
 
     override fun getMangaUrl(manga: SManga): String {
@@ -238,5 +327,7 @@ abstract class VineTheme :
 
     companion object {
         private const val HIDE_LOCKED_PREF = "pref_hide_locked_chapters"
+        private const val SPLIT_IMAGES_PREF = "pref_split_images"
+        private const val IMAGE_SIZE_RETRIES = 3
     }
 }
