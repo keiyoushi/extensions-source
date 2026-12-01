@@ -17,14 +17,19 @@ class SplitImageInterceptor : Interceptor {
     private val cache = object {
         private val MAX_CAPACITY = 8
 
-        private val data = object : LinkedHashMap<String, Pair<Response?, ReentrantReadWriteLock>>() {
+        private inner class Entry(
+            var response: Response? = null,
+            val lock: ReentrantReadWriteLock = ReentrantReadWriteLock().apply { writeLock().lock() },
+        )
+
+        private val data = object : LinkedHashMap<String, Entry>() {
             override fun removeEldestEntry(
-                eldest: MutableMap.MutableEntry<String, Pair<Response?, ReentrantReadWriteLock>>,
+                eldest: MutableMap.MutableEntry<String, Entry>,
             ): Boolean = synchronized(this) {
                 if (size > MAX_CAPACITY) {
-                    eldest.value.second.writeLock().withLock {
+                    eldest.value.lock.writeLock().withLock {
                         if (size > MAX_CAPACITY) {
-                            eldest.value.first?.close()
+                            eldest.value.response?.close()
                             remove(eldest.key)
                         }
                     }
@@ -33,31 +38,24 @@ class SplitImageInterceptor : Interceptor {
             }
         }
 
-        inline fun <T> with(key: String, defaultValue: () -> Response, block: (response: Response) -> T): T {
-            var (response, lock) = synchronized(data) {
-                val entry = data.getOrElse(key) { null to ReentrantReadWriteLock().apply { writeLock().lock() } }
-                if (entry.first == null) {
-                    entry
-                } else {
-                    entry.second.readLock().lock()
-                    data[key]!!
-                }
-            }
-
-            if (response == null) {
-                try {
-                    response = defaultValue()
-                    data[key] = response to lock
-                    lock.readLock().lock()
-                } finally {
-                    lock.writeLock().unlock()
-                }
-            }
+        inline fun <T> withResponse(key: String, defaultValue: () -> Response, block: (response: Response) -> T): T {
+            val entry = synchronized(data) { data.getOrElse(key) { Entry() }.apply { lock.readLock().lock() } }
 
             return try {
+                var response = entry.response
+
+                if (response == null) {
+                    try {
+                        response = defaultValue()
+                        entry.response = response
+                    } finally {
+                        entry.lock.writeLock().unlock()
+                    }
+                }
+
                 block(response)
             } finally {
-                lock.readLock().unlock()
+                entry.lock.readLock().unlock()
             }
         }
     }
@@ -67,9 +65,7 @@ class SplitImageInterceptor : Interceptor {
         if (!request.url.toString().startsWith(HTTP_URL)) return chain.proceed(request)
         val url = request.url.queryParameter("url")!!
 
-        return cache.with(url, {
-            chain.proceed(request.newBuilder().url(url).build())
-        }) { response ->
+        return cache.withResponse(url, { chain.proceed(request.newBuilder().url(url).build()) }) { response ->
             val bitmap = response.peekBody(Long.MAX_VALUE).byteStream().use(BitmapFactory::decodeStream)
                 ?: throw IOException("Failed to decode image")
 
