@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.source.model
 
 import android.net.Uri
+import eu.kanade.tachiyomi.annotations.PreviewApi
 
 @Suppress("Unused")
 class Page(
@@ -9,6 +10,7 @@ class Page(
     var imageUrl: String? = null,
     var uri: Uri? = null,
 ) {
+
     /**
      * URL of the audio that should be playing while this page is shown, or `null` for silence.
      *
@@ -19,7 +21,11 @@ class Page(
      * [client][eu.kanade.tachiyomi.source.online.HttpSource.client] and
      * [headers][eu.kanade.tachiyomi.source.online.HttpSource.headers], like page images, and must support Range
      * requests. A source whose audio links expire stores a stable URL and re-signs it in its own interceptor.
+     *
+     * On an app without it, setting it does nothing and reading it gives `null`.
      */
+    @get:PreviewApi(since = "keiyoushi 1")
+    @set:PreviewApi(since = "keiyoushi 1")
     var backgroundMusicUrl: String?
         get() = throw Exception("Stub!")
         set(value) = throw Exception("Stub!")

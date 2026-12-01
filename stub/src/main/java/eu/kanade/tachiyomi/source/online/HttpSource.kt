@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.source.online
 
+import eu.kanade.tachiyomi.annotations.PreviewApi
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.model.Page
@@ -8,6 +9,7 @@ import eu.kanade.tachiyomi.source.model.SManga
 import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 
 /**
  * A simple implementation for sources from a website.
@@ -127,4 +129,18 @@ abstract class HttpSource : CatalogueSource {
      * @return url of the chapter
      */
     abstract fun getChapterUrl(chapter: SChapter): String
+
+    /**
+     * Downloads a complete chapter as an archive file (e.g., CBZ).
+     * Override this method if your source can provide complete chapter files
+     * instead of individual page images.
+     *
+     * An app without it never calls it.
+     *
+     * @param chapter the chapter to download as a complete archive
+     * @return Response containing the complete chapter archive file
+     * @throws UnsupportedOperationException if the source doesn't support full chapter downloads
+     */
+    @PreviewApi(since = "tachiyomix#17")
+    open suspend fun getFullChapter(chapter: SChapter): Response = throw Exception("Stub!")
 }

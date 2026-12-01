@@ -1,11 +1,13 @@
 package eu.kanade.tachiyomi.source
 
+import eu.kanade.tachiyomi.annotations.PreviewApi
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.SMangaUpdate
+import tachiyomix.source.Migration
 
 /**
  * A basic interface for creating a source. It could be an online source, a local source, etc...
@@ -22,6 +24,34 @@ interface Source {
      * Name of the source.
      */
     val name: String
+
+    /**
+     * Primary language of the source.
+     *
+     * Expected to be a valid IETF BCP 47 language tag, for example:
+     * * `"en"` → English
+     * * `"en-US"` → English (United States)
+     * * `"zh-Hant"` → Traditional Chinese
+     * * `"es-419"` → Spanish (Latin America)
+     * * `"mul"` → Multiple languages
+     * * `"und"` → Undetermined
+     *
+     * Sources containing multiple languages should use the language tag `"mul"`.
+     * Sources with language-independent content or content without readable text
+     * should use the language tag `"und"`.
+     *
+     * For backward compatibility, the default [CatalogueSource] implementation
+     * normalizes the legacy values `"all"` and `"other"` returned by
+     * [CatalogueSource.lang] to `"mul"` and `"und"`, respectively.
+     *
+     * An app without it never reads it. On such an app the inherited default reads as `""`; a source that needs
+     * the value overrides it instead of reading the inherited default.
+     *
+     * @see SManga.language
+     * @see SChapter.language
+     */
+    @get:PreviewApi(since = "1.7.0-pr1", absent = "")
+    val language: String
 
     /**
      * Whether the source has support for latest updates.
@@ -67,13 +97,13 @@ interface Source {
      *
      * If a value is not requested, the existing provided value can be returned as-is.
      * The host app may apply any returned updates regardless of the flags,
-     * so it’s best to avoid returning unintended or inaccurate data.
+     * so care should be taken to only return accurate and intentional changes.
      *
      * @since tachiyomix 1.6
      * @param manga The manga to fetch updates for.
      * @param chapters Existing chapters of the manga
-     * @param fetchDetails Whether to include updated manga details.
-     * @param fetchChapters Whether to include available chapters.
+     * @param fetchDetails Whether to fetch updated manga details.
+     * @param fetchChapters Whether to fetch available chapters.
      */
     suspend fun getMangaUpdate(
         manga: SManga,
@@ -91,4 +121,15 @@ interface Source {
      * @return the pages for the chapter.
      */
     suspend fun getPageList(chapter: SChapter): List<Page>
+
+    /**
+     * Returns the list of self-migrations this source supports, if any.
+     *
+     * The host app applies the migrations with a version higher than what it has already
+     * applied for a given library entry, one at a time and in ascending order.
+     *
+     * An app without it never calls it.
+     */
+    @PreviewApi(since = "tachiyomix#31")
+    fun getMigrations(): List<Migration> = throw Exception("Stub!")
 }

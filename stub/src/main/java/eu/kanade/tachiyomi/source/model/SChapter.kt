@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.source.model
 
+import eu.kanade.tachiyomi.annotations.PreviewApi
 import eu.kanade.tachiyomi.source.Source
 import kotlinx.serialization.json.JsonObject
 import kotlin.time.Instant
@@ -11,31 +12,24 @@ interface SChapter {
 
     var name: String
 
-    /**
-     * Volume number in string format.
-     *
-     * Typically validated using the pattern:
-     * ```
-     * ^(?:-?\d+(?:\.\d+)?[a-z]?|nan)$
-     * ```
-     *
-     * This format supports:
-     * * Whole numbers → `"1"`
-     * * Decimal numbers → `"1.5"`
-     * * Optional trailing lowercase letters → `"1a"`, `"1.5b"`
-     * * Negative values → `"-1"`
-     * * `null` for unnumbered volumes
-     * * Literal `"nan"` for unknown or ambiguous values
-     *
-     * When encountering `"nan"`, the app may attempt to infer a volume number manually.
-     * If parsing still fails, it is recommended to treat the value as `null`.
-     *
-     * @see number
-     * @since tachiyomix 1.7
-     */
-    var volume: String?
-
     var chapter_number: Float
+
+    var scanlator: String?
+
+    var date_upload: Long
+
+    /**
+     * Extra metadata associated with the chapter.
+     *
+     * The JSON object is not visible to users and intended for internal or source-specific
+     * purposes. Apps may define their own namespaced keys (e.g., `"mihon.*"`) for sources to populate.
+     *
+     * This allows apps to attach and ask for custom information without affecting the visible
+     * chapter data.
+     *
+     * @since tachiyomix 1.6
+     */
+    var memo: JsonObject
 
     /**
      * Chapter number in string format.
@@ -56,16 +50,49 @@ interface SChapter {
      * When encountering `"nan"`, the app may attempt to infer a chapter number manually.
      * If parsing still fails, it is recommended to treat the value as `null`.
      *
+     * On an app without it, setting it does nothing and reading it gives `null`.
+     *
      * @see volume
-     * @since tachiyomix 1.7
      */
+    @get:PreviewApi(since = "1.7.0-pr1")
+    @set:PreviewApi(since = "1.7.0-pr1")
     var number: String?
 
-    var scanlator: String?
+    /**
+     * Volume number in string format.
+     *
+     * Typically validated using the pattern:
+     * ```
+     * ^(?:-?\d+(?:\.\d+)?[a-z]?|nan)$
+     * ```
+     *
+     * This format supports:
+     * * Whole numbers → `"1"`
+     * * Decimal numbers → `"1.5"`
+     * * Optional trailing lowercase letters → `"1a"`, `"1.5b"`
+     * * Negative values → `"-1"`
+     * * `null` for unnumbered volumes
+     * * Literal `"nan"` for unknown or ambiguous values
+     *
+     * When encountering `"nan"`, the app may attempt to infer a volume number manually.
+     * If parsing still fails, it is recommended to treat the value as `null`.
+     *
+     * On an app without it, setting it does nothing and reading it gives `null`.
+     *
+     * @see number
+     */
+    @get:PreviewApi(since = "1.7.0-pr1")
+    @set:PreviewApi(since = "1.7.0-pr1")
+    var volume: String?
 
+    /**
+     * Chapter scanlators, one per item.
+     *
+     * On an app without it, setting it does nothing and reading it gives an empty list.
+     */
+    @get:PreviewApi(since = "1.7.0-pr1")
+    @set:PreviewApi(since = "1.7.0-pr1")
     var scanlators: List<String>
-
-    var date_upload: Long
 
     /**
      * Language of the chapter content.
@@ -81,10 +108,13 @@ interface SChapter {
      * If [SManga.language] is not inferred as `"mul"`, any non-null value must match it.
      * A `null` value should be treated as [SManga.language].
      *
+     * On an app without it, setting it does nothing and reading it gives `null`.
+     *
      * @see Source.language
      * @see SManga.language
-     * @since tachiyomix 1.7
      */
+    @get:PreviewApi(since = "1.7.0-pr1")
+    @set:PreviewApi(since = "1.7.0-pr1")
     var language: String?
 
     /**
@@ -95,9 +125,12 @@ interface SChapter {
      *
      * Defaults to [ContentAccess.Open].
      *
+     * On an app without it, setting it does nothing and reading it gives [ContentAccess.Open].
+     *
      * @see note
-     * @since tachiyomix 1.7
      */
+    @get:PreviewApi(since = "1.7.0-pr1", absent = "Open")
+    @set:PreviewApi(since = "1.7.0-pr1")
     var contentAccess: ContentAccess
 
     /**
@@ -106,41 +139,51 @@ interface SChapter {
      * This can include date of availability, locked status, or other context shown to the user
      * alongside the chapter. Content is free-form and source-defined.
      *
-     * @since tachiyomix 1.7
+     * On an app without it, setting it does nothing and reading it gives `null`.
      */
+    @get:PreviewApi(since = "1.7.0-pr1")
+    @set:PreviewApi(since = "1.7.0-pr1")
     var note: String?
 
     /**
-     * Thumbnail for the chapter.
+     * Thumbnail for the chapter, or `null` if it has none.
+     *
+     * On an app without it, setting it does nothing and reading it gives `null`.
      */
-    var thumbnail: ThumbnailInfo?
+    @get:PreviewApi(since = "tachiyomix 1.7")
+    @set:PreviewApi(since = "tachiyomix 1.7")
+    var thumbnail: Thumbnail?
 
     /**
-     * Extra metadata associated with the chapter.
-     *
-     * The JSON object is not visible to users and intended for internal or source-specific
-     * purposes. Apps may define their own namespaced keys (e.g., `"mihon.*"`) for sources to populate.
-     *
-     * This allows apps to attach and ask for custom information without affecting the visible
-     * chapter data.
-     *
-     * @since tachiyomix 1.6
+     * Access state of a chapter.
      */
-    var memo: JsonObject
-
+    @PreviewApi(since = "1.7.0-pr1")
     sealed interface ContentAccess {
         /** Readable without unlocking. */
+        @PreviewApi(since = "1.7.0-pr1")
         data object Open : ContentAccess
 
         /** Unlocked by the user. */
+        @PreviewApi(since = "1.7.0-pr1")
         data object Unlocked : ContentAccess
 
         /** Needs unlocking before it can be read. */
+        @PreviewApi(since = "1.7.0-pr1")
         data object Locked : ContentAccess
 
         /** Locked, and unlocks on its own at [unlockAt]. */
+        @PreviewApi(since = "1.7.0-pr1")
         data class Scheduled(val unlockAt: Instant) : ContentAccess
     }
+
+    /**
+     * A chapter thumbnail.
+     *
+     * @property url absolute URL of the image.
+     * @property aspectRatio width divided by height.
+     */
+    @PreviewApi(since = "tachiyomix 1.7")
+    class Thumbnail(val url: String, val aspectRatio: Double = 1.0)
 
     companion object {
         fun create(): SChapter = throw Exception("Stub!")

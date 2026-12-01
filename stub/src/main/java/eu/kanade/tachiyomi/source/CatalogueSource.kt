@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.source
 
+import eu.kanade.tachiyomi.annotations.PreviewApi
 import eu.kanade.tachiyomi.source.model.SManga
 
 @Suppress("Unused")
@@ -9,6 +10,17 @@ interface CatalogueSource : Source {
      * An ISO 639-1 compliant language code (two letters in lower case).
      */
     val lang: String
+
+    /**
+     * Defaults to [lang], with `"all"` as `"mul"` and `"other"` as `"und"`.
+     *
+     * On an app without it, this default reads as `""`; a source that needs the value overrides it instead of
+     * reading the default.
+     *
+     * @see Source.language
+     */
+    @get:PreviewApi(since = "1.7.0-pr1", absent = "")
+    override val language: String get() = throw Exception("Stub!")
 
     /**
      * Whether parsing related mangas in manga page or extension provide custom related mangas request.
