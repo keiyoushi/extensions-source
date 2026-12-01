@@ -103,9 +103,7 @@ abstract class TeamX : KeiSource() {
                 }
             }
 
-            val hasNextPage = document.select("a.tx-pager-btn").any { it.absUrl("href").toHttpUrl().queryParameter("page") == "${page + 1}" }
-
-            return MangasPage(mangas, hasNextPage)
+            return MangasPage(mangas, document.selectFirst(".tx-pager > a.tx-pager-btn:last-child") != null)
         }
 
         val url = "$baseUrl/series".toHttpUrl().newBuilder().apply {
