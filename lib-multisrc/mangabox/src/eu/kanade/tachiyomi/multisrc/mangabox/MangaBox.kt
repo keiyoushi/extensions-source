@@ -649,7 +649,8 @@ abstract class MangaBox :
             title = "Merge Split Images"
             summary = "Images are sometimes split vertically. " +
                 "This setting enables detecting and merging split images. " +
-                "Note that this isn't 100% accurate and requires clearing chapter cache."
+                "Note that this isn't 100% accurate, and for this setting to take effect, " +
+                "you may need to delete downloaded chapters and clear chapter cache."
             setDefaultValue(false)
 
             setOnPreferenceChangeListener { _, newValue ->

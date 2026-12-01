@@ -307,7 +307,8 @@ abstract class VineTheme :
             title = "Split Images"
             summary = "Multiple pages sometimes are concatenated vertically as a single image. " +
                 "This setting enables detecting and splitting those pages into separate pages. " +
-                "Note that this isn't 100% accurate and requires clearing chapter cache."
+                "Note that this isn't 100% accurate, and for this setting to take effect, " +
+                "you may need to delete downloaded chapters and clear chapter cache."
             setDefaultValue(false)
         }.also(screen::addPreference)
     }
