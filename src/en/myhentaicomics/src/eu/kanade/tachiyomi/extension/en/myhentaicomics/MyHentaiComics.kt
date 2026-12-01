@@ -52,14 +52,12 @@ abstract class MyHentaiComics : KeiSource() {
                 .map { it.name }
         }
 
-        val artistName = filters.firstInstanceOrNull<ArtistFilter>()?.state?.trim().orEmpty()
-        val parodyName = filters.firstInstanceOrNull<ParodyFilter>()?.state?.trim().orEmpty()
+        val names = filters.firstInstanceOrNull<NameFilter>()?.state?.trim().orEmpty()
         // The site ANDs repeated tags[], so several names mean "works with all of them":
         // the collab, or the crossover. No name contains a comma or a semicolon.
         // A name that is not in the catalogue leaves the search empty instead of being
         // dropped: dropping it would show the whole catalogue under an active filter.
-        val artistIds = namesIn(artistName).map { resolveName(it) ?: return MangasPage(emptyList(), false) }
-        val parodyIds = namesIn(parodyName).map { resolveName(it) ?: return MangasPage(emptyList(), false) }
+        val nameIds = namesIn(names).map { resolveName(it) ?: return MangasPage(emptyList(), false) }
 
         // A tapped tag arrives as a plain query. Categories and groups have a checkbox to
         // hit, so their names stay title searches; artists and parodies have no checkbox,
@@ -95,8 +93,7 @@ abstract class MyHentaiComics : KeiSource() {
                 addQueryParameter("query", query)
             }
             selectedTags.forEach { addEncodedQueryParameter("tags[]", it) }
-            artistIds.forEach { addEncodedQueryParameter("tags[]", it) }
-            parodyIds.forEach { addEncodedQueryParameter("tags[]", it) }
+            nameIds.forEach { addEncodedQueryParameter("tags[]", it) }
             sortFilter?.toUriPart()?.takeIf(String::isNotEmpty)?.let {
                 addQueryParameter("sorting", it)
             }
@@ -198,8 +195,7 @@ abstract class MyHentaiComics : KeiSource() {
                 }
 
                 add(Filter.Separator())
-                add(ArtistFilter())
-                add(ParodyFilter())
+                add(NameFilter())
             },
         )
     }
