@@ -12,9 +12,7 @@ class SChapter {
     var url: String = ""
     var name: String = ""
     var volume: String? = null
-    var chapter_number: Float = -1f
     var number: String? = null
-    var scanlator: String? = null
     var scanlators: List<String> = emptyList()
     var date_upload: Long = 0
     var language: String? = null

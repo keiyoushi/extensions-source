@@ -1,6 +1,7 @@
 package keiyoushi.source.model
 
 import keiyoushi.utils.MarkdownDescription
+import java.math.BigDecimal
 import eu.kanade.tachiyomi.source.model.MangasPage as LibMangasPage
 import eu.kanade.tachiyomi.source.model.Page as LibPage
 import eu.kanade.tachiyomi.source.model.SChapter as LibSChapter
@@ -53,7 +54,7 @@ internal fun SManga.toLib(): LibSManga = LibSManga.create().also {
     it.author = author
     it.status = status
     it.description = fallbackDescription()
-    it.genre = genre ?: genres.joinToString().ifEmpty { null }
+    it.genre = genres.joinToString().ifEmpty { null }
     it.update_strategy = update_strategy
     it.memo = memo
     it.initialized = initialized
@@ -64,7 +65,7 @@ internal fun SManga.toLib(): LibSManga = LibSManga.create().also {
     if (AppSupport.originalLanguage) it.originalLanguage = originalLanguage
     if (AppSupport.sexualContent) it.sexualContent = LibSManga.SexualContent.valueOf(sexualContent.name)
     if (AppSupport.score) it.score = score
-    if (AppSupport.genres) it.genres = genres.ifEmpty { genre?.split(", ")?.filter(String::isNotBlank).orEmpty() }
+    if (AppSupport.genres) it.genres = genres
     if (AppSupport.readingMode) it.readingMode = readingMode?.let { mode -> LibSManga.ReadingMode.valueOf(mode.name) }
     if (AppSupport.rating) it.rating = rating?.let { r -> LibSManga.Rating(r.value, r.max, r.votes) }
     if (AppSupport.trackers) it.trackers = trackers
@@ -96,7 +97,6 @@ internal fun LibSManga.toCore(): SManga = SManga().also {
     it.author = author
     it.status = status
     it.description = description
-    it.genre = genre
     it.update_strategy = update_strategy
     it.memo = memo
     it.initialized = initialized
@@ -107,7 +107,7 @@ internal fun LibSManga.toCore(): SManga = SManga().also {
     if (AppSupport.originalLanguage) it.originalLanguage = originalLanguage
     if (AppSupport.sexualContent) it.sexualContent = SManga.SexualContent.valueOf(sexualContent.name)
     if (AppSupport.score) it.score = score
-    if (AppSupport.genres) it.genres = genres
+    it.genres = (if (AppSupport.genres) genres else null).orEmpty().ifEmpty { genre.splitList() }
     if (AppSupport.readingMode) it.readingMode = readingMode?.let { mode -> SManga.ReadingMode.valueOf(mode.name) }
     if (AppSupport.rating) it.rating = rating?.let { r -> SManga.Rating(r.value, r.max, r.votes) }
     if (AppSupport.trackers) it.trackers = trackers
@@ -117,14 +117,14 @@ internal fun LibSManga.toCore(): SManga = SManga().also {
 internal fun SChapter.toLib(): LibSChapter = LibSChapter.create().also {
     it.url = url
     it.name = if (!AppSupport.contentAccess && contentAccess.isLocked()) "🔒 $name" else name
-    it.chapter_number = if (chapter_number == -1f) number?.toFloatOrNull() ?: -1f else chapter_number
-    it.scanlator = scanlator ?: scanlators.joinToString().ifEmpty { null }
+    it.chapter_number = number?.toFloatOrNull() ?: -1f
+    it.scanlator = scanlators.joinToString().ifEmpty { null }
     it.date_upload = date_upload
     it.memo = memo
 
     if (AppSupport.volume) it.volume = volume
     if (AppSupport.number) it.number = number
-    if (AppSupport.scanlators) it.scanlators = scanlators.ifEmpty { listOfNotNull(scanlator) }
+    if (AppSupport.scanlators) it.scanlators = scanlators
     if (AppSupport.chapterLanguage) it.language = language
     if (AppSupport.contentAccess) it.contentAccess = contentAccess.toLib()
     if (AppSupport.note) it.note = note
@@ -147,14 +147,12 @@ private fun SChapter.ContentAccess.toLib() = when (this) {
 internal fun LibSChapter.toCore(): SChapter = SChapter().also {
     it.url = url
     it.name = name
-    it.chapter_number = chapter_number
-    it.scanlator = scanlator
     it.date_upload = date_upload
     it.memo = memo
 
+    it.number = (if (AppSupport.number) number else null) ?: chapter_number.takeIf { n -> n >= 0 }?.toNumberString()
+    it.scanlators = (if (AppSupport.scanlators) scanlators else null).orEmpty().ifEmpty { scanlator.splitList() }
     if (AppSupport.volume) it.volume = volume
-    if (AppSupport.number) it.number = number
-    if (AppSupport.scanlators) it.scanlators = scanlators
     if (AppSupport.chapterLanguage) it.language = language
     if (AppSupport.contentAccess) {
         it.contentAccess = when (val access = contentAccess) {
@@ -175,3 +173,7 @@ internal fun Page.toLib(): LibPage = LibPage(index, url, imageUrl).also {
 internal fun LibPage.toCore() = Page(index, url, imageUrl, if (AppSupport.backgroundMusicUrl) backgroundMusicUrl else null)
 
 internal fun MangasPage.toLib() = LibMangasPage(mangas.map { it.toLib() }, hasNextPage)
+
+private fun String?.splitList() = this?.split(",")?.map(String::trim)?.filter(String::isNotEmpty).orEmpty()
+
+private fun Float.toNumberString() = BigDecimal(toString()).stripTrailingZeros().toPlainString()

@@ -23,7 +23,6 @@ class SManga {
     var sexualContent: SexualContent = SexualContent.Safe
     var score: Int? = null
     var description: String? = null
-    var genre: String? = null
     var genres: List<String> = emptyList()
     var readingMode: ReadingMode? = null
     var rating: Rating? = null
