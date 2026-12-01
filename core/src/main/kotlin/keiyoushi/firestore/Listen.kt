@@ -1,4 +1,4 @@
-package keiyoushi.lib.firestore
+package keiyoushi.firestore
 
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.Serializable

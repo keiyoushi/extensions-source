@@ -19,7 +19,3 @@ keiyoushi {
         path("/")
     }
 }
-
-dependencies {
-    implementation(project(":lib:firestore"))
-}

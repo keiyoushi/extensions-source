@@ -1,4 +1,4 @@
-package keiyoushi.lib.firestore
+package keiyoushi.firestore
 
 import eu.kanade.tachiyomi.network.HttpException
 import keiyoushi.utils.parseAs
@@ -18,7 +18,7 @@ import java.io.IOException
  * @property fields the document's fields as plain JSON: strings, references, bytes (base64) and timestamps
  * (RFC 3339) as strings; integers and doubles as numbers, except NaN and the infinities, which stay the strings
  * Firestore sends (`"NaN"`, `"Infinity"`, `"-Infinity"`); geo points as `{"latitude", "longitude"}`; arrays and
- * maps as JSON arrays and objects. A field or map entry that is null, or of a value kind this library doesn't know,
+ * maps as JSON arrays and objects. A field or map entry that is null, or of a value kind not listed here,
  * is left out, so a DTO's defaults apply; such an array element is `null`.
  */
 class FirestoreDocument(val name: String, val fields: JsonObject) {

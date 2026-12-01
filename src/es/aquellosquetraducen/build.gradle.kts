@@ -20,7 +20,3 @@ keiyoushi {
         path("/lector.html")
     }
 }
-
-dependencies {
-    implementation(project(":lib:firestore"))
-}

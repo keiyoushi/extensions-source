@@ -1,4 +1,4 @@
-package keiyoushi.lib.firestore
+package keiyoushi.firestore
 
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -22,18 +22,18 @@ import kotlin.random.Random
  *
  * Document and collection paths are relative to the database's `documents` root, e.g. `manga/<id>/chapters`.
  *
- * @param client client every request goes through.
  * @param projectId Firebase project id.
- * @param headers headers of every request whose call doesn't pass its own.
  * @param apiKey web API key of the site's Firebase config, if the project requires one.
  * @param appId web app id of the site's Firebase config (`1:...:web:...`), sent on [listen] when set.
+ * @param client returns the client every request goes through; called on each request.
+ * @param headers returns the headers of every request whose call doesn't pass its own; called on each such request.
  */
 class Firestore(
-    private val client: OkHttpClient,
     private val projectId: String,
-    private val headers: Headers,
     private val apiKey: String? = null,
     private val appId: String? = null,
+    private val client: () -> OkHttpClient,
+    private val headers: () -> Headers,
 ) {
     private val database = "projects/$projectId/databases/(default)"
 
@@ -61,8 +61,8 @@ class Firestore(
     suspend fun getDocument(
         path: String,
         mask: List<String> = emptyList(),
-        headers: Headers = this.headers,
-    ): FirestoreDocument = client.get(documentUrl(path, mask), headers, Fetch.XHR, ensureSuccess = false).parseAsFirestoreDocument()
+        headers: Headers = this.headers(),
+    ): FirestoreDocument = client().get(documentUrl(path, mask), headers, Fetch.XHR, ensureSuccess = false).parseAsFirestoreDocument()
 
     /**
      * Fetches one page of the collection at [path].
@@ -79,7 +79,7 @@ class Firestore(
         pageToken: String? = null,
         orderBy: String? = null,
         mask: List<String> = emptyList(),
-        headers: Headers = this.headers,
+        headers: Headers = this.headers(),
     ): FirestorePage {
         val url = documentUrl(path, mask).newBuilder()
             .apply {
@@ -88,7 +88,7 @@ class Firestore(
                 orderBy?.let { addQueryParameter("orderBy", it) }
             }
             .build()
-        return client.get(url, headers, Fetch.XHR, ensureSuccess = false).toPage()
+        return client().get(url, headers, Fetch.XHR, ensureSuccess = false).toPage()
     }
 
     /**
@@ -104,7 +104,7 @@ class Firestore(
         pageSize: Int? = null,
         orderBy: String? = null,
         mask: List<String> = emptyList(),
-        headers: Headers = this.headers,
+        headers: Headers = this.headers(),
     ): List<FirestoreDocument> = buildList {
         var pageToken: String? = null
         do {
@@ -125,11 +125,11 @@ class Firestore(
     suspend fun runQuery(
         query: StructuredQuery,
         parent: String = "",
-        headers: Headers = this.headers,
+        headers: Headers = this.headers(),
     ): List<FirestoreDocument> {
         val url = restUrl("${documentsPath(parent)}:runQuery").build()
         val body = RunQueryRequest(query).toJsonRequestBody()
-        return client.post(url, headers, Fetch.XHR, body, ensureSuccess = false).toQueryDocuments()
+        return client().post(url, headers, Fetch.XHR, body, ensureSuccess = false).toQueryDocuments()
     }
 
     /**
@@ -140,7 +140,7 @@ class Firestore(
      * @throws FirestoreException when Firestore refuses the channel or removes a target.
      * @throws java.io.IOException when the channel closes before every target is current.
      */
-    suspend fun listen(targets: List<ListenTarget>, headers: Headers = this.headers): List<FirestoreDocument> {
+    suspend fun listen(targets: List<ListenTarget>, headers: Headers = this.headers()): List<FirestoreDocument> {
         val body = FormBody.Builder()
             .add("headers", channelHeaders)
             .add("count", targets.size.toString())
@@ -159,7 +159,7 @@ class Firestore(
             .addQueryParameter("zx", zx())
             .addQueryParameter("t", "1")
             .build()
-        val (gsessionId, sessionId) = client.post(openUrl, headers, Fetch.XHR, body, ensureSuccess = false)
+        val (gsessionId, sessionId) = client().post(openUrl, headers, Fetch.XHR, body, ensureSuccess = false)
             .throwIfError()
             .use { response ->
                 // <length>\n[[0,["c","<session id>",...]]]
@@ -180,7 +180,7 @@ class Firestore(
             .addQueryParameter("zx", zx())
             .addQueryParameter("t", "1")
             .build()
-        return client.get(backchannelUrl, headers, Fetch.XHR, CacheControl.FORCE_NETWORK, ensureSuccess = false)
+        return client().get(backchannelUrl, headers, Fetch.XHR, CacheControl.FORCE_NETWORK, ensureSuccess = false)
             .throwIfError()
             .use { readListenStream(it.body.charStream(), 1..targets.size) }
     }

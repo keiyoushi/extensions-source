@@ -6,7 +6,7 @@ import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
-import keiyoushi.lib.firestore.Firestore
+import keiyoushi.firestore.Firestore
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
@@ -19,7 +19,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 @Source
 abstract class MangaCloud : KeiSource() {
 
-    private val firestore get() = Firestore(client, PROJECT_ID, apiKey = API_KEY, headers = headers)
+    private val firestore = Firestore(PROJECT_ID, apiKey = API_KEY, client = { client }, headers = { headers })
 
     // Keyed by orderBy: Popular and Latest page independently
     private val pageTokens = mutableMapOf<String?, String?>()

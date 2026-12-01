@@ -7,8 +7,8 @@ import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
-import keiyoushi.lib.firestore.Firestore
-import keiyoushi.lib.firestore.parseAsFirestoreDocument
+import keiyoushi.firestore.Firestore
+import keiyoushi.firestore.parseAsFirestoreDocument
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
@@ -35,7 +35,7 @@ abstract class LazyMonkiScans : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::storedImageInterceptor)
 
-    private val firestore get() = Firestore(client, "lazymonkiscan", apiKey = API_KEY, headers = headers)
+    private val firestore = Firestore("lazymonkiscan", apiKey = API_KEY, client = { client }, headers = { headers })
 
     override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(
         fetchMangas().entries.sortedByDescending { it.value.views }.map { (id, manga) -> manga.toSManga(id, coverUrl(id, manga.coverUrl)) },

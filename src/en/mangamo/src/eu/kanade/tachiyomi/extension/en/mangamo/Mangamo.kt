@@ -12,10 +12,10 @@ import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
-import keiyoushi.lib.firestore.Firestore
-import keiyoushi.lib.firestore.FirestoreDocument
-import keiyoushi.lib.firestore.StructuredQueryBuilder
-import keiyoushi.lib.firestore.structuredQuery
+import keiyoushi.firestore.Firestore
+import keiyoushi.firestore.FirestoreDocument
+import keiyoushi.firestore.StructuredQueryBuilder
+import keiyoushi.firestore.structuredQuery
 import keiyoushi.network.Fetch
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
@@ -43,7 +43,7 @@ abstract class Mangamo :
 
     private val preferences: SharedPreferences by getPreferencesLazy()
 
-    private val firestore get() = Firestore(client, "mangamoapp1", headers = headers)
+    private val firestore = Firestore("mangamoapp1", client = { client }, headers = { headers })
 
     private val coinMangaPref
         get() = preferences.getStringSet(HIDE_COIN_MANGA_PREF, emptySet())!!

@@ -8,7 +8,7 @@ import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
-import keiyoushi.lib.firestore.Firestore
+import keiyoushi.firestore.Firestore
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
@@ -30,7 +30,7 @@ abstract class AquellosQueTraducen : KeiSource() {
 
     override val supportsFilterFetching = true
 
-    private val firestore get() = Firestore(client, "aquellosquetraducen-40706", apiKey = FIREBASE_API_KEY, headers = headers)
+    private val firestore = Firestore("aquellosquetraducen-40706", apiKey = FIREBASE_API_KEY, client = { client }, headers = { headers })
 
     override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(fetchWorks().map { (id, work) -> work.toSManga(id) }, false)
 

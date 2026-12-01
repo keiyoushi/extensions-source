@@ -542,7 +542,6 @@ use case. Each lib is self-documented via KDoc comments in its Kotlin source fil
 | [`lib-dataimage`](https://github.com/keiyoushi/extensions-source/tree/main/lib/dataimage)                 | Decodes base64 `data:image` strings into mock URLs that OkHttp can handle               |
 | [`lib-e4p`](https://github.com/keiyoushi/extensions-source/tree/main/lib/e4p)                             | Decodes and decrypts E4P-format manga page archives (TIFF/XEBP)                         |
 | [`lib-ece`](https://github.com/keiyoushi/extensions-source/tree/main/lib/ece)                             | RFC 8188 `aes128gcm` decryption, HKDF key derivation, and P-256 raw point helpers       |
-| [`lib-firestore`](https://github.com/keiyoushi/extensions-source/tree/main/lib/firestore)                 | Reads a site's public Firebase Firestore (REST and the web SDK's Listen) as plain JSON  |
 | [`lib-i18n`](https://github.com/keiyoushi/extensions-source/tree/main/lib/i18n)                           | Internationalization helper (`Intl`) for multi-language UI strings in extensions        |
 | [`lib-imagedecoder`](https://github.com/keiyoushi/extensions-source/tree/main/lib/imagedecoder)           | Decodes images to a `Bitmap` with the host app's decoder (AVIF, JPEG XL, HEIF)          |
 | [`lib-lzstring`](https://github.com/keiyoushi/extensions-source/tree/main/lib/lzstring)                   | LZ-String decompression and compression                                                 |
@@ -1194,6 +1193,25 @@ Both are suspend `OkHttpClient` extensions that take the source's own `headers` 
 Entry names are read as UTF-8 unless the archive stores them in a local charset without flagging them, as Japanese archivers often do with Shift-JIS. Pass that charset for those: `client.zipDirectory(zipUrl, charset = Charset.forName("MS932"))`. Names the archive flags as UTF-8, or that carry a matching Info-ZIP Unicode Path field, are still read as UTF-8.
 
 To serve entries as pages from an image interceptor, which can't suspend, put the entry's fields in the page URL (`localHeaderAllowance` too, for long names) and read it with the blocking building blocks: `chain.proceed(request.newBuilder().range(dataRange(offset, compressedSize, localHeaderAllowance)).build())`, then `readEntry(response.rangeSource(), compressedSize, method)`; `rangeSource()` throws an `IOException` when the server ignored the Range header. Malformed or encrypted entries throw `ZipException`, an `IOException`, so they fail the image load like any network error.
+
+##### Firestore - `Firestore` / `structuredQuery` / `fieldsAs`
+
+For sites that read a public Firebase Firestore database, the `keiyoushi.firestore` package reads it anonymously, the way the site's web client does, and hands back each document's fields as plain JSON:
+
+```kotlin
+import keiyoushi.firestore.Firestore
+import keiyoushi.firestore.ListenTarget
+import keiyoushi.firestore.structuredQuery
+
+private val firestore = Firestore("<project id>", apiKey = API_KEY, client = { client }, headers = { headers })
+
+val manga = firestore.getDocument("manga/$id").fieldsAs<MangaDto>()
+val all = firestore.listAllDocuments("manga", mask = listOf("title", "cover")).map { it.id to it.fieldsAs<MangaDto>() }
+val chapters = firestore.runQuery(structuredQuery("chapters") { where(eq("public", true)); orderBy("number", descending = true) }, parent = "manga/$id")
+val viaListen = firestore.listen(listOf(ListenTarget.document("manga/$id")))
+```
+
+Take `projectId`, `apiKey` and `appId` from the site's Firebase config. Paths are relative to the database's `documents` root. `listen` reads through the web SDK's Listen channel and keeps working for projects whose REST quota is spent (REST answers `RESOURCE_EXHAUSTED`). Errors throw `FirestoreException`, an `IOException`; check its `status` (`NOT_FOUND`, `PERMISSION_DENIED`, `RESOURCE_EXHAUSTED`, ...) to tell them apart. Each call takes its own `headers`, e.g. for a signed-in session.
 
 ##### Jsoup helpers - `asJsoup` / `attrOrNull` / `textOrNull`
 

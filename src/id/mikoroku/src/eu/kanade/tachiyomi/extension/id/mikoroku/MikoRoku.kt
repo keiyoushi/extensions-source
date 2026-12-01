@@ -7,10 +7,10 @@ import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
-import keiyoushi.lib.firestore.Firestore
-import keiyoushi.lib.firestore.FirestoreDocument
-import keiyoushi.lib.firestore.ListenTarget
-import keiyoushi.lib.firestore.structuredQuery
+import keiyoushi.firestore.Firestore
+import keiyoushi.firestore.FirestoreDocument
+import keiyoushi.firestore.ListenTarget
+import keiyoushi.firestore.structuredQuery
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
@@ -45,7 +45,7 @@ abstract class MikoRoku : KeiSource() {
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::imageProxyInterceptor)
         .rateLimit(3)
 
-    private val firestore get() = Firestore(client, "mikoroku", headers, apiKey = "AIzaSyAi8z8oGGNJSNe87UVWh3FagJZSy_uhuoI", appId = "1:271920446600:web:974b11c707ebc11a7bf33d")
+    private val firestore = Firestore("mikoroku", apiKey = "AIzaSyAi8z8oGGNJSNe87UVWh3FagJZSy_uhuoI", appId = "1:271920446600:web:974b11c707ebc11a7bf33d", client = { client }, headers = { headers })
 
     override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(fetchCatalog().sortedByDescending { it.rating ?: 0.0 }.map { it.toSManga() }, false)
 

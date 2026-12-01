@@ -15,7 +15,3 @@ keiyoushi {
         baseUrl = "https://mangacloud.online"
     }
 }
-
-dependencies {
-    implementation(project(":lib:firestore"))
-}

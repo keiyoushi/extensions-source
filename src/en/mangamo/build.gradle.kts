@@ -15,7 +15,3 @@ keiyoushi {
         baseUrl = "https://www.mangamo.com"
     }
 }
-
-dependencies {
-    implementation(project(":lib:firestore"))
-}

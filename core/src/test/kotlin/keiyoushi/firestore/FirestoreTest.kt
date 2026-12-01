@@ -1,4 +1,4 @@
-package keiyoushi.lib.firestore
+package keiyoushi.firestore
 
 import eu.kanade.tachiyomi.network.HttpException
 import keiyoushi.utils.parseAs
@@ -30,11 +30,16 @@ class FirestoreTest {
         @BeforeClass
         fun setUp() {
             // jsonInstance = Injekt.get(); the app's configuration.
-            Injekt.addSingleton(Json { ignoreUnknownKeys = true; explicitNulls = false })
+            Injekt.addSingleton(
+                Json {
+                    ignoreUnknownKeys = true
+                    explicitNulls = false
+                },
+            )
         }
     }
 
-    private fun resource(name: String) = javaClass.getResource("/$name")!!.readText()
+    private fun resource(name: String) = javaClass.getResource("/firestore/$name")!!.readText()
 
     private fun response(code: Int, body: String, contentType: String = "application/json") = Response.Builder()
         .request(Request.Builder().url("https://firestore.googleapis.com/").build())
@@ -239,14 +244,14 @@ class FirestoreTest {
 
     @Test
     fun urls() {
-        val firestore = Firestore(OkHttpClient(), "mikoroku", Headers.headersOf(), apiKey = "KEY")
+        val firestore = Firestore("mikoroku", apiKey = "KEY", client = { OkHttpClient() }, headers = { Headers.headersOf() })
         assertEquals(
             "https://firestore.googleapis.com/v1/projects/mikoroku/databases/(default)/documents/manga/a%20b?key=KEY&mask.fieldPaths=title&mask.fieldPaths=cover",
             firestore.documentUrl("manga/a b", listOf("title", "cover")).toString(),
         )
         assertEquals(
             "https://firestore.googleapis.com/v1/projects/p/databases/(default)/documents/images/1",
-            Firestore(OkHttpClient(), "p", Headers.headersOf()).documentUrl("images/1").toString(),
+            Firestore("p", client = { OkHttpClient() }, headers = { Headers.headersOf() }).documentUrl("images/1").toString(),
         )
     }
 

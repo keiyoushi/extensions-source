@@ -1,4 +1,4 @@
-package keiyoushi.lib.firestore
+package keiyoushi.firestore
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
