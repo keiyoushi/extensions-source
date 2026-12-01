@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.source.model
 
+import eu.kanade.tachiyomi.source.Source
 import kotlinx.serialization.json.JsonObject
+import kotlin.time.Instant
 
 @Suppress("UNUSED", "PropertyName")
 interface SChapter {
@@ -9,11 +11,109 @@ interface SChapter {
 
     var name: String
 
+    /**
+     * Volume number in string format.
+     *
+     * Typically validated using the pattern:
+     * ```
+     * ^(?:-?\d+(?:\.\d+)?[a-z]?|nan)$
+     * ```
+     *
+     * This format supports:
+     * * Whole numbers → `"1"`
+     * * Decimal numbers → `"1.5"`
+     * * Optional trailing lowercase letters → `"1a"`, `"1.5b"`
+     * * Negative values → `"-1"`
+     * * `null` for unnumbered volumes
+     * * Literal `"nan"` for unknown or ambiguous values
+     *
+     * When encountering `"nan"`, the app may attempt to infer a volume number manually.
+     * If parsing still fails, it is recommended to treat the value as `null`.
+     *
+     * @see number
+     * @since tachiyomix 1.7
+     */
+    var volume: String?
+
     var chapter_number: Float
+
+    /**
+     * Chapter number in string format.
+     *
+     * Typically validated using the pattern:
+     * ```
+     * ^(?:-?\d+(?:\.\d+)?[a-z]?|nan)$
+     * ```
+     *
+     * This format supports:
+     * * Whole numbers → `"1"`
+     * * Decimal numbers → `"1.5"`
+     * * Optional trailing lowercase letters → `"1a"`, `"1.5b"`
+     * * Negative values → `"-1"`
+     * * `null` for unnumbered chapters
+     * * Literal `"nan"` for unknown or ambiguous values
+     *
+     * When encountering `"nan"`, the app may attempt to infer a chapter number manually.
+     * If parsing still fails, it is recommended to treat the value as `null`.
+     *
+     * @see volume
+     * @since tachiyomix 1.7
+     */
+    var number: String?
 
     var scanlator: String?
 
+    var scanlators: List<String>
+
     var date_upload: Long
+
+    /**
+     * Language of the chapter content.
+     *
+     * Expected to be a valid IETF BCP 47 language tag, for example:
+     * * `"en"` → English
+     * * `"en-US"` → English (United States)
+     * * `"zh-Hant"` → Traditional Chinese
+     * * `"es-419"` → Spanish (Latin America)
+     * * `"mul"` → Multiple languages
+     * * `"und"` → Undetermined
+     *
+     * If [SManga.language] is not inferred as `"mul"`, any non-null value must match it.
+     * A `null` value should be treated as [SManga.language].
+     *
+     * @see Source.language
+     * @see SManga.language
+     * @since tachiyomix 1.7
+     */
+    var language: String?
+
+    /**
+     * Access state of the chapter.
+     *
+     * Indicates whether the chapter is currently accessible: open, unlocked by the user, locked, or scheduled to unlock
+     * on its own. A locked chapter may need payment, waiting, authentication, or another action before it can be read.
+     *
+     * Defaults to [ContentAccess.Open].
+     *
+     * @see note
+     * @since tachiyomix 1.7
+     */
+    var contentAccess: ContentAccess
+
+    /**
+     * Optional note associated with the chapter.
+     *
+     * This can include date of availability, locked status, or other context shown to the user
+     * alongside the chapter. Content is free-form and source-defined.
+     *
+     * @since tachiyomix 1.7
+     */
+    var note: String?
+
+    /**
+     * Thumbnail for the chapter.
+     */
+    var thumbnail: ThumbnailInfo?
 
     /**
      * Extra metadata associated with the chapter.
@@ -27,6 +127,20 @@ interface SChapter {
      * @since tachiyomix 1.6
      */
     var memo: JsonObject
+
+    sealed interface ContentAccess {
+        /** Readable without unlocking. */
+        data object Open : ContentAccess
+
+        /** Unlocked by the user. */
+        data object Unlocked : ContentAccess
+
+        /** Needs unlocking before it can be read. */
+        data object Locked : ContentAccess
+
+        /** Locked, and unlocks on its own at [unlockAt]. */
+        data class Scheduled(val unlockAt: Instant) : ContentAccess
+    }
 
     companion object {
         fun create(): SChapter = throw Exception("Stub!")
