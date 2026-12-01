@@ -15,11 +15,12 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.describe
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.percentOf
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.tryParse
 import kotlinx.coroutines.async
@@ -160,13 +161,13 @@ abstract class Webnex :
             }
             // Year, original language and content rating; type and demographic are in genres
             val facts = document.select(".series-badges > li:not(:has(.dot, a[href*=kind=], a[href*=demographic=]))").map { it.text() }
-            description = MarkdownDescription.Builder().apply {
-                rating(document.selectFirst(".cover-score strong")?.text()?.toDoubleOrNull())
+            describe(lang) {
+                rating(percentOf(document.selectFirst(".cover-score strong")?.text()?.toDoubleOrNull(), max = 10))
                 info(*facts.toTypedArray())
                 document.select(".series-desc p").forEach { description(it) }
-                altTitles(document.select(".series-alt-name").map { it.text() }.filter { it != title }.distinct())
+                altTitles(document.select(".series-alt-name").map { it.text() })
                 links(document.select(".tracker-row a").map { it.attr("title") to it.absUrl("href") })
-            }.build()
+            }
         }
         if (!fetchChapters) return SMangaUpdate(details, chapters)
 

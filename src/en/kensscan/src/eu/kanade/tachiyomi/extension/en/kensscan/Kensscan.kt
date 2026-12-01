@@ -14,8 +14,8 @@ import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.SMangaUpdate
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.describe
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -155,10 +155,11 @@ abstract class Kensscan :
         card.select(".mg_genres a").eachText().joinToString().ifBlank { null }?.let { genre = it }
         card.selectFirst(".mg_status .summary-content")?.text()?.let { status = it.toStatus() }
         val alternative = card.selectFirst(".mg_alternative .summary-content")?.text()?.takeIf { it != title && !isUpdating(it) }
-        description = MarkdownDescription.Builder()
-            .markdown(description)
-            .altTitles(listOfNotNull(alternative), intl["alt_names_heading"].removeSuffix(":"))
-            .build()
+        val synopsis = description
+        describe(lang) {
+            markdown(synopsis)
+            altTitles(listOfNotNull(alternative))
+        }
     }
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {

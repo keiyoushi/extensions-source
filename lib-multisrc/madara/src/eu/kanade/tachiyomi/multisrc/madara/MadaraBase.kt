@@ -12,8 +12,8 @@ import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.describe
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toMarkdown
@@ -228,10 +228,10 @@ abstract class MadaraBase : KeiSource() {
         author = document.select(mangaDetailsSelectorAuthor).eachText().filterNot(::isUpdating).joinToString().ifBlank { null }
         artist = document.select(mangaDetailsSelectorArtist).eachText().filterNot(::isUpdating).joinToString().ifBlank { null }
         val alternative = document.selectFirst(altNameSelector)?.ownText()?.takeIf { it != title && !isUpdating(it) }
-        description = MarkdownDescription.Builder()
-            .apply { descriptionParagraphs(document).forEach(::markdown) }
-            .altTitles(listOfNotNull(alternative), intl["alt_names_heading"].removeSuffix(":"))
-            .build()
+        describe(lang) {
+            descriptionParagraphs(document).forEach(::markdown)
+            altTitles(listOfNotNull(alternative))
+        }
         thumbnail_url = document.selectFirst(mangaDetailsSelectorThumbnail)?.let { processThumbnail(imageFromElement(it)) }
         status = document.select(mangaDetailsSelectorStatus).lastOrNull()?.text()?.toStatus() ?: SManga.UNKNOWN
         val genres = document.select(mangaDetailsSelectorGenre).mapNotNull { element ->

@@ -2,8 +2,9 @@ package eu.kanade.tachiyomi.extension.all.kagane
 
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
-import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.describe
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.percentOf
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -220,7 +221,7 @@ class DetailsDto(
         val kind: String? = null,
     )
 
-    fun toSManga(apiUrl: String, sourceName: String? = null, baseUrl: String = "", showEdition: Boolean = false, showSource: Boolean = false, showDetails: Boolean = false, cleanTitle: Boolean): SManga = SManga.create().apply {
+    fun toSManga(apiUrl: String, lang: String, sourceName: String? = null, baseUrl: String = "", showEdition: Boolean = false, showSource: Boolean = false, showDetails: Boolean = false, cleanTitle: Boolean): SManga = SManga.create().apply {
         val base = this@DetailsDto.title.trim()
         val withEdition = if (showEdition && !this@DetailsDto.editionInfo.isNullOrBlank()) "$base (${this@DetailsDto.editionInfo})" else base
         title = if (showSource && sourceName != null) "$withEdition [$sourceName]" else withEdition.clean(cleanTitle)
@@ -229,17 +230,16 @@ class DetailsDto(
         val byAuthorRoles = seriesStaff.filter { it.roleIs(BOOK_CREATOR_ROLES) }
         val byArtistRoles = seriesStaff.filter { it.roleIs(ARTIST_ROLES) }
 
-        description = MarkdownDescription.Builder().apply {
+        describe(lang) {
             markdown(this@DetailsDto.description?.let { Jsoup.parse(it.trim().replace("\n", "<br>")).wholeText() })
 
             if (showDetails) {
-                val originalName = originalLanguage?.let { LANGUAGE_NAMES[it] }
-                rating(averageRating?.div(10), votes = totalRatings)
+                rating(percentOf(averageRating, max = 100), votes = totalRatings)
                 field("Content Rating", ageRating?.toContentRating(isPornographic, isDisturbing))
                 field("Followers", subscriberCount?.takeIf { it > 0 }?.toLong()?.toCompactCount())
                 field("Format", format)
-                field("Original Language", originalName)
-                field("Translated Language", translatedLanguage?.let { LANGUAGE_NAMES[it] }?.takeIf { it != originalName })
+                originalLanguage(this@DetailsDto.originalLanguage)
+                field("Translated Language", translatedLanguage?.takeIf { it != this@DetailsDto.originalLanguage }?.let { Locale.forLanguageTag(it).getDisplayName(Locale.ENGLISH) })
                 field("Views", totalViews?.takeIf { it > 0 }?.toCompactCount())
                 field("Volumes", currentVolumes?.takeIf { it > 0 }?.toString())
                 field("Year", startYear?.takeIf { it > 0 }?.let { start -> endYear?.takeIf { it > start }?.let { "$start–$it" } ?: "$start" })
@@ -251,17 +251,15 @@ class DetailsDto(
                 .groupBy { it.role }
                 .forEach { (role, members) -> field(role, members.map { it.name.displayWithNative(it.nativeName) }) }
 
-            if (sourceName != null && sourceId != null) links(listOf(sourceName to "$baseUrl/sources/$sourceId"), label = "Source")
+            if (sourceName != null && sourceId != null) links(listOf(sourceName to "$baseUrl/sources/$sourceId"))
 
             if (showDetails) {
-                fun Collection<SeriesLink>.byLabel() = map { (it.label ?: it.url) to it.url }
-                links(seriesLinks.filter { it.kind == "Official" }.byLabel(), label = "Official Link(s)")
-                links(seriesLinks.filter { it.kind == "Tracker" }.byLabel(), label = "Tracker(s)")
-                links(seriesLinks.filter { it.kind != null && it.kind != "Official" && it.kind != "Tracker" }.byLabel(), label = "Other(s)")
+                val (official, others) = seriesLinks.partition { it.kind == "Official" }
+                links((official + others).map { (it.label ?: it.url) to it.url })
             }
 
-            altTitles(seriesAlternateTitles.map { it.title }, label = "Associated Name(s)")
-        }.build()
+            altTitles(seriesAlternateTitles.map { it.title })
+        }
 
         author = byAuthorRoles.sortedBy { it.priority }.distinctBy { it.staffId }.joinToString { it.name }
         artist = byArtistRoles.sortedBy { it.priority }.distinctBy { it.staffId }.joinToString { it.name }
@@ -277,27 +275,6 @@ class DetailsDto(
         else -> SManga.UNKNOWN
     }
 }
-
-private val LANGUAGE_NAMES = mapOf(
-    "en" to "English",
-    "ja" to "Japanese",
-    "ko" to "Korean",
-    "zh" to "Chinese",
-    "es" to "Spanish",
-    "es-419" to "Latin American Spanish",
-    "fr" to "French",
-    "de" to "German",
-    "pt" to "Portuguese",
-    "pt-BR" to "Brazilian Portuguese",
-    "ru" to "Russian",
-    "it" to "Italian",
-    "id" to "Indonesian",
-    "vi" to "Vietnamese",
-    "th" to "Thai",
-    "pl" to "Polish",
-    "hi" to "Hindi",
-    "ar" to "Arabic",
-)
 
 private val BOOK_CREATOR_ROLES = setOf("author", "story", "original creator")
 private val ARTIST_ROLES = setOf("artist", "art")
@@ -329,7 +306,7 @@ private fun String.toContentRating(isPornographic: Boolean?, isDisturbing: Boole
         if (isPornographic == true) add("Pornographic")
         if (isDisturbing == true) add("Disturbing")
     }
-    return if (flags.isEmpty()) base else "$base (${flags.joinToString(", ")})"
+    return if (flags.isEmpty()) base else "$base (${flags.joinToString()})"
 }
 
 @Serializable
@@ -394,7 +371,7 @@ class ChapterDto(
                 chapter_number = number
             }
             scanlator = buildString {
-                append(groups.joinToString(", ") { it.title })
+                append(groups.joinToString { it.title })
 
                 // Extract group tags in chapter title
                 CHAPTER_GROUP_REGEX.matchEntire(METADATA_REGEX.replace(title.trim(), ""))?.let { match ->

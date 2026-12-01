@@ -12,7 +12,9 @@ import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.describe
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParse
 import keiyoushi.utils.tryParseDate
@@ -26,11 +28,12 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.time.Instant
 
 abstract class ZeistManga : KeiSource() {
 
-    protected open val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+    protected open val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ROOT)
 
     open fun apiUrl(feed: String = ""): HttpUrl.Builder {
         val url = "$baseUrl/feeds/posts/default/".toHttpUrl().newBuilder()
@@ -67,7 +70,7 @@ abstract class ZeistManga : KeiSource() {
             SManga.create().apply {
                 thumbnail_url = element.selectFirst("img")!!.attr("abs:src")
                 title = element.selectFirst(popularMangaSelectorTitle)!!.text()
-                setUrlWithoutDomain(element.selectFirst(popularMangaSelectorUrl)!!.attr("href"))
+                setUrlWithoutDomain(element.selectFirst(popularMangaSelectorUrl)!!.absUrl("href"))
             }
         }
         return MangasPage(mangas, false)
@@ -267,14 +270,10 @@ abstract class ZeistManga : KeiSource() {
         val profileManga = document.selectFirst(mangaDetailsSelector)!!
         return SManga.create().apply {
             thumbnail_url = profileManga.selectFirst(mangaDetailsSelectorThumbnail)!!.attr("abs:src")
-            description = buildString {
-                append(profileManga.select(mangaDetailsSelectorDescription).text())
-                append("\n\n")
-                profileManga.selectFirst(mangaDetailsSelectorAltName)?.text()?.takeIf { it.isNotBlank() }?.let {
-                    append(intl["alternative_names"])
-                    append(it)
-                }
-            }.trim()
+            describe(lang) {
+                description(profileManga.select(mangaDetailsSelectorDescription).text())
+                altTitles(listOfNotNull(profileManga.selectFirst(mangaDetailsSelectorAltName)?.textOrNull()))
+            }
             genre = profileManga.select(mangaDetailsSelectorGenres)
                 .joinToString { it.text() }
             author = profileManga.selectFirst(mangaDetailsSelectorAuthor)?.text()
@@ -283,8 +282,8 @@ abstract class ZeistManga : KeiSource() {
 
             val infoElement = profileManga.select(mangaDetailsSelectorInfo)
             infoElement.forEach { element ->
-                val infoText = element.ownText().trim().ifEmpty { element.selectFirst(mangaDetailsSelectorInfoTitle)?.text()?.trim() ?: "" }
-                val descText = element.select(mangaDetailsSelectorInfoDescription).text().trim()
+                val infoText = element.ownText().ifEmpty { element.selectFirst(mangaDetailsSelectorInfoTitle)?.text() ?: "" }
+                val descText = element.select(mangaDetailsSelectorInfoDescription).text()
                 when {
                     status == SManga.UNKNOWN && statusSelectorList.any { infoText.contains(it) } -> {
                         status = parseStatus(descText)
@@ -417,7 +416,7 @@ abstract class ZeistManga : KeiSource() {
     open fun pageListParse(document: Document): List<Page> {
         val images = document.select(pageListSelector)
         return images.select("img[src]").mapIndexed { i, img ->
-            Page(i, "", img.attr("abs:src"))
+            Page(i, imageUrl = img.attr("abs:src"))
         }
     }
 

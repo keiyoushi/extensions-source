@@ -10,6 +10,7 @@ import keiyoushi.network.get
 import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.describe
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
@@ -124,7 +125,7 @@ abstract class KeyoappV2 : KeyoappBase() {
     protected open fun parseMangaDetails(document: Document, slug: String): SManga = SManga.create().apply {
         url = seriesUrl(slug).encodedPath
         title = document.selectFirst("h1")!!.text()
-        description = document.selectFirst("#series-desc")?.wholeText()?.trim()
+        describe(lang) { description(document.selectFirst("#series-desc"), keepNewlines = true) }
         thumbnail_url = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
         genre = document.select("a[href*=\"?browse&tag\"]").eachText().joinToString().ifBlank { null }
         author = metaValue(document, "Author")

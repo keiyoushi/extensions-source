@@ -338,7 +338,7 @@ abstract class MangaDot :
     override val supportsFilterFetching get() = true
 
     @Serializable
-    private data class FilterDataDto(
+    private class FilterDataDto(
         val genres: List<String>? = null,
         val tags: List<String>? = null,
     )
@@ -483,7 +483,7 @@ abstract class MangaDot :
             if (fetchDetails) {
                 val url = "$baseUrl/manga/${manga.url}.data?_routes=pages/MangaDetailPage".toHttpUrl()
                 val data = client.get(url, Fetch.XHR).use { it.decodeRscAs<Data<MangaData>>().data }
-                data.mangaData.manga.toSManga(baseUrl, showTagsPref(), data.mangaData.volumeCount)
+                data.mangaData.manga.toSManga(baseUrl, lang, showTagsPref(), data.mangaData.volumeCount)
             } else {
                 manga
             }

@@ -10,6 +10,7 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.describe
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
@@ -141,7 +142,6 @@ abstract class Keyoapp : KeyoappBase() {
 
     protected open val descriptionSelector: String = "#expand_content p"
     protected open val altNameSelector: String = "div.font-medium:containsOwn(Alternative titles) ~ div span"
-    protected open val altNamePrefix: String = "${intl["alt_names_heading"]} "
     protected open val statusSelector: String = "div:has(span:containsOwn(Status)) ~ div"
     protected open val authorSelector: String = "div:has(span:containsOwn(Author)) ~ div"
     protected open val artistSelector: String = "div:has(span:containsOwn(Artist)) ~ div"
@@ -164,19 +164,10 @@ abstract class Keyoapp : KeyoappBase() {
             document.select(genreSelector).forEach { add(it.text().trim(',', ' ')) }
         }.filter(String::isNotBlank).joinToString()
 
-        val synopsis = document.selectFirst(descriptionSelector)?.text().orEmpty()
-        val altNames = document.select(altNameSelector)
-            .map { it.text() }
-            .filter { it.isNotEmpty() && it != "No alternative titles." }
-        description = buildString {
-            append(synopsis)
-            if (altNames.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append(altNamePrefix.trim())
-                append("\n")
-                altNames.joinTo(this, "\n") { "- $it" }
-            }
-        }.takeIf { it.isNotEmpty() }
+        describe(lang) {
+            description(document.selectFirst(descriptionSelector)?.text())
+            altTitles(document.select(altNameSelector).map { it.text() }.filter { it != "No alternative titles." })
+        }
     }
 
     protected open val paidChapterSelector: String = "img[alt~=Coin]"

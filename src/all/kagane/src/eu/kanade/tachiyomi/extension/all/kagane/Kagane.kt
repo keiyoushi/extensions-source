@@ -371,7 +371,7 @@ abstract class Kagane :
         val sourceName = details.sourceId?.let { sourceId ->
             sources[sourceId]
         }
-        return details.toSManga(apiUrl, sourceName, baseUrl, showEdition, showSource, showDetails, cleanTitle)
+        return details.toSManga(apiUrl, lang, sourceName, baseUrl, showEdition, showSource, showDetails, cleanTitle)
     }
 
     override fun getMangaUrl(manga: SManga): String {

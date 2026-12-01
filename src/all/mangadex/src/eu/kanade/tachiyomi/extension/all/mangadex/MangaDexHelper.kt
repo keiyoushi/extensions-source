@@ -36,6 +36,7 @@ import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
+import keiyoushi.utils.describe
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.json.Json
@@ -299,7 +300,7 @@ class MangaDexHelper(private val lang: String) {
                     listOf(mainTitle, langTitle, enTitle)
                 }.firstNotNullOfOrNull { it }
             }
-        }?.removeEntities().orEmpty()
+        }!!.removeEntities()
 
         coverFileName?.let {
             thumbnail_url = when (!coverSuffix.isNullOrEmpty()) {
@@ -362,43 +363,28 @@ class MangaDexHelper(private val lang: String) {
 
         val genreList = MDConstants.TAG_GROUPS_ORDER.flatMap { genresMap[it].orEmpty() } + nonGenres
 
-        // Build description
-        val desc = mutableListOf<String>()
-
-        (attr.description[lang] ?: attr.description["en"])
-            ?.removeEntitiesAndMarkdown()
-            ?.let { desc.add(it) }
-
-        if (altTitlesInDesc) {
-            val romanizedOriginalLang = MDConstants.romanizedLangCodes[attr.originalLanguage].orEmpty()
-            val allLanguages = lang == MDConstants.ALL_LANGUAGES
-            val altTitles = attr.altTitles
-                .filter { allLanguages || it.containsKey(lang) || it.containsKey(romanizedOriginalLang) }
-                .mapNotNull { it.entries.singleOrNull() }
-                .filter { it.value.isNotEmpty() }
-                .map { (code, title) -> if (allLanguages) "[$code] $title" else title }
-
-            if (altTitles.isNotEmpty()) {
-                val altTitlesDesc = altTitles
-                    .joinToString("\n", "${intl["alternative_titles"]}\n") { "• $it" }
-                desc.add(altTitlesDesc.removeEntities())
-            }
-        }
-
-        if (finalChapterInDesc) {
-            val finalChapter = mutableListOf<String>()
-            attr.lastVolume?.takeIf { it.isNotEmpty() }?.let { finalChapter.add("Vol.$it") }
-            attr.lastChapter?.takeIf { it.isNotEmpty() }?.let { finalChapter.add("Ch.$it") }
-
-            if (finalChapter.isNotEmpty()) {
-                val finalChapterDesc = finalChapter
-                    .joinToString(" ", "${intl["final_chapter"]}\n")
-                desc.add(finalChapterDesc.removeEntities())
-            }
-        }
-
         return createBasicManga(mangaDataDto, coverFileName, coverSuffix, lang, preferExtensionLangTitle).apply {
-            description = desc.joinToString("\n\n")
+            describe(lang) {
+                description((attr.description[lang] ?: attr.description["en"])?.removeEntitiesAndMarkdown())
+                if (altTitlesInDesc) {
+                    val romanizedOriginalLang = MDConstants.romanizedLangCodes[attr.originalLanguage].orEmpty()
+                    val allLanguages = lang == MDConstants.ALL_LANGUAGES
+                    altTitles(
+                        attr.altTitles
+                            .filter { allLanguages || it.containsKey(lang) || it.containsKey(romanizedOriginalLang) }
+                            .mapNotNull { it.entries.singleOrNull() }
+                            .filter { it.value.isNotEmpty() }
+                            .map { (code, title) -> (if (allLanguages) "[$code] $title" else title).removeEntities() },
+                    )
+                }
+                if (finalChapterInDesc) {
+                    val finalChapter = listOfNotNull(
+                        attr.lastVolume?.takeIf { it.isNotEmpty() }?.let { "Vol.$it" },
+                        attr.lastChapter?.takeIf { it.isNotEmpty() }?.let { "Ch.$it" },
+                    )
+                    field(intl["final_chapter"].removeSuffix(":"), finalChapter.joinToString(" ").removeEntities())
+                }
+            }
             author = authors.joinToString()
             artist = artists.joinToString()
             status = getPublicationStatus(attr, chapters)

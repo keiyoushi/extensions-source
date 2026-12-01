@@ -15,6 +15,7 @@ import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.describe
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
 import keiyoushi.utils.textOrNull
@@ -136,7 +137,7 @@ abstract class MangaThemesia : KeiSource() {
         }
 
         val hasNextPage = searchMangaNextPageSelector()?.let { selector ->
-            document.select(selector).first()
+            document.selectFirst(selector)
         } != null
 
         return MangasPage(mangas, hasNextPage)
@@ -147,7 +148,7 @@ abstract class MangaThemesia : KeiSource() {
     protected open fun searchMangaFromElement(element: Element) = SManga.create().apply {
         thumbnail_url = element.select("img").imgAttr()
         title = element.select("a").attr("title")
-        setUrlWithoutDomain(element.select("a").attr("href"))
+        setUrlWithoutDomain(element.select("a").attr("abs:href"))
     }
 
     protected open fun searchMangaNextPageSelector(): String? = "div.pagination .next, div.hpage .r"
@@ -188,7 +189,7 @@ abstract class MangaThemesia : KeiSource() {
         }
     }
 
-    private fun selector(selector: String, contains: List<String>): String = contains.joinToString(", ") { selector.replace("%s", it) }
+    private fun selector(selector: String, contains: List<String>): String = contains.joinToString { selector.replace("%s", it) }
 
     open val seriesDetailsSelector = "div.bigcontent, div.animefull, div.main-info, div.postbody"
 
@@ -275,8 +276,6 @@ abstract class MangaThemesia : KeiSource() {
 
     open val seriesThumbnailSelector = ".infomanga > div[itemprop=image] img, .thumb img"
 
-    open val altNamePrefix = "${intl["alt_names_heading"]} "
-
     open suspend fun getMangaDetails(manga: SManga) = mangaDetailsParse(client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup())
 
     protected open fun mangaDetailsParse(document: Document) = SManga.create().apply {
@@ -285,12 +284,9 @@ abstract class MangaThemesia : KeiSource() {
             title = seriesDetails.selectFirst(seriesTitleSelector)!!.text()
             artist = seriesDetails.selectFirst(seriesArtistSelector)?.ownText().removeEmptyPlaceholder()
             author = seriesDetails.selectFirst(seriesAuthorSelector)?.ownText().removeEmptyPlaceholder()
-            description = seriesDetails.selectFirst(seriesDescriptionSelector)?.textOrNull()
-            // Add alternative name to manga description
-            val altName = seriesDetails.selectFirst(seriesAltNameSelector)?.ownText()
-            if (!altName.isNullOrBlank()) {
-                val names = altName.split(ALT_NAME_SEPARATOR).joinToString("\n") { "- ${it.trim()}" }
-                description = description?.let { "$it\n\n" }.orEmpty() + "$altNamePrefix\n$names".trim()
+            describe(lang) {
+                description(seriesDetails.selectFirst(seriesDescriptionSelector)?.textOrNull())
+                altTitles(seriesDetails.selectFirst(seriesAltNameSelector)?.ownText()?.split(ALT_NAME_SEPARATOR).orEmpty())
             }
             val genres = seriesDetails.select(seriesGenreSelector).map { it.text() }.toMutableList()
             // Add series type (manga/manhwa/manhua/other) to genre
@@ -357,11 +353,11 @@ abstract class MangaThemesia : KeiSource() {
         return chapters
     }
 
-    private fun parseUpdatedOnDate(date: String) = DateTimeFormatter.ofPattern("yyyy-MM-dd").tryParseDate(date)
+    private fun parseUpdatedOnDate(date: String) = UPDATED_ON_DATE_FORMAT.tryParseDate(date)
 
     protected open fun chapterFromElement(element: Element) = SChapter.create().apply {
         val urlElements = element.select("a")
-        setUrlWithoutDomain(urlElements.attr("href"))
+        setUrlWithoutDomain(urlElements.attr("abs:href"))
         name = element.select(".lch a, .chapternum").text().ifBlank { urlElements.first()!!.text() }
         date_upload = element.selectFirst(".chapterdate")?.text().parseChapterDate()
     }
@@ -623,6 +619,7 @@ abstract class MangaThemesia : KeiSource() {
         private val CHAPTER_PAGE_ID_REGEX = "chapter_id\\s*=\\s*(\\d+);".toRegex()
         val JSON_IMAGE_LIST_REGEX = """["']?(?:images|imageUrls)["']?\s*[:=]\s*(\[.*?])""".toRegex()
         private val ALT_NAME_SEPARATOR = Regex("""[|/•,;]""")
+        private val UPDATED_ON_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ROOT)
         private val IMAGE_EXTENSION_REGEX = Regex("""\.(?:webp|jpe?g|png|gif)""", RegexOption.IGNORE_CASE)
     }
 }
