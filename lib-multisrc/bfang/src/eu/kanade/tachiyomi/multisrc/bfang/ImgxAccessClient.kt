@@ -119,7 +119,7 @@ internal class ImgxAccessClient(
 
     companion object {
         private const val PROOF_VERSION = "imgx-page-access-proof-v3"
-        private const val MAX_PAGES_PER_REQUEST = 10
+        private const val MAX_PAGES_PER_REQUEST = 5
         private val requestPathRegex = Regex("""requestPath:\s*"([^"]+)"""")
         private val chapterIdRegex = Regex("""chapterId:\s*(\d+)""")
         private val bootstrapUrlRegex = Regex("""bootstrapUrl:\s*"([^"]*)"""")

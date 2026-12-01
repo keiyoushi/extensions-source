@@ -405,8 +405,9 @@ abstract class Bfang : KeiSource() {
     override val supportsFilterFetching get() = true
 
     override suspend fun fetchFilterData(): JsonElement {
-        val document = client.get("$baseUrl/manga", Fetch.DOCUMENT).asJsoup()
-        val selects = document.select("form[data-manga-catalog-form] label.filter-field:has(select)").map { label ->
+        val form = client.get("$baseUrl/manga", Fetch.DOCUMENT).asJsoup()
+            .selectFirst("form[data-manga-catalog-form]")!!
+        val selects = form.select("label.filter-field:has(select)").map { label ->
             val select = label.selectFirst("select")!!
             SelectData(
                 title = label.selectFirst("span")!!.text(),
@@ -416,7 +417,7 @@ abstract class Bfang : KeiSource() {
                 },
             )
         }
-        val genres = document.select(".filter-option[data-genre]")
+        val genres = form.select(".filter-option[data-genre]")
             .mapNotNull { element ->
                 val id = element.attr("data-genre").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                 val name = element.selectFirst(".filter-name")?.text()?.takeIf { it.isNotEmpty() }
