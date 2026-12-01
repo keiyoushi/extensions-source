@@ -214,7 +214,7 @@ abstract class VineTheme :
                     }
                     // The ratio of height to width of a page is approximately 1.42
                     val numPages = (1.0 * size.h / size.w / 1.42).roundToInt()
-                    if (numPages == 1) {
+                    if (numPages < 2) {
                         result.add(Page(result.size, imageUrl = url))
                     } else {
                         val pageHeight = size.h / numPages
