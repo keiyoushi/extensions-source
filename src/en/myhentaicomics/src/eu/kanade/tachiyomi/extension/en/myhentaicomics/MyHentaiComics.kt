@@ -267,7 +267,10 @@ abstract class MyHentaiComics : KeiSource() {
                 thumbnail_url = document.selectFirst("div.comic-cover img")?.absUrl("src")?.encodeSpaces()
                 this.author = author
                 this.artist = author
-                genre = (categories + groups + parodies).joinToString(", ")
+                // Every name the site lists stays tappable: upstream showed artists,
+                // the fields work added parodies, and dropping either removes a chip the
+                // site itself offers.
+                genre = (categories + artists + groups + parodies).joinToString(", ")
                 status = SManga.COMPLETED
                 description = pagesText?.takeIf(String::isNotBlank)
             }
