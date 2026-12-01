@@ -1,134 +1,59 @@
 package keiyoushi.source.model
 
-import keiyoushi.utils.MarkdownDescription
-import java.math.BigDecimal
 import eu.kanade.tachiyomi.source.model.MangasPage as LibMangasPage
-import eu.kanade.tachiyomi.source.model.Page as LibPage
 import eu.kanade.tachiyomi.source.model.SChapter as LibSChapter
 import eu.kanade.tachiyomi.source.model.SManga as LibSManga
-import eu.kanade.tachiyomi.source.model.ThumbnailInfo as LibThumbnailInfo
 
-/**
- * Which of the lib's newer members the app has. An app has one when it declares it with the lib's name and JVM
- * signature; a member it lacks must never be touched, it throws a LinkageError.
- */
-internal object AppSupport {
-    private fun setters(cls: Class<*>): Set<String> = cls.methods
-        .filter { it.parameterTypes.size == 1 }
-        .mapTo(HashSet()) { "${it.name}(${it.parameterTypes[0].name})" }
+// The by-hand part of the conversions between core's models and the app's; the rest is generated with the models
+// (compiler/.../ModelProcessor.kt, BY_HAND there): url and title the app may leave unset, the description with what
+// the app can't show itself, the lock mark on a locked chapter's name, statuses the app lacks, and the legacy
+// aliases of ModelExtras.kt. An alias is only ever the source's: from the app, only the 1.7 member is filled (from
+// the app's legacy text when it lacks the member), and a model handed back unchanged keeps the app's legacy text.
 
-    private val manga by lazy { setters(LibSManga::class.java) }
-    private val chapter by lazy { setters(LibSChapter::class.java) }
-    private val page by lazy { setters(LibPage::class.java) }
-
-    private const val MODEL = "eu.kanade.tachiyomi.source.model"
-
-    val altTitles by lazy { "setAltTitles(java.util.List)" in manga }
-    val banner by lazy { "setBanner(java.lang.String)" in manga }
-    val mangaLanguage by lazy { "setLanguage(java.lang.String)" in manga }
-    val originalLanguage by lazy { "setOriginalLanguage(java.lang.String)" in manga }
-    val sexualContent by lazy { "setSexualContent($MODEL.SManga\$SexualContent)" in manga }
-    val score by lazy { "setScore(java.lang.Integer)" in manga }
-    val genres by lazy { "setGenres(java.util.List)" in manga }
-    val readingMode by lazy { "setReadingMode($MODEL.SManga\$ReadingMode)" in manga }
-    val rating by lazy { "setRating($MODEL.SManga\$Rating)" in manga }
-    val trackers by lazy { "setTrackers(java.util.Map)" in manga }
-    val links by lazy { "setLinks(java.util.List)" in manga }
-
-    val number by lazy { "setNumber(java.lang.String)" in chapter }
-    val volume by lazy { "setVolume(java.lang.String)" in chapter }
-    val scanlators by lazy { "setScanlators(java.util.List)" in chapter }
-    val chapterLanguage by lazy { "setLanguage(java.lang.String)" in chapter }
-    val contentAccess by lazy { "setContentAccess($MODEL.SChapter\$ContentAccess)" in chapter }
-    val note by lazy { "setNote(java.lang.String)" in chapter }
-    val thumbnail by lazy { "setThumbnail($MODEL.ThumbnailInfo)" in chapter }
-
-    val backgroundMusicUrl by lazy { "setBackgroundMusicUrl(java.lang.String)" in page }
+internal fun SManga.toLibByHand(lib: LibSManga) {
+    // An unset url or title stays unset, as the app expects of a details-only manga
+    if (url.isNotEmpty()) lib.url = url
+    if (title.isNotEmpty()) lib.title = title
+    lib.description = description
+    lib.status = when {
+        status == SManga.DROPPED && !AppSupport.mangaDropped -> SManga.CANCELLED
+        status == SManga.UPCOMING && !AppSupport.mangaUpcoming -> SManga.UNKNOWN
+        else -> status
+    }
+    val genresUnchanged = genres == appGenres.orEmpty()
+    lib.genre = (if (genreWritten) sourceGenre else appGenre.takeIf { genresUnchanged }) ?: genres.joinToString().ifEmpty { null }
+    // genre is a comma-joined list, as the app splits it
+    if (AppSupport.genres && genreWritten && genresUnchanged) lib.genres = sourceGenre.splitList()
 }
 
-internal fun SManga.toLib(): LibSManga = LibSManga.create().also {
-    it.url = url
-    it.title = title
-    it.thumbnail_url = thumbnail_url
-    it.artist = artist
-    it.author = author
-    it.status = status
-    it.description = fallbackDescription()
-    it.genre = genres.joinToString().ifEmpty { null }
-    it.update_strategy = update_strategy
-    it.memo = memo
-    it.initialized = initialized
-
-    if (AppSupport.altTitles) it.altTitles = altTitles
-    if (AppSupport.banner) it.banner = banner
-    if (AppSupport.mangaLanguage) it.language = language
-    if (AppSupport.originalLanguage) it.originalLanguage = originalLanguage
-    if (AppSupport.sexualContent) it.sexualContent = LibSManga.SexualContent.valueOf(sexualContent.name)
-    if (AppSupport.score) it.score = score
-    if (AppSupport.genres) it.genres = genres
-    if (AppSupport.readingMode) it.readingMode = readingMode?.let { mode -> LibSManga.ReadingMode.valueOf(mode.name) }
-    if (AppSupport.rating) it.rating = rating?.let { r -> LibSManga.Rating(r.value, r.max, r.votes) }
-    if (AppSupport.trackers) it.trackers = trackers
-    if (AppSupport.links) it.links = links.map { l -> LibSManga.Link(l.label, l.url, l.language) }
+internal fun LibSManga.toCoreByHand(core: SManga) {
+    core.url = runCatching { url }.getOrDefault("")
+    core.title = runCatching { title }.getOrDefault("")
+    core.description = description
+    if (!AppSupport.genres) core.genres = genre.splitList()
+    core.appGenre = genre
+    core.appGenres = core.genres
 }
 
-/** The description, with what the app can't show itself put in where it has a place: rating, alt titles, links. */
-private fun SManga.fallbackDescription(): String? {
-    val appShowsRating = (AppSupport.rating && rating != null) || (AppSupport.score && score != null)
-    val shownRating = if (appShowsRating) null else rating ?: score?.let { SManga.Rating(it / 10.0, 10) }
-    val shownAltTitles = altTitles.takeUnless { AppSupport.altTitles }.orEmpty()
-    val shownLinks = links.takeUnless { AppSupport.links }.orEmpty()
-    if (shownRating == null && shownAltTitles.isEmpty() && shownLinks.isEmpty()) return description
-
-    return MarkdownDescription.Builder()
-        .rating(shownRating?.value, shownRating?.max ?: 10, shownRating?.votes)
-        .markdown(description)
-        .altTitles(shownAltTitles)
-        .links(shownLinks.map { it.label to it.url })
-        .build()
+internal fun SChapter.toLibByHand(lib: LibSChapter) {
+    lib.name = if (!AppSupport.contentAccess && contentAccess.isLocked()) "🔒 $name" else name
+    val numberUnchanged = number == appNumber
+    lib.chapter_number = sourceChapterNumber ?: appChapterNumber.takeIf { numberUnchanged } ?: number?.toFloatOrNull() ?: -1f
+    val scanlatorsUnchanged = scanlators == appScanlators.orEmpty()
+    lib.scanlator = (if (scanlatorWritten) sourceScanlator else appScanlator.takeIf { scanlatorsUnchanged }) ?: scanlators.joinToString().ifEmpty { null }
+    if (AppSupport.number && numberUnchanged) sourceChapterNumber?.let { lib.number = it.toNumber() }
+    // scanlator is one group's name (or several the source joined its own way): never split
+    if (AppSupport.scanlators && scanlatorWritten && scanlatorsUnchanged) lib.scanlators = listOfNotNull(sourceScanlator)
 }
 
-internal fun LibSManga.toCore(): SManga = SManga().also {
-    it.url = url
-    // The app's SManga leaves title unset when it only knows the url
-    it.title = runCatching { title }.getOrDefault("")
-    it.thumbnail_url = thumbnail_url
-    it.artist = artist
-    it.author = author
-    it.status = status
-    it.description = description
-    it.update_strategy = update_strategy
-    it.memo = memo
-    it.initialized = initialized
-
-    if (AppSupport.altTitles) it.altTitles = altTitles
-    if (AppSupport.banner) it.banner = banner
-    if (AppSupport.mangaLanguage) it.language = language
-    if (AppSupport.originalLanguage) it.originalLanguage = originalLanguage
-    if (AppSupport.sexualContent) it.sexualContent = SManga.SexualContent.valueOf(sexualContent.name)
-    if (AppSupport.score) it.score = score
-    it.genres = (if (AppSupport.genres) genres else null).orEmpty().ifEmpty { genre.splitList() }
-    if (AppSupport.readingMode) it.readingMode = readingMode?.let { mode -> SManga.ReadingMode.valueOf(mode.name) }
-    if (AppSupport.rating) it.rating = rating?.let { r -> SManga.Rating(r.value, r.max, r.votes) }
-    if (AppSupport.trackers) it.trackers = trackers
-    if (AppSupport.links) it.links = links.map { l -> SManga.Link(l.label, l.url, l.language) }
-}
-
-internal fun SChapter.toLib(): LibSChapter = LibSChapter.create().also {
-    it.url = url
-    it.name = if (!AppSupport.contentAccess && contentAccess.isLocked()) "🔒 $name" else name
-    it.chapter_number = number?.toFloatOrNull() ?: -1f
-    it.scanlator = scanlators.joinToString().ifEmpty { null }
-    it.date_upload = date_upload
-    it.memo = memo
-
-    if (AppSupport.volume) it.volume = volume
-    if (AppSupport.number) it.number = number
-    if (AppSupport.scanlators) it.scanlators = scanlators
-    if (AppSupport.chapterLanguage) it.language = language
-    if (AppSupport.contentAccess) it.contentAccess = contentAccess.toLib()
-    if (AppSupport.note) it.note = note
-    if (AppSupport.thumbnail) it.thumbnail = thumbnail?.let { t -> LibThumbnailInfo(t.url, t.aspectRatio) }
+internal fun LibSChapter.toCoreByHand(core: SChapter) {
+    core.name = name
+    // number only from the app's own member: the app's chapter_number may be its parse of the name
+    if (!AppSupport.scanlators) core.scanlators = listOfNotNull(scanlator?.takeIf(String::isNotBlank))
+    core.appChapterNumber = chapter_number
+    core.appScanlator = scanlator
+    core.appNumber = core.number
+    core.appScanlators = core.scanlators
 }
 
 private fun SChapter.ContentAccess.isLocked() = when (this) {
@@ -137,43 +62,9 @@ private fun SChapter.ContentAccess.isLocked() = when (this) {
     is SChapter.ContentAccess.Scheduled -> unlockAt.toEpochMilliseconds() > System.currentTimeMillis()
 }
 
-private fun SChapter.ContentAccess.toLib() = when (this) {
-    SChapter.ContentAccess.Open -> LibSChapter.ContentAccess.Open
-    SChapter.ContentAccess.Unlocked -> LibSChapter.ContentAccess.Unlocked
-    SChapter.ContentAccess.Locked -> LibSChapter.ContentAccess.Locked
-    is SChapter.ContentAccess.Scheduled -> LibSChapter.ContentAccess.Scheduled(unlockAt)
-}
-
-internal fun LibSChapter.toCore(): SChapter = SChapter().also {
-    it.url = url
-    it.name = name
-    it.date_upload = date_upload
-    it.memo = memo
-
-    it.number = (if (AppSupport.number) number else null) ?: chapter_number.takeIf { n -> n >= 0 }?.toNumberString()
-    it.scanlators = (if (AppSupport.scanlators) scanlators else null).orEmpty().ifEmpty { scanlator.splitList() }
-    if (AppSupport.volume) it.volume = volume
-    if (AppSupport.chapterLanguage) it.language = language
-    if (AppSupport.contentAccess) {
-        it.contentAccess = when (val access = contentAccess) {
-            LibSChapter.ContentAccess.Open -> SChapter.ContentAccess.Open
-            LibSChapter.ContentAccess.Unlocked -> SChapter.ContentAccess.Unlocked
-            LibSChapter.ContentAccess.Locked -> SChapter.ContentAccess.Locked
-            is LibSChapter.ContentAccess.Scheduled -> SChapter.ContentAccess.Scheduled(access.unlockAt)
-        }
-    }
-    if (AppSupport.note) it.note = note
-    if (AppSupport.thumbnail) it.thumbnail = thumbnail?.let { t -> SChapter.Thumbnail(t.url, t.aspectRatio) }
-}
-
-internal fun Page.toLib(): LibPage = LibPage(index, url, imageUrl).also {
-    if (AppSupport.backgroundMusicUrl) it.backgroundMusicUrl = backgroundMusicUrl
-}
-
-internal fun LibPage.toCore() = Page(index, url, imageUrl, if (AppSupport.backgroundMusicUrl) backgroundMusicUrl else null)
-
 internal fun MangasPage.toLib() = LibMangasPage(mangas.map { it.toLib() }, hasNextPage)
 
-private fun String?.splitList() = this?.split(",")?.map(String::trim)?.filter(String::isNotEmpty).orEmpty()
+// Plain decimal text: 20240102f is "20240102", not "2.0240102E7"
+private fun Float.toNumber() = takeIf { it >= 0 }?.let { java.math.BigDecimal(it.toString()).stripTrailingZeros().toPlainString() }
 
-private fun Float.toNumberString() = BigDecimal(toString()).stripTrailingZeros().toPlainString()
+private fun String?.splitList() = this?.split(",")?.map(String::trim)?.filter(String::isNotEmpty).orEmpty()

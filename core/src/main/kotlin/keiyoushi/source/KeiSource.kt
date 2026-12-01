@@ -15,10 +15,12 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.RateLimitInterceptor
 import keiyoushi.network.fetch
 import keiyoushi.network.kind
+import keiyoushi.source.model.AppSupport
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.source.model.newSMangaUpdate
 import keiyoushi.source.model.toCore
 import keiyoushi.source.model.toLib
 import keiyoushi.utils.applicationContext
@@ -44,6 +46,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import okhttp3.brotli.Brotli
 import okhttp3.brotli.BrotliInterceptor
 import okhttp3.zstd.Zstd
@@ -64,6 +67,7 @@ import eu.kanade.tachiyomi.source.model.Page as LibPage
 import eu.kanade.tachiyomi.source.model.SChapter as LibSChapter
 import eu.kanade.tachiyomi.source.model.SManga as LibSManga
 import eu.kanade.tachiyomi.source.model.SMangaUpdate as LibSMangaUpdate
+import tachiyomix.source.Migration as LibMigration
 
 private val BASE_URL_FETCH_TIMEOUT = 10.seconds
 
@@ -261,7 +265,8 @@ abstract class KeiSource : HttpSource() {
      * @return a [MangasPage] containing the list of manga and whether there is a next page
      */
     protected open suspend fun getMangasByUrl(url: HttpUrl, page: Int): MangasPage {
-        val manga = getMangaByUrl(url)
+        // A manga resolved from its url has its details, as after a details update
+        val manga = getMangaByUrl(url)?.apply { initialized = true }
 
         return MangasPage(listOfNotNull(manga), hasNextPage = false)
     }
@@ -441,15 +446,19 @@ abstract class KeiSource : HttpSource() {
         check(updatesInFlight.putIfAbsent(key, true) == null) { "getMangaUpdate must not be called concurrently for same manga" }
 
         try {
-            val update = fetchMangaUpdate(manga.toCore(), chapters.map { it.toCore() }, fetchDetails, fetchChapters)
+            val stored = manga.toCore()
+            val update = fetchMangaUpdate(stored, chapters.map { it.toCore() }, fetchDetails, fetchChapters)
 
             return coroutineScope {
                 val details = async { update.manga() }
                 val chapterList = async { update.chapters() }
+                // Related manga cost requests: fetched only for an app that takes them
+                val related = update.related?.takeIf { AppSupport.mangaUpdateWithRelated }?.let { async { it() } }
 
-                LibSMangaUpdate(
+                newSMangaUpdate(
                     manga = details.await().apply { initialized = true }.toLib(),
                     chapters = chapterList.await().map { it.toLib() },
+                    related = related?.await()?.map { it.toLib() },
                 )
             }
         } finally {
@@ -523,6 +532,31 @@ abstract class KeiSource : HttpSource() {
     final override suspend fun getPageList(chapter: LibSChapter): List<LibPage> = getPageList(chapter.toCore()).map { it.toLib() }
 
     /**
+     * Returns the whole chapter as one download (an archive), for apps that ask for it (a preview API member: an app
+     * without it never calls this).
+     *
+     * @throws UnsupportedOperationException if the source doesn't support full chapter downloads.
+     */
+    open suspend fun getFullChapter(chapter: SChapter): Response = throw UnsupportedOperationException("Full chapter downloads are not supported")
+
+    final override suspend fun getFullChapter(chapter: LibSChapter): Response = getFullChapter(chapter.toCore())
+
+    /**
+     * Migrations of the source's stored manga, for apps that run them (a preview API member: an app without it never
+     * calls this).
+     */
+    open fun getMigrationList(): List<Migration> = emptyList()
+
+    final override fun getMigrations(): List<LibMigration> = getMigrationList().map(::MigrationToApp)
+
+    // Only an app that calls getMigrations, and so has tachiyomix.source.Migration, loads this
+    private class MigrationToApp(private val migration: Migration) : LibMigration {
+        override val version get() = migration.version
+
+        override suspend fun migrate(mangas: List<LibSManga>) = migration.migrate(mangas.map { it.toCore() }).map { (url, manga) -> url to manga?.toLib() }
+    }
+
+    /**
      * Returns the image url for [page]. Only called when [Page.imageUrl] is null.
      *
      * @param page the page whose image url has to be fetched.
@@ -547,6 +581,9 @@ abstract class KeiSource : HttpSource() {
         .url(page.imageUrl!!)
         .headers(headers)
         .build()
+
+    /** The request the app makes for [page]'s image, for a source that needs it itself. */
+    fun imageRequest(page: Page): Request = imageRequest(page.toLib())
 
     final override fun imageRequest(page: LibPage): Request {
         val request = getImageRequest(page.toCore())

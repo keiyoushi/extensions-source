@@ -1,3 +1,4 @@
 package keiyoushi.source.model
 
-class MangasPage(val mangas: List<SManga>, val hasNextPage: Boolean)
+/** A page of manga as sources build it; see the lib's `MangasPage`. */
+data class MangasPage(val mangas: List<SManga>, val hasNextPage: Boolean)
