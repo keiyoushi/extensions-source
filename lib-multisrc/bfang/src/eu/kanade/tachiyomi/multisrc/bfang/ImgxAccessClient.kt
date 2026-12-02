@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.vi.tuitruyen
+package eu.kanade.tachiyomi.multisrc.bfang
 
 import keiyoushi.network.Fetch
 import keiyoushi.network.post
@@ -41,8 +41,8 @@ internal class ImgxAccessClient(
         val bootstrapProof = ImgxCrypto.base64UrlEncode(ImgxCrypto.randomBytes(32))
         val bootstrap = client.post(
             "$baseUrl${config.bootstrapUrl}",
-            jsonHeaders(),
-            Fetch.XHR,
+            jsonHeaders,
+            fetch,
             BootstrapRequest(
                 readerPublicKey = keyPair.publicKey,
                 bootstrapProof = bootstrapProof,
@@ -83,8 +83,8 @@ internal class ImgxAccessClient(
             )
             val response = client.post(
                 "$baseUrl${config.requestPath}",
-                jsonHeaders(),
-                Fetch.XHR,
+                jsonHeaders,
+                fetch,
                 PageAccessRequest(
                     pageIndexes = indexes,
                     pageAccessProof = PageAccessProof(
@@ -114,26 +114,27 @@ internal class ImgxAccessClient(
         }
     }
 
-    private fun jsonHeaders(): Headers = Headers.Builder()
-        .set("Accept", "application/json")
-        .set("Content-Type", "application/json")
-        .set("Origin", baseUrl)
-        .set("Referer", chapterUrl)
-        .build()
+    private val jsonHeaders = Headers.headersOf("Accept", "application/json")
+    private val fetch = Fetch.XHR.from(chapterUrl)
 
     companion object {
         private const val PROOF_VERSION = "imgx-page-access-proof-v3"
         private const val MAX_PAGES_PER_REQUEST = 5
+        private val requestPathRegex = Regex("""requestPath:\s*"([^"]+)"""")
+        private val chapterIdRegex = Regex("""chapterId:\s*(\d+)""")
+        private val bootstrapUrlRegex = Regex("""bootstrapUrl:\s*"([^"]*)"""")
+        private val initialIndexesRegex = Regex("""initialIndexes:\s*\[([^\]]*)\]""")
+        private val scriptMediaRegex = Regex("""media:\s*(\[[\s\S]*?\])\s*,\s*\n\s*connection:""")
 
         fun parseBootstrapConfig(document: Document): ReaderBootstrapConfig {
             val allText = document.select("script").joinToString("\n") { it.data() } +
                 "\n" + document.html()
 
-            val requestPath = Regex("""requestPath:\s*"([^"]+)"""").find(allText)?.groupValues?.get(1)
-            val chapterId = Regex("""chapterId:\s*(\d+)""").find(allText)?.groupValues?.get(1)?.toLongOrNull()
-            val bootstrapUrl = Regex("""bootstrapUrl:\s*"([^"]*)"""").find(allText)?.groupValues?.get(1)
+            val requestPath = requestPathRegex.find(allText)?.groupValues?.get(1)
+            val chapterId = chapterIdRegex.find(allText)?.groupValues?.get(1)?.toLongOrNull()
+            val bootstrapUrl = bootstrapUrlRegex.find(allText)?.groupValues?.get(1)
                 .orEmpty()
-            val initialIndexes = Regex("""initialIndexes:\s*\[([^\]]*)\]""").find(allText)
+            val initialIndexes = initialIndexesRegex.find(allText)
                 ?.groupValues
                 ?.get(1)
                 ?.split(',')
@@ -172,7 +173,7 @@ internal class ImgxAccessClient(
         ): ByteArray {
             val indexes = pageIndexes.joinToString(",", prefix = "[", postfix = "]")
             return """["$PROOF_VERSION","$readerInstanceId",$chapterId,"$requestPath","",$indexes,$issuedAt,$sequence,"$publicKeyHash"]"""
-                .toByteArray(Charsets.UTF_8)
+                .encodeToByteArray()
         }
 
         fun encryptedMedia(document: Document): List<ReaderMediaEntry> {
@@ -180,7 +181,7 @@ internal class ImgxAccessClient(
             val mediaJson = root?.attr("data-reader-imgx-media").orEmpty()
             val decoded = if (mediaJson.isBlank()) {
                 // Some chapters only embed media in the worker INIT script.
-                val scriptMedia = Regex("""media:\s*(\[[\s\S]*?\])\s*,\s*\n\s*connection:""")
+                val scriptMedia = scriptMediaRegex
                     .find(document.html())
                     ?.groupValues
                     ?.get(1)
@@ -201,10 +202,3 @@ internal class ImgxAccessClient(
         }
     }
 }
-
-@kotlinx.serialization.Serializable
-private class BootstrapRequest(
-    val readerPublicKey: String,
-    val bootstrapProof: String,
-    val initialPageIndexes: List<Int>,
-)

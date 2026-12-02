@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.vi.moetruyen.cipher
+package keiyoushi.lib.aessiv
 
 import java.math.BigInteger
 import java.nio.ByteBuffer
@@ -9,7 +9,7 @@ import java.nio.ByteOrder
  * Body: nonce(12) || ciphertext || tag(16).
  * Matches libsodium crypto_aead_chacha20poly1305_ietf_decrypt.
  */
-internal object ChaCha20Poly1305 {
+object ChaCha20Poly1305 {
 
     private fun rotl(x: Int, n: Int): Int = (x shl n) or (x ushr (32 - n))
 

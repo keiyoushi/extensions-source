@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.vi.tuitruyen.cipher
+package keiyoushi.lib.aessiv
 
 import keiyoushi.utils.sha256
 import java.math.BigInteger
@@ -10,7 +10,7 @@ import java.nio.ByteOrder
  * Body: nonce(24) || mac(16) || ciphertext.
  * Plaintext = SHA-256(aad) || image.
  */
-internal object Xsalsa20Poly1305 {
+object Xsalsa20Poly1305 {
 
     private fun rotl(a: Int, b: Int): Int = (a shl b) or (a ushr (32 - b))
 

@@ -1,15 +1,16 @@
-package eu.kanade.tachiyomi.extension.vi.moetruyen
+package eu.kanade.tachiyomi.multisrc.bfang
 
 import android.util.Base64
-import eu.kanade.tachiyomi.extension.vi.moetruyen.cipher.Aegis128l
-import eu.kanade.tachiyomi.extension.vi.moetruyen.cipher.Aegis256
-import eu.kanade.tachiyomi.extension.vi.moetruyen.cipher.AesCbcHmac
-import eu.kanade.tachiyomi.extension.vi.moetruyen.cipher.ChaCha20Poly1305
-import eu.kanade.tachiyomi.extension.vi.moetruyen.cipher.XChaCha20Poly1305
-import eu.kanade.tachiyomi.extension.vi.moetruyen.cipher.Xsalsa20Poly1305
+import keiyoushi.lib.aessiv.Aegis128l
+import keiyoushi.lib.aessiv.Aegis256
+import keiyoushi.lib.aessiv.AesCbcHmac
 import keiyoushi.lib.aessiv.AesGcmSiv
 import keiyoushi.lib.aessiv.AesSiv
+import keiyoushi.lib.aessiv.ChaCha20Poly1305
+import keiyoushi.lib.aessiv.XChaCha20Poly1305
+import keiyoushi.lib.aessiv.Xsalsa20Poly1305
 import keiyoushi.lib.ece.Ece
+import keiyoushi.utils.aesGcm
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.readIntBigEndian
 import keiyoushi.utils.sha256
@@ -20,10 +21,7 @@ import java.security.PrivateKey
 import java.security.SecureRandom
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
-import javax.crypto.Cipher
 import javax.crypto.KeyAgreement
-import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.SecretKeySpec
 
 internal object ImgxCrypto {
     private val secureRandom = SecureRandom()
@@ -39,9 +37,8 @@ internal object ImgxCrypto {
         return Base64.decode(padded, Base64.DEFAULT)
     }
 
-    fun aesGcmDecrypt(key: ByteArray, iv: ByteArray, aad: ByteArray, ciphertext: ByteArray): ByteArray = Cipher.getInstance("AES/GCM/NoPadding").run {
-        init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
-        if (aad.isNotEmpty()) updateAAD(aad)
+    fun aesGcmDecrypt(key: ByteArray, iv: ByteArray, aad: ByteArray, ciphertext: ByteArray): ByteArray = aesGcm(key, iv).run {
+        updateAAD(aad)
         doFinal(ciphertext)
     }
 
@@ -70,12 +67,12 @@ internal object ImgxCrypto {
         return EcdhKeyPair(keyPair.private, point)
     }
 
-    fun channelAad(ownPublic: String, peerPublic: String, proof: String): ByteArray = """["imgx-reader-channel-v1","$ownPublic","$peerPublic","$proof"]""".toByteArray(Charsets.UTF_8)
+    fun channelAad(ownPublic: String, peerPublic: String, proof: String): ByteArray = """["imgx-reader-channel-v1","$ownPublic","$peerPublic","$proof"]""".encodeToByteArray()
 
     fun deriveChannelKey(sharedSecret: ByteArray, proof: String): ByteArray = Ece.hkdf(
         ikm = sharedSecret,
-        salt = proof.toByteArray(Charsets.UTF_8),
-        info = "imgx-reader-channel-v1".toByteArray(Charsets.UTF_8),
+        salt = proof.encodeToByteArray(),
+        info = "imgx-reader-channel-v1".encodeToByteArray(),
         length = 32,
     )
 
@@ -93,7 +90,7 @@ internal object ImgxCrypto {
                 channelAad(keyPair.publicKey, sealed.publicKey, proof),
                 base64UrlDecode(sealed.ciphertext),
             )
-            val pages = String(plain, Charsets.UTF_8).parseAs<List<ImgxPageAccess>>()
+            val pages = plain.decodeToString().parseAs<List<ImgxPageAccess>>()
             return pages.map { page ->
                 val grant = page.grant ?: return@map page
                 val ck = grant.channelKeys ?: return@map page
@@ -102,8 +99,6 @@ internal object ImgxCrypto {
                     pageIndex = page.pageIndex,
                     storageKey = page.storageKey,
                     downloadUrl = page.downloadUrl,
-                    width = page.width,
-                    height = page.height,
                     grant = ImgxGrant(
                         version = grant.version,
                         algorithm = grant.algorithm,
@@ -137,16 +132,16 @@ internal object ImgxCrypto {
         require(ck.version == "IMGX-READER-PAGE-KEY-v1") { "IMGX page key version unsupported: ${ck.version}" }
         val pageKey = Ece.hkdf(
             shared,
-            proof.toByteArray(Charsets.UTF_8),
-            "IMGX-READER-PAGE-KEY-v1".toByteArray(Charsets.UTF_8),
+            proof.encodeToByteArray(),
+            "IMGX-READER-PAGE-KEY-v1".encodeToByteArray(),
             32,
         )
         try {
             val grant = page.grant!!
             val aad = """["${ck.version}",["${keyPair.publicKey}","${sealed.publicKey}","$proof"],${page.pageIndex},"${page.storageKey}","${grant.imageId.orEmpty()}",${grant.issuedAt},${grant.expiresAt},"${grant.nonce.orEmpty()}","${grant.signature.orEmpty()}"]"""
-                .toByteArray(Charsets.UTF_8)
+                .encodeToByteArray()
             val plain = aesGcmDecrypt(pageKey, base64UrlDecode(ck.iv), aad, base64UrlDecode(ck.ciphertext))
-            return String(plain, Charsets.UTF_8).parseAs()
+            return plain.decodeToString().parseAs()
         } finally {
             pageKey.fill(0)
         }
@@ -166,7 +161,7 @@ internal object ImgxCrypto {
                 channelAad(keyPair.publicKey, sealed.publicKey, proof),
                 base64UrlDecode(sealed.ciphertext),
             )
-            val list = String(plain, Charsets.UTF_8).parseAs<List<ReaderCapability>>()
+            val list = plain.decodeToString().parseAs<List<ReaderCapability>>()
             return list.firstOrNull()
                 ?: throw IllegalStateException("IMGX capability empty")
         } finally {
@@ -215,7 +210,7 @@ internal object ImgxCrypto {
 
     private fun deriveWrapKey(input: String, length: Int): ByteArray {
         val output = ByteArray(length)
-        var hash = fnv1a(input.toByteArray(Charsets.UTF_8))
+        var hash = fnv1a(input.encodeToByteArray())
         for (index in 0 until length) {
             if (index % 4 == 0) {
                 hash = xorshift32(hash + index + GOLDEN)
@@ -300,7 +295,7 @@ internal object ImgxCrypto {
                 storageKey.trimStart('/'),
                 width.toString(),
                 height.toString(),
-            ).joinToString(".").toByteArray(Charsets.UTF_8)
+            ).joinToString(".").encodeToByteArray()
             return aesGcmDecrypt(
                 key,
                 encrypted.copyOfRange(13, 25),
@@ -362,14 +357,14 @@ internal object ImgxCrypto {
         val derived = Ece.hkdf(
             ikm = key,
             salt = header.copyOfRange(13, 45),
-            info = "IMGX-v4.envelope".toByteArray(Charsets.UTF_8),
+            info = "IMGX-v4.envelope".encodeToByteArray(),
             length = 64,
         )
         val envelopeKey = derived.copyOfRange(0, 32)
         val contentKey = derived.copyOfRange(32, 64)
         try {
             val contextJson = """["IMGX-v4","$imageId","${storageKey.trimStart('/')}"]"""
-                .toByteArray(Charsets.UTF_8)
+                .encodeToByteArray()
             val envelope = aesGcmDecrypt(
                 envelopeKey,
                 header.copyOfRange(45, 57),
@@ -407,7 +402,7 @@ internal object ImgxCrypto {
                     val p06Key = Ece.hkdf(
                         ikm = contentKey,
                         salt = ByteArray(32),
-                        info = "IMGX-v4.p06".toByteArray(Charsets.UTF_8),
+                        info = "IMGX-v4.p06".encodeToByteArray(),
                         length = 64,
                     )
                     try {
@@ -425,7 +420,7 @@ internal object ImgxCrypto {
                     val sivKey = Ece.hkdf(
                         ikm = contentKey,
                         salt = ByteArray(32),
-                        info = "IMGX-v4.p08".toByteArray(Charsets.UTF_8),
+                        info = "IMGX-v4.p08".encodeToByteArray(),
                         length = 64,
                     )
                     try {
