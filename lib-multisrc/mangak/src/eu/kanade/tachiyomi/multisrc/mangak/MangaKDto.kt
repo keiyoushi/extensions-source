@@ -113,8 +113,6 @@ class InitialMangaDto(
             type?.name?.takeIf { it != "other" }?.let { add(it.replaceFirstChar(Char::uppercase)) }
             addAll((demographics.orEmpty() + formats.orEmpty() + genres.orEmpty()).map { it.name })
             if (includeTags) {
-                // Tags describe what a work contains, not what it is about; keeping them out
-                // of the default chip row lets Mihon map the genre chips to the genre filter.
                 addAll(tags.orEmpty().map { it.name })
             }
         }.distinctBy { it.lowercase() }.joinToString().ifEmpty { null }

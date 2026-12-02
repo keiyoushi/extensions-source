@@ -15,7 +15,6 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
-import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -83,15 +82,11 @@ abstract class MangaKSource :
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        // ToonTop answers q + tag with HTTP 500 and the other two sites silently narrow the
-        // tag's results, so the Tag filter wins over the text query.
-        val tagText = filters.filterIsInstance<TagFilter>().firstOrNull()?.state?.trim().orEmpty()
-
         val url = "$apiUrl/titles/search".toHttpUrl().newBuilder().apply {
             addQueryParameter("page", page.toString())
             addQueryParameter("limit", DEFAULT_PAGE_LIMIT)
 
-            if (query.isNotBlank() && tagText.isEmpty()) {
+            if (query.isNotBlank()) {
                 val filteredQuery = query.filter { it.isLetterOrDigit() || it == ' ' }
                     .trim()
                     .take(QUERY_LENGTH_LIMIT)
@@ -172,23 +167,8 @@ abstract class MangaKSource :
             null
         }
 
-        val details = title?.await()?.toSManga(manga.url, includeTags) ?: manga
-        if (details.genre.isNullOrBlank()) {
-            // ToonTop's SSR payload omits the work's genres; its page's genre links are the
-            // same names as the source's GenreList and are what the chip row needs.
-            details.genre = fetchPageGenres(getMangaUrl(manga))
-        }
-        SMangaUpdate(details, chapterList?.await() ?: chapters)
+        SMangaUpdate(title?.await()?.toSManga(manga.url, includeTags) ?: manga, chapterList?.await() ?: chapters)
     }
-
-    private suspend fun fetchPageGenres(url: String): String? = client.get(url, Fetch.DOCUMENT)
-        .asJsoup()
-        .select("a[href*='/genres/']")
-        .map { it.text().trim() }
-        .filter { it.isNotEmpty() }
-        .distinct()
-        .joinToString(", ")
-        .ifEmpty { null }
 
     private suspend fun fetchTitle(url: String): InitialMangaDto? = client.get(url, Fetch.DOCUMENT)
         .extractNextJs<MangaPageDto> { it is JsonObject && "pageProps" in it }
@@ -297,8 +277,6 @@ abstract class MangaKSource :
         private const val PREF_EXCLUDED_GENRES_KEY = "pref_blacklist"
         private const val PREF_INCLUDE_TAGS_KEY = "pref_include_tags"
 
-        // The sites' work pages show genres as chips and keep tags in a separate section.
-        // Off by default so the chip row is the site's genres; the Tag filter still covers tags.
         private const val PREF_INCLUDE_TAGS_DEFAULT = false
         private const val FALLBACK_IMAGE_HOST = "rx.rzyn.net"
         private const val DEFAULT_PAGE_LIMIT = "24"
