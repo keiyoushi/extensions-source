@@ -12,12 +12,14 @@ import eu.kanade.tachiyomi.multisrc.catharsis.ReaderPassRequest
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
+import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.webviewpatch.ensureRequestedWithStripped
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
+import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -39,6 +41,8 @@ import org.jsoup.nodes.Document
 import java.io.IOException
 import kotlin.time.Clock
 import kotlin.time.Instant
+
+private const val MAX_CHAPTER_NUMBER = 5_000
 
 @Source
 abstract class Aedex :
@@ -89,6 +93,34 @@ abstract class Aedex :
     override fun OkHttpClient.Builder.addReaderInterceptors(): OkHttpClient.Builder = addInterceptor(bearerInterceptor).addInterceptor(ImageInterceptor(::renewSession))
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/$mangaPath/${chapter.url}"
+
+    // The backend's chapter list is full of decoys, the series page has the real one
+    override suspend fun fetchMangaUpdate(
+        manga: SManga,
+        chapters: List<SChapter>,
+        fetchDetails: Boolean,
+        fetchChapters: Boolean,
+    ): SMangaUpdate {
+        val update = super.fetchMangaUpdate(manga, chapters, fetchDetails, fetchChapters)
+        return SMangaUpdate(update.manga) {
+            val scanlator = update.chapters().firstOrNull()?.scanlator
+            val published = client.get("$baseUrl/$mangaPath/${manga.url}", Fetch.DOCUMENT).asJsoup().pageChapters()
+                .filter { it.estado == null || it.estado == "publicado" }
+            // Decoys use season 999 and numbers near 10M; no real series reaches 20 seasons or 5000 chapters
+            val real = published.filter { (it.temporada ?: 1) < 20 && it.numero < MAX_CHAPTER_NUMBER }
+            if (published.isNotEmpty() && real.isEmpty()) throw Exception("Only decoy chapters found")
+            val result = real
+                .sortedWith(compareByDescending<ChapterDto> { it.temporada }.thenByDescending { it.numero })
+                .map { it.toSChapter(manga.url, scanlator, chapterDate(it)) }
+            // Real chapters never vanish all at once. Library chapters that look like decoys are ignored,
+            // so a library already poisoned can still heal.
+            val known = chapters.filter { it.chapter_number < MAX_CHAPTER_NUMBER }.map { it.url }.toSet()
+            if (known.isNotEmpty() && result.none { it.url in known }) {
+                throw Exception("The chapter list shares nothing with the library, refusing to replace it")
+            }
+            result
+        }
+    }
 
     // fecha_publicacion has no offset; the site shows date_created
     override fun chapterDate(chapter: ChapterDto) = Instant.tryParse(chapter.dateCreated)
