@@ -90,6 +90,7 @@ abstract class TeamX : KeiSource() {
         if (query.isNotEmpty()) {
             val url = "$baseUrl/search".toHttpUrl().newBuilder()
                 .addQueryParameter("keyword", query)
+                .apply { if (page > 1) addQueryParameter("page", page.toString()) }
                 .build()
 
             val document = client.get(url, Fetch.DOCUMENT).asJsoup()
@@ -102,7 +103,7 @@ abstract class TeamX : KeiSource() {
                 }
             }
 
-            return MangasPage(mangas, false)
+            return MangasPage(mangas, document.selectFirst(".tx-pager > a.tx-pager-btn:last-child") != null)
         }
 
         val url = "$baseUrl/series".toHttpUrl().newBuilder().apply {
