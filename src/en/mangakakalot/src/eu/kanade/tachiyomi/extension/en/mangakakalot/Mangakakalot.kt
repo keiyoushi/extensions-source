@@ -13,7 +13,7 @@ import kotlin.time.Duration.Companion.seconds
 abstract class Mangakakalot : MangaBox() {
 
     override val mirrorLegacyMap = mapOf(
-        "https://www.katamanga.com" to false,
+        "https://www.mangagoku.com" to false,
         "https://www.mangakakalove.com" to true,
     )
 
