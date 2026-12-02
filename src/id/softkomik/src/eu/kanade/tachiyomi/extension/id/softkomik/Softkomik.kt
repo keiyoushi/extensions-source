@@ -121,7 +121,7 @@ abstract class Softkomik : KeiSource() {
         return getMangaDetails(slug).apply { initialized = true }
     }
 
-    // softkomik.app CryptoJS-encrypts the detail and chapter page data in `pageProps._stk`, softkomik.online sends it as is.
+    // softkomik.app CryptoJS-encrypts the detail and chapter page data in `pageProps._stk`, v2.softkomik.online sends it as is.
     private suspend inline fun <reified T> getPageProps(url: String): T {
         val document = client.get(url, Fetch.XHR).asJsoup()
         val stk = document.extractNextJs<EncryptedPropsDto>()?.stk
