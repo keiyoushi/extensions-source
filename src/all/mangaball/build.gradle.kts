@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Manga Ball"
-    versionCode = 7
+    versionCode = 8
     contentWarning = ContentWarning.MIXED
     libVersion = "1.6"
 
@@ -17,7 +17,7 @@ keiyoushi {
     ).forEach {
         source {
             lang = it
-            baseUrl = "https://mangaball.com"
+            baseUrl = "https://mangaball.net"
         }
     }
 

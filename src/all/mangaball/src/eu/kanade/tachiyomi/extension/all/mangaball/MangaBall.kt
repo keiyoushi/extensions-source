@@ -282,7 +282,7 @@ abstract class MangaBall :
 }
 
 private const val NSFW_PREF = "nsfw_pref"
-private const val LEGACY_HOST = "mangaball.net"
+private const val LEGACY_HOST = "mangaball.com"
 
 // OkHttp 5 appends "; charset=utf-8" when a request body is built from a String, and this API
 // rejects any Content-Type other than a bare "application/json" with HTTP 400.
