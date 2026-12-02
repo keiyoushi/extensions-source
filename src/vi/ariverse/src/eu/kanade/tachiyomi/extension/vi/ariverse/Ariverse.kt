@@ -22,8 +22,6 @@ import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
@@ -55,21 +53,39 @@ abstract class Ariverse :
 
     // ============================== Auth ====================================
 
+    @Volatile
     private var cachedAuthToken: String? = null
+
+    @Volatile
+    private var notLoggedIn = false
+
+    @Volatile
     private var r18ConfirmSent = false
+
     private val authMutex = Mutex()
 
+    // WebView respawned per read — skip while logged out, re-arm on auth failure.
     private suspend fun loadAuthToken() {
+        if (cachedAuthToken != null || notLoggedIn) {
+            confirmR18()
+            return
+        }
         authMutex.withLock {
-            // Re-read whenever the cache is empty so users can log in via WebView
-            // and retry without restarting the app.
-            if (cachedAuthToken == null) {
-                cachedAuthToken = runCatching { getLocalStorage(baseUrl, "token") }
-                    .getOrNull()
-                    ?.takeIf { it.isNotBlank() }
+            if (cachedAuthToken == null && !notLoggedIn) {
+                val token = runCatching { getLocalStorage(baseUrl, "token") }.getOrNull()
+                if (token.isNullOrBlank()) {
+                    notLoggedIn = true
+                } else {
+                    cachedAuthToken = token
+                }
             }
         }
         confirmR18()
+    }
+
+    private suspend fun retryLoginCheck() {
+        authMutex.withLock { notLoggedIn = false }
+        loadAuthToken()
     }
 
     private suspend fun confirmR18() {
@@ -202,7 +218,13 @@ abstract class Ariverse :
     // ============================== Details + Chapters ====================
 
     private suspend fun getStoryDetail(slug: String): Story {
-        val response = client.get("$apiUrl/stories/$slug", Fetch.XHR, ensureSuccess = false)
+        var response = client.get("$apiUrl/stories/$slug", Fetch.XHR, ensureSuccess = false)
+        // May have failed because the user just logged in and the token was not loaded yet.
+        if (!response.isSuccessful && cachedAuthToken == null) {
+            response.close()
+            retryLoginCheck()
+            response = client.get("$apiUrl/stories/$slug", Fetch.XHR, ensureSuccess = false)
+        }
         if (response.isSuccessful) return response.parseAs<StoryDetailResponse>().data
 
         val code = response.code
@@ -218,29 +240,27 @@ abstract class Ariverse :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         loadAuthToken()
         val slug = manga.url.substringAfterLast("/")
 
-        val updatedManga = if (fetchDetails) {
-            async { getStoryDetail(slug).toSManga(imageUrl, fullDetails = true) }
-        } else {
-            null
-        }
-
-        val updatedChapters = if (fetchChapters) {
-            async {
-                client.get("$apiUrl/stories/$slug/chapters", Fetch.XHR)
-                    .parseAs<ChapterListResponse>().data.toSChapters()
-                    .sortedByDescending { it.chapter_number }
-            }
-        } else {
-            null
-        }
-
-        SMangaUpdate(
-            manga = updatedManga?.await() ?: manga,
-            chapters = updatedChapters?.await() ?: chapters,
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    getStoryDetail(slug).toSManga(imageUrl, fullDetails = true)
+                } else {
+                    manga
+                }
+            },
+            chapters = {
+                if (fetchChapters) {
+                    client.get("$apiUrl/stories/$slug/chapters", Fetch.XHR)
+                        .parseAs<ChapterListResponse>().data.toSChapters()
+                        .sortedByDescending { it.chapter_number }
+                } else {
+                    chapters
+                }
+            },
         )
     }
 
@@ -248,11 +268,18 @@ abstract class Ariverse :
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         loadAuthToken()
-        val parts = chapter.url.trim('/').split("/")
-        val storySlug = parts.getOrElse(2) { "" }
-        val chapterSlug = parts.getOrElse(3) { "" }
+        val segments = (baseUrl + chapter.url).toHttpUrl().pathSegments
+        val storySlug = segments[2]
+        val chapterSlug = segments[3]
         val url = "$apiUrl/stories/$storySlug/chapters/$chapterSlug".toHttpUrl()
-        val chapterDetail = client.get(url, Fetch.XHR).parseAs<ChapterDetailResponse>().data
+        var chapterDetail = client.get(url, Fetch.XHR).parseAs<ChapterDetailResponse>().data
+
+        if (chapterDetail.contentLocked && cachedAuthToken == null) {
+            retryLoginCheck()
+            if (cachedAuthToken != null) {
+                chapterDetail = client.get(url, Fetch.XHR).parseAs<ChapterDetailResponse>().data
+            }
+        }
 
         if (chapterDetail.contentLocked) {
             val hint = chapterDetail.contentGatingMessage
@@ -277,9 +304,7 @@ abstract class Ariverse :
     override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
         loadAuthToken()
         val slug = manga.url.substringAfterLast("/")
-        val genreSlug = manga.memo["genreSlug"]?.stringOrNull
-            ?: runCatching { getStoryDetail(slug).genres?.firstOrNull()?.slug }.getOrNull()
-            ?: return emptyList()
+        val genreSlug = manga.memo["genreSlug"]?.stringOrNull ?: return emptyList()
 
         val result = client.get(
             "$apiUrl/stories".toHttpUrl().newBuilder()
