@@ -3,7 +3,7 @@ plugins {
 }
 
 keiyoushi {
-    baseVersionCode = 11
+    baseVersionCode = 14
     libVersion = "1.6"
 
     deeplink {
