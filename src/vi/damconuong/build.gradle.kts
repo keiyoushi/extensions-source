@@ -6,23 +6,18 @@ plugins {
 
 keiyoushi {
     name = "DamCoNuong"
-    versionCode = 23
+    versionCode = 24
     contentWarning = ContentWarning.NSFW
     libVersion = "1.6"
 
     source {
         lang = "vi"
         baseUrl {
-            custom("https://damconuong.help")
+            custom("https://damconuong.cafe")
         }
     }
 
     deeplink {
         path("/truyen/..*")
     }
-}
-
-dependencies {
-    implementation(project(":lib:imagedecoder"))
-    implementation(project(":lib:synchrony"))
 }
