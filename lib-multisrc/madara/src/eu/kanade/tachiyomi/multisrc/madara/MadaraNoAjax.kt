@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.multisrc.madara
 
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.SManga
@@ -54,7 +55,18 @@ abstract class MadaraNoAjax : MadaraBase() {
     }
 
     protected open suspend fun archivePage(page: Int, order: String, path: String = "/$mangaSubString/", query: String = ""): MangasPage {
-        val document = client.get(archiveUrlBuilder(page, order, path, query).build(), Fetch.DOCUMENT).asJsoup()
+        val response = client.get(archiveUrlBuilder(page, order, path, query).build(), Fetch.DOCUMENT, ensureSuccess = false)
+        // Some sites keep the "load more" button on their last page, so the page after it is a 404
+        if (response.code == 404 && page > 1) {
+            response.close()
+            return MangasPage(emptyList(), false)
+        }
+        if (!response.isSuccessful) {
+            val code = response.code
+            response.close()
+            throw HttpException(code)
+        }
+        val document = response.asJsoup()
         return MangasPage(parseArchive(document), document.selectFirst(nextPageSelector()) != null)
     }
 
