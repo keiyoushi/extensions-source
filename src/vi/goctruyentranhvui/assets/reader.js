@@ -12,7 +12,7 @@
             }
         }
 
-        window.scrollTo(0, document.body.scrollHeight);
+        window.scrollBy(0, Math.max(window.innerHeight * 4, 1));
         var imgs = document.querySelectorAll('.img-block img');
         if (!imgs || imgs.length === 0) {
             imgs = document.querySelectorAll('div.image-section .img-block img');
@@ -45,8 +45,10 @@
                 }
             }
         }
-        return { needLogin: isBlocked, urls: urls };
+        var pageHeight = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
+        var reachedBottom = window.scrollY + window.innerHeight >= pageHeight - 1;
+        return { needLogin: isBlocked, urls: urls, done: reachedBottom };
     } catch (e) {
-        return { needLogin: false, urls: [] };
+        return { needLogin: false, urls: [], done: false };
     }
 })()

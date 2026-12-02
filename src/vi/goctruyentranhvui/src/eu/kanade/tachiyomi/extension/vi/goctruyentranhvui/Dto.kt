@@ -82,4 +82,5 @@ class MangaDto(
 class WebViewResultDto(
     val needLogin: Boolean = false,
     val urls: List<String> = emptyList(),
+    val done: Boolean = false,
 )
