@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.multisrc.khotruyen
+package eu.kanade.tachiyomi.extension.vi.khotruyen
 
 import eu.kanade.tachiyomi.source.model.Filter
 

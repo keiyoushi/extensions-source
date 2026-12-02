@@ -1,10 +1,11 @@
-package eu.kanade.tachiyomi.multisrc.khotruyen
+package eu.kanade.tachiyomi.extension.vi.khotruyen
 
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
@@ -21,13 +22,13 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Response
 
+@Source
 abstract class KhoTruyen : KeiSource() {
 
-    protected open val contentRating: ContentRating get() = ContentRating.SAFE
+    val contentWarning get() = if (name.contains("Hentai")) ContentRating.NSFW else ContentRating.SAFE
 
     protected open val apiUrl: String
         get() = "https://api." + baseUrl.toHttpUrl().host
@@ -65,7 +66,7 @@ abstract class KhoTruyen : KeiSource() {
         perPage: Int = 20,
     ): HttpUrl = "$apiUrl/api/stories".toHttpUrl().newBuilder().apply {
         addQueryParameter("filter", "manga")
-        addQueryParameter("rating", contentRating.apiValue)
+        addQueryParameter("rating", contentWarning.apiValue)
         addQueryParameter("sort", sort)
         addQueryParameter("page", page.toString())
         addQueryParameter("perPage", perPage.toString())
@@ -91,7 +92,7 @@ abstract class KhoTruyen : KeiSource() {
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
         val story = fetchStory(slug)
         if (!story.isImageStory()) return null
-        if (story.isAdult != (contentRating == ContentRating.NSFW)) return null
+        if (story.isAdult != (contentWarning == ContentRating.NSFW)) return null
 
         return story.toSManga(apiUrl).apply { initialized = true }
     }
@@ -116,16 +117,16 @@ abstract class KhoTruyen : KeiSource() {
         .build()
 
     private fun mangaSlug(manga: SManga): String {
-        val url = "$baseUrl${manga.url}".toHttpUrlOrNull() ?: throw Exception("Invalid manga URL")
-        return url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: throw Exception("Invalid manga URL")
+        val segments = (baseUrl + manga.url).toHttpUrl().pathSegments
+        return segments[1]
     }
 
     // =============================== Pages ===============================
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val url = "$baseUrl${chapter.url}".toHttpUrlOrNull() ?: throw Exception("Invalid chapter URL")
-        val storySlug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: throw Exception("Invalid chapter URL")
-        val chapterSlug = url.pathSegments.getOrNull(3)?.takeIf { it.isNotEmpty() } ?: throw Exception("Invalid chapter URL")
+        val segments = (baseUrl + chapter.url).toHttpUrl().pathSegments
+        val storySlug = segments[1]
+        val chapterSlug = segments[3]
 
         val story = client.get(chapterApiUrl(storySlug, chapterSlug), apiHeaders, Fetch.XHR.from(getChapterUrl(chapter)))
             .parseAs<StoryDto>()
