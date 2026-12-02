@@ -1,15 +1,6 @@
 package eu.kanade.tachiyomi.extension.pt.taiyo
 
-import android.content.SharedPreferences
-import eu.kanade.tachiyomi.extension.pt.taiyo.dto.AdditionalInfoDto
-import eu.kanade.tachiyomi.extension.pt.taiyo.dto.ChapterListDto
-import eu.kanade.tachiyomi.extension.pt.taiyo.dto.ChapterListInputDto
-import eu.kanade.tachiyomi.extension.pt.taiyo.dto.MediaChapterDto
-import eu.kanade.tachiyomi.extension.pt.taiyo.dto.SearchQueryDto
-import eu.kanade.tachiyomi.extension.pt.taiyo.dto.SearchRequestDto
-import eu.kanade.tachiyomi.extension.pt.taiyo.dto.SearchResultDto
-import eu.kanade.tachiyomi.extension.pt.taiyo.dto.TrpcInputDto
-import eu.kanade.tachiyomi.network.GET
+import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
@@ -17,103 +8,133 @@ import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
-import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
-import keiyoushi.utils.asJsoup
-import keiyoushi.utils.getPreferences
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
-import keiyoushi.utils.toJsonString
 import keiyoushi.utils.tryParse
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.Interceptor
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.Response
-import org.jsoup.nodes.Document
-import org.jsoup.nodes.Element
-import org.jsoup.select.Elements
-import java.net.HttpURLConnection.HTTP_FORBIDDEN
-import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.util.Locale
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 @Source
 abstract class Taiyo : KeiSource() {
-    private val baseUrlHost get() = baseUrl.toHttpUrl().host
-
-    override val supportsLatest = false
-
-    private val preferences: SharedPreferences = getPreferences()
-
-    private var bearerToken: String = preferences.getString(BEARER_TOKEN_PREF, "").toString()
-
-    override fun OkHttpClient.Builder.configureClient() = addInterceptor(::authorizationInterceptor)
-        .rateLimit(2) { it.host == baseUrlHost || it.host == IMG_CDN_HOST }
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 3, period = 1.seconds)
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(0)))
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestUpdates(page: Int): MangasPage {
+        val allowedRatings = DEFAULT_CONTENT_RATINGS.joinToString(",")
+        val url = "$API_URL/chapters/latest".toHttpUrl().newBuilder()
+            .addQueryParameter("page", page.toString())
+            .addQueryParameter("perPage", "100")
+            .addQueryParameter("contentRating", allowedRatings)
+            .addQueryParameter("language", "pt_br")
+            .build()
+
+        val result = client.get(url, Fetch.XHR)
+            .parseAs<ApiResponseDto<List<LatestChapterDto>>>()
+
+        val mangas = result.data
+            .filter { it.language.equals("pt_br", ignoreCase = true) }
+            .distinctBy { it.mediaId }
+            .map { item ->
+                SManga.create().apply {
+                    this.url = "/media/${item.mediaId}"
+                    title = item.mediaTitle
+                    thumbnail_url = item.mediaCoverUrl
+                }
+            }
+
+        val hasNextPage = result.meta?.hasNextPage ?: false
+        return MangasPage(mangas, hasNextPage)
+    }
 
     // =============================== Search ===============================
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.host != baseUrlHost) {
+        if (url.host != baseUrl.toHttpUrl().host) {
             return null
         }
         val id = url.pathSegments.getOrNull(1) ?: return null
-
-        return parseMangaDetails(client.get("$baseUrl/media/$id", Fetch.DOCUMENT).asJsoup())
+        return fetchMangaDetails(id)
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val limit = 21
+        val selectedRatings = mutableListOf<String>()
+        val selectedTypes = mutableListOf<String>()
+        val selectedStatuses = mutableListOf<String>()
+        val selectedDemographies = mutableListOf<String>()
+        var sortOption: List<SortOptionDto>? = null
+
+        filters.forEach { filter ->
+            when (filter) {
+                is ContentRatingFilter -> {
+                    filter.state.filter { it.state }.forEach { selectedRatings.add(it.value) }
+                }
+                is TypeFilter -> {
+                    filter.state.filter { it.state }.forEach { selectedTypes.add(it.value) }
+                }
+                is StatusFilter -> {
+                    filter.state.filter { it.state }.forEach { selectedStatuses.add(it.value) }
+                }
+                is DemographyFilter -> {
+                    filter.state.filter { it.state }.forEach { selectedDemographies.add(it.value) }
+                }
+                is SortFilter -> {
+                    val selected = SORT_OPTIONS.getOrNull(filter.state?.index ?: -1)
+                    if (selected != null && query.isBlank()) {
+                        sortOption = listOf(SortOptionDto(selected.field, selected.order))
+                    }
+                }
+                else -> {}
+            }
+        }
+
+        val ratingsToUse = selectedRatings.ifEmpty { DEFAULT_CONTENT_RATINGS }
 
         val requestBody = SearchRequestDto(
-            listOf(
-                SearchQueryDto(
-                    indexUid = "medias",
-                    q = query,
-                    filter = listOf("deletedAt IS NULL"),
-                    limit = limit,
-                    offset = limit * (page - 1),
-                ),
+            page = page,
+            perPage = 24,
+            q = query.trim().takeIf { it.isNotEmpty() },
+            sort = sortOption,
+            filter = SearchFilterDto(
+                contentRating = FilterInDto(ratingsToUse),
+                type = selectedTypes.takeIf { it.isNotEmpty() }?.let(::FilterInDto),
+                status = selectedStatuses.takeIf { it.isNotEmpty() }?.let(::FilterInDto),
+                demography = selectedDemographies.takeIf { it.isNotEmpty() }?.let(::FilterInDto),
             ),
         ).toJsonRequestBody()
 
-        val obj = client.post(
-            "https://meilisearch.${baseUrl.substringAfterLast("/")}/multi-search",
-            getApiHeaders(),
-            Fetch.XHR,
-            requestBody,
-        ).parseAs<SearchResultDto>()
+        val result = client.post(
+            url = "$API_URL/medias/search",
+            fetch = Fetch.XHR,
+            body = requestBody,
+        ).parseAs<ApiResponseDto<List<SearchMediaDto>>>()
 
-        val mangas = obj.mangas.map { item ->
+        val mangas = result.data.map { item ->
             SManga.create().apply {
                 url = "/media/${item.id}"
-                title = item.titles.firstOrNull { it.language.contains("en") }?.title
-                    ?: item.titles.maxByOrNull { it.priority }!!.title
-
-                thumbnail_url = item.coverId?.let {
-                    "$baseUrl/_next/image?url=$IMG_CDN/${item.id}/covers/$it.jpg&w=256&q=75"
-                }
+                title = item.mainTitle?.title
+                    ?: item.titles.first()
+                thumbnail_url = item.coverUrl
             }
         }
-        return MangasPage(mangas, mangas.isNotEmpty())
-    }
 
-    private fun getApiHeaders() = headers.newBuilder()
-        .set("Authorization", "Bearer $bearerToken")
-        .build()
+        val hasNextPage = result.meta?.hasNextPage ?: mangas.isNotEmpty()
+        return MangasPage(mangas, hasNextPage)
+    }
 
     // =========================== Manga Details ============================
 
@@ -122,74 +143,119 @@ abstract class Taiyo : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = SMangaUpdate(
-        manga = { if (fetchDetails) parseMangaDetails(client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()) else manga },
-        chapters = { if (fetchChapters) fetchChapterList(manga) else chapters },
-    )
+    ): SMangaUpdate {
+        val id = manga.url.substringAfter("/media/").trimEnd('/')
 
-    private fun parseMangaDetails(document: Document) = SManga.create().apply {
-        setUrlWithoutDomain(document.location())
-        thumbnail_url = document.selectFirst("section:has(h2) img")?.getImageUrl()
-        title = document.selectFirst("p.media-title")!!.text()
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) fetchMangaDetails(id) else manga
+            },
+            chapters = {
+                if (fetchChapters) fetchChapterList(id) else chapters
+            },
+        )
+    }
 
-        val additionalDataObj = document.parseJsonFromDocument<AdditionalInfoDto> {
-            substringBefore(",\\\"trackers\\\"") + "}"
-        }
+    private suspend fun fetchMangaDetails(id: String): SManga {
+        val media = client.get("$API_URL/medias/$id", Fetch.XHR)
+            .parseAs<ApiResponseDto<MediaDetailsDto>>()
+            .data
 
-        genre = additionalDataObj?.genres?.joinToString { it.portugueseName }
-        status = when (additionalDataObj?.status.orEmpty()) {
-            "FINISHED" -> SManga.COMPLETED
-            "RELEASING" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
-        }
+        return SManga.create().apply {
+            url = "/media/${media.id}"
+            title = (
+                media.titles.firstOrNull { it.isMainTitle }?.title
+                    ?: media.titles.firstOrNull { it.language == "pt_br" }?.title
+                    ?: media.titles.firstOrNull { it.language == "en" }?.title
+                    ?: media.titles.maxByOrNull { it.priority }?.title
+                )!!
 
-        description = buildString {
-            val synopsis = document.selectFirst("section > div.flex + div p")?.text()
-                ?: additionalDataObj?.synopsis
-            synopsis?.also { append("$it\n\n") }
+            thumbnail_url = media.covers.firstOrNull { it.isMainCover }?.url
+                ?: media.covers.firstOrNull()?.url
 
-            additionalDataObj?.titles?.takeIf { it.isNotEmpty() }?.run {
-                append("Títulos alternativos:")
-                forEach {
-                    val languageName = Locale(it.language.substringBefore("_")).displayLanguage
-                    append("\n\t$languageName: ${it.title}")
-                }
+            author = media.staffs
+                .filter { it.role.equals("AUTHOR", ignoreCase = true) }
+                .joinToString { it.name }
+                .takeIf { it.isNotBlank() }
+
+            artist = media.staffs
+                .filter { it.role.equals("ARTIST", ignoreCase = true) }
+                .joinToString { it.name }
+                .takeIf { it.isNotBlank() }
+
+            genre = media.tags
+                .filterNot { it.isSpoiler }
+                .joinToString { formatTagName(it.key) }
+
+            status = when (media.status.orEmpty()) {
+                "FINISHED" -> SManga.COMPLETED
+                "RELEASING" -> SManga.ONGOING
+                "HIATUS" -> SManga.ON_HIATUS
+                "CANCELLED" -> SManga.CANCELLED
+                else -> SManga.UNKNOWN
             }
+
+            val synopsisText = media.synopsis?.get("pt_br")?.takeIf { it.isNotBlank() }
+                ?: media.synopsis?.get("en")?.takeIf { it.isNotBlank() }
+                ?: media.synopsis?.values?.firstOrNull { !it.isNullOrBlank() }
+
+            val altTitles = media.titles
+                .filterNot { it.title == title }
+                .map {
+                    val langCode = it.language.substringBefore("_")
+                    val languageName = Locale.forLanguageTag(langCode)
+                        .getDisplayLanguage(Locale.forLanguageTag("pt-BR"))
+                        .replaceFirstChar { c -> c.uppercase() }
+                    "$languageName: ${it.title}"
+                }
+
+            description = MarkdownDescription.Builder()
+                .description(synopsisText)
+                .altTitles(altTitles)
+                .build()
         }
     }
 
     // ============================== Chapters ==============================
 
-    private suspend fun fetchChapterList(manga: SManga): List<SChapter> {
-        val id = manga.url.substringAfter("/media/").trimEnd('/')
+    private suspend fun fetchChapterList(id: String): List<SChapter> {
         var page = 1
-        val apiUrl = "$baseUrl/api/trpc/chapters.getByMediaId?batch=1".toHttpUrl()
+        val allRatings = ALL_CONTENT_RATINGS.joinToString(",")
         val chapters = buildList {
             do {
-                val input = mapOf("0" to TrpcInputDto(ChapterListInputDto(id, page, 50)))
-
-                page++
-
-                val pageUrl = apiUrl.newBuilder()
-                    .addQueryParameter("input", input.toJsonString())
+                val requestUrl = "$API_URL/medias/$id/chapters".toHttpUrl().newBuilder()
+                    .addQueryParameter("page", page.toString())
+                    .addQueryParameter("perPage", "100")
+                    .addQueryParameter("contentRating", allRatings)
                     .build()
 
-                val parsed = client.get(pageUrl, Fetch.XHR).parseAs<ChapterListDto> {
-                    CHAPTER_REGEX.find(it)!!.groupValues[1]
-                }
+                val parsed = client.get(requestUrl, Fetch.XHR)
+                    .parseAs<ApiResponseDto<List<ChapterDto>>>()
 
                 addAll(
-                    parsed.chapters.map {
-                        SChapter.create().apply {
-                            chapter_number = it.number
-                            name = it.title?.takeIf(String::isNotBlank)
-                                ?: "Capítulo ${it.number.toString().removeSuffix(".0")}"
-                            url = "/chapter/${it.id}/1"
-                            date_upload = Instant.tryParse(it.createdAt)
-                        }
-                    },
+                    parsed.data
+                        .filter { !it.isExternal && it.language.equals("pt_br", ignoreCase = true) }
+                        .map {
+                            SChapter.create().apply {
+                                chapter_number = it.number
+                                name = buildString {
+                                    it.volume?.takeIf { v -> v.isNotBlank() }?.let { v -> append("Vol.$v ") }
+                                    append("Cap.${it.number.toString().removeSuffix(".0")}")
+                                    it.title?.trim()?.takeIf { t -> t.isNotBlank() }?.let { t -> append(" - $t") }
+                                }
+                                url = "/chapter/${it.id}/1"
+                                scanlator = it.groups.joinToString { g -> g.name }
+                                    .takeIf { s -> s.isNotBlank() }
+                                    ?: it.uploader?.bestName?.let { u -> "@$u" }
+                                    ?: "Sem grupo"
+                                date_upload = Instant.tryParse(it.createdAt)
+                            }
+                        },
                 )
-            } while (page <= parsed.totalPages)
+
+                val hasNext = parsed.meta?.hasNextPage ?: false
+                page++
+            } while (hasNext)
         }
 
         return chapters.sortedByDescending { it.chapter_number }
@@ -198,89 +264,68 @@ abstract class Taiyo : KeiSource() {
     // =============================== Pages ================================
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        val chapterObj = document.parseJsonFromDocument<MediaChapterDto>("mediaChapter") {
-            substringBefore(",\\\"chapters\\\"") + "}}"
-        }!!
+        val id = chapter.url.substringAfter("/chapter/").substringBefore("/")
+        val chapterDetails = client.get("$API_URL/chapters/$id", Fetch.XHR)
+            .parseAs<ApiResponseDto<ChapterDetailsDto>>()
+            .data
 
-        val base = "$IMG_CDN/${chapterObj.media.id}/chapters/${chapterObj.id}"
-
-        return chapterObj.pages.mapIndexed { index, item ->
-            Page(index, imageUrl = "$base/${item.id}.jpg")
+        return chapterDetails.pages.mapIndexed { index, item ->
+            Page(index, imageUrl = item.url)
         }
     }
+
+    // =============================== Filters ==============================
+
+    override fun getFilterList(data: kotlinx.serialization.json.JsonElement?) = FilterList(
+        Filter.Header("Filtros de busca"),
+        SortFilter(),
+        ContentRatingFilter(),
+        TypeFilter(),
+        StatusFilter(),
+        DemographyFilter(),
+    )
 
     // ============================= Utilities ==============================
 
-    private fun Element.getImageUrl() = absUrl("srcset").substringBefore(" ")
-
-    private inline fun <reified T> Document.parseJsonFromDocument(
-        itemName: String = "media",
-        crossinline transformer: String.() -> String,
-    ): T? = runCatching {
-        val script = selectFirst("script:containsData($itemName\\\\\":):containsData(\\\"6:\\[)")!!.data()
-        val obj = script.substringAfter(",{\\\"$itemName\\\":")
-            .run(transformer)
-            .replace("\\", "")
-        obj.parseAs<T>()
-    }.onFailure { it.printStackTrace() }.getOrNull()
-
-    // ============================= Authorization ===========================
-
-    private fun authorizationInterceptor(chain: Interceptor.Chain): Response {
-        val request = chain.request()
-        val response = chain.proceed(request)
-        return when (response.code) {
-            in arrayOf(HTTP_UNAUTHORIZED, HTTP_FORBIDDEN) -> updateTokenAndContinueRequest(request, chain)
-            else -> response
-        }
-    }
-
-    private fun updateTokenAndContinueRequest(request: Request, chain: Interceptor.Chain): Response {
-        bearerToken = getToken()
-        val req = request.newBuilder()
-            .headers(getApiHeaders())
-            .build()
-        return chain.proceed(req)
-    }
-
-    private fun getToken(): String = fetchBearerToken().also {
-        preferences.edit()
-            .putString(BEARER_TOKEN_PREF, it)
-            .apply()
-    }
-
-    private fun fetchBearerToken(): String {
-        val scripts = client.newCall(GET(baseUrl, headers).newBuilder().fetch(Fetch.DOCUMENT).build())
-            .execute().asJsoup()
-            .select("script[src*=next]:not([nomodule]):not([src*=app])")
-
-        val script = getScriptContainingToken(scripts)
-            ?: throw Exception("Não foi possivel localizar o token")
-
-        return TOKEN_REGEX.find(script)?.groups?.get(2)?.value
-            ?: throw Exception("Não foi possivel extrair o token")
-    }
-
-    private fun getScriptContainingToken(scripts: Elements): String? {
-        val elements = scripts.toList().reversed()
-        for (element in elements) {
-            val scriptUrl = element.attr("src")
-            val script = client.newCall(GET("$baseUrl$scriptUrl", headers).newBuilder().fetch(Fetch.SCRIPT).build())
-                .execute().body.string()
-            if (TOKEN_REGEX.containsMatchIn(script)) {
-                return script
-            }
-        }
-        return null
-    }
+    private fun formatTagName(key: String): String = TAG_TRANSLATIONS[key] ?: key.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
 
     companion object {
-        val CHAPTER_REGEX = """(\{"chapters".+"totalPages":\d+\})""".toRegex()
-        val TOKEN_REGEX = """NEXT_PUBLIC_MEILISEARCH_PUBLIC_KEY:(\s+)?"([^"]+)""".toRegex()
-        const val BEARER_TOKEN_PREF = "TAIYO_BEARER_TOKEN"
+        private const val API_URL = "https://api.taiyo.moe"
 
-        private const val IMG_CDN = "https://cdn.taiyo.moe/medias"
-        private val IMG_CDN_HOST = IMG_CDN.toHttpUrl().host
+        private val DEFAULT_CONTENT_RATINGS = listOf("NORMAL", "SUGGESTIVE", "NSFW")
+        private val ALL_CONTENT_RATINGS = listOf("NORMAL", "SUGGESTIVE", "NSFW", "NSFL")
+
+        private val TAG_TRANSLATIONS = mapOf(
+            "ACTION" to "Ação",
+            "ADVENTURE" to "Aventura",
+            "COMEDY" to "Comédia",
+            "DRAMA" to "Drama",
+            "ECCHI" to "Ecchi",
+            "FANTASY" to "Fantasia",
+            "HENTAI" to "Hentai",
+            "HORROR" to "Horror",
+            "MAHOU_SHOUJO" to "Mahou Shoujo",
+            "MECHA" to "Mecha",
+            "MUSIC" to "Música",
+            "MYSTERY" to "Mistério",
+            "PSYCHOLOGICAL" to "Psicológico",
+            "ROMANCE" to "Romance",
+            "SCI_FI" to "Sci-fi",
+            "SLICE_OF_LIFE" to "Slice of Life",
+            "SPORTS" to "Esportes",
+            "SUPERNATURAL" to "Sobrenatural",
+            "THRILLER" to "Thriller",
+            "LONG_STRIP" to "Webtoon",
+            "FULL_COLOR" to "Colorido",
+            "ISEKAI" to "Isekai",
+            "REINCARNATION" to "Reencarnação",
+            "TIME_MANIPULATION" to "Viagem no Tempo",
+            "OFFICE" to "Escritório",
+            "SCHOOL_LIFE" to "Vida Escolar",
+            "MARTIAL_ARTS" to "Artes Marciais",
+            "HAREM" to "Harém",
+            "HISTORICAL" to "Histórico",
+            "TRAGEDY" to "Tragédia",
+        )
     }
 }
