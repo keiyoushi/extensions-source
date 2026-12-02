@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.ar.mangatek
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -47,10 +48,17 @@ class Pagination(
 @Serializable
 class MangaData(
     private val title: String,
+    @SerialName("alternative_titles")
+    private val alternativeTitles: String?,
+    @SerialName("title_ar")
+    private val titleAr: String?,
     private val description: String,
     @SerialName("cover_image")
     private val cover: String,
     private val status: String,
+    private val type: String?,
+    @SerialName("publication_year")
+    private val year: Int?,
     @SerialName("Tags")
     private val tags: List<Tag>,
     private val author: String,
@@ -61,7 +69,15 @@ class MangaData(
     fun toSManga(url: String) = SManga.create().apply {
         this.url = url
         title = this@MangaData.title
-        description = this@MangaData.description
+        description = MarkdownDescription.Builder()
+            .info(year?.toString(), type?.replaceFirstChar(Char::uppercaseChar))
+            .description(this@MangaData.description)
+            .altTitles(
+                (listOfNotNull(titleAr) + alternativeTitles.orEmpty().split('|'))
+                    .map(String::trim)
+                    .filter { it.isNotEmpty() && it != this@MangaData.title },
+            )
+            .build()
         genre = tags.joinToString { it.name }
         thumbnail_url = cover
         status = when (this@MangaData.status) {

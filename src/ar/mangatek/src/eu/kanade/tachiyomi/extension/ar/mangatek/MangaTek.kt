@@ -106,7 +106,7 @@ abstract class MangaTek : KeiSource() {
 
         return SMangaUpdate(
             data.toSManga(manga.url),
-            data.chapters.map { it.toSChapter(slug) },
+            data.chapters.asReversed().map { it.toSChapter(slug) },
         )
     }
 
