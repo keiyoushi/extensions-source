@@ -205,7 +205,8 @@ abstract class GocTruyenTranhVui :
         val imageUrls = runWebView(timeout = 30.seconds) {
             userAgent = headers["User-Agent"]!!
 
-            var lastCount = 0
+            var lastUrls = emptyList<String>()
+            var lastPageHeight = 0
             var lastProbeCount = 0
             var stableCount = 0
             var pollAttempts = 0
@@ -218,7 +219,7 @@ abstract class GocTruyenTranhVui :
                     if (res.needLogin) {
                         reject(Exception("Để đọc chương này bạn cần đăng nhập trong WebView!"))
                     } else if (res.done && res.urls.isNotEmpty()) {
-                        if (res.urls.size == lastCount) {
+                        if (res.urls == lastUrls && res.pageHeight == lastPageHeight) {
                             stableCount++
                             if (stableCount >= 10) {
                                 if (res.urls.size == lastProbeCount) {
@@ -231,11 +232,13 @@ abstract class GocTruyenTranhVui :
                                 }
                             }
                         } else {
-                            lastCount = res.urls.size
+                            lastUrls = res.urls
+                            lastPageHeight = res.pageHeight
                             stableCount = 0
                         }
                     } else {
-                        lastCount = res.urls.size
+                        lastUrls = res.urls
+                        lastPageHeight = res.pageHeight
                         stableCount = 0
                     }
 

@@ -47,8 +47,8 @@
         }
         var pageHeight = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
         var reachedBottom = window.scrollY + window.innerHeight >= pageHeight - 1;
-        return { needLogin: isBlocked, urls: urls, done: reachedBottom };
+        return { needLogin: isBlocked, urls: urls, done: reachedBottom, pageHeight: pageHeight };
     } catch (e) {
-        return { needLogin: false, urls: [], done: false };
+        return { needLogin: false, urls: [], done: false, pageHeight: 0 };
     }
 })()
