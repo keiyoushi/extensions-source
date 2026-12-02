@@ -6,6 +6,7 @@ import eu.kanade.tachiyomi.multisrc.catharsis.LiveRequest
 import eu.kanade.tachiyomi.multisrc.catharsis.LiveTokenDto
 import eu.kanade.tachiyomi.multisrc.catharsis.descramble
 import eu.kanade.tachiyomi.multisrc.catharsis.tilePlan
+import eu.kanade.tachiyomi.network.HttpException
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.utils.parseAs
@@ -40,16 +41,15 @@ class ImageInterceptor(
         val index = parts[4].toInt()
         val chapterKey = parts[5]
 
-        val (response, visit) = try {
-            proceedPage(chain, request, keys) to keys
-        } catch (_: OutdatedVisitException) {
+        val (response, visit) = proceedPage(chain, request, keys)?.let { it to keys } ?: run {
             // The site forgot the visit this URL came from, so take the page from a new one
-            val session = renewSession(chapterKey, keys.seed)?.takeIf { index < it.pageCount } ?: throw OutdatedVisitException()
+            val session = renewSession(chapterKey, keys.seed)?.takeIf { index < it.pageCount } ?: throw IOException(VISIT_OUTDATED)
             val renewed = request.newBuilder()
                 .url(session.imageUrl(index, chapterKey))
                 .fetch(Fetch.XHR.from(session.readerUrl))
                 .build()
-            proceedPage(chain, renewed, session.keys) to session.keys
+            val page = proceedPage(chain, renewed, session.keys) ?: throw IOException(VISIT_OUTDATED)
+            page to session.keys
         }
         if (!response.isSuccessful) return response
 
@@ -65,43 +65,45 @@ class ImageInterceptor(
         val xorKey = listOfNotNull(0, pageXorKey, LEGACY_XOR_KEY).firstOrNull { isImageHeader(header.xor(it)) }
         if (xorKey == null) {
             response.close()
-            throw IOException("Unknown page image format")
+            throw IOException("Formato de imagen desconocido; actualiza la extensión")
         }
         val plain = if (xorKey == 0) response else response.xor(xorKey)
         if (scrambleKey.isBlank()) return plain
         val image = plain.body.use { BitmapFactory.decodeStream(it.byteStream()) }
-            ?: throw IOException("Undecodable page image")
+            ?: throw IOException("No se pudo decodificar la imagen")
         val result = descramble(image, tileGutter) { width, height -> tilePlan(mulberry32(scrambleKey.hashCode()), width, height) }
         image.recycle()
 
         val buffer = Buffer()
-        result.compress(Bitmap.CompressFormat.JPEG, 90, buffer.outputStream())
+        result.compress(Bitmap.CompressFormat.WEBP, 90, buffer.outputStream())
         result.recycle()
         return response.newBuilder()
             .body(buffer.asResponseBody(MEDIA_TYPE, buffer.size))
             .build()
     }
 
-    private fun proceedPage(chain: Interceptor.Chain, request: Request, keys: VisitKeys): Response {
+    // Null on 409: the site no longer knows the visit
+    private fun proceedPage(chain: Interceptor.Chain, request: Request, keys: VisitKeys): Response? {
         val signer = keys.signer
         val (proofName, proof) = signer.proof("p", request.url.pathSegments[2], keys.now())
+        val liveToken = liveToken(chain, request, keys) ?: return null
         val response = chain.proceed(
             request.newBuilder()
                 .url(request.url.newBuilder().fragment(null).build())
                 .header(signer.buildName, signer.buildId)
                 .header(proofName, proof)
-                .header(signer.liveName, liveToken(chain, request, keys))
+                .header(signer.liveName, liveToken)
                 .build(),
         )
         if (response.code == 409) {
             response.close()
-            throw OutdatedVisitException()
+            return null
         }
         return response
     }
 
     // The site's heartbeat: pages are only served along a live token, which it hands out for a while
-    private fun liveToken(chain: Interceptor.Chain, request: Request, keys: VisitKeys): String {
+    private fun liveToken(chain: Interceptor.Chain, request: Request, keys: VisitKeys): String? {
         fun cached() = liveTokens[keys.liveKey]?.takeIf { it.expiresAt > Clock.System.now().toEpochMilliseconds() }?.token
         cached()?.let { return it }
         synchronized(liveTokens) {
@@ -116,8 +118,8 @@ class ImageInterceptor(
                     .header(proofName, proof)
                     .build(),
             ).use { response ->
-                if (response.code == 409) throw OutdatedVisitException()
-                if (!response.isSuccessful) throw IOException("HTTP error ${response.code}")
+                if (response.code == 409) return null
+                if (!response.isSuccessful) throw HttpException(response.code)
                 response.parseAs<LiveTokenDto>()
             }
             // Renewed a little before it runs out
@@ -131,14 +133,13 @@ class ImageInterceptor(
 
     private class LiveToken(val token: String, val expiresAt: Long)
 
-    private class OutdatedVisitException : IOException("The site's reader changed, open the chapter again")
-
     companion object {
         private const val LEGACY_XOR_KEY = 0x43
+        private const val VISIT_OUTDATED = "El lector del sitio cambió, vuelve a abrir el capítulo"
         private const val HEADER_SIZE = 12L
         private const val MIN_LIVE_TTL = 5_000L
         private const val LIVE_MARGIN = 5_000L
-        private val MEDIA_TYPE = "image/jpeg".toMediaType()
+        private val MEDIA_TYPE = "image/webp".toMediaType()
     }
 }
 

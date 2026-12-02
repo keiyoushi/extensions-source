@@ -34,17 +34,18 @@ internal fun Response.pageImage(): Response {
 // Scramble key, XOR byte and tile gutter the reader reads from the end of a page body
 internal class PageKeys(val scrambleKey: String, val xorKey: Byte, val gutter: Int, val imageSize: Long)
 
-// "<key>|<xor>|<gutter>" masked with 0x29, the magic, then the text's length (u16 BE)
+// "<key>|<xor>|<gutter>" under a one-byte mask, the magic, then the text's length (u16 BE)
 internal fun Buffer.pageKeys(): PageKeys? {
     if (size < TRAILER_SIZE) return null
     if ((0 until 4).any { this[size - TRAILER_SIZE + it] != TRAILER_MAGIC[it] }) return null
     val length = (this[size - 2].toInt() and 0xFF shl 8) or (this[size - 1].toInt() and 0xFF)
     val start = size - TRAILER_SIZE - length
     if (start < 0) return null
-    val fields = String(CharArray(length) { (this[start + it].toInt() and 0xFF xor TRAILER_MASK).toChar() }).split('|')
-    if (fields.size < 3) return null
-    val xorKey = fields[1].toIntOrNull() ?: return null
-    return PageKeys(fields[0], xorKey.toByte(), fields[2].toIntOrNull() ?: return null, start)
+    val masked = IntArray(length) { this[start + it].toInt() and 0xFF }
+    val fields = (0..255).firstNotNullOfOrNull { mask ->
+        String(CharArray(length) { (masked[it] xor mask).toChar() }).takeIf(TRAILER_FIELDS::matches)
+    }?.split('|') ?: return null
+    return PageKeys(fields[0], fields[1].toInt().toByte(), fields[2].toInt(), start)
 }
 
 // FNV-1a and a MurmurHash2 mix of the key, seeding a key-shaped 32-bit generator
@@ -73,5 +74,5 @@ internal fun scrambleRandom(key: String): () -> Double {
 }
 
 private const val TRAILER_SIZE = 6
-private const val TRAILER_MASK = 0x29
 private val TRAILER_MAGIC = byteArrayOf(0xCA.toByte(), 0x74, 0x48, 0x53)
+private val TRAILER_FIELDS = Regex("""[0-9a-f]+\|\d{1,3}\|\d{1,2}""")

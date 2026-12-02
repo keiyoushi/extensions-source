@@ -9,4 +9,5 @@ keiyoushi {
 
 dependencies {
     api(project(":lib:cronet"))
+    api(project(":lib:webviewpatch"))
 }

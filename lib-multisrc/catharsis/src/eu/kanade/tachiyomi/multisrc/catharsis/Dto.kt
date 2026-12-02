@@ -3,8 +3,10 @@ package eu.kanade.tachiyomi.multisrc.catharsis
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.stringOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Serializable
@@ -25,6 +27,14 @@ class MangaDto(
     private val nsfw: Boolean = false,
     @SerialName("nombre_alt_1") private val nombreAlt1: String?,
     @SerialName("nombre_alt_2") private val nombreAlt2: String?,
+    @SerialName("alt_titles") private val altTitles: List<String>?,
+    @SerialName("alternative_names") private val alternativeNames: String?,
+    private val autor: String?,
+    @SerialName("author") private val authorEn: String?,
+    private val artista: String?,
+    @SerialName("artist") private val artistEn: String?,
+    @SerialName("anio_lanzamiento") private val anioLanzamiento: JsonPrimitive?,
+    @SerialName("release_year") private val releaseYear: JsonPrimitive?,
     @SerialName("fk_generos") private val generos: List<MangaGenreDto> = emptyList(),
     @SerialName("fk_scans") private val scan: ScanDto?,
     @SerialName("valoracion_promedio") private val ratingAverage: String?,
@@ -32,10 +42,15 @@ class MangaDto(
 ) {
     val scanlator get() = scan?.nombre
 
+    val isNovel get() = tipo == "novela"
+
     fun toSManga(mangaKey: String, baseUrl: String, defaultType: String?) = SManga.create().apply {
         url = mangaKey
         title = nombre.trim()
-        thumbnail_url = portadaUrl?.let { baseUrl.toHttpUrl().resolve("/assets/$it")?.toString() }
+        author = autor ?: authorEn
+        artist = artista ?: artistEn
+        // The API sends the asset id, series pages its path
+        thumbnail_url = portadaUrl?.let { baseUrl.toHttpUrl().resolve(if (it.startsWith("/")) it else "/assets/$it")?.toString() }
         genre = buildList {
             (tipo ?: defaultType)?.let { add(typeName(it)) }
             addAll(generos.map { it.genre.nombre })
@@ -43,9 +58,10 @@ class MangaDto(
         }.distinct().joinToString().takeIf { it.isNotEmpty() }
         description = MarkdownDescription.Builder()
             .rating(ratingAverage?.toDoubleOrNull()?.takeIf { (ratingCount ?: 0) > 0 }, max = 5, votes = ratingCount)
+            .info((anioLanzamiento ?: releaseYear)?.stringOrNull?.let { "Año: $it" })
             // The site prints "None" for series without a synopsis
             .description(descripcion?.takeUnless { it == "None" })
-            .altTitles(listOfNotNull(nombreAlt1, nombreAlt2), "Nombres alternativos")
+            .altTitles(listOfNotNull(nombreAlt1, nombreAlt2, alternativeNames) + altTitles.orEmpty(), "Nombres alternativos")
             .build()
         status = when (estado?.lowercase()) {
             "curso", "ongoing" -> SManga.ONGOING
@@ -116,37 +132,6 @@ class ChapterDto(
 }
 
 @Serializable
-class SystemDto(
-    @SerialName("cap_sitekey") val capSitekey: String,
-    @SerialName("cap_api_endpoint") val capApiEndpoint: String,
-)
-
-@Serializable
-class CapChallengeResponse(
-    val challenge: CapChallenge,
-    val token: String,
-)
-
-@Serializable
-class CapChallenge(
-    @SerialName("c") val count: Int,
-    @SerialName("s") val saltSize: Int,
-    @SerialName("d") val difficulty: Int,
-)
-
-@Serializable
-class CapRedeemRequest(
-    private val token: String,
-    private val solutions: List<Int>,
-)
-
-@Serializable
-class CapRedeemResponse(
-    val success: Boolean,
-    val token: String?,
-)
-
-@Serializable
 class ApiErrorDto(
     val code: String?,
     val retryAfterMs: Long?,
@@ -156,12 +141,6 @@ class ApiErrorDto(
 class ReaderPassRequest(
     private val token: String,
     private val sitekey: String,
-)
-
-@Serializable
-class ReaderPassDto(
-    val pass: String,
-    val expiresAt: Long,
 )
 
 @Serializable
