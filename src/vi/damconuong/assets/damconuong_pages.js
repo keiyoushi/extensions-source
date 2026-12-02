@@ -14,6 +14,8 @@
     const CAPTURE_POLLS = 30;
     const CAPTURE_POLL_DELAY_MS = 100;
 
+    const ALLOW_TIMEOUT_MS = 10000;
+
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     let lastError = null;
 
@@ -55,6 +57,15 @@
         return canvas.toDataURL(OUTPUT_MIME, OUTPUT_QUALITY);
     };
 
+    const waitForHostAllow = () =>
+        new Promise((resolve) => {
+            const timer = setTimeout(resolve, ALLOW_TIMEOUT_MS);
+            window.__dcnAllow = () => {
+                clearTimeout(timer);
+                resolve();
+            };
+        });
+
     const readCipher = async (root) => {
         const decoder = root.dataset.cipherDecoder;
         const path = root.dataset.cipherPath;
@@ -80,19 +91,29 @@
             return null;
         }
 
+        const entries = pages.map((page) => ({
+            src: String((page && page.src) || ""),
+            key: (page && page.key) || null,
+        }));
+
+        if (!entries.some((entry) => entry.key)) {
+            return entries.map((entry) => ({ src: entry.src, data: null }));
+        }
+        if (typeof reader.paint !== "function") {
+            lastError = "decoder has no paint()";
+            return null;
+        }
+
+        pass(JSON.stringify({ phase: "list", p: entries }));
+        await waitForHostAllow();
+
         const out = [];
-        for (const page of pages) {
-            const src = String((page && page.src) || "");
-            const key = (page && page.key) || null;
-            if (!src || !key) {
-                out.push({ src, data: null });
+        for (const entry of entries) {
+            if (!entry.src || !entry.key) {
+                out.push({ src: entry.src, data: null });
                 continue;
             }
-            if (typeof reader.paint !== "function") {
-                lastError = "decoder has no paint()";
-                return null;
-            }
-            out.push({ src, data: await paintPage(reader, { src, key }) });
+            out.push({ src: entry.src, data: await paintPage(reader, entry) });
         }
         return out;
     };
@@ -102,7 +123,7 @@
         if (root && isProtected(root)) {
             try {
                 const cipher = await readCipher(root);
-                return cipher ? JSON.stringify({ p: cipher }) : null;
+                return cipher ? JSON.stringify({ phase: "done", p: cipher }) : null;
             } catch (e) {
                 if (e && e.code === "login_required") return JSON.stringify({ error: "login" });
                 lastError = String((e && e.message) || e);
@@ -111,7 +132,7 @@
         }
 
         const pages = collectImages(document);
-        return pages ? JSON.stringify({ p: pages.map((src) => ({ src, data: null })) }) : null;
+        return pages ? JSON.stringify({ phase: "done", p: pages.map((src) => ({ src, data: null })) }) : null;
     };
 
     for (let i = 0; i < RETRIES; i++) {

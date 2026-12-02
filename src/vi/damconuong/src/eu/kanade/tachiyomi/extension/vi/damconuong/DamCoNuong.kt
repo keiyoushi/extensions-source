@@ -339,22 +339,31 @@ abstract class DamCoNuong : KeiSource() {
         val chapterPath = chapterUrl.toHttpUrl().encodedPath.trimEnd('/')
         var injected = false
 
-        val message = runWebView<String>(timeout = 120.seconds) {
+        val imageHosts = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+        val message = runWebView<String>(timeout = 60.seconds) {
             val emptyResponse = WebResourceResponse("text/plain", "utf-8", "".byteInputStream())
             interceptRequest { request ->
                 val requestUrl = request.url?.toString()?.toHttpUrlOrNull()
                     ?: return@interceptRequest null
                 val host = requestUrl.host
-                val isImage = request.requestHeaders["Accept"]?.startsWith("image/") == true
                 val allowed = host == siteHost ||
                     host.endsWith(".$siteHost") ||
                     host == "challenges.cloudflare.com" ||
                     host.endsWith(".challenges.cloudflare.com") ||
-                    isImage
+                    imageHosts.contains(host)
                 if (allowed) null else emptyResponse
             }
 
             webMessageBridge(bridgeName, setOf(siteOrigin)) { payload ->
+                val phase = payload.parseAs<CaptureResult>()
+                if (phase.phase == "list") {
+                    phase.pages.orEmpty().forEach { entry ->
+                        entry.src?.toHttpUrlOrNull()?.host?.let(imageHosts::add)
+                    }
+                    evaluateJs("window.__dcnAllow && window.__dcnAllow()")
+                    return@webMessageBridge
+                }
                 resolve(payload)
             }
             webMessageBridge(errorBridgeName, setOf(siteOrigin)) { message ->
@@ -437,6 +446,7 @@ abstract class DamCoNuong : KeiSource() {
 
     @Serializable
     private class CaptureResult(
+        val phase: String? = null,
         @SerialName("p") val pages: List<CaptureEntry>? = null,
         val error: String? = null,
         val detail: String? = null,
