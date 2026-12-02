@@ -11,15 +11,7 @@ keiyoushi {
     libVersion = "1.6"
 
     source {
-        name = "KhoTruyen Manga"
-        lang = "vi"
-        baseUrl {
-            custom("https://khotruyen.site")
-        }
-    }
-
-    source {
-        name = "KhoTruyen Hentai"
+        name = "KhoTruyen"
         lang = "vi"
         baseUrl {
             custom("https://khotruyen.site")

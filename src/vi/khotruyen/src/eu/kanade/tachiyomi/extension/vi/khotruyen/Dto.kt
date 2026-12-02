@@ -130,6 +130,14 @@ class Genre(
     val slug: String,
 )
 
+/** Cached filter data: every genre plus the slugs that actually have stories per rating. */
+@Serializable
+class FilterData(
+    val genres: List<Genre>,
+    val safe: List<String>,
+    val adult: List<String>,
+)
+
 internal const val MANGA_PATH = "truyen"
 internal const val GENRE_MEMO = "genre"
 

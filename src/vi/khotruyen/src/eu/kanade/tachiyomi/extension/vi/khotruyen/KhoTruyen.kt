@@ -1,5 +1,9 @@
 package eu.kanade.tachiyomi.extension.vi.khotruyen
 
+import android.content.SharedPreferences
+import androidx.preference.ListPreference
+import androidx.preference.PreferenceScreen
+import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
@@ -12,6 +16,7 @@ import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.toJsonElement
@@ -26,9 +31,27 @@ import okhttp3.OkHttpClient
 import okhttp3.Response
 
 @Source
-abstract class KhoTruyen : KeiSource() {
+abstract class KhoTruyen :
+    KeiSource(),
+    ConfigurableSource {
 
-    val contentWarning get() = if (name.contains("Hentai")) ContentRating.NSFW else ContentRating.SAFE
+    private val preferences: SharedPreferences by getPreferencesLazy()
+
+    private val contentMode: ContentMode
+        get() = ContentMode.entries
+            .firstOrNull { it.value == preferences.getString(CONTENT_MODE_PREF, null) }
+            ?: ContentMode.BOTH
+
+    override fun setupPreferenceScreen(screen: PreferenceScreen) {
+        ListPreference(screen.context).apply {
+            key = CONTENT_MODE_PREF
+            title = "Nội dung hiển thị"
+            entries = ContentMode.entries.map { it.label }.toTypedArray()
+            entryValues = ContentMode.entries.map { it.value }.toTypedArray()
+            setDefaultValue(ContentMode.BOTH.value)
+            summary = "%s"
+        }.also(screen::addPreference)
+    }
 
     protected open val apiUrl: String
         get() = "https://api." + baseUrl.toHttpUrl().host
@@ -64,9 +87,10 @@ abstract class KhoTruyen : KeiSource() {
         sort: String,
         genres: List<String> = emptyList(),
         perPage: Int = 20,
+        rating: String? = contentMode.rating,
     ): HttpUrl = "$apiUrl/api/stories".toHttpUrl().newBuilder().apply {
         addQueryParameter("filter", "manga")
-        addQueryParameter("rating", contentWarning.apiValue)
+        rating?.let { addQueryParameter("rating", it) }
         addQueryParameter("sort", sort)
         addQueryParameter("page", page.toString())
         addQueryParameter("perPage", perPage.toString())
@@ -92,7 +116,7 @@ abstract class KhoTruyen : KeiSource() {
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
         val story = fetchStory(slug)
         if (!story.isImageStory()) return null
-        if (story.isAdult != (contentWarning == ContentRating.NSFW)) return null
+        if (!contentMode.allows(story.isAdult)) return null
 
         return story.toSManga(apiUrl).apply { initialized = true }
     }
@@ -145,8 +169,11 @@ abstract class KhoTruyen : KeiSource() {
 
     override suspend fun fetchFilterData(): JsonElement {
         val genres = loadGenres()
-        val used = usedGenreSlugs(genres)
-        return genres.filter { it.slug in used }.toJsonElement()
+        return coroutineScope {
+            val safe = async { usedGenreSlugs(genres, ContentMode.MANGA) }
+            val adult = async { usedGenreSlugs(genres, ContentMode.HENTAI) }
+            FilterData(genres, safe.await(), adult.await()).toJsonElement()
+        }
     }
 
     private suspend fun loadGenres(): List<Genre> {
@@ -172,39 +199,51 @@ abstract class KhoTruyen : KeiSource() {
      * Genre slugs this source's catalog uses. The site's genre list covers every content type, so
      * without this it offers genres with nothing behind them.
      */
-    private suspend fun usedGenreSlugs(genres: List<Genre>): Set<String> {
-        val first = catalogPage(1)
-        if (first.meta.totalPages > catalogScanPages) return probeGenreSlugs(genres)
+    private suspend fun usedGenreSlugs(genres: List<Genre>, mode: ContentMode): List<String> {
+        val first = catalogPage(1, mode)
+        if (first.meta.totalPages > catalogScanPages) return probeGenreSlugs(genres, mode)
 
         val slugs = mutableSetOf<String>()
         first.data.forEach { story -> slugs += story.genreSlugs() }
         for (page in 2..first.meta.totalPages) {
-            catalogPage(page).data.forEach { story -> slugs += story.genreSlugs() }
+            catalogPage(page, mode).data.forEach { story -> slugs += story.genreSlugs() }
         }
-        return slugs
+        return slugs.toList()
     }
 
-    private suspend fun catalogPage(page: Int): StoryListResponse = client.get(storyListUrl(page, "", LATEST_SORT, perPage = maxPageSize), Fetch.XHR).parseAs()
+    private suspend fun catalogPage(page: Int, mode: ContentMode): StoryListResponse = client.get(
+        storyListUrl(page, "", LATEST_SORT, perPage = maxPageSize, rating = mode.rating),
+        Fetch.XHR,
+    ).parseAs()
 
     /** Paging through a large catalog costs far more requests than asking about each genre once. */
-    private suspend fun probeGenreSlugs(genres: List<Genre>): Set<String> = coroutineScope {
-        genres.map { genre -> async { if (genreHasStories(genre.slug)) genre.slug else null } }
+    private suspend fun probeGenreSlugs(genres: List<Genre>, mode: ContentMode): List<String> = coroutineScope {
+        genres.map { genre -> async { if (genreHasStories(genre.slug, mode)) genre.slug else null } }
             .awaitAll()
             .filterNotNull()
-            .toSet()
     }
 
-    private suspend fun genreHasStories(slug: String): Boolean = client.get(storyListUrl(1, "", LATEST_SORT, listOf(slug), perPage = 1), Fetch.XHR)
-        .parseAs<StoryListResponse>()
+    private suspend fun genreHasStories(slug: String, mode: ContentMode): Boolean = client.get(
+        storyListUrl(1, "", LATEST_SORT, listOf(slug), perPage = 1, rating = mode.rating),
+        Fetch.XHR,
+    ).parseAs<StoryListResponse>()
         .data.isNotEmpty()
 
     override fun getFilterList(data: JsonElement?): FilterList {
-        val genres = data?.parseAs<List<Genre>>()
+        val filterData = data?.parseAs<FilterData>()
 
         return FilterList(
             buildList {
                 add(SortFilter())
-                if (!genres.isNullOrEmpty()) add(GenreFilter(genres))
+                if (filterData != null) {
+                    val used = when (contentMode) {
+                        ContentMode.BOTH -> filterData.safe + filterData.adult
+                        ContentMode.MANGA -> filterData.safe
+                        ContentMode.HENTAI -> filterData.adult
+                    }.toSet()
+                    val genres = filterData.genres.filter { it.slug in used }
+                    if (genres.isNotEmpty()) add(GenreFilter(genres))
+                }
             },
         )
     }
@@ -225,10 +264,22 @@ abstract class KhoTruyen : KeiSource() {
 
     // A catalog this small is scanned whole; a larger one is probed one genre at a time
     private val catalogScanPages = 5
+
+    companion object {
+        private const val CONTENT_MODE_PREF = "content_mode"
+    }
 }
 
-/** Catalog a source lists; [apiValue] is the API's `rating` parameter. */
-enum class ContentRating(val apiValue: String) {
-    SAFE("safe"),
-    NSFW("adult"),
+/** Catalog the source lists; [rating] is the API's `rating` parameter, null lists everything. */
+enum class ContentMode(val value: String, val label: String, val rating: String?) {
+    BOTH("both", "Manga và Hentai", null),
+    MANGA("manga", "Chỉ Manga", "safe"),
+    HENTAI("hentai", "Chỉ Hentai", "adult"),
+    ;
+
+    fun allows(isAdult: Boolean): Boolean = when (this) {
+        BOTH -> true
+        MANGA -> !isAdult
+        HENTAI -> isAdult
+    }
 }
