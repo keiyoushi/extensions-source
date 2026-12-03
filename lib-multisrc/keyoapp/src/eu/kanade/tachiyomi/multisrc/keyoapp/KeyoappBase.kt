@@ -45,7 +45,7 @@ abstract class KeyoappBase :
     protected val showPaidChapters
         get() = preferences.getBoolean(SHOW_PAID_CHAPTERS_PREF, false)
 
-    open fun Element.isNovel() = select("""[data-type="novel" i], span:matchesOwn((?i)^novel$)""").isNotEmpty()
+    open fun Element.isNovel() = select("""[data-type="novel" i], [aria-label="novel" i], span:matchesOwn((?i)^novel$)""").isNotEmpty()
 
     protected fun Element?.parseStatus(): Int = when (this?.text()?.lowercase()) {
         "ongoing" -> SManga.ONGOING

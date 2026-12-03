@@ -34,7 +34,7 @@ abstract class KeyoappV2 : KeyoappBase() {
             .addQueryParameter("page", page.toString())
             .build()
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-        val mangas = document.select("article.ru-card").map { it.toLatestSManga() }
+        val mangas = document.select("article.ru-card").filterNot { it.isNovel() }.map { it.toLatestSManga() }
         val hasNextPage = document.selectFirst("button[aria-label=\"Next recently updated page\"]:not([disabled])") != null
         return MangasPage(mangas, hasNextPage)
     }
@@ -85,15 +85,17 @@ abstract class KeyoappV2 : KeyoappBase() {
 
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
 
-        document.selectFirst("[data-series-uid]")?.let {
-            val slug = it.attr("data-series-slug")
-            return parseMangaDetails(document, slug).apply { initialized = true }
+        val slug = document.selectFirst("[data-series-uid]")?.attr("data-series-slug")
+        val (seriesDocument, seriesSlug) = if (slug != null) {
+            document to slug
+        } else {
+            // Series slug from a chapter page
+            val chapterSeriesSlug = document.selectFirst("#sidebar-ch-list[data-series-slug]")?.attr("data-series-slug")
+                ?: return null
+            client.get(seriesUrl(chapterSeriesSlug), Fetch.DOCUMENT).asJsoup() to chapterSeriesSlug
         }
-
-        // Series slug from a chapter page
-        val seriesSlug = document.selectFirst("#sidebar-ch-list[data-series-slug]")?.attr("data-series-slug")
-            ?: return null
-        return parseMangaDetails(client.get(seriesUrl(seriesSlug), Fetch.DOCUMENT).asJsoup(), seriesSlug).apply { initialized = true }
+        if (seriesDocument.isNovel()) return null
+        return parseMangaDetails(seriesDocument, seriesSlug).apply { initialized = true }
     }
 
     override suspend fun fetchMangaUpdate(
