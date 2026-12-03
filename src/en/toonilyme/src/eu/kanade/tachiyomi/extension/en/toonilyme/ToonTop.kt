@@ -11,16 +11,21 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.asJsoup
-import keiyoushi.utils.firstInstanceOrNull
 
 @Source
 abstract class ToonTop : MangaKSource() {
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        // ToonTop answers a text query combined with a Tag filter with an empty result; the Tag
-        // filter wins here. The shared theme sends both for the other sites.
-        val tag = filters.firstInstanceOrNull<TagFilter>()?.state.orEmpty()
-        return super.getSearchMangaList(page, if (tag.isNotBlank()) "" else query, filters)
+        // ToonTop answers a text query and a Tag filter together with an empty page, so only
+        // one can go out. The text box is what the user searched for, so the query wins:
+        // drop the Tag filter while text is present. A tag on its own still filters; Comizy
+        // and MangaK accept both and intersect them.
+        val effectiveFilters = if (query.isNotBlank()) {
+            FilterList(filters.filterNot { it is TagFilter })
+        } else {
+            filters
+        }
+        return super.getSearchMangaList(page, query, effectiveFilters)
     }
 
     override suspend fun fetchMangaUpdate(
