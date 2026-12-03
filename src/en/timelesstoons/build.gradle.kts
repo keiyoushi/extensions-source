@@ -7,7 +7,7 @@ plugins {
 keiyoushi {
     name = "TimelessToons"
     versionCode = 2
-    contentWarning = ContentWarning.SAFE
+    contentWarning = ContentWarning.MIXED
     libVersion = "1.6"
     theme = "keyoapp"
 
