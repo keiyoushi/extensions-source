@@ -19,7 +19,9 @@ import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.time.ZoneId
@@ -28,7 +30,17 @@ import java.util.Locale
 
 @Source
 abstract class LuvEvaLand : KeiSource() {
-    override fun OkHttpClient.Builder.configureClient() = rateLimit(3)
+    override fun OkHttpClient.Builder.configureClient() = addInterceptor(::reloadAfterCookie).rateLimit(3)
+
+    // A first visit gets a 403 that sets a cookie and reloads; the cookie jar has it by now, so retry once
+    private fun reloadAfterCookie(chain: Interceptor.Chain): Response {
+        val response = chain.proceed(chain.request())
+        if (response.code == 403 && response.header("Set-Cookie") != null && "window.location.href" in response.peekBody(1024).string()) {
+            response.close()
+            return chain.proceed(chain.request())
+        }
+        return response
+    }
 
     // The site sometimes redirects manga/chapter pages to an ad interstitial at
     // /un-lock?link=<target>. Follow the target ourselves when that happens.

@@ -6,14 +6,14 @@ plugins {
 
 keiyoushi {
     name = "LuvEvaLand"
-    versionCode = 5
+    versionCode = 6
     contentWarning = ContentWarning.MIXED
     libVersion = "1.6"
 
     source {
         lang = "vi"
         baseUrl {
-            custom("https://luvevalands2.co")
+            custom("https://luvevalandn1.co")
         }
     }
 
