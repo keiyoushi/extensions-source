@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Luna Toons"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.MIXED
     libVersion = "1.6"
     theme = "keyoapp"
@@ -15,5 +15,9 @@ keiyoushi {
         lang = "en"
         baseUrl = "https://lunatoons.net"
         versionId = 2
+    }
+
+    deeplink {
+        path("/..*")
     }
 }
