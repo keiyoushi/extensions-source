@@ -1,22 +1,25 @@
 package eu.kanade.tachiyomi.extension.ja.momonga
 
-import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.SManga.Companion.COMPLETED
+import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.firstInstance
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.json.JsonElement
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Response
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -24,74 +27,39 @@ import java.util.Locale
 abstract class MomonGA : KeiSource() {
     override val supportsLatest = false
 
-    // Chapters
+    private val dateFormat = DateTimeFormatter.ofPattern("yyyy年M月d日H時", Locale.ROOT)
 
-    private val dateFormat = DateTimeFormatter.ofPattern("yyyy年M月d日H時", Locale.ENGLISH)
-
-    // LatestUpdate (Not supported)
+    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/popularity/", Fetch.DOCUMENT))
 
     override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
 
-    // Details
-
-    override suspend fun fetchMangaUpdate(
-        manga: SManga,
-        chapters: List<SChapter>,
-        fetchDetails: Boolean,
-        fetchChapters: Boolean,
-    ): SMangaUpdate {
-        val response = client.get(baseUrl + manga.url, Fetch.DOCUMENT)
-        val chapterUrl = response.request.url.encodedPath
-        val document = response.asJsoup()
-
-        val details = SManga.create().apply {
-            document.select("#post-tag > div.post-tag-table").forEach { div ->
-                when (div.selectFirst("div.post-tag-title")!!.text()) {
-                    "サークル" -> {
-                        artist = div.select("div.post-tags > a").joinToString { it.text() }
-                    }
-
-                    "作者" -> {
-                        author = div.select("div.post-tags > a").joinToString { it.text() }
-                    }
-
-                    "内容" -> {
-                        genre = div.select("div.post-tags > a").joinToString { it.text() }
-                    }
-
-                    else -> {}
-                }
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
+        val url = baseUrl.toHttpUrl().newBuilder().apply {
+            if (query.isNotEmpty()) {
+                if (page > 1) addPathSegments("page/$page/")
+                addQueryParameter("s", query)
+            } else {
+                val path = filters.firstInstance<CategoryFilter>().toUriPart()
+                addPathSegments(if (page > 1) "$path/page/$page/" else "$path/")
             }
-            title = document.selectFirst("#post-data > h1")!!.text()
-            thumbnail_url = document.selectFirst("#post-hentai > img")?.absUrl("src")
-            status = COMPLETED
-        }
+        }.build()
 
-        val chapter = SChapter.create().apply {
-            name = "単一章"
-            url = chapterUrl
-            date_upload = dateFormat.tryParseDateTime(document.select("#post-time").text())
-        }
-
-        return SMangaUpdate(details, listOf(chapter))
+        return parseMangaList(client.get(url, Fetch.DOCUMENT))
     }
 
-    // Pages
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != baseUrl.toHttpUrl().host || !POST_PATH.matches(url.encodedPath)) return null
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get(baseUrl + chapter.url, Fetch.DOCUMENT).asJsoup()
-
-        return document.select("#post-hentai > img").mapIndexed { index, element ->
-            Page(index, imageUrl = element.attr("src"))
-        }
+        val manga = SManga.create().apply { this.url = url.encodedPath }
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+            .apply { initialized = true }
     }
-
-    // Popular
 
     private fun parseMangaList(response: Response): MangasPage {
         val document = response.asJsoup()
 
-        val mangas = document.select("div.post-list > a").map { element ->
+        // The ranking pages repeat their list
+        val mangas = document.selectFirst("div.post-list")!!.select("> a").map { element ->
             SManga.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
                 title = element.selectFirst("span")!!.text()
@@ -102,51 +70,60 @@ abstract class MomonGA : KeiSource() {
         return MangasPage(mangas, document.selectFirst("div.wp-pagenavi > a.nextpostslink") != null)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/popularity/", Fetch.DOCUMENT))
+    override suspend fun fetchMangaUpdate(
+        manga: SManga,
+        chapters: List<SChapter>,
+        fetchDetails: Boolean,
+        fetchChapters: Boolean,
+    ): SMangaUpdate {
+        val response = client.get(getMangaUrl(manga), Fetch.DOCUMENT)
+        val chapterUrl = response.request.url.encodedPath
+        val document = response.asJsoup()
 
-    // Search
-
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val urlBuilder = baseUrl.toHttpUrl().newBuilder().apply {
-            if (query != "" && !query.contains("-")) {
-                addQueryParameter("s", query)
-            } else {
-                val path =
-                    filters.filterIsInstance<UriPartFilter>().joinToString("") { it.toUriPart() }
-                addEncodedPathSegments(path)
+        val details = SManga.create().apply {
+            url = chapterUrl
+            val descriptionBuilder = MarkdownDescription.Builder()
+                .info(document.selectFirst("#post-number")?.text())
+            document.select("#post-tag > div.post-tag-table").forEach { div ->
+                val tags = div.select("div.post-tags > a").map { it.text() }
+                when (val label = div.selectFirst("div.post-tag-title")!!.text()) {
+                    "サークル" -> artist = tags.joinToString()
+                    "作者" -> author = tags.joinToString()
+                    "内容" -> genre = tags.joinToString()
+                    else -> descriptionBuilder.field(label, tags)
+                }
             }
+            description = descriptionBuilder.build()
+            title = document.selectFirst("#post-data > h1")!!.text()
+            thumbnail_url = document.selectFirst("#post-hentai img")?.absUrl("src")
+            status = SManga.COMPLETED
+            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
 
-        if (page > 1) {
-            urlBuilder.addPathSegments("page/$page")
+        val chapter = SChapter.create().apply {
+            name = "単一章"
+            chapter_number = 1f
+            url = chapterUrl
+            date_upload = dateFormat.tryParseDateTime(document.selectFirst("#post-time")?.text(), ZONE)
         }
 
-        return parseMangaList(client.get(urlBuilder.build(), Fetch.DOCUMENT))
+        return SMangaUpdate(details, listOf(chapter))
     }
 
-    // Filters
+    override suspend fun getPageList(chapter: SChapter): List<Page> {
+        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
+
+        return document.select("#post-hentai img").mapIndexed { index, element ->
+            Page(index, imageUrl = element.absUrl("src"))
+        }
+    }
 
     override fun getFilterList(data: JsonElement?) = FilterList(
-        CategoryGroupFiler(),
+        CategoryFilter(),
     )
 
-    private class CategoryGroupFiler :
-        UriPartFilter(
-            "カテゴリーグループ",
-            arrayOf(
-                Pair("同人誌", "fanzine"),
-                Pair("商業誌", "magazine"),
-                Pair("急上昇", "trend"),
-                Pair("人気", "popularity"),
-                Pair("高評価", "rated"),
-            ),
-        )
-
-    private open class UriPartFilter(
-        displayName: String,
-        val vals: Array<Pair<String, String>>,
-        defaultValue: Int = 0,
-    ) : Filter.Select<String>(displayName, vals.map { it.first }.toTypedArray(), defaultValue) {
-        open fun toUriPart() = vals[state].second
+    companion object {
+        private val POST_PATH = Regex("""/[a-z]+/mo\d+/?""")
+        private val ZONE = ZoneId.of("Asia/Tokyo")
     }
 }
