@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.bilimanga
 
 import android.graphics.BitmapFactory
+import android.webkit.WebResourceResponse
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -18,11 +19,15 @@ import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.escapeMarkdown
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.utils.parseAs
+import keiyoushi.utils.runWebView
 import keiyoushi.utils.selectLast
 import keiyoushi.utils.tryParseDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -34,9 +39,12 @@ import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.select.Elements
+import java.io.ByteArrayInputStream
+import java.io.IOException
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.random.Random
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -58,10 +66,15 @@ abstract class BiliManga :
 
     override suspend fun getPopularManga(page: Int): MangasPage {
         val path = preferences.getString(PREF_POPULAR_MANGA_DISPLAY, "/top/weekvisit/%d.html")!!.format(page)
-        return parseMangasPage(client.get(baseUrl + path, Fetch.DOCUMENT).asJsoup())
+        return parseMangasPage(client.get(baseUrl.toHttpUrl().resolve(path)!!, Fetch.DOCUMENT).asJsoup())
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangasPage(client.get("$baseUrl/top/lastupdate/$page.html", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestUpdates(page: Int): MangasPage {
+        val url = baseUrl.toHttpUrl().newBuilder()
+            .addPathSegments("top/lastupdate/$page.html")
+            .build()
+        return parseMangasPage(client.get(url, Fetch.DOCUMENT).asJsoup())
+    }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || !MANGA_ID_REGEX.matches(url.encodedPath)) return null
@@ -131,7 +144,12 @@ abstract class BiliManga :
         }
 
         val asyncChapters = if (fetchChapters) {
-            async { parseChapters(client.get("$baseUrl/read/${manga.id}/catalog", Fetch.DOCUMENT).asJsoup()) }
+            async {
+                val url = baseUrl.toHttpUrl().newBuilder()
+                    .addPathSegments("read/${manga.id}/catalog")
+                    .build()
+                parseChapters(client.get(url, Fetch.DOCUMENT).asJsoup())
+            }
         } else {
             CompletableDeferred(chapters)
         }
@@ -158,10 +176,38 @@ abstract class BiliManga :
         check(images.isNotEmpty()) {
             document.selectFirst("#acontentz")?.let {
                 if ("電腦端" in it.text()) "不支持電腦端查看，請在高級設置中更換移動端UA標識" else "漫畫可能已下架或需要足夠的權限"
-            } ?: "章节鏈接错误"
+            } ?: "章節鏈接錯誤"
         }
-        val chapterId = READ_PARAMS_CHAPTER_ID_REGEX.find(document.selectFirst("script:containsData(ReadParams=)")!!.data())!!.groupValues[1].toLong()
-        return images.toReaderOrder(chapterId).mapIndexed { index, image -> Page(index, imageUrl = image.absUrl("data-src")) }
+        val idPrefix = "p" + Random.nextLong().toULong().toString(36)
+        images.forEachIndexed { index, image -> image.id("$idPrefix$index") }
+        val urls = readerOrder(document, idPrefix)
+        check(urls.size == images.size) { PAGE_ORDER_FAILED }
+        return urls.mapIndexed { index, url -> Page(index, imageUrl = url) }
+    }
+
+    private suspend fun readerOrder(document: Document, idPrefix: String): List<String> {
+        val siteHost = baseUrl.toHttpUrl().host
+        val script = "Array.from(document.querySelectorAll('#acontentz img.imagecontent[id^=\"$idPrefix\"]'), (img) => img.dataset.src)"
+        return try {
+            runWebView {
+                userAgent = headers["User-Agent"]!!
+                interceptRequest { request ->
+                    if (request.url.host == siteHost && request.url.path.orEmpty().endsWith(".js")) {
+                        proxyRequest(request, client)?.also { if (it.data == null || it.statusCode >= 400) reject(IOException(PAGE_ORDER_FAILED)) }
+                    } else {
+                        blocked()
+                    }
+                }
+                onPageFinished { evaluateJs(script) { resolve(it.parseAs()) } }
+                loadData(document.location(), document.outerHtml())
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            throw e
+        } catch (e: Throwable) {
+            throw IOException(PAGE_ORDER_FAILED, e)
+        }
     }
 
     override fun getFilterList(data: JsonElement?) = buildFilterList()
@@ -174,7 +220,7 @@ abstract class BiliManga :
                 setUrlWithoutDomain(it.absUrl("href"))
                 val image = it.selectFirst("img")!!
                 thumbnail_url = image.absUrl("data-src")
-                title = image.attr("alt")
+                title = image.attrOrNull("alt")!!
             }
         }
         val hasNextPage = when (document.location().toHttpUrl().pathSegments.first()) {
@@ -225,7 +271,7 @@ abstract class BiliManga :
             if ("C" in sections) {
                 val novel = document.select(".book-detail-btn .btn-group-cell > a").find { it.text() == "輕小說" }
                     ?.absUrl("href")?.toHttpUrl()?.query
-                if (novel != null) links(listOf("跳轉至「哔哩轻小说」上的同名小說" to "https://www.bilinovel.com/novel/$novel.html"), "輕小說")
+                if (novel != null) links(listOf("跳轉至「哔哩轻小说」上的同名小說" to HttpUrl.Builder().scheme("https").host("www.bilinovel.com").addPathSegment("novel").addPathSegment("$novel.html").build().toString()), "輕小說")
             }
         }.build()
     }
@@ -258,13 +304,15 @@ abstract class BiliManga :
 
     // Hidden chapters are read from the next page of their neighbour
     private fun neighbourUrl(index: Int, elements: Elements) = when (index) {
-        0 -> "${elements[1].attr("href")}#prev"
-        else -> "${elements[index - 1].attr("href")}#next"
+        0 -> "${elements[1].absUrl("href")}#prev"
+        else -> "${elements[index - 1].absUrl("href")}#next"
     }
 
     private fun Element.formatText(separator: String) = wholeText().replace(NEWLINE_REGEX, separator).trim()
 
     private fun String.toHalfWidthDigits() = map { if (it in '０'..'９') it - 65248 else it }.joinToString("")
+
+    private fun blocked() = WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
 
     companion object {
         private val NEWLINE_REGEX = Regex("(?:\n\r\n)+")
@@ -272,9 +320,9 @@ abstract class BiliManga :
         private val DATE_REGEX = Regex("""\d{4}-\d{1,2}-\d{1,2}""")
         private val PAGE_REGEX = Regex("""第(\d+)/(\d+)页""")
         private val MANGA_ID_REGEX = Regex("""/detail/(\d+)\.html""")
-        private val READ_PARAMS_CHAPTER_ID_REGEX = Regex("""chapterid:'(\d+)'""")
         private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-M-d", Locale.ROOT).withZone(ZoneId.of("Asia/Shanghai"))
         private const val CAPTCHA_FORM = "form:has(img[src*=checkcode.php])"
+        private const val PAGE_ORDER_FAILED = "頁面順序讀取失敗，請重試"
         private const val CAPTCHA_UNSOLVED = "無法自動識別搜尋驗證碼，請在 WebView 中搜尋一次並輸入驗證碼"
     }
 }
