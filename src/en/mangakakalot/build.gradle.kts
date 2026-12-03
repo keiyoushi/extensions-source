@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Mangakakalot"
-    versionCode = 10
+    versionCode = 11
     contentWarning = ContentWarning.MIXED
     libVersion = "1.6"
     theme = "mangabox"
@@ -15,7 +15,7 @@ keiyoushi {
         lang = "en"
         baseUrl {
             mirrors(
-                "" to "https://www.katamanga.com",
+                "" to "https://www.mangagoku.com",
                 "www.mangakakalove.com (legacy)" to "https://www.mangakakalove.com",
             )
         }
