@@ -12,7 +12,7 @@ abstract class Mangalek : Madara() {
 
     override val filterNonMangaItems get() = false
 
-    override val chapterMode = ChapterMode.AdminAjax
+    override val chapterMode = ChapterMode.MangaAjax
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = answerWebShield()
 
