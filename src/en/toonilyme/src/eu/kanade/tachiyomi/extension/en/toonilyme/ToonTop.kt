@@ -29,44 +29,24 @@ abstract class ToonTop : MangaKSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        // The ToonTop details payload omits the author, description and genres; parse the
-        // page's details instead, as the review asked for this site.
-        val base = super.fetchMangaUpdate(manga, chapters, false, fetchChapters)
-        return SMangaUpdate(
-            if (fetchDetails) parseDetails(manga) else base.manga(),
-            base.chapters(),
-        )
-    }
+        val update = super.fetchMangaUpdate(manga, chapters, fetchDetails, fetchChapters)
+        if (!fetchDetails) return update
 
-    private suspend fun parseDetails(manga: SManga): SManga {
-        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        val authors = document.select("a[href^=/authors/]")
-            .map { it.text().trim() }
-            .filter { it.isNotEmpty() }
-            .distinct()
-        val genres = document.select("a[href^=/genres/]")
-            .map { it.text().trim() }
-            .filter { it.isNotEmpty() }
-            .distinct()
-        val status = document.select("div.flex.gap-3.border-b")
-            .firstOrNull { it.text().trim().startsWith("Status ") }
-            ?.text()?.removePrefix("Status ")?.trim()
-        val description = document.select("p").maxByOrNull { it.text().length }?.text()?.trim()
-
-        return manga.apply {
-            title = document.selectFirst("h1")?.text()?.trim() ?: title
-            thumbnail_url = document.selectFirst("meta[property=og:image]")?.attr("content") ?: thumbnail_url
-            author = authors.getOrNull(0) ?: author
-            artist = authors.getOrNull(1) ?: author
-            genre = genres.joinToString(", ").ifEmpty { genre }
-            this.status = when (status?.lowercase()) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                "hiatus" -> SManga.ON_HIATUS
-                else -> this.status
-            }
-            this.description = description ?: this.description
-            initialized = true
+        // The theme reads the details from the page's embedded JSON, rating line included.
+        // A work whose genre list is empty there still lists its genres as page links.
+        val details = update.manga()
+        if (details.genre.isNullOrBlank()) {
+            details.genre = fetchPageGenres(getMangaUrl(manga))
         }
+        return SMangaUpdate(details, update.chapters())
     }
+
+    private suspend fun fetchPageGenres(url: String): String? = client.get(url, Fetch.DOCUMENT)
+        .asJsoup()
+        .select("a[href^=/genres/]")
+        .map { it.text().trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+        .joinToString(", ")
+        .ifEmpty { null }
 }
