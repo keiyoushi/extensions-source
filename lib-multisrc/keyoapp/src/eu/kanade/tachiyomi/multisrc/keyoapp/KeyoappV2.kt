@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.parseAs
@@ -101,7 +102,7 @@ abstract class KeyoappV2 : KeyoappBase() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val slug = manga.url.removePrefix("/")
+        val slug = manga.url.trim('/').substringAfterLast('/')
 
         return SMangaUpdate(
             manga = {
@@ -124,7 +125,9 @@ abstract class KeyoappV2 : KeyoappBase() {
     protected open fun parseMangaDetails(document: Document, slug: String): SManga = SManga.create().apply {
         url = seriesUrl(slug).encodedPath
         title = document.selectFirst("h1")!!.text()
-        description = document.selectFirst("#series-desc")?.wholeText()?.trim()
+        description = MarkdownDescription.Builder()
+            .description(document.selectFirst("#series-desc"), keepNewlines = true)
+            .build()
         thumbnail_url = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
         genre = document.select("a[href*=\"?browse&tag\"]").eachText().joinToString().ifBlank { null }
         author = metaValue(document, "Author")
