@@ -7,19 +7,30 @@ import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.fetch
 import keiyoushi.network.get
+import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.sha256
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.toJsonRequestBody
 import kotlinx.serialization.json.JsonElement
+import okhttp3.FormBody
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import java.io.IOException
 import java.util.Base64
 import java.util.Calendar
 
@@ -31,6 +42,66 @@ abstract class Holotoon : KeiSource() {
             val version = it.groupValues[1]
             set("Sec-CH-UA", "\"Chromium\";v=\"$version\", \"Google Chrome\";v=\"$version\", \"Not.A/Brand\";v=\"99\"")
         }
+    }
+
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::passAgeGate)
+        .addInterceptor(::passReaderGuard)
+
+    // Adult titles redirect to an age form, its consent cookie is signed so the form has to be posted
+    private fun passAgeGate(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val response = chain.proceed(request)
+        if (response.request.url.encodedPath != "/age-gate") return response
+        response.close()
+
+        val consent = FormBody.Builder().add("redirect", request.url.encodedPath).build()
+        return chain.proceed(
+            request.newBuilder()
+                .url("$baseUrl/api/age-consent")
+                .post(consent)
+                .fetch(Fetch.DOCUMENT.from(response.request.url))
+                .build(),
+        )
+    }
+
+    // Guards passed so far, so requests that hit the guard together pass it once
+    @Volatile
+    private var guardsPassed = 0
+
+    // Comic and chapter pages answer with a proof of work page until the guard is passed
+    private fun passReaderGuard(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val passedBefore = guardsPassed
+        val response = chain.proceed(request)
+        if (request.url.host != baseUrl.toHttpUrl().host || GUARD_PATH !in response.peekBody(PEEK_SIZE).string()) return response
+        response.close()
+
+        synchronized(this) {
+            if (guardsPassed == passedBefore) {
+                releaseGuard(chain, request)
+                guardsPassed++
+            }
+        }
+        return chain.proceed(request)
+    }
+
+    private fun releaseGuard(chain: Interceptor.Chain, request: Request) {
+        val release = request.newBuilder().url("$baseUrl$GUARD_PATH").fetch(Fetch.XHR.from(request.url))
+        val challenge = chain.proceed(release.get().build()).parseAs<ChallengeDto>().challenge
+        val answer = GuardRelease(challenge, solveChallenge(challenge.seed, challenge.difficulty))
+        chain.proceed(release.post(answer.toJsonRequestBody()).build()).use {
+            if (!it.isSuccessful) throw IOException("Verifikasi browser gagal, coba lagi")
+        }
+    }
+
+    private fun solveChallenge(seed: String, difficulty: Int): String = generateSequence(0L) { it + 1 }
+        .first { nonce -> "$seed$nonce".sha256().leadingZeroBits() >= difficulty }
+        .toString()
+
+    private fun ByteArray.leadingZeroBits(): Int {
+        val index = indexOfFirst { it != 0.toByte() }
+        if (index == -1) return size * 8
+        return index * 8 + Integer.numberOfLeadingZeros(this[index].toInt() and 0xFF) - 24
     }
 
     override suspend fun getPopularManga(page: Int): MangasPage = getBrowsePage(page = page, sort = "popular")
@@ -80,12 +151,10 @@ abstract class Holotoon : KeiSource() {
     }
 
     private fun parseMangasPage(document: Document, page: Int): MangasPage {
-        // The site contains scraper honeypots. Restrict parsing to the real catalogue grid.
-        val container = document.select("div.grid:has(a[href^='/comic/'])").lastOrNull()
-            ?: return MangasPage(emptyList(), false)
         val seen = hashSetOf<String>()
 
-        val mangas = container.select("a.group[href^='/comic/']").mapNotNull { card ->
+        // Hidden decoy grids with fake slugs sit outside the real grid view
+        val mangas = document.select("#browse-grid-view a[href^='/comic/']").mapNotNull { card ->
             val pathSegments = baseUrl.toHttpUrl().resolve(card.attr("href"))?.pathSegments.orEmpty()
             if (pathSegments.getOrNull(0) != "comic" || pathSegments.getOrNull(1).isNullOrBlank()) {
                 return@mapNotNull null
@@ -140,17 +209,13 @@ abstract class Holotoon : KeiSource() {
         val detailsRoot = findDetailsRoot(titleElement)
         val metadata = detailsRoot?.text().orEmpty()
 
-        val descriptionElement = document.selectFirst(
-            "#synopsis-wrapper div[data-sr], div[data-sr][class*=synopsis], div.prose, div[class*=description]",
-        )
-        val description = descriptionElement?.attr("data-sr")
-            ?.takeIf(String::isNotBlank)
-            ?.let { encoded ->
-                runCatching {
-                    String(Base64.getDecoder().decode(encoded), Charsets.UTF_8)
-                }.getOrNull()
-            }
-            ?: descriptionElement?.text()?.trim()?.takeIf(String::isNotBlank)
+        val synopsis = document.selectFirst("[data-synopsis-id-cls]")
+            ?.let { document.getElementById(it.attr("data-synopsis-id-cls")) }
+        val description = MarkdownDescription.Builder()
+            .description(synopsis?.attr("data-sr")?.ifEmpty { null }?.let { String(Base64.getDecoder().decode(it)) })
+            .description(synopsis?.takeUnless { it.hasAttr("data-sr") }, keepNewlines = true)
+            .field("Judul alternatif", document.selectFirst("p:has(> span:containsOwn(Judul alternatif))")?.ownText())
+            .build()
 
         val genreElements = detailsRoot?.select("a[href*='genre=']").orEmpty()
 
@@ -194,56 +259,49 @@ abstract class Holotoon : KeiSource() {
         }
     }
 
-    private fun parseChapters(document: Document): List<SChapter> = document.select("a[href^='/read/'][data-chapter]").mapNotNull { element ->
-        val path = element.attr("href").substringBefore('#').substringBefore('?')
-        if (path.isBlank()) return@mapNotNull null
+    // Row class and number attribute are randomized per response and named on this element, decoy rows use neither
+    private fun parseChapters(document: Document): List<SChapter> {
+        val rowNames = document.selectFirst("[data-chapter-row-cls]")!!
+        val numberAttr = rowNames.attr("data-row-search-attr")
 
-        val rawChapter = element.attr("data-chapter")
-        val number = CHAPTER_NUMBER_REGEX.find(rawChapter)?.value?.toFloatOrNull()
-        val label = element.selectFirst("span.font-semibold")?.text()?.trim()
-        val subtitle = element.selectFirst("span.truncate")?.text()?.trim()
-            ?.removePrefix("—")
-            ?.trim()
-            ?.takeIf(String::isNotBlank)
-
-        SChapter.create().apply {
-            setUrlWithoutDomain(path)
-            name = when {
-                !label.isNullOrBlank() && subtitle != null -> "$label - $subtitle"
-                !label.isNullOrBlank() -> label
-                subtitle != null -> subtitle
-                number != null -> "Chapter ${number.toString().removeSuffix(".0")}"
-                else -> rawChapter.ifBlank { "Chapter" }
+        return document.getElementsByClass(rowNames.attr("data-chapter-row-cls")).map { row ->
+            SChapter.create().apply {
+                setUrlWithoutDomain(row.absUrl("href"))
+                name = row.child(0).select("span").map { it.text().removePrefix("—").trim() }
+                    .filter(String::isNotBlank)
+                    .joinToString(" - ")
+                chapter_number = CHAPTER_NUMBER_REGEX.find(row.attr(numberAttr))?.value?.toFloatOrNull() ?: -1f
+                date_upload = parseRelativeDate(row.select("span").last()?.text())
             }
-            chapter_number = number ?: -1f
-            date_upload = parseRelativeDate(
-                element.selectFirst("span.text-right, span[class*=tabular-nums]:last-child")?.text(),
-            )
         }
     }
 
+    private var passToken: String? = null
+
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        val readerImages = document.select("#reader-pages img")
-        val images = if (readerImages.isNotEmpty()) {
-            readerImages
-        } else {
-            document.select("main img[src*='/image/comic/'], main img[data-src*='/image/comic/']")
+        val chapterUrl = getChapterUrl(chapter)
+        val chapterId = client.get(chapterUrl, Fetch.DOCUMENT).asJsoup()
+            .selectFirst("[data-page-wrap]")!!
+            .closest("[data-chapter-id]")!!
+            .attr("data-chapter-id")
+        val fetch = Fetch.XHR.from(chapterUrl)
+        suspend fun pageTokens(body: PageTokensRequest) = client.post("$baseUrl/api/reader/page-tokens", fetch, body.toJsonRequestBody())
+            .parseAs<PageTokensDto>()
+
+        var response = pageTokens(PageTokensRequest(chapterId, passToken = passToken))
+        response.challenge?.let { challenge ->
+            response = pageTokens(
+                PageTokensRequest(
+                    chapterId = chapterId,
+                    challenge = challenge,
+                    nonce = solveChallenge(challenge.seed, challenge.difficulty),
+                ),
+            )
         }
-        val seen = hashSetOf<String>()
+        response.passToken?.let { passToken = it }
 
-        return images.mapNotNull { image ->
-            val imageUrl = image.absUrl("src").ifBlank { image.absUrl("data-src") }
-            if (
-                imageUrl.isBlank() ||
-                imageUrl.contains("/chapter-header/") ||
-                imageUrl.contains("/chapter-footer/") ||
-                !seen.add(imageUrl)
-            ) {
-                return@mapNotNull null
-            }
-
-            Page(index = seen.size - 1, imageUrl = imageUrl)
+        return response.pageTokens!!.toSortedMap().values.mapIndexed { index, token ->
+            Page(index, imageUrl = token.url)
         }
     }
 
@@ -323,5 +381,7 @@ abstract class Holotoon : KeiSource() {
         private val NUMBER_REGEX = Regex("\\d+")
         private val CHROME_VERSION_REGEX = Regex("""Chrome/(\d+)""")
         private val STATUS_VALUES = setOf("ongoing", "completed", "hiatus", "dropped")
+        private const val GUARD_PATH = "/api/reader-guard/release"
+        private const val PEEK_SIZE = 4096L
     }
 }
