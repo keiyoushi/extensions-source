@@ -13,11 +13,13 @@ import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
+import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
+import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Response
 import org.jsoup.nodes.Document
 
 @Source
@@ -29,7 +31,7 @@ abstract class Ritto : KeiSource() {
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getCatalog(page) {
         if (query.isNotBlank()) addQueryParameter("busqueda", query.trim())
-        filters.filterIsInstance<UriPartFilter>().forEach { it.addTo(this) }
+        filters.filterIsInstance<UrlFilter>().forEach { it.addToUrl(this) }
     }
 
     private suspend fun getCatalog(page: Int, parameters: HttpUrl.Builder.() -> Unit): MangasPage {
@@ -37,16 +39,18 @@ abstract class Ritto : KeiSource() {
             .apply(parameters)
             .addQueryParameter("pagina", page.toString())
             .build()
-        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-        return MangasPage(document.workCards(), document.extractNextJs<PaginationDto>()?.hasNextPage() == true)
+        val document = client.get(url, Fetch.DOCUMENT).asDocument()
+        return MangasPage(document.workCards(), document.extractNextJs<PaginationDto>()!!.hasNextPage())
     }
 
-    private fun Document.workCards() = select("a.ritto-work-card")
-        .filterNot { card -> card.select("span").any { it.ownText() == NOVEL } }
+    // Catalogue, scan and author pages share these cards; the first label is the work's type
+    private fun Document.workCards() = select("div.ot")
+        .filterNot { card -> card.selectFirst(".ot__etq .etiqueta")?.text() == NOVEL }
         .map { card ->
             SManga.create().apply {
-                setUrlWithoutDomain(card.absUrl("href"))
-                title = card.selectFirst("h3")!!.text()
+                val link = card.selectFirst("a.ot__titulo")!!
+                setUrlWithoutDomain(link.absUrl("href"))
+                title = link.text()
                 thumbnail_url = card.selectFirst("img")?.absUrl("src")
             }
         }
@@ -60,22 +64,8 @@ abstract class Ritto : KeiSource() {
                 }
             }
 
-            "autor" -> MangasPage(client.get(url, Fetch.DOCUMENT).asJsoup().workCards(), false)
-
-            // A scan's page lists all its works at once
-            "scan" -> {
-                val mangas = client.get(url, Fetch.DOCUMENT).asJsoup().select("article.sx-work")
-                    .filterNot { it.selectFirst(".sx-work__badge")?.ownText() == NOVEL }
-                    .map { work ->
-                        SManga.create().apply {
-                            val link = work.selectFirst(".sx-work__title a")!!
-                            setUrlWithoutDomain(link.absUrl("href"))
-                            title = link.text()
-                            thumbnail_url = work.selectFirst("img")?.absUrl("src")
-                        }
-                    }
-                MangasPage(mangas, false)
-            }
+            // Author and scan pages list all their works at once
+            "autor", "scan" -> MangasPage(client.get(url, Fetch.DOCUMENT).asDocument().workCards(), false)
 
             else -> super.getMangasByUrl(url, page)
         }
@@ -85,9 +75,9 @@ abstract class Ritto : KeiSource() {
         val segments = url.pathSegments
         if (segments.size < 2 || segments[0] != "obra") return null
         val manga = SManga.create().apply { this.url = "/obra/${segments[1]}" }
-        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asDocument()
         // A missing work answers 200 with an "Obra no encontrada" page
-        if (document.selectFirst("h1.rf-hero__title") == null || document.type() == NOVEL) return null
+        if (document.selectFirst("h1.obra-head__titulo") == null || document.info()["Tipo"] == NOVEL) return null
         return document.toSMangaDetails().apply {
             this.url = manga.url
             initialized = true
@@ -100,43 +90,89 @@ abstract class Ritto : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asDocument()
         return SMangaUpdate(
             manga = document.toSMangaDetails(),
-            chapters = document.extractNextJs<List<ChapterDto>>().orEmpty().flatMap { it.toSChapters() },
+            chapters = document.extractNextJs<ChapterListDto>()!!
+                .filas.flatMap { it.toSChapters() },
         )
     }
 
     private fun Document.toSMangaDetails() = SManga.create().apply {
-        title = selectFirst("h1.rf-hero__title")!!.text()
-        thumbnail_url = selectFirst(".rf-hero__cover img")?.absUrl("src")
-        val info = select(".rf-info-row").associate { it.child(0).text() to it.child(1).text() }
+        val info = info()
+        title = selectFirst("h1.obra-head__titulo")!!.text()
+        thumbnail_url = selectFirst(".obra-head__cover img")?.absUrl("src")
         author = info["Autor"]
-        artist = info["Artista"]
-        genre = select(".rf-hero__tags a").joinToString { it.text() }.ifEmpty { null }
-        status = when (selectFirst("a.rf-hero__estado")?.absUrl("href")?.toHttpUrlOrNull()?.queryParameter("estado")) {
-            "EN_EMISION" -> SManga.ONGOING
-            "FINALIZADO" -> SManga.COMPLETED
-            "PAUSADO" -> SManga.ON_HIATUS
-            "CANCELADO" -> SManga.CANCELLED
+        artist = info["Arte"]
+        genre = (listOfNotNull(info["Tipo"]) + select(".obra-head__generos a").map { it.text() }).joinToString().ifEmpty { null }
+        status = when (info["Estado"]) {
+            "En emisión" -> SManga.ONGOING
+            "Finalizado" -> SManga.COMPLETED
+            "Pausado" -> SManga.ON_HIATUS
+            "Cancelado" -> SManga.CANCELLED
             else -> SManga.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .info(type(), info["Año"])
-            .description(selectFirst(".rf-hero__synopsis .whitespace-pre-wrap"), keepNewlines = true)
-            .field("Scan", select(".rf-hero__scans a").map { it.text() })
-            .altTitles(listOfNotNull(selectFirst(".rf-hero__alt")?.textOrNull()))
+            .rating(definitions(".obra-metricas")["Nota media"]?.replace(',', '.')?.toDouble())
+            .info(info["Tipo"], info["Publicada"])
+            .description(selectFirst(".sinopsis__texto"))
+            .field("Scan", select(".obra-credito__scan a").map { it.text() })
+            .altTitles(listOfNotNull(selectFirst(".obra-head__autor i")?.textOrNull()))
+            .links(select(".info-links a").mapNotNull { link -> link.selectFirst("span")?.let { it.text() to link.absUrl("href") } })
             .build()
     }
 
-    // "Manga · Proyecto fansub"
-    private fun Document.type() = selectFirst(".rf-hero__tipo")?.text()?.substringBefore(" · ")
+    override val supportsRelatedMangas = true
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        .select("img.reader-image")
-        .mapIndexed { i, img -> Page(i, imageUrl = img.absUrl("src")) }
+    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asDocument()
+        .select("ul.similares a.cover-card__link")
+        .filterNot { it.selectFirst(".cover-card__badge")?.text() == NOVEL }
+        .map { link ->
+            SManga.create().apply {
+                setUrlWithoutDomain(link.absUrl("href"))
+                title = link.selectFirst(".cover-card__title")!!.text()
+                thumbnail_url = link.selectFirst("img")?.absUrl("src")
+            }
+        }
 
-    override fun getFilterList(data: JsonElement?) = getFilters()
+    override suspend fun getPageList(chapter: SChapter): List<Page> {
+        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
+        // Chapters a scan reserved for users with an account or for its followers
+        document.selectFirst(".puerta-scan .aviso-scan__txt > span")?.text()?.let { reason ->
+            val action = if ("seguidores" in reason) "Inicia sesión y sigue al scan en WebView" else "Inicia sesión en WebView"
+            throw Exception("$reason $action para leerlo.")
+        }
+        return document.extractNextJs<ReaderDto>()!!
+            .servidores.first().paginas
+            .mapIndexed { i, url -> Page(i, imageUrl = url) }
+    }
+
+    override val supportsFilterFetching = true
+
+    override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/catalogo", Fetch.DOCUMENT).asJsoup()
+        .extractNextJs<FilterDataDto>()!!
+        .toJsonElement()
+
+    override fun getFilterList(data: JsonElement?) = getFilters(data?.parseAs<FilterDataDto>())
+
+    // The "Ficha" card (Tipo, Estado, Publicada, Autor, Arte, ...) and the metrics (Lecturas, Favoritos, Nota media)
+    private fun Document.definitions(selector: String) = select("$selector > div").mapNotNull { row ->
+        val term = row.selectFirst("dt") ?: return@mapNotNull null
+        val definition = row.selectFirst("dd") ?: return@mapNotNull null
+        term.text() to definition.text()
+    }.toMap()
+
+    private fun Document.info() = definitions(".info-card dl")
+
+    // Next.js streams late parts of the page as hidden chunks that client JS moves into <template> placeholders
+    private fun Response.asDocument(): Document = asJsoup().apply {
+        select("div[hidden][id^=S:]").forEach { chunk ->
+            val placeholder = getElementById("P:${chunk.id().removePrefix("S:")}") ?: return@forEach
+            placeholder.parent()!!.insertChildren(placeholder.siblingIndex(), chunk.childNodes())
+            placeholder.remove()
+            chunk.remove()
+        }
+    }
 
     companion object {
         // Text novels, listed with the comics on the site

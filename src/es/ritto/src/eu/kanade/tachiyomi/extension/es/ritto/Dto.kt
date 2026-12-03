@@ -1,55 +1,75 @@
 package eu.kanade.tachiyomi.extension.es.ritto
 
 import eu.kanade.tachiyomi.source.model.SChapter
-import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeFormatterBuilder
-import java.time.temporal.ChronoField
-
-// The site writes its dates like "5 nov 2026" or "3 sept 2026"
-private val dateFormat: DateTimeFormatter = DateTimeFormatterBuilder()
-    .appendPattern("d ")
-    .appendText(
-        ChronoField.MONTH_OF_YEAR,
-        listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic")
-            .mapIndexed { i, month -> i + 1L to month }.toMap(),
-    )
-    .appendPattern(" yyyy")
-    .toFormatter()
-
-private val zone = ZoneId.of("America/Santiago")
+import kotlin.time.Instant
 
 @Serializable
 class PaginationDto(
-    private val paginaActual: Int,
+    private val pagina: Int,
     private val totalPaginas: Int,
 ) {
-    fun hasNextPage() = paginaActual < totalPaginas
+    fun hasNextPage() = pagina < totalPaginas
 }
 
 @Serializable
-class ChapterDto(
-    private val nombre: String,
-    private val tituloExtra: String? = null,
-    private val href: String,
-    private val fechaLabel: String? = null,
-    private val scanLabel: String? = null,
-    private val capituloEsImagen: Boolean,
-    private val numero: Float? = null,
-    private val versiones: List<ChapterDto> = emptyList(),
-) {
-    // Other scans' versions of a chapter come in versiones, without their own number
-    fun toSChapters(): List<SChapter> = (listOf(this) + versiones)
-        .filter { it.capituloEsImagen }
-        .map { it.toSChapter(numero) }
+class ChapterListDto(
+    val filas: List<ChapterRowDto>,
+)
 
-    private fun toSChapter(number: Float?) = SChapter.create().apply {
-        url = href
-        name = listOfNotNull(nombre, tituloExtra?.takeIf { it.isNotBlank() }).joinToString(" - ")
-        scanlator = scanLabel
-        number?.let { chapter_number = it }
-        date_upload = dateFormat.tryParseDate(fechaLabel, zone)
+// One row per chapter number, one version per scan
+@Serializable
+class ChapterRowDto(
+    private val numero: Float,
+    private val etiqueta: String,
+    private val titulo: String?,
+    private val versiones: List<ChapterVersionDto>,
+) {
+    fun toSChapters() = versiones.map { version ->
+        SChapter.create().apply {
+            url = version.href
+            name = listOfNotNull(etiqueta, titulo).joinToString(" - ")
+                .let { if (version.bloqueo != null) "🔒 $it" else it }
+            scanlator = (listOf(version.scan) + version.colaboradores).joinToString()
+            chapter_number = numero
+            date_upload = version.publicado.toEpochMilliseconds()
+        }
     }
+}
+
+@Serializable
+class ChapterVersionDto(
+    val href: String,
+    val scan: String,
+    val colaboradores: List<String>,
+    val publicado: Instant,
+    val bloqueo: String?,
+)
+
+@Serializable
+class ReaderDto(
+    val servidores: List<ServerDto>,
+)
+
+@Serializable
+class ServerDto(
+    val paginas: List<String>,
+)
+
+@Serializable
+class FilterDataDto(
+    val generos: List<FilterOptionDto>,
+    val categorias: List<FilterOptionDto>,
+    private val etiquetas: List<FilterOptionDto>,
+) {
+    // "Novela Original" lists only text novels
+    fun labels() = etiquetas.filter { it.slug != "novela-original" }
+}
+
+@Serializable
+class FilterOptionDto(
+    val slug: String,
+    private val nombre: String,
+) {
+    fun toOption() = nombre to slug
 }
