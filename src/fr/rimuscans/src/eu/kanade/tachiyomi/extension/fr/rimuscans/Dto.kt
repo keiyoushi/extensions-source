@@ -28,6 +28,21 @@ class SeriesEntryDto(
     }
 }
 
+// ----- Next.js flight data: home page (latest) -----
+
+@Serializable
+class LatestEntryDto(
+    private val slug: String,
+    private val title: String,
+    private val cover: String,
+    private val chapters: List<NextChapterDto>,
+) {
+    // ISO-8601 UTC strings, so they sort chronologically as text.
+    val lastRelease get() = chapters.maxOfOrNull { it.releaseDate.orEmpty() }.orEmpty()
+
+    fun toSManga(baseUrl: String) = SeriesEntryDto(slug, title, cover).toSManga(baseUrl)
+}
+
 // ----- /api/admin/genres -----
 
 @Serializable
