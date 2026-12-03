@@ -6,9 +6,9 @@ plugins {
 
 keiyoushi {
     name = "Tappytoon"
-    versionCode = 10
+    versionCode = 4
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.4"
+    libVersion = "1.6"
 
     listOf("en", "fr", "de").forEach {
         source {
@@ -16,4 +16,13 @@ keiyoushi {
             baseUrl = "https://www.tappytoon.com/$it"
         }
     }
+
+    deeplink {
+        path("/.*/comics/..*")
+        path("/.*/book/..*")
+    }
+}
+
+dependencies {
+    implementation(project(":lib:i18n"))
 }

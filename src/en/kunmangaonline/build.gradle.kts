@@ -6,10 +6,10 @@ plugins {
 
 keiyoushi {
     name = "Kun Manga Online"
-    versionCode = 1
+    versionCode = 64
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.4"
-    theme = "madaralegacy"
+    libVersion = "1.6"
+    theme = "zinmangaart"
 
     source {
         lang = "en"

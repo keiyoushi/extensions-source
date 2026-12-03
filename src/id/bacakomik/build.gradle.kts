@@ -6,9 +6,10 @@ plugins {
 
 keiyoushi {
     name = "BacaKomik"
-    versionCode = 15
+    versionCode = 4
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.4"
+    libVersion = "1.6"
+    theme = "komikindo"
 
     source {
         lang = "id"

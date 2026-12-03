@@ -5,14 +5,13 @@ import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.SMangaUpdate
 import keiyoushi.annotation.Source
-import keiyoushi.network.get
+import keiyoushi.firestore.Firestore
 import keiyoushi.source.KeiSource
+import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -20,103 +19,42 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 @Source
 abstract class MangaCloud : KeiSource() {
 
-    // ============================== Popular ==============================
+    private val firestore = Firestore(PROJECT_ID, apiKey = API_KEY, client = { client }, headers = { headers })
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
-        val url = FIRESTORE_URL.toHttpUrl().newBuilder()
-            .addQueryParameter("pageSize", PAGE_SIZE.toString())
-            .addQueryParameter("key", API_KEY)
-            .apply {
-                val token = lastPageToken
-                if (token != null) addQueryParameter("pageToken", token)
-            }
-            .build()
-        val response = client.get(url)
-        val json = FirestoreParser.parseList(response)
-        lastPageToken = json.nextPageToken
-        return MangasPage(json.mangas.map { it.smanga }, json.nextPageToken != null)
+    // Keyed by orderBy: Popular and Latest page independently
+    private val pageTokens = mutableMapOf<String?, String?>()
+
+    override suspend fun getPopularManga(page: Int) = getMangaPage(page, orderBy = null)
+
+    override suspend fun getLatestUpdates(page: Int) = getMangaPage(page, orderBy = "updatedAt desc")
+
+    private suspend fun getMangaPage(page: Int, orderBy: String?): MangasPage {
+        val pageToken = if (page == 1) null else pageTokens[orderBy]
+        val result = firestore.listDocuments(COLLECTION, PAGE_SIZE, pageToken, orderBy)
+        pageTokens[orderBy] = result.nextPageToken
+        return MangasPage(result.documents.mapNotNull { it.fieldsAs<MangaDto>().toSManga(it.id) }, result.nextPageToken != null)
     }
-
-    // ============================== Latest ===============================
-
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
-        val url = FIRESTORE_URL.toHttpUrl().newBuilder()
-            .addQueryParameter("pageSize", PAGE_SIZE.toString())
-            .addQueryParameter("key", API_KEY)
-            .addQueryParameter("orderBy", "updatedAt desc")
-            .build()
-        val response = client.get(url)
-        val json = FirestoreParser.parseList(response)
-        return MangasPage(json.mangas.map { it.smanga }, false)
-    }
-
-    // ============================== Search ===============================
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val sort = filters.firstInstanceOrNull<SortFilter>()?.selected.orEmpty()
-        val genre = filters.firstInstanceOrNull<GenreFilter>()?.selected.orEmpty()
-        val status = filters.firstInstanceOrNull<StatusFilter>()?.selected.orEmpty()
+        val orderBy = filters.firstInstanceOrNull<SortFilter>()?.selected
+        val genre = filters.firstInstanceOrNull<GenreFilter>()?.selected
+        val status = filters.firstInstanceOrNull<StatusFilter>()?.selected
 
-        val url = FIRESTORE_URL.toHttpUrl().newBuilder()
-            .addQueryParameter("pageSize", "300")
-            .addQueryParameter("key", API_KEY)
-            .apply {
-                when (sort) {
-                    "new" -> addQueryParameter("orderBy", "createdAt desc")
-                    "updated" -> addQueryParameter("orderBy", "updatedAt desc")
-                }
+        val mangas = firestore.listAllDocuments(COLLECTION, SEARCH_PAGE_SIZE, orderBy)
+            .mapNotNull { document ->
+                val manga = document.fieldsAs<MangaDto>()
+                val matches = (query.isBlank() || manga.matches(query.trim())) &&
+                    (genre == null || genre in manga.genres) &&
+                    (status == null || manga.status == status)
+                if (matches) manga.toSManga(document.id) else null
             }
-            .build()
-
-        val response = client.get(url)
-        val json = FirestoreParser.parseList(response)
-        val allMangas = json.mangas.toMutableList()
-
-        var nextPageToken = json.nextPageToken
-        while (nextPageToken != null) {
-            val nextUrl = FIRESTORE_URL.toHttpUrl().newBuilder()
-                .addQueryParameter("pageSize", "300")
-                .addQueryParameter("key", API_KEY)
-                .addQueryParameter("pageToken", nextPageToken)
-                .build()
-            val nextResponse = client.get(nextUrl)
-            val nextJson = FirestoreParser.parseList(nextResponse)
-            allMangas.addAll(nextJson.mangas)
-            nextPageToken = nextJson.nextPageToken
-        }
-
-        val filtered = allMangas.filter { data ->
-            val matchesQuery = if (query.isNotBlank()) {
-                val q = query.lowercase()
-                data.smanga.title.lowercase().contains(q) ||
-                    data.altTitles.any { it.lowercase().contains(q) } ||
-                    data.genres.any { it.lowercase().contains(q) } ||
-                    data.smanga.description?.lowercase()?.contains(q) == true
-            } else {
-                true
-            }
-            val matchesGenre = if (genre.isNotBlank()) {
-                data.genres.any { it.lowercase().contains(genre.lowercase()) }
-            } else {
-                true
-            }
-            val matchesStatus = if (status.isNotBlank()) {
-                data.statusString == status
-            } else {
-                true
-            }
-            matchesQuery && matchesGenre && matchesStatus
-        }
-        return MangasPage(filtered.map { it.smanga }, false)
+        return MangasPage(mangas, false)
     }
 
-    // ============================== Details ==============================
-
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        val mangaId = url.pathSegments.lastOrNull() ?: return null
-        val firestoreUrl = "$FIRESTORE_URL/$mangaId?key=$API_KEY".toHttpUrl()
-        val response = client.get(firestoreUrl)
-        return FirestoreParser.parseDetails(response)
+        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.getOrNull(0) != "manga") return null
+        val id = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
+        return getManga(id)
     }
 
     override suspend fun fetchMangaUpdate(
@@ -124,99 +62,56 @@ abstract class MangaCloud : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val mangaDetailDeferred = if (fetchDetails) {
-            async {
-                val url = "$FIRESTORE_URL/${manga.url}?key=$API_KEY".toHttpUrl()
-                val response = client.get(url)
-                FirestoreParser.parseDetails(response)
-            }
-        } else {
-            null
-        }
-
-        val chapterListDeferred = if (fetchChapters) {
-            async { fetchAllChapters(manga.url) }
-        } else {
-            null
-        }
-
-        val mangaDetail = mangaDetailDeferred?.await() ?: manga
-        val chapterList = chapterListDeferred?.await() ?: chapters
-
-        SMangaUpdate(mangaDetail, chapterList)
-    }
-
-    private suspend fun fetchAllChapters(mangaId: String): List<SChapter> {
-        val allChapters = mutableListOf<SChapter>()
-        var nextPageToken: String? = null
-
-        do {
-            val urlBuilder = "$FIRESTORE_URL/$mangaId/chapters".toHttpUrl().newBuilder()
-                .addQueryParameter("pageSize", "1000")
-                .addQueryParameter("key", API_KEY)
-                .addQueryParameter("orderBy", "index")
-            if (nextPageToken != null) {
-                urlBuilder.addQueryParameter("pageToken", nextPageToken)
-            }
-            val response = client.get(urlBuilder.build())
-            val result = response.parseAs<FirestoreListResponse>()
-            val chapters = result.documents?.mapNotNull { doc ->
-                val docName = doc.name ?: return@mapNotNull null
-                val chapterNum = docName.substringAfterLast("/")
-                val num = chapterNum.toIntOrNull() ?: 0
-                SChapter.create().apply {
-                    url = docName.substringAfterLast("cloudmangas/")
-                    name = "الفصل $num"
-                    chapter_number = num.toFloat()
-                }
-            } ?: emptyList()
-            allChapters.addAll(chapters)
-            nextPageToken = result.nextPageToken
-        } while (nextPageToken != null)
-
-        allChapters.sortByDescending {
-            it.chapter_number?.toString()?.toFloatOrNull() ?: 0f
-        }
-
-        return allChapters
-    }
-
-    // ============================== Pages ===============================
-
-    override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val url = "${FIRESTORE_URL}/${chapter.url}?key=$API_KEY".toHttpUrl()
-        val response = client.get(url)
-        return FirestoreParser.parsePages(response)
-    }
-
-    // ============================== URLs ================================
-
-    override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${manga.url}"
-
-    override fun getChapterUrl(chapter: SChapter): String {
-        val parts = chapter.url.split("/")
-        if (parts.size >= 2) {
-            return "$baseUrl/manga/${parts[0]}/${parts[1]}"
-        }
-        return "$baseUrl/manga/${chapter.url}"
-    }
-
-    // ============================== Filters =============================
-
-    override fun getFilterList(data: JsonElement?) = FilterList(
-        SortFilter("ترتيب حسب", sortingList),
-        StatusFilter("الحالة", statusList),
-        GenreFilter("التصنيف", genreList),
+    ) = SMangaUpdate(
+        manga = { if (fetchDetails) getManga(manga.url) ?: manga else manga },
+        chapters = { if (fetchChapters) getChapters(manga.url) else chapters },
     )
 
-    // ============================== State ===============================
+    private suspend fun getManga(id: String): SManga? = firestore.getDocument("$COLLECTION/$id").fieldsAs<MangaDto>().toSManga(id)
 
-    private var lastPageToken: String? = null
+    private suspend fun getChapters(mangaId: String): List<SChapter> = firestore.listAllDocuments(
+        "$COLLECTION/$mangaId/chapters",
+        CHAPTER_PAGE_SIZE,
+        orderBy = "index desc",
+        mask = listOf("chapterNumber", "updatedAt"),
+    ).map { it.fieldsAs<ChapterDto>().toSChapter(mangaId, it.id) }
+
+    override suspend fun getPageList(chapter: SChapter): List<Page> = firestore.getDocument("$COLLECTION/${chapter.url}", mask = listOf("pages"))
+        .fieldsAs<PagesDto>()
+        .toPages()
+
+    override fun getMangaUrl(manga: SManga): String = siteUrl(manga.url)
+
+    override fun getChapterUrl(chapter: SChapter): String = siteUrl(chapter.url.substringBeforeLast('/'))
+
+    private fun siteUrl(path: String) = baseUrl.toHttpUrl().newBuilder()
+        .addPathSegment("manga")
+        .addPathSegments(path)
+        .build()
+        .toString()
+
+    override val supportsFilterFetching get() = true
+
+    override suspend fun fetchFilterData(): JsonElement = firestore.listAllDocuments(COLLECTION, SEARCH_PAGE_SIZE, mask = listOf("genres"))
+        .flatMap { it.fieldsAs<GenresDto>().genres }
+        .distinct()
+        .sorted()
+        .toJsonElement()
+
+    override fun getFilterList(data: JsonElement?) = FilterList(
+        listOfNotNull(
+            SortFilter(),
+            StatusFilter(),
+            data?.parseAs<List<String>>()?.takeIf { it.isNotEmpty() }?.let(::GenreFilter),
+        ),
+    )
 
     companion object {
+        private const val PROJECT_ID = "ninja-brew-crew-4d79c"
         private const val API_KEY = "AIzaSyAvdmgz_r_d89Eo8JBs9vAjUAJR451bMYU"
-        private const val FIRESTORE_URL = "https://firestore.googleapis.com/v1/projects/ninja-brew-crew-4d79c/databases/(default)/documents/cloudmangas"
+        private const val COLLECTION = "cloudmangas"
         private const val PAGE_SIZE = 20
+        private const val SEARCH_PAGE_SIZE = 300
+        private const val CHAPTER_PAGE_SIZE = 1000
     }
 }

@@ -1,72 +1,85 @@
 package eu.kanade.tachiyomi.extension.ja.nicomanga
 
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.online.HttpSource
-import eu.kanade.tachiyomi.util.asJsoup
 import keiyoushi.annotation.Source
+import keiyoushi.network.Fetch
+import keiyoushi.network.get
 import keiyoushi.network.rateLimit
+import keiyoushi.source.KeiSource
+import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.toJsonElement
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.Request
-import okhttp3.Response
-import org.jsoup.Jsoup
-import java.util.Calendar
+import okhttp3.OkHttpClient
 
 @Source
-abstract class Nicomanga : HttpSource() {
+abstract class Nicomanga : KeiSource() {
 
-    override val supportsLatest = true
-
-    override val client = super.client.newBuilder()
-        .rateLimit(2)
-        .build()
-
-    override fun headersBuilder() = super.headersBuilder()
-        .add("Referer", "$baseUrl/")
+    override fun OkHttpClient.Builder.configureClient() = apply {
+        rateLimit(2)
+    }
 
     // ============================== Popular ==============================
 
-    override fun popularMangaRequest(page: Int): Request = GET("$baseUrl/manga-list.html?p=$page&pr=popular", headers)
-
-    override fun popularMangaParse(response: Response): MangasPage {
-        val document = response.asJsoup()
-
-        val mangas = document.select(".manga-grid .manga-card").map { element ->
-            SManga.create().apply {
-                title = element.select(".manga-title").text()
-                // The .manga-title contains the manga detail link, while .manga-cover links to the latest chapter
-                setUrlWithoutDomain(element.select(".manga-title").attr("abs:href"))
-                thumbnail_url = element.select("img.manga-img").let { img ->
-                    img.attr("abs:data-src").ifEmpty { img.attr("abs:src") }
-                }
-            }
-        }
-
-        val hasNextPage = document.select(".custom-pagination .page-link.next:not(.disabled)").isNotEmpty()
-        return MangasPage(mangas, hasNextPage)
-    }
+    override suspend fun getPopularManga(page: Int): MangasPage = fetchMangaListPage(
+        "$baseUrl/manga-list.html".toHttpUrl().newBuilder()
+            .addQueryParameter("p", page.toString())
+            .addQueryParameter("pr", "popular")
+            .build(),
+    )
 
     // ============================== Latest ===============================
 
-    override fun latestUpdatesRequest(page: Int): Request = GET("$baseUrl/manga-list.html?p=$page&pr=new", headers)
-
-    override fun latestUpdatesParse(response: Response): MangasPage = popularMangaParse(response)
+    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchMangaListPage(
+        "$baseUrl/manga-list.html".toHttpUrl().newBuilder()
+            .addQueryParameter("p", page.toString())
+            .addQueryParameter("pr", "new")
+            .build(),
+    )
 
     // ============================== Search ===============================
 
-    override fun searchMangaRequest(page: Int, query: String, filters: FilterList): Request {
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
+        val author = filters.firstInstanceOrNull<AuthorFilter>()?.state?.trim()
+
+        // The site splits name (n) and author (a) search into separate parameters
+        // (ANDing them yields "No Manga Found"), and the global search only fills
+        // the plain query - so when the name search comes back empty, retry the
+        // query as an author search.
+        if (query.isNotBlank() && author.isNullOrBlank() && page == 1) {
+            val byName = searchPage(page, query, null, filters)
+            if (byName.mangas.isNotEmpty()) return byName
+
+            val byAuthor = searchPage(page, null, query, filters)
+            if (byAuthor.mangas.isNotEmpty()) return byAuthor
+
+            return byName
+        }
+
+        return searchPage(page, query, author, filters)
+    }
+
+    private suspend fun searchPage(page: Int, name: String?, author: String?, filters: FilterList): MangasPage {
         val url = "$baseUrl/manga-list.html".toHttpUrl().newBuilder()
             .addQueryParameter("p", page.toString())
 
-        if (query.isNotBlank()) {
-            url.addQueryParameter("n", query.trim())
+        if (!name.isNullOrBlank()) {
+            url.addQueryParameter("n", name.trim())
+        }
+
+        if (!author.isNullOrBlank()) {
+            url.addQueryParameter("a", author.trim())
         }
 
         filters.firstInstanceOrNull<SortFilter>()?.state?.let { state ->
@@ -89,95 +102,116 @@ abstract class Nicomanga : HttpSource() {
             url.addQueryParameter("gm", (logicFilter?.state ?: 1).toString())
         }
 
-        return GET(url.build(), headers)
+        return fetchMangaListPage(url.build())
     }
 
-    override fun searchMangaParse(response: Response): MangasPage = popularMangaParse(response)
+    // ========================== Details & chapters ========================
 
-    // ============================== Details ==============================
+    override suspend fun fetchMangaUpdate(
+        manga: SManga,
+        chapters: List<SChapter>,
+        fetchDetails: Boolean,
+        fetchChapters: Boolean,
+    ): SMangaUpdate {
+        val payload = fetchChaoticPayload(getMangaUrl(manga).toHttpUrl())
+        val details = payload.manga!!.toSManga(baseUrl)
+        val chapterList = payload.chaptersList.orEmpty().map { it.toSChapter() }
 
-    override fun mangaDetailsParse(response: Response): SManga {
-        val document = response.asJsoup()
-        return SManga.create().apply {
-            title = document.select(".manga-main-title").text()
-            thumbnail_url = document.select(".manga-cover-image").attr("abs:src")
-            author = document.select(".info-field-label:contains(Author) + .info-field-value a").text()
-            genre = document.select(".info-field-label:contains(Genre) + .info-field-value a").joinToString { it.text() }
-            status = when (document.select(".info-field-label:contains(Status) + .info-field-value").text().lowercase()) {
-                "on going", "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
-            }
-            description = document.select(".description-text-content").text()
-        }
-    }
-
-    // ============================= Chapters ==============================
-
-    override fun chapterListParse(response: Response): List<SChapter> {
-        val document = response.asJsoup()
-
-        return document.select("#chapter-grid .chapter-grid-item").map { element ->
-            SChapter.create().apply {
-                setUrlWithoutDomain(element.attr("abs:href"))
-                name = element.select(".chapter-name-grid").text()
-                date_upload = parseRelativeDate(element.select(".chapter-time-grid").text())
-            }
-        }
+        return SMangaUpdate(details, chapterList)
     }
 
     // =============================== Pages ===============================
 
-    override fun pageListParse(response: Response): List<Page> {
-        val body = response.body.string()
-        val jsonString = body.substringAfter("window.chapterImages = ", "").substringBefore(";").trim()
+    override suspend fun getPageList(chapter: SChapter): List<Page> {
+        val images = fetchChaoticPayload(getChapterUrl(chapter).toHttpUrl()).images.orEmpty()
 
-        // Site embeds images directly in an array within a JS script block.
-        // Doing regex extraction avoids needing to rely on potentially incomplete or lazy loaded images.
-        if (jsonString.startsWith("[")) {
-            val images = jsonString.parseAs<List<String>>()
-            return images.mapIndexed { i, url ->
-                Page(i, imageUrl = url.trim())
-            }
-        }
-
-        // Fallback to DOM parsing just in case structure changes
-        val document = Jsoup.parseBodyFragment(body, baseUrl)
-        return document.select("#chapter_images_container .chapter-image-wrapper img").mapIndexed { i, img ->
-            val url = img.attr("abs:data-src").ifEmpty { img.attr("abs:src") }
+        return images.mapIndexed { i, url ->
             Page(i, imageUrl = url)
         }
     }
 
-    override fun imageUrlParse(response: Response): String = throw UnsupportedOperationException()
+    // ============================= Utilities =============================
+
+    private suspend fun fetchMangaListPage(url: HttpUrl): MangasPage {
+        val response = fetchDeferredData<ListResponse>(url)
+        val mangas = parseListItems(response.items).map { it.toSManga() }
+
+        return MangasPage(mangas, response.pagination?.hasNextPage == true)
+    }
+
+    private fun parseListItems(items: JsonElement?): List<NListManga> = when (items) {
+        is JsonPrimitive -> {
+            if (items.isString && items.content.isNotEmpty()) {
+                decodeXorStream(items.content, LIST_PAYLOAD_KEY).parseAs()
+            } else {
+                emptyList()
+            }
+        }
+        is JsonArray -> items.parseAs()
+        else -> emptyList()
+    }
+
+    private suspend fun fetchChaoticPayload(url: HttpUrl): Payload {
+        val response = fetchDeferredData<Payload>(url)
+        return response.chaoticPayload
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { decodeXorStream(it, DETAIL_PAYLOAD_KEY).parseAs<Payload>() }
+            ?: response
+    }
+
+    private suspend inline fun <reified T> fetchDeferredData(url: HttpUrl): T {
+        val payloadKey = client.get(url, Fetch.DOCUMENT)
+            .extractNextJs<DeferredPayload>()
+            ?.payloadKey
+            ?: throw Exception("Deferred payload key not found")
+
+        val dataUrl = "$baseUrl/ad-frame/data".toHttpUrl().newBuilder()
+            .addQueryParameter("k", payloadKey)
+            .build()
+
+        return client.get(dataUrl, Fetch.XHR.from(url)).parseAs()
+    }
+
+    /**
+     * Deferred list items and detail/chapter chaotic payloads are XOR-obfuscated byte-by-byte,
+     * with each byte shifted by 19968 into CJK Unified Ideographs.
+     */
+    private fun decodeXorStream(encoded: String, key: String): String {
+        val bytes = ByteArray(encoded.length)
+        for (i in encoded.indices) {
+            bytes[i] = (((encoded.codePointAt(i) - 19968) xor key[i % key.length].code) and 0xFF).toByte()
+        }
+        return bytes.decodeToString()
+    }
 
     // ============================== Filters ==============================
 
-    override fun getFilterList() = FilterList(
-        SortFilter(),
-        MatchingLogic(),
-        Filter.Separator(),
-        GenreList(getGenreList()),
-    )
+    override val supportsFilterFetching = true
 
-    // ============================= Utilities =============================
+    override suspend fun fetchFilterData(): JsonElement {
+        val response = fetchDeferredData<ListResponse>("$baseUrl/manga-list.html".toHttpUrl())
+        return GenresPayload(response.genresList).toJsonElement()
+    }
 
-    private fun parseRelativeDate(dateString: String): Long {
-        val trimmed = dateString.trim().lowercase()
-        val number = trimmed.substringBefore(" ").toIntOrNull() ?: return 0L
-        val cal = Calendar.getInstance()
+    override fun getFilterList(data: JsonElement?): FilterList {
+        val genres = data?.parseAs<GenresPayload>()
+            ?.genres
+            ?.map { Genre(it.name, it.id) }
+            .orEmpty()
 
-        when {
-            trimmed.contains("year") -> cal.add(Calendar.YEAR, -number)
-            trimmed.contains("month") -> cal.add(Calendar.MONTH, -number)
-            trimmed.contains("week") -> cal.add(Calendar.WEEK_OF_YEAR, -number)
-            trimmed.contains("day") -> cal.add(Calendar.DAY_OF_YEAR, -number)
-            trimmed.contains("hour") -> cal.add(Calendar.HOUR, -number)
-            trimmed.contains("minute") || trimmed.contains("min") -> cal.add(Calendar.MINUTE, -number)
-            trimmed.contains("second") || trimmed.contains("sec") -> cal.add(Calendar.SECOND, -number)
-            else -> return 0L
-        }
+        return FilterList(
+            AuthorFilter(),
+            SortFilter(),
+            MatchingLogic(),
+            Filter.Separator(),
+            GenreList(genres),
+        )
+    }
 
-        return cal.timeInMillis
+    // ============================= Companion =============================
+
+    private companion object {
+        const val LIST_PAYLOAD_KEY = "NicoManga"
+        const val DETAIL_PAYLOAD_KEY = "NicoMangaX2"
     }
 }

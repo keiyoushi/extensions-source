@@ -6,22 +6,24 @@ plugins {
 
 keiyoushi {
     name = "Comicaso"
-    versionCode = 3
+    versionCode = 7
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.4"
+    libVersion = "1.6"
 
     source {
         lang = "id"
-        baseUrl = "https://v3.comicaso.pro"
+        baseUrl {
+            mirrors(
+                "https://comicaso.co",
+                "https://comicaso.cc",
+                "https://comicaso.one",
+            )
+        }
+        versionId = 2
     }
 
     deeplink {
-        host("v3.comicaso.pro")
-        path("/..*")
+        path("/manga/..*")
+        path("/read/..*")
     }
-}
-
-dependencies {
-
-    implementation(project(":lib:randomua"))
 }

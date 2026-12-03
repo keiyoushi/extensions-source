@@ -1,24 +1,64 @@
 package eu.kanade.tachiyomi.extension.ar.mangatek
 
+import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.time.Instant
 
 @Serializable
-class MangaDto(
-    val manga: MangaData,
+class ApiResponse<T>(
+    val data: T,
+)
+
+@Serializable
+class MangaListData(
+    private val mangas: List<ListManga>,
+    private val pagination: Pagination,
+) {
+    fun toMangasPage() = MangasPage(mangas.map { it.toSManga() }, pagination.page < pagination.totalPages)
+}
+
+@Serializable
+class ListManga(
+    private val title: String,
+    private val slug: String,
+    @SerialName("cover_image")
+    private val cover: String?,
+) {
+    fun toSManga() = SManga.create().apply {
+        url = "/manga/$slug"
+        title = this@ListManga.title
+        thumbnail_url = cover
+    }
+}
+
+@Serializable
+class Pagination(
+    val page: Int,
+    val totalPages: Int,
 )
 
 @Serializable
 class MangaData(
     private val title: String,
+    @SerialName("alternative_titles")
+    private val alternativeTitles: String?,
+    @SerialName("title_ar")
+    private val titleAr: String?,
     private val description: String,
     @SerialName("cover_image")
     private val cover: String,
     private val status: String,
+    private val type: String?,
+    @SerialName("publication_year")
+    private val year: Int?,
     @SerialName("Tags")
     private val tags: List<Tag>,
     private val author: String,
@@ -29,8 +69,16 @@ class MangaData(
     fun toSManga(url: String) = SManga.create().apply {
         this.url = url
         title = this@MangaData.title
-        description = this@MangaData.description
-        genre = tags.map { it.name }.joinToString()
+        description = MarkdownDescription.Builder()
+            .info(year?.toString(), type?.replaceFirstChar(Char::uppercaseChar))
+            .description(this@MangaData.description)
+            .altTitles(
+                (listOfNotNull(titleAr) + alternativeTitles.orEmpty().split('|'))
+                    .map(String::trim)
+                    .filter { it.isNotEmpty() && it != this@MangaData.title },
+            )
+            .build()
+        genre = tags.joinToString { it.name }
         thumbnail_url = cover
         status = when (this@MangaData.status) {
             "ongoing" -> SManga.ONGOING
@@ -52,11 +100,11 @@ class Chapter(
     private val chapterNumber: String,
     @SerialName("created_at")
     private val createdAt: String,
+    private val isAI: Int,
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        name = this@Chapter.title?.takeIf {
-            it.isNotBlank()
-        } ?: "Chapter $chapterNumber"
+        val title = this@Chapter.title?.takeIf { it.isNotEmpty() } ?: "Chapter $chapterNumber"
+        name = if (isAI == 1) "$title (مترجم)" else title
         url = "/reader/$mangaSlug/$chapterNumber"
         date_upload = Instant.tryParse(createdAt)
     }
@@ -65,6 +113,12 @@ class Chapter(
 @Serializable
 class Tag(
     val name: String,
+    val counter: Int = 0,
+)
+
+@Serializable
+class TagsResponse(
+    val data: List<Tag> = emptyList(),
 )
 
 @Serializable
@@ -80,21 +134,129 @@ class OverlayPage(
 
 @Serializable
 class Bubble(
-    val text: String,
-    val x: Float,
-    val y: Float,
-    val w: Float,
-    val h: Float,
+    val text: String = "",
+    val x: Float = 0f,
+    val y: Float = 0f,
+    val w: Float = 0f,
+    val h: Float = 0f,
     val angle: Float = 0f,
-    val color: String = "#000000",
-    @SerialName("stroke_color") val strokeColor: String = "#ffffff",
-    @SerialName("font_size_px") val fontSizePx: Float = 37.3f,
-    @SerialName("line_height") val lineHeight: Float = 1.1f,
-    @SerialName("stroke_width_px") val strokeWidthPx: Float = 3f,
+    val color: String? = null,
+    @SerialName("stroke_color") val strokeColor: String? = null,
+    @SerialName("font_size_px") val fontSizePx: Float = 16f,
+    @SerialName("line_height") val lineHeight: Float = 1.2f,
+    @SerialName("stroke_width_px") val strokeWidthPx: Float = 0f,
+    @SerialName("font_family") val fontFamily: String = "",
+    @SerialName("text_align") val textAlign: String? = null,
 )
 
 @Serializable
 class ChapterProps(
-    val imageUrls: List<String>,
-    val overlayBlob: String?,
+    val imageUrls: List<JsonElement> = emptyList(),
+    val mangaSlug: String? = null,
+    val chapterRef: String? = null,
+    val overlayBlob: String? = null,
+    val overlayPageOffset: Int? = null,
+    val textMode: String? = null,
+    val chapterId: Long? = null,
+    val unlockToken: String? = null,
+)
+
+@Serializable
+class ReaderImage(
+    val url: String,
+    val isTrap: Boolean = false,
+    val pending: Boolean = false,
+)
+
+// Entries are a plain url, or an object marking a pending page or an off-screen decoy
+fun List<JsonElement>.toReaderImages() = map {
+    if (it is JsonPrimitive) ReaderImage(it.content) else it.parseAs<ReaderImage>()
+}
+
+@Serializable
+class PagesRequest(
+    private val chapterId: Long,
+    private val mangaSlug: String,
+    private val chapterNumber: String,
+    private val token: String,
+    private val proof: String,
+)
+
+@Serializable
+class PagesResponse(
+    val data: List<JsonElement>,
+)
+
+@Serializable
+class UnlockRequest(
+    private val chapterId: Long,
+    private val token: String,
+    private val proof: String,
+    private val esid: String,
+    private val fpc: Fpc,
+    private val nonce: String? = null,
+    private val pow: String? = null,
+    private val turnstileToken: String? = null,
+)
+
+@Serializable
+class Fpc(
+    private val v: Int,
+    private val ua: String,
+    private val lang: String,
+    private val platform: String,
+    private val cores: Int,
+    private val mem: Int,
+    private val touch: Int,
+    private val tz: String,
+    private val tzOffset: Int,
+    private val screen: String,
+    private val avail: String,
+    private val dpr: Double,
+    private val canvas: String,
+    private val webgl: String,
+    private val app: FpcApp,
+)
+
+@Serializable
+class FpcApp(
+    private val webdriver: Boolean,
+    private val vendor: String,
+    private val plugins: Int,
+    private val pdfViewer: Boolean,
+    private val chromeObj: String,
+    private val androidBridge: Boolean,
+    private val flutter: Boolean,
+    private val reactNative: Boolean,
+    private val webkitHandlers: Boolean,
+    private val standalone: Boolean,
+)
+
+@Serializable
+class UnlockResponse(
+    val overlay: String? = null,
+    val ks: String? = null,
+    val key: String? = null,
+    @SerialName("needs_challenge") val needsChallenge: Boolean = false,
+    val nonce: String? = null,
+    @SerialName("pow_bits") val powBits: Int? = null,
+    @SerialName("turnstile_required") val turnstileRequired: Boolean = false,
+    val denied: Boolean = false,
+)
+
+@Serializable
+class Signals(
+    private val ua: String,
+    private val lang: String,
+    private val platform: String,
+    private val cores: Int,
+    private val mem: Int,
+    private val touch: Int,
+    private val tz: String,
+    private val tzOffset: Int,
+    private val screen: String,
+    private val avail: String,
+    private val dpr: Double,
+    private val canvas: String,
+    private val webgl: String,
 )

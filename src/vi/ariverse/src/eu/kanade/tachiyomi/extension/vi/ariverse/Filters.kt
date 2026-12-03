@@ -2,10 +2,6 @@ package eu.kanade.tachiyomi.extension.vi.ariverse
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import keiyoushi.utils.string
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.jsonObject
 
 class GenreFilter(
     name: String,
@@ -57,24 +53,17 @@ class SortFilter :
     }
 
     fun toOrderValue(): String? = when (state) {
-        4 -> "asc"
+        3 -> "asc"
         else -> if (toSortValue() != null) "desc" else null
     }
 }
 
-fun buildGenreFilter(data: JsonElement?): FilterList {
-    val genres = (data as? JsonArray)
-        ?.mapNotNull {
-            val obj = it.jsonObject
-            val name = obj["name"]?.string ?: return@mapNotNull null
-            val slug = obj["slug"]?.string ?: return@mapNotNull null
-            name to slug
-        }
-        .orEmpty()
-
-    return FilterList(
-        GenreFilter("Genre", genres),
-        StatusFilter(),
-        SortFilter(),
-    )
+fun getFilters(genres: List<Genre>?): FilterList {
+    val filters = mutableListOf<Filter<*>>()
+    if (!genres.isNullOrEmpty()) {
+        filters += GenreFilter("Genre", genres.map { it.name to it.slug })
+    }
+    filters += StatusFilter()
+    filters += SortFilter()
+    return FilterList(filters)
 }

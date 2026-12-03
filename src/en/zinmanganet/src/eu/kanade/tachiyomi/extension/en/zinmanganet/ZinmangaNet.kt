@@ -1,15 +1,10 @@
 package eu.kanade.tachiyomi.extension.en.zinmanganet
 
-import eu.kanade.tachiyomi.multisrc.madara.Madara
+import eu.kanade.tachiyomi.multisrc.zinmangaart.UrlLayout
+import eu.kanade.tachiyomi.multisrc.zinmangaart.ZinMangaArt
 import keiyoushi.annotation.Source
-import java.text.SimpleDateFormat
-import java.util.Locale
 
 @Source
-abstract class ZinmangaNet : Madara() {
-    override val dateFormat = SimpleDateFormat("MM/dd/yyyy", Locale.ROOT)
-    override val useLoadMoreRequest = LoadMoreStrategy.Never
-    override val useNewChapterEndpoint = false
-
-    override val filterNonMangaItems = false
+abstract class ZinmangaNet : ZinMangaArt() {
+    override val urlLayout = UrlLayout.LEGACY_MANGA_PATH_CHAPTER_SLUG
 }

@@ -1,25 +1,22 @@
 package eu.kanade.tachiyomi.extension.ar.mangatales
 
-import eu.kanade.tachiyomi.network.await
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.SMangaUpdate
-import eu.kanade.tachiyomi.util.asJsoup
 import keiyoushi.annotation.Source
+import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
+import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonRequestBody
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Response
 import kotlin.getValue
@@ -31,7 +28,7 @@ abstract class MangaTales : KeiSource() {
     override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", getFilterList())
 
     override suspend fun getLatestUpdates(page: Int): MangasPage {
-        val response = client.get("$baseUrl/api/releases?page=$page")
+        val response = client.get("$baseUrl/api/releases?page=$page", Fetch.XHR)
         val releases = response.parseAs<LatestChaptersDto>().releases
             .filterNot { it.manga.isNovel }
 
@@ -115,7 +112,7 @@ abstract class MangaTales : KeiSource() {
             ),
         ).toJsonRequestBody()
 
-        val data = client.post("$baseUrl/api/mangas/search", body).decryptAs<SearchMangaDto>()
+        val data = client.post("$baseUrl/api/mangas/search", Fetch.XHR, body).decryptAs<SearchMangaDto>()
 
         return MangasPage(
             data.mangas.map { it.toSManga() },
@@ -125,14 +122,7 @@ abstract class MangaTales : KeiSource() {
 
     override val supportsFilterFetching: Boolean get() = true
 
-    override suspend fun fetchFilterData(): JsonElement {
-        val document = client.get("$baseUrl/mangas/").asJsoup()
-
-        val categories = document.select(".js-react-on-rails-component").html()
-            .parseAs<FiltersDto>().categories
-
-        return categories.toJsonElement()
-    }
+    override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/api/categories", Fetch.XHR).parseAs<List<FilterDto>>().toJsonElement()
 
     private fun getTypesFilter() = listOf(
         TagFilterData("1", "عربية", Filter.TriState.STATE_INCLUDE),
@@ -178,22 +168,9 @@ abstract class MangaTales : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val detailsDeferred = async {
-            if (!fetchDetails) return@async manga
-            val response = client.get(baseUrl + manga.url)
-            response.asJsoup().select(".js-react-on-rails-component").html()
-                .parseAs<MangaDataAction<MangaDetailsDto>>()
-                .mangaDataAction.mangaData.toSManga()
-        }
-        val chaptersDeferred = async {
-            if (!fetchChapters) return@async chapters
-            val response = client.get("$baseUrl/api${manga.url}")
-            response.parseAs<ChapterListDto>().mangaReleases
-                .map { it.toSChapter() }.sortChapters()
-        }
-
-        SMangaUpdate(detailsDeferred.await(), chaptersDeferred.await())
+    ): SMangaUpdate {
+        val data = client.get("$baseUrl/api${manga.url}", Fetch.XHR).parseAs<MangaDto>()
+        return SMangaUpdate(data.mangaData.toSManga(), data.mangaReleases.map { it.toSChapter() }.sortChapters())
     }
 
     private fun List<SChapter>.sortChapters() = sortedWith(
@@ -204,15 +181,8 @@ abstract class MangaTales : KeiSource() {
     )
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val response = client.get("$baseUrl/${chapter.url}")
-        val data = response.asJsoup()
-            .select(".js-react-on-rails-component").html()
-            .parseAs<ReaderDto>()
-
-        return data.readerDataAction.readerData.release.pages
-            .mapIndexed { idx, img ->
-                Page(idx, imageUrl = "$cdnUrl/uploads/releases/$img?ak=${data.globals.mediaKey}")
-            }
+        val release = client.get("$baseUrl/api/releases/${chapter.url.substringAfterLast('/')}", Fetch.XHR).parseAs<ReleaseDto>()
+        return release.pages.mapIndexed { index, path -> Page(index, imageUrl = "$cdnUrl/uploads/releases/$path") }
     }
 
     inline fun <reified T> Response.decryptAs(): T = decrypt(parseAs<EncryptedResponse>().data).parseAs()

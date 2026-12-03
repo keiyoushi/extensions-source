@@ -1,14 +1,19 @@
 package eu.kanade.tachiyomi.extension.vi.ariverse
 
+import eu.kanade.tachiyomi.source.model.SChapter
+import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.jsoup.Jsoup
+import kotlin.time.Instant
 
 @Serializable
 class StoryListResponse(
     @SerialName("current_page") val currentPage: Int,
     @SerialName("last_page") val lastPage: Int,
-    @SerialName("per_page") val perPage: Int,
-    val total: Int,
     val data: List<Story>,
 )
 
@@ -19,53 +24,7 @@ class HotStoryListResponse(
 
 @Serializable
 class StoryDetailResponse(
-    val data: StoryDetail,
-)
-
-@Serializable
-class StoryDetail(
-    val id: Int,
-    val slug: String,
-    val title: String,
-    @SerialName("title_alt") val titleAlt: String? = null,
-    val description: String? = null,
-    val status: String? = null,
-    @SerialName("cover_path") val coverPath: String? = null,
-    @SerialName("is_18_plus") val is18Plus: Boolean = false,
-    val author: String? = null,
-    val artist: String? = null,
-    val genres: List<Genre>? = null,
-    val team: Team? = null,
-)
-
-@Serializable
-class Story(
-    val id: Int,
-    val slug: String,
-    val title: String,
-    @SerialName("title_alt") val titleAlt: String? = null,
-    val description: String? = null,
-    val status: String? = null,
-    @SerialName("cover_path") val coverPath: String? = null,
-    @SerialName("is_18_plus") val is18Plus: Boolean = false,
-    val author: String? = null,
-    val artist: String? = null,
-    val genres: List<Genre>? = null,
-    val team: Team? = null,
-)
-
-@Serializable
-class Genre(
-    val id: Int,
-    val name: String,
-    val slug: String,
-)
-
-@Serializable
-class Team(
-    val id: Int,
-    val name: String,
-    val slug: String,
+    val data: Story,
 )
 
 @Serializable
@@ -79,48 +38,99 @@ class ChapterListResponse(
 )
 
 @Serializable
-class ChapterData(
-    val story: StoryInfo,
-    val chapters: List<Chapter>,
-)
-
-@Serializable
-class StoryInfo(
-    val id: Int,
-    val title: String,
-    val slug: String,
-    val type: String,
-)
-
-@Serializable
-class Chapter(
-    val id: Int,
-    @SerialName("story_id") val storyId: Int,
-    val volume: Int? = null,
-    val number: Double,
-    val title: String? = null,
-    val slug: String,
-    @SerialName("is_public") val isPublic: Boolean = true,
-    @SerialName("published_at") val publishedAt: String? = null,
-)
-
-@Serializable
 class ChapterDetailResponse(
     val data: ChapterDetail,
 )
 
 @Serializable
-class ChapterDetail(
-    val id: Int,
-    @SerialName("story_id") val storyId: Int,
-    val volume: Int? = null,
+class ApiError(
+    val message: String? = null,
+)
+
+@Serializable
+class Story(
+    val slug: String,
+    val title: String,
+    @SerialName("cover_path") val coverPath: String? = null,
+    val author: String? = null,
+    val artist: String? = null,
+    val description: String? = null,
+    val status: String? = null,
+    val genres: List<Genre>? = null,
+) {
+    fun toSManga(imageUrl: String, fullDetails: Boolean = false): SManga = SManga.create().apply {
+        url = "/comic/story/$slug"
+        title = this@Story.title
+        thumbnail_url = coverPath?.let { imageUrlFor(it, imageUrl) }
+
+        if (fullDetails) {
+            author = this@Story.author?.takeUnless { it.isBlank() }
+            artist = this@Story.artist?.takeUnless { it.isBlank() }
+            description = this@Story.description?.let { htmlToText(it) }
+            genre = genres?.joinToString { it.name }
+            status = parseStatus(this@Story.status)
+            memo = buildJsonObject {
+                genres?.firstOrNull()?.slug?.let { put("genreSlug", it) }
+            }
+        }
+    }
+}
+
+@Serializable
+class Genre(
+    val name: String,
+    val slug: String,
+)
+
+@Serializable
+class ChapterData(
+    val story: StoryInfo,
+    val chapters: List<Chapter>,
+) {
+    fun toSChapters(): List<SChapter> = chapters.map { it.toSChapter(story.slug) }
+}
+
+@Serializable
+class StoryInfo(
+    val slug: String,
+)
+
+@Serializable
+class Chapter(
     val number: Double,
     val title: String? = null,
     val slug: String,
-    @SerialName("is_public") val isPublic: Boolean = true,
     @SerialName("published_at") val publishedAt: String? = null,
+) {
+    fun toSChapter(storySlug: String): SChapter = SChapter.create().apply {
+        url = "/comic/story/$storySlug/$slug"
+        name = title?.takeUnless { it.isBlank() }
+            ?: number.toString().removeSuffix(".0")
+        chapter_number = number.toFloat()
+        date_upload = Instant.tryParse(publishedAt)
+    }
+}
+
+@Serializable
+class ChapterDetail(
     val content: List<String>? = null,
-    val story: StoryInfo? = null,
     @SerialName("content_locked") val contentLocked: Boolean = false,
     @SerialName("content_gating_message") val contentGatingMessage: String? = null,
 )
+
+private fun imageUrlFor(coverPath: String, imageUrl: String): String {
+    if (coverPath.startsWith("http://") || coverPath.startsWith("https://")) {
+        return coverPath
+    }
+    return "$imageUrl/${coverPath.replace("\\", "/")}"
+}
+
+private fun htmlToText(html: String): String = Jsoup.parseBodyFragment(html).wholeText().trim()
+
+private fun parseStatus(status: String?): Int = when (status?.lowercase()) {
+    "ongoing" -> SManga.ONGOING
+    "completed" -> SManga.COMPLETED
+    "hiatus" -> SManga.ON_HIATUS
+    "cancelled", "dropped" -> SManga.CANCELLED
+    else -> SManga.UNKNOWN
+}

@@ -6,14 +6,17 @@ plugins {
 
 keiyoushi {
     name = "The Blank"
-    versionCode = 54
+    versionCode = 8
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.4"
-    theme = "pam"
+    libVersion = "1.6"
 
     source {
         lang = "en"
         baseUrl = "https://theblank.net"
-        versionId = 2
+        versionId = 3
+    }
+
+    deeplink {
+        path("/serie/..*")
     }
 }

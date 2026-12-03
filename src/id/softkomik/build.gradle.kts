@@ -6,12 +6,25 @@ plugins {
 
 keiyoushi {
     name = "Softkomik"
-    versionCode = 13
+    versionCode = 7
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.4"
+    libVersion = "1.6"
 
     source {
         lang = "id"
-        baseUrl = "https://softkomik.co"
+        baseUrl {
+            mirrors(
+                "https://softkomik.app",
+                "https://v2.softkomik.online",
+            )
+        }
+    }
+
+    deeplink {
+        host("softkomik.app")
+        host("v2.softkomik.online")
+        host("www.softkomik.app")
+        host("softkomik.online")
+        path("/..*")
     }
 }

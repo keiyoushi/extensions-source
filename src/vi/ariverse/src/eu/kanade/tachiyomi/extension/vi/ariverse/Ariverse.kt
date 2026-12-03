@@ -3,33 +3,33 @@ package eu.kanade.tachiyomi.extension.vi.ariverse
 import android.content.SharedPreferences
 import androidx.preference.CheckBoxPreference
 import androidx.preference.PreferenceScreen
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.SMangaUpdate
 import keiyoushi.annotation.Source
+import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.utils.array
-import keiyoushi.utils.get
+import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.getLocalStorage
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.string
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import keiyoushi.utils.stringOrNull
+import keiyoushi.utils.toJsonElement
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
+import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
-import org.jsoup.Jsoup
-import kotlin.time.Instant
 
 @Source
 abstract class Ariverse :
@@ -53,23 +53,59 @@ abstract class Ariverse :
 
     // ============================== Auth ====================================
 
+    @Volatile
     private var cachedAuthToken: String? = null
-    private var authChecked = false
 
+    @Volatile
+    private var notLoggedIn = false
+
+    @Volatile
+    private var r18ConfirmSent = false
+
+    private val authMutex = Mutex()
+
+    // WebView respawned per read — skip while logged out, re-arm on auth failure.
     private suspend fun loadAuthToken() {
-        if (authChecked) return
-        authChecked = true
-        cachedAuthToken = getLocalStorage(baseUrl, "token")
-            ?.takeIf { it.isNotBlank() }
+        if (cachedAuthToken != null || notLoggedIn) {
+            confirmR18()
+            return
+        }
+        authMutex.withLock {
+            if (cachedAuthToken == null && !notLoggedIn) {
+                val token = runCatching { getLocalStorage(baseUrl, "token") }.getOrNull()
+                if (token.isNullOrBlank()) {
+                    notLoggedIn = true
+                } else {
+                    cachedAuthToken = token
+                }
+            }
+        }
+        confirmR18()
     }
 
-    private fun authInterceptor() = okhttp3.Interceptor { chain ->
+    private suspend fun retryLoginCheck() {
+        authMutex.withLock { notLoggedIn = false }
+        loadAuthToken()
+    }
+
+    private suspend fun confirmR18() {
+        if (!allowR18 || r18ConfirmSent || cachedAuthToken == null) return
+        authMutex.withLock {
+            if (r18ConfirmSent) return
+            runCatching {
+                client.post("$apiUrl/auth/confirm-18", Fetch.XHR, FormBody.Builder().build())
+            }.onSuccess { r18ConfirmSent = true }
+        }
+    }
+
+    private fun authInterceptor() = Interceptor { chain ->
         val original = chain.request()
+        val isApi = original.url.host == apiUrl.toHttpUrl().host
+        if (!isApi) return@Interceptor chain.proceed(original)
+
         val request = original.newBuilder().apply {
+            header("Accept", "application/json")
             cachedAuthToken?.let { header("Authorization", "Bearer $it") }
-            if (original.url.encodedPath.startsWith("/api/")) {
-                header("Accept", "application/json")
-            }
         }.build()
         chain.proceed(request)
     }
@@ -84,24 +120,11 @@ abstract class Ariverse :
             .addQueryParameter("limit", "50")
             .addQueryParameter("period", "week")
             .build()
-        val result = client.get(url).parseAs<HotStoryListResponse>()
+        val result = client.get(url, Fetch.XHR).parseAs<HotStoryListResponse>()
 
-        val mangas = result.data.map { createManga(it) }
+        val mangas = result.data.map { it.toSManga(imageUrl) }
 
         return MangasPage(mangas, false)
-    }
-
-    private fun createManga(story: Story): SManga = SManga.create().apply {
-        setUrlWithoutDomain("/comic/story/${story.slug}")
-        title = story.title
-        thumbnail_url = story.coverPath?.let { resolveCoverUrl(it) }
-    }
-
-    private fun resolveCoverUrl(coverPath: String): String {
-        if (coverPath.startsWith("http://") || coverPath.startsWith("https://")) {
-            return coverPath
-        }
-        return "$imageUrl/${coverPath.replace("\\", "/")}"
     }
 
     // ============================== Latest ================================
@@ -116,7 +139,7 @@ abstract class Ariverse :
             .addQueryParameter("per_page", "50")
             .addQueryParameter("page", page.toString())
             .build()
-        val result = client.get(url).parseAs<StoryListResponse>()
+        val result = client.get(url, Fetch.XHR).parseAs<StoryListResponse>()
         return parseMangaPage(result)
     }
 
@@ -138,9 +161,7 @@ abstract class Ariverse :
                 addQueryParameter("q", query)
             }
 
-            val filterList = filters.ifEmpty { getFilterList() }
-
-            filterList.forEach { filter ->
+            filters.forEach { filter ->
                 when (filter) {
                     is GenreFilter -> {
                         val selected = filter.selectedValues()
@@ -160,12 +181,12 @@ abstract class Ariverse :
             }
         }.build()
 
-        val result = client.get(url).parseAs<StoryListResponse>()
+        val result = client.get(url, Fetch.XHR).parseAs<StoryListResponse>()
         return parseMangaPage(result)
     }
 
     private fun parseMangaPage(result: StoryListResponse): MangasPage {
-        val mangas = result.data.map { createManga(it) }
+        val mangas = result.data.map { it.toSManga(imageUrl) }
 
         val hasNextPage = result.currentPage < result.lastPage
 
@@ -173,59 +194,46 @@ abstract class Ariverse :
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != baseUrl.toHttpUrl().host) return null
+        if (url.pathSegments.getOrNull(0) != "comic" || url.pathSegments.getOrNull(1) != "story") return null
+        val slug = url.pathSegments.getOrNull(2) ?: return null
+        if (slug.isBlank()) return null
+
         loadAuthToken()
-        val slug = url.pathSegments.lastOrNull() ?: return null
-
-        val story = client.get("$apiUrl/stories/$slug")
-            .parseAs<StoryDetailResponse>().data
-
-        return SManga.create().apply {
-            setUrlWithoutDomain("/comic/story/$slug")
-            title = story.title
-            thumbnail_url = story.coverPath?.let { resolveCoverUrl(it) }
-            author = story.author
-            artist = story.artist
-            description = story.description?.let { parseDescription(it) }
-            genre = story.genres?.joinToString { it.name }
-            status = parseStatus(story.status)
-            initialized = true
-        }
+        return getStoryDetail(slug).toSManga(imageUrl, fullDetails = true)
     }
 
     // ============================== Filters ===============================
 
     override val supportsFilterFetching get() = true
 
-    override suspend fun fetchFilterData(): JsonElement = client.get("$apiUrl/genres").parseAs<JsonElement>()
-
-    override fun getFilterList(data: JsonElement?): FilterList {
-        val genres = data["data"]?.array
-            ?: return buildGenreFilter(null)
-        return buildGenreFilter(genres)
+    override suspend fun fetchFilterData(): JsonElement {
+        loadAuthToken()
+        return client.get("$apiUrl/genres", Fetch.XHR)
+            .parseAs<GenreListResponse>().data.toJsonElement()
     }
+
+    override fun getFilterList(data: JsonElement?): FilterList = getFilters(data?.parseAs<List<Genre>>())
 
     // ============================== Details + Chapters ====================
 
-    private fun parseDescription(html: String): String {
-        val normalized = html
-            .replace(brTagRegex, "\n")
-            .replace("&nbsp;", " ")
+    private suspend fun getStoryDetail(slug: String): Story {
+        var response = client.get("$apiUrl/stories/$slug", Fetch.XHR, ensureSuccess = false)
+        // May have failed because the user just logged in and the token was not loaded yet.
+        if (!response.isSuccessful && cachedAuthToken == null) {
+            response.close()
+            retryLoginCheck()
+            response = client.get("$apiUrl/stories/$slug", Fetch.XHR, ensureSuccess = false)
+        }
+        if (response.isSuccessful) return response.parseAs<StoryDetailResponse>().data
 
-        return Jsoup.parse(normalized).wholeText()
-            .replace(horizontalSpaceRegex, " ")
-            .replace(multiNewlineRegex, "\n")
+        val code = response.code
+        val apiMessage = response.use {
+            runCatching { it.parseAs<ApiError>().message }.getOrNull()
+        }
+        if (!apiMessage.isNullOrBlank()) throw Exception(apiMessage)
+        throw HttpException(code)
     }
-
-    private fun parseStatus(status: String?): Int = when {
-        status == null -> SManga.UNKNOWN
-        status.contains("ongoing", ignoreCase = true) -> SManga.ONGOING
-        status.contains("completed", ignoreCase = true) -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
-    }
-
-    override fun getMangaUrl(manga: SManga): String = baseUrl + manga.url
-
-    override fun getChapterUrl(chapter: SChapter): String = baseUrl + chapter.url
 
     override suspend fun fetchMangaUpdate(
         manga: SManga,
@@ -236,60 +244,23 @@ abstract class Ariverse :
         loadAuthToken()
         val slug = manga.url.substringAfterLast("/")
 
-        val updatedManga: SManga
-        val updatedChapters: List<SChapter>
-
-        coroutineScope {
-            val mangaDeferred = if (fetchDetails) {
-                async {
-                    val story = client.get("$apiUrl/stories/$slug")
-                        .parseAs<StoryDetailResponse>().data
-
-                    SManga.create().apply {
-                        setUrlWithoutDomain("/comic/story/${story.slug}")
-                        title = story.title
-                        thumbnail_url = story.coverPath?.let { resolveCoverUrl(it) }
-                        author = story.author
-                        artist = story.artist
-                        description = story.description?.let { parseDescription(it) }
-                        genre = story.genres?.joinToString { it.name }
-                        status = parseStatus(story.status)
-                        memo = buildJsonObject {
-                            story.genres?.firstOrNull()?.slug?.let { put("genreSlug", JsonPrimitive(it)) }
-                        }
-                    }
-                }
-            } else {
-                null
-            }
-
-            val chaptersDeferred = if (fetchChapters) {
-                async {
-                    val chapterData = client.get("$apiUrl/stories/$slug/chapters")
-                        .parseAs<ChapterListResponse>().data
-
-                    chapterData.chapters
-                        .sortedByDescending { it.number }
-                        .map { chapter ->
-                            SChapter.create().apply {
-                                setUrlWithoutDomain("/comic/story/${chapterData.story.slug}/${chapter.slug}")
-                                name = chapter.title ?: "${chapter.number.toInt()}"
-                                chapter_number = chapter.number.toFloat()
-                                date_upload = chapter.publishedAt?.let { Instant.parseOrNull(it)?.toEpochMilliseconds() } ?: 0L
-                            }
-                        }
-                }
-            } else {
-                null
-            }
-
-            updatedManga = mangaDeferred?.await() ?: manga
-            updatedChapters = chaptersDeferred?.await() ?: chapters
-        }
-
         return SMangaUpdate(
-            manga = updatedManga,
-            chapters = updatedChapters,
+            manga = {
+                if (fetchDetails) {
+                    getStoryDetail(slug).toSManga(imageUrl, fullDetails = true)
+                } else {
+                    manga
+                }
+            },
+            chapters = {
+                if (fetchChapters) {
+                    client.get("$apiUrl/stories/$slug/chapters", Fetch.XHR)
+                        .parseAs<ChapterListResponse>().data.toSChapters()
+                        .sortedByDescending { it.chapter_number }
+                } else {
+                    chapters
+                }
+            },
         )
     }
 
@@ -297,21 +268,29 @@ abstract class Ariverse :
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         loadAuthToken()
-        val parts = chapter.url.trim('/').split("/")
-        val storySlug = parts.getOrElse(2) { "" }
-        val chapterSlug = parts.getOrElse(3) { "" }
+        val segments = (baseUrl + chapter.url).toHttpUrl().pathSegments
+        val storySlug = segments[2]
+        val chapterSlug = segments[3]
         val url = "$apiUrl/stories/$storySlug/chapters/$chapterSlug".toHttpUrl()
-        val chapterDetail = client.get(url).parseAs<ChapterDetailResponse>().data
+        var chapterDetail = client.get(url, Fetch.XHR).parseAs<ChapterDetailResponse>().data
+
+        if (chapterDetail.contentLocked && cachedAuthToken == null) {
+            retryLoginCheck()
+            if (cachedAuthToken != null) {
+                chapterDetail = client.get(url, Fetch.XHR).parseAs<ChapterDetailResponse>().data
+            }
+        }
 
         if (chapterDetail.contentLocked) {
-            throw Exception(loginWebviewMessage)
+            val hint = chapterDetail.contentGatingMessage
+                ?.takeUnless { it.isBlank() }
+                ?.let { "\n($it)" }
+                .orEmpty()
+            throw Exception(loginWebviewMessage + hint)
         }
 
         val content = chapterDetail.content.orEmpty()
-
-        if (content.isEmpty()) {
-            throw Exception("Không tìm thấy hình ảnh")
-        }
+        if (content.isEmpty()) return emptyList()
 
         return content.mapIndexed { index, imageUrl ->
             Page(index, imageUrl = imageUrl)
@@ -323,11 +302,9 @@ abstract class Ariverse :
     override val supportsRelatedMangas get() = true
 
     override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+        loadAuthToken()
         val slug = manga.url.substringAfterLast("/")
-        val genreSlug = manga.memo["genreSlug"]?.string
-            ?: client.get("$apiUrl/stories/$slug")
-                .parseAs<StoryDetailResponse>().data.genres?.firstOrNull()?.slug
-            ?: return emptyList()
+        val genreSlug = manga.memo["genreSlug"]?.stringOrNull ?: return emptyList()
 
         val result = client.get(
             "$apiUrl/stories".toHttpUrl().newBuilder()
@@ -336,11 +313,12 @@ abstract class Ariverse :
                 .addQueryParameter("per_page", "12")
                 .addQueryParameter("page", "1")
                 .build(),
+            Fetch.XHR,
         ).parseAs<StoryListResponse>()
 
         return result.data
             .filter { it.slug != slug }
-            .map { createManga(it) }
+            .map { it.toSManga(imageUrl) }
     }
 
     // ============================== Settings ==============================
@@ -349,14 +327,10 @@ abstract class Ariverse :
         CheckBoxPreference(screen.context).apply {
             key = "pref_r18"
             title = "Hiển thị nội dung 18+"
-            summary = "Cần đăng nhập bằng webiew để sử dụng tính năng này."
+            summary = "Cần đăng nhập bằng WebView. Bật tùy chọn này đồng nghĩa bạn xác nhận đã đủ 18 tuổi - tiện ích sẽ tự xác nhận trên tài khoản."
             setDefaultValue(false)
         }.let(screen::addPreference)
     }
 
-    private val brTagRegex = Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE)
-    private val horizontalSpaceRegex = Regex("[\\t\\x0B\\f\\r ]+")
-    private val multiNewlineRegex = Regex("\\n{2,}")
-
-    private val loginWebviewMessage = "Vui lòng đăng nhập vào tài khoản phù hợp qua Webview để đọc chương này"
+    private val loginWebviewMessage = "Vui lòng đăng nhập vào tài khoản phù hợp qua WebView để đọc chương này"
 }

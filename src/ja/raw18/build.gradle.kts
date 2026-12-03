@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Raw18"
-    versionCode = 9
+    versionCode = 17
     contentWarning = ContentWarning.NSFW
     libVersion = "1.6"
     theme = "wpcomics"
@@ -14,7 +14,11 @@ keiyoushi {
     source {
         lang = "ja"
         baseUrl {
-            custom("https://raw18.quest")
+            custom("https://raw18.chat")
         }
+    }
+
+    deeplink {
+        path("/manga/..*")
     }
 }

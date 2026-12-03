@@ -6,13 +6,13 @@ plugins {
 
 keiyoushi {
     name = "Zinmanga.net"
-    versionCode = 0
-    contentWarning = ContentWarning.SAFE
-    libVersion = "1.4"
-    theme = "madaralegacy"
+    versionCode = 64
+    contentWarning = ContentWarning.MIXED
+    libVersion = "1.6"
+    theme = "zinmangaart"
 
     source {
         lang = "en"
-        baseUrl = "https://zinmanga.net"
+        baseUrl = "https://www.zinmanga.net"
     }
 }

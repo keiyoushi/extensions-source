@@ -4,15 +4,21 @@ import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.util.asJsoup
+import keiyoushi.network.Fetch
+import keiyoushi.network.get
 import keiyoushi.network.post
+import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
 
-private const val PAGE_SIZE = 25
-
 abstract class Madara : MadaraBase() {
+
+    protected open val pageSize = 25
+
     private enum class BrowseMode {
         Popular,
         Latest,
@@ -21,7 +27,17 @@ abstract class Madara : MadaraBase() {
 
     override suspend fun getPopularManga(page: Int) = ajaxList(page, BrowseMode.Popular)
     override suspend fun getLatestUpdates(page: Int) = ajaxList(page, BrowseMode.Latest)
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = ajaxList(page, BrowseMode.Search, query, filters)
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
+        if (query.isBlank()) return ajaxList(page, BrowseMode.Search, query, filters)
+        // WordPress search skips alternative names, which WP Manga keeps in post meta
+        val pages = coroutineScope {
+            awaitAll(
+                async { ajaxList(page, BrowseMode.Search, query, filters) },
+                async { ajaxList(page, BrowseMode.Search, query, filters, byAltName = true) },
+            )
+        }
+        return MangasPage(pages.flatMap(MangasPage::mangas).distinctBy(SManga::url), pages.any(MangasPage::hasNextPage))
+    }
     override fun getHomeUrl() = "$baseUrl/$mangaSubString/?m_orderby=views"
 
     override fun getFilterList(data: JsonElement?): FilterList {
@@ -44,14 +60,16 @@ abstract class Madara : MadaraBase() {
         )
     }
 
-    private suspend fun ajaxList(page: Int, mode: BrowseMode, query: String = "", filters: FilterList = FilterList()): MangasPage {
+    protected open val ajaxTemplate = "madara-core/content/content-archive"
+
+    private suspend fun ajaxList(page: Int, mode: BrowseMode, query: String = "", filters: FilterList = FilterList(), byAltName: Boolean = false): MangasPage {
         val body = FormBody.Builder().apply {
             add("action", "madara_load_more")
             add("page", (page - 1).toString())
-            add("template", "madara-core/content/content-archive")
+            add("template", ajaxTemplate)
             add("vars[paged]", "1")
             add("vars[template]", "archive")
-            add("vars[posts_per_page]", PAGE_SIZE.toString())
+            add("vars[posts_per_page]", pageSize.toString())
             add("vars[post_type]", "wp-manga")
             add("vars[post_status]", "publish")
             add("vars[manga_archives_item_layout]", "big_thumbnail")
@@ -62,11 +80,18 @@ abstract class Madara : MadaraBase() {
             when (mode) {
                 BrowseMode.Popular -> sort("_wp_manga_views")
                 BrowseMode.Latest -> sort("_latest_update")
-                BrowseMode.Search -> addFilters(query, filters, if (filterNonMangaItems) 1 else 0)
+                BrowseMode.Search -> addFilters(filters, if (filterNonMangaItems) 1 else 0)
+            }
+            if (byAltName) {
+                add("vars[meta_query][alternative][key]", "_wp_manga_alternative")
+                add("vars[meta_query][alternative][value]", query)
+                add("vars[meta_query][alternative][compare]", "LIKE")
+            } else if (query.isNotBlank()) {
+                add("vars[s]", query)
             }
         }.build()
-        val mangas = parseArchive(client.post("$baseUrl/wp-admin/admin-ajax.php", xhrHeaders, body).asJsoup())
-        return MangasPage(mangas, mangas.size == PAGE_SIZE)
+        val mangas = parseArchive(client.post("$baseUrl/wp-admin/admin-ajax.php", xhrHeaders, Fetch.XHR, body).asJsoup())
+        return MangasPage(mangas, mangas.size == pageSize)
     }
 
     private fun FormBody.Builder.sort(key: String) {
@@ -75,8 +100,7 @@ abstract class Madara : MadaraBase() {
         add("vars[order]", "DESC")
     }
 
-    private fun FormBody.Builder.addFilters(query: String, filters: FilterList, initialMetaQueryIndex: Int) {
-        if (query.isNotBlank()) add("vars[s]", query)
+    private fun FormBody.Builder.addFilters(filters: FilterList, initialMetaQueryIndex: Int) {
         var metaQueryIndex = initialMetaQueryIndex
         var taxonomyQueryIndex = 0
         val genres = filters.firstInstanceOrNull<GenreList>()?.state?.filter { it.state }?.map { it.slug }.orEmpty()
@@ -120,7 +144,7 @@ abstract class Madara : MadaraBase() {
                     add("vars[meta_query][$metaQueryIndex][compare]", if (filter.state == 1) "not exists" else "exists")
                     metaQueryIndex++
                 }
-                is GenreConditionFilter -> if (filter.state == 1 && genres.isNotEmpty()) add("vars[tax_query][$taxonomyQueryIndex][operation]", "AND")
+                is GenreConditionFilter -> if (filter.state == 1 && genres.isNotEmpty()) add("vars[tax_query][$taxonomyQueryIndex][operator]", "AND")
                 is GenreList -> if (genres.isNotEmpty()) {
                     add("vars[tax_query][$taxonomyQueryIndex][taxonomy]", "wp-manga-genre")
                     add("vars[tax_query][$taxonomyQueryIndex][field]", "slug")
@@ -135,8 +159,8 @@ abstract class Madara : MadaraBase() {
         val body = FormBody.Builder().apply {
             add("action", "madara_load_more")
             add("page", "0")
-            add("template", "madara-core/content/content-archive")
-            add("vars[posts_per_page]", PAGE_SIZE.toString())
+            add("template", ajaxTemplate)
+            add("vars[posts_per_page]", pageSize.toString())
             add("vars[template]", "archive")
             add("vars[post_type]", "wp-manga")
             add("vars[post_status]", "publish")
@@ -148,6 +172,6 @@ abstract class Madara : MadaraBase() {
             add("vars[tax_query][0][field]", "slug")
             genres.forEachIndexed { i, genre -> add("vars[tax_query][0][terms][$i]", genre.slug) }
         }.build()
-        return parseArchive(client.post("$baseUrl/wp-admin/admin-ajax.php", xhrHeaders, body).asJsoup())
+        return parseArchive(client.post("$baseUrl/wp-admin/admin-ajax.php", xhrHeaders, Fetch.XHR, body).asJsoup())
     }
 }

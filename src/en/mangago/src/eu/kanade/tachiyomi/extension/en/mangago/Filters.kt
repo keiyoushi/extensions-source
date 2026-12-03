@@ -49,12 +49,13 @@ class SortFilter :
         "Sort",
         "sortby",
         arrayOf(
-            Pair("Random", "random"),
-            Pair("Views", "view"),
-            Pair("Comment Count", "comment_count"),
-            Pair("Creation Date", "create_date"),
-            Pair("Update Date", "update_date"),
+            "Default" to "random",
+            "Views" to "view",
+            "Popular" to "comment_count",
+            "New Manga" to "create_date",
+            "Latest Update" to "update_date",
         ),
+        firstIsUnspecified = false,
         state = 1,
     )
 
@@ -63,5 +64,5 @@ class GenreFilter(name: String) : Filter.TriState(name)
 class GenreFilterGroup(genres: List<String>) :
     Filter.Group<GenreFilter>(
         "Genres",
-        genres.map(::GenreFilter),
+        genres.sorted().map(::GenreFilter),
     )

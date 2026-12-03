@@ -7,8 +7,6 @@ import java.util.Calendar
 
 class Filters(
     private val contentRating: String,
-    private val selectedTypes: Set<String>,
-    private val selectedDemographics: Set<String>,
     private val blockedGenres: Set<String>,
 ) {
     interface UriFilter {
@@ -99,18 +97,18 @@ class Filters(
             "Web Comic" to "93171",
         )
 
-        fun getDemographics() = arrayOf(
-            Pair("Josei", "3"),
-            Pair("Seinen", "4"),
-            Pair("Shoujo", "1"),
-            Pair("Shounen", "2"),
+        private fun getDemographics() = arrayOf(
+            "Josei" to "3",
+            "Seinen" to "4",
+            "Shoujo" to "1",
+            "Shounen" to "2",
         )
 
-        fun getTypes() = arrayOf(
-            Pair("Manga", "manga"),
-            Pair("Manhwa", "manhwa"),
-            Pair("Manhua", "manhua"),
-            Pair("Other", "other"),
+        private fun getTypes() = arrayOf(
+            "Manga" to "manga",
+            "Manhwa" to "manhwa",
+            "Manhua" to "manhua",
+            "Other" to "other",
         )
 
         fun getContentRatingsUpTo(maxRating: String): List<String> {
@@ -124,18 +122,19 @@ class Filters(
     fun getFilterList() = FilterList(
         SortFilter(getSortables()),
         ContentRatingFilter(contentRating),
-        TypeFilter(selectedTypes),
+        TypeFilter(),
         Filter.Separator(),
-        Filter.Header("Tags — comma separated"),
+        Filter.Header("Tags — comma separated, -Tag to exclude"),
         TagsFilter(),
         Filter.Header("Match: AND requires every selection, OR matches any"),
         MatchModeFilter(),
         GenreFilter(getGenres(), blockedGenres),
         FormatFilter(getFormats()),
         Filter.Separator(),
-        DemographicFilter(getDemographics(), selectedDemographics),
+        DemographicFilter(getDemographics()),
         StatusFilter(),
-        MinChapterFilter(),
+        ChapterLengthFilter("Minimum Chapter Length", "min_chap"),
+        ChapterLengthFilter("Maximum Chapter Length", "max_chap"),
         Filter.Separator(),
         Filter.Header("Release Year"),
         YearFromFilter(),
@@ -181,7 +180,6 @@ class Filters(
         UriFilter {
         override fun addToUri(builder: HttpUrl.Builder) {
             val checked = state.filter { it.state }
-            // Ignore when no explicit inclusion (default)
             if (onlyIfSome && checked.size == vals.size) return
 
             checked.forEach {
@@ -192,28 +190,25 @@ class Filters(
 
     private open class UriTriSelectOption(name: String, val value: String) : Filter.TriState(name)
 
-    // The API ignores demographic exclusions, so this must remain include/off.
-    private class DemographicFilter(
-        demographics: Array<Pair<String, String>>,
-        selectedValues: Set<String>,
-    ) : UriMultiSelectFilter(
-        "Demographic",
-        "demographics[]",
-        demographics,
-        selectedValues,
-        true,
-    ),
-        PreferenceFilter
+    private class DemographicFilter(demographics: Array<Pair<String, String>>) :
+        Filter.Group<UriTriSelectOption>("Demographic", demographics.map { (name, value) -> UriTriSelectOption(name, value) }),
+        UriFilter {
+        override fun addToUri(builder: HttpUrl.Builder) {
+            state.filter { it.state == TriState.STATE_INCLUDE }
+                .forEach { builder.addQueryParameter("demographics[]", it.value) }
+            state.filter { it.state == TriState.STATE_EXCLUDE }
+                .forEach { builder.addQueryParameter("genres_ex[]", it.value) }
+        }
+    }
 
-    private class TypeFilter(selectedValues: Set<String>) :
+    private class TypeFilter :
         UriMultiSelectFilter(
             "Type",
             "types[]",
             getTypes(),
-            selectedValues,
+            getTypes().map { it.second }.toSet(),
             true,
-        ),
-        PreferenceFilter
+        )
 
     private abstract class TermGroupFilter(
         title: String,
@@ -255,11 +250,11 @@ class Filters(
             "Status",
             "statuses[]",
             arrayOf(
-                Pair("Releasing", "releasing"),
-                Pair("Finished", "finished"),
-                Pair("On Hiatus", "on_hiatus"),
-                Pair("Discontinued", "discontinued"),
-                Pair("Not Yet Released", "not_yet_released"),
+                "Releasing" to "releasing",
+                "Finished" to "finished",
+                "On Hiatus" to "on_hiatus",
+                "Discontinued" to "discontinued",
+                "Not Yet Released" to "not_yet_released",
             ),
         )
 
@@ -307,26 +302,22 @@ class Filters(
         ),
         PreferenceFilter {
         override fun addToUri(builder: HttpUrl.Builder) {
-            Filters.getContentRatingsUpTo(CONTENT_RATING_OPTIONS[state].second)
-                .takeIf { it.isNotEmpty() }
-                ?.let { ratings ->
-                    ratings.map {
-                        builder.addQueryParameter("content_rating[]", it)
-                    }
-                }
+            val ratings = getContentRatingsUpTo(CONTENT_RATING_OPTIONS[state].second)
+                .ifEmpty { getContentRatingsUpTo("pornographic") }
+            ratings.forEach { builder.addQueryParameter("content_rating[]", it) }
         }
     }
 
-    private class MinChapterFilter :
-        Filter.Text("Minimum Chapter Length"),
+    private class ChapterLengthFilter(name: String, private val param: String) :
+        Filter.Text(name),
         UriFilter {
         override fun addToUri(builder: HttpUrl.Builder) {
             if (state.isNotEmpty()) {
                 val value = state.toIntOrNull()?.takeIf { it > 0 }
                     ?: throw IllegalArgumentException(
-                        "Minimum chapter length must be a positive integer greater than 0",
+                        "$name must be a positive integer greater than 0",
                     )
-                builder.addQueryParameter("min_chap", value.toString())
+                builder.addQueryParameter(param, value.toString())
             }
         }
     }

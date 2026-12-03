@@ -6,10 +6,10 @@ plugins {
 
 keiyoushi {
     name = "Renascans"
-    versionCode = 0
+    theme = "renascans"
+    versionCode = 30
     contentWarning = ContentWarning.SAFE
     libVersion = "1.6"
-    theme = "iken"
 
     source {
         baseUrl = "https://renascans.net"

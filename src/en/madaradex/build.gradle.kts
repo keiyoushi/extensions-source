@@ -6,10 +6,10 @@ plugins {
 
 keiyoushi {
     name = "MadaraDex"
-    versionCode = 3
+    versionCode = 9
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.4"
-    theme = "madaralegacy"
+    libVersion = "1.6"
+    theme = "madara"
 
     source {
         lang = "en"
