@@ -6,13 +6,17 @@ plugins {
 
 keiyoushi {
     name = "Genz Toons"
-    versionCode = 33
+    versionCode = 34
     contentWarning = ContentWarning.SAFE
     libVersion = "1.6"
     theme = "keyoapp"
 
     source {
         lang = "en"
-        baseUrl = "https://genztoons.org"
+        baseUrl = "https://genztoons.net"
+    }
+
+    deeplink {
+        path("/..*")
     }
 }
