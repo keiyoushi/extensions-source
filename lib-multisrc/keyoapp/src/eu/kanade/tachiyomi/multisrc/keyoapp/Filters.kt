@@ -22,8 +22,6 @@ open class MultiSelectFilter(
     }
 }
 
-class Genre(name: String, val id: String = name) : Filter.CheckBox(name)
-
 class GenreFilter(
     genres: Map<String, String>,
 ) : MultiSelectFilter("Genres", "genre", genres)

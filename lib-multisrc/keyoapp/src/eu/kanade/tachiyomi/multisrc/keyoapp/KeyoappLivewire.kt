@@ -52,7 +52,7 @@ abstract class KeyoappLivewire : Keyoapp() {
 
     override fun parseSearchManga(response: Response): MangasPage {
         val entries = response.asJsoup().select(searchMangaSelector())
-        val mangas = entries.filterNot { it.isNovel() }.map(::searchMangaFromElement)
+        val mangas = entries.filterNot { it.isNovel() }.map(::popularMangaFromElement)
         return MangasPage(mangas, hasNextPage = entries.size >= 20)
     }
 
