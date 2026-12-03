@@ -5,7 +5,7 @@ import okhttp3.HttpUrl
 
 class Selection(name: String, val value: String) : Filter.CheckBox(name)
 
-abstract class MultiSelectFilter(
+open class MultiSelectFilter(
     name: String,
     private val param: String,
     vals: Map<String, String>,
@@ -35,10 +35,6 @@ class TypeFilter(
 class StatusFilter(
     statuses: Map<String, String>,
 ) : MultiSelectFilter("Status", "status", statuses)
-
-class TagFilter(
-    tags: Map<String, String>,
-) : MultiSelectFilter("Genres", "tag[]", tags)
 
 class SelectFilter(
     name: String,

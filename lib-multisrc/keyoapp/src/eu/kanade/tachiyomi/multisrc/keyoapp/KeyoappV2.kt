@@ -176,49 +176,24 @@ abstract class KeyoappV2 : KeyoappBase() {
 
     override suspend fun fetchFilterData(): JsonElement {
         val url = baseUrl.toHttpUrl().newBuilder().addQueryParameter("browse", "1").build()
-        val tags = client.get(url, Fetch.DOCUMENT).asJsoup()
-            .select("#fsel-genres a[role=option][href]")
-            .mapNotNull { it.absUrl("href").toHttpUrl().queryParameter("tag[]") }
-        if (tags.isEmpty()) throw Exception("Genre tags not found")
-        return tags.toJsonElement()
+        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
+        val groups = document.select("[id^=fsel-]:has(a[role=option])").mapNotNull { group ->
+            val options = group.select("a[role=option][href]").map { it.text().replaceFirstChar(Char::uppercase) to it.absUrl("href").toHttpUrl() }
+            val param = options.firstNotNullOfOrNull { (_, optionUrl) -> optionUrl.queryParameterNames.firstOrNull { it != "browse" } }
+                ?: return@mapNotNull null
+            FilterGroupDto(
+                name = document.selectFirst("#${group.id()}-label")!!.text(),
+                param = param,
+                options = options.map { (name, optionUrl) -> name to optionUrl.queryParameter(param).orEmpty() }.filterNot { it.second == "novel" },
+            )
+        }
+        if (groups.isEmpty()) throw Exception("Filters not found")
+        return groups.toJsonElement()
     }
 
-    override fun getFilterList(data: JsonElement?): FilterList {
-        val genres = data?.parseAs<List<String>>().orEmpty()
-
-        return FilterList(
-            buildList {
-                add(SelectFilter("Type", "type", TYPES))
-                add(SelectFilter("Status", "status", STATUSES))
-                add(SelectFilter("Sort by", "sort", SORTS))
-                if (genres.isNotEmpty()) add(TagFilter(genres.associateBy { it.replaceFirstChar(Char::uppercase) }))
-            },
-        )
-    }
-
-    companion object {
-        private val TYPES = listOf(
-            "All" to "",
-            "Manhwa" to "manhwa",
-            "Manhua" to "manhua",
-            "Mangatoon" to "mangatoon",
-            "Manga" to "manga",
-        )
-
-        private val STATUSES = listOf(
-            "All" to "",
-            "Ongoing" to "ongoing",
-            "Completed" to "completed",
-        )
-
-        private val SORTS = listOf(
-            "Latest" to "latest",
-            "Trending" to "trending",
-            "Popular" to "popular",
-            "Most Viewed" to "views",
-            "Top Rated" to "rating",
-            "A-Z" to "az",
-            "Z-A" to "za",
-        )
-    }
+    override fun getFilterList(data: JsonElement?) = FilterList(
+        data?.parseAs<List<FilterGroupDto>>().orEmpty().map {
+            if (it.param.endsWith("[]")) MultiSelectFilter(it.name, it.param, it.options.toMap()) else SelectFilter(it.name, it.param, it.options)
+        },
+    )
 }
