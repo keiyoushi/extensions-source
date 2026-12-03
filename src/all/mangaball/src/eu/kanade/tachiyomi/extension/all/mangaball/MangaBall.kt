@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.all.mangaball
 
-import android.util.Log
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.network.POST
@@ -149,7 +148,7 @@ abstract class MangaBall :
             }
         }.build()
 
-        return client.get(url, headers, Fetch.XHR).parseAs<SearchResponse>().toMangasPage()
+        return client.get(url, Fetch.XHR).parseAs<SearchResponse>().toMangasPage()
     }
 
     override fun getFilterList(data: JsonElement?) = FilterList(
@@ -173,14 +172,14 @@ abstract class MangaBall :
             "title-detail" -> url.pathSegments.getOrNull(1)
             "chapter-detail" -> url.pathSegments.getOrNull(1)
                 ?.let { chapterId ->
-                    client.get("$baseUrl/api/v1/chapter-detail?chapter_id=$chapterId", Fetch.XHR)
+                    client.get(chapterDetailUrl(chapterId), Fetch.XHR)
                         .parseAs<ChapterDetailResponse>()
                         .data.chapter.titleId
                 }
             else -> null
         } ?: return null
 
-        return getMangaDetails(id)
+        return getMangaDetails(id).apply { initialized = true }
     }
 
     override fun getMangaUrl(manga: SManga): String {
@@ -227,7 +226,7 @@ abstract class MangaBall :
     private suspend fun getChapterList(titleId: String): List<SChapter> {
         val body = TitleIdRequest(titleId).toJsonBody()
 
-        val chapters = client.post("$baseUrl/api/v1/chapter/chapter-listing-by-title-id", headers, Fetch.XHR, body)
+        val chapters = client.post("$baseUrl/api/v1/chapter/chapter-listing-by-title-id", Fetch.XHR, body)
             .parseAs<ChapterListResponse>()
             .data
             .mapNotNull { it.toSChapter(siteLang) }
@@ -240,7 +239,7 @@ abstract class MangaBall :
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/chapter-detail/${chapter.url}"
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val pages = client.get("$baseUrl/api/v1/chapter-detail?chapter_id=${chapter.url}", Fetch.XHR)
+        val pages = client.get(chapterDetailUrl(chapter.url), Fetch.XHR)
             .parseAs<ChapterDetailResponse>()
             .data.chapter.pages
 
@@ -248,6 +247,10 @@ abstract class MangaBall :
 
         return pages.mapIndexed { index, url -> Page(index, imageUrl = url) }
     }
+
+    private fun chapterDetailUrl(chapterId: String) = "$baseUrl/api/v1/chapter-detail".toHttpUrl().newBuilder()
+        .addQueryParameter("chapter_id", chapterId)
+        .build()
 
     private fun updateViews(chapterId: String) {
         val body = ViewRequest(chapterId, "chapter").toJsonBody()
@@ -260,9 +263,7 @@ abstract class MangaBall :
                         response.closeQuietly()
                     }
 
-                    override fun onFailure(call: Call, e: IOException) {
-                        Log.e(name, "Failed to update views", e)
-                    }
+                    override fun onFailure(call: Call, e: IOException) {}
                 },
             )
     }
@@ -282,8 +283,8 @@ abstract class MangaBall :
 }
 
 private const val NSFW_PREF = "nsfw_pref"
-private const val LEGACY_HOST = "mangaball.net"
+private const val LEGACY_HOST = "mangaball.com"
 
 // OkHttp 5 appends "; charset=utf-8" when a request body is built from a String, and this API
 // rejects any Content-Type other than a bare "application/json" with HTTP 400.
-private inline fun <reified T> T.toJsonBody(): RequestBody = toJsonString().toByteArray().toRequestBody(JSON_MEDIA_TYPE)
+private inline fun <reified T> T.toJsonBody(): RequestBody = toJsonString().encodeToByteArray().toRequestBody(JSON_MEDIA_TYPE)
