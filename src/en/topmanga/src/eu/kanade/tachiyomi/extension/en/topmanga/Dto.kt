@@ -4,6 +4,7 @@ import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.ZoneOffset
@@ -42,15 +43,12 @@ class ChapterDto(
     private val number: String,
     private val name: String,
     private val publishedAt: Long,
-    private val isNew: Boolean,
 ) {
     fun toSChapter(slug: String) = SChapter.create().apply {
         url = "$slug/$number"
         name = this@ChapterDto.name
         chapter_number = number.toFloatOrNull() ?: -1f
         date_upload = publishedAt
-        // Mirrors the site's NEW badge; the scanlator field is the only text shown next to the date.
-        scanlator = if (isNew) "NEW" else null
     }
 }
 
@@ -93,25 +91,18 @@ class SeriesDto(
             "cancelled", "canceled" -> SManga.CANCELLED
             else -> SManga.UNKNOWN
         }
-        description = buildString {
-            val stats = listOfNotNull(
-                rating.takeIf { it.avg > 0 }?.let { "★ ${it.avg}" + if (it.count > 0) " (${it.count} votes)" else "" },
+        description = MarkdownDescription.Builder()
+            .rating(rating.avg.takeIf { it > 0 }, max = 5, votes = rating.count.takeIf { it > 0 })
+            .info(
                 chapterCount.takeIf { it > 0 }?.let { "$it chapters" },
                 years(),
+                lastChapter?.let { "Latest: Chapter $it" },
+                lastAt.takeIf { it > 0 }?.let { DATE_FORMAT.format(Instant.ofEpochMilli(it)) },
             )
-            if (stats.isNotEmpty()) appendLine(stats.joinToString(" · "))
-            if (lastChapter != null) {
-                append("Latest: Chapter $lastChapter")
-                if (lastAt > 0) append(" · ${DATE_FORMAT.format(Instant.ofEpochMilli(lastAt))}")
-                appendLine()
-            }
-            if (isNotEmpty()) appendLine()
-            append(this@SeriesDto.description.trim())
-            if (altTitles.isNotEmpty()) {
-                append("\n\nAlternative titles: ")
-                append(altTitles.joinToString())
-            }
-        }.trim()
+            .separator()
+            .description(this@SeriesDto.description)
+            .altTitles(altTitles)
+            .build()
     }
 
     private fun years() = when {
