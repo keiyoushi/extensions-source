@@ -47,7 +47,7 @@ abstract class KeyoappBase :
 
     open fun Element.isNovel() = select("""[data-type="novel" i], [aria-label="novel" i], span:matchesOwn((?i)^novel$)""").isNotEmpty()
 
-    protected fun Element?.parseStatus(): Int = when (this?.text()?.lowercase()) {
+    protected fun Element?.parseStatus(): Int = when (this?.text()?.substringBefore(' ')?.lowercase()) {
         "ongoing" -> SManga.ONGOING
         "dropped" -> SManga.CANCELLED
         "paused", "hiatus" -> SManga.ON_HIATUS

@@ -132,15 +132,17 @@ abstract class KeyoappV2 : KeyoappBase() {
             .build()
         thumbnail_url = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
         genre = document.select("a[href*=\"?browse&tag\"]").eachText().joinToString().ifBlank { null }
-        author = metaValue(document, "Author")
-        artist = metaValue(document, "Artist")
-        status = document.selectFirst("div.text-xs:containsOwn(Status) + div span.text-sm").parseStatus()
+        // l2 layout: "By Author, Artist, Artist2"
+        val byline = document.selectFirst("p.l2-by")?.textOrNull()?.removePrefix("By ")
+        author = metaValue(document, "Author") ?: byline?.substringBefore(",")?.trim()
+        artist = metaValue(document, "Artist") ?: byline?.substringAfter(",", "")?.trim()?.ifEmpty { null }
+        status = document.selectFirst(":matchesOwn((?i)^(ongoing|completed|dropped|paused|hiatus)(\\s+series)?$)").parseStatus()
     }
 
-    private fun metaValue(document: Document, label: String): String? = document.selectFirst("span.text-xs:containsOwn($label)")
-        ?.parent()
-        ?.nextElementSibling()
-        ?.textOrNull()
+    private fun metaValue(document: Document, label: String): String? = (
+        document.selectFirst("span.text-xs:containsOwn($label)")?.parent()?.nextElementSibling()
+            ?: document.selectFirst(".l3-person:has(.l3-role:containsOwn($label)) .truncate")
+        )?.textOrNull()
 
     private suspend fun fetchChapterList(slug: String): List<SChapter> {
         val apiUrl = baseUrl.toHttpUrl().newBuilder()
