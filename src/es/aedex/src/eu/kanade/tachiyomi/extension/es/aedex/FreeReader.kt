@@ -28,6 +28,7 @@ class FreeReader {
 
     val publicKey: String = keyPair.public.encoded.base64Url()
 
+    // The "ready" frame, or the site's "error"/"early_access" frame
     suspend fun countdown(client: OkHttpClient, headers: Headers, wsUrl: String, ticket: String): FreeReaderFrameDto {
         // Like the site's client, only ws_url's host is kept
         val url = Request.Builder().url(wsUrl).build().url.newBuilder()
@@ -51,18 +52,9 @@ class FreeReader {
                             "countdown" -> frame.challenge?.let {
                                 webSocket.send(FreeReaderAckDto("ack", it, sign(it)).toJsonString())
                             }
-                            "ready" -> {
+                            "ready", "error", "early_access" -> {
                                 webSocket.close(1000, null)
                                 continuation.resume(frame)
-                            }
-                            "error", "early_access" -> {
-                                webSocket.close(1000, null)
-                                val message = if (frame.code == "LOGIN_REQUIRED") {
-                                    LOGIN_REQUIRED_MESSAGE
-                                } else {
-                                    frame.code ?: frame.type
-                                }
-                                continuation.resumeWithException(IOException(message))
                             }
                         }
                     }
@@ -72,7 +64,7 @@ class FreeReader {
                     }
 
                     override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                        if (continuation.isActive) continuation.resumeWithException(IOException("Free reader closed: $code"))
+                        if (continuation.isActive) continuation.resumeWithException(IOException("El lector gratuito se cerró ($code); vuelve a intentarlo"))
                     }
                 },
             )
@@ -84,7 +76,7 @@ class FreeReader {
     private fun sign(challenge: String): String {
         val der = Signature.getInstance("SHA256withECDSA").run {
             initSign(keyPair.private)
-            update(challenge.toByteArray())
+            update(challenge.encodeToByteArray())
             sign()
         }
         val rLength = der[3].toInt()

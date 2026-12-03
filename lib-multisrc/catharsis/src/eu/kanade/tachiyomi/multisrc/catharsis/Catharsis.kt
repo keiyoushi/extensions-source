@@ -7,32 +7,29 @@ import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.cronet.cronet
 import keiyoushi.lib.cronet.isCronet
+import keiyoushi.lib.webviewpatch.ensureRequestedWithStripped
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
-import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.applicationContext
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.sha256
 import keiyoushi.utils.toJsonElement
-import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.tryParse
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.RequestBody
 import okhttp3.Response
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.minutes
+import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -47,6 +44,9 @@ abstract class Catharsis : KeiSource() {
     protected abstract val mangaPath: String
 
     protected abstract fun mangaKey(manga: MangaDto): String
+
+    // Type for series whose `tipo` is null
+    protected open val defaultType: String? = null
 
     // The source's reader interceptors, ahead of the theme's pacing and Cronet
     protected abstract fun OkHttpClient.Builder.addReaderInterceptors(): OkHttpClient.Builder
@@ -85,14 +85,17 @@ abstract class Catharsis : KeiSource() {
             addQueryParameter("sort", sort)
         }.build()
         val result = client.get(url, apiHeaders, Fetch.XHR).parseAs<MangaListDto>()
-        return MangasPage(result.data.map { it.toSManga(mangaKey(it), baseUrl) }, page < result.totalPages)
+        return MangasPage(
+            result.data.filterNot { it.isNovel }.map { it.toSManga(mangaKey(it), baseUrl, defaultType) },
+            page < result.totalPages,
+        )
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.getOrNull(0) != mangaPath) return null
         val key = url.pathSegments.getOrNull(1) ?: return null
-        val dto = client.get("$apiUrl/mangas/$key", apiHeaders, Fetch.XHR).parseAs<MangaDto>()
-        return dto.toSManga(mangaKey(dto), baseUrl).apply { initialized = true }
+        val dto = seriesDetails(key).parseAs<MangaDto>()
+        return dto.toSManga(mangaKey(dto), baseUrl, defaultType).apply { initialized = true }
     }
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/$mangaPath/${manga.url}"
@@ -103,16 +106,19 @@ abstract class Catharsis : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val details = client.get("$apiUrl/mangas/${manga.url}", apiHeaders, Fetch.XHR).parseAs<JsonElement>()
+        val details = seriesDetails(manga.url)
         val dto = details.parseAs<MangaDto>()
         return SMangaUpdate(
-            dto.toSManga(mangaKey(dto), baseUrl),
+            dto.toSManga(mangaKey(dto), baseUrl, defaultType),
             details.parseAs<MangaChaptersDto>().capitulos
                 .filter { it.estado == null || it.estado == "publicado" }
                 .sortedWith(compareByDescending<ChapterDto> { it.temporada }.thenByDescending { it.numero })
-                .map { it.toSChapter(manga.url, dto.scanlator, chapterDate(it)) },
+                .map { it.toSChapter(mangaKey(dto), dto.scanlator, chapterDate(it)) },
         )
     }
+
+    // The series with its chapters
+    protected open suspend fun seriesDetails(key: String): JsonElement = client.get("$apiUrl/mangas/$key", apiHeaders, Fetch.XHR).parseAs()
 
     protected open fun chapterDate(chapter: ChapterDto) = Instant.tryParse(chapter.fechaPublicacion ?: chapter.dateCreated)
 
@@ -141,62 +147,16 @@ abstract class Catharsis : KeiSource() {
         )
     }
 
-    private val readerPassMutex = Mutex()
-    private var currentReaderPass: ReaderPassDto? = null
-
-    // Reader pass from the site's Cap proof-of-work
-    protected suspend fun readerPass(fetch: Fetch, renew: Boolean = false): ReaderPassDto = readerPassMutex.withLock {
-        if (!renew) {
-            (currentReaderPass ?: storedReaderPass())
-                ?.takeIf { Instant.fromEpochMilliseconds(it.expiresAt) > Clock.System.now() + 1.minutes }
-                ?.let { return@withLock it.also { currentReaderPass = it } }
-        }
-        val system = client.get("$apiUrl/system", apiHeaders, fetch).parseAs<SystemDto>()
-        val capUrl = system.capApiEndpoint.toHttpUrl()
-        val challenge = client.post(capUrl.resolve("challenge")!!, Fetch.XHR, RequestBody.EMPTY).parseAs<CapChallengeResponse>()
-        val solutions = (1..challenge.challenge.count).map { i ->
-            solveCap(
-                salt = capPrng("${challenge.token}$i", challenge.challenge.saltSize),
-                target = capPrng("${challenge.token}${i}d", challenge.challenge.difficulty),
-            )
-        }
-        val redeemed = client.post(
-            capUrl.resolve("redeem")!!,
-            Fetch.XHR,
-            CapRedeemRequest(challenge.token, solutions).toJsonRequestBody(),
-        ).parseAs<CapRedeemResponse>()
-        val capToken = redeemed.token?.takeIf { redeemed.success }
-            ?: throw Exception("Reader verification failed")
-        redeemReaderPass(capToken, system.capSitekey, fetch).also { currentReaderPass = it }
+    // Readies the app's WebView for logging in, as soon as the source loads
+    private val webViewReady = CoroutineScope(Dispatchers.IO).async {
+        ensureRequestedWithStripped(applicationContext)
     }
 
-    // A pass the site gave in an earlier session, used before solving a new one
-    protected open fun storedReaderPass(): ReaderPassDto? = null
-
-    // Trades the solved Cap token for the site's reader pass
-    protected open suspend fun redeemReaderPass(capToken: String, sitekey: String, fetch: Fetch): ReaderPassDto = client.post(
-        "$apiUrl/mangas/reader-pass",
-        apiHeaders,
-        fetch,
-        ReaderPassRequest(capToken, sitekey).toJsonRequestBody(),
-        ensureSuccess = false,
-    ).ensureSiteSuccess().parseAs()
-
-    // FNV-1a seeded xorshift32, as hex
-    private fun capPrng(seed: String, length: Int): String {
-        var state = seed.fold(FNV_OFFSET_BASIS) { hash, char -> (hash xor char.code) * FNV_PRIME }
-        return buildString {
-            while (this.length < length) {
-                state = state xor (state shl 13)
-                state = state xor (state ushr 17)
-                state = state xor (state shl 5)
-                append(state.toUInt().toString(16).padStart(8, '0'))
-            }
-        }.take(length)
+    // The site wants the user's login, which they give in the app's WebView
+    protected suspend fun loginRequired(): Nothing {
+        webViewReady.await()
+        throw IOException(LOGIN_TO_READ)
     }
-
-    private fun solveCap(salt: String, target: String): Int = generateSequence(0) { it + 1 }
-        .first { "$salt$it".sha256().toHexString().startsWith(target) }
 
     protected fun Response.apiError(): ApiErrorDto? {
         if (header("Content-Type")?.startsWith("application/json") != true) {
@@ -211,21 +171,25 @@ abstract class Catharsis : KeiSource() {
         return this
     }
 
-    // Site error codes with a message for the user
-    protected fun Response.siteError(apiCode: String?, status: Int = code): Exception = when (apiCode) {
-        "CLIENT_NOT_ALLOWED" -> if (isCronet) {
-            Exception("The site refused the app's connection")
+    protected fun Response.siteError(apiCode: String?, status: Int = code): Exception = siteMessage(apiCode, isCronet)?.let(::Exception) ?: HttpException(status)
+
+    // Message for the user for a site error code; [cronet]: the refused request went through Cronet
+    protected fun siteMessage(apiCode: String?, cronet: Boolean = true): String? = when (apiCode) {
+        "CLIENT_NOT_ALLOWED" -> if (cronet) {
+            "El sitio rechazó la conexión de la app; inténtalo más tarde"
         } else {
-            Exception("Unsupported device")
+            "Dispositivo no compatible: hace falta Cronet (Google Play Services)"
         }
-        "DATACENTER_BLOCKED" -> Exception("Turn off your VPN or proxy to read on this site")
-        "EARLY_ACCESS" -> Exception("This chapter is still in early access on the site")
-        else -> HttpException(status)
+        "DATACENTER_BLOCKED" -> "Desactiva la VPN o el proxy para leer en este sitio"
+        "EARLY_ACCESS" -> "Este capítulo aún está en acceso anticipado en el sitio; vuelve más tarde"
+        "LOGIN_REQUIRED" -> LOGIN_TO_READ
+        else -> null
     }
 
     companion object {
         private const val PAGE_SIZE = 24
-        private const val FNV_OFFSET_BASIS = 0x811c9dc5.toInt()
-        private const val FNV_PRIME = 0x01000193
     }
 }
+
+const val READER_CHANGED = "El lector del sitio cambió, actualiza la extensión"
+const val LOGIN_TO_READ = "Inicia sesión en WebView para leer este capítulo"

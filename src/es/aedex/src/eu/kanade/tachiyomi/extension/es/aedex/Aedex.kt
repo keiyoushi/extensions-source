@@ -5,8 +5,9 @@ import android.util.LruCache
 import eu.kanade.tachiyomi.multisrc.catharsis.Catharsis
 import eu.kanade.tachiyomi.multisrc.catharsis.ChapterDto
 import eu.kanade.tachiyomi.multisrc.catharsis.MangaDto
-import eu.kanade.tachiyomi.multisrc.catharsis.ReaderPassDto
+import eu.kanade.tachiyomi.multisrc.catharsis.READER_CHANGED
 import eu.kanade.tachiyomi.multisrc.catharsis.ReaderPassRequest
+import eu.kanade.tachiyomi.multisrc.catharsis.ReaderSigner
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import keiyoushi.annotation.Source
@@ -16,19 +17,27 @@ import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.extractNextJs
+import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.tryParse
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import okhttp3.Cookie
 import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import org.jsoup.nodes.Document
 import java.io.IOException
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 @Source
@@ -49,6 +58,11 @@ abstract class Aedex : Catharsis() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/$mangaPath/${chapter.url}"
 
+    // The series page, as the site renders it
+    override suspend fun seriesDetails(key: String): JsonElement = client.get("$baseUrl/$mangaPath/$key", Fetch.DOCUMENT).asJsoup()
+        .extractNextJs<JsonElement> { it is JsonObject && it.getStringOrNull("slug") == key && it["capitulos"] is JsonArray }
+        ?: throw Exception("No se encontraron los capítulos de la serie; actualiza la extensión")
+
     // fecha_publicacion has no offset; the site shows date_created
     override fun chapterDate(chapter: ChapterDto) = Instant.tryParse(chapter.dateCreated)
 
@@ -56,29 +70,49 @@ abstract class Aedex : Catharsis() {
     @Volatile
     private var signer: ReaderSigner? = null
 
-    // The reader pass is the site's `ax_rp` cookie, bound to the connection's IP
-    override fun storedReaderPass(): ReaderPassDto? = client.cookieJar.loadForRequest("$baseUrl/lector/".toHttpUrl())
-        .firstOrNull { it.name == PASS_COOKIE }
-        ?.let { ReaderPassDto(it.value, it.expiresAt) }
+    private val readerPassMutex = Mutex()
+    private var currentReaderPass: Cookie? = null
 
-    override suspend fun redeemReaderPass(capToken: String, sitekey: String, fetch: Fetch): ReaderPassDto {
-        val signer = signer ?: throw IOException("Reader keys not found")
-        val headers = headersBuilder().set(signer.buildName, signer.buildId).build()
+    // Reader pass from the site's Cap proof-of-work; null when the site refused the redeem
+    private suspend fun readerPass(fetch: Fetch, renew: Boolean): Cookie? = readerPassMutex.withLock {
+        if (!renew) {
+            (currentReaderPass ?: storedReaderPass())
+                ?.takeIf { Instant.fromEpochMilliseconds(it.expiresAt) > Clock.System.now() + 1.minutes }
+                ?.let { return@withLock it.also { currentReaderPass = it } }
+        }
+        val system = client.get("$apiUrl/system", apiHeaders, fetch).parseAs<SystemDto>()
+        val capUrl = system.capApiEndpoint.toHttpUrl()
+        val challenge = client.post(capUrl.resolve("challenge")!!, Fetch.XHR, RequestBody.EMPTY).parseAs<CapChallengeResponse>()
+        val redeemed = client.post(
+            capUrl.resolve("redeem")!!,
+            Fetch.XHR,
+            CapRedeemRequest(challenge.token, solveCap(challenge.token, challenge.challenge)).toJsonRequestBody(),
+        ).parseAs<CapRedeemResponse>()
+        val capToken = redeemed.token?.takeIf { redeemed.success }
+            ?: throw Exception("No se pudo verificar el lector; vuelve a intentarlo")
+        redeemReaderPass(capToken, system.capSitekey, fetch)?.also { currentReaderPass = it }
+    }
+
+    // The reader pass is the site's `ax_rp` cookie, bound to the connection's IP
+    private fun storedReaderPass(): Cookie? = client.cookieJar.loadForRequest("$baseUrl/lector/".toHttpUrl())
+        .firstOrNull { it.name == PASS_COOKIE }
+
+    // 409: the site rotated its reader keys, the chapter page has the new ones
+    private suspend fun redeemReaderPass(capToken: String, sitekey: String, fetch: Fetch): Cookie? {
+        val signer = signer ?: throw IOException(READER_CHANGED)
+        val passHeaders = headersBuilder().set(signer.buildName, signer.buildId).build()
         client.post(
             "$baseUrl/lector/pase",
-            headers,
+            passHeaders,
             fetch,
             ReaderPassRequest(capToken, sitekey).toJsonRequestBody(),
             ensureSuccess = false,
         ).use { response ->
-            if (response.code == 409) throw OutdatedReaderException()
+            if (response.code == 409) return null
             if (!response.isSuccessful) throw response.siteError(response.apiError()?.code)
         }
-        return storedReaderPass() ?: throw IOException("The site didn't hand out a reader pass")
+        return storedReaderPass() ?: throw IOException("El sitio no entregó el pase de lectura; vuelve a intentarlo en unos minutos")
     }
-
-    // 409: the site rotated its reader keys, the chapter page has the new ones
-    private class OutdatedReaderException : IOException("The site's reader changed, try again")
 
     private suspend fun requestFreeReader(chapter: SChapter, fetch: Fetch, freeReader: FreeReader): FreeReaderDto {
         val slug = chapter.url.substringBeforeLast('/')
@@ -88,37 +122,36 @@ abstract class Aedex : Catharsis() {
         var renewPass = false
         for (attempt in 1..MAX_ATTEMPTS) {
             val retry = attempt < MAX_ATTEMPTS
-            try {
-                val readerSigner = signer ?: loadSigner(chapter).also { signer = it }
-                readerPass(fetch, renewPass)
-                val time = Clock.System.now().toEpochMilliseconds()
-                val (proofName, proof) = readerSigner.proof("c", "$slug/$number", time)
-                val headers = headersBuilder()
-                    .set("X-Catharsis-Ws-Pub", freeReader.publicKey)
-                    .set(readerSigner.buildName, readerSigner.buildId)
-                    .set(proofName, proof)
-                    .build()
-                client.post("$baseUrl/lector/capitulo", headers, fetch, body, ensureSuccess = false).use { response ->
-                    when {
-                        response.isSuccessful -> return response.parseAs<FreeReaderDto>()
-                        response.code == 409 && retry -> signer = null
-                        else -> {
-                            val code = response.apiError()?.code
-                            when {
-                                // The pass is gone, or was given to another IP: solve a new one
-                                response.code == 403 && code == "READER_PASS_REQUIRED" && retry -> renewPass = true
-                                code == "LOGIN_REQUIRED" -> throw IOException(LOGIN_REQUIRED_MESSAGE)
-                                else -> throw response.siteError(code)
-                            }
+            val readerSigner = signer ?: loadSigner(chapter).also { signer = it }
+            if (readerPass(fetch, renewPass) == null) {
+                if (!retry) throw IOException("El lector del sitio cambió, vuelve a intentarlo")
+                signer = null
+                continue
+            }
+            val time = Clock.System.now().toEpochMilliseconds()
+            val (proofName, proof) = readerSigner.proof("c", "$slug/$number", time)
+            val readerHeaders = headersBuilder()
+                .set("X-Catharsis-Ws-Pub", freeReader.publicKey)
+                .set(readerSigner.buildName, readerSigner.buildId)
+                .set(proofName, proof)
+                .build()
+            client.post("$baseUrl/lector/capitulo", readerHeaders, fetch, body, ensureSuccess = false).use { response ->
+                when {
+                    response.isSuccessful -> return response.parseAs<FreeReaderDto>()
+                    response.code == 409 && retry -> signer = null
+                    else -> {
+                        val code = response.apiError()?.code
+                        when {
+                            // The pass is gone, or was given to another IP: solve a new one
+                            response.code == 403 && code == "READER_PASS_REQUIRED" && retry -> renewPass = true
+                            code == "LOGIN_REQUIRED" -> loginRequired()
+                            else -> throw response.siteError(code)
                         }
                     }
                 }
-            } catch (_: OutdatedReaderException) {
-                if (!retry) throw OutdatedReaderException()
-                signer = null
             }
         }
-        throw IOException("Couldn't open the reader")
+        throw IOException(OPEN_FAILED)
     }
 
     private suspend fun loadSigner(chapter: SChapter): ReaderSigner {
@@ -130,7 +163,7 @@ abstract class Aedex : Catharsis() {
             el.attributes()
                 .filter { it.key.startsWith("data-") && HEX_32_REGEX.matches(it.value) }
                 .takeIf { it.size == 2 }
-        } ?: throw IOException("Reader keys not found")
+        } ?: throw IOException(READER_CHANGED)
         return ReaderSigner("ax", hexAttrs[0].value, hexAttrs[1].value)
     }
 
@@ -141,6 +174,11 @@ abstract class Aedex : Catharsis() {
         // WebSockets stay on OkHttp: Cronet can't upgrade a connection
         val wsHeaders = headersBuilder().set("Origin", baseUrl).build()
         val ready = freeReader.countdown(network.client, wsHeaders, free.wsUrl, free.wsTicket)
+        if (ready.type != "ready") {
+            val code = if (ready.type == "early_access") "EARLY_ACCESS" else ready.code
+            if (code == "LOGIN_REQUIRED") loginRequired()
+            throw IOException(siteMessage(code) ?: ready.message ?: OPEN_FAILED)
+        }
         return client.post(
             ready.redirectUrl!!,
             Fetch.DOCUMENT.from(getChapterUrl(chapter)),
@@ -160,13 +198,13 @@ abstract class Aedex : Catharsis() {
         // Same lookups as the site's own reader script
         val seed = reader.selectFirst("meta[name=reader-token]")?.attr("content")
             ?: reader.getElementById("bv-frame")?.attr("data-seed")
-            ?: throw IOException("Reader seed not found")
+            ?: throw IOException(READER_CHANGED)
         val lector = reader.select("script").firstNotNullOfOrNull { LECTOR_REGEX.find(it.data())?.groupValues?.get(1) }
             ?.let { Base64.decode(it, Base64.DEFAULT).decodeToString().parseAs<LectorDto>() }
-            ?: throw IOException("Reader keys not found")
+            ?: throw IOException(READER_CHANGED)
         val handles = lector.pages.ifEmpty {
             reader.select("canvas.manga-page-canvas").mapNotNull { it.attrOrNull("data-cid") ?: it.attrOrNull("data-h") }
-        }.ifEmpty { throw IOException("Reader pages not found") }
+        }.ifEmpty { throw IOException("No se encontraron las páginas; abre el capítulo en WebView") }
         return ReaderSession(
             readerUrl = reader.location(),
             keys = VisitKeys(lector.token, seed, lector.liveKey, lector.now - Clock.System.now().toEpochMilliseconds()),
@@ -193,9 +231,8 @@ abstract class Aedex : Catharsis() {
     companion object {
         private const val PASS_COOKIE = "ax_rp"
         private const val MAX_ATTEMPTS = 3
+        private const val OPEN_FAILED = "No se pudo abrir el lector; vuelve a intentarlo"
         private val HEX_32_REGEX = Regex("^[0-9a-f]{32}$")
         private val LECTOR_REGEX = Regex("""window\.(?:readerContext|__BV_CTX__)\s*=\s*JSON\.parse\(atob\("([^"]+)"\)\)""")
     }
 }
-
-internal const val LOGIN_REQUIRED_MESSAGE = "Inicia sesión en WebView para leer este capítulo"

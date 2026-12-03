@@ -6,7 +6,8 @@ plugins {
 
 keiyoushi {
     name = "Catharsis World"
-    versionCode = 14
+    versionCode = 12
+    theme = "catharsis"
     contentWarning = ContentWarning.MIXED
     libVersion = "1.6"
 
@@ -21,8 +22,4 @@ keiyoushi {
     deeplink {
         path("/manga/..*")
     }
-}
-
-dependencies {
-    implementation(project(":lib:cronet"))
 }

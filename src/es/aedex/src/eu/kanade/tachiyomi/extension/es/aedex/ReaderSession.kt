@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.es.aedex
 
+import eu.kanade.tachiyomi.multisrc.catharsis.ReaderSigner
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 // What one visit to the reader hands out. The site forgets visits, but the page list Mihon caches keeps their keys
