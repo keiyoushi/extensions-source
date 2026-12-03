@@ -6,6 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Genz Toons"
+    pkgName = "en.suryascans"
     versionCode = 34
     contentWarning = ContentWarning.SAFE
     libVersion = "1.6"
