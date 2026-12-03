@@ -33,6 +33,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import kotlin.text.isNotBlank
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -204,28 +205,44 @@ abstract class GocTruyenTranhVui :
         val imageUrls = runWebView(timeout = 30.seconds) {
             userAgent = headers["User-Agent"]!!
 
-            var lastCount = 0
+            var lastUrls = emptyList<String>()
+            var lastPageHeight = 0
+            var lastProbeCount = 0
             var stableCount = 0
             var pollAttempts = 0
 
-            poll(1.seconds) {
+            poll(250.milliseconds) {
                 pollAttempts++
                 evaluateJs(script) { jsonResult ->
                     val res = jsonResult!!.parseAs<WebViewResultDto>()
 
                     if (res.needLogin) {
                         reject(Exception("Để đọc chương này bạn cần đăng nhập trong WebView!"))
-                    } else if (res.urls.isNotEmpty()) {
-                        if (res.urls.size == lastCount) {
+                    } else if (res.done && res.urls.isNotEmpty()) {
+                        if (res.urls == lastUrls && res.pageHeight == lastPageHeight) {
                             stableCount++
-                            if (stableCount >= 2) {
-                                resolve(res.urls)
+                            if (stableCount >= 10) {
+                                if (res.urls.size == lastProbeCount) {
+                                    resolve(res.urls)
+                                } else {
+                                    lastProbeCount = res.urls.size
+                                    stableCount = 0
+                                    // The site queues each image batch only after another scroll event near the end.
+                                    evaluateJs("window.scrollBy(0, -Math.max(window.innerHeight * 4, 1))") {}
+                                }
                             }
                         } else {
-                            lastCount = res.urls.size
+                            lastUrls = res.urls
+                            lastPageHeight = res.pageHeight
                             stableCount = 0
                         }
-                    } else if (pollAttempts >= 12) {
+                    } else {
+                        lastUrls = res.urls
+                        lastPageHeight = res.pageHeight
+                        stableCount = 0
+                    }
+
+                    if (res.urls.isEmpty() && pollAttempts >= 48) {
                         reject(Exception("Không thể giải mã dữ liệu từ WebView!"))
                     }
                 }
