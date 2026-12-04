@@ -433,10 +433,10 @@ abstract class LunarAnime :
     )
 
     companion object {
-        private const val API_HOST = "api.lunarx.to"
+        private const val API_HOST = "api.lunarx.cz"
         private const val API_URL = "https://$API_HOST"
         private const val LOGIN_MESSAGE = "Log in via WebView to read chapters"
-        private const val CDN_HOST = "vault.lunarx.to"
+        private const val CDN_HOST = "vault.lunarx.cz"
         private const val READER_SCRIPT = "/assets/lunar-reader.js"
         private val TAB_TIMEOUT = 24.hours
         private val IDLE_TIMEOUT = 30.minutes
