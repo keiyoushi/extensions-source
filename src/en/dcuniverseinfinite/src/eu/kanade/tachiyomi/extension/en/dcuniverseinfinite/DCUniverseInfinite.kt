@@ -3,17 +3,17 @@ package eu.kanade.tachiyomi.extension.en.dcuniverseinfinite
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.aesDecryptWithPrependedIv
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -103,11 +103,11 @@ abstract class DCUniverseInfinite : KeiSource() {
 
     // Popular
 
-    override suspend fun getPopularManga(page: Int): MangasPage = search(page, null, SORT_RECENTLY_UPDATED, FilterList(), trendingOnly = true)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = search(page, null, SORT_RECENTLY_UPDATED, FilterList(), trendingOnly = true)
 
     // Latest
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = search(page, null, SORT_RECENTLY_UPDATED, FilterList())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = search(page, null, SORT_RECENTLY_UPDATED, FilterList())
 
     // Search
 
@@ -167,7 +167,7 @@ abstract class DCUniverseInfinite : KeiSource() {
         memo = slugMemo(slug)
         title = this@toSManga.title.orEmpty()
         description = this@toSManga.description
-        thumbnail_url = baseAssetUrl?.let { "$it/box.jpg?w=600&auto=format,compress" }
+        thumbnailUrl = baseAssetUrl?.let { "$it/box.jpg?w=600&auto=format,compress" }
     }
 
     // Details & chapters
@@ -215,7 +215,7 @@ abstract class DCUniverseInfinite : KeiSource() {
         memo = slugMemo(slug)
         title = this@toSManga.title
         description = this@toSManga.description
-        thumbnail_url = baseAssetUrl?.let { "$it/box.jpg?w=600&auto=format,compress" }
+        thumbnailUrl = baseAssetUrl?.let { "$it/box.jpg?w=600&auto=format,compress" }
         genre = tags.orEmpty()
             .filter { it.categories.orEmpty().none { c -> c.equals("Data Driven", true) } }
             .map { it.name }
@@ -230,7 +230,7 @@ abstract class DCUniverseInfinite : KeiSource() {
     private fun List<SeriesBookDto>.toSChapters(type: String): List<SChapter> {
         val chapters = map { it.toSChapter(type) }
         // The API doesn't return issues in number order, so sort them for the reader's chapter order.
-        val sorted = if (type == "issue") chapters.sortedBy { it.chapter_number } else chapters
+        val sorted = if (type == "issue") chapters.sortedBy { it.chapterNumber } else chapters
         return sorted.reversed()
     }
 
@@ -239,9 +239,9 @@ abstract class DCUniverseInfinite : KeiSource() {
         memo = slugMemo(slug)
         name = title ?: issueNumber?.let { "Issue #$it" } ?: "Issue"
         // Collected editions and issues without a numeric issue number (e.g. annuals) get -1, which marks the number as unknown.
-        chapter_number = issueNumber?.takeIf { type == "issue" }?.let { ISSUE_NUMBER_REGEX.find(it)?.value?.toFloat() } ?: -1f
+        chapterNumber = issueNumber?.takeIf { type == "issue" }?.let { ISSUE_NUMBER_REGEX.find(it)?.value?.toFloat() } ?: -1f
         scanlator = BOOK_TYPE_LABELS[type] ?: type.replaceFirstChar { it.uppercase() }
-        date_upload = dateFormat.tryParseDate((publishDate ?: releaseDate)?.take(10), ZoneOffset.UTC)
+        dateUpload = dateFormat.tryParseDate((publishDate ?: releaseDate)?.take(10), ZoneOffset.UTC)
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/comics/series/${manga.memo.slug()}/${manga.url}"

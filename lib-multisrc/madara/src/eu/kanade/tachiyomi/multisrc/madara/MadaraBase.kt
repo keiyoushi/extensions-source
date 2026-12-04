@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.multisrc.madara
 
 import android.util.Base64
 import eu.kanade.tachiyomi.network.HttpException
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getStringOrNull
@@ -232,7 +232,7 @@ abstract class MadaraBase : KeiSource() {
             .apply { descriptionParagraphs(document).forEach(::markdown) }
             .altTitles(listOfNotNull(alternative), intl["alt_names_heading"].removeSuffix(":"))
             .build()
-        thumbnail_url = document.selectFirst(mangaDetailsSelectorThumbnail)?.let { processThumbnail(imageFromElement(it)) }
+        thumbnailUrl = document.selectFirst(mangaDetailsSelectorThumbnail)?.let { processThumbnail(imageFromElement(it)) }
         status = document.select(mangaDetailsSelectorStatus).lastOrNull()?.text()?.toStatus() ?: SManga.UNKNOWN
         val genres = document.select(mangaDetailsSelectorGenre).mapNotNull { element ->
             val href = element.attr("abs:href").takeIf(String::isNotBlank) ?: return@mapNotNull null
@@ -339,7 +339,7 @@ abstract class MadaraBase : KeiSource() {
         return SManga.create().apply {
             url = id.takeIf { it.isNotEmpty() && supportsPostId } ?: mangaPath
             title = archiveTitleSelector?.let { element.selectFirst(it)?.text() } ?: link.text()
-            thumbnail_url = element.selectFirst("img")?.let { processThumbnail(imageFromElement(it), true) }
+            thumbnailUrl = element.selectFirst("img")?.let { processThumbnail(imageFromElement(it), true) }
             memo = mangaMemo(mangaPath, emptyList())
         }
     }
@@ -362,7 +362,7 @@ abstract class MadaraBase : KeiSource() {
         return SChapter.create().apply {
             this.url = slug
             name = chapterNameSelector?.let { element.selectFirst(it)?.text() } ?: link.text()
-            date_upload = parseChapterDate(
+            dateUpload = parseChapterDate(
                 element.selectFirst("img:not(.thumb)")?.attr("alt")?.takeIf(String::isNotBlank)
                     ?: element.selectFirst("span a")?.attr("title")?.takeIf(String::isNotBlank)
                     ?: element.selectFirst(chapterDateSelector)?.text(),

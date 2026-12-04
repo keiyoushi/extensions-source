@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.it.pelateam
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
@@ -26,9 +26,9 @@ abstract class PelaTeam : KeiSource() {
     // The site only has its list of series
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(fetchSeries(), false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(fetchSeries(), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = MangasPage(fetchSeries().filter { it.title.contains(query.trim(), ignoreCase = true) }, false)
 
@@ -57,8 +57,8 @@ abstract class PelaTeam : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 name = link.selectFirst("b")!!.text()
-                chapter_number = NUMBER_REGEX.find(name)?.value?.toFloat() ?: -1f
-                if (i == 0 && name == latestName) date_upload = latestDate
+                chapterNumber = NUMBER_REGEX.find(name)?.value?.toFloat() ?: -1f
+                if (i == 0 && name == latestName) dateUpload = latestDate
             }
         }
         return SMangaUpdate(parseSeries(series), chapterList)
@@ -67,7 +67,7 @@ abstract class PelaTeam : KeiSource() {
     private fun parseSeries(card: Element) = SManga.create().apply {
         url = card.selectFirst(".nomeserie a")!!.absUrl("href").toHttpUrl().queryParameter("manga")!!
         title = card.selectFirst(".nomeserie a")!!.text()
-        thumbnail_url = card.selectFirst("a.thumb img")?.absUrl("src")
+        thumbnailUrl = card.selectFirst("a.thumb img")?.absUrl("src")
         val info = card.selectFirst(".riqtesto:has(b)")
         author = info?.value("Storia")
         artist = info?.value("Disegni")

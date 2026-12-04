@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.id.cgbum
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -42,9 +42,9 @@ abstract class Cgbum : KeiSource() {
             .set("X-Reader-Access", "1")
             .build()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList("$baseUrl/populer".toHttpUrl(), page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("$baseUrl/populer".toHttpUrl(), page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(listUrl().addQueryParameter("sort", "latest").build(), page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(listUrl().addQueryParameter("sort", "latest").build(), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -79,7 +79,7 @@ abstract class Cgbum : KeiSource() {
         val link = element.selectFirst("h3.comic-card-title a")!!
         title = link.text()
         setUrlWithoutDomain(link.absUrl("href"))
-        thumbnail_url = element.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("img")?.absUrl("src")
         status = parseStatus(element.selectFirst(".badge-status")?.text())
     }
 
@@ -107,7 +107,7 @@ abstract class Cgbum : KeiSource() {
 
     private fun parseDetails(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst("button[data-title]")!!.attr("data-title")
-        thumbnail_url = document.selectFirst(".comic-cover img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".comic-cover img")?.absUrl("src")
         author = document.selectFirst(".meta-row:has(.meta-label:containsOwn(Author)) .meta-value")
             ?.text()
             ?.takeIf { it != "-" }
@@ -126,7 +126,7 @@ abstract class Cgbum : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(element.absUrl("href"))
             name = element.text()
-            chapter_number = element.attr("data-chapter-sort").toFloatOrNull() ?: -1f
+            chapterNumber = element.attr("data-chapter-sort").toFloatOrNull() ?: -1f
         }
     }
 

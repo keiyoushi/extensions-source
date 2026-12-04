@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.mangameets
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -25,7 +25,7 @@ class SeriesResponse(
             SManga.create().apply {
                 url = comic.attributes.dirName!!
                 title = comic.attributes.title!!
-                thumbnail_url = thumbnail?.attributes?.url
+                thumbnailUrl = thumbnail?.attributes?.url
             }
         }.distinctBy { it.url }
     }
@@ -104,7 +104,7 @@ class DetailsResponse(
         description = data.attributes.outline
         genre = data.relationships.comicGenre?.data?.id?.let { genreMap[it] }
         status = if (data.attributes.finished == true) SManga.COMPLETED else SManga.ONGOING
-        thumbnail_url = data.relationships.thumbnailImage?.data?.id?.let { imageMap[it] }
+        thumbnailUrl = data.relationships.thumbnailImage?.data?.id?.let { imageMap[it] }
     }
 }
 
@@ -155,8 +155,8 @@ class EpisodeAttributes(
         val chapterTitle = if (!title.isNullOrEmpty()) " - $title" else ""
         url = key // chapter uuid
         name = "Chapter $volume$chapterTitle"
-        date_upload = Instant.tryParse(publishedAt)
-        chapter_number = sortVolume.toFloat()
+        dateUpload = Instant.tryParse(publishedAt)
+        chapterNumber = sortVolume.toFloat()
         memo = buildJsonObject {
             put("uuid", dirName)
             put("chapter", sortVolume)

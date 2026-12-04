@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.pt.blitztoons
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.hmacSha256
@@ -31,9 +31,9 @@ abstract class BlitzToons : KeiSource() {
 
     override val supportsFilterFetching = true
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(catalogUrl("populares", page))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(catalogUrl("populares", page))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(catalogUrl("recentes", page))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(catalogUrl("recentes", page))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/obras".toHttpUrl().newBuilder().apply {
@@ -59,7 +59,7 @@ abstract class BlitzToons : KeiSource() {
         val segments = url.pathSegments
         if (!url.isSiteUrl() || segments.size < 2 || segments[0] !in setOf("obra", "ler") || segments[1].isEmpty()) return null
         val manga = SManga.create().apply { this.url = "/obra/${segments[1]}" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(
@@ -115,13 +115,13 @@ abstract class BlitzToons : KeiSource() {
         val link = selectFirst(".card-title a")!!
         setUrlWithoutDomain(link.absUrl("href"))
         title = link.text()
-        thumbnail_url = selectFirst(".card-cover img")?.absUrl("src")
+        thumbnailUrl = selectFirst(".card-cover img")?.absUrl("src")
     }
 
     private fun Document.toSManga(mangaUrl: String) = SManga.create().apply {
         url = mangaUrl
         title = selectFirst(".sbanner-txt h1")!!.text()
-        thumbnail_url = selectFirst("img.sbanner-cover")?.absUrl("src")
+        thumbnailUrl = selectFirst("img.sbanner-cover")?.absUrl("src")
         genre = select(".sgenres span").mapNotNull { it.textOrNull() }.distinct().joinToString().ifEmpty { null }
         status = when (selectFirst(".smeta div:has(dt:containsOwn(Status)) dd")?.text()?.lowercase()) {
             "em lançamento" -> SManga.ONGOING
@@ -146,8 +146,8 @@ abstract class BlitzToons : KeiSource() {
             val link = item.selectFirst("a.chap-alvo")!!
             setUrlWithoutDomain(link.absUrl("href"))
             name = link.selectFirst(".chap-nome")!!.text()
-            chapter_number = item.attr("data-num").toFloatOrNull() ?: -1f
-            date_upload = Instant.tryParse(item.selectFirst("time[datetime]")?.attr("datetime"))
+            chapterNumber = item.attr("data-num").toFloatOrNull() ?: -1f
+            dateUpload = Instant.tryParse(item.selectFirst("time[datetime]")?.attr("datetime"))
         }
     }
 

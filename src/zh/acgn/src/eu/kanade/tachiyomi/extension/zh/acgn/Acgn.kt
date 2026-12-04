@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.zh.acgn
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstance
@@ -47,27 +47,27 @@ abstract class Acgn : KeiSource() {
 
     private var nextSearchStart: Int? = null
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".tabs-panel li").map { element ->
             val link = element.selectFirst("div > a")!!
             SManga.create().apply {
                 url = link.absUrl("href").toHttpUrl().pageId("manhua-")!!
                 title = link.attrOrNull("title")!!
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) return searchSite(page, query)
 
         val path = filters.firstInstanceOrNull<CategoryFilter>()?.path
             ?: filters.firstInstance<LetterFilter>().path
-            ?: return getPopularManga(page)
+            ?: return getPopularMangaList(page)
         val listUrl = baseUrl.toHttpUrl().newBuilder()
             .addPathSegment(path)
             .addQueryParameter("page", page.toString())
@@ -78,7 +78,7 @@ abstract class Acgn : KeiSource() {
             SManga.create().apply {
                 url = link.absUrl("href").toHttpUrl().pageId("manhua-")!!
                 title = link.attrOrNull("title")!!
-                thumbnail_url = element.selectFirst("img.thumb")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img.thumb")?.absUrl("src")
             }
         }
         return MangasPage(mangas, document.selectFirst(".pager a[rel=next]") != null)
@@ -149,7 +149,7 @@ abstract class Acgn : KeiSource() {
             }
             ?: return null
         val manga = SManga.create().apply { this.url = slug }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(
@@ -169,7 +169,7 @@ abstract class Acgn : KeiSource() {
                 SChapter.create().apply {
                     url = link.absUrl("href").toHttpUrl().pageId("view-")!!
                     name = link.text()
-                    if (url == latestId) date_upload = dateFormat.tryParseDate(latestDate, siteZone)
+                    if (url == latestId) dateUpload = dateFormat.tryParseDate(latestDate, siteZone)
                 }
             }
             // The site's list interleaves batches on long series; ids follow upload order
@@ -204,7 +204,7 @@ abstract class Acgn : KeiSource() {
                 ?.removePrefix("${title}漫畫")
                 ?.trimStart(' ', '，')
                 ?.takeIf { it.isNotEmpty() }
-            thumbnail_url = selectFirst(".gameshows img")?.absUrl("src")
+            thumbnailUrl = selectFirst(".gameshows img")?.absUrl("src")
         }
     }
 
@@ -214,7 +214,7 @@ abstract class Acgn : KeiSource() {
             SManga.create().apply {
                 url = link.absUrl("href").toHttpUrl().pageId("manhua-")!!
                 title = link.attrOrNull("title")!!
-                thumbnail_url = link.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = link.selectFirst("img")?.absUrl("src")
             }
         }
     }

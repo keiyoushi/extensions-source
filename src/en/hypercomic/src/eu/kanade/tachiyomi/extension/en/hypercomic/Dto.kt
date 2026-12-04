@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.hypercomic
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -23,7 +23,7 @@ class BrowseItemDto(
         return SManga.create().apply {
             url = "/Webtoon/episode/${id ?: return null}/1/"
             title = this@BrowseItemDto.title!!.trim()
-            thumbnail_url = thumbnail?.let { "https://d2gfgyilxd7m0r.cloudfront.net/$it" }
+            thumbnailUrl = thumbnail?.let { "https://d2gfgyilxd7m0r.cloudfront.net/$it" }
         }
     }
 }

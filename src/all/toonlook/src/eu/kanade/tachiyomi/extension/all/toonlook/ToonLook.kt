@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.all.toonlook
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
@@ -36,9 +36,9 @@ abstract class ToonLook : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(ScrambleInterceptor())
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter.POPULAR))
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter.POPULAR))
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter.LATEST))
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter.LATEST))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
@@ -82,7 +82,7 @@ abstract class ToonLook : KeiSource() {
         return SManga.create().apply {
             url = href.toHttpUrl().pathSegments.last { it.isNotEmpty() }
             title = link.text()
-            thumbnail_url = element.selectFirst("img.manga-item__img-inner")?.absUrl("src")
+            thumbnailUrl = element.selectFirst("img.manga-item__img-inner")?.absUrl("src")
         }
     }
 
@@ -130,7 +130,7 @@ abstract class ToonLook : KeiSource() {
     private fun parseMangaDetails(document: Document, slug: String): SManga = SManga.create().apply {
         url = slug
         title = document.selectFirst(".manga-titles h1")!!.text()
-        thumbnail_url = document.selectFirst("img[src*='/img/cover/']")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("img[src*='/img/cover/']")?.absUrl("src")
 
         description = buildString {
             document.selectFirst(".manga-desc__content")?.text()?.let { append(it) }
@@ -189,7 +189,7 @@ abstract class ToonLook : KeiSource() {
         return SChapter.create().apply {
             url = "$chapterSlug?lang=$chapterLang"
             this.name = name
-            date_upload = chapterDateFormat.tryParseDate(element.selectFirst(".chapter-item__date")?.text())
+            dateUpload = chapterDateFormat.tryParseDate(element.selectFirst(".chapter-item__date")?.text())
         }
     }
 

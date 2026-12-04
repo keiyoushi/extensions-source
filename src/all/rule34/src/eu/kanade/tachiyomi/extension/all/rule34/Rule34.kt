@@ -5,10 +5,6 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -16,7 +12,11 @@ import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -51,8 +51,8 @@ abstract class Rule34 :
         }.also(screen::addPreference)
     }
 
-    override suspend fun getPopularManga(page: Int) = posts(page, "sort:score:desc")
-    override suspend fun getLatestUpdates(page: Int) = posts(page, "sort:updated:desc")
+    override suspend fun getPopularMangaList(page: Int) = posts(page, "sort:score:desc")
+    override suspend fun getLatestMangaList(page: Int) = posts(page, "sort:updated:desc")
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (filters.firstInstanceOrNull<CatalogueFilter>()?.state == 1) {
             require(query.isBlank()) { "The pool catalogue has no text search. Clear the search text." }
@@ -90,7 +90,7 @@ abstract class Rule34 :
             SManga.create().apply {
                 url = "post/$id"
                 title = "Post $id"
-                thumbnail_url = image?.absUrl("src")
+                thumbnailUrl = image?.absUrl("src")
                 genre = image?.attr("alt")?.split(' ')
                     ?.filterNot { it.startsWith("rating:") || it.startsWith("score:") || it.startsWith("user:") }
                     ?.joinToString { it.replace('_', ' ') }
@@ -127,12 +127,12 @@ abstract class Rule34 :
             if (pool) {
                 title = document.selectFirst("#pool-show h4")!!.text().removePrefix("Pool: ")
                 description = MarkdownDescription.Builder().description(document.selectFirst("#pool-show > div")).build()
-                thumbnail_url = document.selectFirst(".thumb img")?.absUrl("src")
+                thumbnailUrl = document.selectFirst(".thumb img")?.absUrl("src")
             } else {
                 title = "Post ${url.split('/')[1]}"
                 artist = document.select("#tag-sidebar .tag-type-artist a[href*=page=post]").joinToString { it.text() }.ifEmpty { null }
                 genre = document.select("#tag-sidebar .tag a[href*=page=post]").joinToString { it.text() }.ifEmpty { null }
-                thumbnail_url = document.selectFirst("a:containsOwn(Original image)")?.absUrl("href")
+                thumbnailUrl = document.selectFirst("a:containsOwn(Original image)")?.absUrl("href")
                 description = MarkdownDescription.Builder()
                     .info(document.selectFirst("#stats li:contains(Rating:)")?.textOrNull())
                     .field("Score", document.selectFirst("#stats span[id^=psc]")?.textOrNull())
@@ -141,14 +141,14 @@ abstract class Rule34 :
                     .field("Title", document.selectFirst("input#title")?.attrOrNull("value"))
                     .links(document.select("#stats li:contains(Source:) a").map { "Source" to it.absUrl("href") }).build()
                 status = SManga.COMPLETED
-                update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+                updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             }
         }
         val chapterList = listOf(
             SChapter.create().apply {
                 url = manga.url
                 name = if (pool) "Pool" else "Post"
-                if (!pool) date_upload = dateFormat.tryParseDateTime(document.selectFirst("#stats li:contains(Posted:)")?.ownText()?.removePrefix("Posted: ")?.trim()?.take(19), ZoneOffset.UTC)
+                if (!pool) dateUpload = dateFormat.tryParseDateTime(document.selectFirst("#stats li:contains(Posted:)")?.ownText()?.removePrefix("Posted: ")?.trim()?.take(19), ZoneOffset.UTC)
             },
         )
         return SMangaUpdate(manga, chapterList)

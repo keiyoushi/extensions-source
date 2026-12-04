@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.lectortmoonlineunoriginal
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -42,7 +42,7 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@MangaDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
         description = synopsis
         author = this@MangaDto.author
         artist = this@MangaDto.artist
@@ -75,8 +75,8 @@ class ChapterDto(
     fun toSChapter() = SChapter.create().apply {
         url = slug
         name = title ?: "Capítulo $number"
-        number.toFloatOrNull()?.let { chapter_number = it }
-        date_upload = Instant.tryParse(publishedAt)
+        number.toFloatOrNull()?.let { chapterNumber = it }
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

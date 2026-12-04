@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.webnovel
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
@@ -45,7 +45,7 @@ class QuerySearchItem(
         it.url = id
         it.title = title
         it.genre = genre
-        it.thumbnail_url = coverUrl(id, coverUpdatedAt)
+        it.thumbnailUrl = coverUrl(id, coverUpdatedAt)
     }
 }
 
@@ -64,7 +64,7 @@ class FilterSearchItem(
         it.author = author
         it.description = description
         it.genre = genre
-        it.thumbnail_url = coverUrl(id, coverUpdatedAt)
+        it.thumbnailUrl = coverUrl(id, coverUpdatedAt)
     }
 }
 
@@ -104,7 +104,7 @@ data class ComicDetailInfo(
             ON_HIATUS -> SManga.ON_HIATUS
             else -> SManga.UNKNOWN
         }
-        it.thumbnail_url = coverUrl(id, coverUpdatedAt)
+        it.thumbnailUrl = coverUrl(id, coverUpdatedAt)
     }
 
     companion object {

@@ -1,10 +1,10 @@
 package keiyoushi.lib.speedbinb
 
-import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
 import keiyoushi.lib.textinterceptor.TextInterceptorHelper
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.Page
 import keiyoushi.utils.parseAs
 import okhttp3.Headers
 import okhttp3.HttpUrl

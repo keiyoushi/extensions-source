@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.mangacherri
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -28,9 +28,9 @@ import kotlin.time.Instant
 abstract class MangaCherri : KeiSource() {
     override fun OkHttpClient.Builder.configureClient() = rateLimit(5)
 
-    override suspend fun getPopularManga(page: Int): MangasPage = browse(page) { addQueryParameter("sort", "popular") }
+    override suspend fun getPopularMangaList(page: Int): MangasPage = browse(page) { addQueryParameter("sort", "popular") }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = browse(page) { addQueryParameter("sort", "updated") }
+    override suspend fun getLatestMangaList(page: Int): MangasPage = browse(page) { addQueryParameter("sort", "updated") }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = browse(page) {
         if (query.isNotBlank()) addQueryParameter("q", query)
@@ -49,7 +49,7 @@ abstract class MangaCherri : KeiSource() {
                 val link = card.selectFirst("h2 a")!!
                 this.url = link.pathId()
                 title = link.text()
-                thumbnail_url = card.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = card.selectFirst("img")?.absUrl("src")
                 genre = card.select(".cherri-detail__chips a").joinToString { it.text() }.ifEmpty { null }
                 status = card.selectFirst("small.eyebrow")?.text().toStatus()
             }
@@ -69,7 +69,7 @@ abstract class MangaCherri : KeiSource() {
             }
             else -> return null
         }
-        return getMangaUpdate(SManga.create().apply { this.url = slug }, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(SManga.create().apply { this.url = slug }, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(
@@ -83,7 +83,7 @@ abstract class MangaCherri : KeiSource() {
 
         manga.apply {
             title = details.selectFirst("h1")!!.text()
-            thumbnail_url = details.selectFirst(".cherri-detail__cover img")?.absUrl("src")
+            thumbnailUrl = details.selectFirst(".cherri-detail__cover img")?.absUrl("src")
             author = details.selectFirst(".cherri-detail__copy > p > strong")?.text()
             genre = details.select(".cherri-detail__chips a").joinToString { it.text() }.ifEmpty { null }
             status = details.selectFirst(".cherri-detail__copy > p.eyebrow")?.text().toStatus()
@@ -101,7 +101,7 @@ abstract class MangaCherri : KeiSource() {
             SChapter.create().apply {
                 url = row.pathId()
                 name = row.selectFirst("strong")!!.ownText()
-                date_upload = Instant.tryParse(row.selectFirst("time")?.attrOrNull("datetime"))
+                dateUpload = Instant.tryParse(row.selectFirst("time")?.attrOrNull("datetime"))
             }
         }
 
@@ -131,7 +131,7 @@ abstract class MangaCherri : KeiSource() {
                 val link = card.selectFirst("h3 a")!!
                 url = link.pathId()
                 title = link.text()
-                thumbnail_url = card.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = card.selectFirst("img")?.absUrl("src")
             }
         }
 

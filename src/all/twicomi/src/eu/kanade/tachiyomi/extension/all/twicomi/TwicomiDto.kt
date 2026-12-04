@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.twicomi
 
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -39,8 +39,8 @@ class MangaListItem(
         description = tweet.tweetText
         genre = (tweet.hashTags + tweet.tags).joinToString()
         status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
-        thumbnail_url = tweet.attachImageUrls.firstOrNull()
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+        thumbnailUrl = tweet.attachImageUrls.firstOrNull()
         initialized = true
     }
 }
@@ -68,7 +68,7 @@ class AuthorDto(
         title = name
         author = screenName
         description = this@AuthorDto.description
-        thumbnail_url = profileImage
+        thumbnailUrl = profileImage
         initialized = true
     }
 }

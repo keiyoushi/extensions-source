@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.manhuatop
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
@@ -30,9 +30,9 @@ abstract class ManhuaTop : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2) { it.encodedPath.startsWith("/api/") }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("trending-week")))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("trending-week")))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("latest_update")))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("latest_update")))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val keyword = query.trim()
@@ -64,7 +64,7 @@ abstract class ManhuaTop : KeiSource() {
             chapters = emptyList(),
             fetchDetails = true,
             fetchChapters = false,
-        ).manga
+        ).manga()
     }
 
     // Entries saved by the Madara version can store the WordPress post id, with the path in memo
@@ -84,7 +84,7 @@ abstract class ManhuaTop : KeiSource() {
 
     private fun parseDetails(manga: SManga, document: Document): SManga = manga.apply {
         title = document.selectFirst("h1#manga-title")!!.text()
-        thumbnail_url = document.selectFirst(".detail-cover img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".detail-cover img")?.absUrl("src")
         author = document.metadata("Author").joinToString().ifEmpty { null }
         artist = document.metadata("Artist").joinToString().ifEmpty { null }
         genre = (document.metadata("Type") + document.select(".genre-chips a, .tags-chips a").eachText())
@@ -156,7 +156,7 @@ abstract class ManhuaTop : KeiSource() {
                 val link = card.selectFirst("h3 a")!!
                 url = link.absUrl("href").toHttpUrl().encodedPath
                 title = link.text()
-                thumbnail_url = card.selectFirst(".cover-link img")?.absUrl("src")
+                thumbnailUrl = card.selectFirst(".cover-link img")?.absUrl("src")
             }
         }
         .distinctBy { it.url }

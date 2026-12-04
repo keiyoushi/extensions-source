@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.mangalix
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.LocalDate
@@ -26,7 +26,7 @@ internal class MangaDto(
     fun toSManga(baseUrl: String): SManga = SManga.create().apply {
         url = slug
         title = this@MangaDto.title
-        thumbnail_url = coverImage.takeIf { it.isNotBlank() }?.let {
+        thumbnailUrl = coverImage.takeIf { it.isNotBlank() }?.let {
             when {
                 it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) -> it
                 it.startsWith("//") -> "https:$it"

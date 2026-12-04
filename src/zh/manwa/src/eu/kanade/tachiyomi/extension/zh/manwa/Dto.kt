@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.manwa
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -25,6 +25,6 @@ class BookDto(
     fun toSManga(imgHost: String) = SManga.create().apply {
         title = bookName
         url = "/book/$id"
-        thumbnail_url = imgHost + coverUrl
+        thumbnailUrl = imgHost + coverUrl
     }
 }

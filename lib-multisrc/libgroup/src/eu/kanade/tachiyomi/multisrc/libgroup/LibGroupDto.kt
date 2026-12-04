@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.multisrc.libgroup
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.ratingStars
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -109,7 +109,7 @@ class MangaShort(
 
     fun toSManga(isEng: String) = SManga.create().apply {
         title = getSelectedLanguage(isEng, rusName, engName, name)
-        thumbnail_url = cover.default.orEmpty()
+        thumbnailUrl = cover.default.orEmpty()
         url = "/$slugUrl"
     }
 }
@@ -151,7 +151,7 @@ class Manga(
 
     fun toSManga(isEng: String): SManga = SManga.create().apply {
         title = getSelectedLanguage(isEng, rusName, engName, name)
-        thumbnail_url = cover.default
+        thumbnailUrl = cover.default
         author = authors.joinToString { it.name }
         artist = artists.joinToString { it.name }
         status = parseStatus(isLicensed, scanlateStatus.label, this@Manga.status.label)
@@ -295,8 +295,8 @@ class Chapter(
             val branchStr = if (branchId != null) "&branch_id=$branchId" else ""
             url = "/$slugUrl/chapter?$branchStr&volume=$volume&number=$number"
             scanlator = getTeamName(branchId) ?: if (isScanUser) getUserName(branchId) else null
-            date_upload = Instant.tryParse(first(branchId)?.createdAt)
-            chapter_number = number.toFloat()
+            dateUpload = Instant.tryParse(first(branchId)?.createdAt)
+            chapterNumber = number.toFloat()
         }
     }
 }

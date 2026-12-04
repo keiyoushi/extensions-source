@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.en.myadultcomics
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -28,7 +28,7 @@ import org.jsoup.nodes.Document
 abstract class MyAdultComics : KeiSource() {
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/index.php?page=$page", Fetch.DOCUMENT).asJsoup()
         return parseMangaList(document)
     }
@@ -45,7 +45,7 @@ abstract class MyAdultComics : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(href)
                 this.title = title
-                thumbnail_url = image?.absUrl("src")
+                thumbnailUrl = image?.absUrl("src")
             }
         }
         val hasNextPage = document.selectFirst("td.tbl_page a:contains(>>)") != null
@@ -53,7 +53,7 @@ abstract class MyAdultComics : KeiSource() {
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val searchType = filters.firstInstanceOrNull<Filters>()?.selectedValue() ?: "title"
@@ -104,8 +104,8 @@ abstract class MyAdultComics : KeiSource() {
                 .ifEmpty { null }
             author = artist
             status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
-            thumbnail_url = thumbnailUrl
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+            this.thumbnailUrl = thumbnailUrl
             memo = buildJsonObject {
                 put("relatedMangas", parseMangaList(document).mangas.map { it.toRelatedManga() }.toJsonElement())
             }
@@ -116,7 +116,7 @@ abstract class MyAdultComics : KeiSource() {
         val chapter = SChapter.create().apply {
             setUrlWithoutDomain(document.location())
             name = "Gallery"
-            date_upload = 0L
+            dateUpload = 0L
             memo = buildJsonObject {
                 put("pages", pagePaths.toJsonElement())
             }
@@ -168,10 +168,10 @@ abstract class MyAdultComics : KeiSource() {
     private fun RelatedManga.toSManga() = SManga.create().apply {
         setUrlWithoutDomain(this@toSManga.url)
         title = this@toSManga.title
-        thumbnail_url = this@toSManga.thumbnailUrl
+        thumbnailUrl = this@toSManga.thumbnailUrl
     }
 
-    private fun SManga.toRelatedManga() = RelatedManga(url, title, thumbnail_url)
+    private fun SManga.toRelatedManga() = RelatedManga(url, title, thumbnailUrl)
 
     override fun getFilterList(data: JsonElement?): FilterList = FilterList(
         Filter.Header("Use the text search field along with the type below."),

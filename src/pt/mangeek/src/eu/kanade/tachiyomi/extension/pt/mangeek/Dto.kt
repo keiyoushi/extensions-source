@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.pt.mangeek
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -48,7 +48,7 @@ internal class MangaDto(
     fun toSManga(details: Boolean = false): SManga = SManga.create().apply {
         url = id.toString()
         title = this@MangaDto.title
-        thumbnail_url = thumbnail.normalizeImageUrl()
+        thumbnailUrl = thumbnail.normalizeImageUrl()
         status = when (finished) {
             true -> SManga.COMPLETED
             false -> SManga.ONGOING
@@ -83,7 +83,7 @@ internal class ChapterDto(
         CHAPTER_NUMBER.find(title)?.value
             ?.replace(',', '.')
             ?.toFloatOrNull()
-            ?.let { chapter_number = it }
+            ?.let { chapterNumber = it }
     }
 }
 

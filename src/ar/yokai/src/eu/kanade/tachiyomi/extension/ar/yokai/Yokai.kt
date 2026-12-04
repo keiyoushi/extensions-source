@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.ar.yokai
 
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistManga
-import eu.kanade.tachiyomi.source.model.SChapter
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SChapter
 import org.jsoup.nodes.Document
 
 @Source
@@ -22,7 +22,7 @@ abstract class Yokai : ZeistManga() {
             } else {
                 arabicChapterRegex.find(chapter.name)?.groupValues?.get(1)
             }
-            chapterNumberStr?.toFloatOrNull()?.let { chapter.chapter_number = it }
+            chapterNumberStr?.toFloatOrNull()?.let { chapter.chapterNumber = it }
             chapter
         } + doc!!.select("div#download > div.index-list > a")
         .map { element ->
@@ -30,7 +30,7 @@ abstract class Yokai : ZeistManga() {
                 setUrlWithoutDomain(element.absUrl("href"))
                 val text = element.text().trim()
                 name = text
-                chapter_number = text.substringBefore(' ').toFloatOrNull() ?: 1F
+                chapterNumber = text.substringBefore(' ').toFloatOrNull() ?: 1F
             }
         }
         .distinctBy { it.url.substringBefore("?") }

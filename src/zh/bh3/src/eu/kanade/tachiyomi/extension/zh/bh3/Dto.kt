@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.bh3
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -19,7 +19,7 @@ class Dto(
     fun toSChapter() = SChapter.create().apply {
         name = title
         url = "/book/$bookId/$chapterId"
-        date_upload = dateFormat.tryParseDateTime(timestamp)
-        chapter_number = chapterId.toFloat()
+        dateUpload = dateFormat.tryParseDateTime(timestamp)
+        chapterNumber = chapterId.toFloat()
     }
 }

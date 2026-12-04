@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.tr.juratempest
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -78,7 +78,7 @@ class MangaDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = slug
         title = this@MangaDto.title
-        thumbnail_url = coverImageUrl ?: coverImageKey?.let { "https://cdn.juratempe.st/$it" }
+        thumbnailUrl = coverImageUrl ?: coverImageKey?.let { "https://cdn.juratempe.st/$it" }
     }
 
     fun toSMangaDetails(): SManga = toSManga().apply {
@@ -119,8 +119,8 @@ class ChapterDto(
     fun toSChapter(mangaSlug: String): SChapter = SChapter.create().apply {
         url = "$mangaSlug/$slug"
         name = title
-        chapter_number = number ?: -1f
-        date_upload = Instant.tryParse(createdAt)
+        chapterNumber = number ?: -1f
+        dateUpload = Instant.tryParse(createdAt)
         scanlator = if (isSpecial) "Özel Bölüm" else null
     }
 }

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.mangayi
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -25,6 +25,6 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         this.title = this@MangaDto.title
-        thumbnail_url = "https://scp.keterfoundation.com/cover/$slug.jpg"
+        thumbnailUrl = "https://scp.keterfoundation.com/cover/$slug.jpg"
     }
 }

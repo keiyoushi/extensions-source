@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.pt.akaitomangas
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -33,7 +33,7 @@ class ProjectDto(
     fun toSManga() = SManga.create().apply {
         url = "/$id/${link.removePrefix("/")}"
         title = this@ProjectDto.title
-        thumbnail_url = coverImage
+        thumbnailUrl = coverImage
     }
 }
 
@@ -56,7 +56,7 @@ class ProjectDetailsDto(
     fun toSManga() = SManga.create().apply {
         title = this@ProjectDetailsDto.title
         description = synopsis
-        thumbnail_url = coverImage
+        thumbnailUrl = coverImage
         author = authors.joinToString { it.name }.ifBlank { null }
         artist = artists.joinToString { it.name }.ifBlank { null }
         genre = genders.joinToString { it.name }.ifBlank { null }
@@ -89,7 +89,7 @@ class ChapterDto(
             if (accessType == "VIP_ONLY" || accessType == "COINS") append("🔒 ")
             append("Capítulo ${title.content}")
         }
-        date_upload = Instant.tryParse(createdAt)
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.xcomic
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.stringOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -247,7 +247,7 @@ class ComicNode(
             }
 
             status = parseStatus(work?.status ?: originalStatus ?: uploadStatus, uploadStatus)
-            thumbnail_url = (work?.coverLocalUrl ?: work?.coverUrl ?: urlCover)?.toAbsoluteUrl(baseUrl)
+            thumbnailUrl = (work?.coverLocalUrl ?: work?.coverUrl ?: urlCover)?.toAbsoluteUrl(baseUrl)
 
             val descriptionParts = buildList {
                 if (isHot == true || isNew == true) {
@@ -489,8 +489,8 @@ class ChapterData(
             uploader?.let { put(CHAPTER_UPLOADER_MEMO, it) }
         }
 
-        (chaNum ?: serial)?.let { chapter_number = it }
-        date_upload = dateModify ?: dateCreate ?: datePublic ?: 0L
+        (chaNum ?: serial)?.let { chapterNumber = it }
+        dateUpload = dateModify ?: dateCreate ?: datePublic ?: 0L
 
         scanlator = scanlatorLabel
     }

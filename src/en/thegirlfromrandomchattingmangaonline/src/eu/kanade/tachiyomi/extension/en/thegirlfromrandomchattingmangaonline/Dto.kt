@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.thegirlfromrandomchattingmangaonline
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -19,7 +19,7 @@ class ChapterDto(
         url = this@ChapterDto.url.toHttpUrl().pathSegments.last(String::isNotEmpty)
         // title looks like : The Girl from Random Chatting, Chapter 351
         name = title.split(", ")[1]
-        chapter_number = name.split(" ")[1].toFloat()
-        date_upload = Instant.tryParse(date)
+        chapterNumber = name.split(" ")[1].toFloat()
+        dateUpload = Instant.tryParse(date)
     }
 }

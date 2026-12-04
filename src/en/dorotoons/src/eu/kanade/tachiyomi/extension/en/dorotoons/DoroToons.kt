@@ -7,17 +7,17 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
@@ -55,9 +55,9 @@ abstract class DoroToons :
         .addInterceptor(::passHumanCheck)
         .addCookie { listOf("verso_cf" to preferences.contentFilter) }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 1 }))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 1 }))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/browse".toHttpUrl().newBuilder().apply {
@@ -79,7 +79,7 @@ abstract class DoroToons :
         val cover = card.selectFirst("a.card-cover")!!
         url = cover.absUrl("href").toHttpUrl().pathSegments[1]
         title = card.selectFirst(".card-body h3")!!.text()
-        thumbnail_url = cover.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = cover.selectFirst("img")?.absUrl("src")
         genre = cover.selectFirst(".cov-kind")?.textOrNull()?.replaceFirstChar(Char::uppercase)
         status = parseStatus(cover.selectFirst(".cov-status")?.text())
     }
@@ -117,7 +117,7 @@ abstract class DoroToons :
     private fun parseDetails(manga: SManga, document: Document): SManga = manga.apply {
         val main = document.selectFirst(".sp-main")!!
         title = main.selectFirst("h1")!!.text()
-        thumbnail_url = document.selectFirst(".sp-cover img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".sp-cover img")?.absUrl("src")
         genre = (listOfNotNull(document.fact("Type")) + main.select(".genres a.tag").map { it.text() })
             .distinct().joinToString().ifEmpty { null }
         status = parseStatus(document.fact("Status"))
@@ -154,8 +154,8 @@ abstract class DoroToons :
                     append(link.selectFirst(".ch-main > b")!!.text())
                     link.selectFirst(".ch-title")?.textOrNull()?.let { append(" - ").append(it) }
                 }
-                link.parent()!!.attr("data-no").toFloatOrNull()?.let { chapter_number = it }
-                date_upload = parseDate(link.selectFirst(".when")?.text())
+                link.parent()!!.attr("data-no").toFloatOrNull()?.let { chapterNumber = it }
+                dateUpload = parseDate(link.selectFirst(".when")?.text())
             }
         }
     }

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.vi.ariverse
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -61,7 +61,7 @@ class Story(
     fun toSManga(imageUrl: String, fullDetails: Boolean = false): SManga = SManga.create().apply {
         url = "/comic/story/$slug"
         title = this@Story.title
-        thumbnail_url = coverPath?.let { imageUrlFor(it, imageUrl) }
+        thumbnailUrl = coverPath?.let { imageUrlFor(it, imageUrl) }
 
         if (fullDetails) {
             author = this@Story.author?.takeUnless { it.isBlank() }
@@ -106,8 +106,8 @@ class Chapter(
         url = "/comic/story/$storySlug/$slug"
         name = title?.takeUnless { it.isBlank() }
             ?: number.toString().removeSuffix(".0")
-        chapter_number = number.toFloat()
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = number.toFloat()
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

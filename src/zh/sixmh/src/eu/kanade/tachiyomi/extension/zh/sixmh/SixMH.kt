@@ -2,9 +2,9 @@ package eu.kanade.tachiyomi.extension.zh.sixmh
 
 import eu.kanade.tachiyomi.multisrc.mccms.MCCMSConfig
 import eu.kanade.tachiyomi.multisrc.mccms.MCCMSWeb
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.textOrNull
 import org.jsoup.nodes.Document
@@ -18,7 +18,7 @@ abstract class SixMH : MCCMSWeb() {
     override fun simpleMangaFromElement(element: Element): SManga = SManga.create().apply {
         title = element.selectFirst("li.title > a")!!.text()
         setUrlWithoutDomain(element.selectFirst("li.title > a")!!.absUrl("href"))
-        thumbnail_url = element.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("img")?.absUrl("src")
     }
 
     // Use mobile user agent
@@ -27,7 +27,7 @@ abstract class SixMH : MCCMSWeb() {
     override fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
         val element = document.selectFirst("div.cy_info")!!
         title = element.selectFirst("div.cy_title")!!.text()
-        thumbnail_url = element.selectFirst("div.cy_info_cover > a > img.pic")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("div.cy_info_cover > a > img.pic")?.absUrl("src")
         description = MarkdownDescription.Builder()
             .description(element.selectFirst("div.cy_desc #comic-description"))
             .build()

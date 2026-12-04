@@ -12,16 +12,16 @@ import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferences
@@ -163,9 +163,9 @@ abstract class MangaDot :
         )
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getViewAllPage("most-tracked", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getViewAllPage("most-tracked", page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getViewAllPage("latest-updates", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getViewAllPage("latest-updates", page)
 
     // ============================== Search ===============================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -537,10 +537,10 @@ abstract class MangaDot :
                             SChapter.create().apply {
                                 url = ChapterUrl(volume.id.toString(), volume.source, true).toJsonString()
                                 name = "Volume ${(volume.volume ?: 0f).toString().removeSuffix(".0")}"
-                                chapter_number = 0f
+                                chapterNumber = 0f
                                 scanlator = volume.groups.map { it.name }.takeIf { it.isNotEmpty() }?.joinToString(" • ")
                                     ?: (volume.group ?: volume.scanlator)?.takeIf { it.isNotBlank() }
-                                date_upload = Instant.tryParse(volume.date?.replace(" ", "T"))
+                                dateUpload = Instant.tryParse(volume.date?.replace(" ", "T"))
                             }
                         }
                 }
@@ -572,7 +572,7 @@ abstract class MangaDot :
             }
 
             val dedupedChapters = mutableListOf<SChapter>()
-            val grouped = allChapters.groupBy { it.chapter_number }
+            val grouped = allChapters.groupBy { it.chapterNumber }
 
             for ((chapterNum, chapterGroup) in grouped) {
                 if (chapterNum <= 0f || chapterGroup.size == 1) {
@@ -627,10 +627,10 @@ abstract class MangaDot :
                             if (!name.contains(number)) append("Chapter ", number, ": ")
                             append(name.trim())
                         }
-                        chapter_number = chapter.number ?: 0f
+                        chapterNumber = chapter.number ?: 0f
                         scanlator = chapter.groups.map { it.name }.takeIf { it.isNotEmpty() }?.joinToString(" • ")
                             ?: (chapter.group ?: chapter.scanlator)?.takeIf { it.isNotBlank() }
-                        date_upload = Instant.tryParse(chapter.date?.replace(" ", "T"))
+                        dateUpload = Instant.tryParse(chapter.date?.replace(" ", "T"))
                     }
                 }
                 .asReversed()

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.mccms
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.Serializable
@@ -36,7 +36,7 @@ class MangaDto(
             "完结", "已完结", "已完結", "Terminé", "Complete", "Complété" -> SManga.COMPLETED
             else -> if (isUpdating(addtime)) SManga.ONGOING else SManga.UNKNOWN
         }
-        thumbnail_url = "$pic#$id"
+        thumbnailUrl = "$pic#$id"
         initialized = true
     }
 
@@ -53,7 +53,7 @@ class ChapterDto(val id: String, private val name: String, private val link: Str
     fun toSChapter(date: Long) = SChapter.create().apply {
         url = link.removePathPrefix()
         name = Entities.unescape(this@ChapterDto.name)
-        date_upload = date
+        dateUpload = date
     }
 }
 

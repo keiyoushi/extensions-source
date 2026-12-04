@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.en.theinterpretationofshadows
 
 import android.webkit.CookieManager
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebViewBlocking
@@ -33,9 +33,9 @@ abstract class TheInterpretationOfShadows : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::passBotCheck)
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(listOf(createManga()), false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(listOf(createManga()), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val manga = createManga().takeIf { it.title.contains(query.trim(), ignoreCase = true) }
@@ -61,7 +61,7 @@ abstract class TheInterpretationOfShadows : KeiSource() {
         artist = AUTHOR
         status = SManga.ONGOING
         description = DESCRIPTION
-        thumbnail_url = "$baseUrl/wp-content/uploads/2023/10/cropped-TIOS_Cover_Thumbnail-1.jpg"
+        thumbnailUrl = "$baseUrl/wp-content/uploads/2023/10/cropped-TIOS_Cover_Thumbnail-1.jpg"
     }
 
     private suspend fun fetchChapterList(): List<SChapter> {

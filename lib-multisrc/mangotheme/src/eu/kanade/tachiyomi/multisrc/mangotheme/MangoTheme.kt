@@ -10,16 +10,16 @@ import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonString
@@ -159,13 +159,13 @@ abstract class MangoTheme :
 
     protected fun Headers.Builder.addMangoThemeHeaders(): Headers.Builder = set("Accept-Language", "$lang, en-US;q=0.8, en;q=0.7")
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val result = client.get("$apiUrl/obras/top10/views?periodo=total", Fetch.XHR)
             .parseAs<MangoThemeResponse<List<MangoThemeMangaDto>>>()
         return MangasPage(result.items.map { it.toSManga(cdnUrl) }, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangasPage(client.get("$apiUrl/capitulos/recentes?pagina=$page&limite=$latestPageSize", Fetch.XHR))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangasPage(client.get("$apiUrl/capitulos/recentes?pagina=$page&limite=$latestPageSize", Fetch.XHR))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$apiUrl/obras".toHttpUrl().newBuilder()
@@ -217,7 +217,7 @@ abstract class MangoTheme :
         val fallbackSlug = dto.slug ?: storedSlug
         val chapterList = dto.chapters
             .map { it.toSChapter(fallbackSlug) }
-            .sortedByDescending { it.chapter_number }
+            .sortedByDescending { it.chapterNumber }
 
         return SMangaUpdate(dto.toSManga(cdnUrl, storedSlug), chapterList)
     }

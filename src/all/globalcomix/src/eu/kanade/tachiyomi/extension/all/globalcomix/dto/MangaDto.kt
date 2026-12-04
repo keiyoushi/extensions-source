@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.globalcomix.dto
 
 import eu.kanade.tachiyomi.extension.all.globalcomix.COMIC
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -31,7 +31,7 @@ class MangaDataDto(
             it.status = status_name?.let(::convertStatus) ?: SManga.UNKNOWN
             it.genre = category_name
             it.title = name
-            it.thumbnail_url = image_url
+            it.thumbnailUrl = image_url
         }
 
         private fun convertStatus(status: String): Int = when (status) {

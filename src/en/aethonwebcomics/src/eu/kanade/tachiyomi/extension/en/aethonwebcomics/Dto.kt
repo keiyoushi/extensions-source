@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.aethonwebcomics
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -28,7 +28,7 @@ class Series(
             "complete" -> SManga.COMPLETED
             else -> SManga.UNKNOWN
         }
-        thumbnail_url = cover
+        thumbnailUrl = cover
         initialized = true
     }
 }

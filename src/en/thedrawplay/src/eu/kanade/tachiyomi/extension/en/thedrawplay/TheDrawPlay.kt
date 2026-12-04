@@ -5,10 +5,6 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.textinterceptor.TextInterceptor
 import keiyoushi.lib.textinterceptor.TextInterceptorHelper
@@ -16,7 +12,11 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -45,12 +45,12 @@ abstract class TheDrawPlay :
         description = "The Draw Play is a labor of love by a football fan who needs something to do during the offseason. " +
             "It exists as an outlet to make fun of and comment on the current state of the NFL and occasionally other things."
         status = SManga.ONGOING
-        thumbnail_url = "$baseUrl/wp-content/uploads/2025/09/cropped-SiteLogo.png"
+        thumbnailUrl = "$baseUrl/wp-content/uploads/2025/09/cropped-SiteLogo.png"
     }
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(listOf(comic()), false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(listOf(comic()), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val mangas = listOf(comic()).filter { manga ->
@@ -84,7 +84,7 @@ abstract class TheDrawPlay :
             SChapter.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 name = link.text()
-                date_upload = dateFormat.tryParseDate(element.selectFirst("td.archive-date")?.text()?.let { "$it $year" }, siteZone)
+                dateUpload = dateFormat.tryParseDate(element.selectFirst("td.archive-date")?.text()?.let { "$it $year" }, siteZone)
             }
         }
         return SMangaUpdate(comic(), chapterList.reversed())

@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.ar.kawiimanga
 
 import android.util.Base64
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
@@ -40,7 +40,7 @@ class Manga(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@Manga.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         author = this@Manga.author.takeIfValid()
         artist = this@Manga.artist.takeIfValid()
         description = MarkdownDescription.Builder()
@@ -86,8 +86,8 @@ class Chapter(
         url = "$slug/$numberText"
         val baseName = "الفصل $numberText"
         name = if (title == baseName) baseName else "$baseName - $title"
-        chapter_number = number
-        date_upload = Instant.tryParse(createdAt)
+        chapterNumber = number
+        dateUpload = Instant.tryParse(createdAt)
         memo = buildJsonObject { put("id", id) }
     }
 }

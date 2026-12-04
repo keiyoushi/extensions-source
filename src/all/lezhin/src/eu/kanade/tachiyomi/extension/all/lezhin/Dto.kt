@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.lezhin
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -53,7 +53,7 @@ class ListItemDto(
         url = alias
         title = this@ListItemDto.title
         author = creators
-        thumbnail_url = thumbnails.cover()
+        thumbnailUrl = thumbnails.cover()
         memo = buildJsonObject { put(MEMO_ID, id) }
     }
 }
@@ -92,7 +92,7 @@ class ContentDto(
             "PAUSED" -> SManga.ON_HIATUS
             else -> SManga.UNKNOWN
         }
-        thumbnail_url = thumbnails.cover()
+        thumbnailUrl = thumbnails.cover()
         memo = JsonObject(previousMemo + (MEMO_ID to JsonPrimitive(id)))
     }
 }
@@ -125,7 +125,7 @@ class ContentEpisodeDto(
             append(title)
             if (!subTitle.isNullOrEmpty()) append(" - ").append(subTitle)
         }
-        date_upload = openedAt
+        dateUpload = openedAt
     }
 }
 

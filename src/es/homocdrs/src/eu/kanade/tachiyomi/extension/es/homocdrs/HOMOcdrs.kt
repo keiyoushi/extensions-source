@@ -4,15 +4,15 @@ import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistManga
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistMangaDto
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistMangaEntryDto
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl
@@ -78,7 +78,7 @@ abstract class HOMOcdrs : ZeistManga() {
         val labels = labels().map { it.lowercase() }
         return toSManga(baseUrl).apply {
             title = title.trim()
-            thumbnail_url = document.selectFirst("img")?.absUrl("src")?.toOriginalSize()
+            thumbnailUrl = document.selectFirst("img")?.absUrl("src")?.toOriginalSize()
             author = info["Autor"]
             genre = info["Tags"]?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.joinToString()?.ifEmpty { null }
             description = MarkdownDescription.Builder()
@@ -93,7 +93,7 @@ abstract class HOMOcdrs : ZeistManga() {
                 labels.any { it in statusOnGoingList } -> SManga.ONGOING
                 else -> parseStatus(info["Estado"].orEmpty())
             }
-            if ("one-shot" in labels) update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            if ("one-shot" in labels) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
     }
 

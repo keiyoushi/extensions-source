@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ar.procomic
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -55,7 +55,7 @@ class ContentDto(
     private fun toSManga(siteHost: String) = SManga.create().apply {
         url = id.toString()
         title = this@ContentDto.title
-        thumbnail_url = (coverImage ?: metadata?.coverImage ?: thumbnail)?.let { cover ->
+        thumbnailUrl = (coverImage ?: metadata?.coverImage ?: thumbnail)?.let { cover ->
             if (cover.startsWith("/")) {
                 HttpUrl.Builder().scheme("https").host("$cdnPath.$siteHost").encodedPath(cover).build().toString()
             } else {
@@ -150,9 +150,9 @@ class ChapterDto(
             append("الفصل ", number)
             title?.takeIf { it.isNotBlank() && it != number }?.let { append(" \u200F- ", it) }
         }
-        chapter_number = number.toFloatOrNull() ?: -1f
+        chapterNumber = number.toFloatOrNull() ?: -1f
         scanlator = translator
-        date_upload = Instant.tryParse(publishedAt)
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

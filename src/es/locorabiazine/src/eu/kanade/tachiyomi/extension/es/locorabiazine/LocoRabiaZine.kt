@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.es.locorabiazine
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -25,9 +25,9 @@ abstract class LocoRabiaZine : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getGallery(GalleryFilter().path)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getGallery(GalleryFilter().path)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // The site has no search, so the titles of a gallery are matched here
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -45,7 +45,7 @@ abstract class LocoRabiaZine : KeiSource() {
         SManga.create().apply {
             setUrlWithoutDomain(cover.absUrl("href"))
             title = cover.selectFirst(".title")!!.text().withoutStatus()
-            thumbnail_url = cover.selectFirst("img.cover__img")?.absUrl("data-src")
+            thumbnailUrl = cover.selectFirst("img.cover__img")?.absUrl("data-src")
         }
     }
 
@@ -64,7 +64,7 @@ abstract class LocoRabiaZine : KeiSource() {
             this.url = "/$slug"
             setDetails(document)
             // Project pages don't show the cover their gallery uses
-            thumbnail_url = parts.first().images.first()
+            thumbnailUrl = parts.first().images.first()
             initialized = true
         }
         return MangasPage(listOf(manga), false)
@@ -83,7 +83,7 @@ abstract class LocoRabiaZine : KeiSource() {
             SChapter.create().apply {
                 url = "${manga.url}/${part.id}"
                 name = "Parte ${i + 1}"
-                date_upload = part.date
+                dateUpload = part.date
             }
         }
         return SMangaUpdate(manga, chapterList.reversed())
@@ -99,7 +99,7 @@ abstract class LocoRabiaZine : KeiSource() {
             // The day of the week the series comes out
             else -> SManga.ONGOING
         }
-        update_strategy = if (status == SManga.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
+        updateStrategy = if (status == SManga.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
         val intro = document.selectFirst("#project-modules > .project-module")?.takeIf { it.hasClass("project-module-text") }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("header.page-header p.description"))

@@ -188,7 +188,7 @@ class FlowDetector :
     }
 
     companion object {
-        private val LISTINGS = setOf("getPopularManga", "getLatestUpdates", "getSearchMangaList")
+        private val LISTINGS = setOf("getPopularMangaList", "getLatestMangaList", "getSearchMangaList")
         private val ITERATORS = setOf("map", "mapNotNull", "mapIndexed", "forEach", "forEachIndexed", "flatMap", "associate", "associateWith")
         private val DETAILS_NAME = Regex("""(?i)details""")
         private val DETAILS_CALL = Regex("""(?i)details\w*\(""")

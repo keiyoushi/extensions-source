@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.all.vinnieVeritas
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 
 @Source
@@ -20,7 +20,7 @@ abstract class VinnieVeritas : KeiSource() {
         private val ONCLICK_REGEX = Regex("""changeToComic\("(.+?)"\)""")
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(listOf(createManga()), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(listOf(createManga()), false)
 
     private fun createManga(): SManga {
         val manga = SManga.create()
@@ -46,7 +46,7 @@ En este lapso de tiempo tuve mucho trabajo de animación e ilustración que no m
 
 CCC es el nombre de la segunda ciudad mas grande que hay, no son siglas ni la abreviación de algo, CCC: La ciudad de las oportunidades narra la historia de Lucio Vasalle y sus desventuras en CCC como recién llegado, el comic, los dibujos sueltos y las animaciones están relacionados, todos cuentan pequeños pedazos de  los personajes y de sus pasados, eres bienvenido a explorar todo esto y sacar tus propias conclusiones, si te fijas bien puede que encuentres algo que alguien no haya notado (:			"""
         }
-        manga.thumbnail_url = if (lang == "en") {
+        manga.thumbnailUrl = if (lang == "en") {
             "$baseUrl/comics/CCCr000E.jpg"
         } else {
             "$baseUrl/comics/CCCr000.jpg"
@@ -56,7 +56,7 @@ CCC es el nombre de la segunda ciudad mas grande que hay, no son siglas ni la ab
         return manga
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = MangasPage(emptyList(), false)
 

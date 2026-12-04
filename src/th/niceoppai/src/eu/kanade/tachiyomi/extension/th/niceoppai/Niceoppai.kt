@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.th.niceoppai
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.tryParseDate
@@ -28,10 +28,10 @@ import java.util.Locale
 @Source
 abstract class Niceoppai : KeiSource() {
     // Popular
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/manga_list/all/any/most-popular-monthly/$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/manga_list/all/any/most-popular-monthly/$page", Fetch.DOCUMENT).asJsoup())
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/manga_list/all/any/last-updated/$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/manga_list/all/any/last-updated/$page", Fetch.DOCUMENT).asJsoup())
 
     // Search
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -58,7 +58,7 @@ abstract class Niceoppai : KeiSource() {
             SManga.create().apply {
                 title = link.text()
                 setUrlWithoutDomain(link.attr("abs:href"))
-                thumbnail_url = element.selectFirst("img.cover__img")?.attr("abs:src")
+                thumbnailUrl = element.selectFirst("img.cover__img")?.attr("abs:src")
             }
         }
         val hasNextPage = document.select("ul.pgg li a").any { it.text() == "Next" }
@@ -105,7 +105,7 @@ abstract class Niceoppai : KeiSource() {
             }
             genre = info.select("div.series__genres a.chip--genre").joinToString { it.text() }
             description = info.selectFirst("p.series__syn")?.text()
-            thumbnail_url = document.selectFirst("div.series__cover img.cover__img")?.attr("abs:src")
+            thumbnailUrl = document.selectFirst("div.series__cover img.cover__img")?.attr("abs:src")
         }
     }
 
@@ -133,8 +133,8 @@ abstract class Niceoppai : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(element.attr("abs:href"))
             name = if (title.isEmpty() || title == number) "ตอนที่ $number" else "ตอนที่ $number - $title"
-            chapter_number = number.toFloatOrNull() ?: -1f
-            date_upload = DATE_FORMAT.tryParseDate(element.selectFirst("div.chrow__d")?.text(), ZoneId.of("Asia/Bangkok"))
+            chapterNumber = number.toFloatOrNull() ?: -1f
+            dateUpload = DATE_FORMAT.tryParseDate(element.selectFirst("div.chrow__d")?.text(), ZoneId.of("Asia/Bangkok"))
         }
     }
 

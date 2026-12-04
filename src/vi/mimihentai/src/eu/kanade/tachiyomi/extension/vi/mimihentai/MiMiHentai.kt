@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.vi.mimihentai
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -44,11 +44,11 @@ abstract class MiMiHentai : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList("$baseUrl/danh-sach?sort=-views&page=$page", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("$baseUrl/danh-sach?sort=-views&page=$page", page)
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList("$baseUrl/danh-sach?page=$page", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList("$baseUrl/danh-sach?page=$page", page)
 
     private suspend fun getMangaList(url: String, page: Int): MangasPage = mangaListParse(client.get(url, Fetch.DOCUMENT).asJsoup(), page)
 
@@ -58,7 +58,7 @@ abstract class MiMiHentai : KeiSource() {
                 setUrlWithoutDomain(element.absUrl("href"))
                 title = element.selectFirst("h1")?.text()?.takeIf(String::isNotEmpty)
                     ?: return@mapNotNull null
-                thumbnail_url = element.selectFirst("img")?.let(::imageUrl)
+                thumbnailUrl = element.selectFirst("img")?.let(::imageUrl)
             }
         }
         val hasNextPage = document.selectFirst("a[href*='page=${page + 1}']") != null
@@ -129,7 +129,7 @@ abstract class MiMiHentai : KeiSource() {
     private fun mangaDetailsParse(document: Document, manga: SManga): SManga = SManga.create().apply {
         setUrlWithoutDomain(manga.url)
         title = document.selectFirst("div.title p")!!.text()
-        thumbnail_url = document.selectFirst("img.rounded.shadow-md.w-full")?.let(::imageUrl)
+        thumbnailUrl = document.selectFirst("img.rounded.shadow-md.w-full")?.let(::imageUrl)
         author = document.selectFirst("a[href*='/tac-gia/']")?.text()
         genre = document.select("a[href*='/the-loai/']").joinToString { it.text() }
 
@@ -154,7 +154,7 @@ abstract class MiMiHentai : KeiSource() {
 
             val dateText = element.parent()?.selectFirst("span.timeago")?.text()
                 ?: element.parent()?.parent()?.selectFirst("span.timeago")?.text()
-            date_upload = parseRelativeDate(dateText)
+            dateUpload = parseRelativeDate(dateText)
         }
     }
 
@@ -219,7 +219,7 @@ abstract class MiMiHentai : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 this.title = title
-                thumbnail_url = link.selectFirst("img")?.let(::imageUrl)
+                thumbnailUrl = link.selectFirst("img")?.let(::imageUrl)
             }
         }.distinctBy { it.url }
     }

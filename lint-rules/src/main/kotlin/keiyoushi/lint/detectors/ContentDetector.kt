@@ -9,8 +9,8 @@ import com.android.tools.lint.detector.api.SourceCodeScanner
 import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
 import keiyoushi.lint.BuildScript
-import keiyoushi.lint.SCHAPTER
-import keiyoushi.lint.SMANGA
+import keiyoushi.lint.SCHAPTER_FQNS
+import keiyoushi.lint.SMANGA_FQNS
 import keiyoushi.lint.asCall
 import keiyoushi.lint.issue
 import keiyoushi.lint.loc
@@ -91,7 +91,7 @@ class ContentDetector :
     private fun checkAssignment(context: JavaContext, node: UBinaryExpression) {
         val target = node.leftOperand.tryResolve() as? PsiMember ?: return
         val owner = target.containingClass?.qualifiedName ?: return
-        if (owner != SMANGA && owner != SCHAPTER) return
+        if (owner !in SMANGA_FQNS && owner !in SCHAPTER_FQNS) return
         val field = target.name?.removePrefix("set")?.replaceFirstChar { it.lowercase() } ?: return
         val value = node.rightOperand.sourcePsi?.text ?: return
 
@@ -118,7 +118,7 @@ class ContentDetector :
             }
         }
 
-        if (owner == SCHAPTER && field == "name" && TITLE_STRIP.containsMatchIn(value)) {
+        if (owner in SCHAPTER_FQNS && field == "name" && TITLE_STRIP.containsMatchIn(value)) {
             context.report(
                 STRIP_MANGA_TITLE,
                 node,
@@ -164,7 +164,7 @@ class ContentDetector :
                 if (separator != "/" && separator != "?") return
                 val receiver = node.receiver?.sourcePsi?.text ?: return
                 // Stored SManga/SChapter urls are relative paths or slugs, which HttpUrl can't parse
-                val storedUrl = (node.receiver?.tryResolve() as? PsiMember)?.containingClass?.qualifiedName in setOf(SMANGA, SCHAPTER)
+                val storedUrl = (node.receiver?.tryResolve() as? PsiMember)?.containingClass?.qualifiedName in SMANGA_FQNS + SCHAPTER_FQNS
                 if (!storedUrl && URL_RECEIVER.containsMatchIn(receiver)) {
                     context.report(
                         URL_STRING_SPLIT,

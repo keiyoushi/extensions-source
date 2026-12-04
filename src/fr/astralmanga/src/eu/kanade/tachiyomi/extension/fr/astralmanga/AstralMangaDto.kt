@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.fr.astralmanga
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -33,7 +33,7 @@ class MangaDto(
         url = "/manga/$urlId"
         title = this@MangaDto.title
 
-        thumbnail_url = cover?.image?.link
+        thumbnailUrl = cover?.image?.link
         description = this@MangaDto.description
 
         status = when (this@MangaDto.status?.uppercase()) {

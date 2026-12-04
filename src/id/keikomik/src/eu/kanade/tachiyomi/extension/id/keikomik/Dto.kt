@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.id.keikomik
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -21,7 +21,7 @@ class ComicDto(
     fun toSManga() = SManga.create().apply {
         url = "/komik/$slug"
         title = name
-        thumbnail_url = image
+        thumbnailUrl = image
     }
 }
 
@@ -54,7 +54,7 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         url = "/komik/$slug"
         title = name
-        thumbnail_url = image
+        thumbnailUrl = image
         author = this@SeriesDto.author?.takeUnless { it.isBlank() }
         genre = (this@SeriesDto.genre + themes + demographic).distinct().joinToString().ifEmpty { null }
         status = when (this@SeriesDto.status?.lowercase()) {
@@ -81,8 +81,8 @@ class ChapterDto(
         val number = id.toString().removeSuffix(".0")
         url = "/chapter/$slug-chapter-$number"
         name = "Chapter $number"
-        chapter_number = id.toFloat()
-        date_upload = createAt ?: 0L
+        chapterNumber = id.toFloat()
+        dateUpload = createAt ?: 0L
     }
 }
 

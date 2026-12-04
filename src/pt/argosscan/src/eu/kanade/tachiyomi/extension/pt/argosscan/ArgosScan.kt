@@ -1,14 +1,14 @@
 package eu.kanade.tachiyomi.extension.pt.argosscan
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
 import kotlinx.coroutines.async
@@ -49,7 +49,7 @@ abstract class ArgosScan : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int) = (
+    override suspend fun getPopularMangaList(page: Int) = (
         client.get("$apiUrl/projects", Fetch.XHR).parseAs<Projects>().toMangasPage()
         )
 
@@ -115,5 +115,5 @@ abstract class ArgosScan : KeiSource() {
         }
     }
 
-    override suspend fun getLatestUpdates(page: Int) = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
 }

@@ -23,17 +23,17 @@ import eu.kanade.tachiyomi.extension.en.bookwalker.dto.ViewerRequestBody
 import eu.kanade.tachiyomi.extension.en.bookwalker.dto.ViewerResponse
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.e4p.E4PInterceptor
 import keiyoushi.lib.e4p.E4PManifestReader
 import keiyoushi.network.Fetch
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseAsProto
@@ -143,7 +143,7 @@ abstract class BookWalker :
         )
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.post(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.post(
         endpoint("CollectionService/SearchV2"),
         Fetch.XHR,
         SearchRequestDto(
@@ -167,11 +167,11 @@ abstract class BookWalker :
     private fun MangaInfoDto.toSManga(thumbnailResolution: Int) = SManga.create().apply {
         url = getUrl()
         title = this@toSManga.title
-        thumbnail_url = thumbnail?.getImageUrl(thumbnailResolution)
+        thumbnailUrl = thumbnail?.getImageUrl(thumbnailResolution)
         genre = tags.filter { it.tagKind == TagKind.GENRE }.joinToString { it.name }
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = client.post(
+    override suspend fun getLatestMangaList(page: Int): MangasPage = client.post(
         endpoint("CollectionService/SearchV2"),
         Fetch.XHR,
         SearchRequestDto(
@@ -243,7 +243,7 @@ abstract class BookWalker :
 
                 if (useLatestThumbnail) {
                     volumeListRequest.await()?.asReversed()?.firstNotNullOfOrNull { it.thumbnail }?.let {
-                        thumbnail_url = it.getImageUrl(1200)
+                        thumbnailUrl = it.getImageUrl(1200)
                     }
                 }
             }
@@ -280,8 +280,8 @@ abstract class BookWalker :
                                     " $PURCHASE_ICON"
                                 }
                             name = it.title + suffix
-                            chapter_number = it.chapterNumber.number.toFloatOrNull() ?: -1f
-                            date_upload = it.releaseInfo.releaseDate.value * 1000
+                            chapterNumber = it.chapterNumber.number.toFloatOrNull() ?: -1f
+                            dateUpload = it.releaseInfo.releaseDate.value * 1000
                         }
                     }.asReversed()
                 }

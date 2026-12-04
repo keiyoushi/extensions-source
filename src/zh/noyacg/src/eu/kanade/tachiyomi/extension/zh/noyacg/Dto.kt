@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.noyacg
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
@@ -67,7 +67,7 @@ class MangaDto(
         m.description = formatDescription()
         m.genre = pTag?.replace(" ", ", ") ?: tags?.joinToString()
         m.status = if (mode == 0 || status == 1) SManga.COMPLETED else SManga.ONGOING
-        m.thumbnail_url = "$imgBaseUrl/$id/m1.webp"
+        m.thumbnailUrl = "$imgBaseUrl/$id/m1.webp"
         m.initialized = mode == 0 || description.isNotEmpty()
     }
 
@@ -95,7 +95,7 @@ class RecommendMangaDto(
         m.author = author.formatAuthors()
         m.genre = tags.replace(" ", ", ")
         m.status = if (!mode || status) SManga.COMPLETED else SManga.ONGOING
-        m.thumbnail_url = "$imgBaseUrl/$id/m1.webp"
+        m.thumbnailUrl = "$imgBaseUrl/$id/m1.webp"
         m.initialized = !mode
     }
 }

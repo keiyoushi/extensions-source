@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.imanevilgod
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -26,9 +26,9 @@ abstract class IAmAnEvilGod : KeiSource() {
         status = SManga.UNKNOWN
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(listOf(createManga()), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(listOf(createManga()), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = MangasPage(listOf(createManga()), false)
 
@@ -50,7 +50,7 @@ abstract class IAmAnEvilGod : KeiSource() {
             status = SManga.UNKNOWN
             description = "Across the realms, the manliest and most handsome evil god in history! " +
                 "Xie Yan crosses over and falls into the vixen's lair..."
-            thumbnail_url = doc.selectFirst("meta[property=og:image]")?.attr("content")
+            thumbnailUrl = doc.selectFirst("meta[property=og:image]")?.attr("content")
         }
 
         // Chapters are <a> tags inside the paragraph with class "has-medium-font-size"
@@ -59,7 +59,7 @@ abstract class IAmAnEvilGod : KeiSource() {
                 SChapter.create().apply {
                     name = el.text()
                     setUrlWithoutDomain(el.absUrl("href"))
-                    chapter_number = index.toFloat()
+                    chapterNumber = index.toFloat()
                 }
             }
 

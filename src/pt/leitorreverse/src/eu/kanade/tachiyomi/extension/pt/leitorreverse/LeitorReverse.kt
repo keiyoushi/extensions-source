@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.pt.leitorreverse
 
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistManga
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SManga
 import org.jsoup.nodes.Document
 
 @Source
@@ -13,7 +13,7 @@ abstract class LeitorReverse : ZeistManga() {
 
     override fun mangaDetailsParse(document: Document) = SManga.create().apply {
         title = document.selectFirst("#post-title")!!.text()
-        thumbnail_url = document.selectFirst("[data-separator] .separator img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("[data-separator] .separator img")?.absUrl("src")
         description = document.selectFirst("#syn_bod")?.text()
         genre = (document.select("span[type]") + document.select("a[rel=tag]")).joinToString { it.text() }.ifEmpty { null }
     }

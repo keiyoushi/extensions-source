@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.tr.mangamac
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -29,9 +29,9 @@ import java.time.format.DateTimeFormatter
 @Source
 abstract class MangaMAC : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getCatalog(page, sort = "popular")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getCatalog(page, sort = "popular")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getCatalog(page, sort = "updated")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getCatalog(page, sort = "updated")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = getCatalog(
         page,
@@ -74,7 +74,7 @@ abstract class MangaMAC : KeiSource() {
         val link = selectFirst("h3 a")!!
         setUrlWithoutDomain(link.absUrl("href"))
         title = link.text()
-        thumbnail_url = selectFirst("img")?.absUrl("src")
+        thumbnailUrl = selectFirst("img")?.absUrl("src")
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -89,7 +89,7 @@ abstract class MangaMAC : KeiSource() {
             else -> return null
         }
         val manga = SManga.create().apply { this.url = path }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(
@@ -105,7 +105,7 @@ abstract class MangaMAC : KeiSource() {
     private fun Document.parseDetails(url: String) = SManga.create().apply {
         this.url = url
         title = selectFirst("h1.manga-title-minimal")!!.text()
-        thumbnail_url = selectFirst(".manga-cover-minimal img")?.absUrl("src")
+        thumbnailUrl = selectFirst(".manga-cover-minimal img")?.absUrl("src")
         author = metaItem("fa-pen")
         artist = metaItem("fa-palette")
         status = parseStatus(metaItem("fa-info-circle"))
@@ -134,7 +134,7 @@ abstract class MangaMAC : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(element.absUrl("href"))
             name = element.selectFirst("h4")!!.text()
-            date_upload = dateFormat.tryParseDate(element.selectFirst(".chapter-meta-minimal span:has(.fa-calendar)")?.text())
+            dateUpload = dateFormat.tryParseDate(element.selectFirst(".chapter-meta-minimal span:has(.fa-calendar)")?.text())
         }
     }.reversed()
 

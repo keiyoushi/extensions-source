@@ -6,16 +6,16 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -39,9 +39,9 @@ abstract class XipiManhua :
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 4) { it.host == API_HOST }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = mangaList(page, sort = "popular")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = mangaList(page, sort = "popular")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = mangaList(page, sort = "updated")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = mangaList(page, sort = "updated")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -95,7 +95,7 @@ abstract class XipiManhua :
         // Links can carry anything; only a base64 "m:<id>" is a series
         if (mid.isNullOrEmpty() || runCatching { decode(mid) }.getOrNull()?.startsWith("m:") != true) return null
         val manga = SManga.create().apply { this.url = mid }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(

@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.en.mangabay
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
@@ -73,9 +73,9 @@ abstract class Mangabay : KeiSource() {
         set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8")
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.POPULAR_STATE)))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.POPULAR_STATE)))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.LATEST_STATE)))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.LATEST_STATE)))
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host && url.host != LEGACY_HOST) return null
@@ -148,7 +148,7 @@ abstract class Mangabay : KeiSource() {
                     img.absUrl("data-src").ifEmpty { img.absUrl("data-adult-src") }.ifEmpty { null }
                 }
                 val hdUrl = hdPosterUrl(url)
-                thumbnail_url = when {
+                thumbnailUrl = when {
                     hdUrl == null -> miniUrl
                     miniUrl == null -> hdUrl
                     else -> "$hdUrl#$FALLBACK_PREFIX$miniUrl"
@@ -175,7 +175,7 @@ abstract class Mangabay : KeiSource() {
 
     private fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst("article.page header.page__header h1")!!.text()
-        thumbnail_url = document.selectFirst("div.page__poster img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("div.page__poster img")?.absUrl("src")
 
         val altTitles = document.selectFirst("header.page__header > .page__alt")
             ?.text()
@@ -236,7 +236,7 @@ abstract class Mangabay : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
                 title = element.selectFirst(".poster__title")!!.text()
-                thumbnail_url = element.selectFirst("img")?.absUrl("data-src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("data-src")
             }
         }
     }

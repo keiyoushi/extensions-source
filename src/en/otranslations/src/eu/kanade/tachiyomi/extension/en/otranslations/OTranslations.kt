@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.otranslations
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
@@ -30,7 +30,7 @@ abstract class OTranslations : KeiSource() {
 
     private val siteUrl get() = baseUrl.toHttpUrl()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = coroutineScope {
+    override suspend fun getPopularMangaList(page: Int): MangasPage = coroutineScope {
         val url = siteUrl.newBuilder()
             .addPathSegments("api/trending")
             .addQueryParameter("window", "today")
@@ -40,7 +40,7 @@ abstract class OTranslations : KeiSource() {
         catalogue.await().toMangasPage(trending.await())
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = coroutineScope {
+    override suspend fun getLatestMangaList(page: Int): MangasPage = coroutineScope {
         val updated = async {
             client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
                 .select("[data-latest-item] a[href*=/series/]")
@@ -69,7 +69,7 @@ abstract class OTranslations : KeiSource() {
         if (url.pathSegments.firstOrNull() !in setOf("series", "read")) return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
         val manga = SManga.create().apply { this.url = slug }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/series/${manga.url}/"
@@ -124,7 +124,7 @@ abstract class OTranslations : KeiSource() {
             "cancelled", "dropped" -> SManga.CANCELLED
             else -> SManga.UNKNOWN
         }
-        thumbnail_url = document.selectFirst("[data-cover-open] img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("[data-cover-open] img")?.absUrl("src")
         description = buildList {
             listOfNotNull(info("Year")?.textOrNull(), info("Content Rating")?.textOrNull())
                 .takeIf { it.isNotEmpty() }
@@ -156,7 +156,7 @@ abstract class OTranslations : KeiSource() {
                 title.startsWith("Chapter ") -> title
                 else -> "Chapter $number: $title"
             }
-            chapter_number = number.toFloatOrNull() ?: -1f
+            chapterNumber = number.toFloatOrNull() ?: -1f
         }
     }.reversed()
 

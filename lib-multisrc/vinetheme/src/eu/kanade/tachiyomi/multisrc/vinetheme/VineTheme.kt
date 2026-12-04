@@ -5,14 +5,14 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
 import keiyoushi.utils.booleanOrNull
@@ -43,9 +43,9 @@ abstract class VineTheme :
 
     private val rscHeaders: Headers get() = headersBuilder().set("rsc", "1").build()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getApiMangasPage(page, "popular")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getApiMangasPage(page, "popular")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getApiMangasPage(page, "updated")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getApiMangasPage(page, "updated")
 
     private suspend fun getApiMangasPage(page: Int, sort: String): MangasPage {
         val url = "$baseUrl/api/series".toHttpUrl().newBuilder()
@@ -148,7 +148,7 @@ abstract class VineTheme :
         }
         return (fetched + retained)
             .distinctBy { it.url }
-            .sortedByDescending { it.chapter_number }
+            .sortedByDescending { it.chapterNumber }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

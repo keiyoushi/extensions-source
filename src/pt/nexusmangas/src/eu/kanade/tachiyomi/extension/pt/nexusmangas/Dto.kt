@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.pt.nexusmangas
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -29,7 +29,7 @@ class WorkDto(
     fun toSManga(mediaUrl: HttpUrl) = SManga.create().apply {
         url = slug
         title = this@WorkDto.title
-        thumbnail_url = coverUrl?.takeIf(String::isNotBlank)?.let {
+        thumbnailUrl = coverUrl?.takeIf(String::isNotBlank)?.let {
             mediaUrl.newBuilder().addQueryParameter("key", it).build().toString()
         }
         author = this@WorkDto.author?.takeIf(String::isNotBlank)
@@ -84,8 +84,8 @@ class ChapterDto(
             append(numberLabel?.let { "Capítulo $it" } ?: label!!)
             this@ChapterDto.title?.takeIf(String::isNotBlank)?.let { append(" - $it") }
         }
-        number?.let { chapter_number = it }
-        date_upload = Instant.tryParse(publishedAt)
+        number?.let { chapterNumber = it }
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

@@ -7,17 +7,17 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.graphQLBody
@@ -136,7 +136,7 @@ abstract class Ono :
 
     // =============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val body = graphQLBody(query = RANKING_QUERY, operationName = "getCatalogRanking")
         val series = client.post(apiUrl, gqlHeaders, Fetch.XHR, body)
             .parseGraphQLAs<RankingData>()
@@ -144,7 +144,7 @@ abstract class Ono :
         val mangas = series.map { s ->
             SManga.create().apply {
                 title = s.title
-                thumbnail_url = s.imageURL
+                thumbnailUrl = s.imageURL
                 setUrlWithoutDomain("/${contentPath(s.contentType)}/${s.slug}")
             }
         }
@@ -153,7 +153,7 @@ abstract class Ono :
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // =============================== Search ===============================
 
@@ -169,7 +169,7 @@ abstract class Ono :
         val mangas = series.map { s ->
             SManga.create().apply {
                 title = s.title
-                thumbnail_url = "https://catalog.ono.live/master/contents/${s.id}/thumbnail"
+                thumbnailUrl = "https://catalog.ono.live/master/contents/${s.id}/thumbnail"
                 setUrlWithoutDomain("/${contentPath(s.contentType)}/${s.slug}")
             }
         }
@@ -200,7 +200,7 @@ abstract class Ono :
 
         val updatedManga = SManga.create().apply {
             title = series.title
-            thumbnail_url = series.cover
+            thumbnailUrl = series.cover
             author = series.contributors.joinToString { it.name }.ifBlank { null }
             artist = author
             description = listOfNotNull(
@@ -234,11 +234,11 @@ abstract class Ono :
                         isPremium -> "🔒 $label"
                         else -> label
                     }
-                    chapter_number = el.num.toFloatOrNull() ?: -1f
+                    chapterNumber = el.num.toFloatOrNull() ?: -1f
                     setUrlWithoutDomain("/$path/${series.slug}/${el.num}")
                 }
             }
-            .sortedByDescending { it.chapter_number }
+            .sortedByDescending { it.chapterNumber }
 
         return SMangaUpdate(updatedManga, chapterList)
     }

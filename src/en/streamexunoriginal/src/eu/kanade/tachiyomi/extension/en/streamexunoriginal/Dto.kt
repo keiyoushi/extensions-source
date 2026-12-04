@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.streamexunoriginal
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -37,7 +37,7 @@ class MediaDto(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = this@MediaDto.title.main
-        thumbnail_url = coverImage?.extraLarge ?: coverImage?.large
+        thumbnailUrl = coverImage?.extraLarge ?: coverImage?.large
         author = staff("Story", "Original").joinToString().ifEmpty { null }
         artist = staff("Art", "Story & Art").joinToString().ifEmpty { null }
         genre = genres.joinToString().ifEmpty { null }
@@ -110,7 +110,7 @@ class ChapterDto(
     fun toSChapter(mangaId: String) = SChapter.create().apply {
         url = "/manga/read/$mangaId?chapterId=$id"
         name = title
-        chapter_number = chapter?.toFloatOrNull() ?: -1f
+        chapterNumber = chapter?.toFloatOrNull() ?: -1f
     }
 }
 

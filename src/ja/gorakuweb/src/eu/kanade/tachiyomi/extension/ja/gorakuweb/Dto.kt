@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.gorakuweb
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -24,7 +24,7 @@ class Entries(
     fun toSManga(baseUrl: String): SManga = SManga.create().apply {
         url = baseUrl.toHttpUrl().resolve(href)!!.pathSegments[1]
         title = this@Entries.title
-        thumbnail_url = imageSrc
+        thumbnailUrl = imageSrc
     }
 }
 
@@ -47,7 +47,7 @@ class EpisodeProps(
         title = seriesTitle
         description = seriesDescription?.let { Jsoup.parseBodyFragment(it).wholeText() }
         author = this@EpisodeProps.author
-        thumbnail_url = seriesThumbnailUrl
+        thumbnailUrl = seriesThumbnailUrl
     }
 }
 
@@ -65,7 +65,7 @@ class EpisodeEntry(
         val lock = if (isLocked) "🔒 " else ""
         url = href
         name = lock + title
-        date_upload = dateFormat.tryParseDate(openAt)
+        dateUpload = dateFormat.tryParseDate(openAt)
     }
 }
 

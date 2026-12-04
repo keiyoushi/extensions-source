@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.zaimanhua
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import okhttp3.ResponseBody
 import java.util.zip.GZIPInputStream
 

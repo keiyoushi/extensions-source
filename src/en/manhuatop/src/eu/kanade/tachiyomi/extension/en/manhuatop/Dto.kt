@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.manhuatop
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -24,7 +24,7 @@ class CardDto(
     fun toSManga() = SManga.create().apply {
         url = path
         title = this@CardDto.title
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
         status = when (this@CardDto.status) {
             "on-going" -> SManga.ONGOING
             "end" -> SManga.COMPLETED
@@ -52,7 +52,7 @@ class ChapterDto(
     fun toSChapter(mangaPath: String) = SChapter.create().apply {
         url = slug
         name = listOfNotNull(title, extra?.takeIf(String::isNotBlank)).joinToString(" - ")
-        date_upload = Instant.tryParse(date)
+        dateUpload = Instant.tryParse(date)
         memo = buildJsonObject { put(MANGA_PATH, mangaPath) }
     }
 }

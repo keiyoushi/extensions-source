@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.supermega
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -24,12 +24,12 @@ abstract class Supermega : KeiSource() {
         author = "JohnnySmash"
         status = SManga.ONGOING
         description = ""
-        thumbnail_url = "https://www.supermegacomics.com/runningman.png"
+        thumbnailUrl = "https://www.supermegacomics.com/runningman.png"
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(listOf(createManga()), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(listOf(createManga()), false)
 
-    override suspend fun getLatestUpdates(page: Int) = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = MangasPage(listOf(createManga()), false)
 
@@ -48,7 +48,7 @@ abstract class Supermega : KeiSource() {
             (1..latestComicNumber).reversed().map {
                 SChapter.create().apply {
                     name = it.toString()
-                    chapter_number = it.toFloat()
+                    chapterNumber = it.toFloat()
                     setUrlWithoutDomain("?i=$it")
                 }
             }

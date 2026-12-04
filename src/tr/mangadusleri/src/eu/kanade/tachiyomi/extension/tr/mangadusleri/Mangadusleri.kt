@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.tr.mangadusleri
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.tryParseDate
@@ -53,11 +53,11 @@ abstract class Mangadusleri : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter()))
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter()))
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
     // ============================== Search ================================
 
@@ -112,7 +112,7 @@ abstract class Mangadusleri : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(mangaLink.absUrl("href"))
                 title = mangaTitle
-                thumbnail_url = element.selectFirst("img.recent-card-img")?.let { img ->
+                thumbnailUrl = element.selectFirst("img.recent-card-img")?.let { img ->
                     img.absUrl("data-src").ifEmpty { img.absUrl("src") }
                 }
             }
@@ -139,7 +139,7 @@ abstract class Mangadusleri : KeiSource() {
 
     private fun parseDetails(document: Document) = SManga.create().apply {
         title = document.selectFirst("div.info-col h1")!!.text()
-        thumbnail_url = document.selectFirst("img.manga-cover-big")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("img.manga-cover-big")?.absUrl("src")
         genre = document.select("a[href*=genre.php] span")
             .joinToString { it.text().trim() }
             .ifEmpty { null }
@@ -170,7 +170,7 @@ abstract class Mangadusleri : KeiSource() {
 
             val dateText = element.select("div > span").last()?.text()
 
-            dateText?.let { date_upload = parseDate(it) }
+            dateText?.let { dateUpload = parseDate(it) }
         }
     }.reversed()
 

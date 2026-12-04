@@ -3,15 +3,15 @@ package eu.kanade.tachiyomi.extension.all.niadd
 import android.util.LruCache
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.booleanOrNull
@@ -69,7 +69,7 @@ abstract class Niadd : KeiSource() {
         return response
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/list/Hot-Manga.html", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/list/Hot-Manga.html", Fetch.DOCUMENT).asJsoup())
 
     private fun parseMangaList(document: Document): MangasPage {
         val mangas = document.select("div.manga-item").mapNotNull(::mangaFromElement)
@@ -82,11 +82,11 @@ abstract class Niadd : KeiSource() {
         return SManga.create().apply {
             this.title = title
             setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
-            thumbnail_url = element.selectFirst("div.manga-img img")?.absUrl("src")
+            thumbnailUrl = element.selectFirst("div.manga-img img")?.absUrl("src")
         }
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/list/New-Update.html", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/list/New-Update.html", Fetch.DOCUMENT).asJsoup())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isBlank() && filters.firstInstance<TypeFilter>().isOriginal) {
@@ -126,7 +126,7 @@ abstract class Niadd : KeiSource() {
         }
 
         val manga = SManga.create().apply { setUrlWithoutDomain(url.newBuilder().query(null).fragment(null).build().toString()) }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(
@@ -170,7 +170,7 @@ abstract class Niadd : KeiSource() {
                 // The unlabelled cell is the alternative names
                 .altTitles(document.selectFirst("div.bookside-general-cell:not(:has(a, [itemprop]))")?.ownText()?.split(";").orEmpty())
                 .build()
-            thumbnail_url = document.selectFirst("div.bookside-img img")?.absUrl("src")
+            thumbnailUrl = document.selectFirst("div.bookside-img img")?.absUrl("src")
         }
     }
 
@@ -182,7 +182,7 @@ abstract class Niadd : KeiSource() {
             SManga.create().apply {
                 title = element.selectFirst("div.bkslf-book-name")!!.text()
                 setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
             }
         }
 
@@ -197,7 +197,7 @@ abstract class Niadd : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
                 name = element.selectFirst("span.chp-title")!!.text()
-                date_upload = parseDate(element.selectFirst("span.chp-time")?.text())
+                dateUpload = parseDate(element.selectFirst("span.chp-time")?.text())
                 if (isOriginal) memo = buildJsonObject { put("original", true) }
             }
         }

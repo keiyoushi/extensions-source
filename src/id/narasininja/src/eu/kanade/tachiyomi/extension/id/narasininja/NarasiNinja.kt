@@ -3,16 +3,16 @@ package eu.kanade.tachiyomi.extension.id.narasininja
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -69,10 +69,10 @@ abstract class NarasiNinja : KeiSource() {
     override val supportsLatest = false
 
     // ======================== Popular ========================
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(OrderFilter()))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(OrderFilter()))
 
     // ======================== Latest =========================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // ======================== Search =========================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -128,7 +128,7 @@ abstract class NarasiNinja : KeiSource() {
     private fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst("h1.entry-title")?.text()
             ?: throw Exception("Judul komik tidak ditemukan")
-        thumbnail_url = document.selectFirst(".thumb img")?.attr("abs:src")
+        thumbnailUrl = document.selectFirst(".thumb img")?.attr("abs:src")
         description = document.selectFirst(".entry-content.entry-content-single p")?.text()
         status = document.selectFirst(".infotable tr:contains(Status) td:last-child")?.text().toStatus()
         genre = document.select(".seriestugenre a").joinToString { it.text() }
@@ -162,16 +162,16 @@ abstract class NarasiNinja : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(link.attr("abs:href"))
                 name = nameText
-                date_upload = li.selectFirst(".chapterdate")?.text()
+                dateUpload = li.selectFirst(".chapterdate")?.text()
                     ?.let { dateFormat.tryParseDate(it, zoneJakarta) } ?: 0L
-                chapter_number = parseChapterNumber(
+                chapterNumber = parseChapterNumber(
                     li.attr("data-num").ifEmpty {
                         name.substringAfterLast(" ")
                     },
                 )
             }
         }.distinctBy { it.url }
-            .sortedByDescending { it.chapter_number }
+            .sortedByDescending { it.chapterNumber }
     }
 
     // ======================== Pages ==========================

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.eightmusesxxx
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
@@ -29,9 +29,9 @@ abstract class EightMusesXxx : KeiSource() {
 
     private val rscHeaders get() = headersBuilder().set("RSC", "1").build()
 
-    override suspend fun getPopularManga(page: Int) = getComicList(listUrl("comics", page))
+    override suspend fun getPopularMangaList(page: Int) = getComicList(listUrl("comics", page))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) return getComicList(searchUrl(query.trim(), page))
@@ -44,7 +44,7 @@ abstract class EightMusesXxx : KeiSource() {
         val segments = url.pathSegments
         return when (segments.first()) {
             "category", "tag" -> getComicList(listUrl("${segments[0]}/${segments.getOrElse(1) { "" }}", page))
-            "comics" -> if (comicSlug(url) != null) super.getMangasByUrl(url, page) else getPopularManga(page)
+            "comics" -> if (comicSlug(url) != null) super.getMangasByUrl(url, page) else getPopularMangaList(page)
             else -> url.queryParameter("s")?.let { getComicList(searchUrl(it, page)) } ?: MangasPage(emptyList(), false)
         }
     }
@@ -52,7 +52,7 @@ abstract class EightMusesXxx : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (!isSiteUrl(url)) return null
         val manga = SManga.create().apply { this.url = comicSlug(url) ?: return null }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     private fun isSiteUrl(url: HttpUrl) = url.host.removePrefix("www.") == baseUrl.toHttpUrl().host

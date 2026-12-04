@@ -6,13 +6,13 @@ import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistManga
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistMangaDto
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistMangaEntryDto
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl
@@ -60,7 +60,7 @@ abstract class JenTranslation : ZeistManga() {
     override fun mangaDetailsParse(document: Document) = SManga.create().apply {
         val badges = document.selectFirst("#post-title + div")
         title = document.selectFirst("#post-title")!!.text()
-        thumbnail_url = document.selectFirst("[data-separator] .separator img")?.absUrl("src")?.toOriginalSize()
+        thumbnailUrl = document.selectFirst("[data-separator] .separator img")?.absUrl("src")?.toOriginalSize()
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#syn_bod"), keepNewlines = true)
             .field("Year", document.selectFirst("#trelease")?.text())

@@ -1,17 +1,17 @@
 package eu.kanade.tachiyomi.extension.vi.lxmangaorg
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -37,14 +37,14 @@ abstract class LxMangaOrg : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaPage(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaPage(
         client.get(pagedUrl("/truyen-tranh-hot", page), Fetch.DOCUMENT),
         page,
     )
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaPage(
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaPage(
         client.get(pagedUrl("/moi-cap-nhat", page), Fetch.DOCUMENT),
         page,
     )
@@ -100,7 +100,7 @@ abstract class LxMangaOrg : KeiSource() {
         return SManga.create().apply {
             title = titleElement.text()
             setUrlWithoutDomain(titleElement.absUrl("href"))
-            thumbnail_url = thumbnail?.absUrl("data-src")
+            thumbnailUrl = thumbnail?.absUrl("data-src")
                 ?.ifEmpty { thumbnail.absUrl("src") }
                 ?.ifEmpty { null }
         }
@@ -132,7 +132,7 @@ abstract class LxMangaOrg : KeiSource() {
         title = document.selectFirst("h1.comic-title")!!.text()
         author = document.detailLinks("Tác giả").joinToString { it.text() }.ifBlank { null }
         genre = metadata.joinToString().ifBlank { null }
-        thumbnail_url = document.selectFirst("img.img-thumbnail[alt]")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("img.img-thumbnail[alt]")?.absUrl("src")
         status = when {
             "đã hoàn thành" in statusText -> SManga.COMPLETED
             "đang tiến hành" in statusText -> SManga.ONGOING

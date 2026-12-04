@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.iken
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
@@ -83,7 +83,7 @@ class Manga(
     fun toSManga() = SManga.create().apply {
         url = "$slug#$id"
         title = postTitle
-        thumbnail_url = featuredImage
+        thumbnailUrl = featuredImage
         author = this@Manga.author?.takeUnless { it.isEmpty() }
         artist = this@Manga.artist?.takeUnless { it.isEmpty() }
         description = getDescription(postContent)
@@ -157,7 +157,7 @@ class Chapter(
         val seriesSlug = (mangaSlug ?: mangaPost?.slug)!!
         url = "/series/$seriesSlug/$slug#$id"
         name = "${prefix}Chapter $number$suffix"
-        date_upload = Instant.parseOrNull(createdAt)?.toEpochMilliseconds() ?: 0L
+        dateUpload = Instant.parseOrNull(createdAt)?.toEpochMilliseconds() ?: 0L
         memo = buildJsonObject {
             put("seriesSlug", seriesSlug)
             put("slug", slug)

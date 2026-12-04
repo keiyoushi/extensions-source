@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.pt.spectralscan
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -79,13 +79,13 @@ class GenreDto(
 fun MangaListDto.toSManga() = SManga.create().apply {
     url = "/manga/$slug"
     title = this@toSManga.title
-    thumbnail_url = coverImage
+    thumbnailUrl = coverImage
 }
 
 fun MangaDetailsDto.toSManga() = SManga.create().apply {
     url = "/manga/$slug"
     title = this@toSManga.title
-    thumbnail_url = coverImage
+    thumbnailUrl = coverImage
     description = this@toSManga.description
     author = this@toSManga.author
     artist = this@toSManga.artist
@@ -100,7 +100,7 @@ fun ChapterDto.toSChapter(mangaSlug: String) = SChapter.create().apply {
     } else {
         "Capítulo ${number.removeSuffix(".0")}"
     }
-    date_upload = Instant.tryParse(createdAt)
+    dateUpload = Instant.tryParse(createdAt)
 }
 
 private fun String?.parseStatus() = when (this?.lowercase()) {

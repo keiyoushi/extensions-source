@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.tr.toontaku
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -28,7 +28,7 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@SeriesDto.title
-        thumbnail_url = coverImageUrl
+        thumbnailUrl = coverImageUrl
     }
 }
 
@@ -51,7 +51,7 @@ class SeriesDetailsDto(
         url = slug
         memo = buildJsonObject { put("id", id) }
         title = this@SeriesDetailsDto.title
-        thumbnail_url = coverImageUrl
+        thumbnailUrl = coverImageUrl
         genre = buildList {
             add(type.lowercase().replaceFirstChar(Char::uppercase))
             genres.mapTo(this) { it.name }
@@ -93,7 +93,7 @@ class LatestChapterDto(
     fun toSManga() = SManga.create().apply {
         url = seriesSlug
         title = seriesTitle
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
     }
 }
 
@@ -112,7 +112,7 @@ class ChapterListItemDto(
     private val publishedAt: String,
 ) {
     fun toSChapter(seriesSlug: String) = SChapter.create().apply {
-        val number = chapterNumber.toString().removeSuffix(".0")
+        val number = this@ChapterListItemDto.chapterNumber.toString().removeSuffix(".0")
 
         url = id
         memo = buildJsonObject {
@@ -130,8 +130,8 @@ class ChapterListItemDto(
                 append(title)
             }
         }
-        chapter_number = chapterNumber
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = this@ChapterListItemDto.chapterNumber
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.mahouirexnohentaikarte
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import okhttp3.HttpUrl
@@ -24,12 +24,12 @@ abstract class Mahouirexnohentaikarte : KeiSource() {
     private fun singleManga() = SManga.create().apply {
         url = MANGA_URL
         title = TITLE
-        thumbnail_url = "$baseUrl/storage/manga/cover.webp"
+        thumbnailUrl = "$baseUrl/storage/manga/cover.webp"
     }
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(listOf(singleManga()), false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(listOf(singleManga()), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val mangas = listOf(singleManga()).filter { it.title.contains(query, ignoreCase = true) }
@@ -58,7 +58,7 @@ abstract class Mahouirexnohentaikarte : KeiSource() {
 
     private fun parseMangaDetails(document: Document) = singleManga().apply {
         title = document.selectFirst("h1")!!.text()
-        thumbnail_url = document.selectFirst("picture img")?.attr("abs:src") ?: thumbnail_url
+        thumbnailUrl = document.selectFirst("picture img")?.attr("abs:src") ?: thumbnailUrl
         author = document.infoValue("Author")
         genre = document.select("h1 ~ ul li").joinToString { it.text() }
         status = when (document.infoValue("Status")?.lowercase()) {
@@ -79,7 +79,7 @@ abstract class Mahouirexnohentaikarte : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(element.attr("abs:href"))
             name = element.attr("title").ifEmpty { element.selectFirst("span span")!!.text() }
-            date_upload = dateFormat.tryParseDate(element.selectFirst("time")?.attr("datetime"))
+            dateUpload = dateFormat.tryParseDate(element.selectFirst("time")?.attr("datetime"))
         }
     }
 

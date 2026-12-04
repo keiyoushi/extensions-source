@@ -4,17 +4,17 @@ import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -69,7 +69,7 @@ abstract class Comicaso :
 
     private fun Request.withHost(host: String) = newBuilder().url(url.newBuilder().host(host).fragment(null).build()).build()
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addQueryParameter("scope", scope)
             .addQueryParameter("period", "all")
@@ -79,13 +79,13 @@ abstract class Comicaso :
             SManga.create().apply {
                 setUrlWithoutDomain(card.absUrl("href"))
                 title = card.selectFirst("h3")!!.text()
-                thumbnail_url = card.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = card.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val genre = filters.firstInstanceOrNull<GenreFilter>()?.selected
@@ -106,7 +106,7 @@ abstract class Comicaso :
                 SManga.create().apply {
                     setUrlWithoutDomain(row.selectFirst("a.story-cover")!!.absUrl("href"))
                     title = row.selectFirst("h2")!!.text()
-                    thumbnail_url = row.selectFirst("img")?.absUrl("src")
+                    thumbnailUrl = row.selectFirst("img")?.absUrl("src")
                 }
             }
         } else {
@@ -114,7 +114,7 @@ abstract class Comicaso :
                 SManga.create().apply {
                     setUrlWithoutDomain(card.absUrl("href"))
                     title = card.selectFirst("h3")!!.text()
-                    thumbnail_url = card.selectFirst("img")?.absUrl("src")
+                    thumbnailUrl = card.selectFirst("img")?.absUrl("src")
                 }
             }
         }
@@ -142,7 +142,7 @@ abstract class Comicaso :
     private fun Document.toSManga(path: String) = SManga.create().apply {
         url = path
         title = selectFirst("h1.detail-title")!!.text()
-        thumbnail_url = selectFirst("img.detail-cover")?.absUrl("src")
+        thumbnailUrl = selectFirst("img.detail-cover")?.absUrl("src")
         author = fact("Author")
         artist = fact("Artist")
         val (statuses, types) = select(".detail-capsules span").map { it.text() }.partition { it.lowercase() in STATUSES }
@@ -162,7 +162,7 @@ abstract class Comicaso :
         SChapter.create().apply {
             setUrlWithoutDomain(row.absUrl("href"))
             name = row.selectFirst("strong")!!.text()
-            date_upload = Instant.tryParse(row.selectFirst("time")?.attr("datetime"))
+            dateUpload = Instant.tryParse(row.selectFirst("time")?.attr("datetime"))
         }
     }
 

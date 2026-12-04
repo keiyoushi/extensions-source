@@ -4,15 +4,15 @@ import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.tryParseDate
@@ -43,7 +43,7 @@ abstract class Duskoryvile :
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int) = popularMangaParse(
+    override suspend fun getPopularMangaList(page: Int) = popularMangaParse(
         client.get(
             "$baseUrl/series-list/",
             Fetch.DOCUMENT,
@@ -55,7 +55,7 @@ abstract class Duskoryvile :
             SManga.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
                 title = element.selectFirst("div[style*=font-weight]")!!.text()
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, false)
@@ -63,7 +63,7 @@ abstract class Duskoryvile :
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int) = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
 
     // ============================== Search ===============================
 
@@ -102,7 +102,7 @@ abstract class Duskoryvile :
     private fun parseDetails(document: Document) = SManga.create().apply {
         setUrlWithoutDomain(document.location())
         title = document.selectFirst(".dk-series-hero h2")!!.text()
-        thumbnail_url = document.selectFirst(".dk-series-hero-img img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".dk-series-hero-img img")?.absUrl("src")
 
         val descElement = document.selectFirst(".dk-series-hero div[style*='line-height:1.5']")
         val descriptionText = descElement?.text() ?: ""
@@ -125,7 +125,7 @@ abstract class Duskoryvile :
             setUrlWithoutDomain(element.absUrl("href"))
             name = element.selectFirst(".dk-ch-title")!!.text()
             val dateText = element.selectFirst(".dk-ch-date")?.text() ?: ""
-            date_upload = dateFormat.tryParseDate(dateText)
+            dateUpload = dateFormat.tryParseDate(dateText)
         }
     }.reversed()
 

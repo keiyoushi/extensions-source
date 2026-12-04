@@ -6,16 +6,16 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -59,11 +59,11 @@ abstract class TuLinhTruyen :
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = mangaListPage(mangaListUrl(page, "view_count" to "desc").toString())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = mangaListPage(mangaListUrl(page, "view_count" to "desc").toString())
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = mangaListPage(mangaListUrl(page, "latestUploadedChapter" to "desc").toString())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = mangaListPage(mangaListUrl(page, "latestUploadedChapter" to "desc").toString())
 
     // =============================== Search ===============================
 

@@ -6,17 +6,17 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -44,9 +44,9 @@ abstract class Mangastash :
     override fun OkHttpClient.Builder.configureClient() = rateLimit(5)
         .addCookie { listOfNotNull(contentFilterCookie()) }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = browse(page) { addQueryParameter("sort", "popular-month") }
+    override suspend fun getPopularMangaList(page: Int): MangasPage = browse(page) { addQueryParameter("sort", "popular-month") }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = browse(page) { addQueryParameter("sort", "latest") }
+    override suspend fun getLatestMangaList(page: Int): MangasPage = browse(page) { addQueryParameter("sort", "latest") }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isBlank()) {
@@ -88,7 +88,7 @@ abstract class Mangastash :
     private fun Element.toSManga() = SManga.create().apply {
         url = slug()
         title = selectFirst("h3")!!.text()
-        thumbnail_url = selectFirst("img")?.absUrl("src")
+        thumbnailUrl = selectFirst("img")?.absUrl("src")
         status = select(".badge").firstNotNullOfOrNull { STATUSES[it.text().lowercase()] } ?: SManga.UNKNOWN
     }
 
@@ -101,7 +101,7 @@ abstract class Mangastash :
         val page = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup().selectFirst(".series-page") ?: return null
         return manga.apply {
             title = page.selectFirst(".series-meta h1")!!.text()
-            thumbnail_url = page.selectFirst(".series-cover img")?.coverUrl()
+            thumbnailUrl = page.selectFirst(".series-cover img")?.coverUrl()
         }
     }
 
@@ -116,7 +116,7 @@ abstract class Mangastash :
 
         manga.apply {
             title = page.selectFirst(".series-meta h1")!!.text()
-            thumbnail_url = page.selectFirst(".series-cover img")?.coverUrl()
+            thumbnailUrl = page.selectFirst(".series-cover img")?.coverUrl()
             val credits = page.selectFirst(".series-author")?.text()?.split(" · ").orEmpty()
             author = credits.firstOrNull { it.startsWith("by ") }?.removePrefix("by ")
             artist = credits.firstOrNull { it.startsWith("Art by ") }?.removePrefix("Art by ")
@@ -144,7 +144,7 @@ abstract class Mangastash :
                     append(row.selectFirst(".chapter-num")!!.text())
                     row.selectFirst(".chapter-title")?.textOrNull()?.let { append(" - ", it) }
                 }
-                chapter_number = row.attrOrNull("data-num")?.toFloatOrNull() ?: -1f
+                chapterNumber = row.attrOrNull("data-num")?.toFloatOrNull() ?: -1f
             }
         }.asReversed()
 

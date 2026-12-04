@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.bilibilimanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
@@ -32,7 +32,7 @@ class ClassPageItemDto(
     fun toSManga() = SManga.create().apply {
         url = "/detail/mc$seasonId"
         title = this@ClassPageItemDto.title
-        thumbnail_url = verticalCover + COVER_SIZE
+        thumbnailUrl = verticalCover + COVER_SIZE
         author = this@ClassPageItemDto.author.joinToString().ifEmpty { null }
         genre = styles.joinToString().ifEmpty { null }
         status = status(isFinish)
@@ -58,7 +58,7 @@ class SearchItemDto(
     fun toSManga() = SManga.create().apply {
         url = "/detail/mc$id"
         title = realTitle?.takeIf { it.isNotBlank() } ?: Jsoup.parse(this@SearchItemDto.title).text()
-        thumbnail_url = verticalCover + COVER_SIZE
+        thumbnailUrl = verticalCover + COVER_SIZE
         author = authorName.joinToString().ifEmpty { null }
         genre = styles.joinToString().ifEmpty { null }
         status = status(isFinish)
@@ -84,7 +84,7 @@ class ComicDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = "/detail/mc$id"
         title = this@ComicDto.title
-        thumbnail_url = verticalCover + COVER_SIZE
+        thumbnailUrl = verticalCover + COVER_SIZE
         author = authorName.joinToString().ifEmpty { null }
         genre = (styles + storyElems.map { it.name }).distinct().joinToString().ifEmpty { null }
         status = status(isFinish)
@@ -134,7 +134,7 @@ class EpisodeDto(
                 else -> append(label).append(" ").append(episodeTitle)
             }
         }
-        date_upload = dateFormat.tryParseDateTime(pubTime, ZONE)
+        dateUpload = dateFormat.tryParseDateTime(pubTime, ZONE)
     }
 }
 

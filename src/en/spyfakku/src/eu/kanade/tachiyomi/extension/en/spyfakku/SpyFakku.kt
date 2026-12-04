@@ -5,17 +5,17 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.array
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.int
@@ -96,7 +96,7 @@ abstract class SpyFakku :
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get("$baseApiUrl/library?sort=released_at&page=$page", Fetch.XHR).toMangasPage()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get("$baseApiUrl/library?sort=released_at&page=$page", Fetch.XHR).toMangasPage()
 
     private fun Response.toMangasPage(): MangasPage {
         val library = parseAs<HentaiLib>()
@@ -108,7 +108,7 @@ abstract class SpyFakku :
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = client.get("$baseApiUrl/library?sort=created_at&page=$page", Fetch.XHR).toMangasPage()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = client.get("$baseApiUrl/library?sort=created_at&page=$page", Fetch.XHR).toMangasPage()
 
     // ============================== Search ===============================
 
@@ -177,7 +177,7 @@ abstract class SpyFakku :
                 url = mangaUrl
                 author = (groupedTags?.get("circle") ?: groupedTags?.get("artist"))?.joinToString { it.name }
                 artist = groupedTags?.get("artist")?.joinToString { it.name }
-                thumbnail_url = "$baseImageUrl/$hash/$thumbnail?type=cover"
+                thumbnailUrl = "$baseImageUrl/$hash/$thumbnail?type=cover"
                 genre = groupedTags?.get("tag")?.joinToString { it.name }
 
                 this@apply.description = buildString {
@@ -210,14 +210,14 @@ abstract class SpyFakku :
                     )
                 }
             }
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
 
         val chapterList = listOf(
             SChapter.create().apply {
                 name = "Chapter"
                 url = mangaUrl
-                date_upload = releasedAtFormat.tryParseDateTime(add.releasedAt?.take(19))
+                dateUpload = releasedAtFormat.tryParseDateTime(add.releasedAt?.take(19))
             },
         )
 
@@ -347,7 +347,7 @@ abstract class SpyFakku :
         author = tags?.filter { it.namespace == "circle" }?.joinToString { it.name }
         artist = tags?.filter { it.namespace == "artist" }?.joinToString { it.name }
         genre = tags?.filter { it.namespace == "tag" }?.joinToString { it.name }
-        thumbnail_url = "$baseImageUrl/$hash/$thumbnail?type=cover"
+        thumbnailUrl = "$baseImageUrl/$hash/$thumbnail?type=cover"
         status = SManga.COMPLETED
     }
 

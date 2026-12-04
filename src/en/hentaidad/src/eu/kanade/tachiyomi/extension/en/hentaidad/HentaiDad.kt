@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.en.hentaidad
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -28,9 +28,9 @@ import kotlin.time.Instant
 @Source
 abstract class HentaiDad : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int) = getListing(listUrl(page, "trending"))
+    override suspend fun getPopularMangaList(page: Int) = getListing(listUrl(page, "trending"))
 
-    override suspend fun getLatestUpdates(page: Int) = getListing(listUrl(page, "images"))
+    override suspend fun getLatestMangaList(page: Int) = getListing(listUrl(page, "images"))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val tag = filters.firstInstanceOrNull<TagFilter>()?.selected
@@ -57,7 +57,7 @@ abstract class HentaiDad : KeiSource() {
     private fun galleryCard(link: Element) = SManga.create().apply {
         setUrlWithoutDomain(link.absUrl("href"))
         title = link.selectFirst(".archive-card-title")!!.text()
-        thumbnail_url = link.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = link.selectFirst("img")?.absUrl("src")
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -82,7 +82,7 @@ abstract class HentaiDad : KeiSource() {
                 SChapter.create().apply {
                     url = manga.url
                     name = "Gallery"
-                    date_upload = Instant.tryParse(document.selectFirst(".post-meta time")?.attr("datetime"))
+                    dateUpload = Instant.tryParse(document.selectFirst(".post-meta time")?.attr("datetime"))
                 },
             )
         }
@@ -93,7 +93,7 @@ abstract class HentaiDad : KeiSource() {
         val header = document.selectFirst("header.post-header")!!
         title = header.selectFirst("h1")!!.text()
         // Listing thumbnails are landscape crops: the first image makes a better cover
-        thumbnail_url = document.selectFirst("$PAGE_SELECTOR img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("$PAGE_SELECTOR img")?.absUrl("src")
             ?: document.selectFirst("meta[property=og:image]")?.attr("content")
         genre = document.select(".post-tags a").joinToString { it.text() }.ifEmpty { null }
         description = MarkdownDescription.Builder()
@@ -101,7 +101,7 @@ abstract class HentaiDad : KeiSource() {
             .description(document.selectFirst(".post-description > div"))
             .build()
         status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()

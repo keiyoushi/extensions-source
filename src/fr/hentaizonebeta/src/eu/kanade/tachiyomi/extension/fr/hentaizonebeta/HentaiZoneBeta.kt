@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.fr.hentaizonebeta
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -22,7 +22,7 @@ abstract class HentaiZoneBeta : KeiSource() {
 
     private var popularCursor: String? = null
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         if (page == 1) popularCursor = null
         val result = getSearchMangaListInternal(popularCursor, "", FilterList(SortFilter("views")))
         popularCursor = result.nextCursor
@@ -33,7 +33,7 @@ abstract class HentaiZoneBeta : KeiSource() {
 
     private var latestCursor: String? = null
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         if (page == 1) latestCursor = null
         val result = getSearchMangaListInternal(latestCursor, "", FilterList(SortFilter("latest")))
         latestCursor = result.nextCursor
@@ -115,7 +115,7 @@ abstract class HentaiZoneBeta : KeiSource() {
     private fun MangaDto.toSManga(): SManga = SManga.create().apply {
         url = permalink?.removeSuffix("/")?.substringAfterLast("/") ?: id.toString()
         title = this@toSManga.title
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
         status = when (this@toSManga.status?.lowercase()) {
             "end", "completed", "terminé" -> SManga.COMPLETED
             "ongoing", "en cours" -> SManga.ONGOING
@@ -166,7 +166,7 @@ abstract class HentaiZoneBeta : KeiSource() {
     private fun MangaDetailDto.toSManga(): SManga = SManga.create().apply {
         url = slug
         title = this@toSManga.title
-        thumbnail_url = coverImage ?: bannerImage
+        thumbnailUrl = coverImage ?: bannerImage
         description = content?.takeIf(String::isNotBlank)?.let {
             Jsoup.parse(it).text()
         }
@@ -184,8 +184,8 @@ abstract class HentaiZoneBeta : KeiSource() {
     private fun ChapterDto.toSChapter(mangaSlug: String): SChapter = SChapter.create().apply {
         url = "$mangaSlug/$chapterSlug"
         name = this@toSChapter.name
-        date_upload = (uploadTime ?: date ?: 0L) * 1000L
-        chapter_number = chapterNumber?.content?.toFloatOrNull()
+        dateUpload = (uploadTime ?: date ?: 0L) * 1000L
+        chapterNumber = this@toSChapter.chapterNumber?.content?.toFloatOrNull()
             ?: Regex("""(?:chapitre|ch[.]?)\s*(\d+(?:[.]\d+)?)""", RegexOption.IGNORE_CASE)
                 .find(name)?.groupValues?.get(1)?.toFloatOrNull()
             ?: -1f

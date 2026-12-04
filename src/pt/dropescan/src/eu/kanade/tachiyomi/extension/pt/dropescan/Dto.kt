@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.pt.dropescan
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -57,7 +57,7 @@ class ObraDto(
     fun toSManga() = SManga.create().apply {
         url = "/obras/$id"
         title = this@ObraDto.title
-        thumbnail_url = (banners?.firstOrNull { it.isPrimary } ?: banners?.firstOrNull())?.let { imageUrl(it.path) }
+        thumbnailUrl = (banners?.firstOrNull { it.isPrimary } ?: banners?.firstOrNull())?.let { imageUrl(it.path) }
         author = authors?.joinToString { it.name }?.ifEmpty { null }
         artist = artists?.joinToString { it.name }?.ifEmpty { null }
         genre = (formats.orEmpty().map { it.name } + genres.orEmpty().map { it.name } + themes.orEmpty().map { it.name })
@@ -149,9 +149,9 @@ class ChapterDto(
             append("Capítulo ").append(number)
             this@ChapterDto.name?.takeUnless { it.isBlank() || it == "Capítulo $number" }?.let { append(" - ").append(it) }
         }
-        chapter_number = number.toFloatOrNull() ?: -1f
+        chapterNumber = number.toFloatOrNull() ?: -1f
         scanlator = groups?.joinToString { it.name }?.ifEmpty { null }
-        date_upload = Instant.tryParse(createdAt)
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

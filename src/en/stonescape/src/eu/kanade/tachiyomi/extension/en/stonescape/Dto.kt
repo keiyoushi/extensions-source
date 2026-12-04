@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.stonescape
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -43,7 +43,7 @@ class SeriesDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = "/series/$slug"
         this.title = this@SeriesDto.title
-        thumbnail_url = coverUrl?.let { baseUrl + it }
+        thumbnailUrl = coverUrl?.let { baseUrl + it }
     }
 
     fun toSMangaDetails(baseUrl: String) = toSManga(baseUrl).apply {
@@ -80,8 +80,8 @@ class ChapterDto(
 ) {
 
     fun toSChapter(seriesSlug: String) = SChapter.create().apply {
-        val formattedNumber = chapterNumber.toFloatOrNull()?.toString()?.removeSuffix(".0")
-            ?: chapterNumber
+        val formattedNumber = this@ChapterDto.chapterNumber.toFloatOrNull()?.toString()?.removeSuffix(".0")
+            ?: this@ChapterDto.chapterNumber
 
         url = "/series/$seriesSlug/ch-$formattedNumber#$chapterId"
 
@@ -94,8 +94,8 @@ class ChapterDto(
                 }
                 )
 
-        date_upload = Instant.tryParse(createdAt)
-        chapter_number = formattedNumber.toFloatOrNull() ?: -1f
+        dateUpload = Instant.tryParse(createdAt)
+        chapterNumber = formattedNumber.toFloatOrNull() ?: -1f
     }
 }
 

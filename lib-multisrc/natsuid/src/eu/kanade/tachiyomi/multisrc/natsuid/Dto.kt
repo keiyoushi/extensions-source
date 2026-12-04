@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.multisrc.natsuid
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.toJsonString
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -53,7 +53,7 @@ class Manga(
             }
         }.trim()
         // private featured media embeds as a rest_forbidden error without source_url, yoast still has the cover
-        thumbnail_url = embedded.featuredMedia?.firstOrNull()?.sourceUrl
+        thumbnailUrl = embedded.featuredMedia?.firstOrNull()?.sourceUrl
             ?: yoast?.ogImage?.firstOrNull()?.url
         author = embedded.getTerms("series-author").joinToString()
         artist = embedded.getTerms("artist").joinToString()

@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.pt.mangastop
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -53,7 +53,7 @@ internal class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = titulo
-        thumbnail_url = thumbnail?.takeIf { it.isNotEmpty() }
+        thumbnailUrl = thumbnail?.takeIf { it.isNotEmpty() }
     }
 }
 
@@ -76,7 +76,7 @@ internal class ObraDto(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = titulo
-        thumbnail_url = capaUrl?.takeIf { it.isNotEmpty() }
+        thumbnailUrl = capaUrl?.takeIf { it.isNotEmpty() }
         author = mangaAutor.joinToString { it.nome }.ifEmpty { autor }?.takeIf { it.isNotBlank() }
         artist = mangaArtista.joinToString { it.nome }.ifEmpty { artista }?.takeIf { it.isNotBlank() }
         description = buildString {
@@ -98,7 +98,7 @@ internal class ObraDto(
         initialized = true
     }
 
-    fun toSChapterList() = capitulos.map { it.toSChapter() }.sortedByDescending { it.chapter_number }
+    fun toSChapterList() = capitulos.map { it.toSChapter() }.sortedByDescending { it.chapterNumber }
 }
 
 @Serializable
@@ -117,8 +117,8 @@ internal class CapituloDto(
         val number = numero?.replace(',', '.')?.toFloatOrNull()
         url = id.toString()
         name = number?.let { "Capítulo ${it.toString().removeSuffix(".0")}" } ?: tituloPost
-        chapter_number = number ?: -1f
-        date_upload = DATE_FORMAT.tryParseDate(dataPublicacao, SAO_PAULO)
+        chapterNumber = number ?: -1f
+        dateUpload = DATE_FORMAT.tryParseDate(dataPublicacao, SAO_PAULO)
     }
 }
 

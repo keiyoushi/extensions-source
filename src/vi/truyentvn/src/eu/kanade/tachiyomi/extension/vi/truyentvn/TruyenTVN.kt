@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.extension.vi.truyentvn
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
@@ -54,11 +54,11 @@ abstract class TruyenTVN : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaPage(client.get(buildPagedUrl(popularPath, page), Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaPage(client.get(buildPagedUrl(popularPath, page), Fetch.DOCUMENT).asJsoup())
 
     // =============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaPage(client.get(buildPagedUrl(latestPath, page), Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaPage(client.get(buildPagedUrl(latestPath, page), Fetch.DOCUMENT).asJsoup())
 
     // =============================== Search ================================
 
@@ -106,7 +106,7 @@ abstract class TruyenTVN : KeiSource() {
             SManga.create().apply {
                 title = series.title()
                 setUrlWithoutDomain(series.url())
-                thumbnail_url = series.thumbnail()
+                thumbnailUrl = series.thumbnail()
             }
         }
         return MangasPage(mangaList, false)
@@ -162,7 +162,7 @@ abstract class TruyenTVN : KeiSource() {
         return SManga.create().apply {
             setUrlWithoutDomain(manga.url)
             title = document.selectFirst("h1")!!.text()
-            thumbnail_url = thumbnailFromFirstChapter ?: fallbackThumbnail
+            thumbnailUrl = thumbnailFromFirstChapter ?: fallbackThumbnail
             author = parseAuthor(document)
             genre = document.select("#genres-tags-container a[href]").joinToString { it.text() }
             status = parseStatus(document.selectFirst("span:has(i[title='Trạng thái'])")?.text())
@@ -215,7 +215,7 @@ abstract class TruyenTVN : KeiSource() {
                             chapterElement.selectFirst("h3")!!.text()
                         }
                         setUrlWithoutDomain(chapterElement.absUrl("href"))
-                        date_upload = parseChapterDate(
+                        dateUpload = parseChapterDate(
                             chapterElement.selectFirst("div.absolute.top-2.left-2 span, span.text-white")?.text(),
                         )
                     }
@@ -343,7 +343,7 @@ abstract class TruyenTVN : KeiSource() {
             }
         }
         setUrlWithoutDomain(mangaElement.absUrl("href"))
-        thumbnail_url = mangaElement.selectFirst("img")?.extractImageUrl()
+        thumbnailUrl = mangaElement.selectFirst("img")?.extractImageUrl()
     }
 
     private fun Element.extractImageUrl(): String = absUrl("src").ifEmpty { absUrl("data-src") }

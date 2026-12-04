@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.en.nuviatoon
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -50,7 +50,7 @@ internal class ComicDto(
     fun toSManga() = SManga.create().apply {
         title = this@ComicDto.title
         url = slug
-        thumbnail_url = coverUrl ?: coverThumbUrl
+        thumbnailUrl = coverUrl ?: coverThumbUrl
         author = this@ComicDto.author
         artist = this@ComicDto.artist
         description = buildString {
@@ -111,8 +111,8 @@ internal class ChapterDto(
         name = if (isLocked) "🔒 $base" else base
         url = "$slug/chapter/$numberString"
         memo = buildJsonObject { put("chapterId", id) }
-        chapter_number = number ?: -1f
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = number ?: -1f
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

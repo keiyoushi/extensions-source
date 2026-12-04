@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.yskcomics
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.ratingStars
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -83,7 +83,7 @@ class MangaPopularRaw(
         }
         genre = genres.joinToString { it.name }
         status = SManga.UNKNOWN
-        thumbnail_url = image
+        thumbnailUrl = image
     }
 }
 
@@ -110,7 +110,7 @@ class MangaLatestRaw(
         }
         genre = genres.joinToString { it.name }
         status = SManga.UNKNOWN
-        thumbnail_url = image
+        thumbnailUrl = image
     }
 }
 
@@ -124,7 +124,7 @@ class MangaSearchRaw(
         url = "/$lang/comic/$slug"
         title = fullName
         status = SManga.UNKNOWN
-        thumbnail_url = image
+        thumbnailUrl = image
     }
 }
 
@@ -184,7 +184,7 @@ class DetailsRaw(
             "completed" -> SManga.COMPLETED
             else -> SManga.UNKNOWN
         }
-        thumbnail_url = image
+        thumbnailUrl = image
     }
 }
 

@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.pt.traducoesdolipe
 
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistManga
-import eu.kanade.tachiyomi.source.model.Page
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.Page
 import keiyoushi.utils.parseAs
 import org.jsoup.nodes.Document
 

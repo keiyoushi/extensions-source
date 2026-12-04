@@ -21,7 +21,7 @@ abstract class NonaFansub : Madara() {
     override fun processThumbnail(url: String?, fromSearch: Boolean) = url?.withoutWordPressSize()
 
     override fun parseDetails(document: Document, id: String, preserveUrl: String?) = super.parseDetails(document, id, preserveUrl).apply {
-        thumbnail_url = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
+        thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
         description = MarkdownDescription.Builder()
             .rating(
                 document.selectFirst("#averagerate")?.text()?.toDoubleOrNull(),

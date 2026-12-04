@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.multisrc.keyoapp
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.Serializable
@@ -17,7 +17,7 @@ abstract class KeyoappLivewire : Keyoapp() {
     // ============================== Popular ==============================
 
     // The home page only renders a fixed top-N list, so use the paginated search listing sorted by popularity instead.
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/search".toHttpUrl().newBuilder()
             .addQueryParameter("sort", "popular")
             .addQueryParameter("page", page.toString())
@@ -27,7 +27,7 @@ abstract class KeyoappLivewire : Keyoapp() {
 
     // =============================== Latest ==============================
 
-    override suspend fun getLatestUpdates(page: Int) = latestUpdatesParse(client.get("$baseUrl/latest?page=$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int) = latestUpdatesParse(client.get("$baseUrl/latest?page=$page", Fetch.DOCUMENT).asJsoup())
 
     // The next page link is only rendered while more chapters exist.
     override fun latestUpdatesNextPageSelector() = "a[href*='?page=']"

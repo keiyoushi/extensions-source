@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.multisrc.uzaymanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.intOrNull
@@ -30,11 +30,11 @@ abstract class UzayManga : KeiSource() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 1 }))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 1 }))
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/__data.json".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .build()
@@ -138,7 +138,7 @@ abstract class UzayManga : KeiSource() {
                 val slug = svelte.resolveString(chapObj, "slug") ?: return@mapNotNull null
                 url = "/manga/$seriesSlug/$slug"
 
-                date_upload = svelte.resolveDate(chapObj, "createdDate")
+                dateUpload = svelte.resolveDate(chapObj, "createdDate")
             }
         }
     }

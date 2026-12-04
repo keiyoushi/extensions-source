@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.all.yaoimangaonline
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -35,7 +35,7 @@ abstract class YaoiMangaOnline : KeiSource() {
 
     private val languageTag get() = LANGUAGE_TAGS[lang]
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
             languageTag?.let { addPathSegments("tag/$it/") }
             if (page > 1) addPathSegments("page/$page/")
@@ -54,10 +54,10 @@ abstract class YaoiMangaOnline : KeiSource() {
     private fun mangaFromElement(element: Element) = SManga.create().apply {
         title = element.attrOrNull("title")!!
         setUrlWithoutDomain(element.absUrl("href"))
-        thumbnail_url = element.selectFirst("img")?.absUrl("src")?.replace(THUMBNAIL_SIZE, "")
+        thumbnailUrl = element.selectFirst("img")?.absUrl("src")?.replace(THUMBNAIL_SIZE, "")
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val tags = buildList {
@@ -105,7 +105,7 @@ abstract class YaoiMangaOnline : KeiSource() {
 
     private fun mangaDetailsParse(document: Document) = SManga.create().apply {
         title = document.selectFirst("h1.entry-title")!!.text().substringBeforeLast(" by ")
-        thumbnail_url = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
+        thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
         description = MarkdownDescription.Builder().apply {
             document.select(".entry-content > p:not(:has(img)):not(:contains(You need to login))").forEach(::description)
         }.build()
@@ -141,7 +141,7 @@ abstract class YaoiMangaOnline : KeiSource() {
                     url = document.location().toHttpUrl().encodedPath
                 },
             )
-        }.reversed().also { it.first().date_upload = published }
+        }.reversed().also { it.first().dateUpload = published }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
