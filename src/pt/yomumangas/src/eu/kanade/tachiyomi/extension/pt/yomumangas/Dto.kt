@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.pt.yomumangas
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -30,7 +30,7 @@ class SearchMangaDto(
     fun toSManga() = SManga.create().apply {
         url = "$id#$slug"
         title = this@SearchMangaDto.title
-        thumbnail_url = cover.replaceB2Uri()
+        thumbnailUrl = cover.replaceB2Uri()
     }
 }
 
@@ -55,7 +55,7 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = "$id#$slug"
         title = this@MangaDto.title
-        thumbnail_url = cover.replaceB2Uri()
+        thumbnailUrl = cover.replaceB2Uri()
         author = authors.joinToString()
         artist = artists.joinToString()
         description = this@MangaDto.description
@@ -87,14 +87,14 @@ class ChapterDto(
     @SerialName("uploaded_at") private val uploadedAt: String? = null,
 ) {
     fun toSChapter(mangaId: String, mangaSlug: String): SChapter = SChapter.create().apply {
-        url = "/mangas/$mangaId/$mangaSlug/$chapterNumber"
+        url = "/mangas/$mangaId/$mangaSlug/${this@ChapterDto.chapterNumber}"
         val parsedTitle = title?.trim()?.removePrefix("-")?.trim()
         name = if (!parsedTitle.isNullOrEmpty()) {
-            "Capítulo $chapterNumber - $parsedTitle"
+            "Capítulo ${this@ChapterDto.chapterNumber} - $parsedTitle"
         } else {
-            "Capítulo $chapterNumber"
+            "Capítulo ${this@ChapterDto.chapterNumber}"
         }
-        date_upload = Instant.tryParse(uploadedAt)
+        dateUpload = Instant.tryParse(uploadedAt)
     }
 }
 

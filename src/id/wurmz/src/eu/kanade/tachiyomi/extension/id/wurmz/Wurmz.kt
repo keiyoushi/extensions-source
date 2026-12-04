@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.id.wurmz
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.extractNextJsRsc
@@ -35,13 +35,13 @@ abstract class Wurmz : KeiSource() {
         get() = headersBuilder().add("Rsc", "1").build()
 
     // ======================== Popular ========================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/semua-komik?sort=popular_all&page=$page", Fetch.DOCUMENT).asJsoup()
         return mangaListParse(document)
     }
 
     // ======================== Latest =========================
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/semua-komik?sort=update&page=$page", Fetch.DOCUMENT).asJsoup()
         return mangaListParse(document)
     }
@@ -80,7 +80,7 @@ abstract class Wurmz : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.attr("abs:href"))
                 title = titleText
-                thumbnail_url = element.selectFirst("img")?.attr("abs:src")
+                thumbnailUrl = element.selectFirst("img")?.attr("abs:src")
             }
         }
 
@@ -171,7 +171,7 @@ abstract class Wurmz : KeiSource() {
         val chapters = chapterList.chapters.map { it.toSChapter(slug) }
         val updatedDate = updatedDateRegex.find(bodyString)?.groupValues?.get(1)
         if (updatedDate != null) {
-            chapters.firstOrNull()?.date_upload = parseDate(updatedDate)
+            chapters.firstOrNull()?.dateUpload = parseDate(updatedDate)
         }
         return chapters
     }

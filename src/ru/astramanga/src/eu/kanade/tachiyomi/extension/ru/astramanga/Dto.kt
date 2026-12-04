@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ru.astramanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -48,7 +48,7 @@ class TitleDto(
     fun toSManga(mediaUrl: String): SManga = SManga.create().apply {
         url = slug
         title = name
-        thumbnail_url = coverUrl(mediaUrl)
+        thumbnailUrl = coverUrl(mediaUrl)
         memo = buildJsonObject {
             put("id", id)
         }
@@ -57,7 +57,7 @@ class TitleDto(
     fun toSMangaDetails(mediaUrl: String): SManga = SManga.create().apply {
         url = slug
         title = name
-        thumbnail_url = coverUrl(mediaUrl)
+        thumbnailUrl = coverUrl(mediaUrl)
         author = publishingHouse?.name ?: publishers?.firstOrNull()?.name
         description = buildString {
             secondaryName?.takeIf { it.isNotBlank() }?.let { appendLine("Альт. название: $it") }
@@ -126,8 +126,8 @@ class ChapterDto(
             append("Глава ${numberStr()}")
             this@ChapterDto.name?.takeIf { it.isNotBlank() && !chapterCheck.matches(it) }?.let { append(" — $it") }
         }
-        chapter_number = number
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = number
+        dateUpload = Instant.tryParse(publishedAt)
         translator?.takeIf(String::isNotBlank)?.let { scanlator = translator }
     }
     companion object {

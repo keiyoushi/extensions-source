@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.ebookrenta
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -40,7 +40,7 @@ class Item(
             isPreview -> "🔒 (Preview) "
             else -> "🔒 "
         } + Parser.unescapeEntities(prdName, false)
-        date_upload = Instant.tryParse(dateS)
+        dateUpload = Instant.tryParse(dateS)
         memo = buildJsonObject {
             val type = when {
                 prdRental != 1 && isFree -> "free"

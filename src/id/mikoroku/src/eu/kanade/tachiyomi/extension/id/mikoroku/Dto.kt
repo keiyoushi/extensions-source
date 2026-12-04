@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.id.mikoroku
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.get
 import keiyoushi.utils.stringOrNull
@@ -57,7 +57,7 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@MangaDto.title!!
-        thumbnail_url = cover?.takeIf { it.isNotEmpty() } ?: img?.takeIf { it.isNotEmpty() }
+        thumbnailUrl = cover?.takeIf { it.isNotEmpty() } ?: img?.takeIf { it.isNotEmpty() }
         author = this@MangaDto.author?.takeIf { it.isNotEmpty() }
         artist = this@MangaDto.artist?.takeIf { it.isNotEmpty() }
         genre = (listOfNotNull(type?.toTypeName()) + demographic.orEmpty() + genres.orEmpty() + tags.orEmpty() + femaleTags.orEmpty() + maleTags.orEmpty())

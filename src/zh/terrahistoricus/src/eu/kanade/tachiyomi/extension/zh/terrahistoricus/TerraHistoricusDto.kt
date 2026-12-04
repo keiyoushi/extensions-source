@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.terrahistoricus
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -39,7 +39,7 @@ class THComic(
         url = "/api/comic/$cid"
         title = this@THComic.title
         author = authors.joinToString("、")
-        thumbnail_url = cover
+        thumbnailUrl = cover
         description = getDescription()
         genre = (getType() + keywords.orEmpty()).joinToString(", ").replace("，", ", ")
         memo = TerraHistoricus.buildMemo(topicKey)
@@ -58,7 +58,7 @@ class THComic(
             memo = TerraHistoricus.buildMemo(topicKey)
         }
     }.apply {
-        this[0].date_upload = (updateTime ?: 0L) * 1000
+        this[0].dateUpload = (updateTime ?: 0L) * 1000
     }
 
     companion object {
@@ -80,7 +80,7 @@ class THRecentUpdate(
     fun toSManga(topicKey: String) = SManga.create().apply {
         url = "/api/comic/$comicCid"
         title = this@THRecentUpdate.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         memo = TerraHistoricus.buildMemo(topicKey)
     }
 }

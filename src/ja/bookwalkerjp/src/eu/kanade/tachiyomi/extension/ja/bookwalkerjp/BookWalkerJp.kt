@@ -6,10 +6,6 @@ import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.publus.PublusAuthHandler
 import keiyoushi.lib.publus.PublusContent
@@ -21,6 +17,10 @@ import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -78,7 +78,7 @@ abstract class BookWalkerJp :
         }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/category/2/".toHttpUrl().newBuilder()
             .addQueryParameter("order", "rank")
             .addQueryParameter("np", "0")
@@ -87,7 +87,7 @@ abstract class BookWalkerJp :
         return client.get(url, desktopHeaders, Fetch.DOCUMENT).asJsoup().toMangasPage()
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/category/2/".toHttpUrl().newBuilder()
             .addQueryParameter("order", "release")
             .addQueryParameter("np", "0")
@@ -135,7 +135,7 @@ abstract class BookWalkerJp :
                 val cover = it.selectFirst(".m-thumb__image img, .o-tile-book-img img")
                     ?.absUrl("data-original")
                     ?.takeIf(String::isNotEmpty)
-                thumbnail_url = cover?.getHiResCoverFromLegacyUrl()
+                thumbnailUrl = cover?.getHiResCoverFromLegacyUrl()
                 val href = link.absUrl("href").toHttpUrl().pathSegments
                 url = (if (href.first() == "series") href[1] else href[0])
             }

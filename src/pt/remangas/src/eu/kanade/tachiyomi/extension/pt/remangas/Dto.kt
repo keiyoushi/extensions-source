@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.pt.remangas
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -33,7 +33,7 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = "/manga/$slug"
         title = this@MangaDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
         genre = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + genres.map(GenreDto::name)).joinToString()
         status = when (this@MangaDto.status) {
             "ongoing" -> SManga.ONGOING
@@ -82,7 +82,7 @@ class ChapterUpdateDto(
     fun toSManga() = SManga.create().apply {
         url = "/manga/$comicSlug"
         title = comicTitle
-        thumbnail_url = comicCover
+        thumbnailUrl = comicCover
     }
 }
 
@@ -107,8 +107,8 @@ class ChapterDto(
                 ?.takeIf { it.isNotEmpty() && it != number.formatted() && !it.startsWith("Capítulo", ignoreCase = true) }
                 ?.let { append(" - ", it) }
         }
-        chapter_number = number
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = number
+        dateUpload = Instant.tryParse(publishedAt)
         memo = buildJsonObject {
             put("mangaSlug", mangaSlug)
             put("slug", slug)

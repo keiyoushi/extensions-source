@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.mangaone
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -44,7 +44,7 @@ class RankingEntry(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }
 
@@ -78,7 +78,7 @@ class Entry(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnail_url = cover ?: banner
+        thumbnailUrl = cover ?: banner
     }
 }
 
@@ -114,7 +114,7 @@ class Details(
         title = name
         author = authors
         description = infoText?.let { Jsoup.parseBodyFragment(it).text() }
-        thumbnail_url = latestThumbnail?.thumbnail
+        thumbnailUrl = latestThumbnail?.thumbnail
     }
 }
 
@@ -149,7 +149,7 @@ class ChapterList(
         val chapterName = if (!subName.isNullOrEmpty()) "$title - $subName" else title
         url = id.toString()
         name = lock + chapterName
-        date_upload = dateFormat.tryParseDate(date)
+        dateUpload = dateFormat.tryParseDate(date)
         memo = buildJsonObject {
             put("titleId", titleId)
         }

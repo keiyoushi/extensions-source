@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.fr.banchanscan
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -49,7 +49,7 @@ class WebtoonDto(
         // real "/webtoon/<slug>" URL from the (always up to date) title instead of storing it here.
         url = id
         this.title = this@WebtoonDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         description = this@WebtoonDto.description
         genre = buildList {
             addAll(genres)
@@ -99,14 +99,14 @@ class ChapterDto(
         } else {
             buildString {
                 if (showSeason && season.isNotBlank()) append("Saison $season · ")
-                append("Chapitre $chapterNumber")
-                meta.humanText.takeIf { it.isNotBlank() && it != chapterNumber }?.let { append(" : $it") }
+                append("Chapitre ${this@ChapterDto.chapterNumber}")
+                meta.humanText.takeIf { it.isNotBlank() && it != this@ChapterDto.chapterNumber }?.let { append(" : $it") }
                 val badges = listOfNotNull(kindBadge(meta.kind), endingBadge(meta.ending, season))
                 if (badges.isNotEmpty()) append(badges.joinToString(separator = " · ", prefix = " · "))
             }
         }
-        chapter_number = chapterNumber.toFloatOrNull() ?: -1f
-        date_upload = Instant.tryParse(publishedAt ?: createdAt)
+        chapterNumber = this@ChapterDto.chapterNumber.toFloatOrNull() ?: -1f
+        dateUpload = Instant.tryParse(publishedAt ?: createdAt)
         scanlator = uploaderName
         memo = buildJsonObject { put("mangaSlug", mangaSlug) }
     }

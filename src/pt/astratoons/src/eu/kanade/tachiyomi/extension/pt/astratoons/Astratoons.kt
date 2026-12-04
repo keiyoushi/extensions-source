@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.pt.astratoons
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.int
@@ -29,20 +29,20 @@ abstract class Astratoons : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2)
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
 
         val mangas = document.select("#comicsSlider a").map { element ->
             SManga.create().apply {
                 title = element.selectFirst("h3")!!.text()
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
                 setUrlWithoutDomain(element.absUrl("href"))
             }
         }
         return MangasPage(mangas, hasNextPage = false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/api/comics".toHttpUrl().newBuilder()
             .addQueryParameter("sortBy", "updated_at")
             .addQueryParameter("page", page.toString())
@@ -90,7 +90,7 @@ abstract class Astratoons : KeiSource() {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         manga.apply {
             title = document.selectFirst("h1")!!.text()
-            thumbnail_url = document.selectFirst("img[class*=object-cover]")?.absUrl("src")
+            thumbnailUrl = document.selectFirst("img[class*=object-cover]")?.absUrl("src")
             description = document.selectFirst("div.space-y-4 > p")?.text().takeUnless(String?::isNullOrBlank)
                 ?: document.selectFirst("div:has(>h1) + div")?.text()
             genre = document.select("h3:contains(Tags) + div a").joinToString { it.text() }

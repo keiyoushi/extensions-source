@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.multisrc.hiper
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -30,7 +30,7 @@ class MangaDto(
     fun toSManga(mangaPath: String) = SManga.create().apply {
         title = this@MangaDto.title
         description = synopsis
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         artist = artists?.joinToString()
         author = authors?.joinToString()
         genre = ((genres ?: emptyList()) + listOfNotNull(type, contentRating)).joinToString()
@@ -58,8 +58,8 @@ class ChapterDto(
 ) {
     fun toSChapter(mangaPath: String, isDuplicate: Boolean = false) = SChapter.create().apply {
         name = buildChapterName()
-        chapter_number = number
-        date_upload = Instant.parseOrNull(createdAt)?.toEpochMilliseconds() ?: 0L
+        chapterNumber = number
+        dateUpload = Instant.parseOrNull(createdAt)?.toEpochMilliseconds() ?: 0L
         url = "$mangaPath/" + (if (isDuplicate) "$id" else "$number")
         memo = buildJsonObject {
             put("chapterId", id)

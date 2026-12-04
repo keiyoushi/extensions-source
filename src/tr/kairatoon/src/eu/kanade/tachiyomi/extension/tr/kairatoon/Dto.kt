@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.tr.kairatoon
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -35,7 +35,7 @@ class WebtoonDto(
     fun toSManga(baseUrl: HttpUrl) = SManga.create().apply {
         url = "/webtoon/$slug"
         title = this@WebtoonDto.title
-        thumbnail_url = coverImagePath?.let { baseUrl.resolve(it)?.toString() }
+        thumbnailUrl = coverImagePath?.let { baseUrl.resolve(it)?.toString() }
         author = this@WebtoonDto.author?.takeIf(String::isNotBlank)
         artist = this@WebtoonDto.artist?.takeIf(String::isNotBlank)
         genre = (listOf(type.replaceFirstChar(Char::uppercase)) + genres + tags).distinct().joinToString()
@@ -67,8 +67,8 @@ class ChapterDto(
         // The site's chapter links: /bolum-15, or /bolum-15.5
         url = "$mangaUrl/bolum-${number.toString().removeSuffix(".0")}"
         name = if (isPremiumActive) "🔒 $title" else title
-        chapter_number = number
-        date_upload = Instant.tryParse(createdAt)
+        chapterNumber = number
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

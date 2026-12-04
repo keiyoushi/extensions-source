@@ -5,15 +5,15 @@ import eu.kanade.tachiyomi.multisrc.zeistmanga.Status
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistManga
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistMangaDto
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistMangaEntryDto
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -58,7 +58,7 @@ abstract class HibonBlScanlation : ZeistManga() {
             client.get(seriesUrl, Fetch.XHR).parseAs<ZeistMangaDto>().feed?.entry?.firstOrNull() ?: return null
         }
         if (MANGA_LABEL !in series.labels()) return null
-        return getMangaUpdate(series.toSManga(baseUrl), emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(series.toSManga(baseUrl), emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(
@@ -74,7 +74,7 @@ abstract class HibonBlScanlation : ZeistManga() {
     override fun mangaDetailsParse(document: Document) = SManga.create().apply {
         val heading = document.selectFirst("h1[itemprop=name]")!!
         title = heading.text()
-        thumbnail_url = document.selectFirst("#post-body .tab-content img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("#post-body .tab-content img")?.absUrl("src")
         val info = document.select("#extra-info dl").mapNotNull { row ->
             val name = row.selectFirst("dt")?.text()?.removeSuffix(":") ?: return@mapNotNull null
             row.selectFirst("dd")?.text()?.let { name to it }
@@ -90,7 +90,7 @@ abstract class HibonBlScanlation : ZeistManga() {
             "cancelado" -> SManga.CANCELLED
             else -> SManga.UNKNOWN
         }
-        if (state == "One-shot") update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        if (state == "One-shot") updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#synopsis"))
             .apply { info.filterKeys { it !in CREDITS }.forEach { (name, value) -> field(name, value) } }

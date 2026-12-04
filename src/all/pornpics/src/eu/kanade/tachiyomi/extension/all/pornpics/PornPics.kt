@@ -4,10 +4,6 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.lib.i18n.Intl
@@ -16,6 +12,10 @@ import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferences
@@ -55,10 +55,10 @@ abstract class PornPics :
     )
 
     // Popular
-    override suspend fun getPopularManga(page: Int) = getMangasPage(page, popular = true)
+    override suspend fun getPopularMangaList(page: Int) = getMangasPage(page, popular = true)
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int) = getMangasPage(page, popular = false)
+    override suspend fun getLatestMangaList(page: Int) = getMangasPage(page, popular = false)
 
     // MangasPage
     private val mangaSelector = "#main li.thumbwook > a.rel-link"
@@ -75,7 +75,7 @@ abstract class PornPics :
                 SManga.create().apply {
                     setUrlWithoutDomain(it.url)
                     title = it.title
-                    thumbnail_url = it.thumbnailUrl
+                    thumbnailUrl = it.thumbnailUrl
                 }
             }
         } else {
@@ -84,7 +84,7 @@ abstract class PornPics :
                 SManga.create().apply {
                     setUrlWithoutDomain(it.absUrl("href"))
                     title = imgEl.attr("alt")
-                    thumbnail_url = imgEl.absUrl("data-src")
+                    thumbnailUrl = imgEl.absUrl("data-src")
                 }
             }
         }
@@ -181,8 +181,8 @@ abstract class PornPics :
             url = manga.url
             title = document.selectFirst(".gallery-title h1")?.text()
                 ?: imgEl.attr("alt")
-            thumbnail_url = manga.thumbnail_url ?: imgEl.absUrl("data-src")
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            thumbnailUrl = manga.thumbnailUrl ?: imgEl.absUrl("data-src")
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             status = SManga.COMPLETED
             author = infoEl?.select("div.gallery-info__item:nth-child(2) a")?.joinToString { it.text() }
             genre = infoEl?.select("div.gallery-info__item:not(:nth-child(2)) a")?.joinToString { it.text() }
@@ -193,7 +193,7 @@ abstract class PornPics :
             updatedManga,
             listOf(
                 SChapter.create().apply {
-                    chapter_number = 0F
+                    chapterNumber = 0F
                     setUrlWithoutDomain(manga.url)
                     name = intl["chapter.name.default"]
                 },

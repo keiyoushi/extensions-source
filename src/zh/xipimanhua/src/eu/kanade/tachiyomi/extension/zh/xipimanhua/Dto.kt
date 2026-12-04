@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.xipimanhua
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -50,7 +50,7 @@ class SearchItemDto(
 private fun mangaOf(worksPath: String, title: String, cover: String?) = SManga.create().apply {
     url = worksPath.substringBefore('-')
     this.title = title.trim()
-    thumbnail_url = cover?.let { COVER_URL + it }
+    thumbnailUrl = cover?.let { COVER_URL + it }
 }
 
 @Serializable
@@ -74,7 +74,7 @@ class MangaDto(
             "hiatus" -> SManga.ON_HIATUS
             else -> SManga.UNKNOWN
         }
-        thumbnail_url = cover?.let { COVER_URL + it }
+        thumbnailUrl = cover?.let { COVER_URL + it }
     }
 }
 
@@ -96,7 +96,7 @@ class ChapterDto(
     fun toSChapter() = SChapter.create().apply {
         url = hid
         name = title
-        date_upload = Instant.tryParse(updatedAt)
+        dateUpload = Instant.tryParse(updatedAt)
     }
 }
 

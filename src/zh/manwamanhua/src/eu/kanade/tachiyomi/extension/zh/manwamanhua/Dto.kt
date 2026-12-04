@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.manwamanhua
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -60,7 +60,7 @@ class ComicItemDto(
 private fun listingManga(id: String, title: String, cover: String, author: String, tags: String) = SManga.create().apply {
     url = id
     this.title = title.unescape()
-    thumbnail_url = cover
+    thumbnailUrl = cover
     this.author = author.toAuthors()
     genre = tags.toTagList().joinToString().ifEmpty { null }
 }
@@ -80,7 +80,7 @@ class ComicDto(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = this@ComicDto.title.unescape()
-        thumbnail_url = cover
+        thumbnailUrl = cover
         author = this@ComicDto.author?.toAuthors()
         val tagList = tags?.toTagList().orEmpty()
         genre = (listOfNotNull(areaId?.let(AREAS::get)?.takeIf { it !in tagList }) + tagList).joinToString().ifEmpty { null }
@@ -117,7 +117,7 @@ class ChapterDto(
         url = "/comic/$comicId/$id"
         name = title.unescape()
         scanlator = TAIWAN_EDITION.takeIf { it in name }
-        date_upload = createTime * 1000
+        dateUpload = createTime * 1000
     }
 }
 

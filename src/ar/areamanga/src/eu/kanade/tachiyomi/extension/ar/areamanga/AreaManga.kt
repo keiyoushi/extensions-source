@@ -2,12 +2,12 @@ package eu.kanade.tachiyomi.extension.ar.areamanga
 
 import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesia
 import eu.kanade.tachiyomi.network.POST
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.Serializable
 import okhttp3.FormBody
@@ -40,7 +40,7 @@ abstract class AreaManga : MangaThemesia() {
 
     override fun chapterFromElement(element: Element): SChapter = super.chapterFromElement(element).apply {
         name = element.selectFirst(".chap-num")!!.text().ifEmpty { name }
-        date_upload = element.selectFirst(".chap-date")?.text()?.parseChapterDate() ?: date_upload
+        dateUpload = element.selectFirst(".chap-date")?.text()?.parseChapterDate() ?: dateUpload
     }
 
     protected fun pageListParseApiRequest(document: Document): Request {

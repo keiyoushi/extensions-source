@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.theblank
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -52,7 +52,7 @@ class SeriesDto(
         url = uid
         title = this@SeriesDto.title
         memo = buildJsonObject { put("slug", slug) }
-        thumbnail_url = cover?.let { "http://$LOOPBACK_HOST/series/$uid/cover?v=${it.version}" }
+        thumbnailUrl = cover?.let { "http://$LOOPBACK_HOST/series/$uid/cover?v=${it.version}" }
         author = authors.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
         genre = (listOfNotNull(type) + genres).joinToString()
@@ -84,8 +84,8 @@ class ChapterDto(
         name = title
         scanlator = seriesTeams.joinToString().ifEmpty { null }
         seriesSlug?.let { memo = buildJsonObject { put("slug", it) } }
-        chapter_number = chapterNumber
-        date_upload = Instant.tryParse(publishedAt)
+        this.chapterNumber = chapterNumber
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.manganelo
 
 import eu.kanade.tachiyomi.multisrc.mangabox.MangaBox
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SManga
 
 @Source
 abstract class Manganato : MangaBox() {

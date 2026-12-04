@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.eightmusesxxx
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -28,7 +28,7 @@ class ComicDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = name
-        thumbnail_url = pages.firstOrNull { it.label == "cover" }?.imageUrl
+        thumbnailUrl = pages.firstOrNull { it.label == "cover" }?.imageUrl
         genre = categories.joinToString().ifEmpty { null }
         description = MarkdownDescription.Builder()
             .description(this@ComicDto.description)

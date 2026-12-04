@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.extension.pt.baozinho
 
 import eu.kanade.tachiyomi.network.HttpException
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -104,7 +104,7 @@ class WorkDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = workTitle
-        thumbnail_url = image?.let { "$CDN_URL/$it" }
+        thumbnailUrl = image?.let { "$CDN_URL/$it" }
         author = authorInfo?.name
         artist = artistName
         description = descriptionMarkdown()
@@ -134,8 +134,8 @@ class ChapterDto(
     fun toSChapter(slug: String, unlocked: Set<Int> = emptySet()) = SChapter.create().apply {
         url = path(slug)
         name = displayName(unlocked)
-        chapter_number = number
-        date_upload = uploadDate
+        chapterNumber = number
+        dateUpload = uploadDate
         memo = buildJsonObject { put("id", id.toString()) }
     }
 }

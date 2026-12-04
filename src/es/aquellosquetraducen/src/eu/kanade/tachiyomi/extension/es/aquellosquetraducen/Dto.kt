@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.aquellosquetraducen
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -34,7 +34,7 @@ class WorkDto(
         url = "/obra.html?id=$id"
         title = titulo
         // The site keeps either a Drive file ID or a Drive link
-        thumbnail_url = portadaUrl?.let { cover ->
+        thumbnailUrl = portadaUrl?.let { cover ->
             driveIdRegex.find(cover)?.let { driveImageUrl(it.value) } ?: cover
         }
         description = MarkdownDescription.Builder()
@@ -68,6 +68,6 @@ class FileDto(
     fun toSChapter(workId: String) = SChapter.create().apply {
         url = "/lector.html?obra=$workId&cap=$id"
         name = "Capítulo ${this@FileDto.name}"
-        date_upload = Instant.tryParse(createdTime)
+        dateUpload = Instant.tryParse(createdTime)
     }
 }

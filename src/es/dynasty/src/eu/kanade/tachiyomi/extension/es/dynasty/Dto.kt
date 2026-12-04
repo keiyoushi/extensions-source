@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.dynasty
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -34,7 +34,7 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         title = this@MangaDto.title
         url = "$id|$slug"
-        thumbnail_url = coverImage
+        thumbnailUrl = coverImage
         description = this@MangaDto.description
         author = this@MangaDto.author?.takeIf { it.isNotBlank() }
         artist = this@MangaDto.artist?.takeIf { it.isNotBlank() }
@@ -74,7 +74,7 @@ class ChapterDto(
         }
         if (name.isEmpty()) name = "Capítulo"
         url = id.toString()
-        date_upload = Instant.tryParse(createdAt)
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

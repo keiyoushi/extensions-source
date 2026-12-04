@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.id.komikindo
 
 import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesia
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.SManga
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
@@ -19,7 +19,7 @@ abstract class Komikindo : MangaThemesia() {
     }
 
     override fun mangaDetailsParse(document: Document): SManga = super.mangaDetailsParse(document).apply {
-        thumbnail_url = thumbnail_url
+        thumbnailUrl = thumbnailUrl
             ?.toHttpUrlOrNull()
             ?.takeIf { it.queryParameter("resize") == null }
             ?.newBuilder()

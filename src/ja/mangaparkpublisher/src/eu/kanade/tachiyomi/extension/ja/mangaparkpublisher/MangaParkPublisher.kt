@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.ja.mangaparkpublisher
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.XorInterceptor
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.parseAs
@@ -46,9 +46,9 @@ abstract class MangaParkPublisher : KeiSource() {
         }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get("$baseUrl/ranking?target=all", Fetch.DOCUMENT).toMangasPage()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get("$baseUrl/ranking?target=all", Fetch.DOCUMENT).toMangasPage()
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = client.get("$baseUrl/series", Fetch.DOCUMENT).toMangasPage()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = client.get("$baseUrl/series", Fetch.DOCUMENT).toMangasPage()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val filter = filters.firstInstance<TypeFilter>()
@@ -74,7 +74,7 @@ abstract class MangaParkPublisher : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(it.absUrl("href"))
                 title = it.selectFirst("div.info h3")!!.text()
-                thumbnail_url = it.selectFirst("div.thumb > img")?.absUrl("src")
+                thumbnailUrl = it.selectFirst("div.thumb > img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, false)
@@ -92,7 +92,7 @@ abstract class MangaParkPublisher : KeiSource() {
             title = titleInfo.selectFirst("h1")!!.text()
             author = titleInfo.selectFirst("p.author")?.text()
             description = document.selectFirst("p.explanation")?.text()
-            thumbnail_url = document.selectFirst("div.titleThumb img")?.absUrl("src")
+            thumbnailUrl = document.selectFirst("div.titleThumb img")?.absUrl("src")
             genre = titleInfo.select("div.titleCategory ul li a").joinToString { it.text() }
             val statusText = titleInfo.selectFirst("div.tag ul li a")?.text()
             status = when {
@@ -109,8 +109,8 @@ abstract class MangaParkPublisher : KeiSource() {
                 val title = it.selectFirst("p.chapterTitle")!!.text()
                 val isFree = it.selectFirst("div.free-badge img") != null
                 name = if (isFree) "\uD83C\uDD93 $title" else title
-                date_upload = dateFormat.tryParseDate(it.selectFirst("div.date span")?.text())
-                chapter_number = it.attr("data-chapter-name").toFloat()
+                dateUpload = dateFormat.tryParseDate(it.selectFirst("div.date span")?.text())
+                chapterNumber = it.attr("data-chapter-name").toFloat()
                 memo = buildJsonObject {
                     put("slug", manga.url)
                 }

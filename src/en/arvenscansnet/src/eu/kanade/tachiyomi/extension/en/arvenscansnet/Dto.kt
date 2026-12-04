@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.arvenscansnet
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -44,7 +44,7 @@ class WorkDto(
     fun toSManga(apiUrl: String, detailsGenres: List<GenreDto>? = null) = SManga.create().apply {
         url = id
         title = this@WorkDto.title
-        thumbnail_url = coverUrl?.let { apiUrl + it }
+        thumbnailUrl = coverUrl?.let { apiUrl + it }
         author = this@WorkDto.author?.takeIf { it.isNotBlank() }
         status = when (this@WorkDto.status?.lowercase()) {
             "ongoing" -> SManga.ONGOING
@@ -87,8 +87,8 @@ class ChapterDto(
             val chapterTitle = title.replace(WHITESPACE, " ").trim()
             if (chapterTitle.isNotEmpty()) append(" — ", chapterTitle)
         }
-        chapter_number = number.toFloat()
-        date_upload = Instant.tryParse(createdAt)
+        chapterNumber = number.toFloat()
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

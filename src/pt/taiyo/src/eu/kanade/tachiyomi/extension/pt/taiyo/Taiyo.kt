@@ -2,10 +2,6 @@ package eu.kanade.tachiyomi.extension.pt.taiyo
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -13,6 +9,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
@@ -30,11 +30,11 @@ abstract class Taiyo : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(0)))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(0)))
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val allowedRatings = DEFAULT_CONTENT_RATINGS.joinToString(",")
         val url = "$API_URL/chapters/latest".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
@@ -53,7 +53,7 @@ abstract class Taiyo : KeiSource() {
                 SManga.create().apply {
                     this.url = "/media/${item.mediaId}"
                     title = item.mediaTitle
-                    thumbnail_url = item.mediaCoverUrl
+                    thumbnailUrl = item.mediaCoverUrl
                 }
             }
 
@@ -128,7 +128,7 @@ abstract class Taiyo : KeiSource() {
                 url = "/media/${item.id}"
                 title = item.mainTitle?.title
                     ?: item.titles.first()
-                thumbnail_url = item.coverUrl
+                thumbnailUrl = item.coverUrl
             }
         }
 
@@ -170,7 +170,7 @@ abstract class Taiyo : KeiSource() {
                     ?: media.titles.maxByOrNull { it.priority }?.title
                 )!!
 
-            thumbnail_url = media.covers.firstOrNull { it.isMainCover }?.url
+            thumbnailUrl = media.covers.firstOrNull { it.isMainCover }?.url
                 ?: media.covers.firstOrNull()?.url
 
             author = media.staffs
@@ -237,7 +237,7 @@ abstract class Taiyo : KeiSource() {
                         .filter { !it.isExternal && it.language.equals("pt_br", ignoreCase = true) }
                         .map {
                             SChapter.create().apply {
-                                chapter_number = it.number
+                                chapterNumber = it.number
                                 name = buildString {
                                     it.volume?.takeIf { v -> v.isNotBlank() }?.let { v -> append("Vol.$v ") }
                                     append("Cap.${it.number.toString().removeSuffix(".0")}")
@@ -248,7 +248,7 @@ abstract class Taiyo : KeiSource() {
                                     .takeIf { s -> s.isNotBlank() }
                                     ?: it.uploader?.bestName?.let { u -> "@$u" }
                                     ?: "Sem grupo"
-                                date_upload = Instant.tryParse(it.createdAt)
+                                dateUpload = Instant.tryParse(it.createdAt)
                             }
                         },
                 )
@@ -258,7 +258,7 @@ abstract class Taiyo : KeiSource() {
             } while (hasNext)
         }
 
-        return chapters.sortedByDescending { it.chapter_number }
+        return chapters.sortedByDescending { it.chapterNumber }
     }
 
     // =============================== Pages ================================

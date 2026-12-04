@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.pt.argoscomics
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -42,7 +42,7 @@ open class MangaDto(
 ) {
     fun toSManga() = SManga.create().apply {
         this.title = this@MangaDto.title
-        this.thumbnail_url = this@MangaDto.thumbnail
+        this.thumbnailUrl = this@MangaDto.thumbnail
         this.url = "/${this@MangaDto.id}/${this@MangaDto.slug}"
         this.status = when (this@MangaDto.status.lowercase()) {
             "active", "up_to_date" -> SManga.ONGOING
@@ -71,7 +71,7 @@ class MangaDetailsDto(
 
     fun toSManga() = SManga.create().apply {
         this.title = this@MangaDetailsDto.title
-        this.thumbnail_url = this@MangaDetailsDto.thumbnail
+        this.thumbnailUrl = this@MangaDetailsDto.thumbnail
         this.status = when (this@MangaDetailsDto.status.lowercase()) {
             "active", "up_to_date", "coming_soon" -> SManga.ONGOING
             "hiatus" -> SManga.ON_HIATUS
@@ -118,9 +118,9 @@ class VolumeChapterDto(
     fun toChapterList(pathSegment: String): List<SChapter> = volumes.flatMap(ChapterListDto::chapters).map {
         SChapter.create().apply {
             name = it.number.toString()
-            chapter_number = it.number
-            date_upload = DATE_FORMAT.tryParse(it.createdAt)
-            url = "$pathSegment/capitulo/$chapter_number"
+            chapterNumber = it.number
+            dateUpload = DATE_FORMAT.tryParse(it.createdAt)
+            url = "$pathSegment/capitulo/$chapterNumber"
         }
     }
     companion object {

@@ -1,10 +1,6 @@
 package eu.kanade.tachiyomi.extension.ko.nameetoon
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -12,6 +8,10 @@ import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.MirrorPreferences
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -43,9 +43,9 @@ abstract class NameeToon : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -83,7 +83,7 @@ abstract class NameeToon : KeiSource() {
         if (!FRONT_HOST.matches(url.host) || url.pathSegments.lastOrNull() != "list.php") return null
         val id = url.queryParameter("i")?.takeIf { it.all(Char::isDigit) } ?: return null
         val manga = SManga.create().apply { this.url = id }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/list.php?i=${manga.url}"
@@ -110,7 +110,7 @@ abstract class NameeToon : KeiSource() {
         return SManga.create().apply {
             url = id
             this.title = title
-            thumbnail_url = document.selectFirst(".list_p_img img, .toon_sum_img img, .list_page_head img")?.absUrl("src")
+            thumbnailUrl = document.selectFirst(".list_p_img img, .toon_sum_img img, .list_page_head img")?.absUrl("src")
             author = entry?.author
             description = MarkdownDescription.Builder()
                 .info(entry?.company)
@@ -133,7 +133,7 @@ abstract class NameeToon : KeiSource() {
         SChapter.create().apply {
             url = link.absUrl("href").toHttpUrl().queryParameter("wi")!!
             name = link.text()
-            date_upload = parseDate(item.selectFirst(".l_d_d")?.text())
+            dateUpload = parseDate(item.selectFirst(".l_d_d")?.text())
         }
     }
 

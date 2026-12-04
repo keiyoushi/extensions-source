@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.gocomics
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.Serializable
 
@@ -29,7 +29,7 @@ class FeatureDto(
         title = name
         author = creators.joinToString().ifEmpty { null }
         genre = categories.joinToString { it.name }.ifEmpty { null }
-        thumbnail_url = badgeImage?.url
+        thumbnailUrl = badgeImage?.url
     }
 }
 

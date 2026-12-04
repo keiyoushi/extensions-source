@@ -5,10 +5,6 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.clipstudioreader.ClipStudioReaderInterceptor
 import keiyoushi.lib.clipstudioreader.fetchPages
@@ -18,6 +14,10 @@ import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
@@ -65,9 +65,9 @@ abstract class Honto :
     // load desktop selectors and avoid session mismatch due to different UAs
     override fun Headers.Builder.configureHeaders() = set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36")
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 1 }))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 1 }))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 2 }))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 2 }))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val genre = filters.firstInstanceOrNull<GenreFilter>()?.value.orEmpty()
@@ -91,8 +91,8 @@ abstract class Honto :
         val mangas = document.select("div.stBoxLine01 > div.stProduct02").map {
             SManga.create().apply {
                 title = it.selectFirst("a.dyTitle")!!.text()
-                thumbnail_url = it.selectFirst("img.dyImage")?.absUrl("data-src")
-                url = thumbnail_url!!.toHttpUrl().pathSegments.last().substringBefore("_")
+                thumbnailUrl = it.selectFirst("img.dyImage")?.absUrl("data-src")
+                url = thumbnailUrl!!.toHttpUrl().pathSegments.last().substringBefore("_")
             }
         }
         val hasNextPage = document.selectFirst("ul.stPager li.stNext a") != null
@@ -115,7 +115,7 @@ abstract class Honto :
                 description = document.selectFirst("p.accordion-more-info__content")?.textOrNull()
                 genre = document.select("#stTopicPath a[href*=/ebook/gr/]").joinToString { it.text() }
                 status = if (document.selectFirst(".product-info-icon-area__conclusion-icon") != null) SManga.COMPLETED else SManga.ONGOING
-                thumbnail_url = document.selectFirst("#product-detail__main-image img")?.absUrl("src")
+                thumbnailUrl = document.selectFirst("#product-detail__main-image img")?.absUrl("src")
             }
         }
 
@@ -162,7 +162,7 @@ abstract class Honto :
                     SChapter.create().apply {
                         url = id
                         name = if (isOwned || isFree) link.text() else "🔒 ${link.text()}"
-                        date_upload = dateFormat.tryParseDate(releaseDate)
+                        dateUpload = dateFormat.tryParseDate(releaseDate)
                         memo = buildJsonObject {
                             when {
                                 isOwned -> put("owned", true)

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.ja.senmanga
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -28,7 +28,7 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         this.title = this@SeriesDto.title
         this.url = slug
-        this.thumbnail_url = cover
+        this.thumbnailUrl = cover
         this.description = this@SeriesDto.description
         this.genre = this@SeriesDto.genre
         this.status = parseStatus(this@SeriesDto.status)

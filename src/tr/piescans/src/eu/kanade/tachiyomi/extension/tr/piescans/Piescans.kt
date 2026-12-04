@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.tr.piescans
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -30,10 +30,10 @@ import java.util.Locale
 @Source
 abstract class Piescans : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", getFilters())
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", getFilters())
 
     // The home page's latest updates are paged by this call of its widget
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val body = FormBody.Builder()
             .add("action", "kitmanga_load_chapters_page")
             .add("page", page.toString())
@@ -46,7 +46,7 @@ abstract class Piescans : KeiSource() {
                 val link = box.selectFirst(".title a")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = box.selectFirst(".poster img")?.fullSize()
+                thumbnailUrl = box.selectFirst(".poster img")?.fullSize()
             }
         }
         return MangasPage(mangas, page < data.maxPages)
@@ -67,7 +67,7 @@ abstract class Piescans : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.selectFirst(".cover-card-title")!!.text()
-                thumbnail_url = link.selectFirst("img")?.fullSize()
+                thumbnailUrl = link.selectFirst("img")?.fullSize()
             }
         }
         return MangasPage(mangas, document.selectFirst(".kitmanga-pagenavi .naviright a") != null)
@@ -87,7 +87,7 @@ abstract class Piescans : KeiSource() {
     private fun parseDetails(document: Document, path: String) = SManga.create().apply {
         url = path
         title = document.selectFirst("h1.kp-title")!!.ownText()
-        thumbnail_url = document.selectFirst(".kp-poster img")?.fullSize()
+        thumbnailUrl = document.selectFirst(".kp-poster img")?.fullSize()
         val type = document.selectFirst(".kp-badge-type")?.text()?.substringBefore('·')?.trim()
         genre = (listOfNotNull(type) + document.select(".kp-meta-genres a.kp-genre-pill").map { it.text() })
             .distinct()
@@ -111,7 +111,7 @@ abstract class Piescans : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             name = link.selectFirst(".kp-chapter-text")!!.text()
-            date_upload = DATE_FORMAT.tryParseDate(link.selectFirst(".chapter-date")?.text(), ZONE)
+            dateUpload = DATE_FORMAT.tryParseDate(link.selectFirst(".chapter-date")?.text(), ZONE)
         }
     }
 
@@ -129,7 +129,7 @@ abstract class Piescans : KeiSource() {
                 ?: return null
             else -> return null
         }
-        return getMangaUpdate(SManga.create().apply { this.url = seriesPath }, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(SManga.create().apply { this.url = seriesPath }, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()

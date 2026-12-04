@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.tr.strayfansub
 
 import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesia
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
 
 @Source
 abstract class StrayFansub : MangaThemesia() {

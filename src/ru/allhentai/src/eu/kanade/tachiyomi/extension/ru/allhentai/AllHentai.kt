@@ -4,12 +4,12 @@ import eu.kanade.tachiyomi.multisrc.grouple.FiltersAPIResponse
 import eu.kanade.tachiyomi.multisrc.grouple.FiltersData
 import eu.kanade.tachiyomi.multisrc.grouple.GroupLe
 import eu.kanade.tachiyomi.multisrc.grouple.YearsData
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -59,7 +59,7 @@ abstract class AllHentai : GroupLe() {
             SManga.create().apply {
                 setUrlWithoutDomain(it.selectFirst(".desc h3 a")?.absUrl("href") ?: return@mapNotNull null)
                 title = it.selectFirst(".desc h3 a")?.attr("title") ?: return@mapNotNull null
-                thumbnail_url = it.selectFirst("img.img-fluid")?.attr("data-original") ?: ""
+                thumbnailUrl = it.selectFirst("img.img-fluid")?.attr("data-original") ?: ""
             }
         }
     }

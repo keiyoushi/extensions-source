@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.mangaplus
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 
@@ -109,7 +109,7 @@ class Title(
         title = name
         author = this@Title.author?.replace(" / ", ", ")
         artist = author
-        thumbnail_url = portraitImageUrl
+        thumbnailUrl = portraitImageUrl
         url = "#/titles/$titleId"
     }
 }
@@ -211,9 +211,9 @@ class Chapter(
         } else {
             "${this@Chapter.name} - $subTitle"
         }
-        date_upload = 1000L * startTimeStamp
+        dateUpload = 1000L * startTimeStamp
         url = "#/viewer/$chapterId"
-        chapter_number = this@Chapter.name.substringAfter("#").toFloatOrNull() ?: -1f
+        chapterNumber = this@Chapter.name.substringAfter("#").toFloatOrNull() ?: -1f
         scanlator = "MANGA Plus"
     }
 }

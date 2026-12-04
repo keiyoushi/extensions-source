@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.teamshadowi
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -27,7 +27,7 @@ class Series(
     fun toSManga() = SManga.create().apply {
         title = this@Series.title
         url = "/series/${this@Series.slug}"
-        thumbnail_url = this@Series.thumbnailUrl
+        thumbnailUrl = this@Series.thumbnailUrl
         status = when (this@Series.status?.lowercase()) {
             "ongoing" -> SManga.ONGOING
             "completed" -> SManga.COMPLETED

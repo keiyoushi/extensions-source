@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.es.plottwistnofansub
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -32,11 +32,11 @@ abstract class PlotTwistNoFansub : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int) = getMangaList(page, "", "trending")
+    override suspend fun getPopularMangaList(page: Int) = getMangaList(page, "", "trending")
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int) = getMangaList(page, "", "latest3")
+    override suspend fun getLatestMangaList(page: Int) = getMangaList(page, "", "latest3")
 
     // =============================== Search ===============================
 
@@ -83,7 +83,7 @@ abstract class PlotTwistNoFansub : KeiSource() {
                 title = a.attr("title").takeIf { it.isNotEmpty() }
                     ?: element.selectFirst("figcaption")?.text()
                     ?: throw Exception("Missing title for manga at ${a.attr("href")}")
-                thumbnail_url = element.selectFirst("img")?.imgAttr()
+                thumbnailUrl = element.selectFirst("img")?.imgAttr()
             }
         }
 
@@ -115,7 +115,7 @@ abstract class PlotTwistNoFansub : KeiSource() {
             ?: document.selectFirst(".post-title h1")?.text()
             ?: throw Exception("Manga title not found")
 
-        thumbnail_url = document.selectFirst(".mn-detail-cover-frame img")?.imgAttr()
+        thumbnailUrl = document.selectFirst(".mn-detail-cover-frame img")?.imgAttr()
             ?: document.selectFirst(".summary_image img")?.imgAttr()
 
         description = document.selectFirst(".mn-detail-synopsis")?.text()
@@ -170,7 +170,7 @@ abstract class PlotTwistNoFansub : KeiSource() {
                         append("Capítulo $num")
                         if (extend.isNotEmpty()) append(" - $extend")
                     }
-                    date_upload = dateFormat.tryParseDate(dateText)
+                    dateUpload = dateFormat.tryParseDate(dateText)
                 },
             )
         }

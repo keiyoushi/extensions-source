@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.vi.loppytoon
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -40,11 +40,11 @@ abstract class LoppyToon : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaPage(client.get("$baseUrl/the-loai?type=1&sort=views&page=$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaPage(client.get("$baseUrl/the-loai?type=1&sort=views&page=$page", Fetch.DOCUMENT).asJsoup())
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaPage(client.get("$baseUrl/the-loai?page=$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaPage(client.get("$baseUrl/the-loai?page=$page", Fetch.DOCUMENT).asJsoup())
 
     private fun parseMangaPage(document: Document): MangasPage {
         val mangaList = document.select("div.story-result-item, div.comic-item").mapNotNull(::mangaFromElement)
@@ -63,7 +63,7 @@ abstract class LoppyToon : KeiSource() {
                 ?.takeIf(String::isNotEmpty)
                 ?: element.selectFirst("img")?.attr("alt")?.takeIf(String::isNotEmpty)
                 ?: return null
-            thumbnail_url = element.selectFirst("a.story-result-cover img, .comic-cover img, img")?.absUrl("src")
+            thumbnailUrl = element.selectFirst("a.story-result-cover img, .comic-cover img, img")?.absUrl("src")
                 ?.normalizeThumbnailUrl()
         }
     }
@@ -99,7 +99,7 @@ abstract class LoppyToon : KeiSource() {
                 SManga.create().apply {
                     setUrlWithoutDomain(mangaUrl)
                     title = result.title.takeIf(String::isNotEmpty) ?: return@mapNotNull null
-                    thumbnail_url = result.cover?.let { cover ->
+                    thumbnailUrl = result.cover?.let { cover ->
                         if (cover.startsWith("http")) cover else "$baseUrl/storage/$cover"
                     }?.normalizeThumbnailUrl()
                 }
@@ -161,7 +161,7 @@ abstract class LoppyToon : KeiSource() {
             .filter { it.isNotEmpty() }
             .distinct()
             .joinToString()
-        thumbnail_url = document.selectFirst(".info-cover img.main-img, .info-cover img:not(.blur-bg), img.cover-image")
+        thumbnailUrl = document.selectFirst(".info-cover img.main-img, .info-cover img:not(.blur-bg), img.cover-image")
             ?.absUrl("src")?.normalizeThumbnailUrl()
 
         val altName = document.selectFirst("div.other-name p, div.other-name, span.meta-label:contains(Tên khác) + *")?.text()
@@ -222,7 +222,7 @@ abstract class LoppyToon : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(chapterUrl)
             name = chapterName
-            date_upload = element.selectFirst("span.chapter-date")?.text().toDate()
+            dateUpload = element.selectFirst("span.chapter-date")?.text().toDate()
         }
     }
 

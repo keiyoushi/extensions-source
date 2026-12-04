@@ -2,8 +2,8 @@ package eu.kanade.tachiyomi.extension.all.manhwaclubnet
 
 import eu.kanade.tachiyomi.multisrc.madara.Madara
 import eu.kanade.tachiyomi.multisrc.madara.MadaraBase.ChapterMode
-import eu.kanade.tachiyomi.source.model.SChapter
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SChapter
 import org.jsoup.nodes.Document
 
 @Source

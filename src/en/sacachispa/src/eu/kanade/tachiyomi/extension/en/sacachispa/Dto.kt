@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.sacachispa
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -52,7 +52,7 @@ class MangaListDto(
         url = id
         memo = buildJsonObject { put("slug", slug) }
         title = this@MangaListDto.title
-        thumbnail_url = cover?.toCoverUrl()
+        thumbnailUrl = cover?.toCoverUrl()
         author = authors.joinToString().ifEmpty { null }
         genre = genreList(demographic, genres)
         status = this@MangaListDto.status.toStatus()
@@ -81,7 +81,7 @@ class MangaDetailDto(
             put("slug", slug)
         }
         title = this@MangaDetailDto.title
-        thumbnail_url = cover?.toCoverUrl()
+        thumbnailUrl = cover?.toCoverUrl()
         author = authors.joinToString { it.name }.ifEmpty { null }
         artist = artists.joinToString { it.name }.ifEmpty { null }
         genre = genreList(demographic, genres.map { it.name })
@@ -137,8 +137,8 @@ class ReleaseDto(
                 append("Chapter ", chapter.chapter)
                 chapter.title?.takeIf { it.isNotBlank() }?.let { append(" - ", it) }
             }
-            chapter_number = chapter.chapter.toFloatOrNull() ?: -1f
-            date_upload = Instant.tryParse(publishedAt)
+            chapterNumber = chapter.chapter.toFloatOrNull() ?: -1f
+            dateUpload = Instant.tryParse(publishedAt)
         }
     }
 }

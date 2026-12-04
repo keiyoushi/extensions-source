@@ -2,10 +2,6 @@ package eu.kanade.tachiyomi.extension.all.dlsite
 
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.XorInterceptor
@@ -14,6 +10,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.decodeHex
@@ -75,9 +75,9 @@ abstract class DLsite : KeiSource() {
             },
         )
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", SortFilter.LATEST)
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", SortFilter.LATEST)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val section = filters.firstInstanceOrNull<SectionFilter>()?.value ?: "maniax"
@@ -163,7 +163,7 @@ abstract class DLsite : KeiSource() {
     private fun toSManga(workno: String, link: Element, coverCandidates: String?) = SManga.create().apply {
         url = workno
         title = link.attrOrNull("title") ?: link.text()
-        thumbnail_url = coverCandidates?.let(::coverUrl)
+        thumbnailUrl = coverCandidates?.let(::coverUrl)
         memo = buildJsonObject { put("site", link.absUrl("href").toHttpUrl().pathSegments.first()) }
     }
 
@@ -277,7 +277,7 @@ abstract class DLsite : KeiSource() {
         SChapter.create().apply {
             this.url = if (folders.size > 1) "$url/$folder" else url
             name = if (folders.size > 1) "$label - ${folder.substringAfterLast('/').ifEmpty { "/" }}" else label
-            date_upload = product.date
+            dateUpload = product.date
             this.memo = buildJsonObject {
                 memo()
                 put("folder", folder)

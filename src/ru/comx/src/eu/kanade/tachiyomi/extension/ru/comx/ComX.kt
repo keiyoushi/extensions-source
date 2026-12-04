@@ -8,10 +8,6 @@ import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -19,6 +15,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -54,9 +54,9 @@ abstract class ComX :
         rateLimit(3)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = searchCatalog(page, "rating")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = searchCatalog(page, "rating")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = searchCatalog(page, "editdate")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = searchCatalog(page, "editdate")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -153,7 +153,7 @@ abstract class ComX :
                     setUrlWithoutDomain(absUrl("href"))
                     title = ownText().localTitle()
                 }
-                thumbnail_url = element.selectFirst("img")?.imgAttr()
+                thumbnailUrl = element.selectFirst("img")?.imgAttr()
             }
         }
 
@@ -171,7 +171,7 @@ abstract class ComX :
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || !url.encodedPath.endsWith(".html")) return null
         val manga = SManga.create().apply { this.url = url.encodedPath }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(
@@ -196,7 +196,7 @@ abstract class ComX :
     private fun parseMangaDetails(document: Document, mangaUrl: String): SManga = SManga.create().apply {
         url = mangaUrl
         title = document.selectFirst("header.page__header h1")!!.text()
-        thumbnail_url = document.selectFirst("div.page__poster img")?.imgAttr()
+        thumbnailUrl = document.selectFirst("div.page__poster img")?.imgAttr()
 
         description = MarkdownDescription.Builder()
             .rating(
@@ -267,11 +267,11 @@ abstract class ComX :
         return data.chapters.asReversed().map { chap ->
             SChapter.create().apply {
                 url = "/reader/${data.comicId}/${chap.id}"
-                date_upload = dateFormat.tryParseDate(chap.date)
+                dateUpload = dateFormat.tryParseDate(chap.date)
 
                 val matchNumber = chapterNumberRegex.find(chap.title)?.groupValues[1]?.toFloatOrNull()
                 val anyNumber = chapterAnyNumberRegex.find(chap.title)?.groupValues[1]?.toFloatOrNull()
-                chapter_number = if (!firstChapter) {
+                chapterNumber = if (!firstChapter) {
                     if (chap.number != 0f) {
                         // Номер не надежен. Он может быть неверным, например:
                         // https://com-x.life/11082-chelovek-benzopila-2-2026.html#chapters
@@ -303,7 +303,7 @@ abstract class ComX :
                     chap.number
                 }
                 name = whitespacesRegex.replace(Parser.unescapeEntities(chap.title, false), " ").trim()
-                counter = chapter_number
+                counter = chapterNumber
             }
         }.asReversed()
     }
@@ -327,7 +327,7 @@ abstract class ComX :
         return related?.parseAs<List<RelatedComic>>()?.map {
             SManga.create().apply {
                 title = it.name
-                thumbnail_url = it.thumbnail
+                thumbnailUrl = it.thumbnail
                 setUrlWithoutDomain(it.url)
             }
         } ?: emptyList()

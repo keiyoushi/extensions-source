@@ -3,15 +3,15 @@
 package eu.kanade.tachiyomi.extension.tr.trmanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -26,7 +26,7 @@ abstract class TrManga : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/webtoon-listesi?sort=views&short_type=DESC&page=$page", Fetch.DOCUMENT).asJsoup()
         return mangaListFromDocument(document)
     }
@@ -40,12 +40,12 @@ abstract class TrManga : KeiSource() {
     private fun popularMangaFromElement(element: Element) = SManga.create().apply {
         setUrlWithoutDomain(element.absUrl("href"))
         title = element.selectFirst("span.line-clamp-2")?.text() ?: element.attr("title")
-        thumbnail_url = element.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("img")?.absUrl("src")
     }
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/son-eklenenler?page=$page", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("article:has(h3 a)").map { latestUpdatesFromElement(it) }
         val hasNextPage = document.selectFirst("a[rel=next]") != null
@@ -56,7 +56,7 @@ abstract class TrManga : KeiSource() {
         val link = element.selectFirst("h3 a")!!
         setUrlWithoutDomain(link.absUrl("href"))
         title = link.text()
-        thumbnail_url = element.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("img")?.absUrl("src")
     }
 
     // =============================== Search ===============================
@@ -130,7 +130,7 @@ abstract class TrManga : KeiSource() {
         genre = document.select("a.badge[href^=/tur/]").joinToString { it.text() }.takeIf { it.isNotEmpty() }
         status = document.selectFirst("dt:containsOwn(Durum) + dd")?.text()?.parseStatus() ?: SManga.UNKNOWN
         description = document.selectFirst("#wtiDesc")?.text()
-        thumbnail_url = document.selectFirst("meta[property=og:image]")?.attr("abs:content")
+        thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("abs:content")
     }
 
     private val statusOngoing = listOf("ongoing", "devam ediyor", "güncel")
@@ -153,10 +153,10 @@ abstract class TrManga : KeiSource() {
             append("Bölüm ", number)
             element.selectFirst(".wt-ch-n")?.text()?.takeIf { it.isNotEmpty() }?.let { append(" - ", it) }
         }
-        chapter_number = number.toFloatOrNull() ?: -1f
+        chapterNumber = number.toFloatOrNull() ?: -1f
         val meta = element.selectFirst(".wt-ch-m")
         scanlator = meta?.select("a.fs-chip")?.joinToString { it.text() }?.takeIf { it.isNotEmpty() }
-        date_upload = meta?.ownText()?.substringBefore("·")?.let { parseRelativeDate(it) } ?: 0L
+        dateUpload = meta?.ownText()?.substringBefore("·")?.let { parseRelativeDate(it) } ?: 0L
     }
 
     private fun parseRelativeDate(date: String): Long {

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.swordmangas
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -35,7 +35,7 @@ class SeriesDto(
     fun toSManga(english: Boolean) = SManga.create().apply {
         url = slug
         title = if (english) titleEn ?: this@SeriesDto.title else this@SeriesDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
         description = if (english) synopsisEn ?: synopsis else synopsis
         genre = (listOfNotNull(type) + genres).joinToString().ifEmpty { null }
         status = this@SeriesDto.status.orEmpty().lowercase().let {
@@ -62,8 +62,8 @@ class ChapterDto(
         url = "$slug/${number.toString().removeSuffix(".0")}"
         // Early access chapters, to unlock with the site's currency until they turn free
         name = if (isPaid && !canRead) "🔒 $title" else title
-        chapter_number = number
-        date_upload = Instant.tryParse(date)
+        chapterNumber = number
+        dateUpload = Instant.tryParse(date)
     }
 }
 

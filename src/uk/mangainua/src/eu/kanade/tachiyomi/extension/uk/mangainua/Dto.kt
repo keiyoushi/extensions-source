@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.uk.mangainua
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -27,7 +27,7 @@ class SearchManga(
 
         return SManga.create().apply {
             title = name
-            thumbnail_url = baseUrl.toHttpUrl().resolve(img).toString()
+            thumbnailUrl = baseUrl.toHttpUrl().resolve(img).toString()
             url = baseUrl.toHttpUrl().resolve(this@SearchManga.url)!!.encodedPath
             memo = buildJsonObject {
                 put("id", id.toString())
@@ -53,8 +53,8 @@ class Chapter(
     fun toSChapter(baseUrl: String) = SChapter.create().apply {
         url = baseUrl.toHttpUrl().resolve(link)!!.encodedPath
         scanlator = team.takeIf(String::isNotEmpty)
-        date_upload = date.times(1000L)
-        chapter_number = num.toFloatOrNull() ?: -1f
+        dateUpload = date.times(1000L)
+        chapterNumber = num.toFloatOrNull() ?: -1f
         name = buildString {
             append("Том $tom Розділ $num")
             this@Chapter.name.takeIf(String::isNotEmpty)?.let { append(" $it") }

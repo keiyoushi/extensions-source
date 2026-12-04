@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.ja.klto9
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -40,7 +40,7 @@ class Dto(
                     append(chapterName)
                 }
             }
-            date_upload = min(dateFormat.tryParseDateTime(lastUpdate), Clock.System.now().toEpochMilliseconds())
+            dateUpload = min(dateFormat.tryParseDateTime(lastUpdate), Clock.System.now().toEpochMilliseconds())
         }
     }
 }

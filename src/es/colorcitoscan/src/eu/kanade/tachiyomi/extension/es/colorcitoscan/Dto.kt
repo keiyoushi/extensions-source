@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.colorcitoscan
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -29,7 +29,7 @@ class ComicDataDto(
     fun toSManga(): SManga = SManga.create().apply {
         title = name
         url = "/ver/$slug"
-        thumbnail_url = urlImg
+        thumbnailUrl = urlImg
     }
 
     fun containsQuery(query: String): Boolean = name.contains(query, ignoreCase = true) ||
@@ -82,7 +82,7 @@ class ProjectDetailsDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = "/ver/$slug"
         title = name
-        thumbnail_url = urlImg
+        thumbnailUrl = urlImg
         description = sinopsis
         status = when (state?.estado?.lowercase(Locale.ROOT)) {
             "en emision", "en emisión" -> SManga.ONGOING
@@ -123,6 +123,6 @@ class ChapterDto(
         url = "/ver/$projectSlug/$slug"
         name = if (!num.isNullOrBlank()) "Capítulo $num" else slug
         scanlator = this@ChapterDto.name?.takeIf { it.isNotBlank() }
-        date_upload = Instant.tryParse(createdAt)
+        dateUpload = Instant.tryParse(createdAt)
     }
 }

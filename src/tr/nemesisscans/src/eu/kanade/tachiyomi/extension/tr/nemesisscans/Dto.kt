@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.tr.nemesisscans
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -51,7 +51,7 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = this@SeriesDto.title.english ?: this@SeriesDto.title.romaji
-        thumbnail_url = poster
+        thumbnailUrl = poster
         description = this@SeriesDto.description?.let {
             Jsoup.parseBodyFragment(it.replace("\n", "")).wholeText().trim()
         }
@@ -85,8 +85,8 @@ class EpisodeDto(
             append("Bölüm ", number)
             episodeName?.takeIf { it.isNotBlank() }?.let { append(" - ", it) }
         }
-        chapter_number = episodeNumber
-        date_upload = Instant.tryParse(createdAt)
+        chapterNumber = episodeNumber
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

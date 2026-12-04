@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.vi.suicaodex
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -61,7 +61,7 @@ class MangaDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = this@MangaDto.id
         title = this@MangaDto.title
-        thumbnail_url = cover?.url
+        thumbnailUrl = cover?.url
         this.description = this@MangaDto.description
         author = authors.joinToString { it.name }.ifEmpty { null }
         artist = artists.joinToString { it.name }.ifEmpty { null }
@@ -73,7 +73,7 @@ class MangaDto(
     fun toListSManga(): SManga = SManga.create().apply {
         url = this@MangaDto.id
         title = this@MangaDto.title
-        thumbnail_url = cover?.url
+        thumbnailUrl = cover?.url
         memo = buildJsonObject { put("slug", this@MangaDto.slug) }
     }
 }
@@ -99,8 +99,8 @@ class ChapterDto(
             }
             if (isEmpty()) append("Chapter")
         }
-        chapter_number = number?.toFloatOrNull() ?: -1f
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = number?.toFloatOrNull() ?: -1f
+        dateUpload = Instant.tryParse(publishedAt)
         scanlator = groups.joinToString { it.name }.ifEmpty { null }
     }
 }

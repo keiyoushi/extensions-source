@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.all.sandraandwoo
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import org.jsoup.nodes.Element
@@ -49,13 +49,13 @@ abstract class SandraAndWoo : KeiSource() {
             description = synopsis
             genre = genres
             status = state
-            thumbnail_url = thumbnail
+            thumbnailUrl = thumbnail
             setUrlWithoutDomain(archive)
         }
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(listOf(manga), false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(listOf(manga), false)
 
-    override suspend fun getLatestUpdates(page: Int) = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = MangasPage(emptyList(), false)
 
@@ -99,8 +99,8 @@ abstract class SandraAndWoo : KeiSource() {
         val chapter = SChapter.create().apply {
             url = path
             name = title
-            chapter_number = chapterNumber
-            date_upload = date
+            this.chapterNumber = chapterNumber
+            dateUpload = date
         }
 
         return Pair(chapterNumber, chapter)

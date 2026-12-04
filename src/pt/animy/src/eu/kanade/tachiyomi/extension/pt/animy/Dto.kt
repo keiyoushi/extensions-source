@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.pt.animy
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
 import java.time.ZoneId
@@ -49,7 +49,7 @@ class MangaItem(
         val manga = SManga.create()
         manga.url = id.toString()
         manga.title = t
-        manga.thumbnail_url = cover
+        manga.thumbnailUrl = cover
         manga.description = desc
         manga.author = au
         // "manhwa"/"manhua" kept in genre; plain "manga" is redundant for a manga source
@@ -75,7 +75,7 @@ class MangaDetails(
         val manga = SManga.create()
         manga.url = id.toString()
         manga.title = t
-        manga.thumbnail_url = cover
+        manga.thumbnailUrl = cover
         manga.description = desc
         manga.author = au
         manga.genre = if (type != null && type != "manga") (g + type).joinToString() else g.joinToString()
@@ -102,8 +102,8 @@ class ChapterDto(
         val n = number.toString().removeSuffix(".0")
         chapter.url = "$mangaId/$n"
         chapter.name = "Capítulo $n"
-        chapter.chapter_number = number.toFloat()
-        chapter.date_upload = dateFormat.tryParseDate(date, ZoneId.of("America/Sao_Paulo"))
+        chapter.chapterNumber = number.toFloat()
+        chapter.dateUpload = dateFormat.tryParseDate(date, ZoneId.of("America/Sao_Paulo"))
         return chapter
     }
 

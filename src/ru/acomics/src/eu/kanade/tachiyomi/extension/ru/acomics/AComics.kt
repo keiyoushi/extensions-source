@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.ru.acomics
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -33,10 +33,10 @@ abstract class AComics : KeiSource() {
     }
 
     // ============================== Popular ===============================
-    override suspend fun getPopularManga(page: Int): MangasPage = makeCatalogRequest("subscr_count", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = makeCatalogRequest("subscr_count", page)
 
     // ============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = makeCatalogRequest("last_update", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = makeCatalogRequest("last_update", page)
 
     // ============================== Search ===============================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = makeCatalogRequest("subscr_count", page, query, filters)
@@ -83,7 +83,7 @@ abstract class AComics : KeiSource() {
             val document = response.asJsoup()
             val mangas = document.select("section.serial-card").map { element ->
                 SManga.create().apply {
-                    thumbnail_url = element.selectFirst("a > img")?.absUrl("data-real-src")
+                    thumbnailUrl = element.selectFirst("a > img")?.absUrl("data-real-src")
                     element.selectFirst("h2 > a")!!.run {
                         setUrlWithoutDomain(attr("href") + "/about")
                         title = text()
@@ -135,7 +135,7 @@ abstract class AComics : KeiSource() {
 
         return (count downTo 1).map {
             SChapter.create().apply {
-                chapter_number = it.toFloat()
+                chapterNumber = it.toFloat()
                 name = it.toString()
                 setUrlWithoutDomain("$comicPath/$it")
             }

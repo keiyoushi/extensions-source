@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.imperiomanhwa
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -30,7 +30,7 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = this@MangaDto.url
         title = this@MangaDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }
 
@@ -62,7 +62,7 @@ class SeriesDto(
 ) {
     fun applyTo(manga: SManga, altNamesLabel: String, withTags: Boolean) = manga.apply {
         title = this@SeriesDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
         author = authors.joinToString { it.name }.ifEmpty { null }
         artist = artists.joinToString { it.name }.ifEmpty { null }
         description = buildString {
@@ -104,7 +104,7 @@ class ChapterDto(
     fun toSChapter(seriesUrl: String, date: Long) = SChapter.create().apply {
         url = "$seriesUrl$slug/"
         name = if (locked) "🔒 $label" else label
-        date_upload = date
+        dateUpload = date
     }
 }
 

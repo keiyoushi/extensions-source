@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.zinmangaart
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -27,11 +27,11 @@ class RelatedManga(
     fun toSManga() = SManga.create().apply {
         url = this@RelatedManga.url
         title = this@RelatedManga.title
-        thumbnail_url = this@RelatedManga.thumbnailUrl
+        thumbnailUrl = this@RelatedManga.thumbnailUrl
     }
 }
 
-fun SManga.toRelatedManga() = RelatedManga(url, title, thumbnail_url)
+fun SManga.toRelatedManga() = RelatedManga(url, title, thumbnailUrl)
 
 @Serializable
 class ChapterListResponse(
@@ -53,8 +53,8 @@ class ChapterDto(
 ) {
     fun toSChapter(mangaSlug: String, urlLayout: UrlLayout) = SChapter.create().apply {
         name = chapterName
-        chapter_number = chapterNum ?: -1f
-        date_upload = Instant.tryParse(updatedAt)
+        chapterNumber = chapterNum ?: -1f
+        dateUpload = Instant.tryParse(updatedAt)
         if (urlLayout == UrlLayout.LEGACY_MANGA_PATH_CHAPTER_PATH) {
             url = "/manga/$mangaSlug/$chapterSlug"
             return@apply

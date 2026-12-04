@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.pt.astratoons
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -25,7 +25,7 @@ class ComicDto(
 ) {
     fun toSManga(baseUrl: String) = SManga.create().apply {
         this.title = this@ComicDto.title
-        this.thumbnail_url = "$baseUrl/storage/$coverImage"
+        this.thumbnailUrl = "$baseUrl/storage/$coverImage"
         this.url = "/comics/$slug"
     }
 }

@@ -1,21 +1,21 @@
 package eu.kanade.tachiyomi.extension.en.gunnerkriggcourt
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 
 @Source
 abstract class GunnerkriggCourt : KeiSource() {
     override val supportsLatest = false
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val manga = SManga.create().apply {
             title = name
             artist = "Tom Siddell"
@@ -29,13 +29,13 @@ abstract class GunnerkriggCourt : KeiSource() {
 
                 Stranger still, in the middle of all this, Annie remains calm and polite to a fault.
             """.trimIndent()
-            thumbnail_url = "https://i.imgur.com/g2ukAIKh.jpg"
+            thumbnailUrl = "https://i.imgur.com/g2ukAIKh.jpg"
         }
 
         return MangasPage(listOf(manga), false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = MangasPage(emptyList(), false)
 
@@ -52,11 +52,11 @@ abstract class GunnerkriggCourt : KeiSource() {
         val chapterList = document.select("div.chapters option[value~=\\d*]").map { element ->
             SChapter.create().apply {
                 val chapterNumStr = element.attr("value")
-                chapter_number = chapterNumStr.toFloatOrNull() ?: -1f
+                chapterNumber = chapterNumStr.toFloatOrNull() ?: -1f
                 setUrlWithoutDomain("/?p=$chapterNumStr")
 
                 val title = element.parent()?.previousElementSibling()?.text() ?: "Chapter"
-                name = "$title (${if (chapter_number >= 0f) chapter_number.toInt() else chapterNumStr})"
+                name = "$title (${if (chapterNumber >= 0f) chapterNumber.toInt() else chapterNumStr})"
             }
         }.reversed()
 

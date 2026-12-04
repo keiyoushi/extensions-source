@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.fr.bigsolo
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -79,6 +79,6 @@ fun Serie.toDetailedSManga(): SManga = SManga.create().apply {
         "Finis", "Fini" -> SManga.COMPLETED
         else -> SManga.UNKNOWN
     }
-    thumbnail_url = this@toDetailedSManga.cover?.urlHq
+    thumbnailUrl = this@toDetailedSManga.cover?.urlHq
     url = "/${this@toDetailedSManga.slug}"
 }

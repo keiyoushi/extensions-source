@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.thewanderinginn
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 
 enum class Comic(
     val title: String,
@@ -41,7 +41,7 @@ enum class Comic(
     fun toSManga() = SManga.create().apply {
         url = this@Comic.url
         title = this@Comic.title
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
         author = this@Comic.author
         artist = this@Comic.artist
         description = this@Comic.description

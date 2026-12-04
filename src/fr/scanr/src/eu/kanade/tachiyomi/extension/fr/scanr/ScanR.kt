@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.fr.scanr
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -31,9 +31,9 @@ abstract class ScanR : KeiSource() {
     )
 
     // Popular
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // Search
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -128,14 +128,14 @@ abstract class ScanR : KeiSource() {
             val chapter = SChapter.create().apply {
                 name = baseName
                 setUrlWithoutDomain("$baseUrl/${serie.slug}/${chapterNumber.replace(".","-")}")
-                chapter_number = chapterNumber.toFloatOrNull() ?: -1f
+                this.chapterNumber = chapterNumber.toFloatOrNull() ?: -1f
                 scanlator = chapterData.groups.keys.first()
-                date_upload = chapterData.lastUpdated.toLong() * 1000L
+                dateUpload = chapterData.lastUpdated.toLong() * 1000L
             }
             chapterList.add(chapter)
         }
 
-        return chapterList.sortedByDescending { it.chapter_number }
+        return chapterList.sortedByDescending { it.chapterNumber }
     }
 
     // Series utils

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.readerstore
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -36,7 +36,7 @@ class Doc(
     fun toSManga() = SManga.create().apply {
         url = iid
         title = nameSu
-        thumbnail_url = (thumbnailSm?.firstOrNull() ?: firstThumbnailS)?.let { raw ->
+        thumbnailUrl = (thumbnailSm?.firstOrNull() ?: firstThumbnailS)?.let { raw ->
             raw.substringBefore(",") + SIZES.firstOrNull { it in raw }
         }
     }
@@ -65,7 +65,7 @@ class MangaResponseItem(
             if (detail.adultLevel == 1) append("\n\nRating: 18+")
         }
         genre = floor?.genres?.joinToString { it.genreNm }
-        thumbnail_url = baseUrl + (detail.rsThumbnailLL ?: detail.rsThumbnailL ?: detail.rsThumbnailM ?: detail.rsThumbnailS)
+        thumbnailUrl = baseUrl + (detail.rsThumbnailLL ?: detail.rsThumbnailL ?: detail.rsThumbnailM ?: detail.rsThumbnailS)
     }
 
     val isLocked: Boolean
@@ -79,8 +79,8 @@ class MangaResponseItem(
         val preview = if (isPreview) "🔒 (Preview) " else ""
         url = aid
         name = lock + preview + detail.contentsNm
-        date_upload = dateFormat.tryParseDateTime(detail.originalPublicDt)
-        chapter_number = title.titleIndexSeqNo?.toFloat() ?: -1f
+        dateUpload = dateFormat.tryParseDateTime(detail.originalPublicDt)
+        chapterNumber = title.titleIndexSeqNo?.toFloat() ?: -1f
         memo = buildJsonObject {
             put("isSample", isPreview)
         }

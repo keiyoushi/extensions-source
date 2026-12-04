@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.fr.aniverse
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
@@ -24,7 +24,7 @@ class MangaItemDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@MangaItemDto.title
-        thumbnail_url = image
+        thumbnailUrl = image
     }
 }
 
@@ -58,7 +58,7 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@MangaDto.title.userPreferred
-        thumbnail_url = coverImage?.large
+        thumbnailUrl = coverImage?.large
         description = this@MangaDto.description?.replace(brRegex, "\n")?.trim()
         author = authors.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
@@ -96,8 +96,8 @@ class ChapterDto(
             append("Chapitre ").append(number)
             title?.takeIf { it.isNotBlank() }?.let { append(" - ").append(it) }
         }
-        date_upload = Instant.tryParse(updatedAt)
-        chapter_number = number.toFloatOrNull() ?: -1f
+        dateUpload = Instant.tryParse(updatedAt)
+        chapterNumber = number.toFloatOrNull() ?: -1f
     }
 }
 

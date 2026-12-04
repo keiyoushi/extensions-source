@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.yaoime
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -51,8 +51,8 @@ class ChapterListDto(
     private fun VariantDto.toSChapter(label: String, number: Float, date: Long, names: Map<String, String>) = SChapter.create().apply {
         url = id.toString()
         name = label
-        chapter_number = number
-        date_upload = date
+        chapterNumber = number
+        dateUpload = date
         scanlator = names[s.toString()] ?: sources[s.toString()]
         memo = buildJsonObject { put(MEMO_SOURCE, s) }
     }

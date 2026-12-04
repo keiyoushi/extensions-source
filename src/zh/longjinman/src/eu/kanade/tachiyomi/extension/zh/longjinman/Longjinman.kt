@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.zh.longjinman
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -30,9 +30,9 @@ abstract class Longjinman : KeiSource() {
         .select("#friendlink a[href^=https://]")
         .map { it.absUrl("href") }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(listUrl("bookcata", "all", "hits", "all", page))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(listUrl("bookcata", "all", "hits", "all", page))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(listUrl("bookcata", "all", "time", "all", page))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(listUrl("bookcata", "all", "time", "all", page))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstance<SortFilter>().value
@@ -57,7 +57,7 @@ abstract class Longjinman : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(it.absUrl("href"))
                 title = it.selectFirst(".module-poster-item-title")!!.text()
-                thumbnail_url = it.selectFirst("img")?.absUrl("data-original")
+                thumbnailUrl = it.selectFirst("img")?.absUrl("data-original")
             }
         }
         return MangasPage(mangas, document.selectFirst("#page a[title=下一页]") != null)
@@ -69,7 +69,7 @@ abstract class Longjinman : KeiSource() {
         if (segments.firstOrNull() != "manhua") return null
         val id = segments.getOrNull(1)?.removeSuffix(".html")?.toIntOrNull() ?: return null
         val manga = SManga.create().apply { this.url = "/manhua/$id.html" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(
@@ -90,7 +90,7 @@ abstract class Longjinman : KeiSource() {
             ?.selectFirst(".module-info-item-content")
 
         title = info.selectFirst(".module-info-heading h1")!!.text().removePrefix("《").removeSuffix("》")
-        thumbnail_url = document.selectFirst(".module-info-poster img")?.absUrl("data-original")
+        thumbnailUrl = document.selectFirst(".module-info-poster img")?.absUrl("data-original")
         // 不知名作者 is the site's placeholder for an unknown author
         author = item("作者：")?.select("a")?.map { it.text() }?.filter { it != "不知名作者" }?.joinToString()?.ifEmpty { null }
         genre = info.select(".module-info-tag-link a").joinToString { it.text() }.ifEmpty { null }
@@ -102,7 +102,7 @@ abstract class Longjinman : KeiSource() {
             "已完结" -> SManga.COMPLETED
             else -> SManga.UNKNOWN
         }
-        update_strategy = if (status == SManga.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
+        updateStrategy = if (status == SManga.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
     }
 
     private fun parseChapterList(document: Document): List<SChapter> = document.select("a.module-play-list-link").asReversed().map {

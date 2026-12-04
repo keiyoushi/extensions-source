@@ -28,8 +28,8 @@ val KEIYOUSHI: Category = Category.create("Keiyoushi", 75)
 
 const val HTTP_SOURCE = "eu.kanade.tachiyomi.source.online.HttpSource"
 const val KEI_SOURCE = "keiyoushi.source.KeiSource"
-const val SMANGA = "eu.kanade.tachiyomi.source.model.SManga"
-const val SCHAPTER = "eu.kanade.tachiyomi.source.model.SChapter"
+val SMANGA_FQNS = setOf("eu.kanade.tachiyomi.source.model.SManga", "keiyoushi.source.model.SManga")
+val SCHAPTER_FQNS = setOf("eu.kanade.tachiyomi.source.model.SChapter", "keiyoushi.source.model.SChapter")
 const val OKHTTP_INTERCEPTOR = "okhttp3.Interceptor"
 
 inline fun <reified T : Detector> issue(

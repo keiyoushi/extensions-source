@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.all.toonspace
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -46,7 +46,7 @@ class ToonDto(
     fun toSManga() = SManga.create().apply {
         url = urlSlug
         title = this@ToonDto.title
-        thumbnail_url = image?.url
+        thumbnailUrl = image?.url
         author = this@ToonDto.author
         description = MarkdownDescription.Builder()
             .description(this@ToonDto.description)
@@ -57,7 +57,7 @@ class ToonDto(
             false -> SManga.ONGOING
             null -> SManga.UNKNOWN
         }
-        if (isComplete == true) update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        if (isComplete == true) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 }
 
@@ -90,7 +90,7 @@ class EpisodeDto(
         val episode = title.removePrefix("${toon.title} - ")
         // The API sends the pages of the free episodes only
         name = if (pages.isEmpty()) "$LOCK $episode" else episode
-        date_upload = Instant.tryParse(releasedAt)
+        dateUpload = Instant.tryParse(releasedAt)
     }
 }
 

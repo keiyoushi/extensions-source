@@ -2,10 +2,6 @@ package eu.kanade.tachiyomi.extension.es.lectortmounoriginal
 
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -13,6 +9,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
@@ -41,9 +41,9 @@ abstract class LectorTmoUnoriginal : KeiSource() {
 
     override val supportsFilterFetching = true
 
-    override suspend fun getPopularManga(page: Int) = getMangaList(page) { add("orderby", "views") }
+    override suspend fun getPopularMangaList(page: Int) = getMangaList(page) { add("orderby", "views") }
 
-    override suspend fun getLatestUpdates(page: Int) = getMangaList(page) { add("orderby", "date") }
+    override suspend fun getLatestMangaList(page: Int) = getMangaList(page) { add("orderby", "date") }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getMangaList(page) {
         add("search", query.trim())
@@ -69,7 +69,7 @@ abstract class LectorTmoUnoriginal : KeiSource() {
             SManga.create().apply {
                 url = card.absUrl("href").toHttpUrl().pathSegments[1]
                 title = card.selectFirst("h3.manga-title")!!.text()
-                thumbnail_url = card.selectFirst(".manga-cover-wrap img")?.absUrl("src")
+                thumbnailUrl = card.selectFirst(".manga-cover-wrap img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, document.selectFirst("#manga-pagination a.next") != null)
@@ -110,7 +110,7 @@ abstract class LectorTmoUnoriginal : KeiSource() {
             SChapter.create().apply {
                 url = row.absUrl("href").toHttpUrl().pathSegments[1]
                 name = row.selectFirst("span.font-bold")!!.text()
-                date_upload = dateFormat.tryParseDate(row.selectFirst("> div:last-child > span")?.text())
+                dateUpload = dateFormat.tryParseDate(row.selectFirst("> div:last-child > span")?.text())
                 this.scanlator = scanlator
             }
         }
@@ -123,7 +123,7 @@ abstract class LectorTmoUnoriginal : KeiSource() {
 
     private fun Document.toSManga() = SManga.create().apply {
         title = selectFirst("main h1")!!.text()
-        thumbnail_url = selectFirst("main section img")?.absUrl("src")
+        thumbnailUrl = selectFirst("main section img")?.absUrl("src")
 
         val badges = select("main div:has(> h1) > div:first-child > span").map { it.text() }
         status = badges.firstNotNullOfOrNull { statuses[it.lowercase(Locale.ROOT)] } ?: SManga.UNKNOWN

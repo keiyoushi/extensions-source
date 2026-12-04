@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.ko.nameetoon
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -23,6 +23,6 @@ class WebtoonDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = id
         title = this@WebtoonDto.title
-        thumbnail_url = thumbnail?.let { "$baseUrl/img/data/webtoon/$it" }
+        thumbnailUrl = thumbnail?.let { "$baseUrl/img/data/webtoon/$it" }
     }
 }

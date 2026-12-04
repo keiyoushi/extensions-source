@@ -13,16 +13,16 @@ import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -213,11 +213,11 @@ abstract class MangaDash :
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter(1)))
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter(1)))
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
     // ============================== Search ===============================
 
@@ -280,7 +280,7 @@ abstract class MangaDash :
     private fun mangaDetailsParse(document: Document) = SManga.create().apply {
         setUrlWithoutDomain(document.location())
         title = document.selectFirst(".neon-title")?.text()!!
-        thumbnail_url = document.selectFirst(".cover-3d img")?.attr("abs:src")
+        thumbnailUrl = document.selectFirst(".cover-3d img")?.attr("abs:src")
         author = document.selectFirst(".tag-author")?.text()
         genre = document.select(".manga-tags a.tag:not(.tag-author)").joinToString { it.text() }
         description = document.selectFirst(".manga-description")?.text()
@@ -300,13 +300,13 @@ abstract class MangaDash :
             url = element.attr("href")
             name = element.selectFirst(".chapter-title-group h4")?.text()!!
             val dateStr = element.selectFirst(".chapter-meta-info:has(.fa-calendar)")?.text()
-            date_upload = dateFormat.tryParseDate(dateStr)
+            dateUpload = dateFormat.tryParseDate(dateStr)
 
             // Extract chapter number for proper sorting fixing the website's alphabetical issue
-            chapter_number = name.substringAfter("Capítulo").trim().toFloatOrNull() ?: -1f
+            chapterNumber = name.substringAfter("Capítulo").trim().toFloatOrNull() ?: -1f
         }
     }.sortedWith(
-        compareByDescending<SChapter> { it.chapter_number }
+        compareByDescending<SChapter> { it.chapterNumber }
             .thenByDescending { it.name },
     )
 

@@ -2,10 +2,6 @@ package eu.kanade.tachiyomi.extension.tr.mangakutuphanem
 
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
@@ -14,6 +10,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -53,7 +53,7 @@ abstract class MangaKutuphanem : KeiSource() {
         .addInterceptor(::authInterceptor)
         .rateLimit(8) { it.host == host }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$apiUrl/popular".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .build()
@@ -62,7 +62,7 @@ abstract class MangaKutuphanem : KeiSource() {
         return MangasPage(mangas, page < POPULAR_MAX_PAGE)
     }
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -103,7 +103,7 @@ abstract class MangaKutuphanem : KeiSource() {
         val (route, source, slug) = url.pathSegments.takeIf { it.size >= 3 } ?: return null
         if (route != "seri-bilgi") return null
         val manga = SManga.create().apply { this.url = "/seri-bilgi/$source/$slug" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(

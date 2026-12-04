@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.th.toonjai
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -30,7 +30,7 @@ class ContentDto(
     fun toSManga() = SManga.create().apply {
         url = "/content/$slug"
         title = name
-        thumbnail_url = thumbnailImage
+        thumbnailUrl = thumbnailImage
     }
 
     fun toSMangaDetails() = toSManga().apply {
@@ -68,8 +68,8 @@ class EpisodeDto(
         name = listOfNotNull(label, this@EpisodeDto.name?.takeIf { it.isNotBlank() && it != label })
             .joinToString(" ")
             .let { if (locked) "🔒 $it" else it }
-        chapter_number = no.toFloat()
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = no.toFloat()
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

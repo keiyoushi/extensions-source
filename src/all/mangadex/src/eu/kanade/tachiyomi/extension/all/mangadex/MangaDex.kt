@@ -17,10 +17,6 @@ import eu.kanade.tachiyomi.extension.BuildConfig
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
@@ -29,6 +25,11 @@ import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.toLib
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.booleanOrNull
@@ -59,6 +60,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import eu.kanade.tachiyomi.source.model.MangasPage as LibMangasPage
 
 @Source
 class MangaDex(
@@ -126,7 +128,7 @@ class MangaDex(
 
     // Popular
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = mangaListUrl(page)
             .addQueryParameter("order[followedCount]", "desc")
             .addQueryParameter("hasAvailableChapters", "true")
@@ -148,7 +150,7 @@ class MangaDex(
 
     // Latest
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = client.get(latestUpdatesUrl(page), Fetch.XHR, CacheControl.FORCE_NETWORK).toChapterMangasPage()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = client.get(latestUpdatesUrl(page), Fetch.XHR, CacheControl.FORCE_NETWORK).toChapterMangasPage()
 
     /**
      * Used by Komikku
@@ -156,9 +158,9 @@ class MangaDex(
     fun latestUpdatesRequest(page: Int): Request = GET(latestUpdatesUrl(page), headers, CacheControl.FORCE_NETWORK).newBuilder().fetch(Fetch.XHR).build()
 
     /**
-     * Used by Komikku
+     * Used by Komikku, which dispatches it on the lib's `HttpSource`; the lib's return type is the contract.
      */
-    fun latestUpdatesParse(response: Response): MangasPage = runBlocking { response.toChapterMangasPage() }
+    fun latestUpdatesParse(response: Response): LibMangasPage = runBlocking { response.toChapterMangasPage() }.toLib()
 
     private fun latestUpdatesUrl(page: Int, uploader: String? = null): HttpUrl = "$API_URL/chapter".toHttpUrl().newBuilder()
         .addQueryParameter("offset", (LATEST_CHAPTER_LIMIT * (page - 1)).toString())
@@ -342,7 +344,7 @@ class MangaDex(
         url = "/manga/$id"
         title = resolveTitle(attributes).removeEntities()
 
-        thumbnail_url = (firstVolumeCover ?: coverFileName)?.let { "https://uploads.mangadex.org/covers/$id/$it${preferences.coverQuality}" }
+        thumbnailUrl = (firstVolumeCover ?: coverFileName)?.let { "https://uploads.mangadex.org/covers/$id/$it${preferences.coverQuality}" }
     }
 
     private fun resolveTitle(attr: MangaAttributesDto): String {
@@ -556,7 +558,7 @@ class MangaDex(
                 .joinToString(" - ")
                 .ifEmpty { "Oneshot" }
                 .removeEntities()
-            date_upload = Instant.tryParse(attr.publishAt)
+            dateUpload = Instant.tryParse(attr.publishAt)
             scanlator = languagePrefix + unavailablePrefix + credits
             if (attr.isUnavailable) {
                 memo = buildJsonObject { put(MEMO_UNAVAILABLE, true) }

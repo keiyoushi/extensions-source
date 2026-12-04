@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.all.mangaball
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
@@ -42,7 +42,7 @@ class MangaDto(
         return SManga.create().apply {
             url = slug
             title = name
-            thumbnail_url = image?.url
+            thumbnailUrl = image?.url
             memo = buildJsonObject { put("id", id) }
         }
     }
@@ -69,7 +69,7 @@ class TitleDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = slug
         title = name
-        thumbnail_url = image?.url
+        thumbnailUrl = image?.url
         genre = tags.joinToString { it.name }
         author = this@TitleDto.author.joinToString { it.name }
         description = MarkdownDescription.Builder()
@@ -173,9 +173,9 @@ class ChapterDto(
                 }
             }
             if (number != null) {
-                chapter_number = number
+                chapterNumber = number
             }
-            date_upload = dateFormat.tryParseDateTime(createdAt, ZoneOffset.UTC)
+            dateUpload = dateFormat.tryParseDateTime(createdAt, ZoneOffset.UTC)
             scanlator = group?.name
         }
     }

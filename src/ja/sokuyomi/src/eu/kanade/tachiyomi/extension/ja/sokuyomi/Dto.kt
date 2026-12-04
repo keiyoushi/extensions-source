@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.sokuyomi
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -81,7 +81,7 @@ class Node(
     fun toSManga(cdnUrl: String) = SManga.create().apply {
         url = slug
         title = name
-        thumbnail_url = "$cdnUrl/${titleCover?.key}"
+        thumbnailUrl = "$cdnUrl/${titleCover?.key}"
     }
 }
 
@@ -141,7 +141,7 @@ class GetTitle(
             tags?.mapTo(this) { it.name }
         }.joinToString()
         status = if (isFinished == true) SManga.COMPLETED else SManga.ONGOING
-        thumbnail_url = "$cdnUrl/${titleCover?.originKey}"
+        thumbnailUrl = "$cdnUrl/${titleCover?.originKey}"
     }
 }
 
@@ -198,8 +198,8 @@ class ChapterNode(
         val lock = if (isLocked) "🔒 " else ""
         url = slug
         name = lock + this@ChapterNode.name
-        date_upload = Instant.tryParse(opendAt)
-        chapter_number = number ?: -1f
+        dateUpload = Instant.tryParse(opendAt)
+        chapterNumber = number ?: -1f
         memo = buildJsonObject {
             put("type", type)
         }

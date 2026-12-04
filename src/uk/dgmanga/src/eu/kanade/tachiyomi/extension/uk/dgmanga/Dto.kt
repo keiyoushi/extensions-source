@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.uk.dgmanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -41,7 +41,7 @@ class SearchResponseTitlesDto(
 
         url = id
         title = this@SearchResponseTitlesDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }
 
@@ -63,7 +63,7 @@ class SMangaDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = id
         title = this@SMangaDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
         description = buildString {
             append(this@SMangaDto.description)
             append("\n\nАльтернативні назви: ${alternativeTitles?.joinToString(",")}")
@@ -103,12 +103,12 @@ class ChapterResponseDto(
 ) {
     fun toSChapter() = SChapter.create().apply {
         val vol = volumeNumber.toString().removeSuffix(".0")
-        val num = chapterNumber.toString().removeSuffix(".0")
+        val num = this@ChapterResponseDto.chapterNumber.toString().removeSuffix(".0")
         val time = createdAt ?: updatedAt ?: ""
         name = "Том $vol Розділ $num ${chapterName ?: ""}"
         url = "$id/$num/$title"
-        date_upload = Instant.parseOrNull(time)?.toEpochMilliseconds() ?: 0L
-        chapter_number = chapterNumber
+        dateUpload = Instant.parseOrNull(time)?.toEpochMilliseconds() ?: 0L
+        chapterNumber = this@ChapterResponseDto.chapterNumber
         scanlator = teams?.map { it.name.toString() }?.joinToString { it }
     }
 }

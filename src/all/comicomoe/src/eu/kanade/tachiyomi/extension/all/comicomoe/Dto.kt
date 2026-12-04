@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.comicomoe
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -40,7 +40,7 @@ class MangaDto(
     fun toSManga(baseUrl: String, metadata: MetadataDto? = null) = SManga.create().apply {
         url = id
         title = this@MangaDto.title
-        thumbnail_url = coverUrl?.let { coverUrl(baseUrl, it) }
+        thumbnailUrl = coverUrl?.let { coverUrl(baseUrl, it) }
         status = STATUSES[this@MangaDto.status] ?: SManga.UNKNOWN
         // The site shows the metadata provider's fields when the title's own record lacks them
         val tagNames = tags.map { it.name }.ifEmpty { metadata?.genres?.map { it.name }.orEmpty() }
@@ -171,8 +171,8 @@ class ChapterDto(
             title?.let { if (isEmpty()) append(it) else append(" - ", it) }
             if (isEmpty()) append("Oneshot")
         }.trim()
-        number?.toFloatOrNull()?.let { chapter_number = it }
-        date_upload = Instant.tryParse(publishedAt)
+        number?.toFloatOrNull()?.let { chapterNumber = it }
+        dateUpload = Instant.tryParse(publishedAt)
         scanlator = listOfNotNull(scanlationGroup?.trim(), provider).distinct().joinToString(" · ")
     }
 }

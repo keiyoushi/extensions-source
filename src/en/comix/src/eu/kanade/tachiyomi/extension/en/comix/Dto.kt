@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.comix
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -86,7 +86,7 @@ class Manga(
         }.build()
         initialized = true
         status = parseStatus()
-        thumbnail_url = this@Manga.poster?.from(baseUrl)
+        thumbnailUrl = this@Manga.poster?.from(baseUrl)
         genre = getGenres()
     }
 
@@ -94,7 +94,7 @@ class Manga(
         url = this@Manga.url.substringAfter("/title")
         title = this@Manga.title
         status = parseStatus()
-        thumbnail_url = this@Manga.poster?.from(baseUrl)
+        thumbnailUrl = this@Manga.poster?.from(baseUrl)
     }
 
     private fun parseStatus() = when (status) {
@@ -198,8 +198,8 @@ class Chapter(
             append(this@Chapter.number.toString().removeSuffix(".0"))
             this@Chapter.name?.takeUnless { it.isEmpty() }?.let { append(": $it") }
         }
-        date_upload = parseRelativeDate(this@Chapter.createdAtFormatted)
-        chapter_number = this@Chapter.number.toFloat()
+        dateUpload = parseRelativeDate(this@Chapter.createdAtFormatted)
+        chapterNumber = this@Chapter.number.toFloat()
         scanlator = group?.name ?: creator?.name ?: if (isOfficial) "Official" else "Unknown"
     }
 }

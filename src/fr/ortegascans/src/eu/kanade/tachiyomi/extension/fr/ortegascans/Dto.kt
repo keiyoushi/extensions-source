@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.fr.ortegascans
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -25,7 +25,7 @@ class SeriesDto(
         url = slug
         memo = buildJsonObject { put("id", id) }
         title = this@SeriesDto.title
-        thumbnail_url = "$baseUrl/api/covers/$slug.webp"
+        thumbnailUrl = "$baseUrl/api/covers/$slug.webp"
     }
 }
 
@@ -52,7 +52,7 @@ class MangaDto(
         url = slug
         memo = buildJsonObject { put("id", id) }
         title = this@MangaDto.title
-        thumbnail_url = "$baseUrl/api/covers/$slug.webp"
+        thumbnailUrl = "$baseUrl/api/covers/$slug.webp"
         description = listOfNotNull(
             this@MangaDto.description,
             this@MangaDto.alternativeNames?.let { "Noms alternatifs : $it" },
@@ -89,8 +89,8 @@ class ChapterDto(
                 append(title)
             }
         }
-        chapter_number = number
-        date_upload = Instant.tryParse(createdAt.removePrefix($$"$D"))
+        this.chapterNumber = number
+        dateUpload = Instant.tryParse(createdAt.removePrefix($$"$D"))
     }
 }
 

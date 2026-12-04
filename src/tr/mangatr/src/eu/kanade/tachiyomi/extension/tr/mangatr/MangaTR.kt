@@ -7,10 +7,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
@@ -19,6 +15,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.sha256
@@ -77,11 +77,11 @@ abstract class MangaTR : KeiSource() {
     // ============================== Popular ==============================
 
     // The site reads sort_type the other way round for views and last_update: ASC is most viewed / newest first
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(page, "$baseUrl/manga-list-sayfala.html?sort=views&sort_type=ASC&page=$page&listType=pagination")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(page, "$baseUrl/manga-list-sayfala.html?sort=views&sort_type=ASC&page=$page&listType=pagination")
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(page, "$baseUrl/manga-list-sayfala.html?sort=last_update&sort_type=ASC&page=$page&listType=pagination")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(page, "$baseUrl/manga-list-sayfala.html?sort=last_update&sort_type=ASC&page=$page&listType=pagination")
 
     // ============================== Search ===============================
 
@@ -132,7 +132,7 @@ abstract class MangaTR : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 this.title = link.text()
-                thumbnail_url = element.selectFirst(cover)?.absUrl("src")
+                thumbnailUrl = element.selectFirst(cover)?.absUrl("src")
             }
         }
 
@@ -185,7 +185,7 @@ abstract class MangaTR : KeiSource() {
 
     private fun Document.mangaDetails(): SManga = SManga.create().apply {
         title = selectFirst("h1.bento-hero-title")!!.text()
-        thumbnail_url = selectFirst(".poster-card__image")?.absUrl("src")
+        thumbnailUrl = selectFirst(".poster-card__image")?.absUrl("src")
 
         val altNames = selectFirst("h1.bento-hero-title + div:not(.bento-hero-meta)")?.textOrNull()
         description = buildString {
@@ -273,8 +273,8 @@ abstract class MangaTR : KeiSource() {
         val number = link.selectFirst(".bento-ep-chapter-num")?.text()?.removeSuffix(".")
         val subtitle = element.selectFirst(".bento-ep-subtitle")?.textOrNull()
         name = listOfNotNull(number?.let { "Bölüm $it" }, subtitle).joinToString(" - ").ifEmpty { link.text() }
-        chapter_number = number?.toFloatOrNull() ?: -1f
-        date_upload = parseRelativeDate(element.selectFirst(".bento-ep-meta-time")?.text())
+        chapterNumber = number?.toFloatOrNull() ?: -1f
+        dateUpload = parseRelativeDate(element.selectFirst(".bento-ep-meta-time")?.text())
         // Green dropdown entries are the translation groups, purple ones the uploading member
         scanlator = element.select(".chapter-dropdown-content .dropdown-item-yesil")
             .map { it.text() }

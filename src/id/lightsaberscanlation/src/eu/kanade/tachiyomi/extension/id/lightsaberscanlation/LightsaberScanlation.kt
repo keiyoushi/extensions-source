@@ -5,10 +5,10 @@ import eu.kanade.tachiyomi.multisrc.zeistmanga.Status
 import eu.kanade.tachiyomi.multisrc.zeistmanga.Type
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistManga
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistMangaDto
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toMarkdown
@@ -26,7 +26,7 @@ abstract class LightsaberScanlation : ZeistManga() {
     override val mangaDetailsSelectorDescription = "h3:contains(Sinopsis) ~ p"
 
     override fun parsePopularManga(response: Response) = super.parsePopularManga(response).apply {
-        mangas.forEach { it.thumbnail_url = it.thumbnail_url?.replace(COVER_SIZE_REGEX, "$1w600") }
+        mangas.forEach { it.thumbnailUrl = it.thumbnailUrl?.replace(COVER_SIZE_REGEX, "$1w600") }
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.multisrc.senkuro
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import java.util.Locale
 
@@ -24,7 +24,7 @@ class TachiyomiSearchMangaDto(
             ?: titles?.find { it.lang == "EN" }?.content
             ?: titles?.firstOrNull()?.content ?: ""
         url = "$id,,$slug"
-        thumbnail_url = cover?.original?.url
+        thumbnailUrl = cover?.original?.url
     }
 }
 
@@ -67,7 +67,7 @@ class TachiyomiMangaDto(
             ?: titles?.find { it.lang == "EN" }?.content
             ?: titles?.firstOrNull()?.content ?: ""
         url = "$id,,$slug"
-        thumbnail_url = cover?.original?.url
+        thumbnailUrl = cover?.original?.url
 
         author = mainStaff?.filter { "STORY" in it.roles || "STORY_AND_ART" in it.roles || "ORIGINAL_CREATOR" in it.roles }?.joinToString { it.person.name }
         artist = mainStaff?.filter { "ART" in it.roles || "STORY_AND_ART" in it.roles }?.joinToString { it.person.name }

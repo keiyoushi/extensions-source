@@ -1,10 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.swordscomic
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.textinterceptor.TextInterceptor
 import keiyoushi.lib.textinterceptor.TextInterceptorHelper
@@ -12,6 +8,10 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import okhttp3.OkHttpClient
@@ -32,16 +32,16 @@ abstract class SwordsComic : KeiSource() {
         author = "Matthew Wills"
         artist = author
         description = "A webcomic about swords and the heroes who wield them"
-        thumbnail_url = "https://swordscomic.com/media/ArgoksEdgeEmote.png"
+        thumbnailUrl = "https://swordscomic.com/media/ArgoksEdgeEmote.png"
     }
 
     // Popular
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(listOf(createManga()), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(listOf(createManga()), false)
 
     // Latest
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // Search
 
@@ -66,7 +66,7 @@ abstract class SwordsComic : KeiSource() {
                     SChapter.create().apply {
                         name = element.selectFirst("strong")!!.text()
                         setUrlWithoutDomain(element.attr("abs:href"))
-                        date_upload = element.selectFirst("small")?.text()
+                        dateUpload = element.selectFirst("small")?.text()
                             .let { dateFormat.tryParseDate(it) }
                     }
                 }

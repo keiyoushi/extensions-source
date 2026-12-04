@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.kaijimangaonline
 
 import eu.kanade.tachiyomi.multisrc.solomanga.SoloManga
-import eu.kanade.tachiyomi.source.model.SChapter
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SChapter
 import org.jsoup.nodes.Element
 
 @Source
@@ -24,6 +24,6 @@ abstract class KaijiMangaOnline : SoloManga() {
         val (arc, num) = chapterUrlRegex.find(url)?.destructured ?: return@apply
         val number = num.toFloat()
         // Chapter 0 is a prologue the site lists last.
-        chapter_number = if (number == 0f) 0f else arcOffsets[arc]?.plus(number) ?: -1f
+        chapterNumber = if (number == 0f) 0f else arcOffsets[arc]?.plus(number) ?: -1f
     }
 }

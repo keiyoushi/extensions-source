@@ -5,10 +5,6 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.textinterceptor.TextInterceptor
 import keiyoushi.lib.textinterceptor.TextInterceptorHelper
@@ -18,6 +14,10 @@ import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -83,7 +83,7 @@ abstract class Webtoons :
 
     private val preferences by getPreferencesLazy()
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val ranking = when (page) {
             1 -> "trending"
             2 -> "popular"
@@ -102,10 +102,10 @@ abstract class Webtoons :
     private fun mangaFromElement(element: Element): SManga = SManga.create().apply {
         setUrlWithoutDomain(element.absUrl("href"))
         title = element.selectFirst(".title, .subj")!!.text()
-        thumbnail_url = element.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("img")?.absUrl("src")
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val day = when (Calendar.getInstance().get(Calendar.DAY_OF_WEEK)) {
             Calendar.MONDAY -> "monday"
             Calendar.TUESDAY -> "tuesday"
@@ -181,7 +181,7 @@ abstract class Webtoons :
                 genre != null -> if ((type == "canvas" && genre.canvas != null) || genre.originals == null) genre.canvas else genre.originals
                 type == "canvas" -> "canvas/list?genreTab=ALL"
                 type == "originals" -> "ranking/originals"
-                else -> return getPopularManga(page)
+                else -> return getPopularMangaList(page)
             }!!
             return browseManga(path, filters.firstInstanceOrNull<SortFilter>()?.selected, page)
         }
@@ -240,7 +240,7 @@ abstract class Webtoons :
             }
         }
 
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(
@@ -277,13 +277,13 @@ abstract class Webtoons :
                     else -> SManga.UNKNOWN
                 }
             }
-            thumbnail_url = run {
+            thumbnailUrl = run {
                 val bannerFile = document.selectFirst(".detail_header .thmb img")
                     ?.absUrl("src")
                     ?.toHttpUrl()
                     ?.pathSegments
                     ?.lastOrNull()
-                val oldThumbFile = manga.thumbnail_url
+                val oldThumbFile = manga.thumbnailUrl
                     ?.toHttpUrl()
                     ?.pathSegments
                     ?.lastOrNull()
@@ -292,7 +292,7 @@ abstract class Webtoons :
 
                 // replace banner image for toons in library
                 if (oldThumbFile != null && oldThumbFile != bannerFile) {
-                    manga.thumbnail_url
+                    manga.thumbnailUrl
                 } else {
                     thumbnail
                 }
@@ -407,8 +407,8 @@ abstract class Webtoons :
                         append(" ♫")
                     }
                 }
-                date_upload = episode.exposureDateMillis
-                chapter_number = episode.chapterNumber
+                dateUpload = episode.exposureDateMillis
+                chapterNumber = episode.chapterNumber
             }
         }.asReversed()
     }

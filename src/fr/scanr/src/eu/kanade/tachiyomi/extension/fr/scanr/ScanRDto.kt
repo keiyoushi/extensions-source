@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.fr.scanr
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -38,6 +38,6 @@ fun Serie.toDetailedSManga(): SManga = SManga.create().apply {
     artist = this@toDetailedSManga.artist
     author = this@toDetailedSManga.author
     status = if (this@toDetailedSManga.os || this@toDetailedSManga.completed) SManga.COMPLETED else SManga.ONGOING
-    thumbnail_url = this@toDetailedSManga.cover
+    thumbnailUrl = this@toDetailedSManga.cover
     url = "/${this@toDetailedSManga.slug}"
 }
