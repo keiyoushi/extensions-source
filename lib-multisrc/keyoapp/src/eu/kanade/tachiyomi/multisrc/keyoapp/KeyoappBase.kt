@@ -4,7 +4,6 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.SManga
-import keiyoushi.lib.i18n.Intl
 import keiyoushi.source.KeiSource
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.tryParseDate
@@ -25,19 +24,12 @@ abstract class KeyoappBase :
 
     override val supportRelatedMangasBySearch = true
 
-    protected val intl = Intl(
-        language = lang,
-        baseLanguage = "en",
-        availableLanguages = setOf("ar", "en", "fr"),
-        classLoader = this::class.java.classLoader!!,
-    )
-
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         SwitchPreferenceCompat(screen.context).apply {
             key = SHOW_PAID_CHAPTERS_PREF
-            title = intl["pref_show_paid_chapter_title"]
-            summaryOn = intl["pref_show_paid_chapter_summary_on"]
-            summaryOff = intl["pref_show_paid_chapter_summary_off"]
+            title = "Display paid chapters"
+            summaryOn = "Paid chapters will appear."
+            summaryOff = "Only free chapters will be displayed."
             setDefaultValue(false)
         }.also(screen::addPreference)
     }
@@ -45,9 +37,9 @@ abstract class KeyoappBase :
     protected val showPaidChapters
         get() = preferences.getBoolean(SHOW_PAID_CHAPTERS_PREF, false)
 
-    open fun Element.isNovel() = select("""[data-type="novel" i], span:matchesOwn((?i)^novel$)""").isNotEmpty()
+    open fun Element.isNovel() = select("""[data-type="novel" i], [aria-label="novel" i], span:matchesOwn((?i)^novel$)""").isNotEmpty()
 
-    protected fun Element?.parseStatus(): Int = when (this?.text()?.lowercase()) {
+    protected fun Element?.parseStatus(): Int = when (this?.text()?.substringBefore(' ')?.lowercase()) {
         "ongoing" -> SManga.ONGOING
         "dropped" -> SManga.CANCELLED
         "paused", "hiatus" -> SManga.ON_HIATUS

@@ -6,8 +6,8 @@ plugins {
 
 keiyoushi {
     name = "Asmodeus Scans"
-    versionCode = 6
-    contentWarning = ContentWarning.SAFE
+    versionCode = 7
+    contentWarning = ContentWarning.MIXED
     libVersion = "1.6"
     theme = "keyoapp"
 

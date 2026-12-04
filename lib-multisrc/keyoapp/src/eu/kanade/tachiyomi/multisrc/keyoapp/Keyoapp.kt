@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -27,16 +28,9 @@ abstract class Keyoapp : KeyoappBase() {
 
     override suspend fun getPopularManga(page: Int) = popularMangaParse(client.get(baseUrl, Fetch.DOCUMENT).asJsoup())
 
-    open val popularMangaTitleSelector = listOf(
-        "Popular",
-        "Popularie",
-        "Trending",
-    )
-
-    open fun popularMangaSelector(): String = selector(
-        "div:contains(%s) + div .group.overflow-hidden.grid",
-        popularMangaTitleSelector,
-    )
+    open fun popularMangaSelector(): String = listOf("Popular", "Popularie", "Trending").joinToString {
+        "div:contains($it) + div .group.overflow-hidden.grid"
+    }
 
     open fun popularMangaFromElement(element: Element): SManga = SManga.create().apply {
         thumbnail_url = element.getImageUrl("*[style*=background-image]")
@@ -46,12 +40,9 @@ abstract class Keyoapp : KeyoappBase() {
         }
     }
 
-    open fun popularMangaNextPageSelector(): String? = null
-
     open fun popularMangaParse(document: Document): MangasPage {
         val mangas = document.select(popularMangaSelector()).filter { !it.isNovel() }.map { popularMangaFromElement(it) }
-        val hasNextPage = popularMangaNextPageSelector()?.let { document.selectFirst(it) } != null
-        return MangasPage(mangas, hasNextPage)
+        return MangasPage(mangas, false)
     }
 
     // ============================== Latest ===============================
@@ -60,12 +51,10 @@ abstract class Keyoapp : KeyoappBase() {
 
     open fun latestUpdatesSelector(): String = "div.grid > div.group"
 
-    open fun latestUpdatesFromElement(element: Element): SManga = popularMangaFromElement(element)
-
     open fun latestUpdatesNextPageSelector(): String? = null
 
     open fun latestUpdatesParse(document: Document): MangasPage {
-        val mangas = document.select(latestUpdatesSelector()).filter { !it.isNovel() }.map { latestUpdatesFromElement(it) }
+        val mangas = document.select(latestUpdatesSelector()).filter { !it.isNovel() }.map { popularMangaFromElement(it) }
         val hasNextPage = latestUpdatesNextPageSelector()?.let { document.selectFirst(it) } != null
         return MangasPage(mangas, hasNextPage)
     }
@@ -74,8 +63,8 @@ abstract class Keyoapp : KeyoappBase() {
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
-        val segments = url.pathSegments.getOrNull(1) ?: return null
-        return mangaDetailsParse(client.get(url, Fetch.DOCUMENT).asJsoup())
+        url.pathSegments.getOrNull(1) ?: return null
+        return mangaDetailsParse(client.get(url, Fetch.DOCUMENT).asJsoup()).apply { initialized = true }
     }
 
     open fun searchUrlBuilder(query: String, page: Int) = "$baseUrl/series".toHttpUrl().newBuilder().apply {
@@ -94,15 +83,10 @@ abstract class Keyoapp : KeyoappBase() {
 
     open fun searchMangaSelector() = "#searched_series_page > button"
 
-    open fun searchMangaFromElement(element: Element): SManga = popularMangaFromElement(element)
-
-    open fun searchMangaNextPageSelector(): String? = null
-
     open fun Element.matchesQuery(query: String) = attr("title").contains(query, ignoreCase = true)
 
     open fun Element.matchesGenres(genres: List<String>): Boolean {
-        val tagsAttr = attr("tags").replace("___", "'")
-        val entryGenres = runCatching { tagsAttr.parseAs<List<String>>() }.getOrDefault(emptyList())
+        val entryGenres = attr("tags").replace("___", "'").parseAs<List<String>>()
         return genres.all { genre -> entryGenres.any { it.equals(genre, ignoreCase = true) } }
     }
 
@@ -122,7 +106,7 @@ abstract class Keyoapp : KeyoappBase() {
                     url.listParams("type")?.let { entry.matchesTypes(it) } ?: true &&
                     url.listParams("status")?.let { entry.matchesStatuses(it) } ?: true
             }
-            .map(::searchMangaFromElement)
+            .map(::popularMangaFromElement)
 
         return MangasPage(mangaList, false)
     }
@@ -141,7 +125,6 @@ abstract class Keyoapp : KeyoappBase() {
 
     protected open val descriptionSelector: String = "#expand_content p"
     protected open val altNameSelector: String = "div.font-medium:containsOwn(Alternative titles) ~ div span"
-    protected open val altNamePrefix: String = "${intl["alt_names_heading"]} "
     protected open val statusSelector: String = "div:has(span:containsOwn(Status)) ~ div"
     protected open val authorSelector: String = "div:has(span:containsOwn(Author)) ~ div"
     protected open val artistSelector: String = "div:has(span:containsOwn(Artist)) ~ div"
@@ -164,19 +147,10 @@ abstract class Keyoapp : KeyoappBase() {
             document.select(genreSelector).forEach { add(it.text().trim(',', ' ')) }
         }.filter(String::isNotBlank).joinToString()
 
-        val synopsis = document.selectFirst(descriptionSelector)?.text().orEmpty()
-        val altNames = document.select(altNameSelector)
-            .map { it.text() }
-            .filter { it.isNotEmpty() && it != "No alternative titles." }
-        description = buildString {
-            append(synopsis)
-            if (altNames.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append(altNamePrefix.trim())
-                append("\n")
-                altNames.joinTo(this, "\n") { "- $it" }
-            }
-        }.takeIf { it.isNotEmpty() }
+        description = MarkdownDescription.Builder()
+            .description(document.selectFirst(descriptionSelector))
+            .altTitles(document.select(altNameSelector).eachText().filter { it != "No alternative titles." })
+            .build()
     }
 
     protected open val paidChapterSelector: String = "img[alt~=Coin]"
@@ -210,7 +184,7 @@ abstract class Keyoapp : KeyoappBase() {
         document.select("#pages > img")
             .map { it.attr("uid") }
             .filter { it.isNotEmpty() }
-            .also { if (it.isNotEmpty() && cdnUrl == null) throw Exception(intl["chapter_page_url_not_found"]) }
+            .also { if (it.isNotEmpty() && cdnUrl == null) throw Exception("Page URL not found") }
             .mapIndexed { index, img ->
                 Page(index, url = document.location(), imageUrl = "$cdnUrl/$img")
             }
@@ -306,8 +280,6 @@ abstract class Keyoapp : KeyoappBase() {
                     .toString()
             }
     }
-
-    private fun selector(selector: String, contains: List<String>): String = contains.joinToString { selector.replace("%s", it) }
 
     private fun HttpUrl.listParams(name: String) = queryParameterValues(name).filterNotNull().takeIf { it.isNotEmpty() }
 

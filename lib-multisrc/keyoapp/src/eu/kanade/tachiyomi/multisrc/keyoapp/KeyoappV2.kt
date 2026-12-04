@@ -34,7 +34,7 @@ abstract class KeyoappV2 : KeyoappBase() {
             .addQueryParameter("page", page.toString())
             .build()
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-        val mangas = document.select("article.ru-card").map { it.toLatestSManga() }
+        val mangas = document.select("article.ru-card").filterNot { it.isNovel() }.map { it.toLatestSManga() }
         val hasNextPage = document.selectFirst("button[aria-label=\"Next recently updated page\"]:not([disabled])") != null
         return MangasPage(mangas, hasNextPage)
     }
@@ -85,15 +85,17 @@ abstract class KeyoappV2 : KeyoappBase() {
 
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
 
-        document.selectFirst("[data-series-uid]")?.let {
-            val slug = it.attr("data-series-slug")
-            return parseMangaDetails(document, slug).apply { initialized = true }
+        val slug = document.selectFirst("[data-series-uid]")?.attr("data-series-slug")
+        val (seriesDocument, seriesSlug) = if (slug != null) {
+            document to slug
+        } else {
+            // Series slug from a chapter page
+            val chapterSeriesSlug = document.selectFirst("#sidebar-ch-list[data-series-slug]")?.attr("data-series-slug")
+                ?: return null
+            client.get(seriesUrl(chapterSeriesSlug), Fetch.DOCUMENT).asJsoup() to chapterSeriesSlug
         }
-
-        // Series slug from a chapter page
-        val seriesSlug = document.selectFirst("#sidebar-ch-list[data-series-slug]")?.attr("data-series-slug")
-            ?: return null
-        return parseMangaDetails(client.get(seriesUrl(seriesSlug), Fetch.DOCUMENT).asJsoup(), seriesSlug).apply { initialized = true }
+        if (seriesDocument.isNovel()) return null
+        return parseMangaDetails(seriesDocument, seriesSlug).apply { initialized = true }
     }
 
     override suspend fun fetchMangaUpdate(
@@ -130,15 +132,17 @@ abstract class KeyoappV2 : KeyoappBase() {
             .build()
         thumbnail_url = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
         genre = document.select("a[href*=\"?browse&tag\"]").eachText().joinToString().ifBlank { null }
-        author = metaValue(document, "Author")
-        artist = metaValue(document, "Artist")
-        status = document.selectFirst("div.text-xs:containsOwn(Status) + div span.text-sm").parseStatus()
+        // l2 layout: "By Author, Artist, Artist2"
+        val byline = document.selectFirst("p.l2-by")?.textOrNull()?.removePrefix("By ")
+        author = metaValue(document, "Author") ?: byline?.substringBefore(",")?.trim()
+        artist = metaValue(document, "Artist") ?: byline?.substringAfter(",", "")?.trim()?.ifEmpty { null }
+        status = document.selectFirst(":matchesOwn((?i)^(ongoing|completed|dropped|paused|hiatus)(\\s+series)?$)").parseStatus()
     }
 
-    private fun metaValue(document: Document, label: String): String? = document.selectFirst("span.text-xs:containsOwn($label)")
-        ?.parent()
-        ?.nextElementSibling()
-        ?.textOrNull()
+    private fun metaValue(document: Document, label: String): String? = (
+        document.selectFirst("span.text-xs:containsOwn($label)")?.parent()?.nextElementSibling()
+            ?: document.selectFirst(".l3-person:has(.l3-role:containsOwn($label)) .truncate")
+        )?.textOrNull()
 
     private suspend fun fetchChapterList(slug: String): List<SChapter> {
         val apiUrl = baseUrl.toHttpUrl().newBuilder()
@@ -172,49 +176,24 @@ abstract class KeyoappV2 : KeyoappBase() {
 
     override suspend fun fetchFilterData(): JsonElement {
         val url = baseUrl.toHttpUrl().newBuilder().addQueryParameter("browse", "1").build()
-        val tags = client.get(url, Fetch.DOCUMENT).asJsoup()
-            .select("#fsel-genres a[role=option][href]")
-            .mapNotNull { it.absUrl("href").toHttpUrl().queryParameter("tag[]") }
-        if (tags.isEmpty()) throw Exception("Genre tags not found")
-        return tags.toJsonElement()
+        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
+        val groups = document.select("[id^=fsel-]:has(a[role=option])").mapNotNull { group ->
+            val options = group.select("a[role=option][href]").map { it.text().replaceFirstChar(Char::uppercase) to it.absUrl("href").toHttpUrl() }
+            val param = options.firstNotNullOfOrNull { (_, optionUrl) -> optionUrl.queryParameterNames.firstOrNull { it != "browse" } }
+                ?: return@mapNotNull null
+            FilterGroupDto(
+                name = document.selectFirst("#${group.id()}-label")!!.text(),
+                param = param,
+                options = options.map { (name, optionUrl) -> name to optionUrl.queryParameter(param).orEmpty() }.filterNot { it.second == "novel" },
+            )
+        }
+        if (groups.isEmpty()) throw Exception("Filters not found")
+        return groups.toJsonElement()
     }
 
-    override fun getFilterList(data: JsonElement?): FilterList {
-        val genres = data?.parseAs<List<String>>().orEmpty()
-
-        return FilterList(
-            buildList {
-                add(SelectFilter("Type", "type", TYPES))
-                add(SelectFilter("Status", "status", STATUSES))
-                add(SelectFilter("Sort by", "sort", SORTS))
-                if (genres.isNotEmpty()) add(TagFilter(genres.associateBy { it.replaceFirstChar(Char::uppercase) }))
-            },
-        )
-    }
-
-    companion object {
-        private val TYPES = listOf(
-            "All" to "",
-            "Manhwa" to "manhwa",
-            "Manhua" to "manhua",
-            "Mangatoon" to "mangatoon",
-            "Manga" to "manga",
-        )
-
-        private val STATUSES = listOf(
-            "All" to "",
-            "Ongoing" to "ongoing",
-            "Completed" to "completed",
-        )
-
-        private val SORTS = listOf(
-            "Latest" to "latest",
-            "Trending" to "trending",
-            "Popular" to "popular",
-            "Most Viewed" to "views",
-            "Top Rated" to "rating",
-            "A-Z" to "az",
-            "Z-A" to "za",
-        )
-    }
+    override fun getFilterList(data: JsonElement?) = FilterList(
+        data?.parseAs<List<FilterGroupDto>>().orEmpty().map {
+            if (it.param.endsWith("[]")) MultiSelectFilter(it.name, it.param, it.options.toMap()) else SelectFilter(it.name, it.param, it.options)
+        },
+    )
 }

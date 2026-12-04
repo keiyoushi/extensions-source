@@ -6,8 +6,8 @@ plugins {
 
 keiyoushi {
     name = "Eris Scans"
-    versionCode = 0
-    contentWarning = ContentWarning.MIXED
+    versionCode = 1
+    contentWarning = ContentWarning.NSFW
     libVersion = "1.6"
     theme = "keyoapp"
 

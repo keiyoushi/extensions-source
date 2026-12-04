@@ -6,8 +6,8 @@ plugins {
 
 keiyoushi {
     name = "Mist Scans"
-    versionCode = 4
-    contentWarning = ContentWarning.SAFE
+    versionCode = 5
+    contentWarning = ContentWarning.MIXED
     libVersion = "1.6"
     theme = "keyoapp"
 

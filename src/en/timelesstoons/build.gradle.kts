@@ -6,13 +6,17 @@ plugins {
 
 keiyoushi {
     name = "TimelessToons"
-    versionCode = 1
-    contentWarning = ContentWarning.SAFE
+    versionCode = 2
+    contentWarning = ContentWarning.MIXED
     libVersion = "1.6"
     theme = "keyoapp"
 
     source {
         lang = "en"
-        baseUrl = "https://timelesstoons.org"
+        baseUrl = "https://timelesstoons.net"
+    }
+
+    deeplink {
+        path("/..*")
     }
 }

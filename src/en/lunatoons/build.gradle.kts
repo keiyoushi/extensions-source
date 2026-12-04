@@ -6,8 +6,8 @@ plugins {
 
 keiyoushi {
     name = "Luna Toons"
-    versionCode = 2
-    contentWarning = ContentWarning.MIXED
+    versionCode = 3
+    contentWarning = ContentWarning.NSFW
     libVersion = "1.6"
     theme = "keyoapp"
 
