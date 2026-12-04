@@ -11,6 +11,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
 import org.jsoup.Jsoup
 import kotlin.time.Instant
 
@@ -118,9 +120,12 @@ class ChapterPagesDto(
     @SerialName("password_required") val passwordRequired: Boolean = false,
     @SerialName("is_locked") val isLocked: Boolean = false,
     @SerialName("rate_limited") val rateLimited: Boolean = false,
-    @SerialName("is_scrambled") val isScrambled: Boolean = false,
+    // Some sites send true/false, others 0/1
+    @SerialName("is_scrambled") private val scrambled: JsonPrimitive? = null,
     val pages: List<PageDto> = emptyList(),
-)
+) {
+    val isScrambled get() = scrambled?.booleanOrNull ?: (scrambled?.intOrNull == 1)
+}
 
 @Serializable
 class PageDto(
