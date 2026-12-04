@@ -17,12 +17,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Response
 import org.jsoup.Jsoup
-import org.jsoup.nodes.Document
 import org.jsoup.parser.Parser
 
 private const val PAGE_SIZE = 25
-private val RESULT_COUNT_REGEX = Regex("""\d[\d.,]*""")
-private val POSTS_PER_PAGE_REGEX = Regex(""""posts_per_page":"?(\d+)""")
 
 abstract class MadaraNoAjax : MadaraBase() {
     override suspend fun getPopularManga(page: Int) = archivePage(page, "views")
@@ -58,15 +55,7 @@ abstract class MadaraNoAjax : MadaraBase() {
 
     protected open suspend fun archivePage(page: Int, order: String, path: String = "/$mangaSubString/", query: String = ""): MangasPage {
         val document = client.get(archiveUrlBuilder(page, order, path, query).build(), Fetch.DOCUMENT).asJsoup()
-        return MangasPage(parseArchive(document), document.hasNextArchivePage(page))
-    }
-
-    // The ajax load-more button stays on the last page, so count pages when the archive shows its total
-    private fun Document.hasNextArchivePage(page: Int): Boolean {
-        val total = selectFirst(".c-blog__heading .h4")?.text()?.let(RESULT_COUNT_REGEX::find)?.value?.filter(Char::isDigit)?.toIntOrNull()
-        val perPage = selectFirst("script:containsData(var manga_args)")?.data()?.let(POSTS_PER_PAGE_REGEX::find)?.groupValues?.get(1)?.toIntOrNull()
-        if (total != null && perPage != null) return page * perPage < total
-        return selectFirst(nextPageSelector()) != null
+        return MangasPage(parseArchive(document), document.selectFirst(nextPageSelector()) != null)
     }
 
     protected open fun searchUrlBuilder(page: Int, query: String): HttpUrl.Builder = baseUrl.toHttpUrl().newBuilder().apply {
