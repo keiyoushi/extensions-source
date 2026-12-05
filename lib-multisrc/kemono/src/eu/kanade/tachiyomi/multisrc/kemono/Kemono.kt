@@ -1,10 +1,24 @@
 package eu.kanade.tachiyomi.multisrc.kemono
 
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
+import android.text.InputType
+import android.util.LruCache
+import android.widget.Toast
+import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
+import androidx.preference.MultiSelectListPreference
+import androidx.preference.Preference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.multisrc.kemono.KemonoCreatorDto.Companion.serviceName
+import eu.kanade.tachiyomi.multisrc.kemono.rar.CancelSignal
+import eu.kanade.tachiyomi.multisrc.kemono.rar.OkHttpRangeSeeker
+import eu.kanade.tachiyomi.multisrc.kemono.rar.RarSolidSessionPool
+import eu.kanade.tachiyomi.multisrc.kemono.rar.extractEntry
+import eu.kanade.tachiyomi.multisrc.kemono.rar.indexRemoteRar
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -17,7 +31,6 @@ import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.applicationContext
-import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getIntOrNull
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
@@ -29,19 +42,22 @@ import keiyoushi.zip.rangeSource
 import keiyoushi.zip.readEntry
 import keiyoushi.zip.zipDirectory
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import net.greypanther.natsort.CaseInsensitiveSimpleNaturalComparator
 import okhttp3.Cache
 import okhttp3.CacheControl
 import okhttp3.Dispatcher
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -49,6 +65,7 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.buffer
 import java.io.File
 import java.io.IOException
@@ -62,18 +79,68 @@ abstract class Kemono :
     open val getTypes: List<String> = emptyList()
 
     private val preferences = getPreferences()
-
-    private val apiPath = "api/v1"
-
+    private val baseApiUrl get() = "$baseUrl/api/v1"
     private val imgUrl get() = baseUrl.replace("//", "//img.")
-
     protected open val iconsOnImgHost = true
-
     private val iconUrl get() = if (iconsOnImgHost) imgUrl else baseUrl
-
     private val hasFancards get() = "Pixiv Fanbox" in getTypes
+    private val currentType: String
+        get() = preferences.getString(INCLUDE_TYPE, "auto") ?: "auto"
 
-    private val includeZips get() = preferences.getBoolean(INCLUDE_ZIP_IMAGES_PREF, false)
+    private val rarSolidCacheDir by lazy {
+        File(
+            applicationContext.externalCacheDir ?: applicationContext.cacheDir,
+            "rar_solid_cache_${name.lowercase()}",
+        )
+    }
+    private val rarSolidSessions by lazy {
+        RarSolidSessionPool(
+            cacheDir = rarSolidCacheDir,
+            maxDiskCacheBytes = parseSolidDiskCacheBytes(
+                preferences.getString(CACHE_SOLID_ARCHIVE_SIZE_PREF, CACHE_SOLID_ARCHIVE_SIZE_DEFAULT),
+            ),
+            maxArchiveDiskCacheBytes = parseSolidDiskCacheBytes(
+                preferences.getString(
+                    CACHE_SOLID_ARCHIVE_FILE_SIZE_PREF,
+                    CACHE_SOLID_ARCHIVE_FILE_SIZE_DEFAULT,
+                ),
+            ),
+        )
+    }
+    private val rarMemorySolidSessions by lazy { RarSolidSessionPool() }
+    private val rarIndexCache = LruCache<String, IndexedRar>(20)
+    private val rarIndexLocks = ConcurrentHashMap<String, Any>()
+
+    private val sevenZipSolidCacheDir by lazy {
+        File(
+            applicationContext.externalCacheDir ?: applicationContext.cacheDir,
+            "7z_solid_cache_${name.lowercase()}",
+        )
+    }
+    private val sevenZipSolidSessions by lazy {
+        SevenZipSolidSessionPool(
+            cacheDir = sevenZipSolidCacheDir,
+            maxDiskCacheBytes = parseSolidDiskCacheBytes(
+                preferences.getString(CACHE_SOLID_ARCHIVE_SIZE_PREF, CACHE_SOLID_ARCHIVE_SIZE_DEFAULT),
+            ),
+            maxArchiveDiskCacheBytes = parseSolidDiskCacheBytes(
+                preferences.getString(
+                    CACHE_SOLID_ARCHIVE_FILE_SIZE_PREF,
+                    CACHE_SOLID_ARCHIVE_FILE_SIZE_DEFAULT,
+                ),
+            ),
+        )
+    }
+
+    private fun parseSolidDiskCacheBytes(rawValue: String?): Long {
+        val mb = rawValue?.trim()?.toLongOrNull()?.coerceAtLeast(0L) ?: 400L
+        if (mb == 0L) return Long.MAX_VALUE
+        val bytesPerMb = 1024L * 1024L
+        return if (mb >= Long.MAX_VALUE / bytesPerMb) Long.MAX_VALUE else mb * bytesPerMb
+    }
+    private val sevenZipMemorySolidSessions by lazy { SevenZipSolidSessionPool() }
+    private val sevenZipIndexCache = LruCache<String, IndexedSevenZip>(20)
+    private val sevenZipIndexLocks = ConcurrentHashMap<String, Any>()
 
     @Volatile
     private var fileServersUnreachable = false
@@ -89,10 +156,13 @@ abstract class Kemono :
                 maxRequestsPerHost = 15
             },
         )
-        addInterceptor(::zipEntryInterceptor)
+        addInterceptor(::zipInterceptor)
+        addInterceptor(::rarInterceptor)
+        addInterceptor(::sevenZipInterceptor)
         addInterceptor(::apiAcceptInterceptor)
         addInterceptor(::thumbnailFallbackInterceptor)
         addInterceptor(::adaptiveRateLimitInterceptor)
+
         cache(
             Cache(
                 directory = File(
@@ -261,102 +331,105 @@ abstract class Kemono :
     override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", getLatestUpdatesFilterList(getTypes))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val isPostsMode = filters.firstInstanceOrNull<SearchModeFilter>()?.isPostsMode == true
-        val typeFilter = filters.firstInstanceOrNull<TypeFilter>()
-        val typeIncluded = typeFilter?.state?.filter { it.isIncluded() }?.mapTo(HashSet()) { it.value }.orEmpty()
-        val typeExcluded = typeFilter?.state?.filter { it.isExcluded() }?.mapTo(HashSet()) { it.value }.orEmpty()
+        var isPostsMode = false
+        var sort = "pop" to "desc"
+        val typeIncluded = HashSet<String>()
+        val typeExcluded = HashSet<String>()
+        var fav: Boolean? = null
 
-        val fav = when (filters.firstInstanceOrNull<FavoritesFilter>()?.state?.firstOrNull()?.state) {
-            1 -> true
-            2 -> false
-            else -> null
+        filters.forEach { filter ->
+            when (filter) {
+                is SearchModeFilter -> isPostsMode = filter.isPostsMode
+
+                is SortFilter -> sort = filter.getValue() to if (filter.state!!.ascending) "asc" else "desc"
+
+                is TypeFilter -> filter.state.forEach {
+                    if (it.isIncluded()) {
+                        typeIncluded.add(it.value)
+                    } else if (it.isExcluded()) {
+                        typeExcluded.add(it.value)
+                    }
+                }
+
+                is FavoritesFilter -> fav = when (filter.state.firstOrNull()?.state) {
+                    1 -> true
+                    2 -> false
+                    else -> null
+                }
+
+                else -> {}
+            }
         }
 
-        if (isPostsMode) {
-            return searchPosts(page, query, typeIncluded, typeExcluded, fav)
+        val trimmedQuery = query.trim()
+        return if (isPostsMode) {
+            searchPosts(page, trimmedQuery, typeIncluded, typeExcluded, fav)
+        } else {
+            searchCreators(page, trimmedQuery, sort, typeIncluded, typeExcluded, fav)
         }
-
-        return searchCreators(page, query, filters, typeIncluded, typeExcluded, fav)
     }
 
     private suspend fun searchCreators(
         page: Int,
-        query: String,
-        filters: FilterList,
-        typeIncluded: Set<String>,
-        typeExcluded: Set<String>,
-        fav: Boolean?,
+        query: String = "",
+        sort: Pair<String, String> = "pop" to "desc",
+        typeIncluded: Set<String> = emptySet(),
+        typeExcluded: Set<String> = emptySet(),
+        fav: Boolean? = null,
     ): MangasPage {
-        val sortFilter = filters.firstInstanceOrNull<SortFilter>()
-        val sort = sortFilter?.let {
-            it.getValue() to if (it.state!!.ascending) "asc" else "desc"
-        } ?: ("pop" to "desc")
-
-        val trimmedQuery = query.trim()
-
-        val (mangas, favoritesMap) = coroutineScope {
-            val favoritesDeferred = async(Dispatchers.IO) {
-                if (fav != null) {
+        val (allCreators, favoritesMap) = coroutineScope {
+            val favoritesDeferred = if (fav != null) {
+                async {
                     fetchFavorites<KemonoFavoritesDto>("artist")
                         .associate { (it.service to it.id) to it.favedSeq }
-                } else {
-                    emptyMap()
                 }
+            } else {
+                null
             }
 
-            val creatorsDeferred = async(Dispatchers.IO) {
-                val url = "$baseUrl/$apiPath/creators"
-                val cacheControl = CacheControl.Builder().maxStale(30.minutes).build()
-                client.get(url, Fetch.XHR, cacheControl).parseAs<List<KemonoCreatorDto>>()
-            }
+            val cacheControl = CacheControl.Builder().maxStale(30.minutes).build()
+            val creators = client.get("$baseApiUrl/creators", Fetch.XHR, cacheControl)
+                .parseAs<List<KemonoCreatorDto>>()
 
-            val favorites = favoritesDeferred.await()
-            val allCreators = creatorsDeferred.await()
-
-            val filtered = allCreators.filter { creator ->
-                if (creator.service == DISCORD) return@filter false
-                val sName = creator.service.serviceName().lowercase()
-                val includeType = typeIncluded.isEmpty() || sName in typeIncluded
-                val excludeType = typeExcluded.isNotEmpty() && sName in typeExcluded
-                val matchesQuery = trimmedQuery.isEmpty() ||
-                    creator.name.contains(trimmedQuery, ignoreCase = true) ||
-                    creator.publicId?.contains(trimmedQuery, ignoreCase = true) == true ||
-                    creator.id == trimmedQuery
-
-                val isFavorited = when (fav) {
-                    true -> (creator.service to creator.id) in favorites
-                    false -> (creator.service to creator.id) !in favorites
-                    null -> true
-                }
-
-                includeType && !excludeType && isFavorited && matchesQuery
-            }
-
-            filtered to favorites
+            creators to favoritesDeferred?.await().orEmpty()
         }
 
-        val sorted = when (sort.first) {
-            "pop" -> if (sort.second == "desc") mangas.sortedByDescending { it.favorited } else mangas.sortedBy { it.favorited }
-            "tit" -> if (sort.second == "desc") mangas.sortedByDescending { it.name.lowercase() } else mangas.sortedBy { it.name.lowercase() }
-            "serv" -> if (sort.second == "desc") mangas.sortedByDescending { it.service } else mangas.sortedBy { it.service }
-            "new" -> if (sort.second == "desc") mangas.sortedByDescending { it.indexedDate } else mangas.sortedBy { it.indexedDate }
+        val filtered = allCreators.filter { creator ->
+            if (creator.service.equals(DISCORD, ignoreCase = true)) return@filter false
+            val sName = creator.service.serviceName().lowercase()
+            val matchesType = (typeIncluded.isEmpty() || sName in typeIncluded) && sName !in typeExcluded
+            val matchesFav = when (fav) {
+                true -> (creator.service to creator.id) in favoritesMap
+                false -> (creator.service to creator.id) !in favoritesMap
+                null -> true
+            }
+            val matchesQuery = query.isEmpty() ||
+                creator.name.contains(query, ignoreCase = true) ||
+                creator.publicId?.contains(query, ignoreCase = true) == true ||
+                creator.id == query
+
+            matchesType && matchesFav && matchesQuery
+        }
+
+        val comparator: Comparator<KemonoCreatorDto> = when (sort.first) {
+            "pop" -> compareBy { it.favorited }
+            "tit" -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+            "serv" -> compareBy { it.service }
+            "new" -> compareBy { it.indexedDate }
             "fav" -> {
                 if (fav != true) throw Exception("Please check 'Favorites Only' Filter")
-                if (sort.second == "desc") {
-                    mangas.sortedByDescending { favoritesMap[it.service to it.id] ?: 0L }
-                } else {
-                    mangas.sortedBy { favoritesMap[it.service to it.id] ?: 0L }
-                }
+                compareBy { favoritesMap[it.service to it.id] ?: 0L }
             }
-            else -> if (sort.second == "desc") mangas.sortedByDescending { it.updatedDate } else mangas.sortedBy { it.updatedDate }
+            else -> compareBy { it.updatedDate }
         }
 
-        val startIndex = (page - 1) * PAGE_CREATORS_LIMIT
-        val endIndex = minOf(startIndex + PAGE_CREATORS_LIMIT, sorted.size)
+        val sorted = filtered.sortedWith(if (sort.second == "desc") comparator.reversed() else comparator)
 
+        val startIndex = (page - 1) * PAGE_CREATORS_LIMIT
         if (startIndex >= sorted.size) {
             return MangasPage(emptyList(), false)
         }
+        val endIndex = minOf(startIndex + PAGE_CREATORS_LIMIT, sorted.size)
 
         val final = sorted.subList(startIndex, endIndex).map { it.toSManga(iconUrl) }
         return MangasPage(final, endIndex < sorted.size)
@@ -369,37 +442,36 @@ abstract class Kemono :
         typeExcluded: Set<String>,
         fav: Boolean?,
     ): MangasPage {
-        val trimmedQuery = query.trim()
         val datePref = preferences.getString(POST_DATE_PREF, POST_DATE_PUBLISHED)!!
 
         fun KemonoPostDto.isListed(): Boolean {
             val sName = service.serviceName().lowercase()
-            val includeType = typeIncluded.isEmpty() || sName in typeIncluded
-            val excludeType = typeExcluded.isNotEmpty() && sName in typeExcluded
-            return includeType && !excludeType && hasContent(includeZips)
+            return (typeIncluded.isEmpty() || sName in typeIncluded) &&
+                sName !in typeExcluded &&
+                hasContent(currentType != "archives", currentType != "images")
         }
 
         if (fav == true) {
             val favorites = fetchFavorites<KemonoPostDto>("post")
-                .filter { it.isListed() && it.matches(trimmedQuery) }
+                .filter { it.isListed() && it.matches(query) }
                 .sortedByDescending { it.favedSeq }
+
             val startIndex = (page - 1) * PAGE_POST_LIMIT
             if (startIndex >= favorites.size) {
                 return MangasPage(emptyList(), false)
             }
             val endIndex = minOf(startIndex + PAGE_POST_LIMIT, favorites.size)
+
             val mangas = favorites.subList(startIndex, endIndex)
                 .map { it.toSManga(creator = null, baseUrl = baseUrl, imgUrl = imgUrl, iconUrl = iconUrl, datePref = datePref) }
             return MangasPage(mangas, endIndex < favorites.size)
         }
 
-        val url = baseUrl.toHttpUrl().newBuilder()
-            .addPathSegments("$apiPath/posts")
-            .addQueryParameter("o", ((page - 1) * PAGE_POST_LIMIT).toString())
-            .apply {
-                if (trimmedQuery.isNotEmpty()) addQueryParameter("q", trimmedQuery)
-            }
-            .build()
+        val url = baseApiUrl.toHttpUrl().newBuilder().apply {
+            addPathSegment("posts")
+            addQueryParameter("o", ((page - 1) * PAGE_POST_LIMIT).toString())
+            if (query.isNotEmpty()) addQueryParameter("q", query)
+        }.build()
 
         val (posts, favorited) = coroutineScope {
             val favoritesDeferred = if (fav == false) {
@@ -407,11 +479,12 @@ abstract class Kemono :
             } else {
                 null
             }
-            val posts = client.get(url, Fetch.XHR).parseAs<JsonElement>()
+            val fetchedPosts = client.get(url, Fetch.XHR).parseAs<JsonElement>()
                 .let { (it as? JsonObject)?.get("posts") ?: it }
                 .parseAs<List<KemonoPostDto>>()
-            posts to favoritesDeferred?.await().orEmpty()
+            fetchedPosts to favoritesDeferred?.await().orEmpty()
         }
+
         val mangas = posts
             .filter { it.isListed() && it.postPath !in favorited }
             .map { it.toSManga(creator = null, baseUrl = baseUrl, imgUrl = imgUrl, iconUrl = iconUrl, datePref = datePref) }
@@ -420,7 +493,7 @@ abstract class Kemono :
     }
 
     private suspend inline fun <reified T> fetchFavorites(type: String): List<T> {
-        val url = "$baseUrl/$apiPath/account/favorites?type=$type"
+        val url = "$baseApiUrl/account/favorites?type=$type"
         return client.get(url, Fetch.XHR, ensureSuccess = false).use { response ->
             if (response.code == 401) throw Exception("Log in via WebView to use Favorites")
             if (!response.isSuccessful) throw HttpException(response.code)
@@ -435,9 +508,9 @@ abstract class Kemono :
         if (segments.size < 3 || segments[0] == DISCORD || segments[1] != "user") return null
         val (service, _, user) = segments
 
-        return when {
-            segments.size == 3 -> fetchCreatorOrNull(service, user)?.toSManga(iconUrl)
-            segments.size == 5 && segments[3] == "post" -> coroutineScope {
+        return when (segments.size) {
+            3 -> fetchCreatorOrNull(service, user)?.toSManga(iconUrl)
+            5 if segments[3] == "post" -> coroutineScope {
                 val postPath = "/$service/user/$user/post/${segments[4]}"
                 val creatorDeferred = async { fetchCreatorOrNull(service, user) }
                 val post = fetchPostOrNull(postPath) ?: return@coroutineScope null
@@ -479,6 +552,8 @@ abstract class Kemono :
         val segments = getMangaUrl(manga).toHttpUrl().pathSegments.filter(String::isNotEmpty)
         val (service, _, user) = segments
         val datePref = preferences.getString(POST_DATE_PREF, POST_DATE_PUBLISHED)!!
+        val includeImages = currentType != "archives"
+        val includeArchives = currentType != "images"
 
         if (segments.size == 5 && segments[3] == "post") {
             return coroutineScope {
@@ -490,7 +565,7 @@ abstract class Kemono :
                     manga
                 }
                 val updatedChapters = if (fetchChapters) {
-                    if (post.hasContent(includeZips)) {
+                    if (post.hasContent(includeImages, includeArchives)) {
                         listOf(
                             post.toSChapter(datePref).apply {
                                 name = "Post"
@@ -514,7 +589,7 @@ abstract class Kemono :
                 null
             }
             val chaptersDeferred = if (fetchChapters) {
-                async { fetchChapterList(manga, service, user, chapters, datePref) }
+                async { fetchChapterList(manga, service, user, chapters, datePref, includeImages, includeArchives) }
             } else {
                 null
             }
@@ -526,6 +601,8 @@ abstract class Kemono :
                         memo + mapOf(
                             FETCHED_PAGES_MEMO to JsonPrimitive(chapterResult.fetchedPages),
                             FETCHED_DATE_MEMO to JsonPrimitive(datePref),
+                            FETCHED_IMAGES_MEMO to JsonPrimitive(if (includeImages) 1 else 0),
+                            FETCHED_ARCHIVES_MEMO to JsonPrimitive(if (includeArchives) 1 else 0),
                         ),
                     )
                 }
@@ -536,14 +613,14 @@ abstract class Kemono :
 
     private suspend fun fetchCreatorDetails(manga: SManga, service: String, user: String): SManga = coroutineScope {
         val profileDeferred = async { fetchCreatorOrNull(service, user) }
-        val tagsDeferred = async { fetchOptionalList<KemonoTagDto>("$baseUrl/$apiPath/$service/user/$user/tags") }
-        val announcementsDeferred = async { fetchOptionalList<KemonoAnnouncementDto>("$baseUrl/$apiPath/$service/user/$user/announcements") }
+        val tagsDeferred = async { fetchOptionalList<KemonoTagDto>("$baseApiUrl/$service/user/$user/tags") }
+        val announcementsDeferred = async { fetchOptionalList<KemonoAnnouncementDto>("$baseApiUrl/$service/user/$user/announcements") }
         val linksDeferred = async { fetchLinks(service, user) }
 
         val creator = profileDeferred.await() ?: return@coroutineScope manga
         creator.toDetailedSManga(
             baseUrl = baseUrl,
-            iconUrl = iconUrl,
+            imgUrl = iconUrl,
             tags = tagsDeferred.await(),
             announcements = announcementsDeferred.await(),
             links = linksDeferred.await(),
@@ -563,17 +640,25 @@ abstract class Kemono :
         user: String,
         chapters: List<SChapter>,
         datePref: String,
+        includeImages: Boolean,
+        includeArchives: Boolean,
     ): ChapterListResult = coroutineScope {
-        val pages = preferences.getString(POST_PAGES_PREF, POST_PAGES_DEFAULT)!!
-            .toInt().coerceAtMost(POST_PAGES_MAX)
+        val pages = preferences.getString(POST_PAGES_PREF, POST_PAGES_DEFAULT)
+            ?.toIntOrNull()
+            ?.coerceIn(1, POST_PAGES_MAX)
+            ?: POST_PAGES_DEFAULT.toInt()
+
         val showFancards = service == "fanbox" && hasFancards && preferences.getBoolean(SHOW_FANCARDS_PREF, false)
         val postChapters = chapters.filterNot { it.url.endsWith("/fancards") }
         val fetchedPages = manga.memo.getIntOrNull(FETCHED_PAGES_MEMO) ?: 0
         val fetchedDatePref = manga.memo[FETCHED_DATE_MEMO]?.stringOrNull
+        val fetchedIncludeImages = manga.memo.getIntOrNull(FETCHED_IMAGES_MEMO)?.let { it == 1 }
+        val fetchedIncludeArchives = manga.memo.getIntOrNull(FETCHED_ARCHIVES_MEMO)?.let { it == 1 }
 
-        // Once the configured pages are loaded for the current date preference, subsequent updates
-        // only fetch posts newer than the newest known one; changing either setting reloads its pages.
-        val newOnly = fetchedPages == pages && fetchedDatePref == datePref && postChapters.isNotEmpty()
+        val dateChanged = fetchedDatePref != null && fetchedDatePref != datePref
+        val contentChanged = (fetchedIncludeImages != null && fetchedIncludeImages != includeImages) ||
+            (fetchedIncludeArchives != null && fetchedIncludeArchives != includeArchives)
+        val newOnly = fetchedPages == pages && !dateChanged && !contentChanged && postChapters.isNotEmpty()
         val known = postChapters.mapTo(HashSet()) { it.url }
 
         val fancardsDeferred = if (showFancards) async { fetchFancardsChapter(user) } else null
@@ -582,49 +667,58 @@ abstract class Kemono :
         var hasNextPage = true
         val newPosts = ArrayList<SChapter>()
         val maxPages = if (newOnly) POST_PAGES_MAX else pages
-        var hitKnown = false
+        var matchedUrl: String? = null
 
         while (hasNextPage && offset < maxPages * PAGE_POST_LIMIT) {
-            val page: List<KemonoPostDto> = retry("$baseUrl/$apiPath${manga.url}/posts?o=$offset").parseAs()
+            val page: List<KemonoPostDto> = retry("$baseApiUrl${manga.url}/posts?o=$offset").parseAs()
             for (post in page) {
                 val chapter = post.toSChapter(datePref)
                 if (newOnly && chapter.url in known) {
-                    hitKnown = true
+                    matchedUrl = chapter.url
                     break
                 }
-                if (post.hasContent(includeZips)) {
+                if (post.hasContent(includeImages, includeArchives)) {
                     newPosts.add(chapter)
                 }
             }
-            if (hitKnown) break
+            if (matchedUrl != null) break
             offset += PAGE_POST_LIMIT
             hasNextPage = page.size == PAGE_POST_LIMIT
         }
 
-        val combinedPosts = if (hitKnown) {
-            newPosts + postChapters
-        } else {
-            val loaded = newPosts.mapTo(HashSet()) { it.url }
-            newPosts + postChapters.filter { it.url !in loaded }
+        val combined = when {
+            matchedUrl != null -> {
+                // Drop any cached head posts that were deleted upstream before matchedUrl
+                val remainingCached = postChapters.dropWhile { it.url != matchedUrl }
+                newPosts + remainingCached
+            }
+            dateChanged || contentChanged -> newPosts
+            else -> {
+                val loaded = newPosts.mapTo(HashSet()) { it.url }
+                newPosts + postChapters.filter { it.url !in loaded }
+            }
         }
 
-        val fancardsChapter = fancardsDeferred?.await()
+        combined.forEachIndexed { index, chapter ->
+            chapter.chapter_number = (combined.size - index).toFloat()
+        }
+
+        val fancardsChapter = fancardsDeferred?.await()?.apply {
+            chapter_number = 0f
+        }
+
         val finalChapters = if (fancardsChapter != null) {
-            combinedPosts + fancardsChapter
+            combined + fancardsChapter
         } else {
-            combinedPosts
+            combined
         }
 
-        // Unique numbers stop "Skip duplicate chapters" merging posts
-        finalChapters.forEachIndexed { index, chapter ->
-            chapter.chapter_number = (finalChapters.size - index).toFloat()
-        }
-
-        ChapterListResult(finalChapters, if (!newOnly) pages else null)
+        val needsMemoUpdate = !newOnly || fetchedIncludeImages == null || fetchedIncludeArchives == null
+        ChapterListResult(finalChapters, if (needsMemoUpdate) pages else null)
     }
 
     private suspend fun fetchFancardsChapter(user: String): SChapter? {
-        val fancards = fetchOptionalList<KemonoFancardDto>("$baseUrl/$apiPath/fanbox/user/$user/fancards")
+        val fancards = fetchOptionalList<KemonoFancardDto>("$baseApiUrl/fanbox/user/$user/fancards")
             .filter { it.isValidImage }
         if (fancards.isEmpty()) return null
 
@@ -636,8 +730,7 @@ abstract class Kemono :
     }
 
     private suspend fun fetchCreatorOrNull(service: String, user: String): KemonoCreatorDto? {
-        val profileUrl = baseUrl.toHttpUrl().newBuilder()
-            .addPathSegments(apiPath)
+        val profileUrl = baseApiUrl.toHttpUrl().newBuilder()
             .addPathSegment(service)
             .addPathSegment("user")
             .addPathSegment(user)
@@ -651,9 +744,9 @@ abstract class Kemono :
         }
     }
 
-    private suspend fun fetchPost(path: String): KemonoPostDto = client.get("$baseUrl/$apiPath$path", Fetch.XHR).parseAs<JsonObject>().toPost()
+    private suspend fun fetchPost(path: String): KemonoPostDto = client.get("$baseApiUrl$path", Fetch.XHR).parseAs<JsonObject>().toPost()
 
-    private suspend fun fetchPostOrNull(path: String): KemonoPostDto? = client.get("$baseUrl/$apiPath$path", Fetch.XHR, ensureSuccess = false).use { response ->
+    private suspend fun fetchPostOrNull(path: String): KemonoPostDto? = client.get("$baseApiUrl$path", Fetch.XHR, ensureSuccess = false).use { response ->
         if (response.code == 404) return null
         if (!response.isSuccessful) throw HttpException(response.code)
         response.parseAs<JsonObject>().toPost()
@@ -666,7 +759,7 @@ abstract class Kemono :
         return response.post.apply { fillServers(response.servers) }
     }
 
-    private suspend fun fetchLinks(service: String, user: String): List<KemonoCreatorDto> = fetchOptionalList<KemonoCreatorDto>("$baseUrl/$apiPath/$service/user/$user/links")
+    private suspend fun fetchLinks(service: String, user: String): List<KemonoCreatorDto> = fetchOptionalList<KemonoCreatorDto>("$baseApiUrl/$service/user/$user/links")
         .filter { it.service != DISCORD }
 
     private suspend inline fun <reified T> fetchOptionalList(url: String): List<T> = client.get(url, Fetch.XHR, ensureSuccess = false).use { response ->
@@ -686,8 +779,14 @@ abstract class Kemono :
         throw HttpException(code)
     }
 
+    private fun alert(message: String) {
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val url = "$baseUrl/$apiPath${chapter.url}"
+        val url = "$baseApiUrl${chapter.url}"
 
         if (chapter.url.endsWith("/fancards")) {
             val fancards = client.get(url, Fetch.XHR).parseAs<List<KemonoFancardDto>>()
@@ -699,59 +798,548 @@ abstract class Kemono :
 
         val postData = fetchPost(chapter.url)
         val fallbackToThumbnail = preferences.getBoolean(FALLBACK_LOW_RES_IMG, true)
-        val imageUrls = postData.images.map { it.imageUrl(imgUrl, postData.hasFull, fallbackToThumbnail) }
-        val zipImageUrls = if (includeZips) fetchZipImageUrls(postData) else emptyList()
-        return (imageUrls + zipImageUrls).mapIndexed { i, imageUrl -> Page(i, imageUrl = imageUrl) }
+        val imageUrls = postData.images.map { it.imageUrl(imgUrl, postData.hasFull, false) }
+        val imagePreviewUrls = postData.previews.map { it.imageUrl(imgUrl, postData.hasFull, fallbackToThumbnail) }
+        val hasArchives = postData.archives.any { it.dataUrl != null }
+
+        return when (currentType) {
+            "auto" -> if (imageUrls.isEmpty()) {
+                fetchArchiveImageUrls(postData).ifEmpty {
+                    if (hasArchives) alert("Couldn't load archive, trying previews")
+                    imagePreviewUrls
+                }
+            } else {
+                withTimeoutOrNull(6.seconds) { fetchArchiveImageUrls(postData) }
+                    ?.takeIf { it.size > imageUrls.size } ?: imageUrls
+            }
+            "auto_image" -> imageUrls.ifEmpty {
+                if (!hasArchives) return@ifEmpty imagePreviewUrls
+                alert("No full images found, trying archive")
+
+                fetchArchiveImageUrls(postData).ifEmpty {
+                    alert("Couldn't load archive, trying previews")
+                    imagePreviewUrls
+                }
+            }
+            "auto_archive" -> fetchArchiveImageUrls(postData).ifEmpty {
+                if (hasArchives) alert("Couldn't load archive, trying post images")
+                imageUrls.ifEmpty { imagePreviewUrls }
+            }
+            "images" -> imageUrls + imagePreviewUrls
+            "archives" -> fetchArchiveImageUrls(postData)
+            else -> imageUrls + imagePreviewUrls + fetchArchiveImageUrls(postData)
+        }.mapIndexed { i, imageUrl -> Page(i, imageUrl = imageUrl) }
     }
 
-    private suspend fun fetchZipImageUrls(post: KemonoPostDto): List<String> = coroutineScope {
-        post.zips.filterNot { it.server.isNullOrBlank() }.map { zip ->
+    private suspend fun fetchArchiveImageUrls(post: KemonoPostDto): List<String> = coroutineScope {
+        post.archives.filter { it.dataUrl != null }.map {
             async {
-                val url = zip.dataUrl
-                val directory = try {
-                    client.zipDirectory(url, headers)
-                } catch (_: IOException) {
-                    return@async emptyList()
+                val ext = it.name?.takeIf(String::isArchive)?.ext() ?: it.path.ext()
+                when (ext) {
+                    "zip", "cbz", "epub" -> fetchZipImageUrls(it)
+                    "rar", "cbr" -> fetchRarImageUrls(it)
+                    "7z", "cb7" -> fetch7zImageUrls(it)
+                    else -> emptyList()
                 }
-                directory.entries
-                    .filter { !it.name.startsWith("__MACOSX/") && it.name.isImageFile() }
-                    .sortedWith(compareBy(NATURAL_ORDER) { it.name })
-                    .map { entry ->
-                        val page = KemonoZipPageDto(
-                            url = url,
-                            name = entry.name,
-                            offset = entry.localHeaderOffset,
-                            compressedSize = entry.compressedSize,
-                            method = entry.method,
-                            localHeaderAllowance = entry.localHeaderAllowance,
-                        )
-                        "https://$ZIP_PAGE_HOST/#${page.toJsonString()}"
-                    }
             }
         }.awaitAll().flatten()
     }
 
-    private fun zipEntryInterceptor(chain: Interceptor.Chain): Response {
-        val request = chain.request()
-        if (request.url.host != ZIP_PAGE_HOST) return chain.proceed(request)
+    private class CachedRarFile(
+        val filename: String,
+        val headerPos: Long,
+        val fetchStartPos: Long,
+        val endPosInclusive: Long,
+        val solidGroup: Int,
+        val chainEntry: RarChainEntry,
+    )
 
-        val page = request.url.fragment!!.parseAs<KemonoZipPageDto>()
+    private class IndexedRar(
+        val resolvedUrl: String,
+        val imageEntries: List<CachedRarFile>,
+        val imageHeaderPositions: Set<Long>,
+        private val byHeaderPos: Map<Long, CachedRarFile>,
+        private val solidGroups: Map<Int, List<CachedRarFile>>,
+        private val solidGroupEndByGroup: Map<Int, Long>,
+    ) {
+        fun buildRequest(headerPos: Long): RarImageRequest {
+            val entry = byHeaderPos[headerPos]
+                ?: throw IOException("RAR entry not found at headerPos=$headerPos")
+            val chain = if (entry.fetchStartPos == entry.headerPos) {
+                listOf(entry.chainEntry)
+            } else {
+                solidGroups[entry.solidGroup].orEmpty()
+                    .filter {
+                        it.headerPos == entry.headerPos ||
+                            it.headerPos in entry.fetchStartPos until entry.headerPos
+                    }
+                    .map { it.chainEntry }
+            }
+
+            return RarImageRequest(
+                url = resolvedUrl,
+                name = entry.filename,
+                endPosInclusive = entry.endPosInclusive,
+                solidEndPosInclusive = solidGroupEndByGroup[entry.solidGroup] ?: entry.endPosInclusive,
+                chain = chain,
+            )
+        }
+    }
+
+    private fun getOrIndexRar(archiveUrl: String, cancelSignal: CancelSignal): IndexedRar {
+        rarIndexCache.get(archiveUrl)?.let { return it }
+
+        val lock = rarIndexLocks.computeIfAbsent(archiveUrl) { Any() }
+        synchronized(lock) {
+            rarIndexCache.get(archiveUrl)?.let { return it }
+            try {
+                val indexed = indexRarArchive(archiveUrl, cancelSignal)
+                rarIndexCache.put(archiveUrl, indexed)
+                return indexed
+            } finally {
+                rarIndexLocks.remove(archiveUrl, lock)
+            }
+        }
+    }
+
+    private fun indexRarArchive(archiveUrl: String, cancelSignal: CancelSignal): IndexedRar {
+        val seeker = OkHttpRangeSeeker.create(
+            url = archiveUrl,
+            client = client,
+            headers = headers,
+            readAheadBytes = 2 * 1024,
+            cancelSignal = cancelSignal,
+        )
+
+        val allFiles = seeker.use {
+            indexRemoteRar(it).entries.filter { entry -> !entry.isDir && !entry.isRedir }
+        }
+
+        val cachedFiles = allFiles.map { entry ->
+            CachedRarFile(
+                filename = entry.filename,
+                headerPos = entry.headerPos,
+                fetchStartPos = entry.fetchStartPos,
+                endPosInclusive = entry.endPosInclusive,
+                solidGroup = entry.solidGroup,
+                chainEntry = RarChainEntry(
+                    headerPos = entry.headerPos,
+                    payloadPos = entry.payloadPos,
+                    packedSize = entry.packedSize,
+                    unpackSize = entry.unpackSize,
+                    format = entry.format,
+                    unpackVersion = entry.unpackVersion,
+                    method = entry.method,
+                    dictSize = entry.dictSize,
+                    isSolid = entry.isSolid,
+                    dataCrc32 = entry.dataCrc32,
+                    encryption = entry.encryption,
+                ),
+            )
+        }
+
+        val imageEntries = cachedFiles
+            .filter {
+                !it.filename.startsWith("__MACOSX/") &&
+                    !it.filename.startsWith("__MACOSX\\") &&
+                    it.filename.isImageFile()
+            }
+            .sortedWith(compareBy(naturalComparator(true)) { it.filename })
+
+        val solidGroupEndByGroup = cachedFiles
+            .filter { it.solidGroup > 0 }
+            .groupBy { it.solidGroup }
+            .mapValues { (_, group) -> group.maxOf { it.endPosInclusive } }
+
+        return IndexedRar(
+            resolvedUrl = seeker.url,
+            imageEntries = imageEntries,
+            imageHeaderPositions = imageEntries.mapTo(HashSet()) { it.headerPos },
+            byHeaderPos = cachedFiles.associateBy { it.headerPos },
+            solidGroups = cachedFiles.groupBy { it.solidGroup },
+            solidGroupEndByGroup = solidGroupEndByGroup,
+        )
+    }
+
+    private fun createUrl(
+        type: String,
+        vararg params: Pair<String, Any?>,
+        fragment: String? = null,
+    ): String = HttpUrl.Builder()
+        .scheme("https")
+        .host("127.0.0.1")
+        .addPathSegment(type)
+        .apply {
+            params.forEach { (key, value) ->
+                if (value != null) addQueryParameter(key, value.toString())
+            }
+            if (fragment != null) fragment(fragment)
+        }
+        .build()
+        .toString()
+
+    private suspend fun fetchRarImageUrls(rar: KemonoFileDto): List<String> = withContext(Dispatchers.IO) {
+        val url = rar.dataUrl ?: return@withContext emptyList()
+        val cancelSignal = CancelSignal()
+        val completionHandle = coroutineContext[Job]?.invokeOnCompletion { cause ->
+            if (cause != null) cancelSignal.cancel()
+        }
+
+        try {
+            val indexed = getOrIndexRar(url, cancelSignal)
+
+            indexed.imageEntries.map {
+                createUrl("rar", "u" to url, "p" to it.headerPos, "n" to (rar.name ?: rar.path)?.substringBeforeLast("."))
+            }
+        } catch (_: Exception) {
+            emptyList()
+        } finally {
+            completionHandle?.dispose()
+        }
+    }
+
+    private class IndexedSevenZip(
+        val index: SevenZipIndex,
+        val imageEntries: List<SevenZipEntry>,
+        val imageEntryIndices: Set<Int>,
+        val byEntryIndex: Map<Int, SevenZipEntry>,
+    )
+
+    private fun getOrIndex7z(archiveUrl: String, cancelSignal: SevenZipCancelSignal): IndexedSevenZip {
+        sevenZipIndexCache.get(archiveUrl)?.let { return it }
+
+        val lock = sevenZipIndexLocks.computeIfAbsent(archiveUrl) { Any() }
+        synchronized(lock) {
+            sevenZipIndexCache.get(archiveUrl)?.let { return it }
+            try {
+                val indexed = index7zArchive(archiveUrl, cancelSignal)
+                sevenZipIndexCache.put(archiveUrl, indexed)
+                return indexed
+            } finally {
+                sevenZipIndexLocks.remove(archiveUrl, lock)
+            }
+        }
+    }
+
+    private suspend fun fetch7zImageUrls(archive: KemonoFileDto): List<String> = withContext(Dispatchers.IO) {
+        val url = archive.dataUrl ?: return@withContext emptyList()
+        val cancelSignal = SevenZipCancelSignal()
+        val completionHandle = coroutineContext[Job]?.invokeOnCompletion { cause ->
+            if (cause != null) cancelSignal.cancel()
+        }
+
+        try {
+            val indexed = getOrIndex7z(url, cancelSignal)
+
+            indexed.imageEntries.map {
+                createUrl("7z", "u" to url, "i" to it.entryIndex, "n" to (archive.name ?: archive.path)?.substringBeforeLast("."))
+            }
+        } catch (_: Exception) {
+            emptyList()
+        } finally {
+            completionHandle?.dispose()
+        }
+    }
+
+    private fun index7zArchive(archiveUrl: String, cancelSignal: SevenZipCancelSignal): IndexedSevenZip {
+        val seeker = SevenZipRangeSeeker.create(
+            rawUrl = archiveUrl,
+            client = client,
+            headers = headers,
+            readAheadBytes = 16 * 1024,
+            cancelSignal = cancelSignal,
+        )
+        val index = indexRemote7z(seeker)
+        val imageEntries = index.entries
+            .filter {
+                !it.isDir &&
+                    !it.isAnti &&
+                    !it.filename.startsWith("__MACOSX/") &&
+                    it.filename.isImageFile()
+            }
+            .sortedWith(compareBy(naturalComparator(true)) { it.filename })
+
+        return IndexedSevenZip(
+            index = index,
+            imageEntries = imageEntries,
+            imageEntryIndices = imageEntries.mapTo(HashSet()) { it.entryIndex },
+            byEntryIndex = imageEntries.associateBy { it.entryIndex },
+        )
+    }
+
+    private suspend fun fetchZipImageUrls(zip: KemonoFileDto): List<String> {
+        val url = zip.dataUrl ?: return emptyList()
+        val directory = try {
+            client.zipDirectory(url, headers)
+        } catch (_: Exception) {
+            return emptyList()
+        }
+
+        return directory.entries
+            .filter { !it.name.startsWith("__MACOSX/") && it.name.isImageFile() }
+            .sortedWith(compareBy(naturalComparator(true)) { it.name })
+            .map { entry ->
+                val page = ImageRequest(
+                    url = url,
+                    name = entry.name,
+                    offset = entry.localHeaderOffset,
+                    compressedSize = entry.compressedSize,
+                    method = entry.method,
+                    localHeaderAllowance = entry.localHeaderAllowance,
+                ).toJsonString()
+
+                createUrl("zip", fragment = page)
+            }
+    }
+
+    private fun naturalComparator(ignoreCase: Boolean = false): Comparator<CharSequence> = Comparator { s1, s2 ->
+        val len1 = s1.length
+        val len2 = s2.length
+        var i1 = 0
+        var i2 = 0
+
+        while (i1 < len1 && i2 < len2) {
+            val c1 = s1[i1++]
+            val c2 = s2[i2++]
+            val d1 = c1 in '0'..'9'
+            val d2 = c2 in '0'..'9'
+
+            when {
+                d1 && !d2 -> return@Comparator -1
+                !d1 && d2 -> return@Comparator 1
+                !d1 && !d2 -> {
+                    val cmp = if (ignoreCase) {
+                        c1.lowercaseChar().compareTo(c2.lowercaseChar())
+                    } else {
+                        c1.compareTo(c2)
+                    }
+                    if (cmp != 0) return@Comparator cmp
+                }
+                else -> {
+                    var nz1 = i1 - 1
+                    while (i1 < len1 && s1[i1] in '0'..'9') i1++
+                    while (nz1 < i1 && s1[nz1] == '0') nz1++
+
+                    var nz2 = i2 - 1
+                    while (i2 < len2 && s2[i2] in '0'..'9') i2++
+                    while (nz2 < i2 && s2[nz2] == '0') nz2++
+
+                    val lenCmp = (i1 - nz1).compareTo(i2 - nz2)
+                    if (lenCmp != 0) return@Comparator lenCmp
+
+                    var p1 = nz1
+                    var p2 = nz2
+                    while (p1 < i1) {
+                        val cmp = s1[p1++].compareTo(s2[p2++])
+                        if (cmp != 0) return@Comparator cmp
+                    }
+                }
+            }
+        }
+
+        when {
+            i1 < len1 -> 1
+            i2 < len2 -> -1
+            else -> s1.toString().compareTo(s2.toString(), ignoreCase)
+        }
+    }
+
+    private fun resolveArchiveDisplayName(archiveUrl: String, explicitName: String?): String? {
+        explicitName?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+        val httpUrl = archiveUrl.toHttpUrlOrNull() ?: return null
+        return httpUrl.queryParameter("f")?.takeIf { it.isNotBlank() }
+            ?: httpUrl.fragment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+    }
+
+    private fun zipInterceptor(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        if (!request.url.toString().startsWith("https://127.0.0.1/zip")) {
+            return chain.proceed(request)
+        }
+
+        val data = request.url.fragment?.parseAs<ImageRequest>() ?: return chain.proceed(request)
+
+        val range = dataRange(data.offset, data.compressedSize, data.localHeaderAllowance)
         val rangeRequest = request.newBuilder()
-            .url(page.url)
-            .range(dataRange(page.offset, page.compressedSize, page.localHeaderAllowance))
+            .url(data.url)
+            .range(range)
             .build()
         val response = chain.proceed(rangeRequest)
-        val image = readEntry(response.rangeSource(), page.compressedSize, page.method).buffer()
-        val type = page.name.substringAfterLast('.').lowercase().let { if (it == "jpg") "jpeg" else it }
 
-        return response.newBuilder()
-            .removeHeader("Content-Range")
-            .removeHeader("Content-Length")
-            .code(200)
-            .message("OK")
-            .protocol(Protocol.HTTP_1_1)
-            .body(image.asResponseBody("image/$type".toMediaType()))
-            .build()
+        if (!response.isSuccessful) return response
+        if (response.code == 200 && data.offset > 0L) {
+            response.close()
+            throw IOException("Server ignored Range header (HTTP 200 instead of 206)")
+        }
+
+        return try {
+            val image = readEntry(response.rangeSource(), data.compressedSize, data.method).buffer()
+            val type = data.name.substringAfterLast('.').lowercase().let { if (it == "jpg") "jpeg" else it }
+
+            response.newBuilder()
+                .removeHeader("Content-Range")
+                .removeHeader("Content-Length")
+                .code(200)
+                .message("OK")
+                .protocol(Protocol.HTTP_1_1)
+                .body(image.asResponseBody("image/$type".toMediaType()))
+                .build()
+        } catch (e: Throwable) {
+            response.close()
+            if (e is Error) throw e
+            throw IOException("Failed to extract ZIP")
+        }
+    }
+
+    private fun rarInterceptor(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        if (!request.url.toString().startsWith("https://127.0.0.1/rar")) {
+            return chain.proceed(request)
+        }
+
+        val archiveUrl = request.url.queryParameter("u") ?: return chain.proceed(request)
+        val headerPos = request.url.queryParameter("p")?.toLongOrNull() ?: return chain.proceed(request)
+        val archiveName = resolveArchiveDisplayName(archiveUrl, request.url.queryParameter("n"))
+
+        return try {
+            val cancelSignal = CancelSignal { chain.call().isCanceled() }
+            val indexed = getOrIndexRar(archiveUrl, cancelSignal)
+            val data = indexed.buildRequest(headerPos)
+            val type = data.name.ext().let { if (it == "jpg" || it.isEmpty()) "jpeg" else it }
+
+            if (data.chain.size > 1) {
+                val fallbackEndPos = data.chain.last().let { it.payloadPos + it.packedSize - 1L }
+                val pool = if (preferences.getBoolean(CACHE_SOLID_ARCHIVE_PREF, true)) {
+                    rarSolidSessions
+                } else {
+                    rarMemorySolidSessions
+                }
+                val image = pool.extract(
+                    req = data,
+                    shouldCacheEntry = { it.headerPos in indexed.imageHeaderPositions },
+                    cancelSignal = cancelSignal,
+                    archiveName = archiveName,
+                ) { startPos, attemptCancelSignal ->
+                    val endPos = maxOf(
+                        startPos,
+                        if (data.solidEndPosInclusive >= startPos) data.solidEndPosInclusive else fallbackEndPos,
+                    )
+                    val streamRequest = request.newBuilder()
+                        .url(data.url)
+                        .range(startPos..endPos)
+                        .header("Accept-Encoding", "identity")
+                        .cacheControl(NO_STORE_CACHE_CONTROL)
+                        .build()
+                    val call = client.newCall(streamRequest)
+                    attemptCancelSignal.attach(call)
+                    try {
+                        call.execute()
+                    } finally {
+                        attemptCancelSignal.detach(call)
+                    }
+                }
+
+                return Response.Builder()
+                    .request(request)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .header("Content-Length", image.size.toString())
+                    .body(image.asResponseBody("image/$type".toMediaType()))
+                    .build()
+            }
+
+            val rangeStart = data.chain.firstOrNull()?.payloadPos ?: 0L
+            val rangeRequest = request.newBuilder()
+                .url(data.url)
+                .range(rangeStart..maxOf(rangeStart, data.endPosInclusive))
+                .header("Accept-Encoding", "identity")
+                .cacheControl(NO_STORE_CACHE_CONTROL)
+                .build()
+            val response = chain.proceed(rangeRequest)
+            if (!response.isSuccessful) return response
+            if (response.code == 200 && rangeStart > 0L) {
+                response.close()
+                throw IOException("Server ignored Range header (HTTP 200 instead of 206)")
+            }
+
+            val image = response.body.use { body ->
+                extractEntry(
+                    source = body.source(),
+                    streamStartPos = rangeStart,
+                    req = data,
+                    cancelSignal = cancelSignal,
+                )
+            }
+
+            response.newBuilder()
+                .removeHeader("Content-Range")
+                .removeHeader("Content-Encoding")
+                .removeHeader("Content-Length")
+                .code(200)
+                .message("OK")
+                .protocol(Protocol.HTTP_1_1)
+                .body(image.asResponseBody("image/$type".toMediaType()))
+                .build()
+        } catch (e: Exception) {
+            throw IOException("Failed to extract RAR: ${e.message}", e)
+        }
+    }
+
+    private fun sevenZipInterceptor(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        if (!request.url.toString().startsWith("https://127.0.0.1/7z")) {
+            return chain.proceed(request)
+        }
+
+        val archiveUrl = request.url.queryParameter("u") ?: return chain.proceed(request)
+        val entryIndex = request.url.queryParameter("i")?.toIntOrNull() ?: return chain.proceed(request)
+        val archiveName = resolveArchiveDisplayName(archiveUrl, request.url.queryParameter("n"))
+
+        return try {
+            val cancelSignal = SevenZipCancelSignal { chain.call().isCanceled() }
+
+            val indexed = getOrIndex7z(archiveUrl, cancelSignal)
+            val entry = indexed.byEntryIndex[entryIndex]
+                ?: throw IOException("7z entry not found at entryIndex=$entryIndex")
+            val type = entry.filename.ext().let { if (it == "jpg" || it.isEmpty()) "jpeg" else it }
+
+            val image = if (entry.isSolid) {
+                val pool = if (preferences.getBoolean(CACHE_SOLID_ARCHIVE_PREF, true)) {
+                    sevenZipSolidSessions
+                } else {
+                    sevenZipMemorySolidSessions
+                }
+                pool.extract(
+                    index = indexed.index,
+                    entry = entry,
+                    shouldCacheSubstream = { it.entryIndex in indexed.imageEntryIndices },
+                    client = client,
+                    headers = headers,
+                    cancelSignal = cancelSignal,
+                    archiveName = archiveName,
+                )
+            } else {
+                extractNonSolid7zEntry(
+                    index = indexed.index,
+                    entry = entry,
+                    client = client,
+                    headers = headers,
+                    cancelSignal = cancelSignal,
+                )
+            }
+
+            Response.Builder()
+                .request(request)
+                .protocol(Protocol.HTTP_1_1)
+                .code(200)
+                .message("OK")
+                .header("Content-Length", image.size.toString())
+                .body(image.toResponseBody("image/$type".toMediaType()))
+                .build()
+        } catch (e: Exception) {
+            throw IOException("Failed to extract 7z: ${e.message}", e)
+        }
     }
 
     override fun getImageRequest(page: Page): Request {
@@ -765,6 +1353,32 @@ abstract class Kemono :
     }
 
     override fun getFilterList(data: JsonElement?): FilterList = getDefaultFilterList(getTypes)
+
+    private fun getSize(size: Long): String {
+        val kb = 1000.0
+        val mb = kb * 1000.0
+        val gb = mb * 1000.0
+
+        return when {
+            size >= gb -> "${"%.2f".format(size / gb)} GB"
+            size >= mb -> "${"%.2f".format(size / mb)} MB"
+            size >= kb -> "${"%.2f".format(size / kb)} KB"
+            else -> "$size B"
+        }
+    }
+
+    private fun preferenceCategory(screen: PreferenceScreen, title: String? = null) {
+        runCatching {
+            (
+                Class.forName("androidx.preference.PreferenceCategory")
+                    .getConstructor(Context::class.java)
+                    .newInstance(screen.context) as Preference
+                ).also {
+                it.title = title
+                screen.addPreference(it)
+            }
+        }
+    }
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         ListPreference(screen.context).apply {
@@ -785,6 +1399,32 @@ abstract class Kemono :
             setDefaultValue(POST_DATE_PUBLISHED)
         }.let(screen::addPreference)
 
+        if (hasFancards) {
+            SwitchPreferenceCompat(screen.context).apply {
+                key = SHOW_FANCARDS_PREF
+                title = "Include Fanbox Fancards"
+                summary = "Add a Fancards chapter for Pixiv Fanbox creators."
+                setDefaultValue(false)
+            }.let(screen::addPreference)
+        }
+
+        preferenceCategory(screen, "Images")
+        ListPreference(screen.context).apply {
+            key = INCLUDE_TYPE
+            title = "Content loading mode"
+            summary = "%s"
+            entries = arrayOf(
+                "Automatic (Whichever has more images)",
+                "Archives first (Fallback to images)",
+                "Images first (Use archive if preview only)",
+                "Archives only (Usually higher quality)",
+                "Images only (Including previews)",
+                "Everything (Images + Archives)",
+            )
+            entryValues = arrayOf("auto", "auto_archive", "auto_image", "archives", "images", "all")
+            setDefaultValue("auto")
+        }.let(screen::addPreference)
+
         SwitchPreferenceCompat(screen.context).apply {
             key = USE_LOW_RES_IMG
             title = "Use low resolution images"
@@ -800,26 +1440,214 @@ abstract class Kemono :
             setDefaultValue(true)
         }.let(screen::addPreference)
 
+        lateinit var manageSolidCachePref: MultiSelectListPreference
+        fun refreshSolidCachePref() {
+            val items = buildList {
+                sevenZipSolidSessions.listCachedEntries().forEach { entry ->
+                    val sizeText = if (entry.totalBytes > 0L) {
+                        "${getSize(entry.cachedBytes)} / ${getSize(entry.totalBytes)}"
+                    } else {
+                        getSize(entry.cachedBytes)
+                    }
+                    add(
+                        entry.lastTouchedMs to Triple(
+                            "7z:${entry.key}",
+                            "${entry.name} ($sizeText)",
+                            entry.cachedBytes,
+                        ),
+                    )
+                }
+                rarSolidSessions.listCachedEntries().forEach { entry ->
+                    val sizeText = if (entry.totalBytes > 0L) {
+                        "${getSize(entry.cachedBytes)} / ${getSize(entry.totalBytes)}"
+                    } else {
+                        getSize(entry.cachedBytes)
+                    }
+                    add(
+                        entry.lastTouchedMs to Triple(
+                            "rar:${entry.key}",
+                            "${entry.name} ($sizeText)",
+                            entry.cachedBytes,
+                        ),
+                    )
+                }
+            }.sortedByDescending { it.first }
+                .map { it.second }
+
+            manageSolidCachePref.entries = items.map { it.second }.toTypedArray()
+            manageSolidCachePref.entryValues = items.map { it.first }.toTypedArray()
+            manageSolidCachePref.values = emptySet()
+
+            if (items.isEmpty()) {
+                manageSolidCachePref.setEnabled(false)
+                manageSolidCachePref.summary = "No cached archives"
+            } else {
+                manageSolidCachePref.setEnabled(true)
+                val totalUsed = items.sumOf { it.third }
+                manageSolidCachePref.summary =
+                    "${items.size} cached archive(s) (${getSize(totalUsed)} used). Tap to select and delete."
+            }
+        }
+
+        preferenceCategory(screen, "Solid Archives")
+        EditTextPreference(screen.context).apply {
+            summary = "7z and (some) RAR archives are usually \"solid\", meaning pages are slower to load because you can't jump straight to later pages. \n" +
+                "If you skip pages, it still has to load all the images before that page first, which uses a lot of data. \n" +
+                "When re-opening a chapter after some time, if caching is not enabled, the extension will have to redo downloads. \n" +
+                "Enabling archive cache saves your progress so you won't have to re-download when you reopen the chapter."
+            setEnabled(false)
+        }.also(screen::addPreference)
+
         SwitchPreferenceCompat(screen.context).apply {
-            key = INCLUDE_ZIP_IMAGES_PREF
-            title = "Include images from ZIP attachments"
-            summary = "Read images inside a post's .zip attachments as extra pages. Costs a few extra requests per ZIP; 7z, rar and password-protected archives are skipped."
-            setDefaultValue(false)
+            key = CACHE_SOLID_ARCHIVE_PREF
+            title = "Cache solid archives on disk"
+            summary =
+                "Saves data by caching downloaded parts of solid archives on disk. Turn off to save storage space."
+            setDefaultValue(true)
+            setOnPreferenceChangeListener { _, newValue ->
+                if (newValue == false) {
+                    sevenZipSolidSessions.clearDiskCache()
+                    sevenZipSolidCacheDir.deleteRecursively()
+                    rarSolidSessions.clearDiskCache()
+                    rarSolidCacheDir.deleteRecursively()
+                    refreshSolidCachePref()
+                }
+                true
+            }
         }.let(screen::addPreference)
 
-        if (hasFancards) {
-            SwitchPreferenceCompat(screen.context).apply {
-                key = SHOW_FANCARDS_PREF
-                title = "Include Fanbox Fancards"
-                summary = "Add a Fancards chapter for Pixiv Fanbox creators."
-                setDefaultValue(false)
-            }.let(screen::addPreference)
-        }
+        EditTextPreference(screen.context).apply {
+            key = CACHE_SOLID_ARCHIVE_SIZE_PREF
+            title = "Solid archive cache limit per extension (MB)"
+            dialogTitle = "Max cache per extension (MB)"
+            dialogMessage =
+                "Maximum total disk space used to cache solid archive streams (7z, RAR) for this extension before older entries are evicted.\n\nDefault: 400 MB. Enter 0 for unlimited."
+            setDefaultValue(CACHE_SOLID_ARCHIVE_SIZE_DEFAULT)
+
+            fun formatSummary(raw: String?): String {
+                val mb = raw?.trim()?.toLongOrNull() ?: 400L
+                val current = if (mb == 0L) "Unlimited" else "$mb MB (0 = unlimited)"
+                return "Total disk space cached solid archives can use in this extension.\nCurrently: $current"
+            }
+
+            summary = formatSummary(
+                preferences.getString(CACHE_SOLID_ARCHIVE_SIZE_PREF, CACHE_SOLID_ARCHIVE_SIZE_DEFAULT),
+            )
+
+            setOnBindEditTextListener { editText ->
+                editText.inputType = InputType.TYPE_CLASS_NUMBER
+                editText.hint = "400"
+                editText.setSelection(editText.text.length)
+            }
+
+            setOnPreferenceChangeListener { _, newValue ->
+                val trimmed = (newValue as? String)?.trim().orEmpty()
+                val parsedMb = trimmed.toLongOrNull()
+                if (parsedMb == null || parsedMb < 0L) {
+                    Toast.makeText(
+                        screen.context,
+                        "Please enter a valid number (0 or greater).",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    return@setOnPreferenceChangeListener false
+                }
+                summary = formatSummary(trimmed)
+
+                val maxCacheBytes = parseSolidDiskCacheBytes(trimmed)
+                sevenZipSolidSessions.setMaxDiskCacheBytes(maxCacheBytes)
+                rarSolidSessions.setMaxDiskCacheBytes(maxCacheBytes)
+                true
+            }
+        }.let(screen::addPreference)
+
+        EditTextPreference(screen.context).apply {
+            key = CACHE_SOLID_ARCHIVE_FILE_SIZE_PREF
+            title = "Solid archive cache limit per archive (MB)"
+            dialogTitle = "Max cache per archive (MB)"
+            dialogMessage =
+                "Maximum disk space a single solid archive (7z, RAR) can use, preventing one large archive from evicting everything else.\n\nDefault: 400 MB. Enter 0 for unlimited."
+            setDefaultValue(CACHE_SOLID_ARCHIVE_FILE_SIZE_DEFAULT)
+
+            fun formatSummary(raw: String?): String {
+                val mb = raw?.trim()?.toLongOrNull() ?: 400L
+                val current = if (mb == 0L) "Unlimited" else "$mb MB (0 = unlimited)"
+                return "Maximum disk space a single cached solid archive can use.\nCurrently: $current"
+            }
+
+            summary = formatSummary(
+                preferences.getString(
+                    CACHE_SOLID_ARCHIVE_FILE_SIZE_PREF,
+                    CACHE_SOLID_ARCHIVE_FILE_SIZE_DEFAULT,
+                ),
+            )
+
+            setOnBindEditTextListener { editText ->
+                editText.inputType = InputType.TYPE_CLASS_NUMBER
+                editText.hint = "400"
+                editText.setSelection(editText.text.length)
+            }
+
+            setOnPreferenceChangeListener { _, newValue ->
+                val trimmed = (newValue as? String)?.trim().orEmpty()
+                val parsedMb = trimmed.toLongOrNull()
+                if (parsedMb == null || parsedMb < 0L) {
+                    Toast.makeText(
+                        screen.context,
+                        "Please enter a valid number (0 or greater).",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    return@setOnPreferenceChangeListener false
+                }
+                summary = formatSummary(trimmed)
+
+                val maxArchiveBytes = parseSolidDiskCacheBytes(trimmed)
+                sevenZipSolidSessions.setMaxArchiveDiskCacheBytes(maxArchiveBytes)
+                rarSolidSessions.setMaxArchiveDiskCacheBytes(maxArchiveBytes)
+                true
+            }
+        }.let(screen::addPreference)
+
+        manageSolidCachePref = MultiSelectListPreference(screen.context).apply {
+            key = MANAGE_SOLID_ARCHIVE_CACHE_PREF
+            title = "Manage cached solid archives"
+            dialogTitle = "Select to delete"
+            entries = emptyArray()
+            entryValues = emptyArray()
+            setDefaultValue(emptySet<String>())
+
+            setOnPreferenceChangeListener { _, newValue ->
+                val selected = (newValue as? Set<*>)?.filterIsInstance<String>().orEmpty()
+                if (selected.isEmpty()) return@setOnPreferenceChangeListener false
+
+                val sevenZipKeys = selected
+                    .filter { it.startsWith("7z:") }
+                    .mapTo(HashSet()) { it.removePrefix("7z:") }
+                val rarKeys = selected
+                    .filter { it.startsWith("rar:") }
+                    .mapTo(HashSet()) { it.removePrefix("rar:") }
+
+                val deletedCount =
+                    sevenZipSolidSessions.deleteCachedEntries(sevenZipKeys) +
+                        rarSolidSessions.deleteCachedEntries(rarKeys)
+
+                refreshSolidCachePref()
+
+                val msg = if (deletedCount < selected.size) {
+                    "Deleted $deletedCount archive(s) (${selected.size - deletedCount} currently in use)"
+                } else {
+                    "Deleted $deletedCount cached archive(s)"
+                }
+                Toast.makeText(screen.context, msg, Toast.LENGTH_SHORT).show()
+                false
+            }
+        }.also(screen::addPreference)
+
+        refreshSolidCachePref()
     }
 
     companion object {
         private const val DISCORD = "discord"
-        private val NO_STORE_CACHE_CONTROL = CacheControl.Builder().noStore().build()
+        internal val NO_STORE_CACHE_CONTROL = CacheControl.Builder().noStore().build()
 
         private const val MAX_429_RETRIES = 6
         private const val MAX_INTERVAL_MS = 4_000L
@@ -836,13 +1664,21 @@ abstract class Kemono :
         private const val FETCHED_PAGES_MEMO = "fetchedPages"
         private const val FETCHED_DATE_MEMO = "fetchedDatePref"
 
+        private const val FETCHED_ARCHIVES_MEMO = "fetchedArchives"
+        private const val FETCHED_IMAGES_MEMO = "fetchedImages"
+
+        private const val INCLUDE_TYPE = "INCLUDE_TYPE"
+
         private const val USE_LOW_RES_IMG = "USE_LOW_RES_IMG"
         private const val FALLBACK_LOW_RES_IMG = "FALLBACK_LOW_RES_IMG"
         private const val SHOW_FANCARDS_PREF = "SHOW_FANCARDS"
-        private const val INCLUDE_ZIP_IMAGES_PREF = "INCLUDE_ZIP_IMAGES"
 
-        private const val ZIP_PAGE_HOST = "127.0.0.1"
-        private val NATURAL_ORDER = CaseInsensitiveSimpleNaturalComparator.getInstance<String>()
+        private const val CACHE_SOLID_ARCHIVE_PREF = "CACHE_SOLID_ARCHIVE"
+        private const val CACHE_SOLID_ARCHIVE_SIZE_PREF = "CACHE_SOLID_ARCHIVE_SIZE_MB"
+        private const val CACHE_SOLID_ARCHIVE_SIZE_DEFAULT = "400"
+        private const val CACHE_SOLID_ARCHIVE_FILE_SIZE_PREF = "CACHE_SOLID_ARCHIVE_FILE_SIZE_MB"
+        private const val CACHE_SOLID_ARCHIVE_FILE_SIZE_DEFAULT = "400"
+        private const val MANAGE_SOLID_ARCHIVE_CACHE_PREF = "MANAGE_SOLID_ARCHIVE_CACHE"
 
         private const val POST_DATE_PREF = "POST_DATE_PREF"
         const val POST_DATE_ADDED = "added"
