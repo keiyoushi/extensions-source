@@ -118,7 +118,7 @@ abstract class Guazimanhua : KeiSource() {
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get("$baseUrl${chapter.url}", Fetch.DOCUMENT).asJsoup()
-        return document.select("section.reader-images img").mapIndexed { index, it ->
+        return document.select("section[data-reader-images] img").mapIndexed { index, it ->
             Page(index, imageUrl = it.attr("abs:src"))
         }
     }
