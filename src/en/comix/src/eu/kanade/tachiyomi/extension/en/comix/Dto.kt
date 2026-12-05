@@ -163,9 +163,6 @@ class ApiRefusal(
 )
 
 @Serializable
-class EncryptedBody(val e: String)
-
-@Serializable
 class Chapter(
     val id: Int,
     private val url: String,

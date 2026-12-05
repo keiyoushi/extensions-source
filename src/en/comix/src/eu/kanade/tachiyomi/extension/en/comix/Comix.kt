@@ -140,10 +140,8 @@ abstract class Comix :
 
     private suspend inline fun <reified T> readApi(url: HttpUrl, from: String): T {
         val (response, key) = callApi(url, from)
-        val encrypted = response.header("x-enc") == ENCRYPTED_BODY_VERSION
-        return response.parseAs<T> { text ->
-            if (encrypted) key.decrypt(text.parseAs<EncryptedBody>().e) else text
-        }
+        if (response.header("x-enc") != ENCRYPTED_BODY_VERSION) return response.parseAs<T>()
+        return response.use { key.decrypt(it.body.bytes()) }.parseAs<T>()
     }
 
     private suspend fun callApi(url: HttpUrl, from: String, retried: Boolean = false): Pair<Response, SiteKey> {
@@ -573,7 +571,7 @@ abstract class Comix :
         private const val ALT_HOSTS_FRAGMENT = "alt="
         private val STATIC_PATHS = setOf("images", "assets")
 
-        private const val ENCRYPTED_BODY_VERSION = "2"
+        private const val ENCRYPTED_BODY_VERSION = "3"
 
         private val SITE_HOSTS = setOf("comix.to", "comix.ws")
         private const val CAPTCHA_REQUIRED = "captcha_required"
