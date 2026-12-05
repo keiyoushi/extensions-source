@@ -56,16 +56,16 @@ class SiteKeys(
             ?.toHttpUrl()
             ?: return null
         val build = BUILD_ID.find(mainUrl.pathSegments.last())?.groupValues?.get(1) ?: return null
-        val apicoreName = APICORE_IMPORT.find(fetchText(mainUrl, Fetch.SCRIPT))?.groupValues?.get(1) ?: return null
-        val apicoreUrl = mainUrl.resolve(apicoreName) ?: return null
-        val siteKey = ApicoreKey.read(fetchText(apicoreUrl, Fetch.SCRIPT)) ?: return null
+        val secureName = SECURE_IMPORT.find(fetchText(mainUrl, Fetch.SCRIPT))?.groupValues?.get(1) ?: return null
+        val secureUrl = mainUrl.resolve(secureName) ?: return null
+        val siteKey = SecureKey.read(homeUrl.toString(), fetchText(secureUrl, Fetch.SCRIPT)) ?: return null
         return Key(siteKey, build)
     }
 
     private class Key(val siteKey: SiteKey, val build: String)
 
     companion object {
-        private val APICORE_IMPORT = Regex("""\./(apicore-[\w-]+\.js)""")
+        private val SECURE_IMPORT = Regex("""\./(secure-[\w-]+\.js)""")
         private val BUILD_ID = Regex("""^main-([a-z0-9]+)-""")
 
         private fun isNewerBuild(theirs: String, ours: String): Boolean {

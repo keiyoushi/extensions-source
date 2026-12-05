@@ -1,29 +1,30 @@
 package eu.kanade.tachiyomi.extension.en.comix
 
 import android.util.Base64
+import keiyoushi.utils.inflate
 import keiyoushi.utils.readIntBigEndian
 import okhttp3.HttpUrl
 
 class SiteKey private constructor(private val id: String, private val inner: IntArray, private val outer: IntArray, private val mask: ByteArray) {
 
     fun sign(url: HttpUrl): String {
-        val digest = compress(outer, compress(inner, canonical(url).toByteArray(Charsets.UTF_8)))
-        return id + "." + Base64.encodeToString(digest.copyOf(12), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+        val digest = compress(outer, compress(inner, (SIGNED_PREFIX + canonical(url)).encodeToByteArray()))
+        return id + "~" + Base64.encodeToString(digest.copyOf(12), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
     }
 
-    fun decrypt(e: String): String {
-        val data = Base64.decode(e, Base64.DEFAULT)
+    fun decrypt(data: ByteArray): String {
         require(data.size >= 2) { "Encrypted response is too short" }
         val start = (data[0].toInt() and 0xff shl 8) or (data[1].toInt() and 0xff)
         val rotation = start % MASK_SIZE
-        val plain = ByteArray(data.size - 2) { i ->
+        val deflated = ByteArray(data.size - 2) { i ->
             (data[i + 2].toInt() xor mask[(rotation + i) % MASK_SIZE].toInt()).toByte()
         }
-        return plain.toString(Charsets.UTF_8)
+        return deflated.inflate(nowrap = true).decodeToString()
     }
 
     companion object {
         private const val MASK_SIZE = 1024
+        private const val SIGNED_PREFIX = "z|"
 
         fun of(id: String, material: ByteArray): SiteKey {
             val words = { from: Int -> IntArray(8) { material.readIntBigEndian(from + it * 4) } }
