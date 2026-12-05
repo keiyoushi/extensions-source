@@ -13,21 +13,35 @@ import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.tryParseDateTime
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 @Source
 abstract class MHkami : KeiSource() {
 
+    private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+
     override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", getFilterList())
 
     override suspend fun getLatestUpdates(page: Int): MangasPage {
-        val today = LocalDate.now().dayOfWeek.value
-        val document = client.get("$baseUrl/update/$today.html", Fetch.DOCUMENT).asJsoup()
+        suspend fun fetch(day: Int) = client.get("$baseUrl/update/$day.html", Fetch.DOCUMENT)
+            .asJsoup()
+            .select(".update-body li.comic-item")
 
-        val mangas = document.select(".update-body li.comic-item").map {
+        val today = LocalDate.now().dayOfWeek.value
+
+        val mangas = coroutineScope {
+            (today downTo today - 2).map { day ->
+                async { fetch(day) }
+            }.awaitAll().flatten()
+        }.map {
             SManga.create().apply {
                 url = it.selectFirst("a")!!.attr("href").removePrefix("/book/").trim('/')
                 title = it.selectFirst("p.title")!!.text()
@@ -99,12 +113,15 @@ abstract class MHkami : KeiSource() {
                 setUrlWithoutDomain(it.attr("href"))
                 name = it.text()
             }
+        }.apply {
+            val lastUpdated = document.selectFirst(".update_time")?.text().orEmpty()
+            lastOrNull()?.date_upload = dateFormat.tryParseDateTime(lastUpdated)
         }.reversed()
 
         return SMangaUpdate(details, chapterList)
     }
 
-    // Windows/malformed/missing UA gets static response than `reader-mode-prevent` resistant route for mobile/Linux
+    // Windows/missing UA returns static urls, unlike dynamic "reader-mode-prevent" if mobile/Linux.
     private val pagesHeaders get() = headersBuilder()
         .set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
         .build()
