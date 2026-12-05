@@ -552,7 +552,7 @@ abstract class MangaTR : KeiSource() {
         repeat(IMAGE_ATTEMPTS) { attempt ->
             val cacheControl = if (attempt == 0) CacheControl.Builder().build() else CacheControl.FORCE_NETWORK
             try {
-                client.get(url, imageHeaders, Fetch.IMAGE.from("$baseUrl/"), cacheControl, ensureSuccess = false).use { response ->
+                client.get(url, Fetch.IMAGE.from("$baseUrl/"), cacheControl, ensureSuccess = false).use { response ->
                     when {
                         response.code == 404 -> broken++
                         response.isSuccessful -> response.body.bytes().let { if (it.isEmpty()) broken++ else return Download.Ok(it) }
@@ -563,8 +563,6 @@ abstract class MangaTR : KeiSource() {
         }
         return if (broken == IMAGE_ATTEMPTS) Download.Broken else Download.Failed
     }
-
-    private val imageHeaders by lazy { headersBuilder().set("Referer", "$baseUrl/").build() }
 
     private fun canvasPageInterceptor(chain: Interceptor.Chain): Response {
         val request = chain.request()
