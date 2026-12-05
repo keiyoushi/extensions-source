@@ -4,8 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
@@ -19,13 +21,28 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.TURNSTILE_AREA
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.runWebView
 import keiyoushi.utils.sha256
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonRequestBody
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.CacheControl
 import okhttp3.FormBody
 import okhttp3.Headers
@@ -36,17 +53,25 @@ import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
-import okhttp3.Request
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.asResponseBody
-import okio.Buffer
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Semaphore
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToInt
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 @Source
 abstract class MangaTR : KeiSource() {
@@ -55,8 +80,7 @@ abstract class MangaTR : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = apply {
         addInterceptor(::verifyChallengeInterceptor)
-        addInterceptor(::brokenImageInterceptor)
-        addInterceptor(::unscrambleInterceptor)
+        addInterceptor(::canvasPageInterceptor)
         addInterceptor(DDoSGuardInterceptor(network.client))
         rateLimit(10) { it.host == IMAGE_HOST }
         rateLimit(2)
@@ -68,8 +92,6 @@ abstract class MangaTR : KeiSource() {
         .set("X-Requested-With", "XMLHttpRequest")
         .add("Accept-Encoding", "identity")
         .build()
-
-    private var captchaUrl: String? = null
 
     @Volatile
     private var seed: Pair<String, Int>? = null
@@ -154,8 +176,6 @@ abstract class MangaTR : KeiSource() {
     )
 
     // ============================== Details ==============================
-
-    override fun getMangaUrl(manga: SManga): String = captchaUrl?.also { captchaUrl = null } ?: super.getMangaUrl(manga)
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host && url.host != "www.${baseUrl.toHttpUrl().host}") return null
@@ -286,122 +306,289 @@ abstract class MangaTR : KeiSource() {
 
     // =============================== Pages ===============================
 
+    // The reader paints every page onto a canvas from a scrambled file on the image CDN (cut into pieces that are
+    // swapped and flipped) and keeps the canvas from being read back. A WebView records the reader's own drawImage calls
+    // (assets/canvas_hook.js), and the same draws are replayed here on the downloaded file. Pages get local URLs that
+    // canvasPageInterceptor answers.
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val response = client.get(baseUrl + chapter.url, Fetch.DOCUMENT)
-        val document = response.asJsoup()
+        val key = chapter.url.hashCode().toUInt().toString(16)
+        val reader = synchronized(readers) {
+            readers[key]?.takeUnless { it.failed } ?: ChapterReader(key, baseUrl + chapter.url).also { readers[key] = it }
+        }
+        reader.start()
 
-        if (document.selectFirst("div#uyari:contains(üye girişi), body :containsOwn(Giriş Yapmalısınız)") != null) {
-            throw IOException(LOGIN_REQUIRED)
+        val count = withTimeoutOrNull(COUNT_WAIT) { reader.count.await() } ?: 0
+        if (count <= 0) {
+            reader.failed = true
+            reader.cancel()
+            throw IOException(reader.error ?: NO_PAGES)
         }
 
-        if (document.selectFirst("canvas#sliderCanvas, div.box h2:contains(Güvenlik Doğrulaması), div.cf-turnstile") != null) {
-            captchaUrl = response.request.url.toString()
-            throw IOException("Lütfen WebView'da Bot Korumasını geçin.")
-        }
-
-        val urls = readerPageUrls(document)
-        if (urls.isEmpty()) {
-            throw IOException("Sayfalar bulunamadı; site okuyucusunu değiştirmiş olabilir.")
-        }
-        return urls.mapIndexed { index, url -> Page(index, imageUrl = url) }
+        reader.pageCount = count
+        return List(count) { index -> Page(index, imageUrl = "$baseUrl/$PAGE_PATH/$key/$index") }
     }
 
-    private suspend fun readerPageUrls(document: Document): List<String> {
-        val scripts = document.select("script:not([src])").joinToString("\n") { it.data() }
+    private val readers = object : LinkedHashMap<String, ChapterReader>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ChapterReader>): Boolean = (size > MAX_READERS).also { if (it) eldest.value.cancel() }
+    }
 
-        // The reader asks /reader/pages/ for each batch of three pages. The images are stored with their left and
-        // right parts swapped; each page's tk, mixed with the page index and the chapter's seed, gives where to cut.
-        val readerId = SCRAMBLE_ID_REGEX.find(scripts)?.groupValues?.get(1) ?: return emptyList()
-        val seed = READER_SEED_REGEX.find(scripts)?.groupValues?.get(1).orEmpty()
-        val slots = document.select(".reader-page-wrap, .reader-webtoon-wrap").size
-        val from = Fetch.XHR.from(document.location())
-        val headers = ajaxHeaders.newBuilder().set("Accept", "application/json").build()
-        val pages = mutableListOf<RoutePage>()
-        val limit = if (slots > 0) slots else MAX_PAGES
-        var start = 0
-        while (start < limit) {
-            val url = "$baseUrl/reader/pages/".toHttpUrl().newBuilder()
-                .addQueryParameter("reader", readerId)
-                .addQueryParameter("start", start.toString())
-                .build()
-            val response = client.get(url, headers, from, ensureSuccess = slots > 0)
-            // Without slots to count, the batch after the last page is a 404
-            if (response.code == 404 && slots == 0) {
-                response.close()
-                break
+    private val pageScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    // One chapter's WebView at a time
+    private val webViewLock = Mutex()
+
+    // A webtoon page (800x15000) is ~50 MB decoded, so a tall page takes every permit
+    private val compositeLimiter = Semaphore(MAX_COMPOSITES, true)
+
+    private val canvasHookJs by lazy { asset("canvas_hook.js") }
+    private val extractPagesJs by lazy { asset("extract_pages.js") }
+
+    private fun asset(name: String) = javaClass.getResource("/assets/$name")!!.readText()
+
+    private inner class ChapterReader(val key: String, val url: String) {
+        val count = CompletableDeferred<Int>()
+        val layouts = ConcurrentHashMap<Int, ReaderPage>()
+
+        @Volatile var pageCount = 0
+
+        @Volatile var failed = false
+
+        @Volatile var error: String? = null
+
+        private val waiters = ConcurrentHashMap<Int, CompletableDeferred<ReaderPage>>()
+        private val renders = ConcurrentHashMap<Int, CompletableDeferred<ByteArray>>()
+        private var job: Job? = null
+        private var freshScrapes = 0
+
+        val scraping get() = job?.isActive == true
+
+        /** Starts collecting page layouts unless that is running or done; [fresh] counts toward [MAX_SCRAPES]. */
+        @Synchronized
+        fun start(fresh: Boolean = false): Boolean {
+            if (scraping) return true
+            if (pageCount > 0 && layouts.size >= pageCount) return false
+            if (fresh) {
+                if (freshScrapes >= MAX_SCRAPES) return false
+                freshScrapes++
+            } else {
+                freshScrapes = 0
             }
-            val batch = response.parseAs<RouteBatch>().pages
-            if (batch.isEmpty()) break
-            pages += batch
-            start += 3
+            job = pageScope.launch { scrape(this@ChapterReader) }
+            return true
         }
-        return pages.distinctBy { it.index }.sortedBy { it.index }.map { page ->
-            if (page.tk == null) page.url else "${page.url}#$CUT_FRAGMENT=${cutPoint(page.tk, page.index, seed)}"
+
+        fun cancel() = job?.cancel()
+
+        fun fail(message: String) {
+            error = message
+            count.complete(0)
         }
-    }
 
-    // The reader's 16-bit FNV-1a of "index:seed"; tk xor this is the left part's share of the width, in 1/10000
-    private fun cutPoint(tk: Int, index: Int, seed: String): Int {
-        var hash = 0x811c9dc5.toInt()
-        for (char in "$index:$seed") hash = ((hash xor char.code) * 0x01000193) and 0xFFFF
-        val share = tk xor hash
-        return if (share in 2000..8000) share else 5000
-    }
+        /** The lowest page a request is waiting for, so the WebView goes there first; -1 for none. */
+        fun priority(): Int = waiters.keys.filter { !layouts.containsKey(it) }.minOrNull() ?: -1
 
-    @Serializable
-    private class RouteBatch(val pages: List<RoutePage>)
+        fun addLayout(page: ReaderPage) {
+            if (layouts.putIfAbsent(page.index, page) != null) return
+            waiters.remove(page.index)?.complete(page)
+            render(page.index)
+        }
 
-    @Serializable
-    private class RoutePage(val index: Int, val url: String, val tk: Int? = null)
+        suspend fun awaitLayout(index: Int, timeout: Duration): ReaderPage? {
+            layouts[index]?.let { return it }
+            val waiter = waiters.computeIfAbsent(index) { CompletableDeferred() }
+            layouts[index]?.let { waiter.complete(it) }
+            return withTimeoutOrNull(timeout) { waiter.await() }
+        }
 
-    // ============================= Utilities =============================
+        // Rendering starts as soon as a layout is known, so most pages are ready before they are requested
+        private fun render(index: Int): CompletableDeferred<ByteArray> = renders.computeIfAbsent(index) {
+            CompletableDeferred<ByteArray>().also { result -> pageScope.launch { renderPage(layouts.getValue(index), result) } }
+        }
 
-    // Some pages are stored broken on the image CDN (an empty 200 or a 404); an empty one is
-    // sometimes fixed by retrying. A page still broken after that gets a notice image, instead
-    // of a 0-byte file the reader can't open or a download that can never finish.
-    private fun brokenImageInterceptor(chain: Interceptor.Chain): Response {
-        val request = chain.request()
-        if (request.url.host != IMAGE_HOST) return chain.proceed(request)
-
-        var attempt = 0
-        while (true) {
-            // Retries must reach the CDN, not an earlier answer from the HTTP cache
-            val attemptRequest = if (attempt == 0) request else request.newBuilder().cacheControl(CacheControl.FORCE_NETWORK).build()
-            val response = chain.proceed(attemptRequest)
-            val broken = try {
-                response.code == 404 || (response.isSuccessful && response.peekBody(1).contentLength() == 0L)
-            } catch (e: IOException) {
-                response.close()
-                throw e
+        suspend fun pageImage(index: Int): ByteArray {
+            val layout = awaitLayout(index, if (scraping) PAGE_WAIT else Duration.ZERO)
+                ?: if (start(fresh = true)) awaitLayout(index, PAGE_WAIT) else null
+            layout ?: throw IOException(PAGE_FAILED)
+            val render = render(index)
+            return try {
+                render.await()
+            } finally {
+                // The app keeps its own copy; a failed page is rendered again on the next request
+                renders.remove(index, render)
             }
-            if (!broken) return response
-            response.close()
-            if (++attempt == IMAGE_ATTEMPTS) return brokenPageResponse(request)
         }
     }
 
-    // Puts a page's parts back in order: with "#cut=<share>", the stored image is the right part, then the left part,
-    // whose width is share/10000 of the page
-    private fun unscrambleInterceptor(chain: Interceptor.Chain): Response {
+    private suspend fun scrape(reader: ChapterReader) {
+        try {
+            webViewLock.withLock {
+                runWebView<Unit>(timeout = SCRAPE_TIMEOUT) {
+                    injectAtDocumentStart(canvasHookJs, setOf(baseUrl))
+                    var busy = false
+                    var have = -1
+                    var lastProgress = TimeSource.Monotonic.markNow()
+                    var reloads = 0
+                    var shown = false
+                    poll(POLL_INTERVAL) {
+                        if (busy) return@poll
+                        busy = true
+                        val known = reader.layouts.keys.joinToString(",")
+                        evaluateJs("window.__mtrPriority=${reader.priority()};window.__mtrKnown=[$known];$extractPagesJs") { json ->
+                            busy = false
+                            val result = runCatching { json.parseAs<String>().parseAs<ScrapeResult>() }.getOrNull() ?: return@evaluateJs
+                            if (result.login) {
+                                reader.fail(LOGIN_REQUIRED)
+                                return@evaluateJs resolve(Unit)
+                            }
+                            if (result.count > 0) reader.count.complete(result.count)
+                            result.pages.forEach(reader::addLayout)
+                            if (result.count > 0 && reader.layouts.size >= result.count) return@evaluateJs resolve(Unit)
+
+                            if (result.count <= 0 || reader.layouts.size != have) {
+                                if (shown && reader.layouts.size != have) {
+                                    hideFromUser()
+                                    shown = false
+                                }
+                                have = reader.layouts.size
+                                lastProgress = TimeSource.Monotonic.markNow()
+                                return@evaluateJs
+                            }
+                            if (lastProgress.elapsedNow() < STALL_TIMEOUT) return@evaluateJs
+                            // Later batches need a Turnstile token. Most pass by themselves; when one doesn't and a
+                            // reader is waiting, show the widget, else reload: a fresh load gets new batches.
+                            when {
+                                result.turnstile && !shown && reader.priority() >= 0 && showToUser(TURNSTILE_AREA) -> {
+                                    shown = true
+                                    lastProgress = TimeSource.Monotonic.markNow() + TURNSTILE_WAIT
+                                }
+                                reloads < MAX_RELOADS -> {
+                                    reloads++
+                                    lastProgress = TimeSource.Monotonic.markNow() + RELOAD_GRACE
+                                    val separator = if ('?' in reader.url) "&" else "?"
+                                    evaluateJs("location.replace(${JsonPrimitive("${reader.url}${separator}_r=$reloads")})")
+                                }
+                                // The missing pages get a fresh scrape when they are requested
+                                else -> resolve(Unit)
+                            }
+                        }
+                    }
+                    loadUrl(reader.url)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // A timeout or a dead render process; the pages still missing get a fresh scrape when requested
+        } finally {
+            if (!reader.count.isCompleted) reader.fail(NO_PAGES)
+        }
+    }
+
+    private suspend fun renderPage(page: ReaderPage, result: CompletableDeferred<ByteArray>) {
+        try {
+            val bytes = when (val download = downloadImage(page.url)) {
+                is Download.Ok -> download.bytes
+                Download.Broken -> {
+                    result.complete(brokenPageImage)
+                    return
+                }
+                Download.Failed -> throw IOException(PAGE_FAILED)
+            }
+            if (page.ops.isEmpty()) {
+                result.complete(bytes)
+                return
+            }
+            val permits = if (page.isTall) MAX_COMPOSITES else 1
+            runInterruptible(Dispatchers.IO) {
+                compositeLimiter.acquire(permits)
+                try {
+                    val source = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: throw IOException(PAGE_FAILED)
+                    val bitmap = replay(page, source).also { source.recycle() }
+                    try {
+                        // JPEG rather than WebP: several times faster to encode, so pages show sooner
+                        result.complete(ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }.toByteArray())
+                    } finally {
+                        bitmap.recycle()
+                    }
+                } finally {
+                    compositeLimiter.release(permits)
+                }
+            }
+        } catch (e: Exception) {
+            result.completeExceptionally(e as? IOException ?: IOException(PAGE_FAILED, e))
+        }
+    }
+
+    private fun replay(page: ReaderPage, source: Bitmap): Bitmap {
+        val output = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(output)
+        canvas.drawColor(Color.WHITE)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        // Source rects are in the browser's decoded pixels
+        val scaleX = if (page.srcWidth > 0) source.width.toFloat() / page.srcWidth else 1f
+        val scaleY = if (page.srcHeight > 0) source.height.toFloat() / page.srcHeight else 1f
+        for (op in page.ops) {
+            if (op.size < 14) continue
+            val (sx, sy, sw, sh) = op
+            // The canvas transform (a, b, c, d, e, f) maps x to a*x + c*y + e and y to b*x + d*y + f
+            val matrix = Matrix().apply { setValues(floatArrayOf(op[8], op[10], op[12], op[9], op[11], op[13], 0f, 0f, 1f)) }
+            canvas.save()
+            canvas.concat(matrix)
+            canvas.drawBitmap(
+                source,
+                Rect((sx * scaleX).roundToInt(), (sy * scaleY).roundToInt(), ((sx + sw) * scaleX).roundToInt(), ((sy + sh) * scaleY).roundToInt()),
+                RectF(op[4], op[5], op[4] + op[6], op[5] + op[7]),
+                paint,
+            )
+            canvas.restore()
+        }
+        return output
+    }
+
+    // Some files are stored broken on the CDN (a 404 or an empty 200). Those get a notice page so a download can
+    // finish; anything else (a timeout, a 5xx) fails the request so the app retries it.
+    private suspend fun downloadImage(url: String): Download {
+        var broken = 0
+        repeat(IMAGE_ATTEMPTS) { attempt ->
+            val cacheControl = if (attempt == 0) CacheControl.Builder().build() else CacheControl.FORCE_NETWORK
+            try {
+                client.get(url, imageHeaders, Fetch.IMAGE.from("$baseUrl/"), cacheControl, ensureSuccess = false).use { response ->
+                    when {
+                        response.code == 404 -> broken++
+                        response.isSuccessful -> response.body.bytes().let { if (it.isEmpty()) broken++ else return Download.Ok(it) }
+                    }
+                }
+            } catch (_: IOException) {}
+            if (attempt < IMAGE_ATTEMPTS - 1) delay(500L * (attempt + 1))
+        }
+        return if (broken == IMAGE_ATTEMPTS) Download.Broken else Download.Failed
+    }
+
+    private val imageHeaders by lazy { headersBuilder().set("Referer", "$baseUrl/").build() }
+
+    private fun canvasPageInterceptor(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val share = request.url.fragment?.removePrefix("$CUT_FRAGMENT=")?.toIntOrNull()
-        val response = chain.proceed(request)
-        if (share == null || !response.isSuccessful) return response
+        val segments = request.url.pathSegments
+        if (segments.size != 3 || segments[0] != PAGE_PATH) return chain.proceed(request)
 
-        val image = response.body.byteStream().use(BitmapFactory::decodeStream)
-        val (width, height) = image.width to image.height
-        val left = width * share / 10000
-        val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        Canvas(output).apply {
-            drawBitmap(image, Rect(width - left, 0, width, height), Rect(0, 0, left, height), null)
-            drawBitmap(image, Rect(0, 0, width - left, height), Rect(left, 0, width, height), null)
-        }
-        val buffer = Buffer()
-        output.compress(Bitmap.CompressFormat.JPEG, 90, buffer.outputStream())
-        return response.newBuilder().body(buffer.asResponseBody("image/jpeg".toMediaType())).build()
+        val reader = synchronized(readers) { readers[segments[1]] } ?: throw IOException(PAGE_FAILED)
+        val image = runBlocking { reader.pageImage(segments[2].toInt()) }
+        return Response.Builder()
+            .request(request)
+            .protocol(Protocol.HTTP_1_1)
+            .code(200)
+            .message("OK")
+            .body(image.toResponseBody(imageType(image).toMediaType()))
+            .build()
     }
 
-    private fun brokenPageResponse(request: Request): Response {
+    private fun imageType(bytes: ByteArray) = when {
+        bytes.size > 12 && bytes[8] == 'W'.code.toByte() && bytes[9] == 'E'.code.toByte() -> "image/webp"
+        bytes.size > 4 && bytes[1] == 'P'.code.toByte() && bytes[2] == 'N'.code.toByte() -> "image/png"
+        else -> "image/jpeg"
+    }
+
+    private val brokenPageImage: ByteArray by lazy {
         val bitmap = Bitmap.createBitmap(800, 1130, Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.DKGRAY
@@ -413,18 +600,38 @@ abstract class MangaTR : KeiSource() {
             drawText("Bu sayfa kaynak sitede bozuk", 400f, 535f, paint)
             drawText("ve yüklenemiyor.", 400f, 595f, paint)
         }
-        val buffer = Buffer()
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, buffer.outputStream())
-        bitmap.recycle()
-
-        return Response.Builder()
-            .request(request)
-            .protocol(Protocol.HTTP_1_1)
-            .code(200)
-            .message("OK")
-            .body(buffer.asResponseBody("image/png".toMediaType()))
-            .build()
+        ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray().also { bitmap.recycle() }
     }
+
+    @Serializable
+    private class ScrapeResult(
+        val count: Int = 0,
+        val login: Boolean = false,
+        val turnstile: Boolean = false,
+        val pages: List<ReaderPage> = emptyList(),
+    )
+
+    /** One page as the reader drew it; [ops] are its drawImage calls, each [sx, sy, sw, sh, dx, dy, dw, dh, a, b, c, d, e, f]. */
+    @Serializable
+    private class ReaderPage(
+        val index: Int,
+        val width: Int,
+        val height: Int,
+        val url: String,
+        val ops: List<List<Float>> = emptyList(),
+        val srcWidth: Int = 0,
+        val srcHeight: Int = 0,
+    ) {
+        val isTall get() = width > 0 && height > width * TALL_RATIO
+    }
+
+    private sealed interface Download {
+        class Ok(val bytes: ByteArray) : Download
+        data object Broken : Download
+        data object Failed : Download
+    }
+
+    // ============================= Utilities =============================
 
     private fun verifyChallengeInterceptor(chain: Interceptor.Chain): Response {
         val request = chain.request()
@@ -478,13 +685,25 @@ abstract class MangaTR : KeiSource() {
         private val RELATIVE_DATE_REGEX = Regex("""(\d+)\s*([a-zçğıöşü]+)""")
         private val CHALLENGE_REGEX = Regex("""challenge:\s*"([^"]+)"""")
         private val CHAPTER_URL_REGEX = Regex("""id-\d+-read-(.+)-chapter-[^/]+\.html""")
-        private val SCRAMBLE_ID_REGEX = Regex("""MTR_SCRAMBLE_ID\s*=\s*["']([a-f0-9]{64})["']""")
-        private val READER_SEED_REGEX = Regex("""MTR_READER_SEED\s*=\s*["']([^"']*)["']""")
-        private const val CUT_FRAGMENT = "cut"
         private const val LOGIN_REQUIRED = "Bu bölümü okuyabilmek için WebView üzerinden üye girişi yapmanız gerekmektedir."
-        private const val MAX_PAGES = 600
         private val SEED_REGEX = Regex("""--mdx-(white|black)\s*:\s*(-?\d+)""")
         private const val IMAGE_HOST = "image.mngtr.site"
         private const val IMAGE_ATTEMPTS = 3
+        private const val NO_PAGES = "Sayfalar bulunamadı; site okuyucusunu değiştirmiş olabilir."
+        private const val PAGE_FAILED = "Sayfa yüklenemedi; sitede geçici bir sorun ya da doğrulama olabilir. Bölümü WebView'da açıp tekrar deneyin."
+        private const val PAGE_PATH = "mtr-page"
+        private const val MAX_READERS = 3
+        private const val MAX_SCRAPES = 2
+        private const val MAX_RELOADS = 10
+        private const val MAX_COMPOSITES = 3
+        private const val TALL_RATIO = 3
+        private const val JPEG_QUALITY = 85
+        private val POLL_INTERVAL = 250.milliseconds
+        private val SCRAPE_TIMEOUT = 60.seconds
+        private val STALL_TIMEOUT = 5.seconds
+        private val RELOAD_GRACE = 3.seconds
+        private val TURNSTILE_WAIT = 60.seconds
+        private val COUNT_WAIT = 2.minutes
+        private val PAGE_WAIT = 45.seconds
     }
 }
