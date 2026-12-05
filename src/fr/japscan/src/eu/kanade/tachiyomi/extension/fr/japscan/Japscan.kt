@@ -45,10 +45,12 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 @Source
 abstract class Japscan :
@@ -334,9 +336,11 @@ abstract class Japscan :
         val response = client.get(chapterUrl, Fetch.DOCUMENT)
         // Pages are saved off the main thread, in order, and passDone queues behind them
         val saver = Executors.newSingleThreadExecutor()
+        val started = TimeSource.Monotonic.markNow()
+        val lastPage = AtomicReference(started)
 
         val pages = runCatching {
-            runWebView<List<String>>(timeout = 3.minutes) {
+            runWebView<List<String>>(timeout = 30.minutes) {
                 domStorageEnabled = true
                 javaScriptEnabled = true
                 blockImages = false
@@ -348,7 +352,16 @@ abstract class Japscan :
 
                 val origins = setOf(baseUrl)
                 webMessageBridge("${interfaceName}_savePage", origins) { dataUri ->
+                    lastPage.set(TimeSource.Monotonic.markNow())
                     saver.execute { savePage(dataUri, sessionTag, savedPaths.size)?.let(savedPaths::add) }
+                }
+
+                // Volumes run to 200 pages, past the 3 minutes a chapter fits in: from then on,
+                // the capture goes on as long as pages keep coming
+                poll(1.seconds) {
+                    if (started.elapsedNow() > 3.minutes && lastPage.get().elapsedNow() > 1.minutes) {
+                        reject(Exception("No page captured for a minute"))
+                    }
                 }
 
                 webMessageBridge("${interfaceName}_passDone", origins) {
