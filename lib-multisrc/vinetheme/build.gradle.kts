@@ -2,8 +2,12 @@ plugins {
     alias(kei.plugins.multisrc)
 }
 
+dependencies {
+    implementation(project(":lib:imagesize"))
+}
+
 keiyoushi {
-    baseVersionCode = 10
+    baseVersionCode = 11
     libVersion = "1.6"
 
     deeplink {

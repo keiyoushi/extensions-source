@@ -6,8 +6,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
-import eu.kanade.tachiyomi.multisrc.mangabox.imagesize.ImageSize
-import eu.kanade.tachiyomi.multisrc.mangabox.imagesize.WebpSizeGetter
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
@@ -16,6 +14,8 @@ import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.lib.imagesize.ImageSize
+import keiyoushi.lib.imagesize.WebpSizeGetter
 import keiyoushi.network.Fetch
 import keiyoushi.network.call
 import keiyoushi.network.fetch
@@ -649,7 +649,8 @@ abstract class MangaBox :
             title = "Merge Split Images"
             summary = "Images are sometimes split vertically. " +
                 "This setting enables detecting and merging split images. " +
-                "Note that this isn't 100% accurate."
+                "Note that this isn't 100% accurate, and for this setting to take effect, " +
+                "you may need to delete downloaded chapters and clear chapter cache."
             setDefaultValue(false)
 
             setOnPreferenceChangeListener { _, newValue ->

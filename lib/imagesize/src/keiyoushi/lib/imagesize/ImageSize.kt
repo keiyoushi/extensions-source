@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.multisrc.mangabox.imagesize
+package keiyoushi.lib.imagesize
 
 class ImageSize(
     var w: Int,
