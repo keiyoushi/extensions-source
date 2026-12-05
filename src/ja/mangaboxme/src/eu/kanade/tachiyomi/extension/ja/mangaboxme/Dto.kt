@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.mangaboxme
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -44,7 +44,7 @@ class SectionItem(
     fun toSManga(): SManga = SManga.create().apply {
         url = mangaID.toString()
         title = this@SectionItem.title
-        thumbnail_url = mangaID.toThumbnail()
+        thumbnailUrl = mangaID.toThumbnail()
     }
 }
 
@@ -62,7 +62,7 @@ class HonshiManga(
     fun toSManga(): SManga = SManga.create().apply {
         url = mangaID.toString()
         title = this@HonshiManga.title
-        thumbnail_url = mangaID.toThumbnail()
+        thumbnailUrl = mangaID.toThumbnail()
     }
 }
 
@@ -83,7 +83,7 @@ class MangaDetails(
     fun toSManga(): SManga = SManga.create().apply {
         title = this@MangaDetails.title
         description = this@MangaDetails.description
-        thumbnail_url = id.toThumbnail()
+        thumbnailUrl = id.toThumbnail()
         author = authors?.joinToString { it.name }
         genre = tags?.let { it.genre.orEmpty() + it.subgenre.orEmpty() + it.original.orEmpty() }?.joinToString { it.name }
     }
@@ -138,9 +138,9 @@ class Episode(
         val lock = if (isLocked) "🔒 " else ""
         url = id.toString()
         name = lock + (displayVolume ?: "第${volume.toString().removeSuffix(".0")}話")
-        chapter_number = volume
+        chapterNumber = volume
         // Reprints backdate publishedDate, and unknown dates are filler before MangaBox's launch (2013-12) or ~2100
-        date_upload = listOfNotNull(
+        dateUpload = listOfNotNull(
             appearedDate,
             freeRentalStatus?.freeRentalStartedDate,
             coinRentalStatus?.coinRentalStartedDate,

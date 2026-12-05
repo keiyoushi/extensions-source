@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.vi.truyenqqvn
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -39,11 +39,11 @@ abstract class TruyenQQVN : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaPage(client.get(listUrl("/truyen-hot", page), Fetch.DOCUMENT))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaPage(client.get(listUrl("/truyen-hot", page), Fetch.DOCUMENT))
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaPage(client.get(listUrl("/truyen-moi", page), Fetch.DOCUMENT))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaPage(client.get(listUrl("/truyen-moi", page), Fetch.DOCUMENT))
 
     // =============================== Search ===============================
 
@@ -76,7 +76,7 @@ abstract class TruyenQQVN : KeiSource() {
                 val anchor = element.selectFirst(".info h3 a")!!
                 setUrlWithoutDomain(anchor.absUrl("href"))
                 title = anchor.text()
-                thumbnail_url = element.selectFirst(".cover img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst(".cover img")?.absUrl("src")
             }
         }
 
@@ -122,7 +122,7 @@ abstract class TruyenQQVN : KeiSource() {
 
     private fun parseMangaDetails(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst("h1[itemprop=name]")!!.text()
-        thumbnail_url = document.selectFirst(".book-info .poster img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".book-info .poster img")?.absUrl("src")
         description = document.selectFirst("[itemprop=description]")?.text()
         // The site writes this placeholder into the author field when it has no real value.
         author = document.metaResult("Tác giả")?.text()?.takeIf { it.isNotEmpty() && it != "Đang cập nhật" }
@@ -145,7 +145,7 @@ abstract class TruyenQQVN : KeiSource() {
             val anchor = element.selectFirst("a")!!
             setUrlWithoutDomain(anchor.absUrl("href"))
             name = anchor.text()
-            date_upload = parseChapterDate(element.selectFirst(".item-time")?.text())
+            dateUpload = parseChapterDate(element.selectFirst(".item-time")?.text())
         }
     }
 

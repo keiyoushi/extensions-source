@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.vi.truyenggvn
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -35,14 +35,14 @@ abstract class TruyenGGVN : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/tim-kiem-nang-cao/trang-$page.html?status=-1&country=0&sort=4&category=&notcategory=&minchapter=0"
         return parseMangaPage(client.get(url, Fetch.DOCUMENT))
     }
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/tim-kiem-nang-cao/trang-$page.html?status=-1&country=0&sort=2&category=&notcategory=&minchapter=0"
         return parseMangaPage(client.get(url, Fetch.DOCUMENT))
     }
@@ -104,7 +104,7 @@ abstract class TruyenGGVN : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(anchor.absUrl("href"))
                 title = anchor.text().trim()
-                thumbnail_url = img?.let {
+                thumbnailUrl = img?.let {
                     it.absUrl("src").ifEmpty { it.absUrl("data-original") }
                 }
             }
@@ -146,7 +146,7 @@ abstract class TruyenGGVN : KeiSource() {
 
     private fun parseMangaDetails(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst("h1[itemprop=name]")!!.text().trim()
-        thumbnail_url = document.selectFirst(".book_avatar img, img[itemprop=image]")?.let {
+        thumbnailUrl = document.selectFirst(".book_avatar img, img[itemprop=image]")?.let {
             it.absUrl("src").ifEmpty { it.absUrl("data-original") }
         }
         author = document.select(".book-counts li").firstOrNull {
@@ -181,7 +181,7 @@ abstract class TruyenGGVN : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(anchor.absUrl("href"))
             name = anchor.text().trim()
-            date_upload = dateFormat.tryParseDate(element.selectFirst(".time-chap")?.text()?.trim(), dateZone)
+            dateUpload = dateFormat.tryParseDate(element.selectFirst(".time-chap")?.text()?.trim(), dateZone)
         }
     }
 

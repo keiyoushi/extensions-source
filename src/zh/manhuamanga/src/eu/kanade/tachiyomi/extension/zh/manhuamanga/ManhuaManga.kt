@@ -5,12 +5,12 @@ import eu.kanade.tachiyomi.multisrc.mccms.MCCMSConfig
 import eu.kanade.tachiyomi.multisrc.mccms.MCCMSWeb
 import eu.kanade.tachiyomi.multisrc.mccms.pcHeaders
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -44,7 +44,7 @@ abstract class ManhuaManga : MCCMSWeb() {
         val link = element.selectFirst("h3 a")!!
         setUrlWithoutDomain(link.absUrl("href"))
         title = link.text()
-        thumbnail_url = element.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("img")?.absUrl("src")
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -55,7 +55,7 @@ abstract class ManhuaManga : MCCMSWeb() {
             else -> return null
         }
         val manga = SManga.create().apply { this.url = path }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     private suspend fun seriesPath(chapterUrl: HttpUrl): String? = client.get(chapterUrl, pcHeaders, Fetch.DOCUMENT).asJsoup()
@@ -74,7 +74,7 @@ abstract class ManhuaManga : MCCMSWeb() {
 
         setUrlWithoutDomain(document.location())
         title = info.selectFirst("h1")!!.text().removePrefix("《").removeSuffix("》")
-        thumbnail_url = document.selectFirst(".comic-cover-large img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".comic-cover-large img")?.absUrl("src")
         author = stats.firstNotNullOfOrNull { it.substringAfter("作者：", "").ifEmpty { null } }
         genre = tags.firstOrNull()?.split(' ')?.filter(String::isNotEmpty)?.joinToString()?.ifEmpty { null }
         status = when (tags.getOrNull(1)) {

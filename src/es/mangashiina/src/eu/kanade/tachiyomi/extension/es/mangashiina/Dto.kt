@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.mangashiina
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -26,7 +26,7 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = titulo
-        thumbnail_url = portada
+        thumbnailUrl = portada
     }
 }
 
@@ -43,7 +43,7 @@ class DetailsDto(
     fun toSManga(mangaUrl: String) = SManga.create().apply {
         url = mangaUrl
         title = titulo
-        thumbnail_url = portada
+        thumbnailUrl = portada
         genre = (listOfNotNull(tipo) + genres).distinct().joinToString().ifEmpty { null }
         // The site repeats the title as the first line of the synopsis
         val synopsis = descripcion?.replace("\r\n", "\n")?.removePrefix(titulo)?.trim()?.ifEmpty { null }
@@ -74,8 +74,8 @@ class ChapterDto(
     fun toSChapter() = SChapter.create().apply {
         url = id.toString()
         name = if (isPaid) "🔒 $title" else title
-        chapter_number = chapterNumber
-        date_upload = Instant.tryParse(createdAt)
+        chapterNumber = this@ChapterDto.chapterNumber
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

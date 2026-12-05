@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.oots
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 
@@ -19,7 +19,7 @@ abstract class OOTS : KeiSource() {
     override val supportsLatest = false
     private val preferences by getPreferencesLazy()
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val manga = SManga.create().apply {
             title = "The Order Of The Stick"
             artist = "Rich Burlew"
@@ -27,14 +27,14 @@ abstract class OOTS : KeiSource() {
             status = SManga.ONGOING
             url = "/comics/oots.html"
             description = "Having fun with games."
-            thumbnail_url = "https://i.giantitp.com/redesign/Icon_Comics_OOTS.gif"
+            thumbnailUrl = "https://i.giantitp.com/redesign/Icon_Comics_OOTS.gif"
             initialized = true
         }
 
         return MangasPage(listOf(manga), false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = MangasPage(emptyList(), false)
 
@@ -60,15 +60,15 @@ abstract class OOTS : KeiSource() {
 
                 val numberMatch = NUMBER_REGEX.find(url)
                 val numberStr = numberMatch?.groupValues?.get(1) ?: ""
-                chapter_number = numberStr.toFloatOrNull() ?: -1f
+                chapterNumber = numberStr.toFloatOrNull() ?: -1f
 
                 if (numberStr.isNotEmpty()) {
                     if (!prefs.contains(numberStr)) {
                         editor.putLong(numberStr, currentTimeMillis)
                     }
-                    date_upload = prefs.getLong(numberStr, currentTimeMillis)
+                    dateUpload = prefs.getLong(numberStr, currentTimeMillis)
                 } else {
-                    date_upload = currentTimeMillis
+                    dateUpload = currentTimeMillis
                 }
             }
         }.distinctBy { it.url }

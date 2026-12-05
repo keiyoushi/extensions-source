@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.id.narasininja
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -19,7 +19,7 @@ class MangaDto(
     fun toSManga(baseUrl: String): SManga = SManga.create().apply {
         this.title = this@MangaDto.title
         url = "/komik/$slug"
-        thumbnail_url = "$baseUrl/storage/comic/image-bg/$slug.jpg"
+        thumbnailUrl = "$baseUrl/storage/comic/image-bg/$slug.jpg"
         detail?.let {
             description = it.description
             status = it.status.toStatus()

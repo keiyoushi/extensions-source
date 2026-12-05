@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.vi.leesincomic
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getArrayOrNull
 import keiyoushi.utils.obj
@@ -98,16 +98,16 @@ abstract class LeesinComic : KeiSource() {
     private fun CatalogComicDto.toSManga(): SManga = SManga.create().apply {
         setUrlWithoutDomain("/truyen/$slug")
         title = this@toSManga.title
-        thumbnail_url = coverImage?.fixImageHost()
+        thumbnailUrl = coverImage?.fixImageHost()
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchCatalog()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchCatalog()
         .sortedByDescending { it.views }
         .toMangasPage()
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchCatalog()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchCatalog()
         .sortedByDescending { it.updatedAt.parseApiDate() }
         .toMangasPage()
 
@@ -192,7 +192,7 @@ abstract class LeesinComic : KeiSource() {
         return SMangaUpdate(
             manga = manga.apply {
                 title = comic.title
-                thumbnail_url = comic.coverImage?.fixImageHost() ?: thumbnail_url
+                thumbnailUrl = comic.coverImage?.fixImageHost() ?: thumbnailUrl
                 genre = comic.genres.joinToString()
                 author = comic.authors.joinToString().takeIf { it.isNotBlank() }
                 description = buildString {
@@ -213,10 +213,10 @@ abstract class LeesinComic : KeiSource() {
     }
 
     private fun ChapterDto.toSChapter(comicSlug: String): SChapter = SChapter.create().apply {
-        setUrlWithoutDomain("/truyen/$comicSlug/chap-${chapterNumber.formatChapterNum()}")
-        name = title ?: "Chương ${chapterNumber.formatChapterNum()}"
-        chapter_number = chapterNumber?.toFloat() ?: -1f
-        date_upload = (createdAt ?: updatedAt).parseApiDate()
+        setUrlWithoutDomain("/truyen/$comicSlug/chap-${this@toSChapter.chapterNumber.formatChapterNum()}")
+        name = title ?: "Chương ${this@toSChapter.chapterNumber.formatChapterNum()}"
+        chapterNumber = this@toSChapter.chapterNumber?.toFloat() ?: -1f
+        dateUpload = (createdAt ?: updatedAt).parseApiDate()
     }
 
     private fun Double?.formatChapterNum(): String {

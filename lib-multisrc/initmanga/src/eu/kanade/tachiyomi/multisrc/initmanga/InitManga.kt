@@ -7,15 +7,15 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.asJsoup
@@ -82,9 +82,9 @@ abstract class InitManga :
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addImageDecryptInterceptor()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(baseUrl.toHttpUrl().newBuilder().addPathSegment(popularUrlSlug), page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(baseUrl.toHttpUrl().newBuilder().addPathSegment(popularUrlSlug), page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(baseUrl.toHttpUrl().newBuilder().addPathSegment(latestUrlSlug), page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(baseUrl.toHttpUrl().newBuilder().addPathSegment(latestUrlSlug), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -116,7 +116,7 @@ abstract class InitManga :
                 val link = card.selectFirst("h2 a, h3 a")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = card.selectFirst("img")?.imgAttr()
+                thumbnailUrl = card.selectFirst("img")?.imgAttr()
             }
         }
         val hasNextPage = document.selectFirst("ul.uk-pagination li:not(.uk-disabled) a:has([uk-pagination-next])") != null
@@ -131,7 +131,7 @@ abstract class InitManga :
         val manga = SManga.create().apply {
             this.url = "/$mangaUrlDirectory/${segments[1]}/"
         }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(
@@ -155,7 +155,7 @@ abstract class InitManga :
             artist = document.infoValue(artistLabel)
             genre = document.select("div#genre-tags a:not(.uk-disabled)").joinToString { it.text() }.ifEmpty { null }
             status = parseStatus(document)
-            thumbnail_url = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
+            thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
                 ?: document.selectFirst("a.story-cover img")?.imgAttr()
         }
 
@@ -171,7 +171,7 @@ abstract class InitManga :
             SManga.create().apply {
                 setUrlWithoutDomain(card.selectFirst("a[href]")!!.absUrl("href"))
                 title = card.selectFirst("h3")!!.text()
-                thumbnail_url = card.selectFirst("img")?.imgAttr()
+                thumbnailUrl = card.selectFirst("img")?.imgAttr()
             }
         }
 
@@ -212,7 +212,7 @@ abstract class InitManga :
 
             SChapter.create().apply {
                 setUrlWithoutDomain("$mangaPath/${chapter.slug.trim('/')}/")
-                chapter_number = chapter.number
+                chapterNumber = chapter.number
                 val title = chapter.title?.trim().orEmpty()
                 name = buildString {
                     if (isLocked) append("🔒 ")
@@ -224,7 +224,7 @@ abstract class InitManga :
                         if (title.isNotEmpty()) append(" - $title")
                     }
                 }
-                date_upload = chapterDateFormat.tryParseDateTime(chapter.createdAt, siteZone)
+                dateUpload = chapterDateFormat.tryParseDateTime(chapter.createdAt, siteZone)
             }
         }
     }

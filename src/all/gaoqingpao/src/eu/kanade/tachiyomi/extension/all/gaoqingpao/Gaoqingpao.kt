@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.all.gaoqingpao
 
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -40,9 +40,9 @@ abstract class Gaoqingpao : KeiSource() {
     // Post content links images by path; the site's pages load them from the img host.
     private val imageBaseUrl get() = "https://img.${baseUrl.toHttpUrl().topPrivateDomain()}/"
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = getPosts(page) {
         if (query.isNotEmpty()) {
@@ -88,7 +88,7 @@ abstract class Gaoqingpao : KeiSource() {
         val chapter = SChapter.create().apply {
             url = manga.url
             name = "Gallery"
-            date_upload = DATE_FORMAT.tryParseDateTime(post.dateGmt, ZoneOffset.UTC)
+            dateUpload = DATE_FORMAT.tryParseDateTime(post.dateGmt, ZoneOffset.UTC)
         }
         return SMangaUpdate(post.toSManga(imageBaseUrl), listOf(chapter))
     }
@@ -170,7 +170,7 @@ abstract class Gaoqingpao : KeiSource() {
             SManga.create().apply {
                 this.url = POST_PATH.matchEntire(link.absUrl("href").toHttpUrl().encodedPath)!!.groupValues[1]
                 title = link.text()
-                thumbnail_url = item.selectFirst(".item-img img")?.absUrl("src")
+                thumbnailUrl = item.selectFirst(".item-img img")?.absUrl("src")
             }
         }
         // Past page 50 the pager links a next page even on the last one.

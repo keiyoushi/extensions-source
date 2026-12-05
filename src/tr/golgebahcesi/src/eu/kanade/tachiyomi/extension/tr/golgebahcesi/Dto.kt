@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.tr.golgebahcesi
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -19,7 +19,7 @@ class SeriesDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = slug
         title = this@SeriesDto.title
-        thumbnail_url = coverImage ?: cover
+        thumbnailUrl = coverImage ?: cover
         author = this@SeriesDto.author?.takeIf { it.isNotBlank() }
         artist = this@SeriesDto.artist?.takeIf { it.isNotBlank() }
         status = parseStatus(this@SeriesDto.status)

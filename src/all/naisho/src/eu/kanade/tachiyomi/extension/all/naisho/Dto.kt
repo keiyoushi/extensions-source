@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.naisho
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -67,7 +67,7 @@ class PostDto(
     fun toSManga() = SManga.create().apply {
         url = "/g/$slug"
         title = name
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }
 

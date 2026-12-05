@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.insanosscan
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -23,7 +23,7 @@ class Series(
         url = id.toString()
         title = this@Series.title
         description = this@Series.description
-        thumbnail_url = if (coverImage.startsWith("/")) {
+        thumbnailUrl = if (coverImage.startsWith("/")) {
             baseUrl + coverImage
         } else {
             coverImage
@@ -59,11 +59,11 @@ class Chapter(
         return SChapter.create().apply {
             url = "$seriesId/$id"
             name = buildString {
-                append("Capítulo $chapterNumber")
+                append("Capítulo ${this@Chapter.chapterNumber}")
                 if (!isUnlocked) append(" 🔒")
             }
-            chapter_number = chapterNumber.toFloat()
-            date_upload = Instant.tryParse("${createdAt?.trimEnd('Z')}Z")
+            chapterNumber = this@Chapter.chapterNumber.toFloat()
+            dateUpload = Instant.tryParse("${createdAt?.trimEnd('Z')}Z")
         }
     }
 }

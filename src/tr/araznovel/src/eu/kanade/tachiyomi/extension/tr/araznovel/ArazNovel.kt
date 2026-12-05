@@ -3,15 +3,15 @@ package eu.kanade.tachiyomi.extension.tr.araznovel
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -28,9 +28,9 @@ abstract class ArazNovel : KeiSource() {
 
     private val apiUrl get() = "$baseUrl/wp-json/aotori/v1/serie"
 
-    override suspend fun getPopularManga(page: Int) = browse(page, "views")
+    override suspend fun getPopularMangaList(page: Int) = browse(page, "views")
 
-    override suspend fun getLatestUpdates(page: Int) = browse(page, "latest")
+    override suspend fun getLatestMangaList(page: Int) = browse(page, "latest")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isBlank()) return browse(page, filters.firstInstance<SortFilter>().value)

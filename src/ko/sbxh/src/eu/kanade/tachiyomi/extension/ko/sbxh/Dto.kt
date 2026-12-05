@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.ko.sbxh
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -18,6 +18,6 @@ class WorkDto(
     fun toSManga(type: String) = SManga.create().apply {
         url = "/$type/$sourceWorkId"
         title = this@WorkDto.title
-        thumbnail_url = thumbnailUrl
+        thumbnailUrl = this@WorkDto.thumbnailUrl
     }
 }

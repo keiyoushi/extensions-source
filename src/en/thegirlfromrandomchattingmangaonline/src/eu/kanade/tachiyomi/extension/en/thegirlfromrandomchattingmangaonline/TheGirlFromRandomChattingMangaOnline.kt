@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.thegirlfromrandomchattingmangaonline
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 
@@ -19,11 +19,11 @@ abstract class TheGirlFromRandomChattingMangaOnline : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(listOf(createManga()), false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(listOf(createManga()), false)
 
     override fun getMangaUrl(manga: SManga) = baseUrl
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = MangasPage(
         if ("the girl from random chatting".contains(query.lowercase())) {
@@ -57,7 +57,7 @@ abstract class TheGirlFromRandomChattingMangaOnline : KeiSource() {
         return SManga.create().apply {
             url = "the-girl-from-random-chatting"
             title = "The Girl from Random Chatting"
-            thumbnail_url =
+            thumbnailUrl =
                 mainPage
                     .selectFirst("figure.wp-block-gallery figure.wp-block-image:last-child noscript img")
                     ?.attr("src")
@@ -69,7 +69,7 @@ abstract class TheGirlFromRandomChattingMangaOnline : KeiSource() {
             genre = "Action, Drama, Comedy, Romance, Slice of Life, Shounen, Harem"
 
             // Source has already uploaded all chapters of the completed manga
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
 
             // Details are provided with the first request so this prevents refetching them by themselves in fetchMangaUpdate
             initialized = true

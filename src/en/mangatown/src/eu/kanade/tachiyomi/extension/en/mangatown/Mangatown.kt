@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.en.mangatown
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.textOrNull
@@ -28,12 +28,12 @@ abstract class Mangatown : KeiSource() {
 
     private val dateFormat = DateTimeFormatter.ofPattern("MMM dd,yyyy", Locale.US)
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/directory/0-0-0-0-0-0/$page.htm", Fetch.DOCUMENT).asJsoup()
         return parseMangasPage(document)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/latest/$page.htm", Fetch.DOCUMENT).asJsoup()
         return parseMangasPage(document)
     }
@@ -125,7 +125,7 @@ abstract class Mangatown : KeiSource() {
             setUrlWithoutDomain(it.absUrl("href"))
             title = it.text()
         }
-        thumbnail_url = element.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("img")?.absUrl("src")
     }
 
     override suspend fun fetchMangaUpdate(
@@ -152,7 +152,7 @@ abstract class Mangatown : KeiSource() {
             }
             genre = infoElement.select("li:has(b:containsOwn(genre)) a").joinToString { it.text() }.ifEmpty { null }
             description = document.selectFirst("span#show")?.textOrNull()?.removeSuffix("HIDE")
-            thumbnail_url = document.selectFirst("div.detail_info img")?.absUrl("src")
+            thumbnailUrl = document.selectFirst("div.detail_info img")?.absUrl("src")
         }
     }
 
@@ -170,7 +170,7 @@ abstract class Mangatown : KeiSource() {
             setUrlWithoutDomain(urlElement.absUrl("href"))
             name = "${urlElement.text()} ${element.select("span:not(span.time,span.new)").joinToString(" ") { it.text() }}"
         }
-        date_upload = parseDate(element.select("span.time").text())
+        dateUpload = parseDate(element.select("span.time").text())
     }
 
     private fun parseDate(date: String): Long = when {

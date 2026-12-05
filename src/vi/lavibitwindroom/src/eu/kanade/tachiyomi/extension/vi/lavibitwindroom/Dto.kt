@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.vi.lavibitwindroom
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -23,13 +23,13 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@SeriesDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
     }
 
     fun toSMangaDetails() = SManga.create().apply {
         url = slug
         title = this@SeriesDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         author = this@SeriesDto.author
         description = this@SeriesDto.description
         genre = tags?.joinToString()
@@ -57,18 +57,18 @@ class ChapterDto(
 ) {
     fun toSChapter(slug: String) = SChapter.create().apply {
         url = id.toString()
-        val number = chapterNumber.toString().removeSuffix(".0")
+        val number = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
         name = buildString {
             if (isLocked) append("🔒 ")
             append("Chapter $number")
             this@ChapterDto.title?.takeIf { it.isNotBlank() }?.let { append(": $it") }
         }
-        date_upload = Instant.tryParse(createdAt)
+        dateUpload = Instant.tryParse(createdAt)
         memo = buildJsonObject {
             put("slug", slug)
             put("chapter_number", number)
         }
-        chapter_number = chapterNumber
+        chapterNumber = this@ChapterDto.chapterNumber
     }
 }
 

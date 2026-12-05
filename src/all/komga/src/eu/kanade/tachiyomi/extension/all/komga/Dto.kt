@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.komga
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import org.apache.commons.text.StringSubstitutor
 
@@ -42,7 +42,7 @@ class SeriesDto(
     override fun toSManga(baseUrl: String) = SManga.create().apply {
         title = metadata.title
         url = "$baseUrl/api/v1/series/$id"
-        thumbnail_url = "$url/thumbnail"
+        thumbnailUrl = "$url/thumbnail"
         status = when {
             metadata.status == "ENDED" && metadata.totalBookCount != null && booksCount < metadata.totalBookCount -> SManga.PUBLISHING_FINISHED
             metadata.status == "ENDED" -> SManga.COMPLETED
@@ -138,7 +138,7 @@ class BookDto(
     override fun toSManga(baseUrl: String) = SManga.create().apply {
         title = metadata.title
         url = "$baseUrl/api/v1/books/$id"
-        thumbnail_url = "$url/thumbnail"
+        thumbnailUrl = "$url/thumbnail"
         status = SManga.UNKNOWN
         genre = metadata.tags.distinct().joinToString()
         description = metadata.summary
@@ -212,7 +212,7 @@ class ReadListDto(
         title = name
         description = summary
         url = "$baseUrl/api/v1/readlists/$id"
-        thumbnail_url = "$url/thumbnail"
+        thumbnailUrl = "$url/thumbnail"
         status = SManga.UNKNOWN
     }
 }

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.vinetheme
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.string
@@ -179,7 +179,7 @@ class MangaDto(
             ?: slug
 
         title = this@MangaDto.title
-        thumbnail_url = coverUrl?.toAbsoluteUrl(baseUrl)
+        thumbnailUrl = coverUrl?.toAbsoluteUrl(baseUrl)
         url = id
         memo = buildJsonObject {
             put("id", id)
@@ -252,9 +252,9 @@ class ChapterDto(
         } else if (coinPrice != 0) {
             name = "\uD83D\uDD13 $name"
         }
-        date_upload = Instant.tryParse(publishedAt)
+        dateUpload = Instant.tryParse(publishedAt)
         scanlator = team
-        chapter_number = number.toFloat()
+        chapterNumber = number.toFloat()
         val mangaSlug = manga.memo["slug"]?.string.orEmpty()
         url = id
         memo = buildJsonObject {

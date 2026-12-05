@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.tr.mangawt
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -34,7 +34,7 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@MangaDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         author = this@MangaDto.author?.ifBlank { null }
         artist = this@MangaDto.artist?.ifBlank { null }
         genre = buildList {
@@ -77,8 +77,8 @@ class ChapterDto(
             if (locked) put("lockedUntil", Instant.tryParse(lockExpiresAt))
         }
         name = if (locked) "$title 🔒" else title
-        chapter_number = number
-        date_upload = Instant.tryParse(publishAt ?: createdAt)
+        chapterNumber = number
+        dateUpload = Instant.tryParse(publishAt ?: createdAt)
     }
 }
 

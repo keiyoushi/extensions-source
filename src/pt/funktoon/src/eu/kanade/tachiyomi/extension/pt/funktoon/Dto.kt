@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.pt.funktoon
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -91,7 +91,7 @@ class SearchItemDto(
     fun toSManga() = SManga.create().apply {
         url = targetUrl
         title = this@SearchItemDto.title.trim()
-        thumbnail_url = imageUrl
+        thumbnailUrl = imageUrl
     }
 }
 
@@ -116,7 +116,7 @@ class SerieDto(
     fun toSManga() = SManga.create().apply {
         url = "/serie/$slug"
         title = name.trim()
-        thumbnail_url = cover ?: thumb
+        thumbnailUrl = cover ?: thumb
     }
 }
 
@@ -136,7 +136,7 @@ class SerieDetailsDto(
     fun toSManga() = SManga.create().apply {
         url = "/serie/$slug"
         title = name.trim()
-        thumbnail_url = cover ?: thumb
+        thumbnailUrl = cover ?: thumb
         author = listOfNotNull(this@SerieDetailsDto.author?.name, coAuthor).joinToString().ifEmpty { null }
         genre = (genres.map { it.name } + listOfNotNull(stamp?.name)).distinct().joinToString().ifEmpty { null }
         description = MarkdownDescription.Builder()
@@ -178,8 +178,8 @@ class ComicDto(
             if (!monetization.canAccess) append("🔒 ")
             append("Ep. $number · ${this@ComicDto.name.trim()}")
         }
-        chapter_number = number.toFloat()
-        date_upload = Instant.tryParse(createdAt)
+        chapterNumber = number.toFloat()
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

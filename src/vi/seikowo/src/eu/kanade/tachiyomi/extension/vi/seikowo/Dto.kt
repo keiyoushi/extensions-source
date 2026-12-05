@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.vi.seikowo
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
@@ -158,7 +158,7 @@ class CatalogueEntry(
     fun toSManga(): SManga = SManga.create().apply {
         url = this@CatalogueEntry.url
         title = this@CatalogueEntry.title
-        thumbnail_url = this@CatalogueEntry.thumbnailUrl
+        thumbnailUrl = this@CatalogueEntry.thumbnailUrl
         memo = buildJsonObject { put("postId", JsonPrimitive(postId)) }
     }
 }

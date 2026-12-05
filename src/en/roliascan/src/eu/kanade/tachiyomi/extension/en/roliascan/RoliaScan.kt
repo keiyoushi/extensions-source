@@ -11,11 +11,11 @@ import eu.kanade.tachiyomi.multisrc.mangataro.TypeFilter
 import eu.kanade.tachiyomi.multisrc.mangataro.YearFilter
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.json.JsonElement
 
 @Source
@@ -29,7 +29,7 @@ abstract class RoliaScan : MangaTaro() {
     // blank URLs mixed in with actual manga entries.
     // Aggregate results from multiple API pages so
     // the user always gets a full page of results.
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchMultiplePages(page) { fetchBrowsePage(it, "", SortFilter.latest) }
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchMultiplePages(page) { fetchBrowsePage(it, "", SortFilter.latest) }
 
     // ========================== Pages ==========================
     override suspend fun getPageList(chapter: SChapter): List<Page> {

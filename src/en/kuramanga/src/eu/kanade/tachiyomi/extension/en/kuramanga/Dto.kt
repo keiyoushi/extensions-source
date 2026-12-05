@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.kuramanga
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -20,6 +20,6 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         this.title = this@MangaDto.title
         this.url = "/${this@MangaDto.normalizedTitle}"
-        this.thumbnail_url = this@MangaDto.thumb ?: this@MangaDto.coverImageUrl
+        this.thumbnailUrl = this@MangaDto.thumb ?: this@MangaDto.coverImageUrl
     }
 }

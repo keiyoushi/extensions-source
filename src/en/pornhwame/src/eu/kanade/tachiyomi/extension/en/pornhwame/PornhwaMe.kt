@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.pornhwame
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -27,9 +27,9 @@ import kotlin.time.Instant
 @Source
 abstract class PornhwaMe : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(listingUrl("trending", page))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(listingUrl("trending", page))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(listingUrl("latest-update", page))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(listingUrl("latest-update", page))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isBlank()) {
@@ -47,7 +47,7 @@ abstract class PornhwaMe : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.first() != "read") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf(String::isNotEmpty) ?: return null
         val manga = SManga.create().apply { this.url = "/read/$slug/" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(
@@ -60,7 +60,7 @@ abstract class PornhwaMe : KeiSource() {
         val details = SManga.create().apply {
             url = manga.url
             title = document.selectFirst("article h1")!!.text()
-            thumbnail_url = document.selectFirst("[itemprop=image] img")?.absUrl("src")
+            thumbnailUrl = document.selectFirst("[itemprop=image] img")?.absUrl("src")
             author = document.info("Author")
             artist = document.info("Artist")
             status = when (document.info("Status")) {
@@ -89,7 +89,7 @@ abstract class PornhwaMe : KeiSource() {
                 val link = element.selectFirst("a")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 name = link.selectFirst("span")!!.text()
-                date_upload = dates[element.attr("data-ch")] ?: 0L
+                dateUpload = dates[element.attr("data-ch")] ?: 0L
             }
         }
         return SMangaUpdate(details, chapterList)
@@ -114,7 +114,7 @@ abstract class PornhwaMe : KeiSource() {
                 val link = card.selectFirst("a[itemprop=url][title]")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.selectFirst("[itemprop=name]")!!.text()
-                thumbnail_url = card.selectFirst("img")?.absUrl("src")?.let(::originalImage)
+                thumbnailUrl = card.selectFirst("img")?.absUrl("src")?.let(::originalImage)
             }
         }
         // Listings keep a "next" link past their last page

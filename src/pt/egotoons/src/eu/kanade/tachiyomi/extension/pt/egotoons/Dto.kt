@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.pt.egotoons
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -39,7 +39,7 @@ class MangaDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = "/obra/$id"
         title = this@MangaDto.title
-        thumbnail_url = cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
+        thumbnailUrl = cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         description = this@MangaDto.description?.let { Jsoup.parseBodyFragment(it, baseUrl).text() }
         genre = buildList {
             format?.takeIf(String::isNotBlank)?.let(::add)
@@ -81,8 +81,8 @@ class ChapterDto(
         this.name = title?.takeIf(String::isNotBlank)
             ?: this@ChapterDto.name?.takeIf(String::isNotBlank)
             ?: "Capítulo $slug"
-        chapter_number = number.toFloatOrNull() ?: -1F
-        date_upload = createdAt?.let(Instant::parseOrNull)?.toEpochMilliseconds() ?: 0L
+        chapterNumber = number.toFloatOrNull() ?: -1F
+        dateUpload = createdAt?.let(Instant::parseOrNull)?.toEpochMilliseconds() ?: 0L
     }
 }
 

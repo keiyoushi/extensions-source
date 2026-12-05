@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.vi.truyenhentaiz
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -41,11 +41,11 @@ abstract class TruyenHentaiz : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaPage(client.get(buildPagedUrl("/xem-nhieu-nhat", page), Fetch.DOCUMENT))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaPage(client.get(buildPagedUrl("/xem-nhieu-nhat", page), Fetch.DOCUMENT))
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaPage(client.get(buildPagedUrl("/moi-cap-nhat", page), Fetch.DOCUMENT))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaPage(client.get(buildPagedUrl("/moi-cap-nhat", page), Fetch.DOCUMENT))
 
     // ============================== Search ================================
 
@@ -60,7 +60,7 @@ abstract class TruyenHentaiz : KeiSource() {
             }.build()
         } else {
             val genreSlug = filters.firstInstanceOrNull<GenreFilter>()?.toUriPart()
-                ?: return getPopularManga(page)
+                ?: return getPopularMangaList(page)
             buildPagedUrl("/category/$genreSlug", page).toHttpUrl()
         }
 
@@ -98,7 +98,7 @@ abstract class TruyenHentaiz : KeiSource() {
         val linkElement = element.selectFirst("div.card-manga-body > a[href]")!!
         title = linkElement.selectFirst("h2.card-manga-title")!!.text()
         setUrlWithoutDomain(linkElement.absUrl("href"))
-        thumbnail_url = element.selectFirst("img.card-img-top")?.extractImageUrl()
+        thumbnailUrl = element.selectFirst("img.card-img-top")?.extractImageUrl()
     }
 
     private fun buildPagedUrl(path: String, page: Int): String = if (page > 1) {
@@ -131,7 +131,7 @@ abstract class TruyenHentaiz : KeiSource() {
         setUrlWithoutDomain(manga.url)
         val mangaInfo = document.selectFirst(".card.mb-3 .manga-info")
         title = document.selectFirst(".card.mb-3 h3.card-title, .pagetitle h1")!!.text()
-        thumbnail_url = document.selectFirst(".card.mb-3 img.single-thumbnail, .card.mb-3 img")?.extractImageUrl()
+        thumbnailUrl = document.selectFirst(".card.mb-3 img.single-thumbnail, .card.mb-3 img")?.extractImageUrl()
         status = parseStatus(mangaInfo?.selectFirst("span:contains(Status:) strong")?.text())
         genre = mangaInfo?.select(".categories a")
             ?.joinToString { it.text() }
@@ -160,7 +160,7 @@ abstract class TruyenHentaiz : KeiSource() {
             SChapter.create().apply {
                 name = chapterLink.selectFirst("span.fw-bold")?.text() ?: chapterLink.text()
                 setUrlWithoutDomain(chapterLink.absUrl("href"))
-                date_upload = parseChapterDate(element.selectFirst("em")?.text())
+                dateUpload = parseChapterDate(element.selectFirst("em")?.text())
             }
         }
 

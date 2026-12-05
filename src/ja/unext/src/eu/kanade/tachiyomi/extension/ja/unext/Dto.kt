@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.unext
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -145,7 +145,7 @@ class BookSakuhin(
     fun toSManga(): SManga = SManga.create().apply {
         title = name
         url = sakuhinCode
-        thumbnail_url = book.thumbnail?.standard?.let { "https://$it" }
+        thumbnailUrl = book.thumbnail?.standard?.let { "https://$it" }
         description = detail?.introduction
         status = if (isCompleted == true) SManga.COMPLETED else SManga.ONGOING
         genre = subgenreTagList?.joinToString { it.name }
@@ -190,8 +190,8 @@ class Book(
     fun toSChapter(sakuhinCode: String): SChapter = SChapter.create().apply {
         url = code
         name = (if (isLocked) "🔒 " else "") + this@Book.name
-        date_upload = Instant.tryParse(publicStartDateTime)
-        chapter_number = bookNo?.toFloat() ?: -1f
+        dateUpload = Instant.tryParse(publicStartDateTime)
+        chapterNumber = bookNo?.toFloat() ?: -1f
         memo = buildJsonObject {
             put("sakuhinCode", sakuhinCode)
             bookContent?.mainBookFile?.let {

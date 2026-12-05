@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.id.doujindesu
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -80,7 +80,7 @@ class MangaItem(
 
         url = "/manga/$slug/"
         title = this@MangaItem.title
-        thumbnail_url = if (coverUrl.startsWith("/")) baseUrl + coverUrl else coverUrl
+        thumbnailUrl = if (coverUrl.startsWith("/")) baseUrl + coverUrl else coverUrl
         author = mangaAuthor
 
         status = when {
@@ -203,9 +203,9 @@ class Chapter(
 ) {
     fun toSChapter(isLast: Boolean = false): SChapter = SChapter.create().apply {
         url = id
-        name = "Chapter ${chapterNumber.format()}${if (isLast) " END" else ""}"
-        chapter_number = chapterNumber
-        date_upload = Instant.tryParse(createdAt)
+        name = "Chapter ${this@Chapter.chapterNumber.format()}${if (isLast) " END" else ""}"
+        chapterNumber = this@Chapter.chapterNumber
+        dateUpload = Instant.tryParse(createdAt)
     }
 
     private fun Float.format(): String = toString().removeSuffix(".0")

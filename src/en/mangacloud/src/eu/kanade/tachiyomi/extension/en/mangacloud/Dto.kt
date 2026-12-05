@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.mangacloud
 
 import android.app.Application
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -30,7 +30,7 @@ class BrowseManga(
     fun toSManga() = SManga.create().apply {
         url = id
         title = this@BrowseManga.title
-        thumbnail_url = "$CDN_URL/$id/${cover.id}.${cover.format}"
+        thumbnailUrl = "$CDN_URL/$id/${cover.id}.${cover.format}"
     }
 }
 
@@ -174,7 +174,7 @@ class Manga(
                 "Hiatus" -> SManga.ON_HIATUS
                 else -> SManga.UNKNOWN
             }
-            thumbnail_url = "$CDN_URL/$id/${cover.id}.${cover.format}"
+            thumbnailUrl = "$CDN_URL/$id/${cover.id}.${cover.format}"
             initialized = true
         }
     }

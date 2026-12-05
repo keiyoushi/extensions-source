@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.ar.mangatek
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
@@ -35,7 +35,7 @@ class ListManga(
     fun toSManga() = SManga.create().apply {
         url = "/manga/$slug"
         title = this@ListManga.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }
 
@@ -79,7 +79,7 @@ class MangaData(
             )
             .build()
         genre = tags.joinToString { it.name }
-        thumbnail_url = cover
+        thumbnailUrl = cover
         status = when (this@MangaData.status) {
             "ongoing" -> SManga.ONGOING
             "completed" -> SManga.COMPLETED
@@ -103,10 +103,10 @@ class Chapter(
     private val isAI: Int,
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        val title = this@Chapter.title?.takeIf { it.isNotEmpty() } ?: "Chapter $chapterNumber"
+        val title = this@Chapter.title?.takeIf { it.isNotEmpty() } ?: "Chapter ${this@Chapter.chapterNumber}"
         name = if (isAI == 1) "$title (مترجم)" else title
-        url = "/reader/$mangaSlug/$chapterNumber"
-        date_upload = Instant.tryParse(createdAt)
+        url = "/reader/$mangaSlug/${this@Chapter.chapterNumber}"
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

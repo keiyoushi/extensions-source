@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.tr.mangakutuphanem
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import keiyoushi.utils.tryParseDate
@@ -36,7 +36,7 @@ class SeriesItemDto(
     fun toSManga(apiUrl: String) = SManga.create().apply {
         url = "/seri-bilgi/$source/$slug"
         title = this@SeriesItemDto.title
-        thumbnail_url = coverUrl?.let { coverProxyUrl(apiUrl, it) }
+        thumbnailUrl = coverUrl?.let { coverProxyUrl(apiUrl, it) }
     }
 }
 
@@ -66,7 +66,7 @@ class SeriesDto(
 
     fun applyTo(manga: SManga, apiUrl: String) = manga.apply {
         title = this@SeriesDto.title
-        thumbnail_url = coverUrl?.let { coverProxyUrl(apiUrl, it) }
+        thumbnailUrl = coverUrl?.let { coverProxyUrl(apiUrl, it) }
         author = credit?.author?.name
         description = MarkdownDescription.Builder()
             .info("Bölümler kaynak sitede okunur".takeIf { linkOnly })
@@ -105,8 +105,8 @@ class ChapterDto(
     fun toSChapter(scanlator: String) = SChapter.create().apply {
         url = this@ChapterDto.url
         name = title
-        number?.let { chapter_number = it }
-        date_upload = parseDate(publishedAt)
+        number?.let { chapterNumber = it }
+        dateUpload = parseDate(publishedAt)
         this.scanlator = scanlator
     }
 }

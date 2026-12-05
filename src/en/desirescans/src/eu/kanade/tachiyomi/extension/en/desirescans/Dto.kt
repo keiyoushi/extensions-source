@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.desirescans
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -28,7 +28,7 @@ class SeriesDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = urlSlug
         title = this@SeriesDto.title
-        thumbnail_url = coverImage?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
+        thumbnailUrl = coverImage?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
     }
 }
 
@@ -55,7 +55,7 @@ class SeriesDetailsDto(
 ) {
     fun toSManga(baseUrl: String) = SManga.create().apply {
         title = this@SeriesDetailsDto.title
-        thumbnail_url = coverImage?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
+        thumbnailUrl = coverImage?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         genre = genres.joinToString { it.name }.ifEmpty { null }
         description = MarkdownDescription.Builder()
             .description(this@SeriesDetailsDto.description)
@@ -92,8 +92,8 @@ class ChapterDto(
         val chapterName = title?.replace(SPACES, " ")?.takeIf { it.isNotBlank() } ?: "Chapter $chapterNumber"
         // Locked chapters are sold for coins on the site, and some are freed later
         name = if (hasAccess) chapterName else "🔒 $chapterName"
-        chapter_number = number
-        date_upload = Instant.tryParse(publishedAt)
+        this.chapterNumber = number
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

@@ -5,10 +5,6 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -16,6 +12,10 @@ import keiyoushi.network.head
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
@@ -52,11 +52,11 @@ abstract class KiraKira :
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getGenreMangaList(page, sort = "views")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getGenreMangaList(page, sort = "views")
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getGenreMangaList(page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getGenreMangaList(page)
 
     // ============================== Search ===============================
 
@@ -125,7 +125,7 @@ abstract class KiraKira :
         val updatedManga = SManga.create().apply {
             setUrlWithoutDomain("/comics/$slug")
             title = payload.title
-            thumbnail_url = payload.thumbnail?.ifBlank { null } ?: payload.bannerImageUrl?.ifBlank { null }
+            thumbnailUrl = payload.thumbnail?.ifBlank { null } ?: payload.bannerImageUrl?.ifBlank { null }
             author = payload.authors
             status = parseStatus(payload.status)
             genre = payload.genres.mapNotNull { it.name }.joinToString().ifEmpty { null }
@@ -167,7 +167,7 @@ abstract class KiraKira :
                     }
                 }
                 setUrlWithoutDomain(chapterUrl)
-                date_upload = chapterDate
+                dateUpload = chapterDate
             }
         }
     }

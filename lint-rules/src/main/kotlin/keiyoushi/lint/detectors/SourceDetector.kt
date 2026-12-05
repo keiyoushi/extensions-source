@@ -12,8 +12,8 @@ import com.intellij.psi.util.InheritanceUtil
 import keiyoushi.lint.BuildScript
 import keiyoushi.lint.HTTP_SOURCE
 import keiyoushi.lint.KEI_SOURCE
-import keiyoushi.lint.SCHAPTER
-import keiyoushi.lint.SMANGA
+import keiyoushi.lint.SCHAPTER_FQNS
+import keiyoushi.lint.SMANGA_FQNS
 import keiyoushi.lint.issue
 import keiyoushi.lint.loc
 import org.jetbrains.kotlin.psi.KtClassOrObject
@@ -176,9 +176,9 @@ class SourceDetector :
         val target = node.leftOperand.tryResolve() as? PsiMember ?: return
         val owner = target.containingClass?.qualifiedName ?: return
         val field = target.name?.removePrefix("set")?.replaceFirstChar { it.lowercase() } ?: return
-        val mandatory = when (owner) {
-            SMANGA -> field == "title" || field == "url"
-            SCHAPTER -> field == "name" || field == "url"
+        val mandatory = when {
+            owner in SMANGA_FQNS -> field == "title" || field == "url"
+            owner in SCHAPTER_FQNS -> field == "name" || field == "url"
             else -> false
         }
         if (!mandatory) return

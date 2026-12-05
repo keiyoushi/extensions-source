@@ -3,10 +3,6 @@ package eu.kanade.tachiyomi.extension.vi.lxhentai
 import android.util.Base64
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -14,6 +10,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.firstInstanceOrNull
@@ -46,11 +46,11 @@ abstract class LxHentai : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaPage(client.get(browseMangaUrl(page, "-views"), Fetch.DOCUMENT))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaPage(client.get(browseMangaUrl(page, "-views"), Fetch.DOCUMENT))
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaPage(client.get(browseMangaUrl(page, "-updated_at"), Fetch.DOCUMENT))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaPage(client.get(browseMangaUrl(page, "-updated_at"), Fetch.DOCUMENT))
 
     // ============================== Search ================================
 
@@ -118,7 +118,7 @@ abstract class LxHentai : KeiSource() {
         return SManga.create().apply {
             title = titleElement.text()
             setUrlWithoutDomain(titleElement.absUrl("href"))
-            thumbnail_url = coverElement?.let { it: Element -> getThumbnailUrl(it) }
+            thumbnailUrl = coverElement?.let { it: Element -> getThumbnailUrl(it) }
         }
     }
 
@@ -144,7 +144,7 @@ abstract class LxHentai : KeiSource() {
     private fun parseMangaDetails(document: Document, manga: SManga): SManga = SManga.create().apply {
         setUrlWithoutDomain(manga.url)
         title = document.selectFirst("div.flex.flex-row.truncate.mb-4 span.grow.text-lg.ml-1.text-ellipsis.font-semibold")!!.text()
-        thumbnail_url = document.selectFirst("div.md\\:col-span-2 div.cover-frame > div.cover")
+        thumbnailUrl = document.selectFirst("div.md\\:col-span-2 div.cover-frame > div.cover")
             ?.let { element: Element -> getThumbnailUrl(element) }
         author = document.infoRow("Tác giả:")
             ?.select("a[href*=/tac-gia/]")
@@ -199,7 +199,7 @@ abstract class LxHentai : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
                 name = chapterName
-                date_upload = parseChapterDate(element.selectFirst("span.timeago"))
+                dateUpload = parseChapterDate(element.selectFirst("span.timeago"))
             }
         }
     }

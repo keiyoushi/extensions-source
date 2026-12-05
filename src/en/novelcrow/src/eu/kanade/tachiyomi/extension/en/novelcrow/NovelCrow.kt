@@ -3,10 +3,10 @@ package eu.kanade.tachiyomi.extension.en.novelcrow
 import eu.kanade.tachiyomi.multisrc.madara.GenreRoute
 import eu.kanade.tachiyomi.multisrc.madara.MadaraNoAjax
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement

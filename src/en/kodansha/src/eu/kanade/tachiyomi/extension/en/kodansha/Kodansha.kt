@@ -5,15 +5,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -48,9 +48,9 @@ abstract class Kodansha :
 
     override fun Headers.Builder.configureHeaders() = set("azuki-organization-key", ORGANIZATION_KEY)
 
-    override suspend fun getPopularManga(page: Int) = fetchList(page, "", "popular", null, emptyList())
+    override suspend fun getPopularMangaList(page: Int) = fetchList(page, "", "popular", null, emptyList())
 
-    override suspend fun getLatestUpdates(page: Int) = fetchList(page, "", "recent_series", null, emptyList())
+    override suspend fun getLatestMangaList(page: Int) = fetchList(page, "", "recent_series", null, emptyList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val tags = filters.firstInstance<GenreFilter>().state.filter { it.state }.map { it.value }

@@ -4,15 +4,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.booleanOrNull
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -73,9 +73,9 @@ abstract class Inkr :
         chain.proceed(request)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = browseManga(page, "", FilterList(), SortMode.Popular)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = browseManga(page, "", FilterList(), SortMode.Popular)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = browseManga(page, "", FilterList(), SortMode.Latest)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = browseManga(page, "", FilterList(), SortMode.Latest)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val trimmed = query.trim()
@@ -269,7 +269,7 @@ abstract class Inkr :
                     showPaidMarker = showPaid,
                     isSubscriber = isSubscriber,
                 )
-            }.sortedByDescending { it.chapter_number }
+            }.sortedByDescending { it.chapterNumber }
         }
 
         SMangaUpdate(detailsDeferred.await(), chaptersDeferred.await())

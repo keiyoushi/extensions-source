@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ar.mangaorigin
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -46,7 +46,7 @@ class EntryDto(
     fun toSManga() = SManga.create().apply {
         url = path
         title = this@EntryDto.title.t.trim().removeSuffix(SERIES_SUFFIX).trim()
-        thumbnail_url = thumbnail?.url?.toOriginalSize()
+        thumbnailUrl = thumbnail?.url?.toOriginalSize()
         genre = labels.filter { it != seriesLabel }.joinToString().ifEmpty { null }
     }
 
@@ -65,13 +65,13 @@ class EntryDto(
                     .filter { it.isNotEmpty() && !it.equals(title, ignoreCase = true) },
             )
             .build()
-        thumbnail_url = document.selectFirst("img")?.absUrl("src")?.toOriginalSize() ?: thumbnail_url
+        thumbnailUrl = document.selectFirst("img")?.absUrl("src")?.toOriginalSize() ?: thumbnailUrl
     }
 
     fun toSChapter() = SChapter.create().apply {
         url = path
         name = title.t.trim()
-        date_upload = Instant.tryParse(published.t)
+        dateUpload = Instant.tryParse(published.t)
     }
 }
 

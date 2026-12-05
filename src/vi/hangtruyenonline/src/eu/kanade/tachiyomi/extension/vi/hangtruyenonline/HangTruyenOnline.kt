@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.vi.hangtruyenonline
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
@@ -37,14 +37,14 @@ abstract class HangTruyenOnline : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = searchRequest(page) {
+    override suspend fun getPopularMangaList(page: Int): MangasPage = searchRequest(page) {
         addQueryParameter("orderBy", "view_desc")
         addQueryParameter("sort", "view_desc")
     }
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = searchRequest(page) {
+    override suspend fun getLatestMangaList(page: Int): MangasPage = searchRequest(page) {
         addQueryParameter("orderBy", "udpated_at_date_desc")
         addQueryParameter("sort", "udpated_at_date_desc")
     }
@@ -104,7 +104,7 @@ abstract class HangTruyenOnline : KeiSource() {
         return SManga.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             title = link.text()
-            thumbnail_url = selectFirst("img")?.let { imageUrl(it) }
+            thumbnailUrl = selectFirst("img")?.let { imageUrl(it) }
         }
     }
 
@@ -130,7 +130,7 @@ abstract class HangTruyenOnline : KeiSource() {
             ?: document.selectFirst(".sort-des .line-clamp")?.text()
                 ?.takeIf { it.isNotBlank() }
 
-        thumbnail_url = detail?.posterPath
+        thumbnailUrl = detail?.posterPath
             ?: document.selectFirst(".col-image img")?.let { imageUrl(it) }
 
         status = document.selectFirst(".info-group .status p")?.text()?.lowercase().let { statusText ->
@@ -184,7 +184,7 @@ abstract class HangTruyenOnline : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             name = link.attrOrNull("title") ?: link.text()
-            date_upload = parseRelativeDate(
+            dateUpload = parseRelativeDate(
                 element.selectFirst(".ll-update")?.text(),
             )
         }

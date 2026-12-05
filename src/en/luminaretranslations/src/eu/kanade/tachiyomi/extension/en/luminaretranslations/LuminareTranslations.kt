@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.en.luminaretranslations
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -25,9 +25,9 @@ abstract class LuminareTranslations : KeiSource() {
     private val apiUrl get() = "$baseUrl/wp-json/yarnovel/v1"
     private val pageSize = 24
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(listOf(Filters("Popular", "popular")))))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(listOf(Filters("Popular", "popular")))))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(listOf(Filters("Latest", "latest")))))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(listOf(Filters("Latest", "latest")))))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$apiUrl/series".toHttpUrl().newBuilder()
@@ -88,7 +88,7 @@ abstract class LuminareTranslations : KeiSource() {
 
         val updatedManga = manga.apply {
             title = document.selectFirst("h1")!!.text()
-            thumbnail_url = document.selectFirst("meta[property=og:image]")?.attr("content")
+            thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
             description = document.selectFirst("#series-description")?.wholeText()?.trim()
             author = info["Author"]
             artist = info["Artist"]
@@ -104,7 +104,7 @@ abstract class LuminareTranslations : KeiSource() {
 
         val chapterList = xDataArray("chapters").parseAs<List<ChapterData>>()
             .map { it.toSChapter(manga.url) }
-            .sortedByDescending { it.chapter_number }
+            .sortedByDescending { it.chapterNumber }
 
         return SMangaUpdate(updatedManga, chapterList)
     }

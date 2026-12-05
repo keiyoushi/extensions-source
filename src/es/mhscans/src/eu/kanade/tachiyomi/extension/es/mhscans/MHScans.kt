@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.es.mhscans
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.parseAs
@@ -34,9 +34,9 @@ abstract class MHScans : KeiSource() {
         it.host == baseUrl.toHttpUrl().host && !it.encodedPath.startsWith("/uploads/")
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("views")))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("views")))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("updated")))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("updated")))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val libraryUrl = "$baseUrl/library".toHttpUrl().newBuilder().apply {
@@ -55,7 +55,7 @@ abstract class MHScans : KeiSource() {
                 SManga.create().apply {
                     url = element.absUrl("href").toHttpUrl().pathSegments[1]
                     title = element.selectFirst("p")!!.text()
-                    thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                    thumbnailUrl = element.selectFirst("img")?.absUrl("src")
                 }
             }
         val hasNextPage = document.selectFirst("nav.lib-pagination a[aria-label=Siguiente]") != null
@@ -85,7 +85,7 @@ abstract class MHScans : KeiSource() {
         return SManga.create().apply {
             url = manga.url
             title = document.selectFirst(".comic-hero h1")!!.text()
-            thumbnail_url = document.selectFirst(".comic-hero__cover img")?.absUrl("src")
+            thumbnailUrl = document.selectFirst(".comic-hero__cover img")?.absUrl("src")
             description = document.selectFirst("#comic-description")?.text()
             genre = document.select(".comic-chips li").joinToString { it.text() }
             status = when (document.selectFirst(".comic-meta__status")?.text()?.lowercase()) {
@@ -114,8 +114,8 @@ abstract class MHScans : KeiSource() {
         SChapter.create().apply {
             url = element.absUrl("href").toHttpUrl().pathSegments[1]
             name = element.selectFirst("[data-cl-title]")!!.text()
-            element.attr("data-chapter-num").toFloatOrNull()?.let { chapter_number = it }
-            date_upload = element.selectFirst("[data-cl-title] + div > span")?.text().parseRelativeDate()
+            element.attr("data-chapter-num").toFloatOrNull()?.let { chapterNumber = it }
+            dateUpload = element.selectFirst("[data-cl-title] + div > span")?.text().parseRelativeDate()
         }
     }
 

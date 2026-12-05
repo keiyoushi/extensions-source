@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.fanon
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -75,7 +75,7 @@ class SearchResultDto(
     fun toSManga() = SManga.create().apply {
         url = "/fanfics/$fanficSlug"
         title = name
-        thumbnail_url = thumbnailUrl(fanficSlug, version)
+        thumbnailUrl = thumbnailUrl(fanficSlug, version)
     }
 }
 
@@ -139,7 +139,7 @@ private fun SManga.setFanfic(
 ) {
     url = "/fanfics/$fanficSlug"
     title = name
-    thumbnail_url = thumbnailUrl(fanficSlug, version)
+    thumbnailUrl = thumbnailUrl(fanficSlug, version)
     author = credits.filter { "AUTHOR" in it.roles }.joinToString { it.nickname }.ifEmpty { null }
     artist = credits.filter { "ARTIST" in it.roles }.joinToString { it.nickname }.ifEmpty { null }
     genre = (tags.map { it.name.trim() } + listOfNotNull("AI-generated".takeIf { containsAi }))
@@ -175,8 +175,8 @@ class EpisodeDto(
             title.isEmpty() -> label
             else -> "$label: $title"
         }
-        chapter_number = number.toFloat()
-        date_upload = lastReleasedAt?.toLong() ?: 0L
+        chapterNumber = number.toFloat()
+        dateUpload = lastReleasedAt?.toLong() ?: 0L
     }
 }
 

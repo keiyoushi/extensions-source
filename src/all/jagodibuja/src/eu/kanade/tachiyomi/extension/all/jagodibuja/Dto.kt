@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.jagodibuja
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -22,7 +22,7 @@ class Post(
     fun toSChapter(name: String = Parser.unescapeEntities(title.rendered, false)) = SChapter.create().apply {
         url = link.toHttpUrl().encodedPath
         this.name = name
-        date_upload = dateFormat.tryParseDateTime(dateGmt, ZoneOffset.UTC)
+        dateUpload = dateFormat.tryParseDateTime(dateGmt, ZoneOffset.UTC)
     }
 }
 

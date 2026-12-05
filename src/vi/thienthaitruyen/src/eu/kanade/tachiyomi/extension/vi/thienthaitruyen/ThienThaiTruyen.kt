@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.vi.thienthaitruyen
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -32,7 +32,7 @@ abstract class ThienThaiTruyen : KeiSource() {
     override fun OkHttpClient.Builder.configureClient() = rateLimit(5)
 
     // ============================== Popular ===============================
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(
         page = page,
         query = "",
         filters = FilterList(StatusFilter(), SortFilter().apply { state = 1 }),
@@ -62,11 +62,11 @@ abstract class ThienThaiTruyen : KeiSource() {
     private fun mangaFromElement(element: Element): SManga = SManga.create().apply {
         setUrlWithoutDomain(element.absUrl("href"))
         title = element.selectFirst("span.line-clamp-2")!!.text()
-        thumbnail_url = element.selectFirst("img[src]")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("img[src]")?.absUrl("src")
     }
 
     // ============================== Latest ================================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(
         page = page,
         query = "",
         filters = FilterList(StatusFilter(), SortFilter()),
@@ -106,7 +106,7 @@ abstract class ThienThaiTruyen : KeiSource() {
         status = parseStatus(document.infoValue("Trạng thái"))
         description = document.selectFirst("p.comic-content.desk, p.comic-content.mobile, p.comic-content")
             ?.text()
-        thumbnail_url = document.selectFirst("img[alt=poster]")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("img[alt=poster]")?.absUrl("src")
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -160,7 +160,7 @@ abstract class ThienThaiTruyen : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(url)
                 this.name = name
-                date_upload = parseChapterDate(element.selectFirst("p.text-xs span")?.text())
+                dateUpload = parseChapterDate(element.selectFirst("p.text-xs span")?.text())
             }
         }
 
@@ -245,7 +245,7 @@ abstract class ThienThaiTruyen : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 this.title = title
-                thumbnail_url = card.selectFirst("img[src]")?.absUrl("src")
+                thumbnailUrl = card.selectFirst("img[src]")?.absUrl("src")
             }
         }.distinctBy { it.url }
     }

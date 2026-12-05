@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.pt.onereader
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.Serializable
@@ -61,7 +61,7 @@ internal class WorkDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = id
         title = this@WorkDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         author = this@WorkDto.author?.takeIf(String::isNotBlank)
         artist = this@WorkDto.artist?.takeIf(String::isNotBlank)
         genre = (listOfNotNull(format) + genres.orEmpty()).distinct().joinToString().ifEmpty { null }
@@ -121,8 +121,8 @@ internal class ChapterDto(
             append(chapterName)
             title?.takeIf { it.isNotBlank() && it != chapterName }?.let { append(": ", it) }
         }
-        chapter_number = number.toFloat()
-        date_upload = postedAt.toChapterDate()
+        chapterNumber = number.toFloat()
+        dateUpload = postedAt.toChapterDate()
     }
 }
 

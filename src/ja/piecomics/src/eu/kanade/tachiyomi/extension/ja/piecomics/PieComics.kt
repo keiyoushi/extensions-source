@@ -1,10 +1,6 @@
 package eu.kanade.tachiyomi.extension.ja.piecomics
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.speedbinb.SpeedBinbInterceptor
 import keiyoushi.lib.speedbinb.fetchPages
@@ -12,6 +8,10 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -36,9 +36,9 @@ abstract class PieComics : KeiSource() {
 
     override val supportsLatest get() = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(page, "", "")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(page, "", "")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val status = filters.firstInstanceOrNull<StatusFilter>()?.value.orEmpty()
@@ -75,7 +75,7 @@ abstract class PieComics : KeiSource() {
         url = seriesPath(selectFirst(".p-categoryBox_image a")!!.absUrl("href").toHttpUrl())!!
         title = selectFirst(".p-categoryBox_title")!!.text()
         author = selectFirst(".p-categoryBox_author")?.textOrNull()
-        thumbnail_url = selectFirst(".p-categoryBox_image img")?.absUrl("src")
+        thumbnailUrl = selectFirst(".p-categoryBox_image img")?.absUrl("src")
         // Series pages have no status: only the list's labels give it
         val labels = select(".p-categoryBox_labelList a").map { it.text() }
         status = when {
@@ -98,7 +98,7 @@ abstract class PieComics : KeiSource() {
             else -> null
         } ?: return null
         val manga = SManga.create().apply { this.url = seriesPath(seriesUrl) ?: return null }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     private fun seriesPath(url: HttpUrl): String? {
@@ -121,7 +121,7 @@ abstract class PieComics : KeiSource() {
         url = manga.url
         title = selectFirst("h1.p-work_title")!!.text()
         author = selectFirst(".p-work_author")?.textOrNull()
-        thumbnail_url = selectFirst(".p-work_image img")?.absUrl("src")
+        thumbnailUrl = selectFirst(".p-work_image img")?.absUrl("src")
         // Tags repeat the title and the author's name
         genre = select(".p-work_tags li").map { it.text().removePrefix("#").trim() }
             .filter { it.isNotEmpty() && it != title && it != author }
@@ -143,7 +143,7 @@ abstract class PieComics : KeiSource() {
             SChapter.create().apply {
                 this.url = "/contents/${url.pathSegments[1]}"
                 name = link.selectFirst(".p-series_itemTitle")!!.text().removePrefix("【無料】").trim()
-                date_upload = DATE_FORMAT.tryParseDate(link.selectFirst("time")?.text()?.removeSuffix("更新"), TOKYO)
+                dateUpload = DATE_FORMAT.tryParseDate(link.selectFirst("time")?.text()?.removeSuffix("更新"), TOKYO)
             }
         }
         // Some series list their first episodes twice

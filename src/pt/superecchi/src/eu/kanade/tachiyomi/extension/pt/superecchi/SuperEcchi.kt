@@ -1,10 +1,6 @@
 package eu.kanade.tachiyomi.extension.pt.superecchi
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -12,6 +8,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -44,14 +44,14 @@ abstract class SuperEcchi : KeiSource() {
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/${chapter.url}"
 
     // The site only publishes a "latest releases" listing, so it is served here.
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/index.php?pageId=$page", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(LISTING_SELECTOR).map(::parseListingEntry)
         val hasNextPage = document.selectFirst(".pagination a[href*=pageId=${page + 1}]") != null
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = coroutineScope {
         if (query.isBlank()) return@coroutineScope MangasPage(emptyList(), false)
@@ -119,7 +119,7 @@ abstract class SuperEcchi : KeiSource() {
             .description(document.selectFirst(".sinopse-completa")?.clone()?.apply { select("h3").remove() })
             .build()
         genre = document.tags()
-        thumbnail_url = document.selectFirst(".dj-img1 img")?.attrOrNull("abs:src")
+        thumbnailUrl = document.selectFirst(".dj-img1 img")?.attrOrNull("abs:src")
         status = if (document.detailField("Tipo")?.contains("one-shot", ignoreCase = true) == true) {
             SManga.COMPLETED
         } else {
@@ -141,11 +141,11 @@ abstract class SuperEcchi : KeiSource() {
                 SChapter.create().apply {
                     url = href
                     name = "Capítulo ${number.toInt()}"
-                    chapter_number = number
-                    date_upload = date
+                    chapterNumber = number
+                    dateUpload = date
                 }
             }
-            .sortedByDescending { it.chapter_number }
+            .sortedByDescending { it.chapterNumber }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
@@ -158,7 +158,7 @@ abstract class SuperEcchi : KeiSource() {
         val rawTitle = link.text()
         check(rawTitle.isNotBlank()) { "Empty title for entry: $url" }
         title = rawTitle
-        thumbnail_url = element.selectFirst(".dj-img1 img")?.attrOrNull("abs:src")
+        thumbnailUrl = element.selectFirst(".dj-img1 img")?.attrOrNull("abs:src")
         author = element.detailField("Autor")
         genre = element.tags()
     }

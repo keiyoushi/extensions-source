@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.vi.fastscan
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -33,11 +33,11 @@ abstract class FastScan : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 4 }))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 4 }))
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 0 }))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 0 }))
 
     // ============================== Search ================================
 
@@ -70,7 +70,7 @@ abstract class FastScan : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(mangaLink.absUrl("href"))
                 title = mangaTitle
-                thumbnail_url = element.selectFirst("img")?.let { img ->
+                thumbnailUrl = element.selectFirst("img")?.let { img ->
                     img.absUrl("data-src").ifEmpty { img.absUrl("src") }
                 }
             }
@@ -127,7 +127,7 @@ abstract class FastScan : KeiSource() {
                 if (blocks.isNotEmpty()) blocks.joinToString("\n\n") { it.wholeText().trim() } else container.wholeText().trim()
             }
         status = parseStatus(document.selectFirst("li.status p.col-xs-9")?.text())
-        thumbnail_url = document.selectFirst(".book_info .book_avatar img")?.let { img ->
+        thumbnailUrl = document.selectFirst(".book_info .book_avatar img")?.let { img ->
             img.absUrl("data-src").ifEmpty { img.absUrl("src") }
         }
     }
@@ -149,7 +149,7 @@ abstract class FastScan : KeiSource() {
         val chapterLink = element.selectFirst(".name-chap a[href]")!!
         setUrlWithoutDomain(chapterLink.absUrl("href"))
         name = chapterLink.text()
-        date_upload = parseDate(element.selectFirst(".time-chap")?.text())
+        dateUpload = parseDate(element.selectFirst(".time-chap")?.text())
     }
 
     // ============================== Pages =================================
@@ -202,7 +202,7 @@ abstract class FastScan : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(mangaLink.absUrl("href"))
                 title = mangaTitle
-                thumbnail_url = element.selectFirst("img")?.let { img ->
+                thumbnailUrl = element.selectFirst("img")?.let { img ->
                     img.absUrl("data-src").ifEmpty { img.absUrl("src") }
                 }
             }

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.vi.cuutruyen
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -34,7 +34,7 @@ class MangaListItem(
     fun toSManga(useMobileCover: Boolean): SManga = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnail_url = (if (useMobileCover) coverMobileUrl ?: coverUrl else coverUrl).normalizeStorageUrl()
+        thumbnailUrl = (if (useMobileCover) coverMobileUrl ?: coverUrl else coverUrl).normalizeStorageUrl()
     }
 }
 
@@ -54,7 +54,7 @@ class MangaDetailDto(
     fun toSManga(useMobileCover: Boolean): SManga = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnail_url = (if (useMobileCover) coverMobileUrl ?: coverUrl else coverUrl).normalizeStorageUrl()
+        thumbnailUrl = (if (useMobileCover) coverMobileUrl ?: coverUrl else coverUrl).normalizeStorageUrl()
         author = this@MangaDetailDto.author?.name
         genre = tags.joinToString { it.name }
         description = fullDescription.toPlainText()
@@ -98,7 +98,7 @@ class ChapterDto(
                 append(it)
             }
         }
-        date_upload = Instant.tryParse(createdAt)
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

@@ -6,10 +6,6 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -20,6 +16,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -54,7 +54,7 @@ abstract class Dynasty :
         .addInterceptor(::fetchCoverUrlInterceptor)
         .rateLimit(1) { it.fragment != COVER_URL_FRAGMENT }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
 
         val entries = document
@@ -75,7 +75,7 @@ abstract class Dynasty :
         return MangasPage(entries.map(MangaEntry::toSManga), hasNextPage = false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
             addPathSegment(CHAPTERS_DIR)
             addPathSegment("added.json")
@@ -423,7 +423,7 @@ abstract class Dynasty :
 
                 else -> SManga.UNKNOWN
             }
-            thumbnail_url = resolveThumbnail(data)
+            thumbnailUrl = resolveThumbnail(data)
             memo = buildJsonObject {
                 put("authors", authors.map { it.second }.toJsonElement())
             }
@@ -477,9 +477,9 @@ abstract class Dynasty :
                 .field("Released", data.releasedOn)
                 .build()
             genre = tags.joinToString()
-            thumbnail_url = buildCoverUrl(data.pages.first().url)
+            thumbnailUrl = buildCoverUrl(data.pages.first().url)
             status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             memo = buildJsonObject {
                 put("authors", authors.map { it.second }.toJsonElement())
             }
@@ -507,7 +507,7 @@ abstract class Dynasty :
                     url = "/$CHAPTERS_DIR/$permalink"
                     name = chapterName
                     scanlator = tags.filter { it.type == "Scanlator" }.joinToString { it.name }
-                    date_upload = dateFormat.tryParseDate(releasedOn)
+                    dateUpload = dateFormat.tryParseDate(releasedOn)
                 }.also(chapterList::add)
             }
         }
@@ -523,7 +523,7 @@ abstract class Dynasty :
         url = "/$CHAPTERS_DIR/${data.permalink}"
         name = "Chapter"
         scanlator = data.tags.filter { it.type == "Scanlator" }.joinToString { it.name }
-        date_upload = dateFormat.tryParseDate(data.releasedOn)
+        dateUpload = dateFormat.tryParseDate(data.releasedOn)
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

@@ -1,10 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.xsnvshen
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -12,6 +8,10 @@ import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -35,9 +35,9 @@ import java.time.format.DateTimeFormatter
 @Source
 abstract class Xsnvshen : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getAlbumList("album/", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getAlbumList("album/", page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getAlbumList("album/new/", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getAlbumList("album/new/", page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isBlank()) return getAlbumList(filters.firstInstance<TagFilter>().value, page)
@@ -53,7 +53,7 @@ abstract class Xsnvshen : KeiSource() {
                 val link = item.selectFirst(".titlebox a")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = item.selectFirst(".picbox img")?.absUrl("src")
+                thumbnailUrl = item.selectFirst(".picbox img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, false)
@@ -66,7 +66,7 @@ abstract class Xsnvshen : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.selectFirst(".txtbts3")!!.text()
-                thumbnail_url = link.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = link.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, document.hasNextPage())
@@ -87,7 +87,7 @@ abstract class Xsnvshen : KeiSource() {
         if (!url.isSiteUrl() || url.pathSegments.firstOrNull() != "album") return null
         val id = url.pathSegments.getOrNull(1)?.takeIf { ALBUM_ID_REGEX.matches(it) } ?: return null
         val manga = SManga.create().apply { this.url = "/album/$id" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun getMangasByUrl(url: HttpUrl, page: Int): MangasPage {
@@ -106,7 +106,7 @@ abstract class Xsnvshen : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.attr("title")
-                thumbnail_url = link.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = link.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, document.hasNextPage())
@@ -128,7 +128,7 @@ abstract class Xsnvshen : KeiSource() {
             author = document.selectFirst(".position a[href^=/girl/]")?.text()
             genre = document.select(".poster-nav a[href^=/album/t] span").joinToString { it.text() }.ifEmpty { null }
             // The album's photos need the album page as Referer, which a cover can't send: the lists' cover thumbnail doesn't
-            thumbnail_url = document.selectFirst("#arcbox img[datafull]")?.absUrl("datafull")?.toHttpUrlOrNull()
+            thumbnailUrl = document.selectFirst("#arcbox img[datafull]")?.absUrl("datafull")?.toHttpUrlOrNull()
                 ?.let { photo -> photo.resolve("/thumb_205x308" + photo.encodedPath.substringBeforeLast('/') + "/cover.jpg") }
                 ?.toString()
             description = MarkdownDescription.Builder()
@@ -136,14 +136,14 @@ abstract class Xsnvshen : KeiSource() {
                 .field("照片", photos?.let { "$it 张" })
                 .build()
             status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {
             url = manga.url
             name = photos?.let { "共 $it 张" } ?: "图集"
             // Not the photo count of the name
-            chapter_number = 1f
-            date_upload = DATE_FORMAT.tryParseDate(UPDATE_DATE_REGEX.find(info)?.groupValues?.get(1), BEIJING)
+            chapterNumber = 1f
+            dateUpload = DATE_FORMAT.tryParseDate(UPDATE_DATE_REGEX.find(info)?.groupValues?.get(1), BEIJING)
             // The album is split into pages of ten photos
             memo = buildJsonObject { put("pages", document.select("#touch_page option").size.coerceAtLeast(1)) }
         }

@@ -6,16 +6,16 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
@@ -59,9 +59,9 @@ abstract class Alphapolis :
         }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get("$baseUrl/manga/official/ranking?category=total", desktopHeaders, Fetch.DOCUMENT).toMangasPage()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get("$baseUrl/manga/official/ranking?category=total", desktopHeaders, Fetch.DOCUMENT).toMangasPage()
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = client.get("$baseUrl/manga/official/search?page=$page", desktopHeaders, Fetch.DOCUMENT).toMangasPage()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = client.get("$baseUrl/manga/official/search?page=$page", desktopHeaders, Fetch.DOCUMENT).toMangasPage()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         fun Builder.addFilter(param: String, filter: Filter.Group<FilterTag>) = filter.state.filter { it.state }.forEachIndexed { i, option -> addQueryParameter("$param[$i]", option.value) }
@@ -87,7 +87,7 @@ abstract class Alphapolis :
                 setUrlWithoutDomain(it.absUrl("href"))
                 title = it.selectFirst(".title, .official-manga-sub-like_ranking--list_title, .official-manga-sub-like_ranking--panel_title")!!.text()
                 val thumb = it.selectFirst(".panel, img, .official-manga-sub-like_ranking--panel_thumbnail")
-                thumbnail_url = thumb?.absUrl("data-src")?.ifEmpty { thumb.absUrl("data-bg") }
+                thumbnailUrl = thumb?.absUrl("data-src")?.ifEmpty { thumb.absUrl("data-bg") }
             }
         }
         val hasNextPage = document.selectFirst("i.fa.fa-angle-double-right") != null
@@ -120,7 +120,7 @@ abstract class Alphapolis :
                     "休載中" -> SManga.ON_HIATUS
                     else -> SManga.UNKNOWN
                 }
-                thumbnail_url = document.selectFirst(".manga-bigbanner img")?.absUrl("src")
+                thumbnailUrl = document.selectFirst(".manga-bigbanner img")?.absUrl("src")
             }
         }
 

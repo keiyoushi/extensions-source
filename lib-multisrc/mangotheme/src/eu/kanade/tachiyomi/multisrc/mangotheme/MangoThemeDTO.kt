@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.mangotheme
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
@@ -80,7 +80,7 @@ class MangoThemeMangaDto(
             mangaId = id ?: error("Missing manga id"),
             mangaSlug = slug ?: fallbackSlug,
         )
-        thumbnail_url = (coverImage ?: bannerImage).toAbsoluteUrl(cdnUrl)
+        thumbnailUrl = (coverImage ?: bannerImage).toAbsoluteUrl(cdnUrl)
         description = this@MangoThemeMangaDto.description?.takeIf { it.isNotBlank() }
         genre = tags.map { it.name.trim() }
             .takeIf { it.isNotEmpty() }
@@ -122,13 +122,13 @@ class MangoThemeChapterDto(
     fun toSChapter(mangaSlug: String? = null): SChapter = SChapter.create().apply {
         val formattedNumber = number.formatChapterNumber()
         name = "Capitulo $formattedNumber"
-        chapter_number = number.toFloatOrNull() ?: -1f
+        chapterNumber = number.toFloatOrNull() ?: -1f
         url = buildInternalChapterUrl(
             mangaId = mangaId,
             chapterNumber = formattedNumber,
             mangaSlug = mangaSlug,
         )
-        date_upload = parseApiDate(createdAt ?: updatedAt)
+        dateUpload = parseApiDate(createdAt ?: updatedAt)
     }
 }
 

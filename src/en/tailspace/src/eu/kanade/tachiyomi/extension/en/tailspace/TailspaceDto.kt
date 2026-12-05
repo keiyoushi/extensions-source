@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.tailspace
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -27,7 +27,7 @@ class BrowseComic(
     fun toSManga(coalesce: Boolean) = SManga.create().apply {
         url = slug
         title = if (coalesce) name.seriesTitle() else name
-        thumbnail_url = thumbnailUrl(id, thumbnailVersion)
+        thumbnailUrl = thumbnailUrl(id, thumbnailVersion)
         author = artistName
         artist = artistName
         genre = genres(listOf(category), listOf(isSfw), tags.orEmpty())

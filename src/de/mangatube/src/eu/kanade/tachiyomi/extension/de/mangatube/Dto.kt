@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.de.mangatube
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -32,7 +32,7 @@ class QuickSearchResponseData(
     fun toSManga() = SManga.create().apply {
         title = this@QuickSearchResponseData.title
         url = this@QuickSearchResponseData.url
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }
 
@@ -56,7 +56,7 @@ class LatestUpdatesManga(
     fun toSManga() = SManga.create().apply {
         title = this@LatestUpdatesManga.title
         url = this@LatestUpdatesManga.url
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }
 
@@ -77,7 +77,7 @@ class TopMangaEntry(
     fun toSManga() = SManga.create().apply {
         title = this@TopMangaEntry.title
         url = this@TopMangaEntry.url
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }
 
@@ -102,7 +102,7 @@ class MangaDetailsManga(
     fun toSManga() = SManga.create().apply {
         title = this@MangaDetailsManga.title
         url = this@MangaDetailsManga.url
-        thumbnail_url = cover
+        thumbnailUrl = cover
         description = this@MangaDetailsManga.description
         author = this@MangaDetailsManga.author.joinToString { it.name }
         artist = this@MangaDetailsManga.artist.joinToString { it.name }
@@ -153,7 +153,7 @@ class MangaChapter(
             }
         }
         url = "/api/manga/$slug/chapter/$id"
-        date_upload = dateFormat.tryParseDateTime(publishedAt)
+        dateUpload = dateFormat.tryParseDateTime(publishedAt)
     }
 }
 

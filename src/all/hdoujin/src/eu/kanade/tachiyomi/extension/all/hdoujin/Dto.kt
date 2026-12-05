@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.hdoujin
 
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.ZoneId
@@ -71,7 +71,7 @@ class MangaDetail(
         var appended = false
         fun List<String>.joinAndCapitalizeEach(): String? = this.emptyToNull()?.joinToString { it.capitalizeEach() }?.apply { appended = true }
 
-        thumbnail_url = thumbnails.base + thumbnails.main.path
+        thumbnailUrl = thumbnails.base + thumbnails.main.path
 
         author = (circles.emptyToNull() ?: artists).joinToString { it.capitalizeEach() }
         artist = artists.joinToString { it.capitalizeEach() }
@@ -103,7 +103,7 @@ class MangaDetail(
             }
         }
         status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         initialized = true
     }
 
@@ -173,7 +173,7 @@ class Entries(
         fun toSManga() = SManga.create().apply {
             url = "$id/$key"
             title = this@Entry.title
-            thumbnail_url = thumbnail.path
+            thumbnailUrl = thumbnail.path
         }
     }
 

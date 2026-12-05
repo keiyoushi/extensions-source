@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.th.readtoon
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -75,7 +75,7 @@ class ContentDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@ContentDto.title
-        thumbnail_url = thumbnailUrl?.let { cdnUrl(it) }
+        thumbnailUrl = this@ContentDto.thumbnailUrl?.let { cdnUrl(it) }
     }
 }
 
@@ -95,7 +95,7 @@ class ContentPageDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@ContentPageDto.title
-        thumbnail_url = thumbnailUrl?.let { cdnUrl(it) }
+        thumbnailUrl = this@ContentPageDto.thumbnailUrl?.let { cdnUrl(it) }
         genre = genres.joinToString { it.name }.ifEmpty { null }
         status = when (attribute("status")) {
             "ongoing" -> SManga.ONGOING
@@ -130,8 +130,8 @@ class ChapterDto(
         url = "$slug/$number"
         val title = this@ChapterDto.name?.takeIf { it.isNotBlank() } ?: "ตอนที่ $number"
         name = if (isPaid) "🔒 $title" else title
-        chapter_number = no.toFloat()
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = no.toFloat()
+        dateUpload = Instant.tryParse(publishedAt)
         scanlator = user?.nickname
     }
 }

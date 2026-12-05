@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.pt.pandasuki
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.jsoup.parser.Parser
@@ -14,7 +14,7 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = Parser.unescapeEntities(this@MangaDto.title.rendered, false)
-        thumbnail_url = embedded?.featuredMedia?.firstOrNull()?.sourceUrl
+        thumbnailUrl = embedded?.featuredMedia?.firstOrNull()?.sourceUrl
     }
 }
 

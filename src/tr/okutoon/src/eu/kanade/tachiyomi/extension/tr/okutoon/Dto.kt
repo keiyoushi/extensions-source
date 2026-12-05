@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.tr.okutoon
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
@@ -34,7 +34,7 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         url = "/$slug"
         title = this@SeriesDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
     }
 }
 
@@ -62,7 +62,7 @@ class SeriesDetailsDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = "/$slug"
         title = this@SeriesDetailsDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         author = this@SeriesDetailsDto.author?.takeIf { it != "Bilinmiyor" }
         description = MarkdownDescription.Builder()
             .rating(ratingAvg.takeIf { ratingCount > 0 }, max = 5, votes = ratingCount)
@@ -116,8 +116,8 @@ class ChapterDto(
     fun toSChapter(seriesSlug: String, seriesIsAi: Boolean, group: String?) = SChapter.create().apply {
         url = "/$seriesSlug/$slug"
         name = if (seriesIsAi || isAiTranslated) "$title AI" else title
-        chapter_number = sortNumber
-        date_upload = DATE_FORMAT.tryParseDateTime(createdAt, TIME_ZONE)
+        chapterNumber = sortNumber
+        dateUpload = DATE_FORMAT.tryParseDateTime(createdAt, TIME_ZONE)
         scanlator = group
     }
 }

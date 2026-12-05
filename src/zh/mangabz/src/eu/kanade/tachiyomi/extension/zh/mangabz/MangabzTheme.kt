@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.extension.zh.mangabz
 
 import android.util.Log
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.source.KeiSource
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.select.Elements
@@ -17,7 +17,7 @@ abstract class MangabzTheme : KeiSource() {
             SManga.create().apply {
                 title = element.selectFirst(Evaluator.Tag("h2"))!!.text()
                 url = element.selectFirst(Evaluator.Tag("a"))!!.attr("href")
-                thumbnail_url = element.selectFirst(Evaluator.Tag("img"))!!.attr("src")
+                thumbnailUrl = element.selectFirst(Evaluator.Tag("img"))!!.attr("src")
             }
         }
         val hasNextPage = document.run {
@@ -30,7 +30,7 @@ abstract class MangabzTheme : KeiSource() {
     protected fun SManga.parseDetails(document: Document) {
         val details = document.selectFirst(Evaluator.Class("detail-info-tip"))!!.children()
         title = document.selectFirst(Evaluator.Class("detail-info-title"))!!.ownText()
-        thumbnail_url = document.selectFirst(Evaluator.Class("detail-info-cover"))!!.attr("src")
+        thumbnailUrl = document.selectFirst(Evaluator.Class("detail-info-cover"))!!.attr("src")
         status = when (details[1].child(0).ownText()) {
             "连载中" -> SManga.ONGOING
             "已完结" -> SManga.COMPLETED
@@ -53,7 +53,7 @@ abstract class MangabzTheme : KeiSource() {
                 url = element.attr("href")
                 if (needPageCount) {
                     name = chapterName + element.child(0).ownText()
-                    chapter_number = when (val result = floatRegex.find(chapterName)) {
+                    chapterNumber = when (val result = floatRegex.find(chapterName)) {
                         null -> -2f
                         else -> result.value.toFloat()
                     }
@@ -66,7 +66,7 @@ abstract class MangabzTheme : KeiSource() {
 
         val listTitle = document.selectFirst(Evaluator.Class("detail-list-form-title"))!!.ownText()
         try {
-            list[0].date_upload = parseDate(listTitle)
+            list[0].dateUpload = parseDate(listTitle)
         } catch (e: Throwable) {
             Log.e("Mangabz/$name", "failed to parse date from '$listTitle'", e)
         }

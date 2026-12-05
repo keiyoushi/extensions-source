@@ -7,15 +7,15 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
@@ -71,19 +71,19 @@ abstract class Manwa :
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addNetworkInterceptor(rewriteOctetStream)
         .addInterceptor(updateMirror)
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/rank", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("#rankList_2 > a").map { element ->
             SManga.create().apply {
                 title = element.attrOrNull("title")!!
                 setUrlWithoutDomain(element.absUrl("href"))
-                thumbnail_url = element.selectFirst("img")?.attr("abs:data-original")
+                thumbnailUrl = element.selectFirst("img")?.attr("abs:data-original")
             }
         }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val currentOffset = page * 15 - 15
         val responseData = client.get("$baseUrl/getUpdate?page=$currentOffset&date=", Fetch.XHR).parseAs<LatestUpdatesDto>()
 
@@ -122,7 +122,7 @@ abstract class Manwa :
                 SManga.create().apply {
                     title = li.selectFirst("p.manga-list-2-title")!!.text()
                     setUrlWithoutDomain(li.selectFirst("a")!!.absUrl("href"))
-                    thumbnail_url = li.selectFirst("img")?.attr("abs:src")
+                    thumbnailUrl = li.selectFirst("img")?.attr("abs:src")
                 }
             }
         } else {
@@ -130,7 +130,7 @@ abstract class Manwa :
                 SManga.create().apply {
                     title = li.selectFirst("p.book-list-info-title")!!.text()
                     setUrlWithoutDomain(li.selectFirst("a")!!.absUrl("href"))
-                    thumbnail_url = li.selectFirst("img")?.attr("abs:data-original")
+                    thumbnailUrl = li.selectFirst("img")?.attr("abs:data-original")
                 }
             }
         }
@@ -149,7 +149,7 @@ abstract class Manwa :
         val details = SManga.create().apply {
             url = manga.url
             title = document.selectFirst(".detail-main-info-title")!!.text()
-            thumbnail_url = document.selectFirst("div.detail-main-cover > img")?.attr("abs:data-original")
+            thumbnailUrl = document.selectFirst("div.detail-main-cover > img")?.attr("abs:data-original")
             author = document.select("p.detail-main-info-author > span.detail-main-info-value > a").textOrNull()
             artist = author
             status = when (document.select("p.detail-main-info-author:contains(更新状态) > span.detail-main-info-value").text()) {
@@ -169,7 +169,7 @@ abstract class Manwa :
             }
         }.reversed()
         // The site only shows the last update date of the whole manga, so it's put on the newest chapter
-        chapterList.firstOrNull()?.date_upload = DATE_FORMAT.tryParseDate(
+        chapterList.firstOrNull()?.dateUpload = DATE_FORMAT.tryParseDate(
             document.selectFirst(".detail-list-title-3")?.text()?.substringBefore("更新"),
         )
         return SMangaUpdate(details, chapterList)

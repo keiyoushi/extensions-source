@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.kmanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -54,7 +54,7 @@ class TitleDetail(
     fun toSManga(): SManga = SManga.create().apply {
         url = "/title/$titleId"
         title = titleName
-        thumbnail_url = thumbnailImageUrl ?: bannerImageUrl ?: thumbnailRectImageUrl
+        thumbnailUrl = thumbnailImageUrl ?: bannerImageUrl ?: thumbnailRectImageUrl
     }
 }
 
@@ -86,7 +86,7 @@ class WebTitle(
             nextUpdatedText?.takeIf { it.isNotEmpty() }?.let { append("\n\n$it") }
             titleInJapanese?.takeIf { it.isNotEmpty() }?.let { append("\n\nJapanese Title: $it") }
         }
-        thumbnail_url = thumbnailImageUrl ?: bannerImageUrl ?: thumbnailRectImageUrl
+        thumbnailUrl = thumbnailImageUrl ?: bannerImageUrl ?: thumbnailRectImageUrl
         this.genre = genre
     }
 }
@@ -130,7 +130,7 @@ class Episode(
             ?: splitChapterRegex.find(episodeName)
             ?: fallbackChapterRegex.find(episodeName)
 
-        chapter_number = if (match != null) {
+        chapterNumber = if (match != null) {
             val main = match.groupValues[1]
             val part = match.groupValues[2]
 
@@ -150,7 +150,7 @@ class Episode(
         }
 
         name = lock + parsedName
-        date_upload = dateFormat.tryParseDateTime(startTime)
+        dateUpload = dateFormat.tryParseDateTime(startTime)
     }
 }
 

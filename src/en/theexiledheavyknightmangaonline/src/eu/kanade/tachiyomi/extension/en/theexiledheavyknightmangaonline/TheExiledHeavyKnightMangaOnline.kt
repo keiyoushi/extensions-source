@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.theexiledheavyknightmangaonline
 
 import eu.kanade.tachiyomi.multisrc.solomanga.SoloManga
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SManga
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.multisrc.initmanga
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -16,7 +16,7 @@ class SearchDto(
     fun toSManga() = SManga.create().apply {
         title = Jsoup.parseBodyFragment(this@SearchDto.title).text()
         url = this@SearchDto.url.toHttpUrl().encodedPath
-        thumbnail_url = thumb
+        thumbnailUrl = thumb
     }
 }
 

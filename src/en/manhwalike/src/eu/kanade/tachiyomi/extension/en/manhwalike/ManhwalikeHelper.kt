@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.manhwalike
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDate
 import okhttp3.FormBody
 import okhttp3.Headers

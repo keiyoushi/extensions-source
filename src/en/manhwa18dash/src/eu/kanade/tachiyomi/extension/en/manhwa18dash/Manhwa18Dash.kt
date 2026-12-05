@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.manhwa18dash
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -34,9 +34,9 @@ abstract class Manhwa18Dash : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun getPopularManga(page: Int): MangasPage = seriesPage(sort = "popular")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = seriesPage(sort = "popular")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = seriesPage(sort = "latest")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = seriesPage(sort = "latest")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = seriesPage(
         query = query,
@@ -70,7 +70,7 @@ abstract class Manhwa18Dash : KeiSource() {
         if (slug.isNullOrEmpty()) return null
 
         val manga = SManga.create().apply { this.url = "/manga/$slug" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaUpdate(
@@ -101,7 +101,7 @@ abstract class Manhwa18Dash : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(card.absUrl("href"))
                 title = card.selectFirst(".manga-title")!!.text()
-                thumbnail_url = card.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = card.selectFirst("img")?.absUrl("src")
             }
         }
 
@@ -146,7 +146,7 @@ abstract class Manhwa18Dash : KeiSource() {
     private fun Document.toSManga(mangaUrl: String) = SManga.create().apply {
         url = mangaUrl
         title = selectFirst("#mangaTitle")!!.text()
-        thumbnail_url = selectFirst("#mangaCoverImg")?.absUrl("src")
+        thumbnailUrl = selectFirst("#mangaCoverImg")?.absUrl("src")
         // The site shows this when a series has no author
         author = selectFirst("#mangaAuthor")?.textOrNull()?.takeUnless { it == "Unknown Author" }
         genre = select("#mangaGenres a.tag").joinToString { it.text() }.ifEmpty { null }
@@ -182,7 +182,7 @@ abstract class Manhwa18Dash : KeiSource() {
         SChapter.create().apply {
             url = "$mangaUrl/chapter-${card.attrOrNull("data-ch")!!}"
             name = card.selectFirst(".ch-num")!!.text()
-            date_upload = DATE_FORMAT.tryParseDateTime(card.attr("data-added"), ZoneOffset.UTC)
+            dateUpload = DATE_FORMAT.tryParseDateTime(card.attr("data-added"), ZoneOffset.UTC)
         }
     }
 

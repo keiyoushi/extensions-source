@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.ninkocomics
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.Serializable
 import org.jsoup.nodes.Element
@@ -17,7 +17,7 @@ class SeriesDto(
     fun toSManga(path: String, synopsis: Element?, schedule: String?, mangaStatus: Int) = SManga.create().apply {
         url = path
         title = name
-        thumbnail_url = image
+        thumbnailUrl = image
         author = this@SeriesDto.author?.name
         genre = this@SeriesDto.genre.joinToString().ifEmpty { null }
         status = mangaStatus

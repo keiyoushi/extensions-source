@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.comicfuz
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
@@ -29,7 +29,7 @@ class Manga(
     fun toSManga(cdnUrl: String): SManga = SManga.create().apply {
         url = "/manga/$id"
         title = this@Manga.title
-        thumbnail_url = cover.ifEmpty { null }?.let { cdnUrl + it }
+        thumbnailUrl = cover.ifEmpty { null }?.let { cdnUrl + it }
         description = MarkdownDescription.Builder()
             .description(this@Manga.description)
             .build()
@@ -78,7 +78,7 @@ class Chapter(
         } else {
             title
         }
-        date_upload = dateFormat.tryParseDate(date)
+        dateUpload = dateFormat.tryParseDate(date)
     }
 }
 

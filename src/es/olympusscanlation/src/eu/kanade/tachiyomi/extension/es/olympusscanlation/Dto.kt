@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.olympusscanlation
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -50,7 +50,7 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         title = name
         url = id.toString()
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 
     fun toSMangaDetails() = toSManga().apply {
@@ -91,7 +91,7 @@ class LatestMangaDto(
     fun toSManga() = SManga.create().apply {
         title = name
         url = id.toString()
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }
 
@@ -112,7 +112,7 @@ class ChapterDto(
     fun toSChapter(mangaId: String) = SChapter.create().apply {
         name = "Capitulo ${this@ChapterDto.name}"
         url = "$mangaId/$id"
-        date_upload = Instant.tryParse(date)
+        dateUpload = Instant.tryParse(date)
     }
 }
 

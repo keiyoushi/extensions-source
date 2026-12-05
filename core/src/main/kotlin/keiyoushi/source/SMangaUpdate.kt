@@ -1,7 +1,7 @@
 package keiyoushi.source
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 
 /**
  * Updated details and chapters of a manga, returned by [KeiSource.fetchMangaUpdate].

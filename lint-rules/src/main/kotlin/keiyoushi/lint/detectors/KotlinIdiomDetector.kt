@@ -8,7 +8,7 @@ import com.android.tools.lint.detector.api.Severity
 import com.android.tools.lint.detector.api.SourceCodeScanner
 import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
-import keiyoushi.lint.SMANGA
+import keiyoushi.lint.SMANGA_FQNS
 import keiyoushi.lint.argument
 import keiyoushi.lint.asCall
 import keiyoushi.lint.inClass
@@ -41,6 +41,7 @@ class KotlinIdiomDetector :
         "kotlin.text.Regex",
         "java.lang.StringBuilder",
         "eu.kanade.tachiyomi.source.model.Page",
+        "keiyoushi.source.model.Page",
         "java.lang.String",
     )
 
@@ -55,7 +56,7 @@ class KotlinIdiomDetector :
                 "Use `buildString { }` (or `MarkdownDescription.Builder` for descriptions)",
             )
 
-            "eu.kanade.tachiyomi.source.model.Page" -> {
+            "eu.kanade.tachiyomi.source.model.Page", "keiyoushi.source.model.Page" -> {
                 val url = context.argument(node, constructor, "url") ?: return
                 if (url.stringValue() == "") {
                     val image = context.argument(node, constructor, "imageUrl")?.sourcePsi?.text ?: return
@@ -245,7 +246,7 @@ class KotlinIdiomDetector :
             when (element) {
                 is UBinaryExpression -> if (element.operator == UastBinaryOperator.ASSIGN) {
                     val target = element.leftOperand.tryResolve() as? PsiMember
-                    if (target?.containingClass?.qualifiedName == SMANGA && target.name in DESCRIPTION_MEMBERS) return true
+                    if (target?.containingClass?.qualifiedName in SMANGA_FQNS && target?.name in DESCRIPTION_MEMBERS) return true
                 }
                 is UVariable -> if (element.name?.contains("desc", ignoreCase = true) == true) return true
                 is UMethod -> return element.name.contains("desc", ignoreCase = true)

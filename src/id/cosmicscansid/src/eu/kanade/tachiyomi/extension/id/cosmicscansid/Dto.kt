@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.id.cosmicscansid
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -42,7 +42,7 @@ class MangaDto(
     fun toSManga(): SManga = SManga.create().apply {
         title = this@MangaDto.title
         url = "/series/${this@MangaDto.slug}"
-        thumbnail_url = this@MangaDto.cover
+        thumbnailUrl = this@MangaDto.cover
         genre = this@MangaDto.genres?.joinToString()
         status = this@MangaDto.status.toStatus()
         description = this@MangaDto.type?.let { "Type: $it" }
@@ -64,7 +64,7 @@ class MangaDetailDto(
     fun toSMangaDetails(slug: String): SManga = SManga.create().apply {
         title = this@MangaDetailDto.title
         url = "/series/$slug"
-        thumbnail_url = this@MangaDetailDto.cover
+        thumbnailUrl = this@MangaDetailDto.cover
         description = listOfNotNull(
             this@MangaDetailDto.sinopsis,
             this@MangaDetailDto.type?.let { "Type: $it" },
@@ -94,7 +94,7 @@ class ChapterDto(
     fun toSChapter(): SChapter = SChapter.create().apply {
         name = "Chapter ${this@ChapterDto.chapterNum}"
         url = "/chapter/${this@ChapterDto.slug}"
-        date_upload = Instant.tryParse(this@ChapterDto.time)
+        dateUpload = Instant.tryParse(this@ChapterDto.time)
     }
 }
 

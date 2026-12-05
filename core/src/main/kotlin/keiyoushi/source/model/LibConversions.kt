@@ -1,0 +1,61 @@
+package keiyoushi.source.model
+
+import eu.kanade.tachiyomi.source.model.MangasPage as LibMangasPage
+import eu.kanade.tachiyomi.source.model.Page as LibPage
+import eu.kanade.tachiyomi.source.model.SChapter as LibSChapter
+import eu.kanade.tachiyomi.source.model.SManga as LibSManga
+
+/** The app's models leave url, title and name unset (lateinit) until a source sets them; an empty value here stays unset there. */
+fun SManga.toLib(): LibSManga = LibSManga.create().also {
+    if (url.isNotEmpty()) it.url = url
+    if (title.isNotEmpty()) it.title = title
+    it.thumbnail_url = thumbnailUrl
+    it.artist = artist
+    it.author = author
+    it.status = status
+    it.description = description
+    it.genre = genre
+    it.update_strategy = updateStrategy
+    it.memo = memo
+    it.initialized = initialized
+}
+
+fun LibSManga.toCore(): SManga = SManga().also {
+    it.url = url
+    it.title = title
+    it.thumbnailUrl = thumbnail_url
+    it.artist = artist
+    it.author = author
+    it.status = status
+    it.description = description
+    it.genre = genre
+    it.updateStrategy = update_strategy
+    it.memo = memo
+    it.initialized = initialized
+}
+
+fun SChapter.toLib(): LibSChapter = LibSChapter.create().also {
+    if (url.isNotEmpty()) it.url = url
+    if (name.isNotEmpty()) it.name = name
+    it.chapter_number = chapterNumber
+    it.scanlator = scanlator
+    it.date_upload = dateUpload
+    it.memo = memo
+}
+
+fun LibSChapter.toCore(): SChapter = SChapter().also {
+    it.url = url
+    it.name = name
+    it.chapterNumber = chapter_number
+    it.scanlator = scanlator
+    it.dateUpload = date_upload
+    it.memo = memo
+}
+
+fun Page.toLib(): LibPage = LibPage(index, url, imageUrl, uri)
+
+fun LibPage.toCore(): Page = Page(index, url, imageUrl, uri)
+
+fun MangasPage.toLib(): LibMangasPage = LibMangasPage(mangas.map { it.toLib() }, hasNextPage)
+
+fun LibMangasPage.toCore(): MangasPage = MangasPage(mangas.map { it.toCore() }, hasNextPage)

@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.ar.onma
 
 import eu.kanade.tachiyomi.multisrc.mmrcms.MMRCMS
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.textOrNull
 import org.jsoup.nodes.Document
 

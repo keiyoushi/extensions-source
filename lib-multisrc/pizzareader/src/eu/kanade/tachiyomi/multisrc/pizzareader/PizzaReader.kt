@@ -1,14 +1,14 @@
 package eu.kanade.tachiyomi.multisrc.pizzareader
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import kotlin.time.Instant
@@ -19,7 +19,7 @@ abstract class PizzaReader : KeiSource() {
 
     open val apiUrl get() = "$baseUrl$apiPath"
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val result = client.get("$apiUrl/comics", Fetch.XHR)
             .parseAs<PizzaResultsDto>()
         val comicList = result.comics.map(::popularMangaFromObject)
@@ -28,11 +28,11 @@ abstract class PizzaReader : KeiSource() {
 
     protected open fun popularMangaFromObject(comic: PizzaComicDto): SManga = SManga.create().apply {
         title = comic.title
-        thumbnail_url = comic.thumbnail
+        thumbnailUrl = comic.thumbnail
         url = comic.url
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val result = client.get("$apiUrl/comics", Fetch.XHR)
             .parseAs<PizzaResultsDto>()
         val comicList = result.comics
@@ -70,7 +70,7 @@ abstract class PizzaReader : KeiSource() {
             description = comic.description
             genre = comic.genres.joinToString(", ") { it.name }
             status = comic.status?.toStatus() ?: SManga.UNKNOWN
-            thumbnail_url = comic.thumbnail
+            thumbnailUrl = comic.thumbnail
         }
 
         val sChapters = comic.chapters.map(::chapterFromObject)
@@ -80,9 +80,9 @@ abstract class PizzaReader : KeiSource() {
 
     protected open fun chapterFromObject(chapter: PizzaChapterDto): SChapter = SChapter.create().apply {
         name = chapter.fullTitle
-        chapter_number = (chapter.chapter ?: -1).toFloat() +
+        chapterNumber = (chapter.chapter ?: -1).toFloat() +
             ("0." + (chapter.subchapter?.toString() ?: "0")).toFloat()
-        date_upload = chapter.publishedOn.toDate()
+        dateUpload = chapter.publishedOn.toDate()
         scanlator = chapter.teams.filterNotNull()
             .joinToString(" & ") { it.name }
         url = chapter.url

@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.tr.sleptmanga
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -21,7 +21,7 @@ class SeriesDto(
         title = name
         this.description = this@SeriesDto.description
         cover?.takeIf { it.isNotEmpty() }?.let {
-            thumbnail_url = if (it.startsWith("http")) it else baseUrl + it
+            thumbnailUrl = if (it.startsWith("http")) it else baseUrl + it
         }
         this.status = when (this@SeriesDto.status) {
             "Devam Ediyor" -> SManga.ONGOING
@@ -34,7 +34,7 @@ class SeriesDto(
         initialized = true
     }
 
-    fun toSChapterList(encodedPath: String): List<SChapter> = chapters.map { it.toSChapter(encodedPath) }.sortedByDescending { it.chapter_number }
+    fun toSChapterList(encodedPath: String): List<SChapter> = chapters.map { it.toSChapter(encodedPath) }.sortedByDescending { it.chapterNumber }
 }
 
 @Serializable
@@ -53,8 +53,8 @@ class ChapterDto(
         url = "$encodedPath/$numStr"
         name = chapterTitle?.takeIf { it.isNotBlank() && it != $$"$undefined" }
             ?: "Bölüm $numStr"
-        chapter_number = number
-        date_upload = Instant.tryParse(createdAt?.removePrefix($$"$D"))
+        chapterNumber = number
+        dateUpload = Instant.tryParse(createdAt?.removePrefix($$"$D"))
     }
 }
 

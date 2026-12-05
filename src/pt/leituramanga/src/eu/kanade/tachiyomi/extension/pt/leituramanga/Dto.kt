@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.pt.leituramanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -38,7 +38,7 @@ class MangaDto(
     fun toSManga(cdnUrl: String) = SManga.create().apply {
         title = this@MangaDto.title
         url = "/manga/$slug"
-        thumbnail_url = "$cdnUrl/$slug/cover-md.webp"
+        thumbnailUrl = "$cdnUrl/$slug/cover-md.webp"
         author = this@MangaDto.author
         description = buildString {
             this@MangaDto.description?.let { append(it) }
@@ -75,10 +75,10 @@ class ChapterDto(
     val releaseDate: String,
 ) {
     fun toSChapter(mangaSlug: String): SChapter = SChapter.create().apply {
-        val numberStr = chapterNumber.toString().removeSuffix(".0")
+        val numberStr = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
         name = title ?: "Capítulo $numberStr"
         url = "/manga/$mangaSlug/chapter/$numberStr"
-        date_upload = Instant.tryParse(releaseDate)
+        dateUpload = Instant.tryParse(releaseDate)
     }
 }
 

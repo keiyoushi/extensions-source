@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.duckscans
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -44,7 +44,7 @@ class SeriesDto(
     fun toSManga(baseUrl: HttpUrl) = SManga.create().apply {
         url = "/seri/$slug"
         title = this@SeriesDto.title.trim()
-        thumbnail_url = image?.let { baseUrl.resolve(it)?.toString() }
+        thumbnailUrl = image?.let { baseUrl.resolve(it)?.toString() }
     }
 
     fun toSMangaDetails(baseUrl: HttpUrl) = toSManga(baseUrl).apply {
@@ -98,13 +98,13 @@ class ChapterDto(
         (earlyAccessDays <= 0 || now < Instant.tryParse(releaseDate) + earlyAccessDays * DAY_MILLIS)
 
     fun toSChapter(now: Long) = SChapter.create().apply {
-        val number = chapterNumber.toString().removeSuffix(".0")
+        val number = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
         val lock = if (isPaid(now) || !seriesId.allowUnauthenticated) "🔒 " else ""
 
         url = "/seri/$seriesSlug/bolum/$number"
         name = lock + (title ?: "Bölüm $number")
-        chapter_number = chapterNumber
-        date_upload = Instant.tryParse(releaseDate)
+        chapterNumber = this@ChapterDto.chapterNumber
+        dateUpload = Instant.tryParse(releaseDate)
     }
 }
 

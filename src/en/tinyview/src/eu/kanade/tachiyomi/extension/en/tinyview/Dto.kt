@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.tinyview
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import keiyoushi.utils.tryParseZonedDateTime
 import kotlinx.serialization.SerialName
@@ -44,7 +44,7 @@ class PanelDto(
         url = path!!
         title = this@PanelDto.title!!
         description = this@PanelDto.description
-        thumbnail_url = image?.let { "$cdnUrl/".toHttpUrl().resolve(it).toString() }
+        thumbnailUrl = image?.let { "$cdnUrl/".toHttpUrl().resolve(it).toString() }
     }
 
     // Links to other sites and subscription offers sit in the same list as the comics
@@ -54,8 +54,8 @@ class PanelDto(
     fun toSChapter(number: Int) = SChapter.create().apply {
         url = path!!
         name = if (showTo == SUBSCRIBERS_ONLY) "🔒 ${title!!.trim()}" else title!!.trim()
-        chapter_number = number.toFloat()
-        date_upload = date()
+        chapterNumber = number.toFloat()
+        dateUpload = date()
     }
 
     // ISO 8601 for recent comics, RFC 1123 for older ones
