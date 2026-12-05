@@ -21,26 +21,27 @@ internal val ACLIB_STUB = """
                             })();
 """.trimIndent()
 
-// Paginated mode: minimal createObjectURL capture. The descrambler surfaces each composited
-// page as a `blob:` URL, capturing the latest one per page-click is enough.
+// Paginated mode: the reader draws the page it shows from a `blob:` image into its canvases.
+// It also preloads the next pages as `blob:` images in the background, so the latest blob
+// created is often a later page: the page shown is the image drawn last.
 internal val PAGINATED_HOOK = """
                                 (function(){
                                     if (window.__japscanHooked) return;
                                     window.__japscanHooked = true;
-                                    window.__japscanLastBlob = null;
-                                    var _orig = URL.createObjectURL.bind(URL);
-                                    URL.createObjectURL = function(obj){
-                                        var u = _orig(obj);
+                                    var drawn = 0;
+                                    window.__japscanDrawn = new WeakMap();
+                                    var _draw = CanvasRenderingContext2D.prototype.drawImage;
+                                    CanvasRenderingContext2D.prototype.drawImage = function(img){
                                         try {
-                                            if (obj && obj.type && /^image\//.test(obj.type)) {
-                                                window.__japscanLastBlob = u;
+                                            if (img && typeof img.src === 'string' && img.src.indexOf('blob:') === 0) {
+                                                window.__japscanDrawn.set(this.canvas, { url: img.src, n: ++drawn });
                                             }
                                         } catch(e) {}
-                                        return u;
+                                        return _draw.apply(this, arguments);
                                     };
                                     try {
-                                        URL.createObjectURL.toString = function(){
-                                            return 'function createObjectURL() { [native code] }';
+                                        CanvasRenderingContext2D.prototype.drawImage.toString = function(){
+                                            return 'function drawImage() { [native code] }';
                                         };
                                     } catch(e) {}
                                 })();
@@ -268,31 +269,29 @@ internal fun paginatedDriver(interfaceName: String) = $$"""
                                         return false;
                                     }
 
-                                    async function waitForBlob(timeoutMs){
-                                        var w = 0;
-                                        while (!window.__japscanLastBlob && w < timeoutMs) {
-                                            await sleep(100); w += 100;
+                                    function shownImage(){
+                                        var last = null;
+                                        var canvases = document.querySelectorAll('canvas');
+                                        for (var i = 0; i < canvases.length; i++) {
+                                            var d = window.__japscanDrawn.get(canvases[i]);
+                                            if (d && (!last || d.n > last.n)) last = d;
                                         }
-                                        if (!window.__japscanLastBlob) return -1;
-                                        var lastUrl = window.__japscanLastBlob;
-                                        var stable = 0;
-                                        while (stable < 400) {
+                                        return last && last.url;
+                                    }
+
+                                    async function waitForPage(previous){
+                                        for (var w = 0; w < 15000; w += 100) {
+                                            var u = shownImage();
+                                            if (u && u !== previous) return u;
                                             await sleep(100);
-                                            if (window.__japscanLastBlob !== lastUrl) {
-                                                lastUrl = window.__japscanLastBlob;
-                                                stable = 0;
-                                            } else {
-                                                stable += 100;
-                                            }
                                         }
-                                        return w;
+                                        return null;
                                     }
 
                                     var sel = document.getElementById('pages');
                                     var total = sel ? sel.options.length : 1;
                                     var nextBtn = document.getElementById('block-right');
-                                    var prevBtn = document.getElementById('block-left');
-                                    console.log('[japscan] paginated mode, total = ' + total + ', next=' + !!nextBtn + ', prev=' + !!prevBtn);
+                                    console.log('[japscan] paginated mode, total = ' + total + ', next=' + !!nextBtn);
 
                                     function nav(btn, fallbackKey){
                                         try {
@@ -308,38 +307,17 @@ internal fun paginatedDriver(interfaceName: String) = $$"""
                                         }
                                     }
 
-                                    // The reader pre-renders pages on load (the final pre-render is
-                                    // the *last* page, not page 1), so the very first blob the hook
-                                    // sees is unreliable. Wait for the pre-render to settle, discard
-                                    // whatever was captured, then bounce next->prev to force a clean
-                                    // page-1 render before we start harvesting.
-                                    //
-                                    // waitForBlob already means "a blob arrived and stopped changing
-                                    // for 400ms", which is exactly the settle condition — a fixed
-                                    // sleep was both slower here and too short on a loaded device.
-                                    await waitForBlob(10000);
-                                    window.__japscanLastBlob = null;
-
-                                    nav(nextBtn, 'ArrowRight');
-                                    await waitForBlob(8000);
-                                    window.__japscanLastBlob = null;
-
-                                    nav(prevBtn, 'ArrowLeft');
-                                    var t0 = await waitForBlob(8000);
-                                    var u0 = window.__japscanLastBlob;
-                                    window.__japscanLastBlob = null;
-                                    if (total > 1) nav(nextBtn, 'ArrowRight');
-                                    var saved = u0 ? ((await saveBlobUrl(u0)) ? 1 : 0) : 0;
-                                    console.log('[japscan] page 1 captured after ' + t0 + 'ms (saved=' + saved + ')');
-
-                                    for (var i = 1; i < total; i++) {
-                                        var t = await waitForBlob(8000);
-                                        var u = window.__japscanLastBlob;
-                                        window.__japscanLastBlob = null;
+                                    var saved = 0;
+                                    var shown = null;
+                                    for (var i = 0; i < total; i++) {
+                                        var u = await waitForPage(shown);
                                         if (i < total - 1) nav(nextBtn, 'ArrowRight');
-                                        var ok = u ? await saveBlobUrl(u) : false;
-                                        if (ok) saved++;
-                                        console.log('[japscan] page ' + (i + 1) + ' captured after ' + t + 'ms (saved=' + saved + ')');
+                                        if (!u) {
+                                            console.log('[japscan] page ' + (i + 1) + ' not shown');
+                                            continue;
+                                        }
+                                        shown = u;
+                                        if (await saveBlobUrl(u)) saved++;
                                     }
 
                                     console.log('[japscan] done, ' + saved + ' / ' + total + ' pages saved');
