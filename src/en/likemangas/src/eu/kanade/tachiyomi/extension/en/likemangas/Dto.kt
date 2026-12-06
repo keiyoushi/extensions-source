@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.likemangas
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
@@ -46,7 +46,7 @@ internal fun Element.toChapter(baseUrl: String): SChapter? {
     return SChapter.create().apply {
         this.url = urlWithoutDomain(url, baseUrl)
         this.name = name
-        date_upload = chapterDateFormat.tryParseDate(
+        dateUpload = chapterDateFormat.tryParseDate(
             selectFirst(".chapter-release-date")?.text(),
             ZoneOffset.UTC,
         )

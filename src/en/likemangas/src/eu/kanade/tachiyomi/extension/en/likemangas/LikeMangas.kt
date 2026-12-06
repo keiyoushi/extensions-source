@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.likemangas
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import kotlinx.coroutines.async
@@ -25,7 +25,7 @@ abstract class LikeMangas : KeiSource() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addPathSegments("hot")
             .addQueryParameter("page", page.toString())
@@ -36,7 +36,7 @@ abstract class LikeMangas : KeiSource() {
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addPathSegments("search/lastest-chap")
             .addQueryParameter("page", page.toString())
@@ -82,7 +82,7 @@ abstract class LikeMangas : KeiSource() {
         ).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -184,7 +184,7 @@ internal fun parseFilteredManga(document: Document): MangasPage {
         SManga.create().apply {
             this.url = urlWithoutDomain(url, document.baseUri())
             this.title = title
-            thumbnail_url = element.selectFirst("img.card-img-top")?.absUrl("src")
+            thumbnailUrl = element.selectFirst("img.card-img-top")?.absUrl("src")
                 ?.ifBlank { null }
         }
     }
@@ -197,7 +197,7 @@ internal fun parseFilteredManga(document: Document): MangasPage {
 internal fun parseMangaDetails(document: Document, manga: SManga): SManga = SManga.create().apply {
     url = manga.url
     title = document.selectFirst("h1.title-detail")?.text()?.takeIf { it.isNotBlank() } ?: manga.title
-    thumbnail_url = document.selectFirst(".col-image img")?.absUrl("src")?.ifBlank { null }
+    thumbnailUrl = document.selectFirst(".col-image img")?.absUrl("src")?.ifBlank { null }
     description = document.selectFirst("#summary")?.text()?.takeIf { it.isNotBlank() }
         ?: document.selectFirst("#summary_shortened")?.text()?.takeIf { it.isNotBlank() }
     genre = document.select(".list-info .kind .col-8 a").joinToString { it.text() }
@@ -229,13 +229,13 @@ internal fun parsePageList(document: Document): List<Page> {
     }.mapIndexed { index, imageUrl -> Page(index, imageUrl = imageUrl) }
 }
 
-internal fun parseStatus(status: String?): Int {
-    val value = status?.lowercase() ?: return SManga.UNKNOWN
+internal fun parseStatus(status: String?): SManga.Status {
+    val value = status?.lowercase() ?: return SManga.Status.UNKNOWN
 
     return when {
-        value.contains("complete") || value.contains("completed") -> SManga.COMPLETED
-        value.contains("in process") || value.contains("in-process") || value.contains("ongoing") -> SManga.ONGOING
-        value.contains("pause") || value.contains("hiatus") -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+        value.contains("complete") || value.contains("completed") -> SManga.Status.COMPLETED
+        value.contains("in process") || value.contains("in-process") || value.contains("ongoing") -> SManga.Status.ONGOING
+        value.contains("pause") || value.contains("hiatus") -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 }
