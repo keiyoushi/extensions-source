@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "DC Universe Infinite"
-    versionCode = 2
+    versionCode = 5
     contentWarning = ContentWarning.SAFE
     libVersion = "1.6"
 
