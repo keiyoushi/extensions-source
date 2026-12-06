@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.extension.pt.toonbr
 
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -23,6 +22,7 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
 import kotlinx.serialization.json.JsonElement
 import okhttp3.OkHttpClient
+import okhttp3.Request
 
 @Source
 abstract class ToonBr :
@@ -123,7 +123,12 @@ abstract class ToonBr :
     // runs while the client is being built, so it has to use the base client synchronously
     private fun login(email: String, password: String): String {
         val requestBody = LoginRequest(email, password).toJsonRequestBody()
-        val request = POST("$apiUrl/api/auth/login", headers, requestBody).newBuilder().fetch(Fetch.XHR).build()
+        val request = Request.Builder()
+            .url("$apiUrl/api/auth/login")
+            .headers(headers)
+            .post(requestBody)
+            .fetch(Fetch.XHR)
+            .build()
         val response = network.client.newCall(request).execute()
         if (!response.isSuccessful) {
             response.close()

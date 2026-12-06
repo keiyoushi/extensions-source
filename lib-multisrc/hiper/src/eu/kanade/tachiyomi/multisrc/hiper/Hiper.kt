@@ -2,11 +2,11 @@ package eu.kanade.tachiyomi.multisrc.hiper
 
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.lib.i18n.Intl
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
@@ -38,6 +38,7 @@ import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
@@ -71,7 +72,14 @@ abstract class Hiper :
             val acceptHeaders = headers.newBuilder()
                 .set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
                 .build()
-            network.client.newCall(GET(baseUrl, acceptHeaders).newBuilder().fetch(Fetch.DOCUMENT).build()).execute().close()
+            network.client.newCall(
+                Request.Builder()
+                    .url(baseUrl)
+                    .headers(acceptHeaders)
+                    .cacheControl(DEFAULT_CACHE_CONTROL)
+                    .fetch(Fetch.DOCUMENT)
+                    .build(),
+            ).execute().close()
             chain.proceed(request)
         } else {
             response

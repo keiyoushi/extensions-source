@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.vi.sangchanhteam
 
 import eu.kanade.tachiyomi.multisrc.initmanga.InitManga
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
@@ -18,6 +18,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.time.ZoneId
 import java.time.ZoneOffset
 
@@ -59,11 +60,23 @@ abstract class SangChanhTeam : InitManga() {
             .setPathSegment(segments.lastIndex, segments.last().replace(fileExtensionRegex, "-scaled$1"))
             .fragment(null)
             .build()
-        val scaledResponse = chain.proceed(GET(scaledUrl, request.headers))
+        val scaledResponse = chain.proceed(
+            Request.Builder()
+                .url(scaledUrl)
+                .headers(request.headers)
+                .cacheControl(DEFAULT_CACHE_CONTROL)
+                .build(),
+        )
         if (scaledResponse.isSuccessful) return@Interceptor scaledResponse
 
         scaledResponse.close()
-        chain.proceed(GET(fallbackUrl, request.headers))
+        chain.proceed(
+            Request.Builder()
+                .url(fallbackUrl)
+                .headers(request.headers)
+                .cacheControl(DEFAULT_CACHE_CONTROL)
+                .build(),
+        )
     }
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addImageDecryptInterceptor()

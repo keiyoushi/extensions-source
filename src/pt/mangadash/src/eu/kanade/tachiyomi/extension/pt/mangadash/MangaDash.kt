@@ -9,11 +9,10 @@ import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.network.GET
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
@@ -38,6 +37,7 @@ import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
@@ -191,7 +191,12 @@ abstract class MangaDash :
         val baseClient = network.client
 
         // 1. Get CSRF Token. Using Use block for safety.
-        val getRequest = GET(loginUrl, headers).newBuilder().fetch(Fetch.DOCUMENT).build()
+        val getRequest = Request.Builder()
+            .url(loginUrl)
+            .headers(headers)
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .fetch(Fetch.DOCUMENT)
+            .build()
         val document = baseClient.newCall(getRequest).execute().asJsoup()
         val csrfToken = document.selectFirst("meta[name=csrf-token]")?.attr("content")
             ?: document.selectFirst("input[name=csrf_token]")?.attr("value")
@@ -207,7 +212,12 @@ abstract class MangaDash :
             .add("password", password)
             .build()
 
-        val postRequest = POST(loginUrl, headers, formBody).newBuilder().fetch(Fetch.DOCUMENT).build()
+        val postRequest = Request.Builder()
+            .url(loginUrl)
+            .headers(headers)
+            .post(formBody)
+            .fetch(Fetch.DOCUMENT)
+            .build()
         baseClient.newCall(postRequest).execute().close()
     }
 

@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.id.komiku
 
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
@@ -183,7 +183,11 @@ abstract class Komiku : KeiSource() {
         val headers = headersBuilder()
             .set("Referer", page.url)
             .build()
-        return GET(page.imageUrl!!, headers)
+        return Request.Builder()
+            .url(page.imageUrl!!)
+            .headers(headers)
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .build()
     }
 
     override fun getFilterList(data: JsonElement?): FilterList = FilterList(

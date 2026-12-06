@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.en.webnovel
 
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
@@ -21,6 +21,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 import java.util.Calendar
@@ -247,7 +248,14 @@ abstract class WebNovel : KeiSource() {
         if (cachedPageUrl != null && isPageUrlStillValid(cachedPageUrl.toHttpUrl())) return chain.proceed(originalRequest)
 
         // Time to get it from site
-        parsePageList(chain.proceed(GET(pageListUrl(comicId, chapterId))))
+        parsePageList(
+            chain.proceed(
+                Request.Builder()
+                    .url(pageListUrl(comicId, chapterId))
+                    .cacheControl(DEFAULT_CACHE_CONTROL)
+                    .build(),
+            ),
+        )
 
         val newPageUrl = chapterPageCache[chapterId]?.firstOrNull { it.id == pageId }?.url?.toHttpUrl()
             ?: throw IOException("Couldn't regenerate expired image url")

@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.tr.hattoriscans
 
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
@@ -26,6 +26,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 import java.text.Collator
@@ -167,7 +168,14 @@ abstract class HattoriScans : KeiSource() {
         val now = Clock.System.now()
         resigned?.let { if (it.chapterUrl == chapterUrl && now - it.fetchedAt < RESIGNED_TTL) return it.urls }
         val urls = try {
-            val response = client.newCall(GET(chapterUrl, headers).newBuilder().fetch(Fetch.DOCUMENT).build()).execute()
+            val response = client.newCall(
+                Request.Builder()
+                    .url(chapterUrl)
+                    .headers(headers)
+                    .cacheControl(DEFAULT_CACHE_CONTROL)
+                    .fetch(Fetch.DOCUMENT)
+                    .build(),
+            ).execute()
             if (!response.isSuccessful) {
                 response.close()
                 throw IOException("HTTP error ${response.code}")

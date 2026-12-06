@@ -4,11 +4,11 @@ import android.content.SharedPreferences
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
@@ -426,7 +426,11 @@ abstract class AllManga :
         val oldUrl = imageQualityRegex.find(page.imageUrl!!)!!.groupValues[1]
         val newUrl = "$IMAGE_CDN/$oldUrl?w=$quality"
 
-        return GET(newUrl, headers)
+        return Request.Builder()
+            .url(newUrl)
+            .headers(headers)
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .build()
     }
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {

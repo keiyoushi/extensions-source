@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.pt.littletyrant
 
 import eu.kanade.tachiyomi.multisrc.madara.Madara
-import eu.kanade.tachiyomi.network.GET
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
@@ -124,7 +124,11 @@ abstract class LittleTyrant : Madara() {
         val imageHeaders = headers.newBuilder()
             .set("X-Reader-Sec", "tiraninha-web")
             .build()
-        return GET(page.imageUrl!!, imageHeaders)
+        return Request.Builder()
+            .url(page.imageUrl!!)
+            .headers(imageHeaders)
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .build()
     }
 
     companion object {

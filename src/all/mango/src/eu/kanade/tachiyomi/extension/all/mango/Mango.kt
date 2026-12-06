@@ -4,7 +4,6 @@ import android.content.SharedPreferences
 import android.text.InputType
 import android.widget.Toast
 import eu.kanade.tachiyomi.AppInfo
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.UnmeteredSource
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -26,6 +25,7 @@ import okhttp3.FormBody
 import okhttp3.Headers
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 
@@ -199,7 +199,11 @@ abstract class Mango :
             .add("password", password)
             .build()
 
-        val loginRequest = POST("$basePath/login", headers.newBuilder().set("Origin", baseUrl).build(), formBody)
+        val loginRequest = Request.Builder()
+            .url("$basePath/login")
+            .headers(headers.newBuilder().set("Origin", baseUrl).build())
+            .post(formBody)
+            .build()
         val response = chain.proceed(loginRequest)
 
         if (!response.isSuccessful || response.header("Set-Cookie") == null) {

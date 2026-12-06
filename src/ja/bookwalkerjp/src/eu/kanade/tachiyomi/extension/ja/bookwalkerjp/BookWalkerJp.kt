@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.extension.ja.bookwalkerjp
 
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -12,6 +11,7 @@ import keiyoushi.lib.publus.PublusContent
 import keiyoushi.lib.publus.PublusInterceptor
 import keiyoushi.lib.publus.fetchPages
 import keiyoushi.lib.publus.parseFragmentOrNull
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
@@ -78,7 +78,13 @@ abstract class BookWalkerJp :
             return response
         }
         response.close()
-        return chain.proceed(GET(fallbackUrl, request.headers))
+        return chain.proceed(
+            Request.Builder()
+                .url(fallbackUrl)
+                .headers(request.headers)
+                .cacheControl(DEFAULT_CACHE_CONTROL)
+                .build(),
+        )
     }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaCategory("rank", page)

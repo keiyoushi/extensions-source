@@ -2,11 +2,11 @@ package eu.kanade.tachiyomi.extension.id.siimanga
 
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
@@ -28,6 +28,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 import kotlin.time.Clock
@@ -162,7 +163,14 @@ abstract class Siikomik :
     }
 
     private fun apiCall(url: HttpUrl): Response {
-        val response = client.newCall(GET(url, headers).newBuilder().fetch(Fetch.XHR).build()).execute()
+        val response = client.newCall(
+            Request.Builder()
+                .url(url)
+                .headers(headers)
+                .cacheControl(DEFAULT_CACHE_CONTROL)
+                .fetch(Fetch.XHR)
+                .build(),
+        ).execute()
         if (!response.isSuccessful) {
             response.close()
             throw HttpException(response.code)

@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.multisrc.iken
 import android.content.SharedPreferences
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -32,6 +31,7 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Request
 import okhttp3.Response
 import okhttp3.internal.closeQuietly
 import java.io.IOException
@@ -400,11 +400,12 @@ abstract class Iken :
         if (!sendUpdateViews || (postId ?: chapterId) == null) return
 
         client.newCall(
-            POST(
-                "$apiUrl/api/analytics/updateViews",
-                headers,
-                ViewQuery(postId, chapterId).toJsonRequestBody(),
-            ).newBuilder().fetch(Fetch.XHR).build(),
+            Request.Builder()
+                .url("$apiUrl/api/analytics/updateViews")
+                .headers(headers)
+                .post(ViewQuery(postId, chapterId).toJsonRequestBody())
+                .fetch(Fetch.XHR)
+                .build(),
         ).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) = Unit
             override fun onResponse(call: Call, response: Response) {

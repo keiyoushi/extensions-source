@@ -5,7 +5,6 @@ import android.text.InputType
 import android.util.LruCache
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -26,6 +25,7 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 
@@ -224,7 +224,13 @@ abstract class HentaiHand :
 
     private fun login(chain: Interceptor.Chain, username: String, password: String): String {
         val body = LoginRequestDto(username, password, rememberMe = true).toJsonRequestBody()
-        val response = chain.proceed(POST("$baseUrl/api/login", headers.newBuilder().set("Origin", baseUrl).build(), body))
+        val response = chain.proceed(
+            Request.Builder()
+                .url("$baseUrl/api/login")
+                .headers(headers.newBuilder().set("Origin", baseUrl).build())
+                .post(body)
+                .build(),
+        )
         if (response.code == 401) {
             throw IOException("Failed to login, check if username and password are correct")
         }

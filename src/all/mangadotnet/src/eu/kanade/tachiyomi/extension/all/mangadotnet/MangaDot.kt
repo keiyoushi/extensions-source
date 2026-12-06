@@ -7,12 +7,11 @@ import androidx.preference.ListPreference
 import androidx.preference.MultiSelectListPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
-import eu.kanade.tachiyomi.network.GET
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
@@ -679,7 +678,12 @@ abstract class MangaDot :
 
     private fun countViews(mangaId: Int) {
         val url = "$baseUrl/api/manga/$mangaId/view"
-        val request = POST(url, headers, FormBody.Builder().build()).newBuilder().fetch(Fetch.XHR).build()
+        val request = Request.Builder()
+            .url(url)
+            .headers(headers)
+            .post(FormBody.Builder().build())
+            .fetch(Fetch.XHR)
+            .build()
         client.newCall(request).enqueue(object : Callback {
             override fun onResponse(call: Call, response: Response) {
                 response.use {
@@ -697,7 +701,11 @@ abstract class MangaDot :
 
     override fun getImageRequest(page: Page): Request {
         val referer = page.url.substringBeforeLast("#")
-        return GET(page.imageUrl!!, headers.newBuilder().set("Referer", referer).build())
+        return Request.Builder()
+            .url(page.imageUrl!!)
+            .headers(headers.newBuilder().set("Referer", referer).build())
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .build()
     }
 
     // ============================ Preferences ============================

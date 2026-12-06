@@ -3,8 +3,8 @@ package eu.kanade.tachiyomi.extension.vi.truyentuoitho
 import android.util.Base64
 import android.util.LruCache
 import eu.kanade.tachiyomi.multisrc.madara.Madara
-import eu.kanade.tachiyomi.network.GET
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
@@ -117,7 +117,14 @@ abstract class TruyenTuoiTho : Madara() {
         return uploadUrl.resolve(session.img)!!.queryParameter("id")!!.also { driveSessions.put(fileId, it) }
     }
 
-    private fun callBlocking(url: HttpUrl, fetch: Fetch): String = client.newCall(GET(url, headers).newBuilder().fetch(fetch).build()).execute().use { response ->
+    private fun callBlocking(url: HttpUrl, fetch: Fetch): String = client.newCall(
+        Request.Builder()
+            .url(url)
+            .headers(headers)
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .fetch(fetch)
+            .build(),
+    ).execute().use { response ->
         if (!response.isSuccessful) throw IOException("HTTP error ${response.code}")
         response.body.string()
     }

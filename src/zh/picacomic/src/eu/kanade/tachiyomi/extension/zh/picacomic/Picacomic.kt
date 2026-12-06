@@ -4,7 +4,6 @@ import android.text.InputType
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -340,7 +339,12 @@ abstract class Picacomic :
         val body = PicaLoginPayload(username, password).toJsonString().toRequestBody()
 
         return client.newCall(
-            POST(url, picaHeaders(url, "POST"), body).newBuilder().fetch(Fetch.XHR).build(),
+            Request.Builder()
+                .url(url)
+                .headers(picaHeaders(url, "POST"))
+                .post(body)
+                .fetch(Fetch.XHR)
+                .build(),
         ).execute().use { response ->
             if (!response.isSuccessful) throw IOException("登录失败")
             response.parseAs<PicaResponse>().data.token ?: throw IOException("登录失败")

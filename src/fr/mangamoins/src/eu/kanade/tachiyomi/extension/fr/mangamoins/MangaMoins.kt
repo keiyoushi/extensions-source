@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.fr.mangamoins
 
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
@@ -15,6 +15,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.util.Locale
 
 @Source
@@ -27,7 +28,12 @@ abstract class MangaMoins : KeiSource() {
 
         if (response.code == 403 && request.url.toString().contains("/api/v1/")) {
             response.close()
-            val homeRequest = GET(baseUrl, headers).newBuilder().fetch(Fetch.DOCUMENT).build()
+            val homeRequest = Request.Builder()
+                .url(baseUrl)
+                .headers(headers)
+                .cacheControl(DEFAULT_CACHE_CONTROL)
+                .fetch(Fetch.DOCUMENT)
+                .build()
             network.client.newCall(homeRequest).execute().close()
             return@addInterceptor chain.proceed(request)
         }

@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.hikarinagi
 
 import eu.kanade.tachiyomi.network.HttpException
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -120,6 +119,10 @@ abstract class Hikarinagi : KeiSource() {
 
     override fun getImageRequest(page: Page): Request {
         val token = ImageInterceptor.newToken()
-        return POST("${page.imageUrl!!}|$token", headers.newBuilder().set("Origin", baseUrl).build(), buildJsonObject { put("p", token) }.toJsonRequestBody<JsonObject>())
+        return Request.Builder()
+            .url("${page.imageUrl!!}|$token")
+            .headers(headers.newBuilder().set("Origin", baseUrl).build())
+            .post(buildJsonObject { put("p", token) }.toJsonRequestBody<JsonObject>())
+            .build()
     }
 }

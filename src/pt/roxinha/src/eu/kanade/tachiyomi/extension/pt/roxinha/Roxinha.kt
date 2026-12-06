@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.extension.pt.roxinha
 import android.text.InputType
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -183,7 +182,14 @@ abstract class Roxinha :
         }
 
         val body = LoginRequestDto(email.trim(), password).toJsonRequestBody()
-        val response = network.client.newCall(POST("$apiUrl/auth/login", headers, body).newBuilder().fetch(Fetch.XHR).build()).execute()
+        val response = network.client.newCall(
+            Request.Builder()
+                .url("$apiUrl/auth/login")
+                .headers(headers)
+                .post(body)
+                .fetch(Fetch.XHR)
+                .build(),
+        ).execute()
 
         if (!response.isSuccessful) {
             throw IOException(response.errorMessage())

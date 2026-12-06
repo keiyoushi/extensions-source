@@ -1,15 +1,16 @@
 package eu.kanade.tachiyomi.extension.de.mangatube
 
-import eu.kanade.tachiyomi.network.GET
-import eu.kanade.tachiyomi.network.POST
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.utils.parseAs
 import okhttp3.CookieJar
+import okhttp3.FormBody
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 
@@ -53,12 +54,26 @@ class ChallengeInterceptor(
     }
 
     private fun bootstrapSession() {
-        val response = client.newCall(GET(baseUrl, headers).newBuilder().fetch(Fetch.DOCUMENT).build()).execute()
+        val response = client.newCall(
+            Request.Builder()
+                .url(baseUrl)
+                .headers(headers)
+                .cacheControl(DEFAULT_CACHE_CONTROL)
+                .fetch(Fetch.DOCUMENT)
+                .build(),
+        ).execute()
         val bodyString = response.peekBody(Long.MAX_VALUE).string()
         if (isChallengePage(bodyString)) {
             response.close()
             solveChallenge(bodyString)
-            client.newCall(GET(baseUrl, headers).newBuilder().fetch(Fetch.DOCUMENT).build()).execute().close()
+            client.newCall(
+                Request.Builder()
+                    .url(baseUrl)
+                    .headers(headers)
+                    .cacheControl(DEFAULT_CACHE_CONTROL)
+                    .fetch(Fetch.DOCUMENT)
+                    .build(),
+            ).execute().close()
             return
         }
         response.close()
@@ -79,7 +94,14 @@ class ChallengeInterceptor(
             .build()
 
         Thread.sleep(CHALLENGE_DELAY_MS)
-        client.newCall(POST("$baseUrl/", challengeHeaders).newBuilder().fetch(Fetch.DOCUMENT).build())
+        client.newCall(
+            Request.Builder()
+                .url("$baseUrl/")
+                .headers(challengeHeaders)
+                .post(FormBody.Builder().build())
+                .fetch(Fetch.DOCUMENT)
+                .build(),
+        )
             .execute()
             .use { response ->
                 if (!response.isSuccessful) {

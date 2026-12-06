@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.extension.all.mangaball
 
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -30,6 +29,7 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
@@ -254,7 +254,12 @@ abstract class MangaBall :
 
     private fun updateViews(chapterId: String) {
         val body = ViewRequest(chapterId, "chapter").toJsonBody()
-        val request = POST("$baseUrl/api/v1/views/update", headers, body).newBuilder().fetch(Fetch.XHR).build()
+        val request = Request.Builder()
+            .url("$baseUrl/api/v1/views/update")
+            .headers(headers)
+            .post(body)
+            .fetch(Fetch.XHR)
+            .build()
 
         client.newCall(request)
             .enqueue(
