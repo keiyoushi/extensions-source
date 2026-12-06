@@ -14,7 +14,7 @@ class SManga {
     var thumbnailUrl: String? = null
     var artist: String? = null
     var author: String? = null
-    var status: Int = UNKNOWN
+    var status: Status = Status.UNKNOWN
     var description: String? = null
     var genre: String? = null
     var updateStrategy: UpdateStrategy = UpdateStrategy.ALWAYS_UPDATE
@@ -26,15 +26,17 @@ class SManga {
         this.url = urlWithoutDomain(url)
     }
 
-    companion object {
-        const val UNKNOWN = 0
-        const val ONGOING = 1
-        const val COMPLETED = 2
-        const val LICENSED = 3
-        const val PUBLISHING_FINISHED = 4
-        const val CANCELLED = 5
-        const val ON_HIATUS = 6
+    enum class Status {
+        UNKNOWN,
+        ONGOING,
+        COMPLETED,
+        LICENSED,
+        PUBLISHING_FINISHED,
+        CANCELLED,
+        ON_HIATUS,
+    }
 
+    companion object {
         fun create() = SManga()
     }
 }

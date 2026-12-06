@@ -13,7 +13,7 @@ internal fun SManga.toLib(): LibSManga = LibSManga.create().also {
     it.thumbnail_url = thumbnailUrl
     it.artist = artist
     it.author = author
-    it.status = status
+    it.status = status.toLib()
     it.description = description
     it.genre = genre
     it.update_strategy = updateStrategy.toLib()
@@ -27,7 +27,7 @@ internal fun LibSManga.toCore(): SManga = SManga().also {
     it.thumbnailUrl = thumbnail_url
     it.artist = artist
     it.author = author
-    it.status = status
+    it.status = status.toCoreStatus()
     it.description = description
     it.genre = genre
     it.updateStrategy = update_strategy.toCore()
@@ -69,4 +69,25 @@ private fun UpdateStrategy.toLib(): LibUpdateStrategy = when (this) {
 private fun LibUpdateStrategy.toCore(): UpdateStrategy = when (this) {
     LibUpdateStrategy.ALWAYS_UPDATE -> UpdateStrategy.ALWAYS_UPDATE
     LibUpdateStrategy.ONLY_FETCH_ONCE -> UpdateStrategy.ONLY_FETCH_ONCE
+}
+
+// The app's status values, as the lib's SManga constants define them
+private fun SManga.Status.toLib(): Int = when (this) {
+    SManga.Status.UNKNOWN -> 0
+    SManga.Status.ONGOING -> 1
+    SManga.Status.COMPLETED -> 2
+    SManga.Status.LICENSED -> 3
+    SManga.Status.PUBLISHING_FINISHED -> 4
+    SManga.Status.CANCELLED -> 5
+    SManga.Status.ON_HIATUS -> 6
+}
+
+private fun Int.toCoreStatus(): SManga.Status = when (this) {
+    1 -> SManga.Status.ONGOING
+    2 -> SManga.Status.COMPLETED
+    3 -> SManga.Status.LICENSED
+    4 -> SManga.Status.PUBLISHING_FINISHED
+    5 -> SManga.Status.CANCELLED
+    6 -> SManga.Status.ON_HIATUS
+    else -> SManga.Status.UNKNOWN
 }

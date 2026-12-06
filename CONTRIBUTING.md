@@ -1648,7 +1648,7 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
   - `SManga.initialized` tells the app whether details need fetching. You do not need to set it
       yourself: `KeiSource` always sets it to `true` on the returned manga.
   - `SManga.genre` is a string containing a list of all genres separated by `", "`.
-  - `SManga.status` is an "enum" value. Refer to [the values in the `SManga` companion object](https://github.com/tachiyomiorg/extensions-lib/blob/8240b5cfecbd281bc737ac159ea7d4e5825ed3df/library/src/main/java/eu/kanade/tachiyomi/source/model/SManga.kt#L26).
+  - `SManga.status` is an `SManga.Status` value, `SManga.Status.UNKNOWN` by default.
   - Backups store nearly all known manga fields (author, genre, description, thumbnail, chapters,
       etc.), not just `url`/`title` - restoring a backup writes that stored data straight into the
       local library without a fresh network fetch. Fill in every field you can during
