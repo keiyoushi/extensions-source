@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.all.zealplane
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -17,9 +17,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 @Source
 abstract class Zealplane : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(fetchCatalog().sortedByDescending { it.views ?: 0 }.map { it.toSManga() }, false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(fetchCatalog().sortedByDescending { it.views ?: 0 }.map { it.toSManga() }, false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = MangasPage(fetchCatalog().sortedByDescending { it.updatedAt ?: "" }.map { it.toSManga() }, false)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = MangasPage(fetchCatalog().sortedByDescending { it.updatedAt ?: "" }.map { it.toSManga() }, false)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val q = query.trim().lowercase()
@@ -39,7 +39,7 @@ abstract class Zealplane : KeiSource() {
         return fetchCatalog().firstOrNull { it.id == id }?.toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

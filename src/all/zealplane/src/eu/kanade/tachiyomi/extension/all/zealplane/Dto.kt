@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.zealplane
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -37,7 +37,7 @@ class ProjectDto(
         url = projectId
         title = name
         this.description = this@ProjectDto.description?.takeIf { it.isNotBlank() }
-        this.thumbnail_url = thumbnailImage?.takeIf { it.isNotBlank() && it != "null" } ?: coverImage
+        this.thumbnailUrl = thumbnailImage?.takeIf { it.isNotBlank() && it != "null" } ?: coverImage
         author = this@ProjectDto.author?.takeIf { it.isNotBlank() }
             ?: creatorUsername?.takeIf { it.isNotBlank() }
         artist = username?.takeIf { it.isNotBlank() }
@@ -45,13 +45,13 @@ class ProjectDto(
             .filter { it.isNotBlank() }
             .distinct()
             .joinToString()
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
     }
 
     fun toSChapter(): SChapter = SChapter.create().apply {
         url = projectId
         name = "Chapter 1"
-        chapter_number = 1f
+        chapterNumber = 1f
     }
 }
 
