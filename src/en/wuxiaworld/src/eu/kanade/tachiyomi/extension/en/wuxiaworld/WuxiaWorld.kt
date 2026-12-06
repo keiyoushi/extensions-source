@@ -8,5 +8,6 @@ abstract class WuxiaWorld : Madara() {
     override val mangaSubString = "novel"
     override val chapterMode = ChapterMode.MangaAjax
 
+    protected override fun archiveSelector() = "div.group.relative.block"
     protected override val archiveUrlSelector = "a.absolute.inset-0.z-[1]"
 }
