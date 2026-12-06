@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.vi.goctruyentranhvui
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -35,7 +35,7 @@ class ChapterDto(
 ) {
     fun toSChapter(slug: String): SChapter = SChapter.create().apply {
         name = numberChapter
-        date_upload = updateTime
+        dateUpload = updateTime
         url = "/truyen/$slug/chuong-$numberChapter#$comicId"
     }
 }
@@ -64,15 +64,15 @@ class MangaDto(
 ) {
     fun toSManga(baseUrl: String): SManga = SManga.create().apply {
         title = name
-        thumbnail_url = baseUrl + photo
+        thumbnailUrl = baseUrl + photo
         url = "$id:$nameEn"
         author = this@MangaDto.author
         description = this@MangaDto.description
         genre = category?.joinToString()
         status = when (statusCode) {
-            "PRG" -> SManga.ONGOING
-            "END" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "PRG" -> SManga.Status.ONGOING
+            "END" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         initialized = true
     }

@@ -9,7 +9,6 @@ keiyoushi {
     pkgName = "id.komikcast"
     versionCode = 92
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     deeplink {
         path("/series/..*")

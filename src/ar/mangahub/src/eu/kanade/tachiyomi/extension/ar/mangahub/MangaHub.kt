@@ -10,5 +10,5 @@ abstract class MangaHub : MadaraNoAjax() {
 
     override fun archiveSelector() = ".page-item-detail"
 
-    override suspend fun getPopularManga(page: Int) = archivePage(page, "", "/")
+    override suspend fun getPopularMangaList(page: Int) = archivePage(page, "", "/")
 }

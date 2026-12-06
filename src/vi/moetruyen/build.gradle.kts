@@ -8,7 +8,6 @@ keiyoushi {
     name = "MoeTruyen"
     versionCode = 23
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "bfang"
 
     source {

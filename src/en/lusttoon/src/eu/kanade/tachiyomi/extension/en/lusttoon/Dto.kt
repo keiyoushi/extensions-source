@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.lusttoon
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -32,7 +32,7 @@ class SearchItemDto(
     fun toSManga() = SManga.create().apply {
         title = name ?: ""
         url = "/comic/$slug"
-        thumbnail_url = urlImg?.replace("http://", "https://")
+        thumbnailUrl = urlImg?.replace("http://", "https://")
     }
 }
 
@@ -49,14 +49,14 @@ class SerieDto(
     fun toSManga() = SManga.create().apply {
         title = name ?: ""
         url = "/comic/$slug"
-        thumbnail_url = urlImg?.replace("http://", "https://")
+        thumbnailUrl = urlImg?.replace("http://", "https://")
         description = sinopsis
         status = when (state?.estado?.lowercase()) {
-            "en emision", "ongoing" -> SManga.ONGOING
-            "completado", "finalizado", "completed" -> SManga.COMPLETED
-            "cancelado", "cancelled" -> SManga.CANCELLED
-            "pausado", "hiatus", "paused" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "en emision", "ongoing" -> SManga.Status.ONGOING
+            "completado", "finalizado", "completed" -> SManga.Status.COMPLETED
+            "cancelado", "cancelled" -> SManga.Status.CANCELLED
+            "pausado", "hiatus", "paused" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         genre = genders?.joinToString { it.name }?.takeIf { it.isNotBlank() }
         initialized = true
@@ -88,8 +88,8 @@ class ChapterDto(
         } else {
             "Chapter ${num?.toString()?.removeSuffix(".0") ?: ""}".trim()
         }
-        chapter_number = num ?: -1f
-        date_upload = Instant.tryParse(createdAt)
+        chapterNumber = num ?: -1f
+        dateUpload = Instant.tryParse(createdAt)
     }
 
     companion object {

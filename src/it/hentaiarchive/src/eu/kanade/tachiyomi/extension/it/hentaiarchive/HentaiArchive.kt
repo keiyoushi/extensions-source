@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.it.hentaiarchive
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -37,14 +37,14 @@ abstract class HentaiArchive : KeiSource() {
     override val supportsLatest = false
 
     // ============================== Popular ===============================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/category/hentai-recenti/page/$page", Fetch.DOCUMENT).asJsoup()
 
         val mangas = document.select("div.posts-container article").map { element ->
             SManga.create().apply {
                 setUrlWithoutDomain(element.selectFirst("a.entire-meta-link")!!.absUrl("href"))
                 title = element.selectFirst("span.screen-reader-text")!!.text()
-                thumbnail_url = element.selectFirst("span.post-featured-img img.wp-post-image")?.absUrl("data-nectar-img-src")
+                thumbnailUrl = element.selectFirst("span.post-featured-img img.wp-post-image")?.absUrl("data-nectar-img-src")
             }
         }
 
@@ -54,7 +54,7 @@ abstract class HentaiArchive : KeiSource() {
     }
 
     // =============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // =============================== Search ===============================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -67,7 +67,7 @@ abstract class HentaiArchive : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(element.selectFirst("h2.title a")!!.absUrl("href"))
                 title = element.selectFirst("h2.title a")!!.text()
-                thumbnail_url = element.selectFirst("a img.wp-post-image")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("a img.wp-post-image")?.absUrl("src")
             }
         }
 
@@ -77,7 +77,7 @@ abstract class HentaiArchive : KeiSource() {
     }
 
     // =============================== Details ==============================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -88,8 +88,8 @@ abstract class HentaiArchive : KeiSource() {
 
             SManga.create().apply {
                 url = manga.url
-                status = SManga.COMPLETED
-                update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+                status = SManga.Status.COMPLETED
+                updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
                 with(document.selectFirst("div.main-content")!!) {
                     title = selectFirst("h1")!!.text()
                     genre = getInfo("meta-category")
@@ -101,7 +101,7 @@ abstract class HentaiArchive : KeiSource() {
 
         val chapter = SChapter.create().apply {
             url = manga.url
-            chapter_number = 1F
+            chapterNumber = 1F
             name = "Chapter"
         }
 

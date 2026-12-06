@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.silentquill
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
@@ -30,13 +30,13 @@ abstract class SilentQuill : KeiSource() {
         .set("rsc", "1")
         .build()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get(baseUrl, rscHeaders, Fetch.XHR).toMangasPage { element ->
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get(baseUrl, rscHeaders, Fetch.XHR).toMangasPage { element ->
         element is JsonObject &&
             element.getStringOrNull("className")?.contains("grid-cols-4") == true &&
             element.firstObjectOrNull { it.getStringOrNull("href") != null } != null
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val status = filters.firstInstanceOrNull<StatusFilter>()?.value
@@ -75,7 +75,7 @@ abstract class SilentQuill : KeiSource() {
             SManga.create().apply {
                 url = (baseUrl + href).toHttpUrl().pathSegments[1]
                 title = img.getString("alt")
-                thumbnail_url = baseUrl + img.getString("src")
+                thumbnailUrl = baseUrl + img.getString("src")
             }
         }
 
@@ -87,7 +87,7 @@ abstract class SilentQuill : KeiSource() {
         GenreFilter(),
     )
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -97,7 +97,7 @@ abstract class SilentQuill : KeiSource() {
         val updatedChapters = document.extractNextJs<List<ChapterResponse>>()
             .orEmpty()
             .map { it.toSChapter(manga.url) }
-            .sortedByDescending { it.chapter_number }
+            .sortedByDescending { it.chapterNumber }
 
         val authorLine = document.selectFirst("p.mt-2.text-sm.text-ink-dim")?.textOrNull()
         val state = document.selectFirst("dt:containsOwn(Status)")?.nextElementSibling()?.textOrNull()
@@ -108,11 +108,11 @@ abstract class SilentQuill : KeiSource() {
             description = document.selectFirst("div.reader-content")?.textOrNull()
             genre = document.select("a[href^=/search/?genre=]").eachText().joinToString()
             status = when (state?.lowercase()) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
-            thumbnail_url = document.selectFirst("main img[src^=/img/]")?.absUrl("src")
+            thumbnailUrl = document.selectFirst("main img[src^=/img/]")?.absUrl("src")
         }
 
         return SMangaUpdate(

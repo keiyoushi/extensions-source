@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.pt.animexnovel
 
 import eu.kanade.tachiyomi.extension.pt.animexnovel.AnimeXNovel.Companion.supportsTypeSource
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.string
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -40,10 +40,10 @@ class MangaDto(
             else -> this@MangaDto.genre.string
         }
         status = when (creativeWorkStatus?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "published" -> SManga.PUBLISHING_FINISHED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "published" -> SManga.Status.PUBLISHING_FINISHED
+            else -> SManga.Status.UNKNOWN
         }
 
         author = this@MangaDto.author?.name

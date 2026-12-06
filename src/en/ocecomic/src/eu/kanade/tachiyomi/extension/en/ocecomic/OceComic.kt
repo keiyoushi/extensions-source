@@ -4,15 +4,15 @@ import android.webkit.CookieManager
 import android.webkit.WebResourceResponse
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.asJsoup
@@ -47,9 +47,9 @@ abstract class OceComic : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(botCheck)
 
-    override suspend fun getPopularManga(page: Int) = getComics(listUrl("comic", "all", "popular", page))
+    override suspend fun getPopularMangaList(page: Int) = getComics(listUrl("comic", "all", "popular", page))
 
-    override suspend fun getLatestUpdates(page: Int) = getComics(listUrl("comic", "all", "latest", page))
+    override suspend fun getLatestMangaList(page: Int) = getComics(listUrl("comic", "all", "latest", page))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstanceOrNull<SortFilter>()?.value ?: "latest"
@@ -102,7 +102,7 @@ abstract class OceComic : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/comic/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -122,7 +122,7 @@ abstract class OceComic : KeiSource() {
     private fun mangaDetailsParse(document: Document) = SManga.create().apply {
         val home = document.selectFirst(".page.home")!!
         title = home.selectFirst("h1")!!.text()
-        thumbnail_url = home.selectFirst("figure img")?.absUrl("src")
+        thumbnailUrl = home.selectFirst("figure img")?.absUrl("src")
         val info = home.select(".info ul").mapNotNull { row ->
             val label = row.selectFirst("span")?.text() ?: return@mapNotNull null
             label to (row.select("li").last() ?: return@mapNotNull null)
@@ -186,7 +186,7 @@ abstract class OceComic : KeiSource() {
         url = link.absUrl("href").toHttpUrl().pathSegments[1]
         val cover = link.selectFirst("img")!!
         title = cover.attr("alt")
-        thumbnail_url = cover.absUrl("src").replace("/cover-s.", "/cover.")
+        thumbnailUrl = cover.absUrl("src").replace("/cover-s.", "/cover.")
     }
 
     /**

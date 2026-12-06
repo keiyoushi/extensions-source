@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.id.areakomik
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -24,9 +24,9 @@ import org.jsoup.nodes.Document
 @Source
 abstract class AreaKomik : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(pageUrl(page, "komik-terpopuler").build())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(pageUrl(page, "komik-terpopuler").build())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(pageUrl(page).build(), LATEST_SELECTOR)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(pageUrl(page).build(), LATEST_SELECTOR)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val genre = filters.firstInstanceOrNull<GenreFilter>()?.selected
@@ -64,7 +64,7 @@ abstract class AreaKomik : KeiSource() {
                 val link = element.selectFirst("h3.card-title a")!!
                 title = link.text()
                 setUrlWithoutDomain(link.absUrl("href"))
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, document.selectFirst("a.next.page-numbers") != null)
@@ -86,10 +86,10 @@ abstract class AreaKomik : KeiSource() {
         }
 
         val manga = SManga.create().apply { this.url = mangaPath }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -104,17 +104,17 @@ abstract class AreaKomik : KeiSource() {
 
     private fun parseDetails(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst("h1")!!.text()
-        thumbnail_url = document.selectFirst(".series-thumb > img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".series-thumb > img")?.absUrl("src")
         author = document.metaValue("Author")
         genre = buildList {
             document.select(".genre-list a.genre-tag").mapTo(this) { it.text() }
             document.metaValue("Type")?.let(::add)
         }.joinToString()
         status = when (document.metaValue("Status")?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = buildString {
             // the site wraps every synopsis in the same generated intro and outro paragraphs
@@ -142,7 +142,7 @@ abstract class AreaKomik : KeiSource() {
                 append(row.selectFirst(".chap-num")!!.ownText())
                 row.selectFirst(".chap-title")?.textOrNull()?.let { append(" - ", it) }
             }
-            date_upload = row.attr("data-date").toLongOrNull()?.times(1000) ?: 0L
+            dateUpload = row.attr("data-date").toLongOrNull()?.times(1000) ?: 0L
         }
     }
 

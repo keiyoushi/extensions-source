@@ -4,12 +4,12 @@ import eu.kanade.tachiyomi.multisrc.grouple.FiltersAPIResponse
 import eu.kanade.tachiyomi.multisrc.grouple.FiltersData
 import eu.kanade.tachiyomi.multisrc.grouple.GroupLe
 import eu.kanade.tachiyomi.multisrc.grouple.YearsData
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -36,7 +36,7 @@ abstract class AllHentai : GroupLe() {
 
     // =========================== Manga ============================
     override val tagsSelector: String = ".cr-tags .cr-tags__item:not(.cr-tags__item--misc) span:not(.text-secondary)"
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -48,18 +48,18 @@ abstract class AllHentai : GroupLe() {
         if (baseUrl == "https://20.allhen.online" && manga.url.matches(checkManga)) {
             throw Exception("URL серии изменился. Перенесите/мигрируйте с $name на $name, чтобы обновить информацию")
         }
-        return super.fetchMangaUpdate(manga, chapters, fetchDetails, fetchChapters)
+        return super.getMangaUpdate(manga, chapters, fetchDetails, fetchChapters)
     }
 
     // =========================== Related Manga (Komikku) ============================
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = "$baseUrl/list/like${manga.url.substringBefore("__")}"
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         return document.select(".tiles .tile").mapNotNull {
             SManga.create().apply {
                 setUrlWithoutDomain(it.selectFirst(".desc h3 a")?.absUrl("href") ?: return@mapNotNull null)
                 title = it.selectFirst(".desc h3 a")?.attr("title") ?: return@mapNotNull null
-                thumbnail_url = it.selectFirst("img.img-fluid")?.attr("data-original") ?: ""
+                thumbnailUrl = it.selectFirst("img.img-fluid")?.attr("data-original") ?: ""
             }
         }
     }

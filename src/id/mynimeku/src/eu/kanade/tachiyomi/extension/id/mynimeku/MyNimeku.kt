@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.id.mynimeku
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -37,9 +37,9 @@ abstract class MyNimeku : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3, 1.seconds)
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fullList(page, listOf("o:popular", "t:$COMIC_TYPES"))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fullList(page, listOf("o:popular", "t:$COMIC_TYPES"))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addPathSegment("latest-komik")
             .addPageSegments(page)
@@ -83,7 +83,7 @@ abstract class MyNimeku : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = item.selectFirst("a[class$=__cover] img")?.imageUrl()
+                thumbnailUrl = item.selectFirst("a[class$=__cover] img")?.imageUrl()
             }
         }
         return MangasPage(mangas, select("a.is-arrow:containsOwn(Next)").isNotEmpty())
@@ -97,7 +97,7 @@ abstract class MyNimeku : KeiSource() {
         return parseDetails(client.get(baseUrl + manga.url, Fetch.DOCUMENT).asJsoup(), manga)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -109,15 +109,15 @@ abstract class MyNimeku : KeiSource() {
 
     private fun parseDetails(document: Document, manga: SManga): SManga = manga.apply {
         title = document.selectFirst("h1.komik-series-hero__title")!!.text()
-        thumbnail_url = document.selectFirst(".komik-series-hero__cover img")?.imageUrl()
+        thumbnailUrl = document.selectFirst(".komik-series-hero__cover img")?.imageUrl()
         author = document.tableValue("Author")
         genre = (document.select(".komik-series-taxonomy__terms a").map { it.text() } + listOfNotNull(document.tableValue("Type")))
             .joinToString()
             .ifEmpty { null }
         status = when (document.tableValue("Status")?.lowercase()) {
-            "on-going" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "on-going" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".komik-series-entry"))
@@ -135,8 +135,8 @@ abstract class MyNimeku : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             name = link.selectFirst(".komik-series-chapter-item__title")!!.text().removeSuffix(" Bahasa Indonesia")
-            chapter_number = row.attr("data-chapter-number").toFloatOrNull() ?: -1f
-            date_upload = dateFormat.tryParseDate(link.selectFirst(".komik-series-chapter-item__date")?.text(), ZoneId.of("Asia/Jakarta"))
+            chapterNumber = row.attr("data-chapter-number").toFloatOrNull() ?: -1f
+            dateUpload = dateFormat.tryParseDate(link.selectFirst(".komik-series-chapter-item__date")?.text(), ZoneId.of("Asia/Jakarta"))
         }
     }
 

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.asuratoons
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -34,7 +34,7 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@MangaDto.title
-        thumbnail_url = coverImage
+        thumbnailUrl = coverImage
     }
 }
 
@@ -59,7 +59,7 @@ class MangaDetailsDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@MangaDetailsDto.title
-        thumbnail_url = coverImage
+        thumbnailUrl = coverImage
         author = this@MangaDetailsDto.author?.ifEmpty { null }
         artist = this@MangaDetailsDto.artist?.ifEmpty { null }
         description = MarkdownDescription.Builder()
@@ -68,11 +68,11 @@ class MangaDetailsDto(
             .build()
         genre = genres.joinToString().ifEmpty { null }
         status = when (this@MangaDetailsDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -87,8 +87,8 @@ class ChapterDto(
     fun toSChapter() = SChapter.create().apply {
         url = "/chapter/$slug"
         name = title
-        chapterNumber?.toFloatOrNull()?.let { chapter_number = it }
-        date_upload = Instant.tryParse(createdAt)
+        this@ChapterDto.chapterNumber?.toFloatOrNull()?.let { chapterNumber = it }
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

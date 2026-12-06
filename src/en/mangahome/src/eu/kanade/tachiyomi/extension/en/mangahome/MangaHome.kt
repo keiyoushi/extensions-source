@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.en.mangahome
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.unpacker.Unpacker
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -31,9 +31,9 @@ import java.util.Locale
 abstract class MangaHome : KeiSource() {
     override val supportsFilterFetching = true
 
-    override suspend fun getPopularManga(page: Int): MangasPage = mangaList("$baseUrl/directory/$page.htm".toHttpUrl())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = mangaList("$baseUrl/directory/$page.htm".toHttpUrl())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = mangaList("$baseUrl/latest/$page.html".toHttpUrl())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = mangaList("$baseUrl/latest/$page.html".toHttpUrl())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val searching = query.isNotBlank() || filters.any { filter ->
@@ -86,7 +86,7 @@ abstract class MangaHome : KeiSource() {
                 this.url = link.absUrl("href").toHttpUrl().pathSegments[1]
                 // Link text is cut with "..." on long titles; the title attribute is cut at unescaped quotes
                 title = link.text().takeUnless { it.endsWith("...") } ?: link.attrOrNull("title")!!
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, document.selectFirst(".page-nav a.next") != null)
@@ -97,12 +97,12 @@ abstract class MangaHome : KeiSource() {
         if (url.pathSegments.firstOrNull() != "manga") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
         val manga = SManga.create().apply { this.url = slug }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/manga/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -117,17 +117,17 @@ abstract class MangaHome : KeiSource() {
         val info = detail.selectFirst(".detail-info")!!
         val middle = detail.selectFirst(".manga-detailmiddle")!!
         title = detail.selectFirst("h1")!!.text()
-        thumbnail_url = detail.selectFirst("img.detail-cover")?.absUrl("src")
+        thumbnailUrl = detail.selectFirst("img.detail-cover")?.absUrl("src")
         author = info.select("p:has(span:containsOwn(Author)) a").joinToString { it.text() }.ifEmpty { null }
         artist = info.select("p:has(span:containsOwn(Artist)) a").joinToString { it.text() }.ifEmpty { null }
         genre = middle.select("p:has(span:containsOwn(Genre)) a").joinToString { it.text() }.ifEmpty { null }
         status = if (document.selectFirst(LICENSED_SELECTOR) != null) {
-            SManga.LICENSED
+            SManga.Status.LICENSED
         } else {
             when (info.selectFirst("p:has(span:containsOwn(Status))")?.ownText()?.lowercase()) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
         }
         // "(Need 5 Votes)" until a series has enough votes for a rating
@@ -147,10 +147,10 @@ abstract class MangaHome : KeiSource() {
         SChapter.create().apply {
             url = path.joinToString("/")
             // c000 rows are named without a number
-            chapterNumberRegex.matchEntire(path.last())?.let { chapter_number = it.groupValues[1].toFloat() }
+            chapterNumberRegex.matchEntire(path.last())?.let { chapterNumber = it.groupValues[1].toFloat() }
             val number = link.selectFirst("span.pc-none")!!.text().takeIf { it != "Ch" }
             name = listOfNotNull(number, element.selectFirst("span.vol")?.ownTextOrNull()).joinToString(" - ").ifEmpty { "Ch 0" }
-            date_upload = dateFormat.tryParseDate(element.selectFirst("span.time")?.text()?.substringAfter("day "))
+            dateUpload = dateFormat.tryParseDate(element.selectFirst("span.time")?.text()?.substringAfter("day "))
         }
     }
 

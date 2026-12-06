@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "Guazimanhua"
-    versionCode = 7
+    versionCode = 8
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     source {
         name = "瓜子漫画"

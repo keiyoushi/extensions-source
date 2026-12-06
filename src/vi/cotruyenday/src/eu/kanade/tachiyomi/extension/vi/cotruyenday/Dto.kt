@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.vi.cotruyenday
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -50,7 +50,7 @@ class ComicDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = mangaId.toString()
         title = mangaName
-        thumbnail_url = coverImage
+        thumbnailUrl = coverImage
         memo = buildJsonObject {
             put("mangaSlug", "${mangaName.toSlug()}-$mangaId")
         }
@@ -77,12 +77,12 @@ class DetailDto(
         this.url = url
         title = mangaName
         this.description = this@DetailDto.description
-        thumbnail_url = coverImage
+        thumbnailUrl = coverImage
         genre = (fullTags.map { it.tagName } + listOfNotNull(genreText, type)).joinToString()
         status = when (this@DetailDto.status) {
-            "Đang tiến hành" -> SManga.ONGOING
-            "Hoàn thành" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "Đang tiến hành" -> SManga.Status.ONGOING
+            "Hoàn thành" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         memo = buildJsonObject {
             put("mangaSlug", "${mangaName.toSlug()}-$mangaId")
@@ -115,12 +115,12 @@ class ChapterDto(
 ) {
     fun toSChapter(mangaSlug: String): SChapter = SChapter.create().apply {
         url = chapterId.toString()
-        name = "Chapter ${chapterNumber ?: chapterTitle ?: chapterId}"
-        chapter_number = chapterNumber?.toFloatOrNull() ?: -1f
-        date_upload = Instant.tryParse(publishedDate)
+        name = "Chapter ${this@ChapterDto.chapterNumber ?: chapterTitle ?: chapterId}"
+        chapterNumber = this@ChapterDto.chapterNumber?.toFloatOrNull() ?: -1f
+        dateUpload = Instant.tryParse(publishedDate)
         memo = buildJsonObject {
             put("mangaSlug", mangaSlug)
-            chapterNumber?.let { put("num", it) }
+            this@ChapterDto.chapterNumber?.let { put("num", it) }
         }
     }
 }

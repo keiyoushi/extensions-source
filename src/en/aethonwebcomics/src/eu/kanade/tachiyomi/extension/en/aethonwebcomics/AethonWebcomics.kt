@@ -4,16 +4,16 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -39,9 +39,9 @@ abstract class AethonWebcomics :
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == baseUrl.toHttpUrl().host }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = api("webcomic_episode")
             .addQueryParameter("per_page", "100")
             .addQueryParameter("_fields", EPISODE_SERIES_FIELDS)
@@ -82,7 +82,7 @@ abstract class AethonWebcomics :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/webcomics/${manga.url}/"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -175,8 +175,8 @@ abstract class AethonWebcomics :
             SChapter.create().apply {
                 url = link.absUrl("href").toHttpUrl().pathSegments[1]
                 this.name = if (card.isPremium()) "🔒 $name" else name
-                chapter_number = card.selectFirst(".modfarm-webcomic-episode-number")?.text()?.removePrefix("#")?.toFloatOrNull() ?: -1f
-                date_upload = dates[card.episodeId()] ?: 0L
+                chapterNumber = card.selectFirst(".modfarm-webcomic-episode-number")?.text()?.removePrefix("#")?.toFloatOrNull() ?: -1f
+                dateUpload = dates[card.episodeId()] ?: 0L
             }
         }
     }

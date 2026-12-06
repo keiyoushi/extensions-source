@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.pt.saikaiscan
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
@@ -35,9 +35,9 @@ abstract class SaikaiScan : KeiSource() {
         .add("Accept", ACCEPT_JSON)
         .build()
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val apiEndpointUrl = "$apiUrl/api/lancamentos".toHttpUrl().newBuilder()
             .addQueryParameter("format", COMIC_FORMAT_ID)
             .addQueryParameter("page", page.toString())
@@ -50,7 +50,7 @@ abstract class SaikaiScan : KeiSource() {
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.pathSegments.count(String::isNotBlank) < 2) return null
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             SManga.create().apply { this.url = url.encodedPath },
             emptyList(),
             true,
@@ -84,7 +84,7 @@ abstract class SaikaiScan : KeiSource() {
 
     override val supportRelatedMangasBySearch = true
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -110,7 +110,7 @@ abstract class SaikaiScan : KeiSource() {
         val updatedChapters = story.releases
             .filter { it.isActive == 1 }
             .map { it.toSChapter(story.slug) }
-            .sortedByDescending(SChapter::chapter_number)
+            .sortedByDescending(SChapter::chapterNumber)
 
         return SMangaUpdate(story.toSManga(storageUrl), updatedChapters)
     }

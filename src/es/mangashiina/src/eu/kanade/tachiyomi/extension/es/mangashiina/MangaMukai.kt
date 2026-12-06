@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.es.mangashiina
 
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
@@ -34,9 +34,9 @@ abstract class MangaMukai : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2) { it.encodedPath.startsWith("/wp-json/") }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.VIEWS)))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.VIEWS)))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.UPDATED)))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.UPDATED)))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val words = query.normalized().split(WHITESPACE).filter(String::isNotEmpty)
@@ -63,7 +63,7 @@ abstract class MangaMukai : KeiSource() {
             chapters = emptyList(),
             fetchDetails = true,
             fetchChapters = false,
-        ).manga
+        ).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String {
@@ -71,7 +71,7 @@ abstract class MangaMukai : KeiSource() {
         return "$baseUrl/manga/$id"
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -103,7 +103,7 @@ abstract class MangaMukai : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get("$apiUrl/related/${mangaId(manga)}?limit=10", Fetch.XHR)
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get("$apiUrl/related/${mangaId(manga)}?limit=10", Fetch.XHR)
         .parseAs<CatalogDto>().mangas.map { it.toSManga() }
 
     override val supportsFilterFetching = true

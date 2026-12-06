@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.tr.faichisubs
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -31,7 +31,7 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         url = "/detay/$slug-$key"
         title = shownTitle(displayTitle, this@SeriesDto.title, titleTr)
-        thumbnail_url = coverImage
+        thumbnailUrl = coverImage
     }
 }
 
@@ -76,14 +76,14 @@ class SeriesDetailsDto(
         val shown = shownTitle(displayTitle, this@SeriesDetailsDto.title, titleTr)
         url = "/detay/$pathKey"
         title = shown
-        thumbnail_url = coverImage
+        thumbnailUrl = coverImage
         genre = genres.joinToString().ifEmpty { null }
         status = when (this@SeriesDetailsDto.status) {
-            "RELEASING" -> SManga.ONGOING
-            "FINISHED" -> SManga.COMPLETED
-            "HIATUS" -> SManga.ON_HIATUS
-            "CANCELLED" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "RELEASING" -> SManga.Status.ONGOING
+            "FINISHED" -> SManga.Status.COMPLETED
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            "CANCELLED" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(score, max = 100)
@@ -106,9 +106,9 @@ class EpisodeDto(
         val number = episodeNum.toString().removeSuffix(".0")
         url = "/oku/$pathKey/$number"
         name = title ?: "Bölüm $number"
-        chapter_number = episodeNum.toFloat()
+        chapterNumber = episodeNum.toFloat()
         scanlator = translator
-        date_upload = Instant.tryParse(createdAt)
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

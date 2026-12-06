@@ -8,7 +8,6 @@ keiyoushi {
     name = "Goc Truyen Tranh Vui"
     versionCode = 21
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     source {
         lang = "vi"

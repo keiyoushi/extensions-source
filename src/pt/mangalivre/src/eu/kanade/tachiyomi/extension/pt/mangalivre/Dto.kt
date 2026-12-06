@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.pt.mangalivre
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.obj
 import keiyoushi.utils.toJsonElement
@@ -47,16 +47,16 @@ class MangaDto(
         val shownTitle = alternativeTitle?.takeIf { useAlternativeTitle && it.isNotBlank() } ?: this@MangaDto.title
         url = id
         title = shownTitle
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         author = authors?.joinToString()
         artist = artists?.joinToString()
         genre = (listOfNotNull(type) + genres.orEmpty()).distinct().joinToString().ifEmpty { null }
         status = when (this@MangaDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "canceled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "canceled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(rating?.takeIf { voteCount != 0 }, max = 5, votes = voteCount)
@@ -120,8 +120,8 @@ class ChapterDto(
         mangaId: String,
     ) = SChapter.create().apply {
         name = "Capítulo $number"
-        number.toFloatOrNull()?.let { chapter_number = it }
-        date_upload = timestamp
+        number.toFloatOrNull()?.let { chapterNumber = it }
+        dateUpload = timestamp
         url = "/$slug/$number"
         memo = ChapterReferenceDto(mangaId, id).toJsonElement().obj
     }

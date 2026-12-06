@@ -7,15 +7,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -189,7 +189,7 @@ abstract class Madokami :
         else -> "image/jpeg"
     }.toMediaType()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get("$baseUrl/recent", Fetch.DOCUMENT).use { response ->
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get("$baseUrl/recent", Fetch.DOCUMENT).use { response ->
         val document = response.asJsoup()
         val mangas = document.select("table.mobile-files-table tbody tr td:nth-child(1) a:nth-child(1)").mapNotNull { element ->
             mangaFromElement(element)
@@ -197,7 +197,7 @@ abstract class Madokami :
         MangasPage(mangas, hasNextPage = false)
     }
 
-    override suspend fun getLatestUpdates(page: Int) = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = when {
@@ -236,7 +236,7 @@ abstract class Madokami :
         }
 
         return try {
-            fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+            getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         } catch (_: Exception) {
             null
         }
@@ -244,7 +244,7 @@ abstract class Madokami :
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val detailsUrl = getMangaDetailsUrl(manga)
         val chaptersUrl = (baseUrl + "/" + manga.url.trimStart('/')).toHttpUrl()
 
@@ -296,7 +296,7 @@ abstract class Madokami :
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -370,8 +370,8 @@ abstract class Madokami :
         val genres = document.select("div.genres a[itemprop=\"genre\"]").map { "Genres:${it.text()}" }
         val categories = document.select("div.genres[itemprop=\"keywords\"] a.tag-category").map { "Tags:${it.text()}" }
         genre = (genres + categories).joinToString()
-        status = if (document.select("span.scanstatus").text() == "Yes") SManga.COMPLETED else SManga.UNKNOWN
-        thumbnail_url = document.select("div.manga-info img[itemprop=\"image\"]").attr("abs:src")
+        status = if (document.select("span.scanstatus").text() == "Yes") SManga.Status.COMPLETED else SManga.Status.UNKNOWN
+        thumbnailUrl = document.select("div.manga-info img[itemprop=\"image\"]").attr("abs:src")
     }
 
     private fun parseRelatedManga(document: Document, url: String): List<SManga> {
@@ -428,7 +428,7 @@ abstract class Madokami :
                     0L
                 }
 
-                date_upload = if (preferences.getBoolean(PREF_PREFER_UPLOAD_DATE_KEY, false)) {
+                dateUpload = if (preferences.getBoolean(PREF_PREFER_UPLOAD_DATE_KEY, false)) {
                     if (tableDate != 0L) tableDate else fileDate
                 } else {
                     if (fileDate != 0L) fileDate else tableDate

@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.es.ichijou
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getString
 import keiyoushi.utils.parseAs
@@ -54,12 +54,12 @@ abstract class Ichijou : KeiSource() {
 
     private val storageHost = "ichijou.5e9b7ae62dde081ed360e85531f7d92e.r2.cloudflarestorage.com"
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(
         fetchCatalogue().sortedByDescending { it.viewCount }.map { it.toSManga() },
         false,
     )
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = coroutineScope {
+    override suspend fun getLatestMangaList(page: Int): MangasPage = coroutineScope {
         val catalogue = async { fetchCatalogue().associateBy { it.id } }
         val home = client.get("$apiUrl/home", Fetch.XHR).parseAs<ApiResponse<Home>>().data
         val works = catalogue.await()
@@ -85,10 +85,10 @@ abstract class Ichijou : KeiSource() {
         val details = client.get("$apiUrl/home/works/$id", Fetch.XHR).parseAs<ApiResponse<WorkDetails>>().data
         if (details.type.code !in listOf("manga", "manhwa", "manhua", "one_shot")) return null
         val manga = details.toSManga(emptyList(), emptyList(), emptyList())
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -8,7 +8,6 @@ keiyoushi {
     name = "Comick (Unoriginal)"
     versionCode = 9
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "all"

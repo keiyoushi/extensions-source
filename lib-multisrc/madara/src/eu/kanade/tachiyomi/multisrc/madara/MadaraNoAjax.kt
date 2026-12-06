@@ -1,11 +1,11 @@
 package eu.kanade.tachiyomi.multisrc.madara
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.head
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.coroutines.async
@@ -22,8 +22,8 @@ import org.jsoup.parser.Parser
 private const val PAGE_SIZE = 25
 
 abstract class MadaraNoAjax : MadaraBase() {
-    override suspend fun getPopularManga(page: Int) = archivePage(page, "views")
-    override suspend fun getLatestUpdates(page: Int) = archivePage(page, "latest")
+    override suspend fun getPopularMangaList(page: Int) = archivePage(page, "views")
+    override suspend fun getLatestMangaList(page: Int) = archivePage(page, "latest")
 
     override fun getFilterList(data: JsonElement?): FilterList {
         val genres = data.genreRoutes()
@@ -82,7 +82,7 @@ abstract class MadaraNoAjax : MadaraBase() {
                         SManga.create().apply {
                             this.url = id
                             title = card.title
-                            thumbnail_url = card.thumbnail
+                            thumbnailUrl = card.thumbnail
                             memo = mangaMemo(card.path, emptyList())
                         }
                     }
@@ -96,7 +96,7 @@ abstract class MadaraNoAjax : MadaraBase() {
                     SManga.create().apply {
                         this.url = id
                         title = card.title
-                        thumbnail_url = card.thumbnail
+                        thumbnailUrl = card.thumbnail
                         memo = mangaMemo(card.path, emptyList())
                     }
                 }
@@ -137,7 +137,7 @@ abstract class MadaraNoAjax : MadaraBase() {
         return client.get(url, Fetch.DOCUMENT).asJsoup().mangaId()
     }
 
-    override suspend fun fetchRelatedMangaList(id: String, genres: List<GenreRoute>): List<SManga> = coroutineScope {
+    override suspend fun getRelatedMangaList(id: String, genres: List<GenreRoute>): List<SManga> = coroutineScope {
         val lists = genres.map { genre -> async { archivePage(1, "", genre.path).mangas } }.awaitAll()
         lists.flatten().filterNot { it.url == id }.withIndex().groupBy { it.value.url }.values.sortedWith(compareByDescending<List<IndexedValue<SManga>>> { it.size }.thenBy { it.minOf(IndexedValue<SManga>::index) }).map { it.first().value }.take(PAGE_SIZE)
     }

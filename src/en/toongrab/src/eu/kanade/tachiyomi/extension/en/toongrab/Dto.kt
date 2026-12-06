@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.toongrab
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -25,7 +25,7 @@ class BrowseManga(
         val manga = SManga.create()
         manga.url = slug
         manga.title = title
-        manga.thumbnail_url = coverUrl
+        manga.thumbnailUrl = coverUrl
         return manga
     }
 }
@@ -45,16 +45,16 @@ class MangaDetails(
         val manga = SManga.create()
         manga.url = slug
         manga.title = title
-        manga.thumbnail_url = coverUrl
+        manga.thumbnailUrl = coverUrl
         manga.description = description
         manga.author = author
         manga.artist = artist
         manga.genre = (genres + listOfNotNull(type)).joinToString()
         manga.status = when (status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         return manga
     }
@@ -78,8 +78,8 @@ class ChapterDto(
         val chapter = SChapter.create()
         chapter.url = "/manga/$slug/chapter-$number"
         chapter.name = "Chapter $number" + (title?.let { " - $it" } ?: "")
-        chapter.chapter_number = chapterNumber.toFloat()
-        chapter.date_upload = Instant.tryParse(createdAt)
+        chapter.chapterNumber = chapterNumber.toFloat()
+        chapter.dateUpload = Instant.tryParse(createdAt)
         return chapter
     }
 }

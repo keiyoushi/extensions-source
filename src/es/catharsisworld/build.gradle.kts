@@ -9,7 +9,6 @@ keiyoushi {
     versionCode = 12
     theme = "catharsis"
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "es"

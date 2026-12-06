@@ -5,16 +5,16 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.asJsoup
@@ -58,9 +58,9 @@ abstract class UcraCizgiRoman : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::renderPdfPage)
 
-    override suspend fun getPopularManga(page: Int) = getSeries(page, "", "published")
+    override suspend fun getPopularMangaList(page: Int) = getSeries(page, "", "published")
 
-    override suspend fun getLatestUpdates(page: Int) = getSeries(page, "", "updated")
+    override suspend fun getLatestMangaList(page: Int) = getSeries(page, "", "updated")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getSeries(page, query.trim(), "published")
 
@@ -104,7 +104,7 @@ abstract class UcraCizgiRoman : KeiSource() {
 
     private fun postPage(path: String) = baseUrl.toHttpUrl().newBuilder().encodedPath(path).build()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -116,7 +116,7 @@ abstract class UcraCizgiRoman : KeiSource() {
 
     private fun Document.toSManga() = SManga.create().apply {
         title = selectFirst("h1.post_title")!!.text()
-        thumbnail_url = selectFirst("img#cover")?.absUrl("src")?.let(::coverUrl)
+        thumbnailUrl = selectFirst("img#cover")?.absUrl("src")?.let(::coverUrl)
         // Lines like "YAYINEVİ: Marvel", then the summary
         val lines = selectFirst("p#description")?.html()?.split(LINE_BREAK_REGEX)
             ?.map { Jsoup.parseBodyFragment(it).text() }
@@ -131,12 +131,12 @@ abstract class UcraCizgiRoman : KeiSource() {
             .field("Seri", fields["SERİ"])
             .build()
         status = when (fields["DURUM"]?.lowercase(TURKISH)) {
-            "devam ediyor" -> SManga.ONGOING
-            "tamamlandı" -> SManga.COMPLETED
-            "teliflendi" -> SManga.LICENSED
-            else -> SManga.UNKNOWN
+            "devam ediyor" -> SManga.Status.ONGOING
+            "tamamlandı" -> SManga.Status.COMPLETED
+            "teliflendi" -> SManga.Status.LICENSED
+            else -> SManga.Status.UNKNOWN
         }
-        if (status == SManga.COMPLETED || selectFirst("div.issue") == null) update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        if (status == SManga.Status.COMPLETED || selectFirst("div.issue") == null) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     // A series post lists its issues, each with a link to the post that reads it; a single issue reads in its own post
@@ -147,7 +147,7 @@ abstract class UcraCizgiRoman : KeiSource() {
                 SChapter.create().apply {
                     url = postUrl
                     name = selectFirst("h1.post_title")!!.text()
-                    date_upload = postDate(postUrl)
+                    dateUpload = postDate(postUrl)
                 },
             )
         }
@@ -156,11 +156,11 @@ abstract class UcraCizgiRoman : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 name = issue.selectFirst(".uk-accordion-title")!!.text()
-                date_upload = postDate(url)
+                dateUpload = postDate(url)
             }
         }.distinctBy { it.url }
         // The list is in reading order, which the titles' numbers don't always give (crossovers, years in titles)
-        issues.forEachIndexed { i, chapter -> chapter.chapter_number = i + 1f }
+        issues.forEachIndexed { i, chapter -> chapter.chapterNumber = i + 1f }
         return issues.reversed()
     }
 

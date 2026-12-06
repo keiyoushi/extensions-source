@@ -3,17 +3,17 @@ package eu.kanade.tachiyomi.extension.en.characterdesignreferences
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -33,9 +33,9 @@ abstract class CharacterDesignReferences : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int) = getSectionListing(Section.ART_OF_ANIMATION, page)
+    override suspend fun getPopularMangaList(page: Int) = getSectionListing(Section.ART_OF_ANIMATION, page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // Collection numbers can be password-protected or empty, so a page is the next collection with posts
     private var collectionCursor = 1
@@ -95,7 +95,7 @@ abstract class CharacterDesignReferences : KeiSource() {
         val link = article.selectFirst("h1.entry-title a")!!
         setUrlWithoutDomain(link.absUrl("href"))
         title = link.text()
-        thumbnail_url = article.selectFirst(".excerpt-thumb img")?.attrOrNull("data-image")?.let(::coverUrl)
+        thumbnailUrl = article.selectFirst(".excerpt-thumb img")?.attrOrNull("data-image")?.let(::coverUrl)
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -103,7 +103,7 @@ abstract class CharacterDesignReferences : KeiSource() {
         if (!isPostPath(url)) return null
         val segments = url.pathSegments.filter { it.isNotEmpty() }
         val manga = SManga.create().apply { this.url = "/${segments[0]}/${segments[1]}" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // Search also returns the collections themselves and posts of the video and review sections
@@ -112,7 +112,7 @@ abstract class CharacterDesignReferences : KeiSource() {
         return segments.size == 2 && Section.of(segments[0]) != null
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -142,14 +142,14 @@ abstract class CharacterDesignReferences : KeiSource() {
                 .apply { intro.forEach { description(it) } }
                 .altTitles(body.select("$GALLERY .image-slide-title").map { it.captionText() }, "Artists")
                 .build()
-            thumbnail_url = item.assetUrl?.let(::coverUrl) ?: manga.thumbnail_url
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            thumbnailUrl = item.assetUrl?.let(::coverUrl) ?: manga.thumbnailUrl
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {
             url = manga.url
             name = "Gallery"
-            date_upload = item.publishOn
+            dateUpload = item.publishOn
         }
         return SMangaUpdate(details, listOf(chapter))
     }

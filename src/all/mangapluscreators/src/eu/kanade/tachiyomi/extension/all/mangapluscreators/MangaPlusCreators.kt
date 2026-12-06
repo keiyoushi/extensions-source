@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.all.mangapluscreators
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -33,7 +33,7 @@ abstract class MangaPlusCreators : KeiSource() {
     override fun Headers.Builder.configureHeaders(): Headers.Builder = set("User-Agent", USER_AGENT)
 
     // POPULAR Section
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val popularUrl = "$baseUrl/titles/popular/?p=m&l=$lang".toHttpUrl()
         return parseMangasPageFromElement(client.get(popularUrl, Fetch.DOCUMENT), "div.item-recent")
     }
@@ -53,13 +53,13 @@ abstract class MangaPlusCreators : KeiSource() {
         val titleContentId = titleThumbnailUrl.toHttpUrl().pathSegments[2]
         return SManga.create().apply {
             title = element.selectFirst(".title-area .title")!!.text()
-            thumbnail_url = titleThumbnailUrl
+            thumbnailUrl = titleThumbnailUrl
             setUrlWithoutDomain("/titles/$titleContentId")
         }
     }
 
     // LATEST Section
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val apiUrl = "$apiUrl/titles/recent/".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .addQueryParameter("l", lang)
@@ -79,7 +79,7 @@ abstract class MangaPlusCreators : KeiSource() {
         val mAuthor = this.author.name // TODO: maybe not required
         return SManga.create().apply {
             title = mTitle
-            thumbnail_url = thumbnail
+            thumbnailUrl = thumbnail
             setUrlWithoutDomain("/titles/${latestEpisode.titleConnectId}")
             author = mAuthor
         }
@@ -112,7 +112,7 @@ abstract class MangaPlusCreators : KeiSource() {
                     val titleContentId = titleThumbnailUrl.toHttpUrl().pathSegments[2]
                     SManga.create().apply {
                         title = element.selectFirst("p.text-white")!!.text().toString()
-                        thumbnail_url = titleThumbnailUrl
+                        thumbnailUrl = titleThumbnailUrl
                         setUrlWithoutDomain("/titles/$titleContentId")
                     }
                 }
@@ -124,7 +124,7 @@ abstract class MangaPlusCreators : KeiSource() {
                 val bookBox = result.selectFirst(".book-box")!!
                 val title = SManga.create().apply {
                     title = bookBox.selectFirst("div.title")!!.text()
-                    thumbnail_url = bookBox.selectFirst("div.cover img")!!.attr("data-src")
+                    thumbnailUrl = bookBox.selectFirst("div.cover img")!!.attr("data-src")
                     setUrlWithoutDomain(titleUrl)
                 }
                 MangasPage(listOf(title), false)
@@ -173,13 +173,13 @@ abstract class MangaPlusCreators : KeiSource() {
         val mTitle = title
         return SManga.create().apply {
             title = mTitle
-            thumbnail_url = thumbnail
+            thumbnailUrl = thumbnail
             setUrlWithoutDomain("/titles/$contentsId")
         }
     }
 
     // MANGA Section
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -198,13 +198,13 @@ abstract class MangaPlusCreators : KeiSource() {
             description = bookBox.select("div.summary p")
                 .joinToString("\n\n") { it.text() }
             status = when (bookBox.selectFirst("div.book-submit-type")!!.text()) {
-                "Series" -> SManga.ONGOING
-                "One-shot" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "Series" -> SManga.Status.ONGOING
+                "One-shot" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             genre = bookBox.select("div.genre-area div.tag-genre")
                 .joinToString(", ") { it.text() }
-            thumbnail_url = bookBox.selectFirst("div.cover img")!!.attr("data-src")
+            thumbnailUrl = bookBox.selectFirst("div.cover img")!!.attr("data-src")
         }
     }
 
@@ -250,9 +250,9 @@ abstract class MangaPlusCreators : KeiSource() {
         val chapterNumber = chapterNumberElement.substringAfter("#").toFloatOrNull()
         return SChapter.create().apply {
             setUrlWithoutDomain("/episodes/$episode")
-            date_upload = CHAPTER_DATE_FORMAT.tryParseDate(latestUpdatedDate)
+            dateUpload = CHAPTER_DATE_FORMAT.tryParseDate(latestUpdatedDate)
             name = chapterNumberElement
-            chapter_number = if (chapterNumberElement == "One-shot") {
+            this.chapterNumber = if (chapterNumberElement == "One-shot") {
                 0F
             } else {
                 chapterNumber ?: -1F

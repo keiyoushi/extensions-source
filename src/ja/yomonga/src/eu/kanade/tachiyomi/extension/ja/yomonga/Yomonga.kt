@@ -3,17 +3,17 @@ package eu.kanade.tachiyomi.extension.ja.yomonga
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.speedbinb.SpeedBinbInterceptor
 import keiyoushi.lib.speedbinb.fetchPages
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -34,7 +34,7 @@ abstract class Yomonga : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(SpeedBinbInterceptor())
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/titles/".toHttpUrl().newBuilder()
             .addQueryParameter("page_num", page.toString())
             .build()
@@ -42,7 +42,7 @@ abstract class Yomonga : KeiSource() {
         return fetchMangasPage(url)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/titles/".toHttpUrl().newBuilder()
@@ -80,14 +80,14 @@ abstract class Yomonga : KeiSource() {
             SManga.create().apply {
                 title = it.selectFirst("div.book-box4-title")!!.text()
                 setUrlWithoutDomain(it.selectFirst("a")!!.absUrl("href"))
-                thumbnail_url = it.selectFirst("img.book-box4-thumbnail")?.absUrl("src")
+                thumbnailUrl = it.selectFirst("img.book-box4-thumbnail")?.absUrl("src")
             }
         }
         val hasNextPage = document.selectFirst(".paging-next.paging-click") != null
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -104,11 +104,11 @@ abstract class Yomonga : KeiSource() {
                 .build()
             genre = document.select(".tag-wrapper .tag").joinToString { it.text() }.ifEmpty { null }
             status = when {
-                genre?.contains("連載中") == true -> SManga.ONGOING
-                genre?.contains("連載終了") == true -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                genre?.contains("連載中") == true -> SManga.Status.ONGOING
+                genre?.contains("連載終了") == true -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
-            thumbnail_url = document.selectFirst(".intr-thumbnail")?.absUrl("src")
+            thumbnailUrl = document.selectFirst(".intr-thumbnail")?.absUrl("src")
         }
 
         val chapterList = document.select(".episode-list[data-episode_no]").map {
@@ -116,8 +116,8 @@ abstract class Yomonga : KeiSource() {
                 val link = it.selectFirst("a.button-type1")!!.absUrl("href").toHttpUrl()
                 url = link.queryParameter("cid")!!
                 name = it.selectFirst(".episode-name")!!.text()
-                chapter_number = it.attr("data-episode_no").toFloatOrNull() ?: -1f
-                date_upload = DATE_FORMAT.tryParseDate(it.selectFirst(".update-date")?.text())
+                chapterNumber = it.attr("data-episode_no").toFloatOrNull() ?: -1f
+                dateUpload = DATE_FORMAT.tryParseDate(it.selectFirst(".update-date")?.text())
                 memo = buildJsonObject {
                     put("title", link.pathSegments[1])
                 }

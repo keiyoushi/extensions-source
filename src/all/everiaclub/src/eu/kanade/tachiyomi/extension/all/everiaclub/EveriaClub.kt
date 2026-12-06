@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.all.everiaclub
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -41,11 +41,11 @@ abstract class EveriaClub : KeiSource() {
             .ifEmpty { attr("src") }
 
     // ========================= Popular =========================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".wli_popular_posts-class li").map { element ->
             SManga.create().apply {
-                thumbnail_url = element.selectFirst("img")?.imgSrc
+                thumbnailUrl = element.selectFirst("img")?.imgSrc
                 title = element.select("h3").text()
                 setUrlWithoutDomain(element.select("h3 > a").attr("abs:href"))
             }
@@ -54,7 +54,7 @@ abstract class EveriaClub : KeiSource() {
     }
 
     // ========================= Latest =========================
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/wp-json/wp/v2/posts".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .addQueryParameter("per_page", "20")
@@ -72,7 +72,7 @@ abstract class EveriaClub : KeiSource() {
             SManga.create().apply {
                 title = Parser.unescapeEntities(post.title.rendered, false)
                 setUrlWithoutDomain(post.link)
-                thumbnail_url = post.thumbnail
+                thumbnailUrl = post.thumbnail
             }
         }
         return MangasPage(mangas, currentPage < totalPages)
@@ -104,7 +104,7 @@ abstract class EveriaClub : KeiSource() {
             this.url = url.encodedPath
             title = document.selectFirst(".entry-title")?.text()
                 ?: throw Exception("Title is mandatory")
-            thumbnail_url = document.selectFirst(".entry-content img")?.imgSrc
+            thumbnailUrl = document.selectFirst(".entry-content img")?.imgSrc
         }
         return MangasPage(listOf(manga), false)
     }
@@ -142,7 +142,7 @@ abstract class EveriaClub : KeiSource() {
     }
 
     // ========================= Details =========================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -156,16 +156,16 @@ abstract class EveriaClub : KeiSource() {
             title = document.select(".entry-title").text()
             description = document.select(".entry-title").text()
             genre = document.select(".post-tags > a").joinToString { it.text() }
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
         }
 
         val chapter = SChapter.create().apply {
             val canonicalUrl = document.selectFirst("link[rel=\"canonical\"]")?.attr("href")
                 ?: responseUrl
             setUrlWithoutDomain(canonicalUrl)
-            chapter_number = -2f
+            chapterNumber = -2f
             name = "Gallery"
-            date_upload = getDate(canonicalUrl)
+            dateUpload = getDate(canonicalUrl)
         }
 
         return SMangaUpdate(manga, listOf(chapter))
@@ -174,7 +174,7 @@ abstract class EveriaClub : KeiSource() {
     override val supportsRelatedMangas get() = true
 
     // TODO: After converting the whole extension to use API, we can request list of tags' ID directly then use them to build queries.
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val genres = manga.genre?.split(",")?.map { it.trim() } ?: return emptyList()
         val tags = getFilterList().firstInstanceOrNull<TagGroup>()?.state.orEmpty()
         return genres.parallelCatchingFlatMap { genre ->
@@ -265,7 +265,7 @@ abstract class EveriaClub : KeiSource() {
     private fun parseHtmlMangasPage(document: Document): MangasPage {
         val mangas = document.select("#blog-entries > article, #content > article").map { element ->
             SManga.create().apply {
-                thumbnail_url = element.selectFirst("img")?.imgSrc
+                thumbnailUrl = element.selectFirst("img")?.imgSrc
                 title = element.select(".entry-title").text()
                 setUrlWithoutDomain(element.select(".entry-title > a").attr("abs:href"))
             }

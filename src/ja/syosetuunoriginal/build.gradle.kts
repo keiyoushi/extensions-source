@@ -8,7 +8,6 @@ keiyoushi {
     name = "Syosetu (Unoriginal)"
     versionCode = 0
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "zing"
 
     source {

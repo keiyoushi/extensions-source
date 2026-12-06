@@ -6,16 +6,16 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -36,9 +36,9 @@ abstract class Hentairead :
 
     private val preferences: SharedPreferences by getPreferencesLazy()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = mangasPage("$baseUrl/hentai/${searchPage(page)}?sortby=views")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = mangasPage("$baseUrl/hentai/${searchPage(page)}?sortby=views")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = mangasPage("$baseUrl/hentai/${searchPage(page)}?sortby=new")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = mangasPage("$baseUrl/hentai/${searchPage(page)}?sortby=new")
 
     private fun searchPage(page: Int): String = if (page == 1) "" else "page/$page/"
 
@@ -53,7 +53,7 @@ abstract class Hentairead :
             setUrlWithoutDomain(it.absUrl("href"))
             title = it.ownText()
         }
-        thumbnail_url = element.selectFirst("img")?.let(::imageFromElement)
+        thumbnailUrl = element.selectFirst("img")?.let(::imageFromElement)
     }
 
     private fun imageFromElement(element: Element): String = when {
@@ -154,7 +154,7 @@ abstract class Hentairead :
         .appendPattern("MMMM d, yyyy h:mm a")
         .toFormatter(Locale.ENGLISH)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -166,9 +166,9 @@ abstract class Hentairead :
 
         fun createChapter(chapNum: Float = -1f, chapUrl: String = "", chapTitle: String = ""): SChapter = SChapter.create().apply {
             val titleText = chapTitle.ifEmpty { document.selectFirst("div.manga-titles h1")!!.text() }
-            chapter_number = if (chapNum == -1f) 1f else chapNum
+            chapterNumber = if (chapNum == -1f) 1f else chapNum
             if (showCollections()) {
-                name = "${if (chapter_number % 1f == 0f) chapter_number.toInt() else chapter_number} - $titleText"
+                name = "${if (chapterNumber % 1f == 0f) chapterNumber.toInt() else chapterNumber} - $titleText"
             } else {
                 name = "Chapter"
             }
@@ -177,7 +177,7 @@ abstract class Hentairead :
                 scanlator = details.description?.substringAfter("Scanlators: ")?.substringBefore("\n")
             }
             if (details.description?.contains("Uploaded") == true) {
-                date_upload = dateFormat.tryParseDateTime(details.description?.substringAfter("Uploaded: ")?.substringBefore("\n"))
+                dateUpload = dateFormat.tryParseDateTime(details.description?.substringAfter("Uploaded: ")?.substringBefore("\n"))
             }
         }
 
@@ -196,7 +196,7 @@ abstract class Hentairead :
             return SMangaUpdate(details, chapters)
         }
 
-        allChapters.sortByDescending { it.chapter_number } // Fixes some chapters being out of place
+        allChapters.sortByDescending { it.chapterNumber } // Fixes some chapters being out of place
 
         return SMangaUpdate(details, allChapters)
     }
@@ -209,7 +209,7 @@ abstract class Hentairead :
         }
         return SManga.create().apply {
             title = document.selectFirst("h1")!!.ownText()
-            thumbnail_url = document.selectFirst("meta[property=og:image]")?.attr("content")
+            thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
             val authors = document.select("a[href*=/circle/] span:first-of-type").eachText().joinToString()
             val artists = document.select("a[href*=/artist/] span:first-of-type").eachText().joinToString()
             initialized = true
@@ -242,8 +242,8 @@ abstract class Hentairead :
                 }
                 append(document.select(".items-center:contains(pages:)").text(), "\n")
             }
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
     }
 

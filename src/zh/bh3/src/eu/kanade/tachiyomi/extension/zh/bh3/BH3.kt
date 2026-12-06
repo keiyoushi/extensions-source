@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.zh.bh3
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import kotlinx.coroutines.async
@@ -27,22 +27,22 @@ abstract class BH3 : KeiSource() {
         .retryOnConnectionFailure(true)
         .followRedirects(true)
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mangas = client.get("$baseUrl/book", Fetch.DOCUMENT).asJsoup().select("a[href*=book]").map { element ->
             SManga.create().apply {
                 url = "/book/${element.selectFirst("div.container")?.attr("id").orEmpty()}"
                 title = element.selectFirst("div.container-title")?.text().orEmpty()
-                thumbnail_url = element.selectFirst("img")?.attr("abs:src")
+                thumbnailUrl = element.selectFirst("img")?.attr("abs:src")
             }
         }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int) = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = throw Exception("No search")
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -52,7 +52,7 @@ abstract class BH3 : KeiSource() {
             if (!fetchDetails) return@async manga
             val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
             manga.apply {
-                thumbnail_url = document.selectFirst("img.cover")?.attr("abs:src")
+                thumbnailUrl = document.selectFirst("img.cover")?.attr("abs:src")
                 description = document.selectFirst("div.detail_info1")?.text()
                 title = document.selectFirst("div.title")?.text().orEmpty()
             }

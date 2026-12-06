@@ -8,7 +8,6 @@ dependencies {
 
 keiyoushi {
     baseVersionCode = 3
-    libVersion = "1.6"
     deeplink {
         path("/manga/..*")
     }

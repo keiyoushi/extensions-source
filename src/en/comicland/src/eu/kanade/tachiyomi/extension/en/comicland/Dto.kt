@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.comicland
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -31,7 +31,7 @@ class ComicDto(
 ) {
     fun toSManga() = SManga.create().apply {
         title = this@ComicDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         url = slug
     }
 }
@@ -49,7 +49,7 @@ class ComicDetailDto(
 ) {
     fun toSManga() = SManga.create().apply {
         title = this@ComicDetailDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         url = slug
         description = this@ComicDetailDto.description
         author = authors?.joinToString { it.name }
@@ -71,7 +71,7 @@ class ChapterDto(
 ) {
     fun toSChapter(slug: String) = SChapter.create().apply {
         name = title
-        chapter_number = chapterIndex
+        chapterNumber = chapterIndex
         url = "/comic/$slug/chapter/${chapterIndex.toString().removeSuffix(".0")}"
     }
 }

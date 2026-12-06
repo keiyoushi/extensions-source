@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.ja.nukibooks
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -23,10 +23,10 @@ import org.jsoup.nodes.Element
 abstract class NukiBooks : KeiSource() {
 
     // The site's ranking, a single page of 100
-    override suspend fun getPopularManga(page: Int) = getGalleryList(listUrl("articles/rank"), page)
+    override suspend fun getPopularMangaList(page: Int) = getGalleryList(listUrl("articles/rank"), page)
 
     // The site has no list of all its works: the newest of エロ漫画, its main category
-    override suspend fun getLatestUpdates(page: Int) = getGalleryList(listUrl("categories/4"), page)
+    override suspend fun getLatestMangaList(page: Int) = getGalleryList(listUrl("categories/4"), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = if (query.isNotBlank()) {
@@ -49,7 +49,7 @@ abstract class NukiBooks : KeiSource() {
     private fun Element.toSManga() = SManga.create().apply {
         setUrlWithoutDomain(absUrl("href"))
         title = selectFirst(".gallery-item-ttl")!!.text()
-        thumbnail_url = selectFirst("img")?.absUrl("src")
+        thumbnailUrl = selectFirst("img")?.absUrl("src")
     }
 
     // The lists of a category, tag, artist, circle, parody or character, the rankings and the search
@@ -66,10 +66,10 @@ abstract class NukiBooks : KeiSource() {
         val segments = url.pathSegments.filter { it.isNotEmpty() }
         if (url.host != baseUrl.toHttpUrl().host || segments.size != 2 || segments[0] != "articles" || !segments[1].all(Char::isDigit)) return null
         val manga = SManga.create().apply { this.url = "/articles/${segments[1]}" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -91,9 +91,9 @@ abstract class NukiBooks : KeiSource() {
                 .info("${pages.size}ページ")
                 .apply { tags.filterKeys { it !in DETAIL_ROWS }.forEach { (label, names) -> field(label, names) } }
                 .build()
-            thumbnail_url = manga.thumbnail_url ?: pages.firstOrNull()?.absUrl("src")
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            thumbnailUrl = manga.thumbnailUrl ?: pages.firstOrNull()?.absUrl("src")
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {
             url = manga.url
@@ -107,7 +107,7 @@ abstract class NukiBooks : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select("h2.article_under-ttl + .gallery a.gallery-item").map { it.toSManga() }
 
     override fun getFilterList(data: JsonElement?) = getFilters()

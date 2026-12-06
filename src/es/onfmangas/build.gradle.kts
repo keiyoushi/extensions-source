@@ -8,7 +8,6 @@ keiyoushi {
     name = "ONF MANGAS"
     versionCode = 12
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "es"

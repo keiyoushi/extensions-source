@@ -8,7 +8,6 @@ keiyoushi {
     name = "Scan-Manga"
     versionCode = 4
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         baseUrl = "https://m.scan-manga.com"

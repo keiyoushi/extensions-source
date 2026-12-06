@@ -8,7 +8,6 @@ keiyoushi {
     name = "Sana Scans"
     versionCode = 0
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
     theme = "iken"
 
     source {

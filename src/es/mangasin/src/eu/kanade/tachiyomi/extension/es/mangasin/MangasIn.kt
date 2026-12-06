@@ -4,15 +4,15 @@ import android.util.Base64
 import eu.kanade.tachiyomi.multisrc.mmrcms.MMRCMS
 import eu.kanade.tachiyomi.multisrc.mmrcms.SuggestionDto
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.synchrony.Deobfuscator
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.cryptoJsDecrypt
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.parseAs
@@ -45,7 +45,7 @@ abstract class MangasIn : MMRCMS() {
             SManga.create().apply {
                 url = "/$itemPath/${it.slug}"
                 title = it.name
-                thumbnail_url = guessCover(url, null)
+                thumbnailUrl = guessCover(url, null)
             }
         }
         val hasNextPage = response.request.url.queryParameter("p")!!.toInt() < data.totalPages
@@ -80,10 +80,10 @@ abstract class MangasIn : MMRCMS() {
 
     override fun mangaDetailsParse(document: Document) = super.mangaDetailsParse(document).apply {
         status = when (document.selectFirst("div.manga-name span.label")?.text()?.lowercase()) {
-            in detailStatusComplete -> SManga.COMPLETED
-            in detailStatusOngoing -> SManga.ONGOING
-            in detailStatusDropped -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            in detailStatusComplete -> SManga.Status.COMPLETED
+            in detailStatusOngoing -> SManga.Status.ONGOING
+            in detailStatusDropped -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -138,8 +138,8 @@ abstract class MangasIn : MMRCMS() {
                     "Capítulo ${it.number}: ${it.name}"
                 }
 
-                chapter_number = it.number.toFloatOrNull() ?: -1f
-                date_upload = dateFormat.tryParseDateTime(it.createdAt)
+                chapterNumber = it.number.toFloatOrNull() ?: -1f
+                dateUpload = dateFormat.tryParseDateTime(it.createdAt)
 
                 setUrlWithoutDomain("$mangaUrl/${it.slug}")
             }

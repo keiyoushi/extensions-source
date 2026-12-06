@@ -9,7 +9,6 @@ keiyoushi {
     theme = "madara"
     versionCode = 1
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         baseUrl = "https://outcatscans.net"

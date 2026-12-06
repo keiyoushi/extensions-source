@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.es.comics18
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.tryParse
@@ -25,9 +25,9 @@ abstract class Comics18 : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = mangaListParse(client.get(listUrl("", page), Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = mangaListParse(client.get(listUrl("", page), Fetch.DOCUMENT).asJsoup())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val category = filters.firstInstanceOrNull<CategoryFilter>()?.selectedPath()
@@ -48,7 +48,7 @@ abstract class Comics18 : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = article.selectFirst("h3")?.text() ?: return@mapNotNull null
-                thumbnail_url = article.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = article.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, document.selectFirst("a.next.page-numbers") != null)
@@ -61,7 +61,7 @@ abstract class Comics18 : KeiSource() {
         return mangaDetailsParse(document).apply { setUrlWithoutDomain(url.toString()) }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -71,7 +71,7 @@ abstract class Comics18 : KeiSource() {
         val chapter = SChapter.create().apply {
             url = manga.url
             name = if (document.isVipPreview()) "Vista previa (VIP)" else "Capítulo único"
-            date_upload = Instant.tryParse(document.selectFirst("meta[property='article:published_time']")?.attr("content"))
+            dateUpload = Instant.tryParse(document.selectFirst("meta[property='article:published_time']")?.attr("content"))
         }
         return SMangaUpdate(mangaDetailsParse(document).apply { url = manga.url }, listOf(chapter))
     }
@@ -79,11 +79,11 @@ abstract class Comics18 : KeiSource() {
     private fun mangaDetailsParse(document: Document) = SManga.create().apply {
         title = document.selectFirst("h1.title")!!.text()
         author = ARTIST_REGEX.find(title)?.groupValues?.get(1)
-        thumbnail_url = document.selectFirst("meta[property='og:image']")?.attr("content")
+        thumbnailUrl = document.selectFirst("meta[property='og:image']")?.attr("content")
         genre = document.select(".st-post-tags a").eachText().joinToString()
         if (document.isVipPreview()) description = "Cómic VIP: solo se muestra la vista previa gratuita."
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     private fun Document.isVipPreview() = selectFirst(".swpm-partial-protection-msg") != null

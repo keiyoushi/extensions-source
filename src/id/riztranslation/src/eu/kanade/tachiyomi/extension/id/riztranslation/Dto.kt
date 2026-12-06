@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.id.riztranslation
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -21,12 +21,12 @@ class BookDto(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = judul
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 
     fun toSMangaDetails() = SManga.create().apply {
         title = judul
-        thumbnail_url = cover
+        thumbnailUrl = cover
         author = this@BookDto.author
         artist = this@BookDto.artist
         description = synopsis
@@ -35,9 +35,9 @@ class BookDto(
     }
 
     private fun parseStatus(status: String?) = when (status?.lowercase()) {
-        "completed", "complete", "oneshot" -> SManga.COMPLETED
-        "ongoing" -> SManga.ONGOING
-        else -> SManga.UNKNOWN
+        "completed", "complete", "oneshot" -> SManga.Status.COMPLETED
+        "ongoing" -> SManga.Status.ONGOING
+        else -> SManga.Status.UNKNOWN
     }
 }
 
@@ -79,7 +79,7 @@ class ChapterDto(
                 append(nama)
             }
         }
-        chapter_number = chapter ?: -1f
-        date_upload = DateTimeFormatter.ISO_LOCAL_DATE_TIME.tryParseDateTime(createdAt)
+        chapterNumber = chapter ?: -1f
+        dateUpload = DateTimeFormatter.ISO_LOCAL_DATE_TIME.tryParseDateTime(createdAt)
     }
 }

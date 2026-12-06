@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.multisrc.moonlighttl
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.i18n.Intl
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -34,13 +34,13 @@ class SeriesDto(
 
     fun toSManga(seriesPath: String): SManga = SManga.create().apply {
         title = name
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
         url = "$seriesPath/$slug"
     }
 
     fun toSMangaDetails(intl: Intl): SManga = SManga.create().apply {
         title = name
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
         description = synopsis
         if (!alternativeName.isNullOrBlank()) {
             if (!description.isNullOrBlank()) description += "\n\n"
@@ -90,7 +90,7 @@ class ChapterDto(
         if (!this@ChapterDto.name.isNullOrBlank()) {
             name += " - ${this@ChapterDto.name}"
         }
-        date_upload = Instant.tryParse(date)
+        dateUpload = Instant.tryParse(date)
         url = "$seriesPath/$seriesSlug/$slug"
     }
 }

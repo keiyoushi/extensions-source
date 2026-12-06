@@ -3,17 +3,17 @@ package eu.kanade.tachiyomi.extension.all.pornsticky
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.head
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -31,14 +31,14 @@ abstract class PornSticky : KeiSource() {
     override val supportsLatest = false
 
     // The widest list the site has: its search for "porn"
-    override suspend fun getPopularManga(page: Int) = getGalleryList(listOf("search", "porn"), page)
+    override suspend fun getPopularMangaList(page: Int) = getGalleryList(listOf("search", "porn"), page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // Like the site's search form: letters, digits and spaces, the words joined with "-"
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val slug = query.lowercase().replace(UNSEARCHABLE, "").trim().replace(SPACES, "-")
-        val name = slug.ifEmpty { filters.firstInstanceOrNull<CategoryFilter>()?.selected } ?: return getPopularManga(page)
+        val name = slug.ifEmpty { filters.firstInstanceOrNull<CategoryFilter>()?.selected } ?: return getPopularMangaList(page)
         return getGalleryList(listOf("search", name), page)
     }
 
@@ -56,7 +56,7 @@ abstract class PornSticky : KeiSource() {
                 setUrlWithoutDomain(link.absUrl("href"))
                 // Search results end the title with the gallery's id
                 title = link.attrOrNull("title")!!.removeSuffix(" " + url.trimEnd('/').substringAfterLast('-'))
-                thumbnail_url = link.selectFirst("img")?.absUrl("data-src")
+                thumbnailUrl = link.selectFirst("img")?.absUrl("data-src")
             }
         }.distinctBy { it.url }
         // Paysite pagers drop their next link a page early and model lists have none: after a full page, ask for the next one
@@ -89,10 +89,10 @@ abstract class PornSticky : KeiSource() {
         val segments = url.pathSegments.filter { it.isNotEmpty() }
         if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host || segments.size != 2 || segments[0] != "pics") return null
         val manga = SManga.create().apply { this.url = "/pics/${segments[1]}/" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -108,9 +108,9 @@ abstract class PornSticky : KeiSource() {
             artist = document.selectFirst(".breadcrumbs a")?.text()
             genre = document.select(".content-categories a:not(.person)").joinToString { it.text() }.ifEmpty { null }
             description = MarkdownDescription.Builder().info("${photos.size} photos").build()
-            thumbnail_url = manga.thumbnail_url ?: photos.firstOrNull()?.selectFirst("img")?.absUrl("data-src")
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            thumbnailUrl = manga.thumbnailUrl ?: photos.firstOrNull()?.selectFirst("img")?.absUrl("data-src")
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {
             url = manga.url

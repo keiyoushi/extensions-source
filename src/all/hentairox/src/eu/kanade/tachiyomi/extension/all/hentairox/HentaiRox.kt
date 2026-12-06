@@ -2,12 +2,12 @@ package eu.kanade.tachiyomi.extension.all.hentairox
 
 import eu.kanade.tachiyomi.multisrc.galleryadults.GalleryAdults
 import eu.kanade.tachiyomi.multisrc.galleryadults.imgAttr
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.Serializable
@@ -71,7 +71,7 @@ abstract class HentaiRox : GalleryAdults() {
 
     /* Related */
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val id = manga.url.trimEnd('/').substringAfterLast('/')
         val html = client.get("$baseUrl/api/gallery/$id/related", xhrHeaders, Fetch.XHR)
             .parseAs<RelatedResponse>()

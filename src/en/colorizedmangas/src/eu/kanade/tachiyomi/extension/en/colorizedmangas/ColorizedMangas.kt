@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.colorizedmangas
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.textOrNull
 import okhttp3.HttpUrl
@@ -21,13 +21,13 @@ abstract class ColorizedMangas : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = parseMangaList(document)
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getPopularManga(page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getPopularMangaList(page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
@@ -55,7 +55,7 @@ abstract class ColorizedMangas : KeiSource() {
         }.let { parseMangaDetails(document, it) }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -74,7 +74,7 @@ abstract class ColorizedMangas : KeiSource() {
 
         title = aside.selectFirst("h1")!!.text().removePrefix("Colorized").trim()
 
-        thumbnail_url = aside.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = aside.selectFirst("img")?.absUrl("src")
 
         author = aside.selectFirst("dl > div dt:contains(Author) + dd")?.textOrNull()
 
@@ -88,7 +88,7 @@ abstract class ColorizedMangas : KeiSource() {
         }
 
         description = aside.selectFirst("p.border-t")?.textOrNull()
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
     }
 
     private fun parseChapterList(document: Document): List<SChapter> {
@@ -118,12 +118,12 @@ abstract class ColorizedMangas : KeiSource() {
                 setUrlWithoutDomain(element.absUrl("href"))
                 name = chapterName
                 val chNumMatch = CHAPTER_NUMBER_REGEX.find(chNumText ?: chTitleText ?: "")
-                chapter_number = chNumMatch?.value?.toFloatOrNull() ?: -1f
+                chapterNumber = chNumMatch?.value?.toFloatOrNull() ?: -1f
             }
         }
 
         return chapters.sortedWith(
-            compareByDescending<SChapter> { it.chapter_number }
+            compareByDescending<SChapter> { it.chapterNumber }
                 .thenByDescending { it.name },
         )
     }
@@ -152,7 +152,7 @@ abstract class ColorizedMangas : KeiSource() {
             SManga.create().apply {
                 url = "/$slug"
                 title = titleText
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
             }
         }
     }

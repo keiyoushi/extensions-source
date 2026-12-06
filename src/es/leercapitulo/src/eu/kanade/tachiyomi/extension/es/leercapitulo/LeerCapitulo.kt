@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.es.leercapitulo
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.tryParseDate
@@ -28,24 +28,24 @@ import kotlin.time.Duration.Companion.seconds
 abstract class LeerCapitulo : KeiSource() {
     override fun OkHttpClient.Builder.configureClient() = rateLimit(1, 3.seconds) { it.host == baseUrl.toHttpUrl().host }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mangas = client.get(baseUrl, Fetch.DOCUMENT).asJsoup().select(".lc-slide").map { element ->
             SManga.create().apply {
                 setUrlWithoutDomain(element.selectFirst("a.lc-slide-name")!!.absUrl("href"))
                 title = element.selectFirst("a.lc-slide-name")!!.text()
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
             }
         }
 
         return MangasPage(mangas, hasNextPage = false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val mangas = client.get(baseUrl, Fetch.DOCUMENT).asJsoup().select("article.lc-release").map { element ->
             SManga.create().apply {
                 setUrlWithoutDomain(element.selectFirst("a.lc-release-title")!!.absUrl("href"))
                 title = element.selectFirst("a.lc-release-title")!!.text()
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
             }
         }
 
@@ -68,7 +68,7 @@ abstract class LeerCapitulo : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(element.selectFirst("a.lc-card-name")!!.absUrl("href"))
                 title = element.selectFirst("a.lc-card-name")!!.text()
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
             }
         }
 
@@ -97,7 +97,7 @@ abstract class LeerCapitulo : KeiSource() {
         return response.asJsoup().mangaDetails().apply { this.url = path }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -109,7 +109,7 @@ abstract class LeerCapitulo : KeiSource() {
 
     private fun Document.mangaDetails() = SManga.create().apply {
         title = selectFirst("h1")!!.text()
-        thumbnail_url = selectFirst(".lc-cover-lg img")?.absUrl("src")
+        thumbnailUrl = selectFirst(".lc-cover-lg img")?.absUrl("src")
 
         val altNames = selectFirst("h1 + p.lc-muted")?.text()
             ?.split(" · ")?.filter { it.isNotBlank() && it != title }?.joinToString(" · ")
@@ -137,7 +137,7 @@ abstract class LeerCapitulo : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(element.absUrl("href"))
             name = element.selectFirst(".n")!!.text()
-            date_upload = dateFormat.tryParseDate(element.selectFirst(".d")?.text(), ZoneOffset.UTC)
+            dateUpload = dateFormat.tryParseDate(element.selectFirst(".d")?.text(), ZoneOffset.UTC)
         }
     }
 
@@ -146,11 +146,11 @@ abstract class LeerCapitulo : KeiSource() {
         .mapIndexed { i, img -> Page(i, imageUrl = img.absUrl("data-src")) }
 
     private fun String?.toStatus() = when (this) {
-        "Ongoing" -> SManga.ONGOING
-        "Paused" -> SManga.ON_HIATUS
-        "Completed" -> SManga.COMPLETED
-        "Cancelled" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        "Ongoing" -> SManga.Status.ONGOING
+        "Paused" -> SManga.Status.ON_HIATUS
+        "Completed" -> SManga.Status.COMPLETED
+        "Cancelled" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     companion object {

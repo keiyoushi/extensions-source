@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ar.hentailek
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -26,11 +26,11 @@ abstract class HentaiLek : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchBrowse(page, "", FilterList(SortFilter("popular")))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchBrowse(page, "", FilterList(SortFilter("popular")))
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchBrowse(page, "", FilterList(SortFilter("latest")))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchBrowse(page, "", FilterList(SortFilter("latest")))
 
     // =============================== Search ===============================
 
@@ -72,7 +72,7 @@ abstract class HentaiLek : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(url.encodedPath)
                 title = element.selectFirst("h3")?.text()?.trim().orEmpty()
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")?.takeIf { it.isNotBlank() }
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")?.takeIf { it.isNotBlank() }
             }
         }
         .filter { it.title.isNotBlank() }
@@ -87,7 +87,7 @@ abstract class HentaiLek : KeiSource() {
         return client.get(url, Fetch.DOCUMENT).asJsoup().parseDetails(url.encodedPath)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -101,14 +101,14 @@ abstract class HentaiLek : KeiSource() {
     private fun Document.parseDetails(mangaUrl: String): SManga = SManga.create().apply {
         url = mangaUrl
         title = selectFirst("h1.h-hero")?.text()?.trim().orEmpty()
-        thumbnail_url = selectFirst("img[src*=cover]")?.absUrl("src")?.takeIf { it.isNotBlank() }
+        thumbnailUrl = selectFirst("img[src*=cover]")?.absUrl("src")?.takeIf { it.isNotBlank() }
         description = section("الملخّص")?.text()?.trim()?.takeIf { it.isNotEmpty() }
         author = info("المؤلّف")
         artist = info("الرسّام")
         status = when (info("الحالة")) {
-            "مستمرّة" -> SManga.ONGOING
-            "مكتملة" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "مستمرّة" -> SManga.Status.ONGOING
+            "مكتملة" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         genre = (genres() + listOfNotNull(info("النوع"))).joinToString(", ")
         initialized = true
@@ -149,7 +149,7 @@ abstract class HentaiLek : KeiSource() {
             setUrlWithoutDomain(url.encodedPath)
             name = element.selectFirst("span.min-w-0")?.text()?.trim()
                 ?.takeIf { it.isNotEmpty() } ?: element.text().trim()
-            date_upload = element.selectFirst("span.text-xs.text-muted")?.text().parseArabicDate()
+            dateUpload = element.selectFirst("span.text-xs.text-muted")?.text().parseArabicDate()
         }
     }.distinctBy { it.url }
 

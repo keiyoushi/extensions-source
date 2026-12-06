@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.doujinio
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -25,10 +25,10 @@ class Manga(
         url = "/manga/$id"
         title = this@Manga.title
         description = this@Manga.description
-        thumbnail_url = this@Manga.thumb
+        thumbnailUrl = this@Manga.thumb
         artist = this@Manga.artist
         genre = this@Manga.tags.joinToString(", ") { it.name }
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         initialized = true
     }
 }
@@ -53,7 +53,7 @@ class Chapter(
         url = "manga/$mangaId/chapter/$id"
         // Can be equal to manga title (gets trimmed to empty)
         name = "\u2063" + this@Chapter.name
-        date_upload = Instant.parseOrNull(publishedAt)?.toEpochMilliseconds() ?: 0L
+        dateUpload = Instant.parseOrNull(publishedAt)?.toEpochMilliseconds() ?: 0L
     }
 }
 

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.tibiucomics
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
@@ -26,7 +26,7 @@ class ChapterDto(
     fun toSChapter() = SChapter.create().apply {
         url = link
         name = Entities.unescape(this@ChapterDto.name)
-        date_upload = DATE_FORMAT.tryParseDate(addtime, ZoneId.of("Asia/Shanghai"))
+        dateUpload = DATE_FORMAT.tryParseDate(addtime, ZoneId.of("Asia/Shanghai"))
     }
 }
 

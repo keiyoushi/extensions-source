@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ar.mangatime
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
@@ -50,7 +50,7 @@ class MangaSeries(
     context(source: MangaTime)
     fun toSManga(): SManga = SManga.create().apply {
         title = this@MangaSeries.title
-        thumbnail_url = source.toImage(coverUrl)
+        thumbnailUrl = source.toImage(coverUrl)
         url = "/$type/$slug#$id"
         memo = buildJsonObject {
             put("id", id)
@@ -75,7 +75,7 @@ class SeriesDto(
     context(source: MangaTime)
     fun toSManga(): SManga = SManga.create().apply {
         title = this@SeriesDto.title
-        thumbnail_url = source.toImage(coverUrl)
+        thumbnailUrl = source.toImage(coverUrl)
         description = this@SeriesDto.description
         status = this@SeriesDto.status.toStatus()
         genre = ((this@SeriesDto.genres ?: emptyList()).map { it.name } + type)
@@ -83,11 +83,11 @@ class SeriesDto(
     }
 
     private fun String?.toStatus() = when (this?.lowercase()) {
-        "ongoing" -> SManga.ONGOING
-        "completed" -> SManga.COMPLETED
-        "hiatus" -> SManga.ON_HIATUS
-        "cancelled" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        "ongoing" -> SManga.Status.ONGOING
+        "completed" -> SManga.Status.COMPLETED
+        "hiatus" -> SManga.Status.ON_HIATUS
+        "cancelled" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 }
 
@@ -123,7 +123,7 @@ class Chapter(
                 append(title)
             }
         }
-        date_upload = publishedAt?.let {
+        dateUpload = publishedAt?.let {
             Instant.parseOrNull(it)?.toEpochMilliseconds()
         } ?: 0L
     }

@@ -5,15 +5,15 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
@@ -46,9 +46,9 @@ abstract class SimplyHentai :
 
     private val preferences by getPreferencesLazy()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getLanguageList(page, null)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getLanguageList(page, null)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getLanguageList(page, "newest")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getLanguageList(page, "newest")
 
     private suspend fun getLanguageList(page: Int, sort: String?): MangasPage {
         val url = "$apiUrl/tag/$langName".toHttpUrl().newBuilder().apply {
@@ -128,7 +128,7 @@ abstract class SimplyHentai :
 
     private val linkHosts get() = setOf(baseUrl.toHttpUrl().host.removePrefix("www."), "doujin.sexy")
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -142,7 +142,7 @@ abstract class SimplyHentai :
             name = "Chapter"
             url = "${album.path}/all-pages"
             scanlator = album.translators.joinToString { it.title }
-            date_upload = Instant.tryParse(album.createdAt)
+            dateUpload = Instant.tryParse(album.createdAt)
         }
 
         return SMangaUpdate(updatedManga, listOf(chapter))

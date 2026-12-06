@@ -6,17 +6,17 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -49,9 +49,9 @@ abstract class RinkoComics :
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3) { it.encodedPath == AJAX_PATH }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = browse(page, "views")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = browse(page, "views")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = browse(page, "updated")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = browse(page, "updated")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = comicsUrl(page)
@@ -83,10 +83,10 @@ abstract class RinkoComics :
         }
 
         val manga = SManga.create().apply { setUrlWithoutDomain(mangaUrl) }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -103,7 +103,7 @@ abstract class RinkoComics :
 
     private fun parseMangaDetails(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst("main h1")!!.text()
-        thumbnail_url = document.selectFirst("main aside img")?.largestImage()
+        thumbnailUrl = document.selectFirst("main aside img")?.largestImage()
         status = parseStatus(document.info("Status"))
         genre = buildList {
             document.info("Type")?.let(::add)
@@ -169,7 +169,7 @@ abstract class RinkoComics :
             setUrlWithoutDomain(if (locked) element.attr("abs:data-permalink") else element.attr("abs:href"))
             val chapterName = element.selectFirst("> span > span:first-child")!!.text()
             name = if (locked) "$LOCK_PREFIX$chapterName" else chapterName
-            date_upload = dateFormat.tryParseDate(
+            dateUpload = dateFormat.tryParseDate(
                 element.selectFirst("> span > span:nth-child(2)")?.text()?.substringBefore(" · "),
             )
         }
@@ -230,7 +230,7 @@ abstract class RinkoComics :
             SManga.create().apply {
                 setUrlWithoutDomain(card.attr("abs:href"))
                 title = card.selectFirst("> span:nth-of-type(2)")!!.text()
-                thumbnail_url = card.selectFirst("img")?.largestImage()
+                thumbnailUrl = card.selectFirst("img")?.largestImage()
             }
         }
 
@@ -254,11 +254,11 @@ abstract class RinkoComics :
         }.decodeToString().parseAs()
     }
 
-    private fun parseStatus(status: String?): Int = when (status?.lowercase(Locale.ROOT)) {
-        "ongoing" -> SManga.ONGOING
-        "completed" -> SManga.COMPLETED
-        "dropped" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase(Locale.ROOT)) {
+        "ongoing" -> SManga.Status.ONGOING
+        "completed" -> SManga.Status.COMPLETED
+        "dropped" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     @Serializable

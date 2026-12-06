@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.hentairun
 
-import eu.kanade.tachiyomi.source.model.Page
+import keiyoushi.source.model.Page
 import kotlinx.serialization.Serializable
 
 // The reader's page list, from the data of its page

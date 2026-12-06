@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.vi.hv2tcomics
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -83,25 +83,25 @@ class TranslatorResponse(
 fun ComicListItem.toSManga(): SManga = SManga.create().apply {
     url = slug
     title = this@toSManga.title
-    thumbnail_url = coverImage
+    thumbnailUrl = coverImage
     status = when (this@toSManga.status) {
-        "ONGOING" -> SManga.ONGOING
-        "COMPLETED" -> SManga.COMPLETED
-        else -> SManga.ONGOING
+        "ONGOING" -> SManga.Status.ONGOING
+        "COMPLETED" -> SManga.Status.COMPLETED
+        else -> SManga.Status.ONGOING
     }
 }
 
 fun ComicDetailDto.toSManga(): SManga = SManga.create().apply {
     url = slug
     title = this@toSManga.title
-    thumbnail_url = coverImage
+    thumbnailUrl = coverImage
     author = this@toSManga.author
     genre = tags.joinToString { it.name }
     description = this@toSManga.description
     status = when (this@toSManga.status) {
-        "ONGOING" -> SManga.ONGOING
-        "COMPLETED" -> SManga.COMPLETED
-        else -> SManga.ONGOING
+        "ONGOING" -> SManga.Status.ONGOING
+        "COMPLETED" -> SManga.Status.COMPLETED
+        else -> SManga.Status.ONGOING
     }
 }
 
@@ -109,18 +109,18 @@ fun ChapterDto.toSChapter(mangaSlug: String): SChapter = SChapter.create().apply
     url = "$mangaSlug/$slug"
     name = buildString {
         if (price > 0) append("🔒 ")
-        if (chapterNumber == -1.0) {
+        if (this@toSChapter.chapterNumber == -1.0) {
             append("Oneshot")
         } else {
             append("Chương ")
-            append(chapterNumber.toString().removeSuffix(".0"))
+            append(this@toSChapter.chapterNumber.toString().removeSuffix(".0"))
         }
         this@toSChapter.title?.takeIf { it.isNotEmpty() }?.let {
             append(" - ")
             append(it)
         }
     }
-    date_upload = publishedAt?.let(Instant::parseOrNull)?.toEpochMilliseconds()
+    dateUpload = publishedAt?.let(Instant::parseOrNull)?.toEpochMilliseconds()
         ?: createdAt?.let(Instant::parseOrNull)?.toEpochMilliseconds()
         ?: 0L
 }

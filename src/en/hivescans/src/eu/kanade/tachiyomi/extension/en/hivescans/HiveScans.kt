@@ -2,8 +2,8 @@ package eu.kanade.tachiyomi.extension.en.hivescans
 
 import eu.kanade.tachiyomi.multisrc.iken.Iken
 import eu.kanade.tachiyomi.network.GET
-import eu.kanade.tachiyomi.source.model.Page
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.Page
 import okhttp3.CacheControl
 import okhttp3.Request
 

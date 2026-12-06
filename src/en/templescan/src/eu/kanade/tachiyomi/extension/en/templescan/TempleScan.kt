@@ -4,15 +4,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.cronet.cronet
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -50,9 +50,9 @@ abstract class TempleScan :
 
     private val sitePages by lazy { SitePages(baseUrl, { headers["User-Agent"]!! }) }
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", OrderFilter.POPULAR)
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", OrderFilter.POPULAR)
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", OrderFilter.LATEST)
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", OrderFilter.LATEST)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.trim().length == 1) throw Exception("Search query must be at least 2 characters")
@@ -70,7 +70,7 @@ abstract class TempleScan :
             .map(::cardToManga)
             .distinctBy { it.url }
         val mangas = catalog.results?.let { results ->
-            val covers = cards.associate { it.url to it.thumbnail_url }
+            val covers = cards.associate { it.url to it.thumbnailUrl }
             results.asJsoup(baseUrl).select("[role=option][href^=/comic/]").map { option ->
                 // Title, alternative names, then the status and type tags
                 val info = option.selectFirst("> span:last-child")!!
@@ -78,7 +78,7 @@ abstract class TempleScan :
                 SManga.create().apply {
                     url = "/comic/${option.absUrl("href").toHttpUrl().pathSegments[1]}"
                     title = info.selectFirst("> span")!!.textOrNull()!!
-                    thumbnail_url = covers[url]
+                    thumbnailUrl = covers[url]
                     status = parseStatus(tags.getOrNull(0)?.text())
                     genre = tags.getOrNull(1)?.text()?.withoutRating()
                 }
@@ -92,7 +92,7 @@ abstract class TempleScan :
         val card = link.parent()!!
         url = "/comic/${link.absUrl("href").toHttpUrl().pathSegments[1]}"
         title = link.textOrNull()!!
-        thumbnail_url = card.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = card.selectFirst("img")?.absUrl("src")
         genre = card.selectFirst("> span")?.text()?.withoutRating()
     }
 
@@ -108,10 +108,10 @@ abstract class TempleScan :
             this.url = "/comic/$slug"
         }
 
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -132,10 +132,10 @@ abstract class TempleScan :
         return SManga.create().apply {
             this.url = url
             title = document.selectFirst("#series-title")!!.text()
-            thumbnail_url = series?.image
+            thumbnailUrl = series?.image
             author = (document.info("Author") ?: series?.author?.name)
                 ?.split('|')?.map(String::trim)?.filter(String::isNotEmpty)?.joinToString()?.ifEmpty { null }
-            status = stats.map { parseStatus(it.text()) }.firstOrNull { it != SManga.UNKNOWN } ?: SManga.UNKNOWN
+            status = stats.map { parseStatus(it.text()) }.firstOrNull { it != SManga.Status.UNKNOWN } ?: SManga.Status.UNKNOWN
             genre = buildList {
                 if (genres.any { it.equals("+18", ignoreCase = true) }) add("Adult")
                 addAll(genres.filterNot { it.equals("+18", ignoreCase = true) })
@@ -166,7 +166,7 @@ abstract class TempleScan :
                     append(spans.first()!!.textOrNull()!!)
                     spans.getOrNull(1)?.textOrNull()?.let { append(": ", it) }
                 }
-                date_upload = Instant.tryParse(row.selectFirst("time")?.attr("datetime"))
+                dateUpload = Instant.tryParse(row.selectFirst("time")?.attr("datetime"))
             }
         }
     }

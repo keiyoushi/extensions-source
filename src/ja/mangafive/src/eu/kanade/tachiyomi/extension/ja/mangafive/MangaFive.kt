@@ -4,10 +4,6 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.publus.PublusContent
 import keiyoushi.lib.publus.PublusInterceptor
@@ -15,7 +11,11 @@ import keiyoushi.lib.publus.fetchPages
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
@@ -39,9 +39,9 @@ abstract class MangaFive :
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(PublusInterceptor())
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get("$baseUrl/ranking", Fetch.DOCUMENT).toMangasPage()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get("$baseUrl/ranking", Fetch.DOCUMENT).toMangasPage()
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = client.get("$baseUrl/series?p=$page", Fetch.DOCUMENT).toMangasPage()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = client.get("$baseUrl/series?p=$page", Fetch.DOCUMENT).toMangasPage()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstance<SortFilter>()
@@ -74,7 +74,7 @@ abstract class MangaFive :
         val mangas = document.select("a.book-list-item").map {
             SManga.create().apply {
                 title = it.selectFirst("h3.title")!!.text()
-                thumbnail_url = it.selectFirst("img.thum")?.absUrl("data-src")
+                thumbnailUrl = it.selectFirst("img.thum")?.absUrl("data-src")
                 url = it.absUrl("href").toHttpUrl().pathSegments.last()
             }
         }
@@ -82,7 +82,7 @@ abstract class MangaFive :
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -96,8 +96,8 @@ abstract class MangaFive :
             title = titleName
             author = detail.select(".author-list .author").joinToString { it.text() }
             description = detail.selectFirst(".comic-discription-text")?.textOrNull()
-            thumbnail_url = document.selectFirst(".comic-main-thum-wrapper img")?.absUrl("src")
-            status = if ("完結" in titleName) SManga.COMPLETED else SManga.ONGOING
+            thumbnailUrl = document.selectFirst(".comic-main-thum-wrapper img")?.absUrl("src")
+            status = if ("完結" in titleName) SManga.Status.COMPLETED else SManga.Status.ONGOING
         }
 
         val chapterList = if (fetchChapters) {
@@ -112,7 +112,7 @@ abstract class MangaFive :
                     SChapter.create().apply {
                         url = it.attr("data-id")
                         name = (if (locked) "🔒 " else "") + it.selectFirst("h4.title")!!.text()
-                        date_upload = dateFormat.tryParseDate(it.selectFirst("p.update-date")?.textOrNull()?.substringBefore(" "))
+                        dateUpload = dateFormat.tryParseDate(it.selectFirst("p.update-date")?.textOrNull()?.substringBefore(" "))
                     }
                 }
                 val hasNextPage = doc.selectFirst(".pagination-list-item.to-next:not(.disabled)") != null

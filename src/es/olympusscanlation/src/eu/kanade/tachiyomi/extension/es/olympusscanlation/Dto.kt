@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.olympusscanlation
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -50,7 +50,7 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         title = name
         url = id.toString()
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 
     fun toSMangaDetails() = toSManga().apply {
@@ -59,14 +59,14 @@ class MangaDto(
         genre = genres?.joinToString { it.name.trim() }
     }
 
-    private fun parseStatus(): Int {
-        val status = this.status ?: return SManga.UNKNOWN
+    private fun parseStatus(): SManga.Status {
+        val status = this.status ?: return SManga.Status.UNKNOWN
         return when (status.id) {
-            1 -> SManga.ONGOING
-            3 -> SManga.ON_HIATUS
-            4 -> SManga.COMPLETED
-            5 -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            1 -> SManga.Status.ONGOING
+            3 -> SManga.Status.ON_HIATUS
+            4 -> SManga.Status.COMPLETED
+            5 -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -91,7 +91,7 @@ class LatestMangaDto(
     fun toSManga() = SManga.create().apply {
         title = name
         url = id.toString()
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }
 
@@ -112,7 +112,7 @@ class ChapterDto(
     fun toSChapter(mangaId: String) = SChapter.create().apply {
         name = "Capitulo ${this@ChapterDto.name}"
         url = "$mangaId/$id"
-        date_upload = Instant.tryParse(date)
+        dateUpload = Instant.tryParse(date)
     }
 }
 

@@ -3,13 +3,13 @@ package eu.kanade.tachiyomi.extension.ru.henchan
 import eu.kanade.tachiyomi.multisrc.multichan.MultiChan
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
@@ -67,20 +67,20 @@ abstract class HenChan : MultiChan() {
     }
 
     override fun popularMangaFromElement(element: Element): SManga = super.popularMangaFromElement(element).apply {
-        thumbnail_url = element.selectFirst("img")?.attr("abs:src")?.getHQThumbnail()
+        thumbnailUrl = element.selectFirst("img")?.attr("abs:src")?.getHQThumbnail()
     }
 
     override fun mangaDetailsParse(document: Document): SManga = super.mangaDetailsParse(document).apply {
-        thumbnail_url = document.selectFirst("img#cover")?.attr("abs:src")?.getHQThumbnail()
+        thumbnailUrl = document.selectFirst("img#cover")?.attr("abs:src")?.getHQThumbnail()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate = coroutineScope {
-        val isExHentai = manga.thumbnail_url?.endsWith("#") == true
+        val isExHentai = manga.thumbnailUrl?.endsWith("#") == true
         val related = if (fetchChapters && !isExHentai) {
             async { client.get(sectionUrl("related", manga.url), Fetch.DOCUMENT, ensureSuccess = false) }
         } else {
@@ -99,7 +99,7 @@ abstract class HenChan : MultiChan() {
                     SChapter.create().apply {
                         url = manga.url
                         name = "Chapter"
-                        chapter_number = 1f
+                        chapterNumber = 1f
                     },
                 )
             }
@@ -122,8 +122,8 @@ abstract class HenChan : MultiChan() {
             val chap = SChapter.create()
             chap.setUrlWithoutDomain(responseUrl)
             chap.name = relatedPage.selectFirst("a.title_top_a")!!.text()
-            chap.chapter_number = 1F
-            chap.date_upload = uploadDate
+            chap.chapterNumber = 1F
+            chap.dateUpload = uploadDate
             return listOf(chap)
         }
 
@@ -136,8 +136,8 @@ abstract class HenChan : MultiChan() {
                 .substringAfter(" похожий на ")
                 .replace("\\\"", "\"")
                 .replace("\'", "'")
-            chap.chapter_number = 1F
-            chap.date_upload = uploadDate
+            chap.chapterNumber = 1F
+            chap.dateUpload = uploadDate
             return listOf(chap)
         }
 
@@ -162,7 +162,7 @@ abstract class HenChan : MultiChan() {
         val aElement = element.selectFirst("h2 a")!!
         setUrlWithoutDomain(aElement.attr("abs:href"))
         name = aElement.attrOrNull("title")!!
-        chapter_number = chapterNumberRegex.find(name)?.groupValues?.get(2)?.toFloat() ?: -1F
+        chapterNumber = chapterNumberRegex.find(name)?.groupValues?.get(2)?.toFloat() ?: -1F
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

@@ -5,16 +5,16 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -59,9 +59,9 @@ abstract class HotComics :
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(::imageBackupInterceptor)
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/$lang/ranking", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/$lang/ranking", Fetch.DOCUMENT).asJsoup())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/$lang/new", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/$lang/new", Fetch.DOCUMENT).asJsoup())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
@@ -82,7 +82,7 @@ abstract class HotComics :
         val entries = document.select("li[itemtype*=ComicSeries]:not(.no-comic) > a").map { element ->
             SManga.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
-                thumbnail_url = element.selectFirst("div.visual img")?.imgAttr()
+                thumbnailUrl = element.selectFirst("div.visual img")?.imgAttr()
                 title = element.selectFirst("div.main-text > h4.title")!!.text()
             }
         }
@@ -103,10 +103,10 @@ abstract class HotComics :
         // Episode pages link back to the series under /en whatever their language
         val manga = SManga.create().apply { this.url = "/$lang/${seriesSegments[1]}/${seriesSegments[2]}" }
 
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -122,15 +122,15 @@ abstract class HotComics :
 
     private fun mangaDetailsParse(manga: SManga, document: Document) = manga.apply {
         title = document.selectFirst("h2.episode-title")!!.text()
-        thumbnail_url = document.selectFirst("meta[property=og:image]")?.absUrl("content")
+        thumbnailUrl = document.selectFirst("meta[property=og:image]")?.absUrl("content")
         author = document.selectFirst("p.type_box span.writer")?.text()?.removePrefix("Ⓒ")?.trim()
         genre = document.selectFirst("p.type_box span.type")?.text()
             ?.split("/")?.joinToString { it.trim() }
         val schedule = document.selectFirst("div.episode-contents header h2")?.text()
         status = when {
-            schedule == null -> SManga.UNKNOWN
-            "completed" in schedule || "abgeschlossen" in schedule -> SManga.COMPLETED
-            else -> SManga.ONGOING
+            schedule == null -> SManga.Status.UNKNOWN
+            "completed" in schedule || "abgeschlossen" in schedule -> SManga.Status.COMPLETED
+            else -> SManga.Status.ONGOING
         }
         description = MarkdownDescription.Builder()
             .info(schedule)
@@ -151,7 +151,7 @@ abstract class HotComics :
                         ?.takeUnless { seriesTitle.startsWith(it) }
                         ?.let { append(" - ", it) }
                 }
-                date_upload = dateFormat.tryParseDate(element.selectFirst(".cell-time")?.text())
+                dateUpload = dateFormat.tryParseDate(element.selectFirst(".cell-time")?.text())
             }
         }.reversed()
         val lockedCount = lockedCount(chapters, stored)

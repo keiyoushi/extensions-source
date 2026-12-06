@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.en.hdporncomics
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -30,9 +30,9 @@ import kotlin.time.Instant
 @Source
 abstract class HDPornComics : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = mangaListParse(client.get(listUrl("", page), Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = mangaListParse(client.get(listUrl("", page), Fetch.DOCUMENT).asJsoup())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = listUrl("", page).toHttpUrl().newBuilder().addQueryParameter("sort", "update").build()
         return mangaListParse(client.get(url, Fetch.DOCUMENT).asJsoup())
     }
@@ -54,7 +54,7 @@ abstract class HDPornComics : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(card.selectFirst("a[href]")!!.absUrl("href"))
                 title = card.selectFirst("h2")!!.text().cleanTitle()
-                thumbnail_url = card.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = card.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, document.selectFirst("a.next") != null)
@@ -74,7 +74,7 @@ abstract class HDPornComics : KeiSource() {
             .apply { this.url = path }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -87,7 +87,7 @@ abstract class HDPornComics : KeiSource() {
                     val link = row.selectFirst("a")!!
                     setUrlWithoutDomain(link.absUrl("href"))
                     name = link.text()
-                    date_upload = CHAPTER_DATE_FORMAT.tryParseDate(row.selectFirst("span")?.text(), ZoneOffset.UTC)
+                    dateUpload = CHAPTER_DATE_FORMAT.tryParseDate(row.selectFirst("span")?.text(), ZoneOffset.UTC)
                 }
             }
             SMangaUpdate(manhwaDetailsParse(document).apply { url = manga.url }, chapterList)
@@ -95,7 +95,7 @@ abstract class HDPornComics : KeiSource() {
             val chapter = SChapter.create().apply {
                 url = manga.url
                 name = "Chapter"
-                date_upload = Instant.tryParse(
+                dateUpload = Instant.tryParse(
                     document.selectFirst("script.yoast-schema-graph")?.data()
                         ?.let { DATE_MODIFIED_REGEX.find(it)?.groupValues?.get(1) },
                 )
@@ -108,10 +108,10 @@ abstract class HDPornComics : KeiSource() {
         title = document.selectFirst("h1")!!.text().cleanTitle()
         author = document.select("a[href*='/artist/'][rel=tag]").eachText().distinct().joinToString()
         genre = document.select("a[href*='/tag/'][rel=tag]").eachText().joinToString()
-        thumbnail_url = document.selectFirst("figure[itemprop=associatedMedia] img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("figure[itemprop=associatedMedia] img")?.absUrl("src")
         val ongoing = title.lowercase().let { "ongoing" in it || "updated" in it }
-        status = if (ongoing) SManga.ONGOING else SManga.COMPLETED
-        update_strategy = if (ongoing) UpdateStrategy.ALWAYS_UPDATE else UpdateStrategy.ONLY_FETCH_ONCE
+        status = if (ongoing) SManga.Status.ONGOING else SManga.Status.COMPLETED
+        updateStrategy = if (ongoing) UpdateStrategy.ALWAYS_UPDATE else UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     private fun manhwaDetailsParse(document: Document) = SManga.create().apply {
@@ -119,7 +119,7 @@ abstract class HDPornComics : KeiSource() {
         author = document.select("a[href*='/manhwa_author/']").eachText().joinToString()
         artist = document.select("a[href*='/manhwa_artist/']").eachText().joinToString()
         description = document.selectFirst("#summary")?.text()
-        thumbnail_url = document.selectFirst("img[src*='/cover/']")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("img[src*='/cover/']")?.absUrl("src")
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

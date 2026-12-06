@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.all.yabai
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -46,8 +46,8 @@ class GalleryItem(
     fun toSManga() = SManga.create().apply {
         title = name
         url = "/g/$slug"
-        thumbnail_url = cover
-        status = SManga.COMPLETED
+        thumbnailUrl = cover
+        status = SManga.Status.COMPLETED
     }
 }
 
@@ -77,19 +77,19 @@ class Gallery(
     fun toSManga() = SManga.create().apply {
         title = name
         url = "/g/$slug"
-        thumbnail_url = cover
+        thumbnailUrl = cover
         author = tags?.get("Group")?.joinToString { it.name }
         artist = tags?.get("Artist")?.joinToString { it.name }
         genre = tags?.filterKeys { it != "Group" && it != "Artist" }
             ?.flatMap { it.value }
             ?.joinToString { it.fullName ?: it.name }
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
     }
 
     fun toSChapter() = SChapter.create().apply {
         name = "Chapter"
         url = "/g/$slug"
-        date_upload = date?.toDate() ?: 0L
+        dateUpload = date?.toDate() ?: 0L
     }
 }
 

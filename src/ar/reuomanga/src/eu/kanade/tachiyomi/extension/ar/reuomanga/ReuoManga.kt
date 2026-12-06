@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.ar.reuomanga
 
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistManga
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import org.jsoup.nodes.Document
 
@@ -14,11 +14,11 @@ abstract class ReuoManga : ZeistManga() {
 
     override fun mangaDetailsParse(document: Document) = SManga.create().apply {
         title = document.selectFirst("#post-title")!!.text()
-        thumbnail_url = document.selectFirst("[data-separator] img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("[data-separator] img")?.absUrl("src")
         author = document.selectFirst("#tauther")?.text()
         genre = document.select("a[rel=tag]").eachText().joinToString().ifEmpty { null }
         // Only finished series have a status badge
-        status = if (document.select("span.capitalize").any { it.text() == "Completed" }) SManga.COMPLETED else SManga.UNKNOWN
+        status = if (document.select("span.capitalize").any { it.text() == "Completed" }) SManga.Status.COMPLETED else SManga.Status.UNKNOWN
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#syn_bod"))
             .field("سنة الإصدار", document.selectFirst("#trelease")?.text())

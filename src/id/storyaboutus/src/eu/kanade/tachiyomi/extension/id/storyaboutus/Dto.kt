@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.id.storyaboutus
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -17,13 +17,13 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = id
         title = this@MangaDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
         description = summary.ifEmpty { null }
         status = when (this@MangaDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "end" -> SManga.COMPLETED
-            "end-season", "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "end" -> SManga.Status.COMPLETED
+            "end-season", "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -38,7 +38,7 @@ class ChapterDto(
     fun toSChapter() = SChapter.create().apply {
         url = key
         name = label ?: "Chapter ${number.toString().removeSuffix(".0")}"
-        chapter_number = number
-        date_upload = uploadedAt
+        chapterNumber = number
+        dateUpload = uploadedAt
     }
 }

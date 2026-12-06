@@ -3,13 +3,13 @@ package eu.kanade.tachiyomi.extension.es.bloomscans
 import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesia
 import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.post
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import okhttp3.FormBody
 import okhttp3.HttpUrl
@@ -43,11 +43,11 @@ abstract class Bloomscans : MangaThemesia() {
     override val seriesStatusSelector = ".lrs-infotable tr:contains(Status) td:last-child"
     override val seriesGenreSelector = ".lrs-genre"
 
-    override fun String?.parseStatus(): Int = when (this) {
-        "En emisión" -> SManga.ONGOING
-        "Completed" -> SManga.COMPLETED
-        "Hiatus" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+    override fun String?.parseStatus(): SManga.Status = when (this) {
+        "En emisión" -> SManga.Status.ONGOING
+        "Completed" -> SManga.Status.COMPLETED
+        "Hiatus" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     override fun chapterListSelector() = "#lrs-native-chapterlist li"

@@ -6,16 +6,16 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstance
@@ -56,9 +56,9 @@ abstract class LezhinComics :
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == baseUrlHost }
         .addInterceptor(::pageInterceptor)
 
-    override suspend fun getPopularManga(page: Int): MangasPage = browse(ListFilter.POPULAR, page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = browse(ListFilter.POPULAR, page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = browse(ListFilter.LATEST, page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = browse(ListFilter.LATEST, page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) return search(page, query.trim(), filters.firstInstance<CompletedFilter>().state)
@@ -124,7 +124,7 @@ abstract class LezhinComics :
         return comicPage(manga).toSManga(manga).apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -166,7 +166,7 @@ abstract class LezhinComics :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = comicPage(manga).related()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = comicPage(manga).related()
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val viewer = viewer(chapter.url) ?: return emptyList()

@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.hentaiyoga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -30,9 +30,9 @@ abstract class HentaiYoga : KeiSource() {
     // The site lists series by update only
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(listUrl("manga", null, null, page))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(listUrl("manga", null, null, page))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val typeFilter = filters.firstInstanceOrNull<TypeFilter>()
@@ -44,10 +44,10 @@ abstract class HentaiYoga : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.first() !in URL_TYPES) return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() && it != "genre" } ?: return null
         val manga = SManga.create().apply { this.url = "/${url.pathSegments.first()}/$slug" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -58,7 +58,7 @@ abstract class HentaiYoga : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
                 name = element.selectFirst(".manga-chapter-list-title")!!.text()
-                date_upload = DATE_FORMAT.tryParseDate(element.selectFirst(".manga-chapter-list-meta")?.text(), ZoneOffset.UTC)
+                dateUpload = DATE_FORMAT.tryParseDate(element.selectFirst(".manga-chapter-list-meta")?.text(), ZoneOffset.UTC)
             }
         }
         return SMangaUpdate(parseDetails(document, manga.url, chapterList.size), chapterList)
@@ -73,18 +73,18 @@ abstract class HentaiYoga : KeiSource() {
     private fun parseDetails(document: Document, path: String, chapterCount: Int): SManga = SManga.create().apply {
         url = path
         title = document.selectFirst(".manga-title-section h1")!!.text()
-        thumbnail_url = document.selectFirst(".manga-thumbnail-large img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".manga-thumbnail-large img")?.absUrl("src")
         author = document.info("author")
         artist = document.info("artist")
         genre = document.select("dl.manhwa-info dd.manhwa-genres a").eachText().joinToString().ifEmpty { null }
         status = when (document.info("Status")?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         // Manga galleries have a single "Oneshot" chapter
-        if (status == SManga.COMPLETED || (path.startsWith("/manga/") && chapterCount == 1)) {
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        if (status == SManga.Status.COMPLETED || (path.startsWith("/manga/") && chapterCount == 1)) {
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".manga-description")?.textOrNull())
@@ -112,7 +112,7 @@ abstract class HentaiYoga : KeiSource() {
                 setUrlWithoutDomain(card.selectFirst("a.mcard-title-link")!!.absUrl("href"))
                 title = card.selectFirst(".mcard-title")!!.text()
                 // Cards ask the image service for a 400 px copy of the cover
-                thumbnail_url = card.selectFirst("img")?.absUrl("src")?.toHttpUrl()?.newBuilder()?.query(null)?.build()?.toString()
+                thumbnailUrl = card.selectFirst("img")?.absUrl("src")?.toHttpUrl()?.newBuilder()?.query(null)?.build()?.toString()
             }
         }
         return MangasPage(mangas, document.selectFirst("a[rel=next]") != null)

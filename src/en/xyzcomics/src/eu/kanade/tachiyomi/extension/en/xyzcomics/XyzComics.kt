@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.en.xyzcomics
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -23,12 +23,12 @@ abstract class XyzComics : KeiSource() {
 
     private class ArtistTagFilter : Filter.Text(ARTIST_TAG_FILTER_NAME)
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = if (page == 1) "$baseUrl/allsexkomix/" else "$baseUrl/allsexkomix/page/$page/"
         return parseMangaList(url)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val artistTag = filters.firstInstanceOrNull<ArtistTagFilter>()?.state?.trim()
@@ -59,12 +59,12 @@ abstract class XyzComics : KeiSource() {
         manga.title = titleEl.text().trim()
         val img = el.selectFirst("figure.post-image img.wp-post-image")
         if (img != null) {
-            manga.thumbnail_url = img.absUrl("data-src").ifEmpty { img.absUrl("src") }
+            manga.thumbnailUrl = img.absUrl("data-src").ifEmpty { img.absUrl("src") }
         }
         return manga
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -74,16 +74,16 @@ abstract class XyzComics : KeiSource() {
             val doc = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
             manga.title = doc.selectFirst("h1.post-title a, h1.post-title")?.text()
                 ?: doc.selectFirst("title")!!.text()
-            manga.thumbnail_url = doc.selectFirst(".pswp-gallery .pswp-gallery__item a[href]")
+            manga.thumbnailUrl = doc.selectFirst(".pswp-gallery .pswp-gallery__item a[href]")
                 ?.attr("abs:href")
             val tags = doc.select("a.post-tag-button")
             manga.genre = tags.joinToString(", ") { it.text().trim() }.ifEmpty { "" }
-            manga.status = SManga.UNKNOWN
+            manga.status = SManga.Status.UNKNOWN
         }
 
         val chapter = SChapter.create().apply {
             name = "Chapter 1"
-            chapter_number = 1f
+            chapterNumber = 1f
             setUrlWithoutDomain(manga.url)
         }
         return SMangaUpdate(manga, listOf(chapter))

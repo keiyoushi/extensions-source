@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.ja.spoilerplus
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -42,7 +42,7 @@ abstract class SpoilerPlus : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(ImageInterceptor())
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addPathSegment("ranking")
             .apply { if (page > 1) addPathSegment(page.toString()) }
@@ -51,7 +51,7 @@ abstract class SpoilerPlus : KeiSource() {
         return getMangaList(url)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(listUrl(page))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(listUrl(page))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val term = filters.filterIsInstance<TermFilter>().firstNotNullOfOrNull { filter -> filter.selected?.let { filter.path to it } }
@@ -82,10 +82,10 @@ abstract class SpoilerPlus : KeiSource() {
         val slug = url.pathSegments.first()
         if (url.host != baseUrl.toHttpUrl().host || !slug.endsWith("-raw-free")) return null
         val manga = SManga.create().apply { this.url = slug }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -99,12 +99,12 @@ abstract class SpoilerPlus : KeiSource() {
         val info = document.selectFirst("article#item-detail")!!
         url = slug
         title = info.selectFirst("h1.title-detail")!!.text().removeSuffix(TITLE_SUFFIX)
-        thumbnail_url = info.selectFirst("div.col-image img")?.attrOrNull("abs:src")
+        thumbnailUrl = info.selectFirst("div.col-image img")?.attrOrNull("abs:src")
         author = info.selectFirst("li.author p.col-xs-8")?.text()?.takeIf { it != "更新中" }
         status = when (info.selectFirst("li:has(i.fa-rss) p.col-xs-8")?.text()) {
-            "連載中" -> SManga.ONGOING
-            "完結" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "連載中" -> SManga.Status.ONGOING
+            "完結" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         genre = info.select("li.kind p.col-xs-8 a").map { it.text() }.distinct().joinToString()
 
@@ -127,7 +127,7 @@ abstract class SpoilerPlus : KeiSource() {
             val link = element.selectFirst("a")!!
             url = link.absUrl("href").toHttpUrl().pathSegments.filter { it.isNotEmpty() }.joinToString("/")
             name = link.text()
-            date_upload = parseDate(element.selectFirst("div.col-xs-4")?.text())
+            dateUpload = parseDate(element.selectFirst("div.col-xs-4")?.text())
         }
     }
 
@@ -192,7 +192,7 @@ abstract class SpoilerPlus : KeiSource() {
                 val link = element.selectFirst("h3 a")!!
                 this.url = link.absUrl("href").toHttpUrl().pathSegments.first()
                 title = link.text().removeSuffix(TITLE_SUFFIX)
-                thumbnail_url = element.selectFirst("div.image img")?.attrOrNull("abs:data-src")
+                thumbnailUrl = element.selectFirst("div.image img")?.attrOrNull("abs:data-src")
             }
         }
         return MangasPage(mangas, document.selectFirst("a[rel=next]") != null)

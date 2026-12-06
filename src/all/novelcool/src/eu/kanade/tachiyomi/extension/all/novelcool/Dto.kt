@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.novelcool
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -28,6 +28,6 @@ class Manga(
 ) {
     fun toSManga() = SManga.create().apply {
         title = name
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }

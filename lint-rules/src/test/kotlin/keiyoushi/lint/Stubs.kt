@@ -142,6 +142,32 @@ object Stubs {
         """,
     ).indented()
 
+    // Core's models: the same shape in core's package, which migrated sources use
+    val coreModel: TestFile = kotlin(
+        """
+        package keiyoushi.source.model
+
+        class SManga(
+            var url: String,
+            var title: String,
+            var thumbnailUrl: String? = null,
+            var description: String? = null,
+            var initialized: Boolean = false,
+        ) {
+            companion object { fun create(): SManga = TODO() }
+        }
+        class SChapter(
+            var url: String,
+            var name: String,
+            var chapterNumber: Float = -1f,
+        ) {
+            companion object { fun create(): SChapter = TODO() }
+        }
+        class Page(val index: Int, val url: String = "", var imageUrl: String? = null)
+        class MangasPage(val mangas: List<SManga>, val hasNextPage: Boolean)
+        """,
+    ).indented()
+
     val source: TestFile = kotlin(
         """
         package eu.kanade.tachiyomi.source.online
@@ -216,5 +242,5 @@ object Stubs {
         """,
     ).indented()
 
-    val all = arrayOf(androidExtra, androidContext, injekt, okhttp, jsoup, jsoupElements, jsoupParser, serialization, jsonElement, json, model, source, keiSource, network, android)
+    val all = arrayOf(androidExtra, androidContext, injekt, okhttp, jsoup, jsoupElements, jsoupParser, serialization, jsonElement, json, model, coreModel, source, keiSource, network, android)
 }

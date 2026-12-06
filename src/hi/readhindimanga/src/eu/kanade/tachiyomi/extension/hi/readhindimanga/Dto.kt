@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.hi.readhindimanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -28,14 +28,14 @@ class MangaDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = "/manga/$slug"
         title = this@MangaDto.title
-        thumbnail_url = "$baseUrl/api/vault/stream/cover/$slug"
+        thumbnailUrl = "$baseUrl/api/vault/stream/cover/$slug"
         author = authors.cleanNames()
         artist = artists.cleanNames()
         genre = genres?.withoutTypeTags()?.joinToString()
         status = when (this@MangaDto.status?.lowercase()) {
-            "completed" -> SManga.COMPLETED
-            "ongoing" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "completed" -> SManga.Status.COMPLETED
+            "ongoing" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)
@@ -76,8 +76,8 @@ class ApiChapterDto(
     fun toSChapter(slug: String) = SChapter.create().apply {
         url = "/manga/$slug/chapter/$id"
         name = title
-        chapter_number = number?.toFloat() ?: -1f
-        date_upload = Instant.tryParse(updatedAt)
+        chapterNumber = number?.toFloat() ?: -1f
+        dateUpload = Instant.tryParse(updatedAt)
     }
 }
 

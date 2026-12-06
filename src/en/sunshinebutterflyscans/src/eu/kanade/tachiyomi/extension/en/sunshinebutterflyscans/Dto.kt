@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.sunshinebutterflyscans
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -23,7 +23,7 @@ class EntryDto(
 ) {
     fun toSManga(cdnUrl: String): SManga = SManga.create().apply {
         title = series
-        thumbnail_url = cdnUrl + projectThumb
+        thumbnailUrl = cdnUrl + projectThumb
         url = "/projects?n=$projectName"
         description = buildString {
             projectDesc.nonEmpty()?.let { append(it) }
@@ -40,18 +40,18 @@ class EntryDto(
         initialized = true
     }
 
-    private fun String.toStatus(): Int = when (this) {
-        "current" -> SManga.ONGOING
-        "complete" -> SManga.COMPLETED
-        "dropped" -> SManga.CANCELLED
-        "licensed" -> SManga.LICENSED
-        else -> SManga.UNKNOWN
+    private fun String.toStatus(): SManga.Status = when (this) {
+        "current" -> SManga.Status.ONGOING
+        "complete" -> SManga.Status.COMPLETED
+        "dropped" -> SManga.Status.CANCELLED
+        "licensed" -> SManga.Status.LICENSED
+        else -> SManga.Status.UNKNOWN
     }
 
     fun toSChapter(): SChapter = SChapter.create().apply {
         name = chapterName
-        chapter_number = num.toFloat()
-        date_upload = timestamp.nonEmpty()?.toLong()?.times(1000) ?: 0L
+        chapterNumber = num.toFloat()
+        dateUpload = timestamp.nonEmpty()?.toLong()?.times(1000) ?: 0L
         url = "/read?series=$projectName&num=$num"
     }
 }

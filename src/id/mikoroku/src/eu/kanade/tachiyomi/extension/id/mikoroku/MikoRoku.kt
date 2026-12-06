@@ -2,10 +2,6 @@ package eu.kanade.tachiyomi.extension.id.mikoroku
 
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.firestore.Firestore
 import keiyoushi.firestore.FirestoreDocument
@@ -15,7 +11,11 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
@@ -47,9 +47,9 @@ abstract class MikoRoku : KeiSource() {
 
     private val firestore = Firestore(FIREBASE_PROJECT, apiKey = FIREBASE_API_KEY, appId = FIREBASE_APP_ID, client = { client }, headers = { headers })
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(fetchCatalog().sortedByDescending { it.rating ?: 0.0 }.map { it.toSManga() }, false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(fetchCatalog().sortedByDescending { it.rating ?: 0.0 }.map { it.toSManga() }, false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val type = filters.firstInstanceOrNull<TypeFilter>()?.selected
@@ -91,7 +91,7 @@ abstract class MikoRoku : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/series/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -171,7 +171,7 @@ abstract class MikoRoku : KeiSource() {
     override val supportsRelatedMangas = true
 
     // The site's Recommendations: most shared genres, ties in FNV-1a order of "<slug>:<other slug>"
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val catalog = fetchCatalog()
         val current = catalog.firstOrNull { it.slug == manga.url }
         val genres = current?.genres.orEmpty().mapTo(mutableSetOf()) { it.trim().lowercase() }
@@ -267,7 +267,7 @@ abstract class MikoRoku : KeiSource() {
     private fun ChapterRow.toSChapter(slug: String, pagesChapterId: String?) = SChapter.create().apply {
         url = "$slug/$number"
         name = this@toSChapter.name
-        date_upload = date
+        dateUpload = date
         memo = buildJsonObject {
             if (pagesChapterId != null) put("chapterId", pagesChapterId) else put("postId", postId)
         }

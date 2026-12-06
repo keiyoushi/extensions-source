@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.id.shinigami
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -45,7 +45,7 @@ abstract class Shinigami : KeiSource() {
 
     // ====================== Popular ======================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$apiUrl/v1/manga/list".toHttpUrl().newBuilder()
             .addQueryParameter("offset", ((page - 1) * 30).toString())
             .addQueryParameter("limit", "30")
@@ -58,7 +58,7 @@ abstract class Shinigami : KeiSource() {
 
     // ====================== Latest ======================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$apiUrl/v1/manga/list".toHttpUrl().newBuilder()
             .addQueryParameter("offset", ((page - 1) * 30).toString())
             .addQueryParameter("limit", "30")
@@ -102,7 +102,7 @@ abstract class Shinigami : KeiSource() {
 
     private fun mangaFromObject(obj: ShinigamiBrowseDataDto): SManga = SManga.create().apply {
         title = obj.title
-        thumbnail_url = obj.thumbnail
+        thumbnailUrl = obj.thumbnail
         url = obj.mangaId
     }
 
@@ -121,10 +121,10 @@ abstract class Shinigami : KeiSource() {
         val manga = SManga.create().apply {
             this.url = id
         }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -159,7 +159,7 @@ abstract class Shinigami : KeiSource() {
 
         return manga.apply {
             mangaDetails.title?.takeIf { it.isNotBlank() }?.let { title = it }
-            mangaDetails.thumbnail?.let { thumbnail_url = it }
+            mangaDetails.thumbnail?.let { thumbnailUrl = it }
             author = mangaDetails.taxonomy["Author"]?.joinToString { it.name }.orEmpty()
             artist = mangaDetails.taxonomy["Artist"]?.joinToString { it.name }.orEmpty()
             status = mangaDetails.status.toStatus()
@@ -186,11 +186,11 @@ abstract class Shinigami : KeiSource() {
         }
     }
 
-    private fun Int.toStatus(): Int = when (this) {
-        1 -> SManga.ONGOING
-        2 -> SManga.COMPLETED
-        3 -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+    private fun Int.toStatus(): SManga.Status = when (this) {
+        1 -> SManga.Status.ONGOING
+        2 -> SManga.Status.COMPLETED
+        3 -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     private suspend fun fetchChapterList(manga: SManga): List<SChapter> {
@@ -213,9 +213,9 @@ abstract class Shinigami : KeiSource() {
     }
 
     private fun chapterFromObject(obj: ShinigamiChapterListDataDto): SChapter = SChapter.create().apply {
-        date_upload = Instant.tryParse(obj.date)
+        dateUpload = Instant.tryParse(obj.date)
         name = "Chapter ${obj.name.toString().removeSuffix(".0")} ${obj.title}".trim()
-        chapter_number = obj.name.toFloat()
+        chapterNumber = obj.name.toFloat()
         url = obj.chapterId
     }
 

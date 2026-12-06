@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ja.twi4
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -31,7 +31,7 @@ abstract class Twi4 : KeiSource() {
     // Both latest and popular only lists 4 manga in total
     // As the full catalog is consists of less than 50 manga, it is not worth implementing
     // We'll just list all manga in the catalog instead
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val doc = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         // Manga that are recently updated don't show up on the full catalog
         // So we'll need to parse the recent updates section as well
@@ -40,26 +40,26 @@ abstract class Twi4 : KeiSource() {
         val ret = mangas.mapNotNull { manga ->
             val a = manga.selectFirst("div.hgroup > h3 > a") ?: return@mapNotNull null
             SManga.create().apply {
-                thumbnail_url = manga.selectFirst("div.figgroup > figure > a > img")?.attr("abs:src")
+                thumbnailUrl = manga.selectFirst("div.figgroup > figure > a > img")?.attr("abs:src")
                 setUrlWithoutDomain(a.attr("abs:href"))
                 title = a.text()
                 author = manga.selectFirst("div.hgroup > p")?.text()
                 status = if (manga.selectFirst("ul > li:last-child > em.is-completed") == null) {
-                    SManga.ONGOING
+                    SManga.Status.ONGOING
                 } else {
-                    SManga.COMPLETED
+                    SManga.Status.COMPLETED
                 }
             }
         }
         return MangasPage(ret, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // There is no search functionality in the site
     // It is possible to implement something rudimentary for search to function
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val mp = getPopularManga(page)
+        val mp = getPopularMangaList(page)
         return mp.copy(
             mangas = mp.mangas.filter {
                 it.title.contains(query, true)
@@ -72,7 +72,7 @@ abstract class Twi4 : KeiSource() {
         val slug = url.pathSegments.getOrNull(2) ?: return null
         // Explicitly ignore anything that ends with .html or starts with zadankai
         // These will include the completed manga page, about page and zadankai submissions
-        // For reasons to exclude zadankai, see getPopularManga()
+        // For reasons to exclude zadankai, see getPopularMangaList()
 
         // There will still be some urls that would accidentally activate the intent (like the news page),
         // but there's no way to avoid it.
@@ -88,7 +88,7 @@ abstract class Twi4 : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = hostRoot + manga.url
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -108,14 +108,14 @@ abstract class Twi4 : KeiSource() {
         )
     }
 
-    private fun parseStatus(doc: Document, mangaUrl: String): Int {
+    private fun parseStatus(doc: Document, mangaUrl: String): SManga.Status {
         val mangas = doc.select("#lineup_recent > div > section, #lineup > div > section:not(.zadankai):not([id])")
         val entry = mangas.firstOrNull { it.selectFirst("div.hgroup > h3 > a")?.attr("href") == mangaUrl }
 
         return if (entry?.selectFirst("ul > li:last-child > em.is-completed") == null) {
-            SManga.ONGOING
+            SManga.Status.ONGOING
         } else {
-            SManga.COMPLETED
+            SManga.Status.COMPLETED
         }
     }
 
@@ -126,7 +126,7 @@ abstract class Twi4 : KeiSource() {
         val match = TITLE_REGEX.matchEntire(document.title())
         title = match?.groups?.get(1)?.value ?: document.title()
         // Twi4 uses the exact same thumbnail at both the main page and manga details
-        thumbnail_url = document.selectFirst("#introduction > header > div > h2 > img")?.attr("abs:src")
+        thumbnailUrl = document.selectFirst("#introduction > header > div > h2 > img")?.attr("abs:src")
         description = document.selectFirst("#introduction > div > div > p")?.text()
 
         // Determine who are the authors and artists
@@ -162,10 +162,10 @@ abstract class Twi4 : KeiSource() {
 
             SChapter.create().apply {
                 if (chapNumber != null) {
-                    this.chapter_number = chapNumber.toFloat()
+                    this.chapterNumber = chapNumber.toFloat()
                     this.name = "${chapNumber.toInt()} - ${match.groups[1]?.value}"
                     // We can't determine the upload date from the website
-                    // Leaving date_upload unset
+                    // Leaving dateUpload unset
                 } else {
                     this.name = a.text()
                 }
@@ -173,7 +173,7 @@ abstract class Twi4 : KeiSource() {
             }
         }
 
-        return ret.sortedByDescending { it.chapter_number }
+        return ret.sortedByDescending { it.chapterNumber }
     }
 
     override fun getChapterUrl(chapter: SChapter): String = hostRoot + chapter.url

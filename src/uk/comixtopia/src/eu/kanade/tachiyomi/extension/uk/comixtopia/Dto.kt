@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.uk.comixtopia
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -23,7 +23,7 @@ class TitlesList(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = ukrainianName
-        thumbnail_url = "$IMG_HOST/$cover"
+        thumbnailUrl = "$IMG_HOST/$cover"
     }
 }
 
@@ -47,7 +47,7 @@ class MangaFull(
     fun toSManga(): SManga = SManga.create().apply {
         url = slug
         title = ukrainianName
-        thumbnail_url = "$IMG_HOST/$cover"
+        thumbnailUrl = "$IMG_HOST/$cover"
         description = buildString {
             originalName?.let { append("**Оригінальна назва**: $it\n") }
             votes?.map { it.rating }?.takeIf { it.isNotEmpty() }?.let { ratings ->
@@ -63,9 +63,9 @@ class MangaFull(
             genres?.map { it.name }?.let { addAll(it) }
         }.joinToString()
         status = when (this@MangaFull.status) {
-            "ongoing" -> SManga.ONGOING
-            "finished" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "finished" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -73,8 +73,8 @@ class MangaFull(
         SChapter.create().apply {
             url = chapter.id.toString()
             name = "Розділ #${chapter.number}"
-            chapter_number = chapter.number.toFloat()
-            date_upload = Instant.tryParse(chapter.createdAt)
+            chapterNumber = chapter.number.toFloat()
+            dateUpload = Instant.tryParse(chapter.createdAt)
             scanlator = chapter.translator.takeIf { it.isNotBlank() }
             memo = buildJsonObject {
                 put("pages", chapter.images.orEmpty().map { "$IMG_HOST/$it" }.toJsonElement())

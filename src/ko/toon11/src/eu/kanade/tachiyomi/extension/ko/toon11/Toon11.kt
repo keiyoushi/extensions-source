@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.ko.toon11
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -28,27 +28,27 @@ import java.util.Locale
 @Source
 abstract class Toon11 : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/bbs/board.php?bo_table=toon_c&is_over=0", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("li[data-id]").map { element ->
             SManga.create().apply {
                 title = element.selectFirst(".homelist-title")!!.text()
                 url = mangaUrl(title, element.attr("data-id"))
-                thumbnail_url = element.selectFirst(".homelist-thumb")?.absUrl("data-mobile-image")
+                thumbnailUrl = element.selectFirst(".homelist-thumb")?.absUrl("data-mobile-image")
             }
         }
         val hasNextPage = document.selectFirst(".pg_end") != null
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/bbs/board.php?bo_table=toon_c&sord=&type=upd&page=$page", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("li[data-id]").map { element ->
             SManga.create().apply {
                 title = element.selectFirst(".homelist-title")!!.text()
                 url = mangaUrl(title, element.attr("data-id"))
                 element.selectFirst(".homelist-thumb")?.also {
-                    thumbnail_url = "https:" + it.attr("style").substringAfter("url('").substringBefore("')")
+                    thumbnailUrl = "https:" + it.attr("style").substringAfter("url('").substringBefore("')")
                 }
             }
         }
@@ -83,7 +83,7 @@ abstract class Toon11 : KeiSource() {
                 title = element.selectFirst(".homelist-title")!!.text()
                 url = mangaUrl(title, element.attr("data-id"))
                 element.selectFirst(".homelist-thumb")?.also {
-                    thumbnail_url = "https:" + it.attr("style").substringAfter("url('").substringBefore("')")
+                    thumbnailUrl = "https:" + it.attr("style").substringAfter("url('").substringBefore("')")
                 }
             }
         }
@@ -106,7 +106,7 @@ abstract class Toon11 : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -122,17 +122,17 @@ abstract class Toon11 : KeiSource() {
 
     private fun parseMangaDetails(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst("h2.title")!!.text()
-        thumbnail_url = document.selectFirst("img.banner")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("img.banner")?.absUrl("src")
         document.selectFirst("span:contains(분류) + span")?.also { status = parseStatus(it.text()) }
         document.selectFirst("span:contains(작가) + span")?.also { author = it.text() }
         document.selectFirst("span:contains(소개) + span")?.also { description = it.text() }
         document.selectFirst("span:contains(장르) + span")?.also { genre = it.text().split(",").joinToString { s -> s.trim() } }
     }
 
-    private fun parseStatus(element: String): Int = when {
-        "완결" in element -> SManga.COMPLETED
-        "주간" in element || "월간" in element || "연재" in element || "격주" in element -> SManga.ONGOING
-        else -> SManga.UNKNOWN
+    private fun parseStatus(element: String): SManga.Status = when {
+        "완결" in element -> SManga.Status.COMPLETED
+        "주간" in element || "월간" in element || "연재" in element || "격주" in element -> SManga.Status.ONGOING
+        else -> SManga.Status.UNKNOWN
     }
 
     private suspend fun parseChapterList(document: Document): List<SChapter> {
@@ -162,7 +162,7 @@ abstract class Toon11 : KeiSource() {
                 url = it.attr("onclick").substringAfter("location.href='.").substringBefore("'")
                 name = it.selectFirst(".episode-title")!!.text()
             }
-            dateEl?.also { date_upload = dateFormat.tryParseDate(it.ownText()) }
+            dateEl?.also { dateUpload = dateFormat.tryParseDate(it.ownText()) }
         }
     }
 

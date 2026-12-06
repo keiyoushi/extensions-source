@@ -3,16 +3,16 @@ package eu.kanade.tachiyomi.extension.es.ragnascans
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
@@ -44,13 +44,13 @@ abstract class RagnaScans : KeiSource() {
     private val dateFormat = DateTimeFormatter.ofPattern("dd MMMM, yyyy", Locale.forLanguageTag("es")).withZone(ZoneId.of("UTC"))
 
     // ============================== Popular ==============================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/directorio.php?page=$page&orden=vistas&q=", Fetch.DOCUMENT).asJsoup()
         return parseMangaList(document)
     }
 
     // ============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/directorio.php?page=$page&orden=actualizado&q=", Fetch.DOCUMENT).asJsoup()
         return parseMangaList(document)
     }
@@ -60,7 +60,7 @@ abstract class RagnaScans : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
                 title = element.selectFirst(".mod-card-title")!!.text()
-                thumbnail_url = element.selectFirst(".mod-card-cover")?.absUrl("src")
+                thumbnailUrl = element.selectFirst(".mod-card-cover")?.absUrl("src")
             }
         }
         val hasNextPage = document.selectFirst(".mod-pg-btn:contains(Sig)") != null
@@ -112,7 +112,7 @@ abstract class RagnaScans : KeiSource() {
     }
 
     // ============================== Details ==============================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -129,7 +129,7 @@ abstract class RagnaScans : KeiSource() {
 
     private fun parseMangaDetails(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst("h1")!!.text()
-        thumbnail_url = document.selectFirst(".cover-wrapper img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".cover-wrapper img")?.absUrl("src")
 
         author = document.selectFirst(".flex.flex-wrap.items-center.gap-x-3 span:contains(Autor:)")?.text()?.substringAfter("Autor:")?.trim()
         artist = document.selectFirst(".flex.flex-wrap.items-center.gap-x-3 span:contains(Ilustrador:)")?.text()?.substringAfter("Ilustrador:")?.trim()
@@ -145,11 +145,11 @@ abstract class RagnaScans : KeiSource() {
             ?.selectFirst(".meta-value")?.text()?.lowercase()
 
         status = when (statusText) {
-            "emision", "en emisión", "en emision" -> SManga.ONGOING
-            "finalizado" -> SManga.COMPLETED
-            "hiatus", "pausado" -> SManga.ON_HIATUS
-            "cancelado" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "emision", "en emisión", "en emision" -> SManga.Status.ONGOING
+            "finalizado" -> SManga.Status.COMPLETED
+            "hiatus", "pausado" -> SManga.Status.ON_HIATUS
+            "cancelado" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
 
         // Memo slug to skip 301
@@ -172,7 +172,7 @@ abstract class RagnaScans : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
                 name = element.selectFirst(".chapter-item-title h4")!!.text().removeSuffix(".00")
-                date_upload = dateFormat.tryParseDate(element.selectFirst(".chapter-item-date")?.text())
+                dateUpload = dateFormat.tryParseDate(element.selectFirst(".chapter-item-date")?.text())
             }
         }
     }

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.id.siimanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -50,13 +50,13 @@ class ComicDto(
 
     private fun SManga.applyListFields() {
         title = this@ComicDto.title
-        thumbnail_url = coverUrl?.toHttpUrl()?.newBuilder()?.fragment(slug)?.build()?.toString()
+        thumbnailUrl = coverUrl?.toHttpUrl()?.newBuilder()?.fragment(slug)?.build()?.toString()
         genre = (listOfNotNull(type?.lowercase()?.replaceFirstChar(Char::titlecase)) + genres).distinct().takeIf { it.isNotEmpty() }?.joinToString()
         status = when (this@ComicDto.status) {
-            "ONGOING" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            "HIATUS" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ONGOING" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -95,8 +95,8 @@ class ChapterDto(
             append(this@ChapterDto.name)
             title?.takeIf(String::isNotBlank)?.let { append(" - ", it) }
         }
-        chapter_number = number
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = number
+        dateUpload = Instant.tryParse(publishedAt)
         memo = buildJsonObject { put(MEMO_MANGA_PATH, mangaPath) }
     }
 }

@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.extension.es.akaya
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
@@ -49,14 +49,14 @@ abstract class Akaya : KeiSource() {
 
         response
     }.rateLimit(1, 1.seconds)
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList(
         client.get(
             "$baseUrl/collection/6aadb3142d515?page=$page",
             Fetch.DOCUMENT,
         ),
     )
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaList(
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList(
         client.get("$baseUrl/explorer/all?page=$page", Fetch.DOCUMENT),
     )
 
@@ -270,7 +270,7 @@ abstract class Akaya : KeiSource() {
                 SManga.create().apply {
                     setUrlWithoutDomain(link.attr("href"))
                     this.title = title
-                    thumbnail_url = image?.absUrl("src")
+                    thumbnailUrl = image?.absUrl("src")
                 }
             }
             .distinctBy { it.url }
@@ -302,7 +302,7 @@ abstract class Akaya : KeiSource() {
                     title = image.attr("alt").ifBlank {
                         element.selectFirst("h1")?.text().orEmpty()
                     }
-                    thumbnail_url = image.attr("abs:src")
+                    thumbnailUrl = image.attr("abs:src")
                 }
             }
 
@@ -320,7 +320,7 @@ abstract class Akaya : KeiSource() {
         GenreFilter(),
     )
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -376,13 +376,13 @@ abstract class Akaya : KeiSource() {
 
             status = when {
                 statusText.contains("finalizada", ignoreCase = true) ->
-                    SManga.COMPLETED
+                    SManga.Status.COMPLETED
 
                 statusText.contains("cancelada", ignoreCase = true) ->
-                    SManga.CANCELLED
+                    SManga.Status.CANCELLED
 
                 else ->
-                    SManga.ONGOING
+                    SManga.Status.ONGOING
             }
 
             description = document
@@ -392,7 +392,7 @@ abstract class Akaya : KeiSource() {
                 ?.trim()
                 .orEmpty()
 
-            thumbnail_url = document
+            thumbnailUrl = document
                 .selectFirst("meta[property=og:image]")
                 ?.attr("content")
                 ?.replace("/chapters/", "/content/")
@@ -423,7 +423,7 @@ abstract class Akaya : KeiSource() {
                 SChapter.create().apply {
                     setUrlWithoutDomain(url)
                     name = chapterName
-                    date_upload = dateFormatter.tryParseDate(date)
+                    dateUpload = dateFormatter.tryParseDate(date)
                 }
             }
     }

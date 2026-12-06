@@ -6,16 +6,16 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -80,7 +80,7 @@ abstract class CuuTruyenMoe :
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaPage(client.get("$baseUrl/tim-kiem?sort=-views&filter[status]=2,1&page=$page", Fetch.DOCUMENT))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaPage(client.get("$baseUrl/tim-kiem?sort=-views&filter[status]=2,1&page=$page", Fetch.DOCUMENT))
 
     private fun parseMangaPage(response: Response): MangasPage {
         val document = response.asJsoup()
@@ -90,7 +90,7 @@ abstract class CuuTruyenMoe :
                 val linkElement = element.selectFirst("div.p-2 a")!!
                 setUrlWithoutDomain(linkElement.absUrl("href"))
                 title = linkElement.text()
-                thumbnail_url = element.selectFirst("div.cover")?.extractBackgroundImage()
+                thumbnailUrl = element.selectFirst("div.cover")?.extractBackgroundImage()
             }
         }
 
@@ -102,7 +102,7 @@ abstract class CuuTruyenMoe :
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaPage(client.get("$baseUrl/tim-kiem?sort=-updated_at&filter[status]=2,1&page=$page", Fetch.DOCUMENT))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaPage(client.get("$baseUrl/tim-kiem?sort=-updated_at&filter[status]=2,1&page=$page", Fetch.DOCUMENT))
 
     // =============================== Search ===============================
 
@@ -162,7 +162,7 @@ abstract class CuuTruyenMoe :
         title = document.selectFirst("span.grow.text-lg")!!.text()
         author = document.selectFirst("a[href*=/tac-gia/]")?.text()
         genre = document.select("div.mt-2.flex.flex-wrap.gap-1 a[href*=/the-loai/]").joinToString { it.text() }
-        thumbnail_url = document.selectFirst("div.cover-frame div.cover, div.cover-frame")?.extractBackgroundImage()
+        thumbnailUrl = document.selectFirst("div.cover-frame div.cover, div.cover-frame")?.extractBackgroundImage()
         description = document.selectFirst("div.mg-plot")?.select("p")
             ?.drop(1)
             ?.joinToString("\n") { it.text() }
@@ -173,11 +173,11 @@ abstract class CuuTruyenMoe :
             ?.text()
             ?.let { statusText ->
                 when {
-                    statusText.contains("Đã hoàn thành") -> SManga.COMPLETED
-                    statusText.contains("Đang tiến hành") -> SManga.ONGOING
-                    else -> SManga.UNKNOWN
+                    statusText.contains("Đã hoàn thành") -> SManga.Status.COMPLETED
+                    statusText.contains("Đang tiến hành") -> SManga.Status.ONGOING
+                    else -> SManga.Status.UNKNOWN
                 }
-            } ?: SManga.UNKNOWN
+            } ?: SManga.Status.UNKNOWN
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -187,10 +187,10 @@ abstract class CuuTruyenMoe :
         val manga = SManga.create().apply {
             setUrlWithoutDomain("/truyen/$slug")
         }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga()
+        return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -207,7 +207,7 @@ abstract class CuuTruyenMoe :
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
         val relatedSection = document.select("h5")
             .firstOrNull { it.text() == "Có thể bạn thích" }
@@ -220,7 +220,7 @@ abstract class CuuTruyenMoe :
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = card.selectFirst("div.cover-sm")?.extractBackgroundImage()
+                thumbnailUrl = card.selectFirst("div.cover-sm")?.extractBackgroundImage()
             }
         }.distinctBy { it.url }
     }
@@ -238,7 +238,7 @@ abstract class CuuTruyenMoe :
             SChapter.create().apply {
                 setUrlWithoutDomain(chapterElement.absUrl("href"))
                 name = chapterName
-                date_upload = dateFormat.tryParse(chapterElement.selectFirst("span.timeago[datetime]")?.attr("datetime"))
+                dateUpload = dateFormat.tryParse(chapterElement.selectFirst("span.timeago[datetime]")?.attr("datetime"))
             }
         }.distinctBy { it.url }
     }

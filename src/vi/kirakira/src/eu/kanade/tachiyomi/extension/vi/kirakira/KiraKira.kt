@@ -5,17 +5,17 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.head
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
@@ -52,11 +52,11 @@ abstract class KiraKira :
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getGenreMangaList(page, sort = "views")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getGenreMangaList(page, sort = "views")
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getGenreMangaList(page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getGenreMangaList(page)
 
     // ============================== Search ===============================
 
@@ -106,14 +106,14 @@ abstract class KiraKira :
             title = slug
             setUrlWithoutDomain("/comics/$slug")
         }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga()
+        return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl${manga.url}"
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl${chapter.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -125,7 +125,7 @@ abstract class KiraKira :
         val updatedManga = SManga.create().apply {
             setUrlWithoutDomain("/comics/$slug")
             title = payload.title
-            thumbnail_url = payload.thumbnail?.ifBlank { null } ?: payload.bannerImageUrl?.ifBlank { null }
+            thumbnailUrl = payload.thumbnail?.ifBlank { null } ?: payload.bannerImageUrl?.ifBlank { null }
             author = payload.authors
             status = parseStatus(payload.status)
             genre = payload.genres.mapNotNull { it.name }.joinToString().ifEmpty { null }
@@ -138,12 +138,12 @@ abstract class KiraKira :
         )
     }
 
-    private fun parseStatus(statusText: String?): Int = when {
-        statusText == null -> SManga.UNKNOWN
-        statusText.equals("updating", true) -> SManga.ONGOING
-        statusText.equals("ongoing", true) -> SManga.ONGOING
-        statusText.equals("completed", true) -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(statusText: String?): SManga.Status = when {
+        statusText == null -> SManga.Status.UNKNOWN
+        statusText.equals("updating", true) -> SManga.Status.ONGOING
+        statusText.equals("ongoing", true) -> SManga.Status.ONGOING
+        statusText.equals("completed", true) -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun extractComicSlug(url: String): String? = comicSlugRegex.find(url)?.groupValues?.getOrNull(1) ?: url.substringBefore('/').takeIf { it.isNotBlank() }
@@ -167,7 +167,7 @@ abstract class KiraKira :
                     }
                 }
                 setUrlWithoutDomain(chapterUrl)
-                date_upload = chapterDate
+                dateUpload = chapterDate
             }
         }
     }

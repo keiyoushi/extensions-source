@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.rawkumame
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -15,7 +15,7 @@ class SeriesCardDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = slug
         title = this@SeriesCardDto.title
-        thumbnail_url = cover?.let { baseUrl + it }
+        thumbnailUrl = cover?.let { baseUrl + it }
     }
 }
 
@@ -36,16 +36,16 @@ class SeriesDto(
     fun toSMangaDetails(baseUrl: String) = SManga.create().apply {
         url = slug
         title = this@SeriesDto.title
-        thumbnail_url = cover?.let { baseUrl + it }
+        thumbnailUrl = cover?.let { baseUrl + it }
         author = this@SeriesDto.author
         artist = this@SeriesDto.artist
         genre = (genres + listOfNotNull(type?.replaceFirstChar { it.uppercase() })).joinToString()
         status = when (this@SeriesDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = buildString {
             synopsis?.let { append(it) }
@@ -71,8 +71,8 @@ class ChapterDto(
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
         url = "$mangaSlug/$slug"
         name = "Chapter ${number.toString().removeSuffix(".0")}"
-        chapter_number = number
-        date_upload = Instant.tryParse(translatedAt ?: releasedAt)
+        chapterNumber = number
+        dateUpload = Instant.tryParse(translatedAt ?: releasedAt)
     }
 }
 

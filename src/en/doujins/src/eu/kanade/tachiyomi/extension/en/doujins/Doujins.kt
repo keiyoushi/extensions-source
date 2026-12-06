@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.en.doujins
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.parseAs
@@ -26,7 +26,7 @@ import java.util.Locale
 @Source
 abstract class Doujins : KeiSource() {
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -52,8 +52,8 @@ abstract class Doujins : KeiSource() {
 
             val date = dateAndPageCountString.substringBefore(" • ")
             for (dateFormat in MANGA_DETAILS_DATE_FORMAT) {
-                if (date_upload == 0L) {
-                    date_upload = dateFormat.tryParseDate(date)
+                if (dateUpload == 0L) {
+                    dateUpload = dateFormat.tryParseDate(date)
                 } else {
                     break
                 }
@@ -63,7 +63,7 @@ abstract class Doujins : KeiSource() {
         return SMangaUpdate(manga, listOf(chapter))
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val mangas = client.get(getLatestPageUrl(page), Fetch.XHR).parseAs<FoldersDto>().folders.map {
             SManga.create().apply {
                 setUrlWithoutDomain(it.link)
@@ -71,7 +71,7 @@ abstract class Doujins : KeiSource() {
                 artist = it.artistList
                 author = artist
                 genre = it.tags.joinToString(", ") { it.tag }
-                thumbnail_url = it.thumbnail2
+                thumbnailUrl = it.thumbnail2
             }
         }
         return MangasPage(mangas, true)
@@ -97,7 +97,7 @@ abstract class Doujins : KeiSource() {
         }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseGalleryPage(client.get("$baseUrl/top/month", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseGalleryPage(client.get("$baseUrl/top/month", Fetch.DOCUMENT).asJsoup())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val seriesFilter = filters.firstInstance<SeriesFilter>()
@@ -137,7 +137,7 @@ abstract class Doujins : KeiSource() {
                     artist = it.parent()!!.nextElementSibling()!!.select(".single-line strong").last()
                         ?.text()?.substringAfter("Artist: ")
                     author = artist
-                    thumbnail_url = it.select("img").attr("srcset")
+                    thumbnailUrl = it.select("img").attr("srcset")
                 }
             },
             if (pagination != null) {

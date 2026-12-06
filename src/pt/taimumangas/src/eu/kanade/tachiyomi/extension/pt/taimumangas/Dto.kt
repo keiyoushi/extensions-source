@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.pt.taimumangas
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -112,20 +112,20 @@ internal fun UpdatesResponse.toMangasPage(): MangasPage = MangasPage(items.map {
 internal fun SeriesSummary.toSManga(): SManga = SManga.create().apply {
     url = identifier
     title = this@toSManga.title
-    thumbnail_url = cover
+    thumbnailUrl = cover
     status = parseStatus(this@toSManga.status)
 }
 
 internal fun UpdateSummary.toSManga(): SManga = SManga.create().apply {
     url = seriesIdentifier
     title = seriesTitle
-    thumbnail_url = seriesCover
+    thumbnailUrl = seriesCover
 }
 
 internal fun SeriesDetail.toSManga(): SManga = SManga.create().apply {
     url = identifier
     title = this@toSManga.title
-    thumbnail_url = cover
+    thumbnailUrl = cover
     status = parseStatus(this@toSManga.status)
     author = authors.takeIf(List<NameId>::isNotEmpty)?.joinToString { it.name }
     artist = artists.takeIf(List<NameId>::isNotEmpty)?.joinToString { it.name }
@@ -151,19 +151,19 @@ internal fun ChapterSummary.toSChapter(): SChapter = SChapter.create().apply {
     val chapterNumber = number.jsonPrimitive.floatOrNull ?: -1f
 
     url = identifier
-    chapter_number = chapterNumber
+    this.chapterNumber = chapterNumber
     name = "Capitulo $numberText"
-    date_upload = parseDate(publishedAt)
+    dateUpload = parseDate(publishedAt)
 }
 
 internal fun PageInfo.toPage(index: Int): Page = Page(index, imageUrl = url)
 
-private fun parseStatus(status: String?): Int = when (status?.lowercase(Locale.ROOT)) {
-    "ongoing" -> SManga.ONGOING
-    "finished" -> SManga.COMPLETED
-    "hiatus" -> SManga.ON_HIATUS
-    "dropped" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase(Locale.ROOT)) {
+    "ongoing" -> SManga.Status.ONGOING
+    "finished" -> SManga.Status.COMPLETED
+    "hiatus" -> SManga.Status.ON_HIATUS
+    "dropped" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }
 
 private fun parseDate(date: String?): Long {

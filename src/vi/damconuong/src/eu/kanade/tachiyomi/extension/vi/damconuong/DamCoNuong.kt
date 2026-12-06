@@ -3,16 +3,16 @@ package eu.kanade.tachiyomi.extension.vi.damconuong
 import android.webkit.WebResourceResponse
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -68,7 +68,7 @@ abstract class DamCoNuong : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/tim-kiem".toHttpUrl().newBuilder()
             .addQueryParameter("sort", "-views")
             .addQueryParameter("page", page.toString())
@@ -78,7 +78,7 @@ abstract class DamCoNuong : KeiSource() {
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/tim-kiem".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .build()
@@ -148,7 +148,7 @@ abstract class DamCoNuong : KeiSource() {
             SManga.create().apply {
                 this.url = slug
                 title = link.text().trim()
-                thumbnail_url = card.selectFirst(".cover-frame img, img")?.absUrl("src")?.ifEmpty { null }
+                thumbnailUrl = card.selectFirst(".cover-frame img, img")?.absUrl("src")?.ifEmpty { null }
             }
         }
 
@@ -184,7 +184,7 @@ abstract class DamCoNuong : KeiSource() {
         return parseDetailsFromHtml(document, slug)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -202,7 +202,7 @@ abstract class DamCoNuong : KeiSource() {
     private fun parseDetailsFromHtml(document: Document, slug: String): SManga = SManga.create().apply {
         url = "/truyen/$slug"
         title = document.selectFirst("h1.md-title, h1")!!.text()
-        thumbnail_url = document.selectFirst(".md-cover img, .cover-frame img")?.absUrl("src")?.ifEmpty { null }
+        thumbnailUrl = document.selectFirst(".md-cover img, .cover-frame img")?.absUrl("src")?.ifEmpty { null }
             ?: document.selectFirst("meta[property=og:image]")?.attrOrNull("content")?.ifEmpty { null }
         description = document.selectFirst(".md-synopsis p[x-ref=text], .md-synopsis p")?.text()?.trim()?.ifEmpty { null }
         author = document.select(".md-rail dt:contains(Tác giả) + dd a, .md-rail dt:contains(Tác giả) + dd span")
@@ -212,11 +212,11 @@ abstract class DamCoNuong : KeiSource() {
         genre = document.select(".md-rail-genres a.md-chip, .md-rail dt:contains(Thể loại) + dd a.md-chip")
             .joinToString { it.text().trim() }.ifEmpty { null }
         status = when {
-            document.selectFirst(".md-badge-done") != null -> SManga.COMPLETED
-            document.selectFirst(".md-badge")?.text()?.contains("hoàn thành", ignoreCase = true) == true -> SManga.COMPLETED
-            document.selectFirst(".md-badge-ongoing") != null -> SManga.ONGOING
-            document.selectFirst(".md-badge")?.text()?.contains("đang tiến hành", ignoreCase = true) == true -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            document.selectFirst(".md-badge-done") != null -> SManga.Status.COMPLETED
+            document.selectFirst(".md-badge")?.text()?.contains("hoàn thành", ignoreCase = true) == true -> SManga.Status.COMPLETED
+            document.selectFirst(".md-badge-ongoing") != null -> SManga.Status.ONGOING
+            document.selectFirst(".md-badge")?.text()?.contains("đang tiến hành", ignoreCase = true) == true -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -226,7 +226,7 @@ abstract class DamCoNuong : KeiSource() {
             SChapter.create().apply {
                 url = a.absUrl("href").toHttpUrl().encodedPath
                 name = a.selectFirst(".md-ch-title")?.text()?.trim() ?: a.text().trim()
-                date_upload = parseRelativeDate(a.selectFirst(".md-ch-meta span")?.text())
+                dateUpload = parseRelativeDate(a.selectFirst(".md-ch-meta span")?.text())
             }
         }
     }
@@ -272,7 +272,7 @@ abstract class DamCoNuong : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val slug = manga.url.trimStart('/').substringAfterLast('/')
         val response = client.get("$baseUrl/truyen/$slug", Fetch.DOCUMENT, ensureSuccess = false)
         if (response.code == 403) {
@@ -290,7 +290,7 @@ abstract class DamCoNuong : KeiSource() {
             SManga.create().apply {
                 url = mangaUrl
                 this.title = title
-                thumbnail_url = a.selectFirst(".md-thumb img, img")?.absUrl("src")?.ifEmpty { null }
+                thumbnailUrl = a.selectFirst(".md-thumb img, img")?.absUrl("src")?.ifEmpty { null }
             }
         }
     }

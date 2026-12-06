@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.pt.vegitoons
 
 import eu.kanade.tachiyomi.multisrc.greenshit.GreenShit
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SManga
 
 @Source
 abstract class Vegitoons : GreenShit() {

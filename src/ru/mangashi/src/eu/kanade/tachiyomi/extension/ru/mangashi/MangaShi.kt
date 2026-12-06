@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.ru.mangashi
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -34,10 +34,10 @@ abstract class MangaShi : KeiSource() {
     }
 
     // ========================= Popular =========================
-    override suspend fun getPopularManga(page: Int): MangasPage = makeCatalogRequest(page, "popular")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = makeCatalogRequest(page, "popular")
 
     // ========================= Latest =========================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = makeCatalogRequest(page, "updated")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = makeCatalogRequest(page, "updated")
 
     // ========================= Search =========================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = makeCatalogRequest(page, "", query, filters)
@@ -120,13 +120,13 @@ abstract class MangaShi : KeiSource() {
             val tmpManga = SManga.create().apply {
                 this.url = "/${url.pathSegments[0]}/${url.pathSegments[1]}/"
             }
-            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
         return null
     }
 
     // ========================= Manga =========================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -151,7 +151,7 @@ abstract class MangaShi : KeiSource() {
         url = newUrl
         title = document.selectFirst("h1")!!.text()
 
-        thumbnail_url = document.selectFirst("meta[property=og:image]")?.attr("content")
+        thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
             ?.let { if (it.startsWith("/")) "$baseUrl$it" else it }
 
         val authorLinks = document.select("a[href*=\"?author=\"]")
@@ -183,14 +183,14 @@ abstract class MangaShi : KeiSource() {
         ).text()
     }
 
-    private fun parseStatus(raw: String?): Int {
-        val txt = raw?.lowercase() ?: return SManga.UNKNOWN
+    private fun parseStatus(raw: String?): SManga.Status {
+        val txt = raw?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            txt.contains("онгоинг") || txt.contains("выпускается") || txt.contains("продолжается") -> SManga.ONGOING
-            txt.contains("завершен") || txt.contains("завершён") || txt.contains("завершена") -> SManga.COMPLETED
-            txt.contains("заморож") || txt.contains("приостановл") || txt.contains("хиатус") -> SManga.ON_HIATUS
-            txt.contains("заброш") -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            txt.contains("онгоинг") || txt.contains("выпускается") || txt.contains("продолжается") -> SManga.Status.ONGOING
+            txt.contains("завершен") || txt.contains("завершён") || txt.contains("завершена") -> SManga.Status.COMPLETED
+            txt.contains("заморож") || txt.contains("приостановл") || txt.contains("хиатус") -> SManga.Status.ON_HIATUS
+            txt.contains("заброш") -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -230,8 +230,8 @@ abstract class MangaShi : KeiSource() {
 
             val dateText = link.select("span span").eachText()
                 .lastOrNull { ABSOLUTE_DATE_REGEX.containsMatchIn(it) || RELATIVE_DATE_REGEX.containsMatchIn(it) }
-            date_upload = parseChapterDate(dateText?.trim())
-            chapter_number = CHAPTER_NUMBER_REGEX.find(href)
+            dateUpload = parseChapterDate(dateText?.trim())
+            chapterNumber = CHAPTER_NUMBER_REGEX.find(href)
                 ?.groupValues?.get(1)
                 ?.replace(",", ".")
                 ?.toFloatOrNull() ?: -1f
@@ -285,7 +285,7 @@ abstract class MangaShi : KeiSource() {
         setUrlWithoutDomain(element.absUrl("href"))
         title = element.selectFirst("h3, h4, .title")?.text()
             ?: element.text().lines().firstOrNull { it.isNotBlank() }!!
-        thumbnail_url = element.selectFirst("img")?.imgAttr()
+        thumbnailUrl = element.selectFirst("img")?.imgAttr()
     }
 
     private fun Element.imgAttr(): String = when {

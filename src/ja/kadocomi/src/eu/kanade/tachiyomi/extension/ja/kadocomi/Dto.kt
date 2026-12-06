@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.kadocomi
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -34,7 +34,7 @@ class Result(
     fun toSManga() = SManga.create().apply {
         url = "/detail/$code"
         title = this@Result.title
-        thumbnail_url = bookCover ?: originalThumbnail
+        thumbnailUrl = bookCover ?: originalThumbnail
     }
 }
 
@@ -60,7 +60,7 @@ class Work(
 ) {
     fun toSManga() = SManga.create().apply {
         title = this@Work.title
-        thumbnail_url = bookCover ?: originalThumbnail
+        thumbnailUrl = bookCover ?: originalThumbnail
         description = buildString {
             summary?.let { append(it) }
             nextUpdateDateText?.let { append("\n\nNext Update: $nextUpdateDateText") }
@@ -71,9 +71,9 @@ class Work(
             .plus(tags.orEmpty().map { it.name })
             .joinToString()
         status = when (serializationStatus?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "finished" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "finished" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -115,8 +115,8 @@ class Episode(
         val chapterName = if (subTitle.isNullOrEmpty()) title else "$title - $subTitle"
         url = id
         name = lock + chapterName
-        date_upload = Instant.tryParse(updateDate)
-        chapter_number = internal.episodeNo.toFloat()
+        dateUpload = Instant.tryParse(updateDate)
+        chapterNumber = internal.episodeNo.toFloat()
         memo = buildJsonObject {
             put("workCode", workCode)
             put("episodeCode", code)

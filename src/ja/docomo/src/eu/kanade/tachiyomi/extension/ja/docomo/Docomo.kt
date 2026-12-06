@@ -1,10 +1,6 @@
 package eu.kanade.tachiyomi.extension.ja.docomo
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.publus.PublusContent
 import keiyoushi.lib.publus.PublusInterceptor
@@ -13,7 +9,11 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
@@ -43,7 +43,7 @@ abstract class Docomo : KeiSource() {
         }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/ranking/all/".toHttpUrl().newBuilder()
             .addQueryParameter("s", "daily")
             .addQueryParameter("page", page.toString())
@@ -51,7 +51,7 @@ abstract class Docomo : KeiSource() {
         return client.get(url, Fetch.DOCUMENT).toMangasPage()
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/search/".toHttpUrl().newBuilder()
@@ -70,7 +70,7 @@ abstract class Docomo : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(it.selectFirst("a[href*=/item/]")!!.absUrl("href"))
                 title = it.selectFirst(".m-basic-card__title, .m-card-light__title")!!.text()
-                thumbnail_url = it.selectFirst("img.cd-cover")?.absUrl("src")
+                thumbnailUrl = it.selectFirst("img.cd-cover")?.absUrl("src")
             }
         }
 
@@ -86,7 +86,7 @@ abstract class Docomo : KeiSource() {
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -97,7 +97,7 @@ abstract class Docomo : KeiSource() {
             title = document.selectFirst("h1.p-header__title")!!.text()
             author = document.select(".p-information__author-list li a").joinToString { it.text() }
             description = document.selectFirst(".o-product-information__summary-text")?.textOrNull()
-            thumbnail_url = document.selectFirst(".p-cover__image img")?.absUrl("src")
+            thumbnailUrl = document.selectFirst(".p-cover__image img")?.absUrl("src")
             genre = document.select(".m-data-list__name:contains(ジャンル) + .m-data-list__data a").joinToString { it.text() }
         }
 

@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.es.celestialmoon
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
@@ -50,9 +50,9 @@ abstract class CelestialMoon : KeiSource() {
     private suspend fun fetchCatalog(): StateDto = client.get(apiUrl.newBuilder().addQueryParameter("action", "public").build(), Fetch.XHR)
         .parseAs<CatalogDto>().state
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(0)))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(0)))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(1)))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(1)))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val catalog = fetchCatalog()
@@ -65,7 +65,7 @@ abstract class CelestialMoon : KeiSource() {
                 (status == null || book.status == status)
         }
         val sorted = when (filters.firstInstanceOrNull<SortFilter>()?.state ?: 0) {
-            1 -> books.associateWith { book -> catalog.chaptersOf(book).maxOfOrNull { it.date_upload } ?: 0L }
+            1 -> books.associateWith { book -> catalog.chaptersOf(book).maxOfOrNull { it.dateUpload } ?: 0L }
                 .entries.sortedByDescending { it.value }.map { it.key }
             2 -> books.sortedWith(compareBy(Collator.getInstance(Locale.forLanguageTag("es"))) { it.title })
             3 -> books.sortedByDescending { it.periodViews?.day ?: 0 }
@@ -86,7 +86,7 @@ abstract class CelestialMoon : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = manga.bookId?.let { "$baseUrl/obra/$it" } ?: baseUrl
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

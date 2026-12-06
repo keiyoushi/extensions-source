@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.all.hentaipaw
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
@@ -23,9 +23,9 @@ import org.jsoup.nodes.Element
 @Source
 abstract class HentaiPaw : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int) = getListing(searchUrl("", SortOption.POPULAR), page)
+    override suspend fun getPopularMangaList(page: Int) = getListing(searchUrl("", SortOption.POPULAR), page)
 
-    override suspend fun getLatestUpdates(page: Int) = getListing(baseUrl.toHttpUrl(), page)
+    override suspend fun getLatestMangaList(page: Int) = getListing(baseUrl.toHttpUrl(), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getListing(searchUrl(query.trim(), filters.firstInstance<SortFilter>().selected), page)
 
@@ -44,7 +44,7 @@ abstract class HentaiPaw : KeiSource() {
     private fun galleryCard(card: Element) = SManga.create().apply {
         setUrlWithoutDomain(card.absUrl("href"))
         title = card.selectFirst("div[title]")!!.attr("title")
-        thumbnail_url = card.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = card.selectFirst("img")?.absUrl("src")
     }
 
     override suspend fun getMangasByUrl(url: HttpUrl, page: Int): MangasPage {
@@ -62,10 +62,10 @@ abstract class HentaiPaw : KeiSource() {
             else -> null
         }?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return null
         val manga = SManga.create().apply { this.url = "/articles/$id" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -78,7 +78,7 @@ abstract class HentaiPaw : KeiSource() {
         val gallery = SManga.create().apply {
             url = manga.url
             title = details.selectFirst("h1")!!.text()
-            thumbnail_url = details.selectFirst("img")?.absUrl("src")
+            thumbnailUrl = details.selectFirst("img")?.absUrl("src")
             author = tags["Artists"]?.joinToString()?.ifEmpty { null }
             artist = author
             genre = tags["Tags"]?.joinToString()?.ifEmpty { null }
@@ -89,8 +89,8 @@ abstract class HentaiPaw : KeiSource() {
                 .field("Language", tags["Language"].orEmpty())
                 .field("Category", tags["Category"].orEmpty())
                 .build()
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {
             url = "/viewer?articleId=${manga.url.substringAfterLast('/')}&page=1"

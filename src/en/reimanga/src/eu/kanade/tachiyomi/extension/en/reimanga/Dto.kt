@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.reimanga
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -20,7 +20,7 @@ class Manga(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = "$slug-$id"
         title = this@Manga.title
-        thumbnail_url = cover ?: "$baseUrl/covers/$id/thumbnail.png"
+        thumbnailUrl = cover ?: "$baseUrl/covers/$id/thumbnail.png"
     }
 }
 
@@ -73,13 +73,13 @@ class MangaPage(
         fun toSManga(baseUrl: String) = SManga.create().apply {
             url = "$slug-$id"
             title = this@MangaDetails.title
-            thumbnail_url = cover ?: "$baseUrl/covers/$id/thumbnail.png"
+            thumbnailUrl = cover ?: "$baseUrl/covers/$id/thumbnail.png"
             description = MarkdownDescription.Builder()
                 .rating(rating.takeIf { it > 0.0 })
                 .description(aiDescription ?: this@MangaDetails.description)
                 .altTitles(altTitle?.split(",", ";", " / ").orEmpty(), label = "Alternative Titles")
                 .build()
-            status = if (completed == 1) SManga.COMPLETED else SManga.ONGOING
+            status = if (completed == 1) SManga.Status.COMPLETED else SManga.Status.ONGOING
             author = authors.joinToString { it.name.trim().removeSuffix(",").trim() }.ifEmpty { null }
             genre = buildList {
                 if (isAdult == 1) {

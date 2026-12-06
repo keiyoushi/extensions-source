@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.simplyhentai
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -27,7 +27,7 @@ class SHObject(
     fun toSManga() = SManga.create().apply {
         url = "/${series.slug}/$slug"
         title = this@SHObject.title
-        thumbnail_url = preview.sizes.thumb
+        thumbnailUrl = preview.sizes.thumb
     }
 }
 
@@ -66,7 +66,7 @@ class SHData(
             .field("Series", series.title)
             .field("Characters", characters.map { it.title })
             .build()
-        thumbnail_url = preview.sizes.thumb
+        thumbnailUrl = preview.sizes.thumb
         genre = tags.joinToString { it.title }.ifEmpty { null }
         artist = artists.joinToString { it.title }.ifEmpty { null }
         author = artist

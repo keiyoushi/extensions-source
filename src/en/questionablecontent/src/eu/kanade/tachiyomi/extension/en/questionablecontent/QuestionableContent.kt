@@ -5,17 +5,17 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.textinterceptor.TextInterceptor
 import keiyoushi.lib.textinterceptor.TextInterceptorHelper
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import okhttp3.OkHttpClient
@@ -42,20 +42,20 @@ abstract class QuestionableContent :
         title = name
         artist = AUTHOR
         author = AUTHOR
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         url = "/archive.php"
         description = "An internet comic strip about romance and robots"
-        thumbnail_url = "https://i.ibb.co/ZVL9ncS/qc-teh.png"
+        thumbnailUrl = "https://i.ibb.co/ZVL9ncS/qc-teh.png"
         initialized = true
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(listOf(createManga()), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(listOf(createManga()), false)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = MangasPage(emptyList(), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -78,7 +78,7 @@ abstract class QuestionableContent :
                     name = element.text().let { text ->
                         LINK_TEXT_REGEX.matchEntire(text)?.destructured?.let { (num, title) -> "$num: $title" } ?: text
                     }
-                    chapter_number = number.toFloat()
+                    chapterNumber = number.toFloat()
                 }
             }
             .distinctBy { it.url }
@@ -87,13 +87,13 @@ abstract class QuestionableContent :
             val firstChapter = chapters.first()
             if (firstChapter.url != preferences.getString(LAST_CHAPTER_URL, null)) {
                 val date = Date().time
-                firstChapter.date_upload = date
+                firstChapter.dateUpload = date
                 preferences.edit()
                     .putString(LAST_CHAPTER_URL, firstChapter.url)
                     .putLong(LAST_CHAPTER_DATE, date)
                     .apply()
             } else {
-                firstChapter.date_upload = preferences.getLong(LAST_CHAPTER_DATE, 0L)
+                firstChapter.dateUpload = preferences.getLong(LAST_CHAPTER_DATE, 0L)
             }
         }
 

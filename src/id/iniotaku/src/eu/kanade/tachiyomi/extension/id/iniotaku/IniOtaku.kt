@@ -5,13 +5,13 @@ import eu.kanade.tachiyomi.multisrc.zeistmanga.Status
 import eu.kanade.tachiyomi.multisrc.zeistmanga.Type
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistManga
 import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistMangaDto
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -52,7 +52,7 @@ abstract class IniOtaku : ZeistManga() {
             .addQueryParameter("q", "label:\"$label\" -label:$chapterCategory")
             .build()
         return client.get(feedUrl, Fetch.XHR).parseAs<ZeistMangaDto>()
-            .feed?.entry?.singleOrNull()?.toSManga(baseUrl)?.apply { thumbnail_url = thumbnail_url?.coverSize() }
+            .feed?.entry?.singleOrNull()?.toSManga(baseUrl)?.apply { thumbnailUrl = thumbnailUrl?.coverSize() }
     }
 
     override val mangaDetailsSelector = "main"
@@ -62,7 +62,7 @@ abstract class IniOtaku : ZeistManga() {
     override val mangaDetailsSelectorInfoDescription = "dd"
 
     override fun mangaDetailsParse(document: Document): SManga = super.mangaDetailsParse(document).apply {
-        thumbnail_url = thumbnail_url?.coverSize()
+        thumbnailUrl = thumbnailUrl?.coverSize()
         author = author?.removeSuffix(" (Story)")
         artist = artist?.removeSuffix(" (Art)")
         description = MarkdownDescription.Builder()
@@ -103,7 +103,7 @@ abstract class IniOtaku : ZeistManga() {
     ).map { Genre(it, it) }
 
     private fun MangasPage.withCovers() = apply {
-        mangas.forEach { it.thumbnail_url = it.thumbnail_url?.coverSize() }
+        mangas.forEach { it.thumbnailUrl = it.thumbnailUrl?.coverSize() }
     }
 
     // Blogger image size segment: s0 is the original upload, w600 the theme's listing cover.

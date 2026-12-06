@@ -6,17 +6,17 @@ import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.asJsoup
@@ -89,9 +89,9 @@ abstract class Japscan :
     // a cloudflare protected page
     override fun getHomeUrl() = "$baseUrl/mangas/?sort=popular&p=1"
 
-    override suspend fun getPopularManga(page: Int) = parseMangaList(client.get("$baseUrl/mangas/?sort=popular&p=$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int) = parseMangaList(client.get("$baseUrl/mangas/?sort=popular&p=$page", Fetch.DOCUMENT).asJsoup())
 
-    override suspend fun getLatestUpdates(page: Int) = parseMangaList(client.get("$baseUrl/mangas/?sort=updated&p=$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int) = parseMangaList(client.get("$baseUrl/mangas/?sort=updated&p=$page", Fetch.DOCUMENT).asJsoup())
 
     private fun parseMangaList(document: Document): MangasPage {
         val mangas = document.select(".mangas-list .manga-block:not(:has(a[href='']))").map { element ->
@@ -99,7 +99,7 @@ abstract class Japscan :
                 element.selectFirst("a")!!.let {
                     setUrlWithoutDomain(it.absUrl("href"))
                     title = it.text()
-                    thumbnail_url = it.selectFirst("img")?.absUrl("data-src")
+                    thumbnailUrl = it.selectFirst("img")?.absUrl("data-src")
                 }
             }
         }
@@ -108,7 +108,7 @@ abstract class Japscan :
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        if (query.isBlank()) return getPopularManga(page)
+        if (query.isBlank()) return getPopularMangaList(page)
         val body = FormBody.Builder().add("search", query).build()
         val searchHeaders = headers.newBuilder().add("X-Requested-With", "XMLHttpRequest").build()
         val results = client.post("$baseUrl/ls/", searchHeaders, Fetch.XHR, body).parseAs<List<SearchResultDto>>()
@@ -127,7 +127,7 @@ abstract class Japscan :
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -148,7 +148,7 @@ abstract class Japscan :
 
     private fun parseMangaDetails(document: Document) = SManga.create().apply {
         val infoElement = document.selectFirst("#main .card-body")!!
-        thumbnail_url = infoElement.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = infoElement.selectFirst("img")?.absUrl("src")
         infoElement.select(".row, .d-flex").select("p").forEach { el ->
             when (el.select("span").text()) {
                 "Auteur(s):" -> author = el.text().removePrefix("Auteur(s):").trim()
@@ -162,9 +162,9 @@ abstract class Japscan :
 
     private fun parseStatus(status: String) = status.lowercase().let {
         when {
-            it.contains("en cours") -> SManga.ONGOING
-            it.contains("terminé") -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            it.contains("en cours") -> SManga.Status.ONGOING
+            it.contains("terminé") -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -181,10 +181,10 @@ abstract class Japscan :
     // comes out wildly out of range (observed: 483181 among real 1174..1181), so cap on the median.
     // Compare chapter_number, not the URL id: "Chapitre 1100.5" is /11005/.
     private fun filterOutlierChapters(chapters: List<SChapter>): List<SChapter> {
-        val nums = chapters.map { it.chapter_number }.filter { it >= 0f }.sorted()
+        val nums = chapters.map { it.chapterNumber }.filter { it >= 0f }.sorted()
         if (nums.size < 3) return chapters
         val ceiling = nums[nums.size / 2] * 10 + 100
-        return chapters.filter { it.chapter_number <= ceiling }
+        return chapters.filter { it.chapterNumber <= ceiling }
     }
 
     private fun extractMangaSlug(url: HttpUrl): String? {
@@ -248,8 +248,8 @@ abstract class Japscan :
         return SChapter.create().apply {
             this.url = url
             this.name = name
-            chapter_number = CHAPTER_NUM_REGEX.find(name)?.groupValues?.get(1)?.toFloatOrNull() ?: -1f
-            date_upload = DATE_FORMAT.tryParseDate(element.selectFirst("span.float-right")?.text(), PARIS)
+            chapterNumber = CHAPTER_NUM_REGEX.find(name)?.groupValues?.get(1)?.toFloatOrNull() ?: -1f
+            dateUpload = DATE_FORMAT.tryParseDate(element.selectFirst("span.float-right")?.text(), PARIS)
         }
     }
 

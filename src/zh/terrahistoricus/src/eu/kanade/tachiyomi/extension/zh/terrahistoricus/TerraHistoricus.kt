@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.zh.terrahistoricus
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
 import kotlinx.serialization.json.JsonObject
@@ -27,20 +27,20 @@ abstract class TerraHistoricus : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(::refreshExpiredImage)
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val topicKey = topicKeys[page - 1]
         val comics = fetch<List<THComic>>("$baseUrl/api/comic?topicKey=$topicKey")
         return MangasPage(comics.map { it.toSManga(topicKey) }, topicKey != topicKeys.last())
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val topicKey = topicKeys[page - 1]
         val updates = fetch<List<THRecentUpdate>>("$baseUrl/api/recentUpdate?topicKey=$topicKey")
         return MangasPage(updates.map { it.toSManga(topicKey) }, topicKey != topicKeys.last())
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val mangasPage = getPopularManga(page)
+        val mangasPage = getPopularMangaList(page)
         val mangas = mangasPage.mangas.filter { it.title.contains(query) }
         return MangasPage(mangas, mangasPage.hasNextPage)
     }
@@ -56,7 +56,7 @@ abstract class TerraHistoricus : KeiSource() {
         return "$baseUrl/$topicKey$chapterPath"
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

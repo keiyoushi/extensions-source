@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.es.catmanhwas
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -50,7 +50,7 @@ class SeriesDto(
 ) {
     fun toSManga() = SManga.create().apply {
         title = name
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         url = slug
         genre = genres?.joinToString { it.name }
     }
@@ -75,7 +75,7 @@ class SeriesPageDto(
 ) {
     fun toSManga() = SManga.create().apply {
         title = seo.name
-        thumbnail_url = seo.coverUrl
+        thumbnailUrl = seo.coverUrl
         description = seo.description
     }
 }
@@ -94,10 +94,10 @@ class DetailsDto(
     private val genres: List<GenreDto>? = emptyList(),
 ) {
     fun getStatus() = when (status) {
-        "on-going" -> SManga.ONGOING
-        "end" -> SManga.COMPLETED
-        "on-hold" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+        "on-going" -> SManga.Status.ONGOING
+        "end" -> SManga.Status.COMPLETED
+        "on-hold" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     fun getGenres() = buildList {
@@ -144,7 +144,7 @@ class ChapterDto(
             append("Capítulo ${number.toString().removeSuffix(".0")}")
             this@ChapterDto.name?.let { append(": $it") }
         }
-        date_upload = Instant.tryParse(publishedAt)
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

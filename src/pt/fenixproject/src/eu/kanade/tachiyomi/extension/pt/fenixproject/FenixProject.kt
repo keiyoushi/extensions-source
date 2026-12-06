@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.pt.fenixproject
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.tryParseDate
@@ -27,9 +27,9 @@ import java.util.Locale
 abstract class FenixProject : KeiSource() {
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchListing("$baseUrl/manhwas?pagina=$page")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchListing("$baseUrl/manhwas?pagina=$page")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -64,7 +64,7 @@ abstract class FenixProject : KeiSource() {
         return SManga.create().apply {
             url = slug
             this.title = title
-            thumbnail_url = card.selectFirst("img")?.absUrl("src")
+            thumbnailUrl = card.selectFirst("img")?.absUrl("src")
         }
     }
 
@@ -76,10 +76,10 @@ abstract class FenixProject : KeiSource() {
             chapters = emptyList(),
             fetchDetails = true,
             fetchChapters = false,
-        ).manga
+        ).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -89,7 +89,7 @@ abstract class FenixProject : KeiSource() {
 
         val details = manga.apply {
             document.selectFirst("main h1")?.text()?.let { title = it }
-            thumbnail_url = document.selectFirst("main img[alt]:not([alt=''])")?.absUrl("src")
+            thumbnailUrl = document.selectFirst("main img[alt]:not([alt=''])")?.absUrl("src")
             val fields = document.detailFields()
             author = fields["Autor"]?.takeUnless { it == "—" }
             artist = fields["Artista"]?.takeUnless { it == "—" }
@@ -107,14 +107,14 @@ abstract class FenixProject : KeiSource() {
         dt.text() to (dt.nextElementSibling()?.text() ?: "")
     }
 
-    private fun parseStatus(status: String?): Int {
+    private fun parseStatus(status: String?): SManga.Status {
         val value = status?.lowercase().orEmpty()
         return when {
-            "andamento" in value -> SManga.ONGOING
-            "conclu" in value -> SManga.COMPLETED
-            "hiato" in value -> SManga.ON_HIATUS
-            "cancel" in value -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "andamento" in value -> SManga.Status.ONGOING
+            "conclu" in value -> SManga.Status.COMPLETED
+            "hiato" in value -> SManga.Status.ON_HIATUS
+            "cancel" in value -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -141,13 +141,13 @@ abstract class FenixProject : KeiSource() {
                 SChapter.create().apply {
                     url = href
                     name = link.text().ifBlank { number?.let { "Capítulo ${it.format()}" } ?: "Capítulo" }
-                    if (number != null) chapter_number = number
-                    date_upload = dates[href] ?: 0L
+                    if (number != null) chapterNumber = number
+                    dateUpload = dates[href] ?: 0L
                 }
             }
 
         return (fullList.ifEmpty { cards.mapNotNull(::parseDetailChapter) })
-            .sortedByDescending { it.chapter_number }
+            .sortedByDescending { it.chapterNumber }
     }
 
     private fun parseDetailChapter(card: Element): SChapter? {
@@ -158,8 +158,8 @@ abstract class FenixProject : KeiSource() {
             url = href
             name = card.selectFirst("span[title]")?.text()?.ifBlank { null }
                 ?: number?.let { "Capítulo ${it.format()}" } ?: "Capítulo"
-            if (number != null) chapter_number = number
-            date_upload = DATE_FORMAT.tryParseDate(dateText, SITE_ZONE)
+            if (number != null) chapterNumber = number
+            dateUpload = DATE_FORMAT.tryParseDate(dateText, SITE_ZONE)
         }
     }
 

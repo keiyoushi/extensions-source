@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.zh.dogemanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl
@@ -29,13 +29,13 @@ abstract class DogeManga : KeiSource() {
     // Cloudflare answers 429 when browsing quickly, covers and pages included
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 5)
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val result = getCards(if (page == 1) "$baseUrl/_search" else popularNextUrl!!)
         popularNextUrl = result.next
         return result.toMangasPage()
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val result = getCards(if (page == 1) "$baseUrl/_search?s=1" else latestNextUrl!!)
         latestNextUrl = result.next
         return result.toMangasPage()
@@ -59,7 +59,7 @@ abstract class DogeManga : KeiSource() {
                 SManga.create().apply {
                     url = card.attr("data-manga-id")
                     this.title = title
-                    thumbnail_url = card.selectFirst("img.card-img-top")?.absUrl("src")
+                    thumbnailUrl = card.selectFirst("img.card-img-top")?.absUrl("src")
                 }
             }
         return MangasPage(mangas, next != null)
@@ -73,7 +73,7 @@ abstract class DogeManga : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/m/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -92,12 +92,12 @@ abstract class DogeManga : KeiSource() {
         title = card.selectFirst(".site-card__manga-title")!!.text()
         author = card.select("h4 a").joinToString { it.text() }.ifEmpty { null }
         description = card.selectFirst(".site-card__brief")?.text()
-        thumbnail_url = card.selectFirst("img.site-manga__cover-image")?.absUrl("src")
+        thumbnailUrl = card.selectFirst("img.site-manga__cover-image")?.absUrl("src")
         val info = card.selectFirst("small")?.text().orEmpty()
         status = when {
-            "status: Ongoing" in info -> SManga.ONGOING
-            "status: Finished" in info -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "status: Ongoing" in info -> SManga.Status.ONGOING
+            "status: Finished" in info -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

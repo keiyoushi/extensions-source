@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.zebrack
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -33,7 +33,7 @@ class RankingEntries(
     fun toSManga() = SManga.create().apply {
         url = (info.magazineId ?: info.id).toString()
         title = name
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
         memo = buildJsonObject {
             put("type", if (info.magazineId != null) TYPE_MAGAZINE else TYPE_TITLE)
         }
@@ -60,7 +60,7 @@ class LatestEntries(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
         memo = buildJsonObject {
             put("type", TYPE_TITLE)
         }
@@ -81,7 +81,7 @@ class SearchEntries(
     fun toSManga() = SManga.create().apply {
         url = id.substringAfter("=")
         title = name
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
         memo = buildJsonObject {
             put("type", if (id.contains("magazineId")) TYPE_MAGAZINE else TYPE_TITLE)
         }
@@ -110,7 +110,7 @@ class MagazineEntries(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnail_url = thumbnail?.thumb
+        thumbnailUrl = thumbnail?.thumb
         memo = buildJsonObject {
             put("type", TYPE_MAGAZINE)
         }
@@ -148,8 +148,8 @@ class MangaDetails(
             }
         }
         genre = info?.genres?.mapNotNull { it.genreName }?.joinToString()
-        status = if (update != null) SManga.ONGOING else SManga.UNKNOWN
-        thumbnail_url = thumbnail?.portrait
+        status = if (update != null) SManga.Status.ONGOING else SManga.Status.UNKNOWN
+        thumbnailUrl = thumbnail?.portrait
         memo = buildJsonObject {
             put("type", TYPE_TITLE)
         }
@@ -186,7 +186,7 @@ class MagazineDetails(
     fun toSManga() = SManga.create().apply {
         title = name
         description = update
-        thumbnail_url = magazineThumbnail?.thumbnail
+        thumbnailUrl = magazineThumbnail?.thumbnail
         memo = buildJsonObject {
             put("type", TYPE_MAGAZINE)
         }
@@ -263,7 +263,7 @@ class Volume(
         val lock = if (isLockedVolume) "🔒 " else ""
         val trimName = if (title != null) volumeName.replace(title, "").trim() else volumeName
         url = chapterId.toString()
-        uploadDate?.let { date_upload = it * 1000L }
+        uploadDate?.let { dateUpload = it * 1000L }
         name = lock + trial + "Volume - $trimName"
         memo = buildJsonObject {
             put("type", TYPE_VOLUME)
@@ -303,7 +303,7 @@ class Magazine(
         val trial = if (isTrial) "(Preview) " else ""
         val lock = if (isLockedMagazine) "🔒 " else ""
         url = issueId.toString()
-        uploadDate?.let { date_upload = it * 1000L }
+        uploadDate?.let { dateUpload = it * 1000L }
         name = lock + trial + title
         memo = buildJsonObject {
             put("type", TYPE_ISSUE)

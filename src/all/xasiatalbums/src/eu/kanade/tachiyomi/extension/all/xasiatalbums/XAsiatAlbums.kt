@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.all.xasiatalbums
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -35,14 +35,14 @@ abstract class XAsiatAlbums : KeiSource() {
 
     // --- Popular / Latest -------------------------------------------------
 
-    override suspend fun getPopularManga(page: Int): MangasPage = searchQuery(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = searchQuery(
         path = "albums/",
         blockId = "list_albums_common_albums_list",
         page = page,
         params = mapOf("sort_by" to "album_viewed_week"),
     )
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = searchQuery(
+    override suspend fun getLatestMangaList(page: Int): MangasPage = searchQuery(
         path = "albums/",
         blockId = "list_albums_common_albums_list",
         page = page,
@@ -69,7 +69,7 @@ abstract class XAsiatAlbums : KeiSource() {
                 params = emptyMap(),
             )
 
-            else -> getLatestUpdates(page)
+            else -> getLatestMangaList(page)
         }
     }
 
@@ -112,11 +112,11 @@ abstract class XAsiatAlbums : KeiSource() {
                     title = link.attr("title").ifBlank {
                         link.selectFirst("img")?.attr("alt").orEmpty()
                     }
-                    thumbnail_url = link.selectFirst("img")?.let { img ->
+                    thumbnailUrl = link.selectFirst("img")?.let { img ->
                         img.attr("abs:data-original").ifBlank { img.attr("abs:src") }
                     }
-                    status = SManga.COMPLETED
-                    update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+                    status = SManga.Status.COMPLETED
+                    updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
                 }
             }
             .distinctBy { it.url }
@@ -133,7 +133,7 @@ abstract class XAsiatAlbums : KeiSource() {
 
     // --- Manga details ----------------------------------------------------
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -147,11 +147,11 @@ abstract class XAsiatAlbums : KeiSource() {
             document.selectFirst(".entry-title")?.text()?.let { title = it }
             description = document.selectFirst("meta[property=og:description]")
                 ?.attr("content").orEmpty()
-            thumbnail_url = document.selectFirst("meta[property=og:image]")
+            thumbnailUrl = document.selectFirst("meta[property=og:image]")
                 ?.attr("content")
             genre = getTags(document).joinToString()
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
 
         val chapter = SChapter.create().apply {
@@ -161,7 +161,7 @@ abstract class XAsiatAlbums : KeiSource() {
                 requestUrl
             }
             name = "Photobook"
-            date_upload = System.currentTimeMillis()
+            dateUpload = System.currentTimeMillis()
         }
 
         return SMangaUpdate(manga, listOf(chapter))

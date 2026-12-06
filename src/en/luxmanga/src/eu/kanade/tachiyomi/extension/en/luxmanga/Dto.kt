@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.luxmanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -42,13 +42,13 @@ class Work(
     fun toSManga(apiUrl: HttpUrl, metadata: Metadata? = null, genres: List<Genre> = emptyList()) = SManga.create().apply {
         url = id
         title = this@Work.title
-        thumbnail_url = coverUrl?.takeIf { it.isNotEmpty() }?.let { apiUrl.resolve(it)?.toString() }
+        thumbnailUrl = coverUrl?.takeIf { it.isNotEmpty() }?.let { apiUrl.resolve(it)?.toString() }
         author = this@Work.author?.takeIf { it.isNotBlank() && it != "n/a" }?.replace(" / ", ", ")
         status = when (this@Work.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         genre = (genres.map { it.nameEn } + metadata?.tags.orEmpty())
             .map { tag -> tag.replaceFirstChar { it.uppercase() } }
@@ -99,9 +99,9 @@ class Chapter(
 ) {
     fun toSChapter() = SChapter.create().apply {
         url = id
-        chapter_number = chapterNumber
-        date_upload = Instant.tryParse(createdAt)
-        val number = chapterNumber.toString().removeSuffix(".0")
+        chapterNumber = this@Chapter.chapterNumber
+        dateUpload = Instant.tryParse(createdAt)
+        val number = this@Chapter.chapterNumber.toString().removeSuffix(".0")
         name = buildString {
             if (coins > 0) append("🔒 ")
             append("Chapter ", number)

@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.en.manhwaz
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -28,7 +28,7 @@ abstract class Manhwaz : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = this.rateLimit(2)
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         // The homepage "popular" grid is static across ?page=N, so only the first page is useful.
         if (page > 1) {
             return MangasPage(emptyList(), false)
@@ -38,7 +38,7 @@ abstract class Manhwaz : KeiSource() {
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/?page=$page", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("article.latest-card").map(::cardToManga)
         return MangasPage(mangas, document.hasNextPage())
@@ -75,14 +75,14 @@ abstract class Manhwaz : KeiSource() {
             title = it.text().trim()
             setUrlWithoutDomain(it.attr("href"))
         }
-        thumbnail_url = element.selectFirst("img")?.let {
+        thumbnailUrl = element.selectFirst("img")?.let {
             it.attr("abs:src").ifEmpty { it.attr("abs:data-src") }
         }
     }
 
     private fun Document.hasNextPage(): Boolean = selectFirst("nav.pagination a[aria-label=\"Next page\"]") != null
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -120,11 +120,11 @@ abstract class Manhwaz : KeiSource() {
             .takeUnless { it.isNullOrEmpty() }
         val statusText = facts["status"]?.text().orEmpty()
         status = when {
-            statusText.contains("ongoing", ignoreCase = true) -> SManga.ONGOING
-            statusText.contains("completed", ignoreCase = true) -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            statusText.contains("ongoing", ignoreCase = true) -> SManga.Status.ONGOING
+            statusText.contains("completed", ignoreCase = true) -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
-        thumbnail_url = document.selectFirst("div.series-cover-frame img")?.attr("abs:src")
+        thumbnailUrl = document.selectFirst("div.series-cover-frame img")?.attr("abs:src")
     }
 
     private fun releaseRowToChapter(element: Element): SChapter = SChapter.create().apply {

@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.extension.pt.universohentai
 
 import eu.kanade.tachiyomi.multisrc.gattsu.Gattsu
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -19,7 +19,7 @@ abstract class UniversoHentai : Gattsu() {
 
     override fun latestUpdatesFromElement(element: Element): SManga = SManga.create().apply {
         title = element.selectFirst("span.video-titulo")!!.text()
-        thumbnail_url = element.selectFirst("img.wp-post-image")!!.attr("src")
+        thumbnailUrl = element.selectFirst("img.wp-post-image")!!.attr("src")
         setUrlWithoutDomain(element.attr("href"))
     }
 
@@ -30,8 +30,8 @@ abstract class UniversoHentai : Gattsu() {
         author = postBox.select("ul.paginaPostItens li:contains(Artista) a").firstOrNull()?.text()
         genre = postBox.select("ul.paginaPostItens li:contains(Categorias) a")
             .joinToString(", ") { it.text() }
-        status = SManga.COMPLETED
-        thumbnail_url = postBox.select("div.paginaPostThumb > img.wp-post-image")
+        status = SManga.Status.COMPLETED
+        thumbnailUrl = postBox.select("div.paginaPostThumb > img.wp-post-image")
             .attr("src")
             .withoutSize()
     }
@@ -44,7 +44,7 @@ abstract class UniversoHentai : Gattsu() {
     override fun chapterFromElement(element: Element): SChapter = SChapter.create().apply {
         name = "Capítulo único"
         scanlator = element.select("ul.paginaPostItens li:contains(Tradutor) a").firstOrNull()?.text()
-        date_upload = element.ownerDocument()!!.select("meta[property=article:published_time]").firstOrNull()
+        dateUpload = element.ownerDocument()!!.select("meta[property=article:published_time]").firstOrNull()
             ?.attr("content")
             .orEmpty()
             .toDate()

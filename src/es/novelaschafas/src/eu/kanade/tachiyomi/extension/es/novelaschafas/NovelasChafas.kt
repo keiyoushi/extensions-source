@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.es.novelaschafas
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -34,9 +34,9 @@ abstract class NovelasChafas : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(getMangaList(), false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(getMangaList(), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // The blog's search only finds posts, and chapters are titled by their number
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -45,7 +45,7 @@ abstract class NovelasChafas : KeiSource() {
     }
 
     override suspend fun getMangasByUrl(url: HttpUrl, page: Int): MangasPage {
-        if (url.host == baseUrl.toHttpUrl().host && url.encodedPath == MANGA_LIST_PATH) return getPopularManga(page)
+        if (url.host == baseUrl.toHttpUrl().host && url.encodedPath == MANGA_LIST_PATH) return getPopularMangaList(page)
         return super.getMangasByUrl(url, page)
     }
 
@@ -53,7 +53,7 @@ abstract class NovelasChafas : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val mangas = getMangaList()
         mangas.firstOrNull { it.url == url.encodedPath }?.let {
-            return getMangaUpdate(it, emptyList(), fetchDetails = true, fetchChapters = false).manga
+            return getMangaUpdate(it, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
         if (!POST_PATH.matches(url.encodedPath)) return null
         // Chapter posts don't link to their series, so the series pages are searched for the chapter
@@ -75,12 +75,12 @@ abstract class NovelasChafas : KeiSource() {
             SManga.create().apply {
                 url = card.absUrl("href").toHttpUrl().encodedPath
                 title = card.selectFirst(".titulo-novel")!!.text()
-                thumbnail_url = card.selectFirst("img")?.absUrl("src")?.toOriginalSize()
+                thumbnailUrl = card.selectFirst("img")?.absUrl("src")?.toOriginalSize()
             }
         }
         .distinctBy { it.url }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -93,14 +93,14 @@ abstract class NovelasChafas : KeiSource() {
     private fun Document.toSManga() = SManga.create().apply {
         val body = selectFirst(".post-body")!!
         title = selectFirst(".post-title")!!.text()
-        thumbnail_url = body.selectFirst("img")?.absUrl("src")?.toOriginalSize()
+        thumbnailUrl = body.selectFirst("img")?.absUrl("src")?.toOriginalSize()
         description = body.synopsis()
         status = when (STATUS_REGEX.find(body.text())?.groupValues?.get(1)?.lowercase()) {
-            null -> SManga.UNKNOWN
-            "finalizado" -> SManga.COMPLETED
-            else -> SManga.ONGOING
+            null -> SManga.Status.UNKNOWN
+            "finalizado" -> SManga.Status.COMPLETED
+            else -> SManga.Status.ONGOING
         }
-        update_strategy = if (status == SManga.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
+        updateStrategy = if (status == SManga.Status.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
     }
 
     // The series pages are written by hand: the synopsis is what comes before the first chapter link
@@ -127,7 +127,7 @@ abstract class NovelasChafas : KeiSource() {
                 url = path
                 name = if (text.toDoubleOrNull() != null) "Capítulo $text" else text
                 // The series pages don't date their chapters, only the post links do, by year and month
-                date_upload = MONTH_FORMAT.tryParseDate(POST_PATH.matchEntire(path)!!.groupValues[1], BLOG_ZONE)
+                dateUpload = MONTH_FORMAT.tryParseDate(POST_PATH.matchEntire(path)!!.groupValues[1], BLOG_ZONE)
             }
         }
         .distinctBy { it.url }

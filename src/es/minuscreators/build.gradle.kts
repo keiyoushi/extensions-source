@@ -8,7 +8,6 @@ keiyoushi {
     name = "Minus Creators"
     versionCode = 1
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "es"

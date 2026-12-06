@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ar.despairmanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
 import kotlinx.coroutines.async
@@ -28,9 +28,9 @@ abstract class DespairManga : KeiSource() {
             .add("Authorization", "Bearer $ANON_KEY")
             .build()
 
-    override suspend fun getPopularManga(page: Int) = getWorks(page, "views_count.desc")
+    override suspend fun getPopularMangaList(page: Int) = getWorks(page, "views_count.desc")
 
-    override suspend fun getLatestUpdates(page: Int) = getWorks(page, "updated_at.desc")
+    override suspend fun getLatestMangaList(page: Int) = getWorks(page, "updated_at.desc")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val term = query.trim().replace("\\", "\\\\").replace("\"", "\\\"")
@@ -75,7 +75,7 @@ abstract class DespairManga : KeiSource() {
         return client.get(url, apiHeaders, Fetch.XHR).parseAs<List<WorkDto>>().firstOrNull()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

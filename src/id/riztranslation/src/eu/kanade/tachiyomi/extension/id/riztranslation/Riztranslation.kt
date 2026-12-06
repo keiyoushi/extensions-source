@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.id.riztranslation
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
@@ -27,7 +27,7 @@ abstract class Riztranslation : KeiSource() {
             .build()
 
     // ========================= Popular =========================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val offset = (page - 1) * 20
         return client.get("$apiUrl/Book?select=id,judul,cover&type=not.ilike.*novel*&order=id.desc&offset=$offset&limit=20", apiHeaders, Fetch.XHR)
             .parseAs<List<BookDto>>()
@@ -37,7 +37,7 @@ abstract class Riztranslation : KeiSource() {
     private fun List<BookDto>.toMangasPage() = MangasPage(map { it.toSManga() }, size == 20)
 
     // ========================= Latest =========================
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val offset = (page - 1) * 30
         val chapters = client.get("$apiUrl/Chapter?select=bookId,Book!inner(id,judul,cover)&Book.type=not.ilike.*novel*&order=created_at.desc&offset=$offset&limit=30", apiHeaders, Fetch.XHR)
             .parseAs<List<LatestChapterDto>>()
@@ -140,7 +140,7 @@ abstract class Riztranslation : KeiSource() {
     // ========================= Details =========================
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/detail/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

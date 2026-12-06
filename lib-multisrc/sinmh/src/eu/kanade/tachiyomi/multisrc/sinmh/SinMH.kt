@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.multisrc.sinmh
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -50,12 +50,12 @@ abstract class SinMH : KeiSource() {
         title = titleElement.text()
         setUrlWithoutDomain(titleElement.absUrl("href"))
         val image = element.selectFirst("img")
-        thumbnail_url = image?.absUrl("src")?.ifEmpty { image.absUrl("data-src") }
+        thumbnailUrl = image?.absUrl("src")?.ifEmpty { image.absUrl("data-src") }
     }
 
     // Popular
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/list/click/?page=$page", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(popularMangaSelector()).map(::popularMangaFromElement)
         val hasNextPage = popularMangaNextPageSelector()?.let { document.selectFirst(it) } != null
@@ -68,7 +68,7 @@ abstract class SinMH : KeiSource() {
 
     // Latest
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/list/update/?page=$page", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(latestUpdatesSelector()).map(::latestUpdatesFromElement)
         val hasNextPage = latestUpdatesNextPageSelector()?.let { document.selectFirst(it) } != null
@@ -114,7 +114,7 @@ abstract class SinMH : KeiSource() {
     override fun getMangaUrl(manga: SManga) = mobileUrl + manga.url
 
     // details and chapters come from the same mobile page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -130,13 +130,13 @@ abstract class SinMH : KeiSource() {
         author = items.firstOrNull { it.selectFirst(".icon01") != null }?.text()
         val links = items.filter { it.selectFirst(".icon02") != null }.flatMap { it.select("a") }.map { it.text().removePrefix("#") }
         status = when {
-            "连载中" in links -> SManga.ONGOING
-            "已完结" in links -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载中" in links -> SManga.Status.ONGOING
+            "已完结" in links -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         genre = links.filter { it != "连载中" && it != "已完结" }.distinct().joinToString()
         description = (document.selectFirst("#full-des") ?: document.selectFirst("#simple-des"))?.text()?.removePrefix("介绍:")
-        thumbnail_url = document.selectFirst("#Cover img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("#Cover img")?.absUrl("src")
     }
 
     // Chapters
@@ -156,7 +156,7 @@ abstract class SinMH : KeiSource() {
         }
         if (list.isNotEmpty()) {
             val date = document.selectFirst(dateSelector)?.textNodes()?.lastOrNull()?.text()
-            list[0].date_upload = DATE_FORMAT.tryParseDateTime(date?.trim(), ZoneId.of("Asia/Shanghai"))
+            list[0].dateUpload = DATE_FORMAT.tryParseDateTime(date?.trim(), ZoneId.of("Asia/Shanghai"))
         }
         return list
     }

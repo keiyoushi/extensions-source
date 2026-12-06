@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.zh.budingmanhua
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -27,9 +27,9 @@ abstract class BudingManhua : KeiSource() {
     override val supportsLatest = false
 
     // The site's ranking only holds old series whose image hosts are gone, so its list by last update is used
-    override suspend fun getPopularManga(page: Int): MangasPage = getBookList(page, null, null, null)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getBookList(page, null, null, null)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -39,7 +39,7 @@ abstract class BudingManhua : KeiSource() {
                 SManga.create().apply {
                     setUrlWithoutDomain(link.absUrl("href"))
                     title = link.attr("title")
-                    thumbnail_url = link.selectFirst("img")?.absUrl("data-original")
+                    thumbnailUrl = link.selectFirst("img")?.absUrl("data-original")
                 }
             }
             return MangasPage(mangas, false)
@@ -65,7 +65,7 @@ abstract class BudingManhua : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = item.selectFirst("img.manga-list-2-cover-img")?.absUrl("src")
+                thumbnailUrl = item.selectFirst("img.manga-list-2-cover-img")?.absUrl("src")
             }
         }
         // The arrow to the next page has no link on the last page
@@ -83,10 +83,10 @@ abstract class BudingManhua : KeiSource() {
             else -> null
         } ?: return null
         val manga = SManga.create().apply { this.url = path }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -100,7 +100,7 @@ abstract class BudingManhua : KeiSource() {
     private fun Document.toSManga(path: String) = SManga.create().apply {
         url = path
         title = selectFirst("p.detail-main-info-title")!!.text()
-        thumbnail_url = selectFirst("div.detail-main-cover img")?.absUrl("data-original")
+        thumbnailUrl = selectFirst("div.detail-main-cover img")?.absUrl("data-original")
         genre = (listOfNotNull(selectFirst("p.detail-main-info-author:contains(地区) a")?.text()) + select("p.detail-main-info-class a").map { it.text() })
             .filter { it.isNotEmpty() }
             .joinToString()
@@ -117,7 +117,7 @@ abstract class BudingManhua : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 name = link.text()
-                if (index == 0) date_upload = updated
+                if (index == 0) dateUpload = updated
             }
         }
     }

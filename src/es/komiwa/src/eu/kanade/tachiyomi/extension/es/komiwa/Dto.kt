@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.komiwa
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -49,18 +49,18 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@MangaDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 
     fun toSMangaDetails() = toSManga().apply {
         author = authors?.joinToString { it.name }?.ifEmpty { null }
         genre = listOfNotNull(type?.name, demography?.name).plus(genres.orEmpty().map { it.name }).joinToString().ifEmpty { null }
         status = when (this@MangaDto.status?.slug) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(ratingAvg)
@@ -101,10 +101,10 @@ class ChapterDto(
         url = id
         // The site lists chapters by number; their titles mostly repeat the series title
         name = "Capítulo $number"
-        chapter_number = number.toFloatOrNull() ?: -1f
+        chapterNumber = number.toFloatOrNull() ?: -1f
         scanlator = group?.name
         // The newest chapters can have no publication date yet
-        date_upload = Instant.tryParse(publishedAt ?: createdAt)
+        dateUpload = Instant.tryParse(publishedAt ?: createdAt)
     }
 }
 

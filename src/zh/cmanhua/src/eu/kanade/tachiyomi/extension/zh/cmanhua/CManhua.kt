@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.zh.cmanhua
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.parseAs
@@ -30,9 +30,9 @@ abstract class CManhua : KeiSource() {
     // Listing pages are only reachable through ASP.NET postbacks from the previous page
     private var lastListing: Triple<HttpUrl, Int, Document>? = null
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchMangaList(browseUrl("views_desc", ""), page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchMangaList(browseUrl("views_desc", ""), page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchMangaList(browseUrl("updated_desc", ""), page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchMangaList(browseUrl("updated_desc", ""), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -43,7 +43,7 @@ abstract class CManhua : KeiSource() {
                 SManga.create().apply {
                     this.url = it.slug
                     title = it.title
-                    thumbnail_url = baseUrl + it.cover
+                    thumbnailUrl = baseUrl + it.cover
                 }
             }
             return MangasPage(mangas, false)
@@ -56,7 +56,7 @@ abstract class CManhua : KeiSource() {
         return fetchMangaList(url, page)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -68,10 +68,10 @@ abstract class CManhua : KeiSource() {
             title = document.selectFirst("#MainContent_lblTitle")!!.text()
             author = document.selectFirst("#MainContent_lblAuthor")?.text()
             status = when (document.selectFirst("#MainContent_lblStatus")?.text()?.lowercase(Locale.ROOT)) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                "hiatus" -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "hiatus" -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
             genre = document.select(".cd-tag").joinToString { it.text() }
             description = buildString {
@@ -80,7 +80,7 @@ abstract class CManhua : KeiSource() {
                     append("\n\nAlternative name: ", it)
                 }
             }
-            thumbnail_url = document.selectFirst("#MainContent_imgCover")?.absUrl("src")
+            thumbnailUrl = document.selectFirst("#MainContent_imgCover")?.absUrl("src")
         }
 
         if (!fetchChapters) return SMangaUpdate(details, chapters)
@@ -96,8 +96,8 @@ abstract class CManhua : KeiSource() {
                 SChapter.create().apply {
                     url = link.absUrl("href").toHttpUrl().queryParameter("id")!!
                     name = match?.let { "Chapter ${it.groupValues[1]}: ${it.groupValues[2]}" } ?: link.text()
-                    chapter_number = match?.groupValues?.get(1)?.toFloatOrNull() ?: -1f
-                    date_upload = DATE_FORMAT.tryParseDate(element.selectFirst("span.small")?.text())
+                    chapterNumber = match?.groupValues?.get(1)?.toFloatOrNull() ?: -1f
+                    dateUpload = DATE_FORMAT.tryParseDate(element.selectFirst("span.small")?.text())
                 }
             }
         }.distinctBy { it.url }.reversed()
@@ -142,7 +142,7 @@ abstract class CManhua : KeiSource() {
             SManga.create().apply {
                 this.url = element.absUrl("href").toHttpUrl().pathSegments[1]
                 title = element.selectFirst(".comic-title")!!.text()
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
             }
         }
 

@@ -6,15 +6,15 @@ import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -52,20 +52,20 @@ abstract class TimelineComics : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::renderPdfPage)
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".PopularPosts li").map { post ->
             SManga.create().apply {
                 val link = post.selectFirst(".item-title a")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = post.selectFirst(".item-thumbnail img")?.absUrl("src")?.let(::coverUrl)
+                thumbnailUrl = post.selectFirst(".item-thumbnail img")?.absUrl("src")?.let(::coverUrl)
             }
         }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val label = filters.firstInstanceOrNull<LabelFilter>()?.state.orEmpty().trim()
@@ -95,7 +95,7 @@ abstract class TimelineComics : KeiSource() {
         return document.toSManga().apply { this.url = url.encodedPath }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -107,10 +107,10 @@ abstract class TimelineComics : KeiSource() {
 
     private fun Document.toSManga() = SManga.create().apply {
         title = selectFirst(".post-title")!!.text()
-        thumbnail_url = selectFirst("meta[property=og:image]")?.attr("content")?.let(::coverUrl)
+        thumbnailUrl = selectFirst("meta[property=og:image]")?.attr("content")?.let(::coverUrl)
         val labels = select(".post-labels a").map { it.text() }
         genre = labels.joinToString().ifEmpty { null }
-        status = if ("Completos" in labels) SManga.COMPLETED else SManga.UNKNOWN
+        status = if ("Completos" in labels) SManga.Status.COMPLETED else SManga.Status.UNKNOWN
     }
 
     // One chapter per Drive file, as several links can lead to the same file, the post's last file first

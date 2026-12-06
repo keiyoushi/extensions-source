@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.sabrinaonline
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import org.jsoup.nodes.Element
 
@@ -20,20 +20,20 @@ abstract class SabrinaOnline : KeiSource() {
 
     fun manga(): SManga = SManga.create().apply {
         title = "Sabrina Online"
-        thumbnail_url = "https://dummyimage.com/768x994/000/ffffff.jpg&text=$title"
+        thumbnailUrl = "https://dummyimage.com/768x994/000/ffffff.jpg&text=$title"
         artist = "Eric W. Schwartz"
         author = "Eric W. Schwartz"
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
         setUrlWithoutDomain("$baseUrl/archive.html")
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(listOf(manga()), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(listOf(manga()), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = MangasPage(emptyList(), false)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.pt.argosscan
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -38,13 +38,13 @@ class Project(
     fun toSManga() = SManga.create().apply {
         url = "/manga/$slug"
         title = this@Project.title
-        thumbnail_url = coverLatestUrl
+        thumbnailUrl = coverLatestUrl
         description = this@Project.description
         status = when (this@Project.status?.lowercase()) {
-            "completo" -> SManga.COMPLETED
-            "em lançamento" -> SManga.ONGOING
-            "em pausa" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "completo" -> SManga.Status.COMPLETED
+            "em lançamento" -> SManga.Status.ONGOING
+            "em pausa" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         // Fixed: The API returns the roles in English ("Author", "Artist"), not just Portuguese
         author = authors.filter { it.role.equals("Author", true) || it.role.equals("autor", true) }
@@ -91,10 +91,10 @@ class Chapter(
         name = buildString {
             if (volumeNumber != null) append("Vol. $volumeNumber ")
             append("Cap. ")
-            append(chapterNumber?.toString()?.removeSuffix(".0") ?: "0")
+            append(this@Chapter.chapterNumber?.toString()?.removeSuffix(".0") ?: "0")
             if (!this@Chapter.title.isNullOrBlank()) append(" - ${this@Chapter.title}")
         }.trim()
-        date_upload = Instant.tryParse(createdAt)
+        dateUpload = Instant.tryParse(createdAt)
         memo = buildJsonObject {
             putJsonArray("images") {
                 images.orEmpty().forEach {

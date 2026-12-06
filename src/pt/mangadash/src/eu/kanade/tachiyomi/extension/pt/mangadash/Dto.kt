@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.pt.mangadash
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -22,7 +22,7 @@ class MangaItemDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         title = nome
         url = "/manga/$id-$slug"
-        thumbnail_url = capa.replace("../", "$baseUrl/static/")
+        thumbnailUrl = capa.replace("../", "$baseUrl/static/")
     }
 }
 

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.vinetheme
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.string
@@ -179,7 +179,7 @@ class MangaDto(
             ?: slug
 
         title = this@MangaDto.title
-        thumbnail_url = coverUrl?.toAbsoluteUrl(baseUrl)
+        thumbnailUrl = coverUrl?.toAbsoluteUrl(baseUrl)
         url = id
         memo = buildJsonObject {
             put("id", id)
@@ -252,9 +252,9 @@ class ChapterDto(
         } else if (coinPrice != 0) {
             name = "\uD83D\uDD13 $name"
         }
-        date_upload = Instant.tryParse(publishedAt)
+        dateUpload = Instant.tryParse(publishedAt)
         scanlator = team
-        chapter_number = number.toFloat()
+        chapterNumber = number.toFloat()
         val mangaSlug = manga.memo["slug"]?.string.orEmpty()
         url = id
         memo = buildJsonObject {
@@ -290,15 +290,15 @@ private val COMIC_TYPES = setOf("MANHWA", "MANHUA", "MANGA", "WEBTOON")
 
 private fun String.toLabel(): String = lowercase().split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
 
-private fun String.toSMangaStatus(): Int = when (this) {
-    "ONGOING" -> SManga.ONGOING
-    "COMPLETED" -> SManga.COMPLETED
-    "HIATUS" -> SManga.ON_HIATUS
-    "DROPPED" -> SManga.CANCELLED
-    "CANCELLED" -> SManga.CANCELLED
-    "DISCONTINUED" -> SManga.CANCELLED
-    "UPCOMING" -> SManga.ONGOING
-    else -> SManga.UNKNOWN
+private fun String.toSMangaStatus(): SManga.Status = when (this) {
+    "ONGOING" -> SManga.Status.ONGOING
+    "COMPLETED" -> SManga.Status.COMPLETED
+    "HIATUS" -> SManga.Status.ON_HIATUS
+    "DROPPED" -> SManga.Status.CANCELLED
+    "CANCELLED" -> SManga.Status.CANCELLED
+    "DISCONTINUED" -> SManga.Status.CANCELLED
+    "UPCOMING" -> SManga.Status.ONGOING
+    else -> SManga.Status.UNKNOWN
 }
 
 private val EMOJI_REGEX = Regex("""[^\p{ASCII}\p{L}0-9\- ]+""")

@@ -4,15 +4,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -46,10 +46,10 @@ abstract class MangaRawClub :
     private fun nsfw() = preferences.getBoolean(PREF_HIDE_NSFW, false)
 
     // ============================== Popular ==============================
-    override suspend fun getPopularManga(page: Int): MangasPage = browseMangaList("$baseUrl/browse-comics/data/?page=$page&sort=popular_all_time&safe_mode=${if (nsfw()) "1" else "0"}".toHttpUrl())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = browseMangaList("$baseUrl/browse-comics/data/?page=$page&sort=popular_all_time&safe_mode=${if (nsfw()) "1" else "0"}".toHttpUrl())
 
     // ============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = browseMangaList("$baseUrl/browse-comics/data/?page=$page&sort=latest&safe_mode=${if (nsfw()) "1" else "0"}".toHttpUrl())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = browseMangaList("$baseUrl/browse-comics/data/?page=$page&sort=latest&safe_mode=${if (nsfw()) "1" else "0"}".toHttpUrl())
 
     // ============================== Search ===============================
     override fun getFilterList(data: JsonElement?): FilterList = getFilters()
@@ -66,7 +66,7 @@ abstract class MangaRawClub :
             val mangas = document.select(".novel-item").map { element ->
                 SManga.create().apply {
                     title = element.selectFirst(".novel-title")!!.text()
-                    thumbnail_url = element.selectFirst(".novel-cover img")?.let {
+                    thumbnailUrl = element.selectFirst(".novel-cover img")?.let {
                         it.absUrl("data-src").ifEmpty { it.absUrl("src") }
                     }
                     setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
@@ -143,14 +143,14 @@ abstract class MangaRawClub :
 
     private fun searchMangaFromElement(element: Element): SManga = SManga.create().apply {
         title = element.selectFirst(".comic-card__title a")!!.text()
-        thumbnail_url = element.selectFirst(".comic-card__cover img")?.let {
+        thumbnailUrl = element.selectFirst(".comic-card__cover img")?.let {
             it.absUrl("data-src").ifEmpty { it.absUrl("src") }
         }
         setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
     }
 
     // ============================== Details ==============================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -187,12 +187,12 @@ abstract class MangaRawClub :
         }
 
         status = when {
-            document.selectFirst("div.header-stats strong.completed") != null -> SManga.COMPLETED
-            document.selectFirst("div.header-stats strong.ongoing") != null -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            document.selectFirst("div.header-stats strong.completed") != null -> SManga.Status.COMPLETED
+            document.selectFirst("div.header-stats strong.ongoing") != null -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
 
-        thumbnail_url = document.selectFirst(".cover img")?.let {
+        thumbnailUrl = document.selectFirst(".cover img")?.let {
             it.absUrl("data-src").ifEmpty { it.absUrl("src") }
         }
     }
@@ -222,7 +222,7 @@ abstract class MangaRawClub :
                 val chapterName = element.selectFirst(".chapter-title, .chapter-number")!!.ownText().removeSuffix("-eng-li")
                 name = "Chapter $chapterName"
 
-                date_upload = parseChapterDate(element.selectFirst(".chapter-update")?.attr("datetime"))
+                dateUpload = parseChapterDate(element.selectFirst(".chapter-update")?.attr("datetime"))
             }
         }
     }

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.omoi
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -24,7 +24,7 @@ class DetailsDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = "$slug#$uuid"
         title = name
-        thumbnail_url = image?.webp?.maxBy { it.width }?.url?.replace(Regex("""/\d+_"""), "/2400_")
+        thumbnailUrl = image?.webp?.maxBy { it.width }?.url?.replace(Regex("""/\d+_"""), "/2400_")
         author = creators?.joinToString { it.name }
         description = buildString {
             append(shortDescription)
@@ -42,7 +42,7 @@ class DetailsDto(
             }
         }
         genre = tags?.joinToString { it }
-        status = if (isComplete == true) SManga.COMPLETED else SManga.ONGOING
+        status = if (isComplete == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }
 
@@ -88,7 +88,7 @@ class Chapter(
         val fullTitle = if (title != null) "$chapter - $title" else chapter
         val upcoming = if (isUpcoming == true) "$fullTitle - [Upcoming]" else fullTitle
         name = if (isLocked) "🔒 $upcoming" else upcoming
-        date_upload = Instant.tryParse(releaseDate)
+        dateUpload = Instant.tryParse(releaseDate)
     }
 }
 

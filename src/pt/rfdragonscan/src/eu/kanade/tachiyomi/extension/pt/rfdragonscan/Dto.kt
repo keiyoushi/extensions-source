@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.pt.rfdragonscan
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -26,7 +26,7 @@ class ProjectDto(
     fun toSManga() = SManga.create().apply {
         url = "/$id/$link"
         this.title = this@ProjectDto.title
-        thumbnail_url = coverImage
+        thumbnailUrl = coverImage
     }
 }
 
@@ -48,11 +48,11 @@ class MangaDetailsDto(
     fun toSManga() = SManga.create().apply {
         title = this@MangaDetailsDto.title ?: ""
         description = synopsis
-        thumbnail_url = coverImage
+        thumbnailUrl = coverImage
         status = when (this@MangaDetailsDto.status) {
-            "ACTIVE", "UP_TO_DATE" -> SManga.ONGOING
-            "FINISHED" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ACTIVE", "UP_TO_DATE" -> SManga.Status.ONGOING
+            "FINISHED" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         author = authors?.joinToString { it.name ?: "" }?.takeIf { it.isNotBlank() }
         artist = artists?.joinToString { it.name ?: "" }?.takeIf { it.isNotBlank() }
@@ -84,7 +84,7 @@ class ChapterDataDto(
         val formatTitle = this@ChapterDataDto.title?.contentOrNull?.removeSuffix(".0") ?: ""
         url = "/$mangaId/$mangaSlug/capitulo/$formatTitle"
         name = "Capítulo $formatTitle"
-        date_upload = Instant.tryParse(createdAt)
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

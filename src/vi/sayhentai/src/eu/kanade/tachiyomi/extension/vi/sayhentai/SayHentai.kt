@@ -1,12 +1,12 @@
 package eu.kanade.tachiyomi.extension.vi.sayhentai
 
 import eu.kanade.tachiyomi.multisrc.manhwaz.ManhwaZ
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.jsonInstance
 import kotlinx.serialization.json.JsonElement
@@ -35,14 +35,14 @@ abstract class SayHentai : ManhwaZ() {
         return jsonInstance.encodeToJsonElement(genres)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
         if (!fetchChapters) {
-            return super.fetchMangaUpdate(manga, chapters, fetchDetails, false)
+            return super.getMangaUpdate(manga, chapters, fetchDetails, false)
         }
 
         val response = client.get(getMangaUrl(manga), Fetch.DOCUMENT)

@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.transfusions
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.tryParseDateTime
@@ -29,9 +29,9 @@ abstract class Transfusions : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(listOf(createManga()), false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(listOf(createManga()), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val manga = createManga().takeIf { it.title.contains(query.trim(), ignoreCase = true) }
@@ -40,7 +40,7 @@ abstract class Transfusions : KeiSource() {
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? = createManga().takeIf { url.host == baseUrl.toHttpUrl().host }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -55,10 +55,10 @@ abstract class Transfusions : KeiSource() {
         title = name
         author = AUTHOR
         artist = AUTHOR
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         description = DESCRIPTION
-        thumbnail_url = "$baseUrl/uploads/1537402414-2_joa.png"
+        thumbnailUrl = "$baseUrl/uploads/1537402414-2_joa.png"
     }
 
     // A chapter is one of the archive's storylines: the books, their chapters (nested under them), the hiatus and the epilogue
@@ -81,8 +81,8 @@ abstract class Transfusions : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(url)
                 this.name = name
-                chapter_number = index + 1f
-                date_upload = date
+                chapterNumber = index + 1f
+                dateUpload = date
                 // Empty for the last one, which goes on to the last page of the comic
                 memo = buildJsonObject { put(NEXT_STORYLINE, dated.getOrNull(index + 1)?.second.orEmpty()) }
             }

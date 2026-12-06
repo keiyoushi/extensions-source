@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.ar.mangatik
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -36,7 +36,7 @@ abstract class MangaTik : KeiSource() {
                 val a = article.selectFirst(".manga-title > a")!!
                 title = a.text()
                 setUrlWithoutDomain(a.absUrl("href"))
-                thumbnail_url = article.selectFirst("img.manga-poster")?.let {
+                thumbnailUrl = article.selectFirst("img.manga-poster")?.let {
                     it.attr("abs:data-src").ifEmpty { it.attr("abs:src") }
                 }
             }
@@ -51,7 +51,7 @@ abstract class MangaTik : KeiSource() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/manga".toHttpUrl().newBuilder().apply {
             addQueryParameter("sort", "views")
             addQueryParameter("page", page.toString())
@@ -61,7 +61,7 @@ abstract class MangaTik : KeiSource() {
 
     // ============================== Latest ==============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/latest".toHttpUrl().newBuilder().apply {
             addQueryParameter("page", page.toString())
         }.build()
@@ -85,12 +85,12 @@ abstract class MangaTik : KeiSource() {
         val manga = SManga.create().apply {
             this.url = "/manga/$slug"
         }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga().apply {
+        return getMangaUpdate(manga, emptyList(), true, false).manga().apply {
             initialized = true
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -108,8 +108,8 @@ abstract class MangaTik : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(a.absUrl("href"))
                 name = spans.firstOrNull { it.startsWith("الفصل") } ?: "الفصل $chapterNumber"
-                chapter_number = chapterNumber.toFloatOrNull() ?: -1f
-                date_upload = dateFormat.tryParseDate(spans.lastOrNull())
+                this.chapterNumber = chapterNumber.toFloatOrNull() ?: -1f
+                dateUpload = dateFormat.tryParseDate(spans.lastOrNull())
             }
         }
 
@@ -118,11 +118,11 @@ abstract class MangaTik : KeiSource() {
             title = data.name
             description = data.description
             genre = data.genre?.joinToString()
-            thumbnail_url = data.image?.url
+            thumbnailUrl = data.image?.url
             author = data.author?.name?.takeUnless {
                 it.isEmpty() || it.equals("unknown", true) || it.equals("updating", true)
             }
-            status = doc.select("span.badge").firstNotNullOfOrNull { statusMap[it.text()] } ?: SManga.UNKNOWN
+            status = doc.select("span.badge").firstNotNullOfOrNull { statusMap[it.text()] } ?: SManga.Status.UNKNOWN
         }
 
         return SMangaUpdate(info, chapterList)
@@ -131,9 +131,9 @@ abstract class MangaTik : KeiSource() {
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ROOT)
 
     private val statusMap = mapOf(
-        "مستمر" to SManga.ONGOING,
-        "مكتمل" to SManga.COMPLETED,
-        "متوقف" to SManga.ON_HIATUS,
+        "مستمر" to SManga.Status.ONGOING,
+        "مكتمل" to SManga.Status.COMPLETED,
+        "متوقف" to SManga.Status.ON_HIATUS,
     )
 
     // ============================== Pages ==============================

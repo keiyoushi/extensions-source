@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.pt.leituramanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.parseAs
@@ -48,11 +48,11 @@ abstract class LeituraManga : KeiSource() {
 
     // ================= Popular ==================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList("$apiUrl/api/manga/?sort=view&limit=24&page=$page")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList("$apiUrl/api/manga/?sort=view&limit=24&page=$page")
 
     // ================= Latest ==================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaList("$apiUrl/api/manga/?sort=time&limit=24&page=$page")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList("$apiUrl/api/manga/?sort=time&limit=24&page=$page")
 
     private suspend fun parseMangaList(url: String): MangasPage {
         val result = client.get(url, Fetch.XHR).parseAs<MangaResponseDto<MangaListDto>>()
@@ -105,7 +105,7 @@ abstract class LeituraManga : KeiSource() {
 
     // ================= Details ==================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -120,11 +120,11 @@ abstract class LeituraManga : KeiSource() {
             genre = document.select("h2 + div > a[href*=genre]").joinToString { it.text() }
 
             status = when (document.selectFirst("h2:contains(Informações) +div p:contains(Status)")?.text()?.substringAfter(":")?.trim()?.lowercase()) {
-                "Em breve", "Em andamento" -> SManga.ONGOING
-                "Completo" -> SManga.COMPLETED
-                "Cancelado" -> SManga.CANCELLED
-                "Em pausa" -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                "Em breve", "Em andamento" -> SManga.Status.ONGOING
+                "Completo" -> SManga.Status.COMPLETED
+                "Cancelado" -> SManga.Status.CANCELLED
+                "Em pausa" -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
 
             setUrlWithoutDomain(document.location())

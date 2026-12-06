@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.ko.sbxh
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -34,9 +34,9 @@ import kotlin.time.Duration.Companion.seconds
 @Source
 abstract class Newtoki : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getWorkList(page, ListingFilter.listings[0], "views", FilterList())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getWorkList(page, ListingFilter.listings[0], "views", FilterList())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getWorkList(page, ListingFilter.listings[0], "new", FilterList())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getWorkList(page, ListingFilter.listings[0], "new", FilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isBlank()) {
@@ -58,7 +58,7 @@ abstract class Newtoki : KeiSource() {
             SManga.create().apply {
                 this.url = "/${path[0]}/${path[1]}"
                 title = element.selectFirst(".subject")!!.text()
-                thumbnail_url = element.selectFirst("img.search-thumb-img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img.search-thumb-img")?.absUrl("src")
             }
         }
         val hasNextPage = document.selectFirst("a[href*=page=${page + 1}]") != null
@@ -98,7 +98,7 @@ abstract class Newtoki : KeiSource() {
         return parseMangaDetails(manga, client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -114,15 +114,15 @@ abstract class Newtoki : KeiSource() {
     private fun parseMangaDetails(manga: SManga, document: Document) = SManga.create().apply {
         url = manga.url
         title = document.selectFirst("h1.hero-v2-title")!!.text()
-        thumbnail_url = document.selectFirst(".hero-v2-thumb img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".hero-v2-thumb img")?.absUrl("src")
         author = document.select(".hero-v2-author a").joinToString { it.text() }.ifEmpty { null }
         description = document.selectFirst(".hero-v2-desc")?.wholeText()?.trim()
         genre = document.select(".hero-v2-tags a").joinToString { it.text().removePrefix("#").trim() }.ifEmpty { null }
         status = when (document.selectFirst(".pill-status")?.text()?.substringAfter("●")?.trim()) {
-            "연재중" -> SManga.ONGOING
-            "완결" -> SManga.COMPLETED
-            "휴재" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "연재중" -> SManga.Status.ONGOING
+            "완결" -> SManga.Status.COMPLETED
+            "휴재" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -149,8 +149,8 @@ abstract class Newtoki : KeiSource() {
     private fun parseChapter(element: Element) = SChapter.create().apply {
         setUrlWithoutDomain(element.selectFirst("a.ep-row-v2-link")!!.absUrl("href"))
         name = element.selectFirst(".ep-row-v2-title strong")!!.text()
-        element.attr("data-episode-number").toFloatOrNull()?.let { chapter_number = it }
-        date_upload = dateFormat.tryParseDate(element.selectFirst(".ep-row-v2-date")?.text(), seoul)
+        element.attr("data-episode-number").toFloatOrNull()?.let { chapterNumber = it }
+        dateUpload = dateFormat.tryParseDate(element.selectFirst(".ep-row-v2-date")?.text(), seoul)
     }
 
     // Image URLs are only issued to the site's own viewer script (fingerprint session + ad check),

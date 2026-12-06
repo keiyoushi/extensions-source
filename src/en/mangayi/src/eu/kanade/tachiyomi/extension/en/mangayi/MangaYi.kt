@@ -1,17 +1,17 @@
 package eu.kanade.tachiyomi.extension.en.mangayi
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
@@ -31,14 +31,14 @@ abstract class MangaYi : KeiSource() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val payload = SearchRequestDto(p = page, t = 1)
         return fetchMangasPage(payload, page)
     }
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // ============================== Search ===============================
 
@@ -60,7 +60,7 @@ abstract class MangaYi : KeiSource() {
 
     // ============================== Updates ==============================
 
-    override suspend fun fetchMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
+    override suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
         val document = client.get("$baseUrl/read/${manga.url}/", Fetch.DOCUMENT).asJsoup()
         return SMangaUpdate(parseMangaDetails(document), parseChapterList(document))
     }
@@ -71,7 +71,7 @@ abstract class MangaYi : KeiSource() {
         description = document.select(".m-summary p").joinToString("\n") { it.text() }
         genre = document.select(".m-genres .pill").joinToString { it.text() }
         status = document.selectFirst(".m-stat:contains(Status) .value")?.text().parseStatus()
-        thumbnail_url = document.selectFirst(".cover-wrap img.cover-image")?.attr("abs:src")
+        thumbnailUrl = document.selectFirst(".cover-wrap img.cover-image")?.attr("abs:src")
     }
 
     private fun parseChapterList(document: Document): List<SChapter> {
@@ -80,17 +80,17 @@ abstract class MangaYi : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
                 name = element.selectFirst(".t")!!.text()
-                date_upload = dateFormat.tryParseDate(element.selectFirst(".chapter-d")?.text())
+                dateUpload = dateFormat.tryParseDate(element.selectFirst(".chapter-d")?.text())
             }
         }
     }
 
-    private fun String?.parseStatus(): Int = when (this?.lowercase()) {
-        "ongoing" -> SManga.ONGOING
-        "completed" -> SManga.COMPLETED
-        "hiatus", "on hiatus" -> SManga.ON_HIATUS
-        "cancelled" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun String?.parseStatus(): SManga.Status = when (this?.lowercase()) {
+        "ongoing" -> SManga.Status.ONGOING
+        "completed" -> SManga.Status.COMPLETED
+        "hiatus", "on hiatus" -> SManga.Status.ON_HIATUS
+        "cancelled" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     // =============================== Pages ===============================

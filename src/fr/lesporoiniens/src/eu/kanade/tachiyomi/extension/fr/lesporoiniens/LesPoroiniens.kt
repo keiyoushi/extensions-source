@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.fr.lesporoiniens
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import kotlinx.coroutines.async
@@ -45,13 +45,13 @@ abstract class LesPoroiniens : KeiSource() {
         response
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchCatalogue().toMangasPage()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchCatalogue().toMangasPage()
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val trimmedQuery = query.trim()
-        if (trimmedQuery.isBlank()) return getPopularManga(page)
+        if (trimmedQuery.isBlank()) return getPopularMangaList(page)
         if (page > 1) return MangasPage(emptyList(), false)
         return catalogueSearch(trimmedQuery)
     }
@@ -108,7 +108,7 @@ abstract class LesPoroiniens : KeiSource() {
         }.awaitAll().filterNotNull()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -144,13 +144,13 @@ abstract class LesPoroiniens : KeiSource() {
             val chapter = SChapter.create().apply {
                 name = baseName
                 url = "$mangaUrl/$chapterNumber"
-                chapter_number = chapterNumber.toFloatOrNull() ?: -1f
-                date_upload = chapterData.lastUpdated * 1000L
+                this.chapterNumber = chapterNumber.toFloatOrNull() ?: -1f
+                dateUpload = chapterData.lastUpdated * 1000L
             }
             chapterList.add(chapter)
         }
 
-        return chapterList.sortedByDescending { it.chapter_number }
+        return chapterList.sortedByDescending { it.chapterNumber }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

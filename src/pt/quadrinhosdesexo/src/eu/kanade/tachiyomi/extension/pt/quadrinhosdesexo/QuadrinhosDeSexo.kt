@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.pt.quadrinhosdesexo
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
@@ -35,11 +35,11 @@ abstract class QuadrinhosDeSexo : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == host }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
     override val supportsLatest = false
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val categoryFilter = filters.firstInstanceOrNull<CategoryFilter>()
@@ -89,7 +89,7 @@ abstract class QuadrinhosDeSexo : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/${chapter.url}/"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -102,7 +102,7 @@ abstract class QuadrinhosDeSexo : KeiSource() {
         val chapter = SChapter.create().apply {
             url = manga.url
             name = if (isPreview) "Prévia" else "Capítulo Único"
-            date_upload = Instant.tryParse(document.selectFirst("meta[property=article:published_time]")?.attrOrNull("content"))
+            dateUpload = Instant.tryParse(document.selectFirst("meta[property=article:published_time]")?.attrOrNull("content"))
         }
 
         return SMangaUpdate(document.toSManga(manga.url), listOf(chapter))
@@ -116,7 +116,7 @@ abstract class QuadrinhosDeSexo : KeiSource() {
             .filter { it.isNotEmpty() }
             .joinToString("\n\n")
             .ifEmpty { null }
-        thumbnail_url = selectFirst("meta[property=og:image]")?.attrOrNull("content")
+        thumbnailUrl = selectFirst("meta[property=og:image]")?.attrOrNull("content")
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()

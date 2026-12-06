@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.vi.sanyteam
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -26,10 +26,10 @@ import java.time.format.DateTimeFormatter
 abstract class SanyTeam : KeiSource() {
 
     // The site has no view ranking: the most commented series come first
-    override suspend fun getPopularManga(page: Int) = getMangaList("manga", page, mapOf("orderby" to "comment_count"))
+    override suspend fun getPopularMangaList(page: Int) = getMangaList("manga", page, mapOf("orderby" to "comment_count"))
 
     // A series is modified when a chapter is added to it
-    override suspend fun getLatestUpdates(page: Int) = getMangaList("manga", page, mapOf("orderby" to "modified"))
+    override suspend fun getLatestMangaList(page: Int) = getMangaList("manga", page, mapOf("orderby" to "modified"))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstanceOrNull<SortFilter>()
@@ -54,13 +54,13 @@ abstract class SanyTeam : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.selectFirst(".title")!!.text()
-                thumbnail_url = link.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = link.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, document.selectFirst(".pagination a:has(.fa-caret-right)") != null)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -73,16 +73,16 @@ abstract class SanyTeam : KeiSource() {
     private fun parseDetails(document: Document, path: String) = SManga.create().apply {
         url = path
         title = document.selectFirst(".infox h1.entry-title")!!.text()
-        thumbnail_url = document.selectFirst(".infoanime .thumb img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".infoanime .thumb img")?.absUrl("src")
         author = document.info("Tác Giả")
         genre = (listOfNotNull(document.info("Type")) + document.select(".infox .genre-info a").map { it.text() })
             .distinct()
             .joinToString()
             .ifEmpty { null }
         status = when (document.info("Tình Trạng")?.lowercase()) {
-            "đang làm" -> SManga.ONGOING
-            "đã hoàn" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "đang làm" -> SManga.Status.ONGOING
+            "đã hoàn" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".infox .desc .entry-content"))
@@ -98,8 +98,8 @@ abstract class SanyTeam : KeiSource() {
                 setUrlWithoutDomain(link.absUrl("href"))
                 name = link.text()
                 // Side stories are named without their number, which the site keeps next to the name
-                chapter_number = item.selectFirst(".eps chapter")?.text()?.let { NUMBER_REGEX.find(it)?.value?.toFloat() } ?: -1f
-                date_upload = DATE_FORMAT.tryParseDate(item.selectFirst(".date")?.text(), ZONE)
+                chapterNumber = item.selectFirst(".eps chapter")?.text()?.let { NUMBER_REGEX.find(it)?.value?.toFloat() } ?: -1f
+                dateUpload = DATE_FORMAT.tryParseDate(item.selectFirst(".date")?.text(), ZONE)
                 scanlator = group
             }
         }
@@ -126,7 +126,7 @@ abstract class SanyTeam : KeiSource() {
                 ?: return null
             else -> return null
         }
-        return getMangaUpdate(SManga.create().apply { this.url = seriesPath }, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(SManga.create().apply { this.url = seriesPath }, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     private fun HttpUrl.sitePath() = encodedPathSegments.filter(String::isNotEmpty)

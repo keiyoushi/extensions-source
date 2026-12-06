@@ -3,341 +3,281 @@ package eu.kanade.tachiyomi.extension.en.bookwalker
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
-import eu.kanade.tachiyomi.extension.en.bookwalker.dto.ChapterDto
-import eu.kanade.tachiyomi.extension.en.bookwalker.dto.ChapterType
-import eu.kanade.tachiyomi.extension.en.bookwalker.dto.ChaptersRequestDto
-import eu.kanade.tachiyomi.extension.en.bookwalker.dto.ChaptersResponseDto
-import eu.kanade.tachiyomi.extension.en.bookwalker.dto.FilterInfoDto
-import eu.kanade.tachiyomi.extension.en.bookwalker.dto.LimitOffsetDto
-import eu.kanade.tachiyomi.extension.en.bookwalker.dto.MangaDetailsRequestDto
-import eu.kanade.tachiyomi.extension.en.bookwalker.dto.MangaDetailsResponseDto
-import eu.kanade.tachiyomi.extension.en.bookwalker.dto.MangaInfoDto
-import eu.kanade.tachiyomi.extension.en.bookwalker.dto.SearchPageType
-import eu.kanade.tachiyomi.extension.en.bookwalker.dto.SearchPageTypeDto
-import eu.kanade.tachiyomi.extension.en.bookwalker.dto.SearchRequestDto
-import eu.kanade.tachiyomi.extension.en.bookwalker.dto.SearchResponseDto
-import eu.kanade.tachiyomi.extension.en.bookwalker.dto.SeriesFormat
-import eu.kanade.tachiyomi.extension.en.bookwalker.dto.SortDto
-import eu.kanade.tachiyomi.extension.en.bookwalker.dto.TagKind
-import eu.kanade.tachiyomi.extension.en.bookwalker.dto.ViewerRequestBody
-import eu.kanade.tachiyomi.extension.en.bookwalker.dto.ViewerResponse
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.e4p.E4PInterceptor
 import keiyoushi.lib.e4p.E4PManifestReader
 import keiyoushi.network.Fetch
+import keiyoushi.network.fetch
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseAsProto
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.toRequestBodyProto
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 
 @Source
 abstract class BookWalker :
     KeiSource(),
-    ConfigurableSource,
-    BookWalkerPreferences {
-
-// ID from before the BookWalker migration.
-
-    override fun OkHttpClient.Builder.configureClient() = apply {
-        addInterceptor(E4PInterceptor())
-        addInterceptor {
-            val request = it.request()
-            val response = it.proceed(request)
-            if (response.code == 400 && request.url.encodedPath == "/api/kyon/kyon.v1.ReadService/Open") {
-                throw IOException("Failed to load. You may need to log in via WebView and purchase it to view.")
-            }
-            response
-        }
-    }
-
-    private val manifestReader get() = E4PManifestReader(client, headers)
+    ConfigurableSource {
 
     private val preferences by getPreferencesLazy()
 
-    // Currently BookWalker does not support listing owned items by series anymore, but if in
-    // the future that capability is added, it would be desirable to add this option back.
-//    override val showLibraryInPopular
-//        get() = preferences.getBoolean(PREF_SHOW_LIBRARY_IN_POPULAR, false)
+    private val useLatestThumbnail get() = preferences.getBoolean(PREF_LATEST_THUMBNAIL, false)
 
-    override val filterChapters
-        get() = FilterChaptersPref.fromKey(
-            preferences.getString(
-                FilterChaptersPref.PREF_KEY,
-                FilterChaptersPref.defaultOption.key,
-            )!!,
-        )
+    // Last renewed chapter, so its other pages reuse the token
+    private var renewal: Renewal? = null
 
-    override val useLatestThumbnail: Boolean
-        get() = preferences.getBoolean(PREF_USE_LATEST_THUMBNAIL, false)
-
-    override fun setupPreferenceScreen(screen: PreferenceScreen) {
-//        SwitchPreferenceCompat(screen.context).apply {
-//            key = PREF_SHOW_LIBRARY_IN_POPULAR
-//            title = "Show My Library in Popular"
-//            summary = "Show your library instead of popular manga when browsing \"Popular\"."
-//
-//            setDefaultValue(false)
-//        }.also(screen::addPreference)
-
-        SwitchPreferenceCompat(screen.context).apply {
-            key = PREF_USE_LATEST_THUMBNAIL
-            title = "Use Latest Volume Cover For Thumbnail"
-            summary = "This does not affect browsing or series that don't have any volumes."
-
-            setDefaultValue(false)
-        }.also(screen::addPreference)
-
-        ListPreference(screen.context).apply {
-            key = FilterChaptersPref.PREF_KEY
-            title = "Filter Shown Chapters"
-            summary = "Choose what types of chapters to show."
-
-            entries = arrayOf(
-                "Show owned and free chapters",
-                "Show obtainable chapters",
-                "Show all chapters",
-            )
-
-            entryValues = arrayOf(
-                FilterChaptersPref.OWNED.key,
-                FilterChaptersPref.OBTAINABLE.key,
-                FilterChaptersPref.ALL.key,
-            )
-
-            setDefaultValue(FilterChaptersPref.defaultOption.key)
-        }.also(screen::addPreference)
+    override fun OkHttpClient.Builder.configureClient() = apply {
+        addInterceptor(::renewExpiredToken)
+        addInterceptor(E4PInterceptor())
     }
 
-    private val filterInfo get() = BookWalkerFilters(this)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = search(page, sort = SortDto(SORT_POPULAR))
 
-    override val supportsFilterFetching = true
+    override suspend fun getLatestMangaList(page: Int): MangasPage = search(page, sort = SortDto(SORT_NEWEST))
 
-    override suspend fun fetchFilterData(): JsonElement = filterInfo.fetchGenres().toJsonElement()
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = search(
+        page,
+        query = query,
+        sort = filters.firstInstanceOrNull<SortFilter>()?.sort ?: SortDto(SORT_RELEVANCE),
+        filters = listOfNotNull(filters.firstInstanceOrNull<GenreFilter>()?.toFilterDto()),
+    )
 
-    override fun getFilterList(data: JsonElement?): FilterList {
-        val genres = data?.parseAs<List<FilterInfoDto>>()
-            ?: return FilterList(SortFilter)
-
-        return FilterList(
-            SortFilter,
-            // Currently Webtoons aren't supported in-browser and so are tricky to support here.
-            // Once they are working again, this can be re-enabled.
-//            FormatFilter,
-            TriStateFilter("Genres", "genres", genres.map { TaggedTriState(it.name, it.id) }),
-        )
-    }
-
-    override suspend fun getPopularManga(page: Int): MangasPage = client.post(
-        endpoint("CollectionService/SearchV2"),
-        Fetch.XHR,
-        SearchRequestDto(
-            limitOffset = LimitOffsetDto(PAGE_SIZE, PAGE_SIZE * (page - 1)),
-            sort = SortDto.POPULAR,
-            formats = listOf(SeriesFormat.MANGA),
-            filters = listOf(),
-            searchDomain = SearchPageTypeDto(SearchPageType.Browse()),
-        ).toProtoRequestBody(),
-    ).toMangasPage()
-
-    private fun Response.toMangasPage(): MangasPage {
-        val pageInfo = this.parseAsProto<SearchResponseDto>()
-        val results = pageInfo.results.value
-        return MangasPage(
-            results.map { it.value.toSManga(720) },
-            pageInfo.countInfo.totalCount > pageInfo.countInfo.offset + pageInfo.countInfo.limit,
-        )
-    }
-
-    private fun MangaInfoDto.toSManga(thumbnailResolution: Int) = SManga.create().apply {
-        url = getUrl()
-        title = this@toSManga.title
-        thumbnail_url = thumbnail?.getImageUrl(thumbnailResolution)
-        genre = tags.filter { it.tagKind == TagKind.GENRE }.joinToString { it.name }
-    }
-
-    override suspend fun getLatestUpdates(page: Int): MangasPage = client.post(
-        endpoint("CollectionService/SearchV2"),
-        Fetch.XHR,
-        SearchRequestDto(
-            limitOffset = LimitOffsetDto(PAGE_SIZE, PAGE_SIZE * (page - 1)),
-            sort = SortDto.NEWEST,
-            formats = listOf(SeriesFormat.MANGA),
-            filters = listOf(),
-            searchDomain = SearchPageTypeDto(SearchPageType.Browse()),
-        ).toProtoRequestBody(),
-    ).toMangasPage()
-
-    override suspend fun getSearchMangaList(
+    private suspend fun search(
         page: Int,
-        query: String,
-        filters: FilterList,
-    ): MangasPage = client.post(
-        endpoint("CollectionService/SearchV2"),
-        Fetch.XHR,
-        SearchRequestDto(
+        query: String? = null,
+        sort: SortDto,
+        filters: List<FilterDto> = emptyList(),
+    ): MangasPage {
+        val body = SearchRequestDto(
             limitOffset = LimitOffsetDto(PAGE_SIZE, PAGE_SIZE * (page - 1)),
             query = query,
-            sort = SortDto.LAST_UPDATED,
-            formats = listOf(SeriesFormat.MANGA),
-            filters = listOf(),
-            searchDomain = SearchPageTypeDto(SearchPageType.Browse()),
-        ).let {
-            filters.list
-                .filterIsInstance<SearchFilter>()
-                .fold(it) { acc, filter -> filter.process(acc) }
-        }.toProtoRequestBody(),
-    ).toMangasPage()
+            sort = sort,
+            formats = listOf(FORMAT_MANGA),
+            filters = filters,
+            searchDomain = SearchDomainDto(),
+        )
+        val response = client.post(api("CollectionService/SearchV2"), Fetch.XHR, body.toProtoBody())
+            .parseAsProto<SearchResponseDto>()
+        val count = response.countInfo
+        return MangasPage(
+            response.results.items.map { it.series.toSManga(LISTING_THUMBNAIL_SIZE) },
+            count.totalCount > count.offset + count.limit,
+        )
+    }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "series") return null
+        val id = url.pathSegments.getOrNull(1) ?: return null
+        val manga = SManga.create().apply { this.url = "/series/$id/" }
+        return fetchDetails(manga).apply { initialized = true }
+    }
+
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val volumeListRequest = async {
-            when {
-                fetchChapters -> chapterList(manga, ChapterType.VOLUMES).chapters
-                // Only wanted for the cover image here, so don't fail the update over it.
-                fetchDetails && useLatestThumbnail ->
-                    runCatching { chapterList(manga, ChapterType.VOLUMES).chapters }.getOrNull()
-                else -> null
+    ): SMangaUpdate = SMangaUpdate(
+        manga = { if (fetchDetails) fetchDetails(manga) else manga },
+        chapters = { if (fetchChapters) fetchChapters(manga) else chapters },
+    )
+
+    private suspend fun fetchDetails(manga: SManga): SManga = coroutineScope {
+        val volumes = async { if (useLatestThumbnail) fetchChildren(manga, CHILDREN_VOLUMES) else emptyList() }
+        val details = client.post(api("ContentService/Details"), Fetch.XHR, IdRequestDto(manga.seriesId).toProtoBody())
+            .parseAsProto<DetailsResponseDto>()
+        details.toSManga(DETAILS_THUMBNAIL_SIZE, baseUrl).apply {
+            volumes.await().mapNotNull { it.thumbnail }.lastOrNull()?.let {
+                thumbnailUrl = it.imageUrl(DETAILS_THUMBNAIL_SIZE)
             }
         }
+    }
 
-        val mangaDetails = async {
-            if (!fetchDetails) return@async manga
+    private suspend fun fetchChapters(manga: SManga): List<SChapter> = coroutineScope {
+        val volumes = async { fetchChildren(manga, CHILDREN_VOLUMES) }
+        val chapters = async { fetchChildren(manga, CHILDREN_CHAPTERS) }
+        volumes.await().toSChapters() + chapters.await().toSChapters()
+    }
 
-            // Main details
-            val details = client.post(
-                endpoint("ContentService/Details"),
-                Fetch.XHR,
-                MangaDetailsRequestDto(manga.url.toMangaId()).toProtoRequestBody(),
-            ).parseAsProto<MangaDetailsResponseDto>()
+    private suspend fun fetchChildren(manga: SManga, type: Int): List<ChildDto> = client.post(
+        api("ContentService/Children"),
+        Fetch.XHR,
+        ChildrenRequestDto(manga.seriesId, type).toProtoBody(),
+    ).parseAsProto<ChildrenResponseDto>().items
 
-            details.info.toSManga(1200).apply {
-                status = details.status
-
-                // Replace simple HTML tags with markdown equivalent.
-                description = tagToMarkdown.fold("${details.tagline}\n\n${details.description}") { acc, (from, to) ->
-                    acc.replace(from, to)
-                }.trim()
-
-                author = details.metadata.find { it.name == "AUTHOR" }?.contents?.joinToString { it.name }
-                artist = details.metadata.find { it.name == "ARTIST" }?.contents?.joinToString { it.name }
-
-                if (useLatestThumbnail) {
-                    volumeListRequest.await()?.asReversed()?.firstNotNullOfOrNull { it.thumbnail }?.let {
-                        thumbnail_url = it.getImageUrl(1200)
-                    }
-                }
+    private fun List<ChildDto>.toSChapters(): List<SChapter> {
+        val shown = preferences.getString(PREF_SHOWN_CHAPTERS, SHOW_OBTAINABLE)!!
+        return mapNotNull { child ->
+            val suffix = when {
+                !child.release.isAvailable -> return@mapNotNull null
+                !child.release.isReleased -> if (shown == SHOW_ALL) " $PREORDER_ICON" else return@mapNotNull null
+                child.isOwned -> ""
+                child.price == 0 -> " $FREE_ICON"
+                shown == SHOW_OWNED -> return@mapNotNull null
+                else -> " $PURCHASE_ICON"
             }
+            SChapter.create().apply {
+                url = "/read/${child.readId.removePrefix("PRD_")}/${child.slug}"
+                name = child.title + suffix
+                child.number.number.toFloatOrNull()?.let { chapterNumber = it }
+                dateUpload = child.release.date.seconds * 1000
+            }
+        }.asReversed()
+    }
+
+    override suspend fun getPageList(chapter: SChapter): List<Page> {
+        val chapterUrl = getChapterUrl(chapter)
+        val readId = chapterUrl.toHttpUrl().pathSegments[1]
+        val response = client.post(api("ReadService/Open"), Fetch.XHR, OpenRequestDto("PRD_$readId").toProtoBody(), ensureSuccess = false)
+        if (!response.isSuccessful) {
+            response.close()
+            if (response.code == 400) throw Exception(LOGIN_MESSAGE)
+            throw HttpException(response.code)
         }
-
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-
-            val chaptersRequest = async { chapterList(manga, ChapterType.CHAPTERS).chapters }
-
-            listOf(volumeListRequest.await().orEmpty(), chaptersRequest.await())
-                .flatMap { chapters ->
-                    chapters.mapNotNull {
-                        if (!it.releaseInfo.isAvailable) {
-                            return@mapNotNull null
-                        }
-
-                        SChapter.create().apply {
-                            url = it.getUrl()
-                            val suffix =
-                                if (!it.releaseInfo.isReleased) {
-                                    if (!filterChapters.includes(FilterChaptersPref.ALL)) {
-                                        return@mapNotNull null
-                                    }
-                                    " $PREORDER_ICON"
-                                } else if (it.isOwned) {
-                                    ""
-                                } else if (it.currentPrice == 0) {
-                                    " $FREE_ICON"
-                                } else {
-                                    if (!filterChapters.includes(FilterChaptersPref.OBTAINABLE)) {
-                                        return@mapNotNull null
-                                    }
-                                    " $PURCHASE_ICON"
-                                }
-                            name = it.title + suffix
-                            chapter_number = it.chapterNumber.number.toFloatOrNull() ?: -1f
-                            date_upload = it.releaseInfo.releaseDate.value * 1000
-                        }
-                    }.asReversed()
-                }
+        val details = response.parseAsProto<OpenResponseDto>().details
+        val manifestUrl = details.manifestUrl.toHttpUrl()
+        val reader = E4PManifestReader(client, headers)
+        val pages = when (details.mimeType) {
+            "application/vnd.e4p.prpb+deflate+vnd.e4p.qst" -> reader.extractPagesFromEncryptedManifest(manifestUrl)
+            "application/vnd.e4p.prpb" -> reader.extractPagesFromUnencryptedManifest(manifestUrl)
+            else -> throw Exception("Unknown manifest type ${details.mimeType}")
         }
+        return pages.map { Page(it.index, url = chapterUrl, imageUrl = it.imageUrl) }
+    }
 
-        SMangaUpdate(
-            mangaDetails.await(),
-            chapterList.await(),
+    override fun getImageRequest(page: Page): Request = super.getImageRequest(page).newBuilder()
+        .tag(ReadId::class.java, page.url.toHttpUrlOrNull()?.let { ReadId(it.pathSegments[1]) })
+        .build()
+
+    // Page urls carry a delivery token that expires after two hours
+    private fun renewExpiredToken(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val readId = request.tag(ReadId::class.java) ?: return chain.proceed(request)
+        val response = chain.proceed(request)
+        if (response.code != 410) return response
+        response.close()
+
+        val manifestUrl = freshManifestUrl(chain, readId.value)
+        val url = request.url.newBuilder().apply {
+            manifestUrl.queryParameterNames.forEach { setQueryParameter(it, manifestUrl.queryParameter(it)) }
+        }.build()
+        return chain.proceed(request.newBuilder().url(url).build())
+    }
+
+    @Synchronized
+    private fun freshManifestUrl(chain: Interceptor.Chain, readId: String): HttpUrl {
+        renewal?.let {
+            if (it.readId == readId && Clock.System.now() - it.time < RENEWAL_REUSE) return it.manifestUrl
+        }
+        val request = Request.Builder()
+            .url(api("ReadService/Open"))
+            .headers(headers)
+            .post(OpenRequestDto("PRD_$readId").toProtoBody())
+            .fetch(Fetch.XHR)
+            .build()
+        val manifestUrl = chain.proceed(request).use { response ->
+            if (response.code == 400) throw IOException(LOGIN_MESSAGE)
+            if (!response.isSuccessful) throw IOException("HTTP error ${response.code}")
+            response.parseAsProto<OpenResponseDto>().details.manifestUrl.toHttpUrl()
+        }
+        renewal = Renewal(readId, manifestUrl, Clock.System.now())
+        return manifestUrl
+    }
+
+    private class ReadId(val value: String)
+
+    private class Renewal(val readId: String, val manifestUrl: HttpUrl, val time: Instant)
+
+    override val supportsFilterFetching = true
+
+    override suspend fun fetchFilterData(): JsonElement = client.post(
+        api("ContentService/SearchHeader"),
+        Fetch.XHR,
+        ByteArray(0).toRequestBody(PROTO_MEDIA_TYPE),
+    ).parseAsProto<SearchHeaderResponseDto>().genres.toJsonElement()
+
+    override fun getFilterList(data: JsonElement?): FilterList {
+        val genres = data?.parseAs<FilterOptionsDto>() ?: return FilterList(SortFilter())
+        return FilterList(
+            SortFilter(),
+            GenreFilter(genres.filterType, genres.options),
         )
     }
 
-    private suspend fun chapterList(manga: SManga, chapterType: ChapterType) = client.post(
-        endpoint("ContentService/Children"),
-        Fetch.XHR,
-        ChaptersRequestDto(manga.url.toMangaId(), chapterType).toProtoRequestBody(),
-    ).parseAsProto<ChaptersResponseDto>()
+    override fun setupPreferenceScreen(screen: PreferenceScreen) {
+        SwitchPreferenceCompat(screen.context).apply {
+            key = PREF_LATEST_THUMBNAIL
+            title = "Use latest volume cover for thumbnail"
+            summary = "This does not affect browsing or series that don't have any volumes."
+            setDefaultValue(false)
+        }.also(screen::addPreference)
 
-    override fun getMangaUrl(manga: SManga): String = baseUrl + manga.url
-    override fun getChapterUrl(chapter: SChapter): String = baseUrl + chapter.url.substringBefore("?")
-
-    override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val chapterId = "$baseUrl${chapter.url}".toHttpUrl().pathSegments[1]
-        val result = client.post(
-            endpoint("ReadService/Open"),
-            Fetch.XHR,
-            ViewerRequestBody("PRD_$chapterId").toProtoRequestBody(),
-        ).parseAsProto<ViewerResponse>().details
-
-        val manifest = result.manifestUrl
-        return when (result.mimeType) {
-            "application/vnd.e4p.prpb+deflate+vnd.e4p.qst" -> manifestReader.extractPagesFromEncryptedManifest(manifest.toHttpUrl())
-            "application/vnd.e4p.prpb" -> manifestReader.extractPagesFromUnencryptedManifest(manifest.toHttpUrl())
-            else -> throw Exception("Unknown manifest MIME type $manifest")
-        }
+        ListPreference(screen.context).apply {
+            key = PREF_SHOWN_CHAPTERS
+            title = "Shown chapters"
+            entries = arrayOf("Owned and free", "Obtainable", "All, including pre-orders")
+            entryValues = arrayOf(SHOW_OWNED, SHOW_OBTAINABLE, SHOW_ALL)
+            summary = "%s"
+            setDefaultValue(SHOW_OBTAINABLE)
+        }.also(screen::addPreference)
     }
 
-    fun endpoint(operation: String) = "$baseUrl/api/kyon/kyon.v1.$operation"
+    private fun api(method: String) = "$baseUrl/api/kyon/kyon.v1.$method"
 
-    private fun MangaInfoDto.getUrl() = "/series/${id.substringAfter("CNT_")}/$slug"
+    private val SManga.seriesId get() = "CNT_" + getMangaUrl(this).toHttpUrl().pathSegments[1]
 
-    private fun String.toMangaId() = "CNT_" + substringAfter("/series/").substringBefore("/")
-
-    private fun ChapterDto.getUrl() = "/read/${readId.substringAfter("PRD_")}/$slug"
+    // The API expects application/proto rather than application/protobuf
+    private inline fun <reified T : Any> T.toProtoBody(): RequestBody = toRequestBodyProto(PROTO_MEDIA_TYPE)
 
     companion object {
         private const val PAGE_SIZE = 60
+        private const val LOGIN_MESSAGE = "Log in via WebView and buy this chapter to read it"
+        private val RENEWAL_REUSE = 1.hours
+        private const val LISTING_THUMBNAIL_SIZE = 720
+        private const val DETAILS_THUMBNAIL_SIZE = 1200
 
-        private const val PURCHASE_ICON = "\uD83D\uDCB5" // dollar bill emoji
-        private const val PREORDER_ICON = "\uD83D\uDD51" // two-o-clock emoji
-        private const val FREE_ICON = "\uD83C\uDF81" // wrapped present emoji
+        private const val FORMAT_MANGA = 1
+        private const val CHILDREN_VOLUMES = 1
+        private const val CHILDREN_CHAPTERS = 2
 
-        private val tagToMarkdown = listOf(
-            "<BR>".toRegex(RegexOption.IGNORE_CASE) to "\n",
-            "</?P>".toRegex(RegexOption.IGNORE_CASE) to "\n",
-            "</?B>".toRegex(RegexOption.IGNORE_CASE) to "**",
-            "</?I>".toRegex(RegexOption.IGNORE_CASE) to "_",
-        )
+        private const val PURCHASE_ICON = "💵"
+        private const val PREORDER_ICON = "🕑"
+        private const val FREE_ICON = "🎁"
+
+        private const val PREF_LATEST_THUMBNAIL = "useLatestThumbnail"
+        private const val PREF_SHOWN_CHAPTERS = "filterChapters"
+        private const val SHOW_OWNED = "owned"
+        private const val SHOW_OBTAINABLE = "obtainable"
+        private const val SHOW_ALL = "all"
+
+        private val PROTO_MEDIA_TYPE = "application/proto".toMediaType()
     }
 }

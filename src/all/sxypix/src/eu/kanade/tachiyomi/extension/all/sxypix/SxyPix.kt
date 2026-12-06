@@ -3,11 +3,6 @@ package eu.kanade.tachiyomi.extension.all.sxypix
 import android.util.LruCache
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.call
@@ -15,7 +10,12 @@ import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -49,9 +49,9 @@ abstract class SxyPix : KeiSource() {
         .addInterceptor(::resignInterceptor)
 
     // The homepage's list
-    override suspend fun getPopularManga(page: Int) = getListing(siteUrl("x", "trend", "week"), page)
+    override suspend fun getPopularMangaList(page: Int) = getListing(siteUrl("x", "trend", "week"), page)
 
-    override suspend fun getLatestUpdates(page: Int) = getListing(siteUrl("x", "latest", "all"), page)
+    override suspend fun getLatestMangaList(page: Int) = getListing(siteUrl("x", "latest", "all"), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstance<SortFilter>().value
@@ -80,7 +80,7 @@ abstract class SxyPix : KeiSource() {
             SManga.create().apply {
                 this.url = link.absUrl("href").toHttpUrl().pathSegments[1]
                 title = link.selectFirst("meta[itemprop=caption]")!!.attr("content")
-                thumbnail_url = link.selectFirst("img.gall_cover")?.attrOrNull("abs:data-src")
+                thumbnailUrl = link.selectFirst("img.gall_cover")?.attrOrNull("abs:data-src")
             }
         }
         // Page links continue past the last page; the page script holds the result count
@@ -104,7 +104,7 @@ abstract class SxyPix : KeiSource() {
         val segments = url.pathSegments.filter { it.isNotEmpty() }
         if (!url.isSiteUrl() || segments.size < 2 || segments[0] != "w") return null
         val manga = SManga.create().apply { this.url = segments[1] }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     private fun HttpUrl.isSiteUrl() = host.removePrefix("www.") == baseUrl.toHttpUrl().host.removePrefix("www.")
@@ -113,7 +113,7 @@ abstract class SxyPix : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = siteUrl("w", chapter.url).toString()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -134,7 +134,7 @@ abstract class SxyPix : KeiSource() {
         // Image urls are signed and expire: a fresh, larger one of the same cover photo
         val cover = if (fetchDetails) {
             val pictures = client.call(galleryRequest(imageHost, uploaderId, manga.url)).parseAs<GalleryDto>().pictures()
-            val coverId = manga.thumbnail_url?.toHttpUrlOrNull()?.pathSegments?.last()?.substringBefore('.')
+            val coverId = manga.thumbnailUrl?.toHttpUrlOrNull()?.pathSegments?.last()?.substringBefore('.')
             pictures.firstOrNull { it.id == coverId } ?: pictures.firstOrNull()
         } else {
             null
@@ -155,14 +155,14 @@ abstract class SxyPix : KeiSource() {
                 .links(hashtags, "Tags")
                 .links(listOfNotNull(uploader), "Uploaded by")
                 .build()
-            thumbnail_url = cover?.mediumUrl ?: manga.thumbnail_url
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            thumbnailUrl = cover?.mediumUrl ?: manga.thumbnailUrl
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {
             url = manga.url
             name = "Gallery"
-            date_upload = DATE_FORMAT.tryParseDate(DATE_REGEX.find(document.title())?.groupValues?.get(1))
+            dateUpload = DATE_FORMAT.tryParseDate(DATE_REGEX.find(document.title())?.groupValues?.get(1))
             memo = buildJsonObject {
                 put(IMAGE_HOST, imageHost)
                 put(UPLOADER_ID, uploaderId)

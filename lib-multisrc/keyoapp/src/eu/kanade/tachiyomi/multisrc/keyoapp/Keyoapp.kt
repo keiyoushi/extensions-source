@@ -2,13 +2,13 @@ package eu.kanade.tachiyomi.multisrc.keyoapp
 
 import app.cash.quickjs.QuickJs
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -26,14 +26,14 @@ abstract class Keyoapp : KeyoappBase() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int) = popularMangaParse(client.get(baseUrl, Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int) = popularMangaParse(client.get(baseUrl, Fetch.DOCUMENT).asJsoup())
 
     open fun popularMangaSelector(): String = listOf("Popular", "Popularie", "Trending").joinToString {
         "div:contains($it) + div .group.overflow-hidden.grid"
     }
 
     open fun popularMangaFromElement(element: Element): SManga = SManga.create().apply {
-        thumbnail_url = element.getImageUrl("*[style*=background-image]")
+        thumbnailUrl = element.getImageUrl("*[style*=background-image]")
         element.selectFirst("a[href]")!!.run {
             title = attr("title")
             setUrlWithoutDomain(attr("abs:href"))
@@ -47,7 +47,7 @@ abstract class Keyoapp : KeyoappBase() {
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int) = latestUpdatesParse(client.get("$baseUrl/latest/", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int) = latestUpdatesParse(client.get("$baseUrl/latest/", Fetch.DOCUMENT).asJsoup())
 
     open fun latestUpdatesSelector(): String = "div.grid > div.group"
 
@@ -113,7 +113,7 @@ abstract class Keyoapp : KeyoappBase() {
 
     // ========================= Details + Chapters ========================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -136,7 +136,7 @@ abstract class Keyoapp : KeyoappBase() {
     open fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
         setUrlWithoutDomain(document.location())
         title = document.selectFirst("div.grid > h1")!!.text()
-        thumbnail_url = document.getImageUrl("div[class*=photoURL], div[style*=photoURL]")
+        thumbnailUrl = document.getImageUrl("div[class*=photoURL], div[style*=photoURL]")
         status = document.selectFirst(statusSelector).parseStatus()
         author = document.selectFirst(authorSelector)?.text()
         artist = document.selectFirst(artistSelector)?.text()
@@ -168,7 +168,7 @@ abstract class Keyoapp : KeyoappBase() {
         setUrlWithoutDomain(element.selectFirst("a[href]")!!.attr("abs:href"))
         name = element.selectFirst(".text-sm")!!.text()
         element.selectFirst(dateSelector)?.run {
-            date_upload = text().parseDate()
+            dateUpload = text().parseDate()
         }
         if (element.select(paidChapterSelector).isNotEmpty()) {
             name = "🔒 $name"

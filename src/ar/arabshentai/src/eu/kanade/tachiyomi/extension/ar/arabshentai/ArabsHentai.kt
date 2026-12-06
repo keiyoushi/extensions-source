@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.ar.arabshentai
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -32,7 +32,7 @@ abstract class ArabsHentai : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2)
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList(client.get(mangaListUrl(page, "new-manga"), Fetch.DOCUMENT))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList(client.get(mangaListUrl(page, "new-manga"), Fetch.DOCUMENT))
 
     private fun mangaListUrl(page: Int, orderBy: String): HttpUrl = baseUrl.toHttpUrl().newBuilder()
         .addPathSegments(if (page > 1) "manga/page/$page/" else "manga/")
@@ -51,11 +51,11 @@ abstract class ArabsHentai : KeiSource() {
         return SManga.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             title = link.text()
-            thumbnail_url = selectFirst("a .poster img")?.imgAttr()
+            thumbnailUrl = selectFirst("a .poster img")?.imgAttr()
         }
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaList(client.get(mangaListUrl(page, "new_chapter"), Fetch.DOCUMENT))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList(client.get(mangaListUrl(page, "new_chapter"), Fetch.DOCUMENT))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/page/$page/".toHttpUrl().newBuilder()
@@ -81,11 +81,11 @@ abstract class ArabsHentai : KeiSource() {
         return SManga.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             title = titleElement.text()
-            thumbnail_url = selectFirst(".image .thumbnail a img")?.imgAttr()
+            thumbnailUrl = selectFirst(".image .thumbnail a img")?.imgAttr()
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -97,7 +97,7 @@ abstract class ArabsHentai : KeiSource() {
         val info = content.selectFirst("#manga-info")
         val updatedManga = manga.apply {
             content.selectFirst(".sheader .data h1")?.let { title = it.text() }
-            thumbnail_url = content.selectFirst(".sheader .poster img")?.imgAttr()
+            thumbnailUrl = content.selectFirst(".sheader .poster img")?.imgAttr()
             if (info != null) {
                 description = MarkdownDescription.Builder()
                     .description(info.selectFirst(".wp-content"))
@@ -127,12 +127,12 @@ abstract class ArabsHentai : KeiSource() {
     private fun Element.names(label: String): String? = field(label)?.select("a")?.eachText()?.joinToString()?.ifEmpty { null }
 
     private fun String?.parseStatus() = when {
-        this == null -> SManga.UNKNOWN
-        contains("مستمر") -> SManga.ONGOING
-        contains("مكتمل") -> SManga.COMPLETED
-        contains("متوقف") -> SManga.ON_HIATUS
-        contains("ملغية") -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        this == null -> SManga.Status.UNKNOWN
+        contains("مستمر") -> SManga.Status.ONGOING
+        contains("مكتمل") -> SManga.Status.COMPLETED
+        contains("متوقف") -> SManga.Status.ON_HIATUS
+        contains("ملغية") -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun Element.toChapter(): SChapter = SChapter.create().apply {
@@ -142,7 +142,7 @@ abstract class ArabsHentai : KeiSource() {
             name = "ونشوت"
         } else {
             name = selectFirst(".chapternum")!!.text()
-            date_upload = dateFormat.tryParseDate(selectFirst(".chapterdate")?.text())
+            dateUpload = dateFormat.tryParseDate(selectFirst(".chapterdate")?.text())
             setUrlWithoutDomain(url)
         }
     }

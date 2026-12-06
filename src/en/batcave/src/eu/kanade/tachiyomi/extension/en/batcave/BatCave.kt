@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.en.batcave
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -38,7 +38,7 @@ abstract class BatCave : KeiSource() {
     }
 
     // ============================== Popular ==============================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
             addPathSegment("comix")
             if (page > 1) {
@@ -58,7 +58,7 @@ abstract class BatCave : KeiSource() {
     }
 
     // ============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
             if (page > 1) {
                 addPathSegments("page/$page")
@@ -75,7 +75,7 @@ abstract class BatCave : KeiSource() {
                     setUrlWithoutDomain(absUrl("href"))
                     title = ownText()
                 }
-                thumbnail_url = posterUrl(this.url)
+                thumbnailUrl = posterUrl(this.url)
             }
         }
 
@@ -143,7 +143,7 @@ abstract class BatCave : KeiSource() {
                     setUrlWithoutDomain(absUrl("href"))
                     title = ownText()
                 }
-                thumbnail_url = posterUrl(url)
+                thumbnailUrl = posterUrl(url)
             }
         }
         val hasNextPage = document.selectFirst("div.pagination__pages")
@@ -160,7 +160,7 @@ abstract class BatCave : KeiSource() {
         return parseMangaDetails(client.get(url, Fetch.DOCUMENT).asJsoup())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -173,7 +173,7 @@ abstract class BatCave : KeiSource() {
     private fun parseMangaDetails(doc: Document): SManga = SManga.create().apply {
         setUrlWithoutDomain(doc.location())
         title = doc.selectFirst("header.page__header h1")!!.text()
-        thumbnail_url = doc.selectFirst("div.page__poster img")?.absUrl("src")
+        thumbnailUrl = doc.selectFirst("div.page__poster img")?.absUrl("src")
 
         description = buildString {
             doc.getPageListItem("Publisher")?.let {
@@ -194,9 +194,9 @@ abstract class BatCave : KeiSource() {
             add("Comic")
         }.joinToString()
         status = when (doc.selectFirst(".page__list > li:has(> div:contains(Release type))")?.ownText()?.trim()) {
-            "Ongoing" -> SManga.ONGOING
-            "Completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "Ongoing" -> SManga.Status.ONGOING
+            "Completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
         doc.selectFirst(".page__similar-panel.is-active")?.select(".scroller-2 a.poster")?.let { anchor ->
@@ -226,8 +226,8 @@ abstract class BatCave : KeiSource() {
             SChapter.create().apply {
                 url = "/reader/${data.comicId}/${chap.id}${data.xhash}"
                 name = chap.title
-                chapter_number = chap.number
-                date_upload = dateFormat.tryParseDate(chap.date)
+                chapterNumber = chap.number
+                dateUpload = dateFormat.tryParseDate(chap.date)
             }
         }
     }
@@ -237,14 +237,14 @@ abstract class BatCave : KeiSource() {
     // ============================== Related ==============================
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val related = manga.memo["similarComics"]
 
         return related?.parseAs<List<RelatedComic>>()?.map {
             SManga.create().apply {
                 title = it.name
                 setUrlWithoutDomain(it.url)
-                thumbnail_url = posterUrl(url)
+                thumbnailUrl = posterUrl(url)
             }
         } ?: emptyList()
     }

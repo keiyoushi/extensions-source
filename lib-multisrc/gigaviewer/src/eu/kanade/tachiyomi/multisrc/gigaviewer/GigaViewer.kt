@@ -5,15 +5,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.GraphQLErrorInterceptor
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -63,14 +63,14 @@ abstract class GigaViewer :
     protected open val seriesListIds: List<String> = emptyList()
 
     // Sites without likes shows 0 for every series, so they keep the order of their lists
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mangas = fetchSeriesList(seriesListIds)
             .sortedByDescending { it.likeCount }
             .mapNotNull { it.toSManga() }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val mangas = fetchSeriesList(seriesListIds)
             .sortedByDescending { it.latestPublishedAt }
             .mapNotNull { it.toSManga() }
@@ -110,7 +110,7 @@ abstract class GigaViewer :
      * Sets the url of an entry from a website list. These lists only link to an episode,
      * but a series thumbnail has the series id at the start of its file name.
      * Thumbnails from `cdn-scissors.gigaviewer.com` contain that url as their last path segment.
-     * Without a series thumbnail, the episode path is used instead and [fetchMangaUpdate] looks up its series.
+     * Without a series thumbnail, the episode path is used instead and [getMangaUpdate] looks up its series.
      */
     protected fun SManga.setSeriesUrl(episodeUrl: String, thumbnailUrl: String?) {
         val path = episodeUrl.toHttpUrl().encodedPath
@@ -131,7 +131,7 @@ abstract class GigaViewer :
 
     override fun getMangaUrl(manga: SManga): String = baseUrl + manga.memo["path"]!!.string
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

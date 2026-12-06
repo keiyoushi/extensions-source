@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.zh.manhuadui
 
 import eu.kanade.tachiyomi.multisrc.sinmh.SinMH
-import eu.kanade.tachiyomi.source.model.SChapter
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SChapter
 
 // This site blocks IP outside China
 @Source

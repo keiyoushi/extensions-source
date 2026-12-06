@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.mangavault
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -24,7 +24,7 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = "/manga/$slug"
         title = this@MangaDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
     }
 }
 
@@ -43,8 +43,8 @@ class ChapterDto(
         val number = number.toString().removeSuffix(".0")
         url = "$mangaUrl/$number"
         name = listOfNotNull("Capítulo $number", title?.takeIf(String::isNotBlank)).joinToString(": ")
-        chapter_number = this@ChapterDto.number
-        date_upload = DATE_FORMAT.tryParseDateTime(createdAt, ZoneOffset.UTC)
+        chapterNumber = this@ChapterDto.number
+        dateUpload = DATE_FORMAT.tryParseDateTime(createdAt, ZoneOffset.UTC)
     }
 }
 

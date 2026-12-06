@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.zh.guazimanhua
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
@@ -26,12 +26,12 @@ abstract class Guazimanhua : KeiSource() {
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
     )
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/category.php?sort=hits&page=$page", Fetch.DOCUMENT).asJsoup()
         return parseMangaList(document)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/category.php?sort=update&page=$page", Fetch.DOCUMENT).asJsoup()
         return parseMangaList(document)
     }
@@ -65,7 +65,7 @@ abstract class Guazimanhua : KeiSource() {
             SManga.create().apply {
                 title = element.selectFirst("h3 a")!!.text()
                 setUrlWithoutDomain(element.selectFirst("a.cover-wrap")!!.attr("href"))
-                thumbnail_url = element.selectFirst("img.cover")?.attr("src")
+                thumbnailUrl = element.selectFirst("img.cover")?.attr("src")
                 author = element.selectFirst("div.meta")?.ownText()
                     ?.substringBefore(" · ")
                     ?.takeIf { it.isNotEmpty() }
@@ -79,10 +79,10 @@ abstract class Guazimanhua : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host) return null
         if (!url.encodedPath.startsWith("/comic.php")) return null
         val manga = SManga.create().apply { setUrlWithoutDomain(url.toString()) }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -91,7 +91,7 @@ abstract class Guazimanhua : KeiSource() {
         val document = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
         manga.apply {
             document.selectFirst("div.mobile-comic-title")?.text()?.let { title = it }
-            document.selectFirst("img.mobile-comic-cover")?.absUrl("src")?.let { thumbnail_url = it }
+            document.selectFirst("img.mobile-comic-cover")?.absUrl("src")?.let { thumbnailUrl = it }
             document.selectFirst("p.mobile-comic-desc")?.text()?.let { description = it }
             document.selectFirst("p.mobile-comic-tags")?.text()?.let { genre = it }
             document.select("div.cinema-strip > div")
@@ -102,9 +102,9 @@ abstract class Guazimanhua : KeiSource() {
                 ?.let { author = it }
             val meta = document.selectFirst("p.mobile-comic-meta")?.text().orEmpty()
             status = when {
-                meta.contains("完结") -> SManga.COMPLETED
-                meta.contains("连载") -> SManga.ONGOING
-                else -> SManga.UNKNOWN
+                meta.contains("完结") -> SManga.Status.COMPLETED
+                meta.contains("连载") -> SManga.Status.ONGOING
+                else -> SManga.Status.UNKNOWN
             }
         }
         val chapterList = document.select("section.mobile-comic-all-chapters div.mobile-chapter-grid a").map { element ->
@@ -118,7 +118,7 @@ abstract class Guazimanhua : KeiSource() {
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get("$baseUrl${chapter.url}", Fetch.DOCUMENT).asJsoup()
-        return document.select("section.reader-images img").mapIndexed { index, it ->
+        return document.select("section[data-reader-images] img").mapIndexed { index, it ->
             Page(index, imageUrl = it.attr("abs:src"))
         }
     }

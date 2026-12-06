@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.ja.mangaraw
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -41,16 +41,16 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = this@MangaDto.title
-        thumbnail_url = image
+        thumbnailUrl = image
         description =
             listOfNotNull(this@MangaDto.description, alternative?.takeIf { it.isNotBlank() })
                 .joinToString("\n\n")
         genre = (genres + tags).map { it.name }.distinct().joinToString()
         status =
             when (this@MangaDto.status?.lowercase()) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
     }
 }
@@ -70,8 +70,8 @@ class ChapterDto(
     fun toSChapter() = SChapter.create().apply {
         url = id.toString()
         name = title
-        chapter_number = index
-        date_upload = Instant.tryParse(createdAt)
+        chapterNumber = index
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

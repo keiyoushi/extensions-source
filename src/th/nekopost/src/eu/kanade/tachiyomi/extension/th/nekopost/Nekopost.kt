@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.th.nekopost
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.cryptoJsDecrypt
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
@@ -35,7 +35,7 @@ abstract class Nekopost : KeiSource() {
         .set("Content-Type", "application/json")
         .build()
 
-    override suspend fun getPopularManga(page: Int) = parseProjectList(
+    override suspend fun getPopularMangaList(page: Int) = parseProjectList(
         getProject(
             "list/popular",
             UpdatesRequest("mc", PagingInfo(1, POPULAR_PAGE_SIZE)),
@@ -44,7 +44,7 @@ abstract class Nekopost : KeiSource() {
         false,
     )
 
-    override suspend fun getLatestUpdates(page: Int) = parseLatestUpdates(
+    override suspend fun getLatestMangaList(page: Int) = parseLatestUpdates(
         getProject(
             "latest",
             UpdatesRequest("m", PagingInfo(page, LATEST_PAGE_SIZE)),
@@ -64,7 +64,7 @@ abstract class Nekopost : KeiSource() {
                     url = it.pid.toString()
                     title = it.projectName
                     status = getStatus(it.status.toInt())
-                    thumbnail_url =
+                    thumbnailUrl =
                         buildCoverUrl(it.pid, it.coverVersion)
                     initialized = false
                 }
@@ -143,7 +143,7 @@ abstract class Nekopost : KeiSource() {
         author = p.authorName
         description = p.info
         status = getStatus(p.status)
-        thumbnail_url = buildCoverUrl(p.projectId)
+        thumbnailUrl = buildCoverUrl(p.projectId)
         genre =
             info.info.category
                 ?.joinToString(", ") { it.categoryName }
@@ -161,8 +161,8 @@ abstract class Nekopost : KeiSource() {
                 SManga.create().apply {
                     url = project.pid.toString()
                     title = project.projectName
-                    status = project.status
-                    thumbnail_url =
+                    status = getStatus(project.status)
+                    thumbnailUrl =
                         buildCoverUrl(
                             project.pid,
                             project.coverVersion,
@@ -192,8 +192,8 @@ abstract class Nekopost : KeiSource() {
                     SManga.create().apply {
                         url = it.pid.toString()
                         title = it.projectName
-                        status = it.status
-                        thumbnail_url =
+                        status = getStatus(it.status)
+                        thumbnailUrl =
                             buildCoverUrl(
                                 it.pid,
                                 it.coverVersion,
@@ -213,7 +213,7 @@ abstract class Nekopost : KeiSource() {
         return if (coverVersion != null) "$base?ver=$coverVersion" else base
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -232,7 +232,7 @@ abstract class Nekopost : KeiSource() {
     private fun chapterListParse(projectInfo: RawProjectInfo): List<SChapter> {
         val info = projectInfo.info!!
 
-        if (getStatus(info.project.status) == SManga.LICENSED) {
+        if (getStatus(info.project.status) == SManga.Status.LICENSED) {
             throw Exception("Licensed")
         }
 
@@ -242,14 +242,14 @@ abstract class Nekopost : KeiSource() {
             SChapter.create().apply {
                 url = "$projectId/${it.chapterId}/${projectId}_${it.chapterId}.json"
                 name = it.chapterName
-                chapter_number = it.chapterNo.toFloat()
-                date_upload = Instant.tryParse(it.publishDate.value)
+                chapterNumber = it.chapterNo.toFloat()
+                dateUpload = Instant.tryParse(it.publishDate.value)
                 scanlator = it.providerName
             }
         }
     }
 
-    override fun getChapterUrl(chapter: SChapter) = "$baseUrl/manga/${chapter.url.substringBefore("/")}/${chapter.chapter_number.toString().removeSuffix(".0")}"
+    override fun getChapterUrl(chapter: SChapter) = "$baseUrl/manga/${chapter.url.substringBefore("/")}/${chapter.chapterNumber.toString().removeSuffix(".0")}"
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val segments = chapter.url.split('/')
@@ -273,10 +273,10 @@ abstract class Nekopost : KeiSource() {
     }
 
     private fun getStatus(status: Int) = when (status) {
-        1 -> SManga.ONGOING
-        2 -> SManga.COMPLETED
-        3 -> SManga.LICENSED
-        else -> SManga.UNKNOWN
+        1 -> SManga.Status.ONGOING
+        2 -> SManga.Status.COMPLETED
+        3 -> SManga.Status.LICENSED
+        else -> SManga.Status.UNKNOWN
     }
 
     companion object {

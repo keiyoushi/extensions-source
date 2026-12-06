@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.ja.kumaraw
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.ratingStars
@@ -37,7 +37,7 @@ abstract class Kumaraw : KeiSource() {
     }
 
     // Popular
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
 
         val mangasTopDay = document.select("div#top_day div.story_item")
@@ -53,7 +53,7 @@ abstract class Kumaraw : KeiSource() {
     }
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val pageStr = if (page > 1) "/latest/$page" else ""
         val document = client.get(baseUrl + pageStr, Fetch.DOCUMENT).asJsoup()
         val mangas = document
@@ -99,12 +99,12 @@ abstract class Kumaraw : KeiSource() {
             ?.query(null)
             ?.build()
             ?.also { newUrl ->
-                thumbnail_url = newUrl.toString()
+                thumbnailUrl = newUrl.toString()
             }
     }
 
     // Details
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -125,7 +125,7 @@ abstract class Kumaraw : KeiSource() {
             ?.takeIf { it != "Updating" }
 
         genre = document.select(".detail_listInfo a[href*='/genres/']").joinToString { it.text() }
-        thumbnail_url = document.selectFirst(".detail_avatar img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".detail_avatar img")?.absUrl("src")
 
         description = buildString {
             // Rating
@@ -208,7 +208,7 @@ abstract class Kumaraw : KeiSource() {
         setUrlWithoutDomain(a.absUrl("href"))
         name = a.text().removePrefix("#").trimStart()
         element.selectFirst("p.chapter_info:nth-of-type(2)")?.text()
-            ?.also { date_upload = dateFormat.tryParseDate(it, ZoneId.of("Asia/Tokyo")) } // Implied
+            ?.also { dateUpload = dateFormat.tryParseDate(it, ZoneId.of("Asia/Tokyo")) } // Implied
     }
 
     // Pages

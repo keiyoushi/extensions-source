@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.ichijou
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -42,7 +42,7 @@ class WorkCard(
         url = id.toString()
         memo = buildJsonObject { put("slug", slug) }
         title = this@WorkCard.title
-        thumbnail_url = (
+        thumbnailUrl = (
             workImages.firstOrNull { it.imageType.code == "card" && it.imageUrl.isNotBlank() }
                 ?: workImages.firstOrNull { it.imageType.code == "cover" && it.imageUrl.isNotBlank() }
             )?.imageUrl
@@ -79,7 +79,7 @@ class WorkDetails(
         url = id.toString()
         memo = buildJsonObject { put("slug", slug) }
         title = this@WorkDetails.title
-        thumbnail_url = (
+        thumbnailUrl = (
             workImages.firstOrNull { it.imageTypeCode == "card" && it.imageUrl.isNotBlank() }
                 ?: workImages.firstOrNull { it.imageTypeCode == "cover" && it.imageUrl.isNotBlank() }
             )?.imageUrl
@@ -96,9 +96,9 @@ class WorkDetails(
 }
 
 private fun NamedValue?.toStatus() = when (this?.code) {
-    "finalized" -> SManga.COMPLETED
-    "on-broadcast", "in-translation" -> SManga.ONGOING
-    else -> SManga.UNKNOWN
+    "finalized" -> SManga.Status.COMPLETED
+    "on-broadcast", "in-translation" -> SManga.Status.ONGOING
+    else -> SManga.Status.UNKNOWN
 }
 
 @Serializable
@@ -147,8 +147,8 @@ class Chapter(
         }
         name = listOfNotNull(volume?.let { "Vol. $it" }, "Cap. $displayNumber", title).joinToString(" - ")
         scanlator = group.takeIf { it.isNotBlank() }
-        date_upload = Instant.tryParse(createdAt)
-        chapter_number = displayNumber.toFloatOrNull() ?: -1f
+        dateUpload = Instant.tryParse(createdAt)
+        chapterNumber = displayNumber.toFloatOrNull() ?: -1f
     }
 
     companion object {

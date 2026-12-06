@@ -24,9 +24,6 @@ private const val LOGIN_DIALOG = "填写花火漫画账号，阅读需要权限�
 /** The row shows the saved account; the actual login happens on demand. */
 private fun loginSummary(pref: SharedPreferences): String = pref.getString(PREF_EMAIL, null)?.takeIf(String::isNotBlank)?.let { "已配置：$it" } ?: LOGIN_ADVICE
 
-/** The compile stub lacks the Context constructor the real androidx class has had forever. */
-private fun plainPreference(context: Context): Preference = Preference::class.java.getConstructor(Context::class.java).newInstance(context)
-
 /** One dialog for both fields, so a credential pair is only ever saved as a pair. */
 private fun showLoginDialog(context: Context, pref: SharedPreferences, onSaved: () -> Unit) {
     val density = context.resources.displayMetrics.density
@@ -87,7 +84,7 @@ fun preferencesInternal(
     onCredentialsChanged: () -> Unit,
 ): Array<Preference> {
     lateinit var login: Preference
-    login = plainPreference(context).apply {
+    login = Preference(context).apply {
         key = PREF_EMAIL
         title = "登录账号"
         summary = loginSummary(pref)

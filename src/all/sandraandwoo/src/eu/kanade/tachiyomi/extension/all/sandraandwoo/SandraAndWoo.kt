@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.all.sandraandwoo
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import org.jsoup.nodes.Element
@@ -26,7 +26,7 @@ abstract class SandraAndWoo : KeiSource() {
     private val writer = "Oliver Knörzer"
     private val illustrator = "Powree"
     private val genres = "Comedy"
-    private val state = SManga.ON_HIATUS
+    private val state = SManga.Status.ON_HIATUS
     private val thumbnail = "https://www.sandraandwoo.com/images/fanart/fanart-contest-2014/pictures/zheng-qu-01-color-corrected.jpg"
 
     private val synopsis: String
@@ -49,17 +49,17 @@ abstract class SandraAndWoo : KeiSource() {
             description = synopsis
             genre = genres
             status = state
-            thumbnail_url = thumbnail
+            thumbnailUrl = thumbnail
             setUrlWithoutDomain(archive)
         }
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(listOf(manga), false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(listOf(manga), false)
 
-    override suspend fun getLatestUpdates(page: Int) = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = MangasPage(emptyList(), false)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -99,8 +99,8 @@ abstract class SandraAndWoo : KeiSource() {
         val chapter = SChapter.create().apply {
             url = path
             name = title
-            chapter_number = chapterNumber
-            date_upload = date
+            this.chapterNumber = chapterNumber
+            dateUpload = date
         }
 
         return Pair(chapterNumber, chapter)

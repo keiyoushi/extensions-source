@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ko.blacktoon
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -42,7 +42,7 @@ class SeriesItem(
     fun toSManga(cdnUrl: String) = SManga.create().apply {
         url = id
         title = name
-        thumbnail_url = poster.takeIf { it.isNotBlank() }?.let {
+        thumbnailUrl = poster.takeIf { it.isNotBlank() }?.let {
             cdnUrl + it.replace("_x4", "").replace("_x3", "")
         }
         genre = buildList {
@@ -54,9 +54,9 @@ class SeriesItem(
         }.filterNotNull().joinToString()
         author = this@SeriesItem.author
         status = when (listIndex) {
-            0 -> SManga.COMPLETED
-            1 -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            0 -> SManga.Status.COMPLETED
+            1 -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -74,7 +74,7 @@ class Chapter(
         url = "$mangaId/$id"
         name = title
         // the old parser ignored any trailing time part
-        date_upload = dateFormat.tryParseDate(date.substringBefore(" "))
+        dateUpload = dateFormat.tryParseDate(date.substringBefore(" "))
     }
 }
 

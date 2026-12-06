@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.reinbach
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getIntOrNull
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
@@ -54,9 +54,9 @@ abstract class Reinbach : KeiSource() {
 
     // ============================== Listing ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getPopularManga(page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getPopularMangaList(page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val stories = client.get(categoriesUrl().build(), Fetch.XHR)
@@ -76,7 +76,7 @@ abstract class Reinbach : KeiSource() {
 
     // ============================== Details ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -118,10 +118,10 @@ abstract class Reinbach : KeiSource() {
         return SManga.create().apply {
             url = manga.url
             title = categoryTitle
-            thumbnail_url = coverFor(categoryId)
+            thumbnailUrl = coverFor(categoryId)
             author = AUTHOR
             artist = AUTHOR
-            status = SManga.ONGOING
+            status = SManga.Status.ONGOING
             genre = GENRES.joinToString()
             description = descriptionFor(category.slug, categoryTitle)
             memo = buildJsonObject {
@@ -153,8 +153,8 @@ abstract class Reinbach : KeiSource() {
             SChapter.create().apply {
                 name = post.title.rendered.unescape()
                 url = post.id.toString()
-                chapter_number = (index + 1).toFloat()
-                date_upload = parseDate(post.date)
+                chapterNumber = (index + 1).toFloat()
+                dateUpload = parseDate(post.date)
                 memo = buildJsonObject {
                     put("path", post.link.toHttpUrl().encodedPath)
                     put("category", categoryId)
@@ -177,7 +177,7 @@ abstract class Reinbach : KeiSource() {
         while (!done && page <= MAX_PAGES) {
             val url = api("posts").apply {
                 addQueryParameter("categories", categoryId.toString())
-                addQueryParameter("after", formatWpDate(chapter.date_upload - 1_000L))
+                addQueryParameter("after", formatWpDate(chapter.dateUpload - 1_000L))
                 addQueryParameter("per_page", PER_PAGE.toString())
                 addQueryParameter("page", page.toString())
                 addQueryParameter("orderby", "date")
@@ -230,7 +230,7 @@ abstract class Reinbach : KeiSource() {
     private fun WpCategory.toSManga(cover: String?): SManga = SManga.create().apply {
         title = name.unescape()
         url = id.toString()
-        thumbnail_url = cover
+        thumbnailUrl = cover
         genre = GENRES.joinToString()
         memo = buildJsonObject {
             put("slug", slug)

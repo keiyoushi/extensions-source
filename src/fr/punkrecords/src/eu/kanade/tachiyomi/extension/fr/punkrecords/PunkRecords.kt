@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.fr.punkrecords
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -17,9 +17,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 @Source
 abstract class PunkRecords : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int) = getCatalog(page, "popular")
+    override suspend fun getPopularMangaList(page: Int) = getCatalog(page, "popular")
 
-    override suspend fun getLatestUpdates(page: Int) = getCatalog(page, "updated")
+    override suspend fun getLatestMangaList(page: Int) = getCatalog(page, "updated")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = apiUrl("search")
@@ -33,7 +33,7 @@ abstract class PunkRecords : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "manga") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
         val manga = SManga.create().apply { this.url = "/$slug" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     private suspend fun getCatalog(page: Int, sort: String): MangasPage {
@@ -49,7 +49,7 @@ abstract class PunkRecords : KeiSource() {
         return MangasPage(data.items.map { it.toSManga(baseUrl) }, data.page < data.totalPages)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

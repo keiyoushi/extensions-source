@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.ru.ninegrid
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -22,14 +22,14 @@ class SeriesDto(
     fun toSManga(apiBase: String): SManga = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnail_url = "$apiBase/series/${this@SeriesDto.id}/thumbnail"
+        thumbnailUrl = "$apiBase/series/${this@SeriesDto.id}/thumbnail"
         description = this@SeriesDto.description
         author = publisherName
         genre = genres.joinToString()
         status = when (this@SeriesDto.status) {
-            "Continuing" -> SManga.ONGOING
-            "Ended" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "Continuing" -> SManga.Status.ONGOING
+            "Ended" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

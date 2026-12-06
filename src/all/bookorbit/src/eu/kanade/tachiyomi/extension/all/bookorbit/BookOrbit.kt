@@ -6,15 +6,15 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.UnmeteredSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -105,9 +105,9 @@ abstract class BookOrbit :
         return response.parseAs<CredentialsDto>()
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSeriesPage(page, "", "name", "asc", null)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSeriesPage(page, "", "name", "asc", null)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSeriesPage(page, "", "lastAddedAt", "desc", null)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSeriesPage(page, "", "lastAddedAt", "desc", null)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstanceOrNull<SortFilter>() ?: SortFilter()
@@ -145,7 +145,7 @@ abstract class BookOrbit :
     override fun getMangaUrl(manga: SManga) = "$baseUrl/series/${manga.url}"
 
     // Details come from the first page of the series' book list; the full chapter list can take several more.
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -166,9 +166,9 @@ abstract class BookOrbit :
             author = firstPage.seriesInfo.authors.joinToString()
             genre = books.flatMap { it.genres }.distinct().joinToString()
             // Books are newest first, so the series' first book is only known once all pages are loaded
-            thumbnail_url = books.lastOrNull()?.takeIf { books.size >= firstPage.total }
+            thumbnailUrl = books.lastOrNull()?.takeIf { books.size >= firstPage.total }
                 ?.let { thumbnailUrl(baseUrl, it.id) }
-                ?: manga.thumbnail_url
+                ?: manga.thumbnailUrl
         }
 
         val chapterList = if (fetchChapters) books.filter { it.isComic }.map { it.toSChapter() } else chapters

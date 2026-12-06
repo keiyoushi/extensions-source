@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.es.visormangaunoriginal
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -25,17 +25,17 @@ abstract class VisorMangaUnoriginal : KeiSource() {
 
     override val supportsFilterFetching = true
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList("$baseUrl/biblioteca?page=$page".toHttpUrl())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("$baseUrl/biblioteca?page=$page".toHttpUrl())
 
     // The site has no paginated update list, only the chapters added last on its home page
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val mangas = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
             .select(".last-chapters-content .image-post > a[href*=/leer/]")
             .map { link ->
                 SManga.create().apply {
                     url = CHAPTER_SLUG.matchEntire(link.absUrl("href").substringAfterLast('/'))!!.groupValues[1]
                     title = link.selectFirst(".chapter-title-updated")!!.text()
-                    thumbnail_url = link.selectFirst("img")?.absUrl("src")
+                    thumbnailUrl = link.selectFirst("img")?.absUrl("src")
                 }
             }
             .distinctBy { it.url }
@@ -58,7 +58,7 @@ abstract class VisorMangaUnoriginal : KeiSource() {
             SManga.create().apply {
                 this.url = link.absUrl("href").substringAfterLast('/')
                 title = link.selectFirst(".chapter-title-updated")!!.text()
-                thumbnail_url = link.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = link.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, document.selectFirst("a.page-link[rel=next]") != null)
@@ -72,7 +72,7 @@ abstract class VisorMangaUnoriginal : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/manga/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -101,7 +101,7 @@ abstract class VisorMangaUnoriginal : KeiSource() {
     private fun Document.toSManga(slug: String) = SManga.create().apply {
         url = slug
         title = selectFirst(".breadcrumb li:last-child")!!.text()
-        thumbnail_url = selectFirst(".front-page-image img")?.absUrl("src")
+        thumbnailUrl = selectFirst(".front-page-image img")?.absUrl("src")
         genre = (listOfNotNull(selectFirst(".front-page-image .type-manga")?.text()) + select(".genres-manga-content .genre-entrada").map { it.text() })
             .joinToString()
             .ifEmpty { null }
@@ -113,7 +113,7 @@ abstract class VisorMangaUnoriginal : KeiSource() {
         SChapter.create().apply {
             url = link.absUrl("href").substringAfterLast('/')
             name = link.selectFirst(".chapter-li-a")!!.text()
-            chapter_number = CHAPTER_SLUG.matchEntire(url)?.groupValues?.get(2)?.toFloatOrNull() ?: -1f
+            chapterNumber = CHAPTER_SLUG.matchEntire(url)?.groupValues?.get(2)?.toFloatOrNull() ?: -1f
         }
     }
 

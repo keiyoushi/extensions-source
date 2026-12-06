@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.ranoa
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -20,7 +20,7 @@ class WorkDto(
     fun toSManga() = SManga.create().apply {
         url = key
         title = titulo
-        thumbnail_url = imagen
+        thumbnailUrl = imagen
     }
 }
 
@@ -35,8 +35,8 @@ class ChapterDto(
         val numberText = number.toString().removeSuffix(".0")
         url = volumePath.replace("/tomo/", "/leer/") + "/" + numberText
         name = if (title.startsWith("Capítulo")) title else "Capítulo $numberText: $title"
-        chapter_number = number.toFloat()
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = number.toFloat()
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

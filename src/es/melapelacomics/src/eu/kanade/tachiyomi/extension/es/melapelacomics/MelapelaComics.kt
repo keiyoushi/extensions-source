@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.es.melapelacomics
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
@@ -32,9 +32,9 @@ abstract class MelapelaComics : KeiSource() {
     // The site only lists its posts by date
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getPostList(listUrl(page = page))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getPostList(listUrl(page = page))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val category = filters.firstInstanceOrNull<CategoryFilter>()?.selected
@@ -73,7 +73,7 @@ abstract class MelapelaComics : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -83,7 +83,7 @@ abstract class MelapelaComics : KeiSource() {
         val chapter = SChapter.create().apply {
             url = manga.url
             name = "Chapter"
-            date_upload = Instant.tryParse(document.selectFirst("$POST_SELECTOR time.published")?.attr("datetime"))
+            dateUpload = Instant.tryParse(document.selectFirst("$POST_SELECTOR time.published")?.attr("datetime"))
             memo = buildJsonObject { putJsonArray("pages") { parsePages(document).forEach { add(it) } } }
         }
         return SMangaUpdate(parseDetails(document).apply { url = manga.url }, listOf(chapter))
@@ -113,7 +113,7 @@ abstract class MelapelaComics : KeiSource() {
                 val link = element.selectFirst(".post-title a")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = element.selectFirst(".c-blog__thumbnail img")?.attrOrNull("abs:data-src")
+                thumbnailUrl = element.selectFirst(".c-blog__thumbnail img")?.attrOrNull("abs:data-src")
             }
         }
         return MangasPage(mangas, document.selectFirst("a.nextpostslink") != null)
@@ -121,14 +121,14 @@ abstract class MelapelaComics : KeiSource() {
 
     private fun parseDetails(document: Document) = SManga.create().apply {
         title = document.selectFirst("$POST_SELECTOR h2.item-title")!!.text()
-        thumbnail_url = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
+        thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
         genre = document.select("$POST_SELECTOR .post-category a, .item-tags a[rel=tag]")
             .map { it.text() }
             .distinct()
             .joinToString()
             .ifEmpty { null }
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     // Older posts link their pages over http, which browsers upgrade to https

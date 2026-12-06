@@ -1,17 +1,17 @@
 package eu.kanade.tachiyomi.extension.id.holotoon
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -104,9 +104,9 @@ abstract class Holotoon : KeiSource() {
         return index * 8 + Integer.numberOfLeadingZeros(this[index].toInt() and 0xFF) - 24
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getBrowsePage(page = page, sort = "popular")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getBrowsePage(page = page, sort = "popular")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getBrowsePage(page = page, sort = "latest")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getBrowsePage(page = page, sort = "latest")
 
     override suspend fun getSearchMangaList(
         page: Int,
@@ -166,7 +166,7 @@ abstract class Holotoon : KeiSource() {
             SManga.create().apply {
                 this.title = title
                 setUrlWithoutDomain(path)
-                thumbnail_url = card.selectFirst("img")
+                thumbnailUrl = card.selectFirst("img")
                     ?.let { it.absUrl("data-src").ifBlank { it.absUrl("src") } }
                     ?.takeIf(String::isNotBlank)
             }
@@ -178,7 +178,7 @@ abstract class Holotoon : KeiSource() {
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -227,7 +227,7 @@ abstract class Holotoon : KeiSource() {
             genre = genreElements.map { it.text().trim() }.filter(String::isNotBlank).distinct().joinToString()
             this.description = description
             status = parseStatus(detailsRoot ?: document)
-            thumbnail_url = document.select("img")
+            thumbnailUrl = document.select("img")
                 .firstOrNull { it.attr("alt").trim().equals(title, ignoreCase = true) }
                 ?.absUrl("src")
                 ?.takeIf(String::isNotBlank)
@@ -244,18 +244,18 @@ abstract class Holotoon : KeiSource() {
         return titleElement?.parent()
     }
 
-    private fun parseStatus(root: Element): Int {
+    private fun parseStatus(root: Element): SManga.Status {
         val value = root.select("span")
             .asSequence()
             .map { it.text().trim().lowercase() }
             .firstOrNull { it in STATUS_VALUES }
 
         return when (value) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "dropped" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "dropped" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -270,8 +270,8 @@ abstract class Holotoon : KeiSource() {
                 name = row.child(0).select("span").map { it.text().removePrefix("—").trim() }
                     .filter(String::isNotBlank)
                     .joinToString(" - ")
-                chapter_number = CHAPTER_NUMBER_REGEX.find(row.attr(numberAttr))?.value?.toFloatOrNull() ?: -1f
-                date_upload = parseRelativeDate(row.select("span").last()?.text())
+                chapterNumber = CHAPTER_NUMBER_REGEX.find(row.attr(numberAttr))?.value?.toFloatOrNull() ?: -1f
+                dateUpload = parseRelativeDate(row.select("span").last()?.text())
             }
         }
     }

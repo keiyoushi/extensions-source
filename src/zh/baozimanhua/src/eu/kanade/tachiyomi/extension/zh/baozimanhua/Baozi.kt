@@ -5,16 +5,16 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -64,7 +64,7 @@ abstract class Baozi :
         rateLimit(2)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = siteBaseUrl.toHttpUrl().newBuilder()
             .addPathSegment("classify")
             .addQueryParameter("page", page.toString())
@@ -73,8 +73,8 @@ abstract class Baozi :
         return MangasPage(mangas, mangas.size >= 36)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = if (isAppMirror) {
-        getPopularManga(page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = if (isAppMirror) {
+        getPopularMangaList(page)
     } else {
         val url = baseUrl.toHttpUrl().newBuilder().addPathSegments("list/new").build()
         MangasPage(parseMangaCards(client.get(url, Fetch.DOCUMENT).asJsoup()), false)
@@ -113,7 +113,7 @@ abstract class Baozi :
         return SManga.create().apply {
             url = normalizeRelativeUrl(href)
             this.title = title
-            thumbnail_url = element.selectFirst("amp-img, img")?.let { img ->
+            thumbnailUrl = element.selectFirst("amp-img, img")?.let { img ->
                 listOf("data-src", "src").firstOrNull { img.attrOrNull(it) != null }?.let(img::absUrl)
             }?.let(::coverUrl)
         }
@@ -132,12 +132,12 @@ abstract class Baozi :
         } ?: return null
 
         val manga = SManga.create().apply { this.url = "/comic/$id" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = siteBaseUrl + manga.url
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -152,15 +152,15 @@ abstract class Baozi :
 
     private fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst("h1.comics-detail__title")!!.text()
-        thumbnail_url = document.selectFirst("meta[name=og:image]")?.attrOrNull("content")?.let(::coverUrl)
+        thumbnailUrl = document.selectFirst("meta[name=og:image]")?.attrOrNull("content")?.let(::coverUrl)
         author = document.selectFirst("h2.comics-detail__author")?.textOrNull()?.split(',')?.joinToString()
         description = document.selectFirst("p.comics-detail__desc")?.textOrNull()
         // Status first, then region and genres
         val tags = document.select("div.tag-list > span.tag").map { it.text() }
         status = when (tags.firstOrNull()) {
-            "连载中", "連載中" -> SManga.ONGOING
-            "已完结", "已完結" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载中", "連載中" -> SManga.Status.ONGOING
+            "已完结", "已完結" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         genre = tags.drop(1).joinToString().ifEmpty { null }
     }
@@ -184,7 +184,7 @@ abstract class Baozi :
 
             val date = document.selectFirst(".comics-detail em")?.text()?.removePrefix("(")?.removeSuffix(" 更新)")
             if (date != null) {
-                firstOrNull()?.date_upload = parseUpdateDate(date)
+                firstOrNull()?.dateUpload = parseUpdateDate(date)
             }
         }
     }

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.multisrc.multichan
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -37,7 +37,7 @@ abstract class MultiChan : KeiSource() {
 
     protected open fun popularMangaUrl(page: Int) = "$baseUrl/mostfavorites?offset=${20 * (page - 1)}"
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(popularMangaUrl(page), Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(popularMangaSelector()).map(::popularMangaFromElement)
         val hasNextPage = document.selectFirst(popularMangaNextPageSelector()) != null
@@ -46,7 +46,7 @@ abstract class MultiChan : KeiSource() {
 
     protected open fun latestUpdatesUrl(page: Int) = "$baseUrl/manga/new?offset=${20 * (page - 1)}"
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get(latestUpdatesUrl(page), Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(latestUpdatesSelector()).map(::latestUpdatesFromElement)
         val hasNextPage = document.selectFirst(latestUpdatesNextPageSelector()) != null
@@ -60,7 +60,7 @@ abstract class MultiChan : KeiSource() {
     open fun searchMangaSelector() = popularMangaSelector()
 
     open fun popularMangaFromElement(element: Element): SManga = SManga.create().apply {
-        thumbnail_url = element.selectFirst("img")?.attr("abs:src")
+        thumbnailUrl = element.selectFirst("img")?.attr("abs:src")
         title = element.attrOrNull("title")!!
         setUrlWithoutDomain(element.selectFirst("h2 > a")!!.attr("abs:href"))
     }
@@ -90,10 +90,10 @@ abstract class MultiChan : KeiSource() {
         val segments = url.pathSegments
         if (!isSiteHost || segments.size != 2 || segments[0] != "manga" || !segments[1].endsWith(".html")) return null
         val manga = SManga.create().apply { this.url = url.encodedPath }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga.apply { this.url = manga.url }
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga().apply { this.url = manga.url }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -126,7 +126,7 @@ abstract class MultiChan : KeiSource() {
                 INFO_FIELDS.forEach { label -> field(label, info[label]?.cleanText()) }
             }
             .build()
-        thumbnail_url = document.selectFirst("img#cover")?.attr("abs:src")
+        thumbnailUrl = document.selectFirst("img#cover")?.attr("abs:src")
     }
 
     open fun chapterListSelector() = "table.table_cha tr:gt(1)"
@@ -135,8 +135,8 @@ abstract class MultiChan : KeiSource() {
         val urlElement = element.selectFirst("a")!!
         setUrlWithoutDomain(urlElement.attr("abs:href"))
         name = urlElement.text()
-        chapter_number = chapterNumberRegex.find(name)?.groupValues?.get(2)?.toFloat() ?: -1F
-        date_upload = DATE_FORMAT.tryParseDate(element.selectFirst("div.date")?.text())
+        chapterNumber = chapterNumberRegex.find(name)?.groupValues?.get(2)?.toFloat() ?: -1F
+        dateUpload = DATE_FORMAT.tryParseDate(element.selectFirst("div.date")?.text())
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = pageListParse(client.get(getChapterUrl(chapter), Fetch.DOCUMENT).body.string())
@@ -150,11 +150,11 @@ abstract class MultiChan : KeiSource() {
         return pageUrls.mapIndexed { i, url -> Page(i, imageUrl = url) }
     }
 
-    private fun parseStatus(text: String?): Int = when {
-        text == null -> SManga.UNKNOWN
-        text.contains("перевод завершен") -> SManga.COMPLETED
-        text.contains("перевод продолжается") -> SManga.ONGOING
-        else -> SManga.UNKNOWN
+    private fun parseStatus(text: String?): SManga.Status = when {
+        text == null -> SManga.Status.UNKNOWN
+        text.contains("перевод завершен") -> SManga.Status.COMPLETED
+        text.contains("перевод продолжается") -> SManga.Status.ONGOING
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun Element.cleanText(): String? = text().replace("\uFEFF", "").trim().ifEmpty { null }

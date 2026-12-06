@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.multisrc.grouple
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 // ============================== Search ===============================
@@ -23,7 +23,7 @@ class SearchResponse(
         )
         fun toSManga() = SManga.create().apply {
             title = name
-            thumbnail_url = picUrl
+            thumbnailUrl = picUrl
             url = "/${elementId.linkName}" // old url compatibility
         }
     }

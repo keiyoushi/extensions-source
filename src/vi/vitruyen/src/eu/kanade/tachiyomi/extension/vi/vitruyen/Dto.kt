@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.vi.vitruyen
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.jsoup.Jsoup
@@ -43,7 +43,7 @@ class BrowseItem(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = name
-        thumbnail_url = image
+        thumbnailUrl = image
     }
 }
 
@@ -63,13 +63,13 @@ class MangaDetails(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = name
-        thumbnail_url = image
+        thumbnailUrl = image
         genre = categories.joinToString { it.name }
         description = (descriptionHtml ?: summary)?.parseHtmlText()
         status = when (isCompleted) {
-            true -> SManga.COMPLETED
-            false -> SManga.ONGOING
-            null -> SManga.UNKNOWN
+            true -> SManga.Status.COMPLETED
+            false -> SManga.Status.ONGOING
+            null -> SManga.Status.UNKNOWN
         }
     }
 }

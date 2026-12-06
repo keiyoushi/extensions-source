@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.all.hennojin
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.head
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseZonedDateTime
 import okhttp3.HttpUrl
@@ -28,7 +28,7 @@ abstract class Hennojin : KeiSource() {
 
     private val httpUrl: HttpUrl get() = "$baseUrl/home".toHttpUrl()
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = httpUrl.newBuilder().apply {
             when (lang) {
                 "ja" -> {
@@ -42,7 +42,7 @@ abstract class Hennojin : KeiSource() {
         return parseMangaList(client.get(url, Fetch.DOCUMENT))
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         // The search is ignored without the current WordPress nonce, which rotates
@@ -64,14 +64,14 @@ abstract class Hennojin : KeiSource() {
                     title = it.text()
                     setUrlWithoutDomain(it.absUrl("href"))
                 }
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
             }
         }
         val hasNextPage = document.selectFirst(".paginate .next") != null
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -95,7 +95,7 @@ abstract class Hennojin : KeiSource() {
             ).joinToString { it.text() }
             artist = document.selectFirst(".tags-list a[href*=/artist/]")?.text()
             author = document.selectFirst(".tags-list a[href*=/group/]")?.text() ?: artist
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
         }
 
         if (!fetchChapters) {
@@ -121,8 +121,8 @@ abstract class Hennojin : KeiSource() {
                         ?: it.absUrl("href"),
                 )
                 name = "Chapter"
-                date?.let { date_upload = it }
-                chapter_number = -1f
+                date?.let { dateUpload = it }
+                chapterNumber = -1f
             }
         }
 

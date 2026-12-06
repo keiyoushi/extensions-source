@@ -6,17 +6,17 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -54,12 +54,12 @@ abstract class NovelCool :
 
     private val preference by getPreferencesLazy()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = when (preference.useAppApi) {
+    override suspend fun getPopularMangaList(page: Int): MangasPage = when (preference.useAppApi) {
         true -> commonApiRequest("$apiUrl/elite/hot/", page)
         else -> parseMangasPage(client.get("$baseUrl/category/new_list.html", Fetch.DOCUMENT).asJsoup())
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = when (preference.useAppApi) {
+    override suspend fun getLatestMangaList(page: Int): MangasPage = when (preference.useAppApi) {
         true -> commonApiRequest("$apiUrl/elite/latest/", page)
         else -> parseMangasPage(client.get("$baseUrl/category/latest.html", Fetch.DOCUMENT).asJsoup())
     }
@@ -106,7 +106,7 @@ abstract class NovelCool :
             SManga.create().apply {
                 title = element.select(".book-pic").attr("title")
                 setUrlWithoutDomain(element.select("a").attr("href"))
-                thumbnail_url = element.select("img").imgAttr()
+                thumbnailUrl = element.select("img").imgAttr()
             }
         }
         val hasNextPage = document.selectFirst("div.page-nav a div.next") != null
@@ -152,10 +152,10 @@ abstract class NovelCool :
         val segments = url.pathSegments
         if (segments.size != 2 || segments[0] != "novel" || !segments[1].endsWith(".html")) return null
         val manga = SManga.create().apply { this.url = "/novel/${segments[1]}" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -170,11 +170,11 @@ abstract class NovelCool :
             description = document.selectFirst("div.bk-summary-txt")?.text()
             genre = document.selectFirst(".bk-cates")?.select(".bk-cate-item a[title]")?.joinToString { it.text() }
             author = document.selectFirst(".bookinfo-author > a")?.attr("title")
-            thumbnail_url = document.selectFirst(".bookinfo-pic-img")?.attr("abs:src")
+            thumbnailUrl = document.selectFirst(".bookinfo-pic-img")?.attr("abs:src")
             status = when (document.selectFirst(".bk-cate-type1 a")?.attr("abs:href")?.toHttpUrl()?.pathSegments?.last()) {
-                "updated.html" -> SManga.ONGOING
-                "completed.html" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "updated.html" -> SManga.Status.ONGOING
+                "completed.html" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
         }
 
@@ -182,7 +182,7 @@ abstract class NovelCool :
             SChapter.create().apply {
                 setUrlWithoutDomain(element.attr("href"))
                 name = element.attr("title")
-                date_upload = DATE_FORMATTER.tryParseDate(element.select(".chapter-item-time").text())
+                dateUpload = DATE_FORMATTER.tryParseDate(element.select(".chapter-item-time").text())
             }
         }
 

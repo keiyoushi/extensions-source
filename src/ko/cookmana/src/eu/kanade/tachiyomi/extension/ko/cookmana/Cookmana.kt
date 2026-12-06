@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.ko.cookmana
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
@@ -27,9 +27,9 @@ import java.io.IOException
 @Source
 abstract class Cookmana : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getList(page, "/api/popular/list")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getList(page, "/api/popular/list")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getList(page, "/api/lastest/list")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getList(page, "/api/lastest/list")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isBlank()) {
@@ -49,7 +49,7 @@ abstract class Cookmana : KeiSource() {
             else -> return null
         }
         val manga = SManga.create().apply { this.url = "/episode/$id" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // A /detail/<chapter> link resolves to its episode via the chapter's parentId.
@@ -58,7 +58,7 @@ abstract class Cookmana : KeiSource() {
         return detail.data?.parentId
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -143,7 +143,7 @@ abstract class Cookmana : KeiSource() {
     private fun parseMangaDetails(manga: SManga, document: Document): SManga = SManga.create().apply {
         this.url = manga.url
         title = document.selectFirst(".dt-left-tt h1")!!.text()
-        thumbnail_url = document.selectFirst(".dt-mn-bgimg")?.attr("style")
+        thumbnailUrl = document.selectFirst(".dt-mn-bgimg")?.attr("style")
             ?.let { COVER_URL_REGEX.find(it)?.groupValues?.get(1) }
             ?.toAbsoluteUrl()
         author = document.selectFirst("a[href^=/author]")?.textOrNull()

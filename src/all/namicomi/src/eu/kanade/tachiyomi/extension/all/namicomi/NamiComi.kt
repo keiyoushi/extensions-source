@@ -27,17 +27,17 @@ import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getBooleanOrNull
 import keiyoushi.utils.getLocalStorage
 import keiyoushi.utils.getPreferences
@@ -102,7 +102,7 @@ abstract class NamiComi :
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3) { !it.encodedPath.contains("/covers/") }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$apiUrl/title/search".toHttpUrl().newBuilder()
             .addQueryParameter("order[views]", "desc")
             .addQueryParameter("availableTranslatedLanguages[]", extLang)
@@ -116,7 +116,7 @@ abstract class NamiComi :
         return mangaListParse(response)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$apiUrl/title/search".toHttpUrl().newBuilder()
             .addQueryParameter("order[publishedAt]", "desc")
             .addQueryParameter("availableTranslatedLanguages[]", extLang)
@@ -151,11 +151,11 @@ abstract class NamiComi :
                 .distinct()
                 .joinToString()
             status = when (attr.publicationStatus) {
-                StatusDto.ONGOING -> SManga.ONGOING
-                StatusDto.CANCELLED -> SManga.CANCELLED
-                StatusDto.COMPLETED -> SManga.COMPLETED
-                StatusDto.HIATUS -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                StatusDto.ONGOING -> SManga.Status.ONGOING
+                StatusDto.CANCELLED -> SManga.Status.CANCELLED
+                StatusDto.COMPLETED -> SManga.Status.COMPLETED
+                StatusDto.HIATUS -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
             genre = buildList {
                 val genresMap = relationships
@@ -189,7 +189,7 @@ abstract class NamiComi :
                 ?.attributes?.fileName
                 ?.also { coverFileName ->
                     val coverSuffix = preferences.coverQuality
-                    thumbnail_url = when (!coverSuffix.isNullOrEmpty()) {
+                    thumbnailUrl = when (!coverSuffix.isNullOrEmpty()) {
                         true -> "$cdnUrl/covers/$id/$coverFileName$coverSuffix"
                         else -> "$cdnUrl/covers/$id/$coverFileName"
                     }
@@ -276,7 +276,7 @@ abstract class NamiComi :
 
         val slug = url.pathSegments[2]
 
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             manga = SManga.create().apply {
                 this.url = slug
             },
@@ -290,7 +290,7 @@ abstract class NamiComi :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/$extLang/title/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -380,7 +380,7 @@ abstract class NamiComi :
                         append(chapterName)
                     }
                 }
-                date_upload = Instant.tryParse(attr.publishAt)
+                dateUpload = Instant.tryParse(attr.publishAt)
                 if (!isAccessible) {
                     memo = buildJsonObject {
                         put("needs_auth", true)

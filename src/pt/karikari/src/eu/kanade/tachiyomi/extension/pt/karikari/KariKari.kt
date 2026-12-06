@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.pt.karikari
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstance
@@ -28,9 +28,9 @@ abstract class KariKari : KeiSource() {
             .set("Authorization", "Bearer $API_KEY")
             .build()
 
-    override suspend fun getPopularManga(page: Int) = fetchWorks(page, POPULAR_ORDER)
+    override suspend fun getPopularMangaList(page: Int) = fetchWorks(page, POPULAR_ORDER)
 
-    override suspend fun getLatestUpdates(page: Int) = fetchWorks(page, LATEST_ORDER)
+    override suspend fun getLatestMangaList(page: Int) = fetchWorks(page, LATEST_ORDER)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = fetchWorks(page, filters.firstInstance<SortFilter>().order, query, filters)
 
@@ -48,7 +48,7 @@ abstract class KariKari : KeiSource() {
         return work.obra.toSManga().takeUnless { work.ehNovel }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

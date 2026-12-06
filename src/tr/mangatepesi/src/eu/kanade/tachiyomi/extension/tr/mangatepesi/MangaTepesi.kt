@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.tr.mangatepesi
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -21,9 +21,9 @@ abstract class MangaTepesi : KeiSource() {
 
     private val apiUrl get() = baseUrl.replaceFirst("://", "://api.")
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList("azalan-siralama", "tum-turler", "")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("azalan-siralama", "tum-turler", "")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val home = client.get("$apiUrl/api/home", Fetch.XHR).parseAs<HomeDto>()
         val mangas = home.lastFifteenChapters.map { it.manga.toSManga() }.distinctBy { it.url }
         return MangasPage(mangas, false)
@@ -57,10 +57,10 @@ abstract class MangaTepesi : KeiSource() {
             else -> return null
         }
         val manga = SManga.create().apply { this.url = mangaUrl }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.es.reizucomics
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.tryParse
@@ -39,7 +39,7 @@ abstract class ReizuComics : KeiSource() {
     private val comicSelect = "id,slug,title,description,cover_image_url,cover_r2_key,genres,status,work_type,has_adult_content"
     private val uuidRegex = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val limit = pageSize * page
         val body = buildJsonObject {
             put("p_days", JsonNull)
@@ -59,7 +59,7 @@ abstract class ReizuComics : KeiSource() {
         return MangasPage(entries, rows.size >= limit)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val offset = (page - 1) * pageSize
         val body = buildJsonObject {
             put("p_locale", "es")
@@ -125,7 +125,7 @@ abstract class ReizuComics : KeiSource() {
             ?.toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -168,7 +168,7 @@ abstract class ReizuComics : KeiSource() {
     private fun ComicRow.toSManga(): SManga = SManga.create().apply {
         url = id
         title = this@toSManga.title?.takeIf { it.isNotBlank() } ?: slug ?: "Sin título"
-        thumbnail_url = resolveMediaUrl(cover_image_url)
+        thumbnailUrl = resolveMediaUrl(cover_image_url)
             .ifBlank { resolveMediaUrl(cover_r2_key) }
             .ifBlank { null }
         description = this@toSManga.description
@@ -179,7 +179,7 @@ abstract class ReizuComics : KeiSource() {
     private fun RankingRow.toSManga(): SManga = SManga.create().apply {
         url = comicId
         title = this@toSManga.title?.takeIf { it.isNotBlank() } ?: slug ?: "Sin título"
-        thumbnail_url = resolveMediaUrl(cover_image_url)
+        thumbnailUrl = resolveMediaUrl(cover_image_url)
             .ifBlank { resolveMediaUrl(cover_r2_key) }
             .ifBlank { null }
         genre = genres?.joinToString(", ")
@@ -188,7 +188,7 @@ abstract class ReizuComics : KeiSource() {
     private fun RecentRow.toSManga(): SManga = SManga.create().apply {
         url = id
         title = this@toSManga.title?.takeIf { it.isNotBlank() } ?: slug ?: "Sin título"
-        thumbnail_url = resolveMediaUrl(cover_image_url)
+        thumbnailUrl = resolveMediaUrl(cover_image_url)
             .ifBlank { resolveMediaUrl(cover_r2_key) }
             .ifBlank { null }
         genre = genres?.joinToString(", ")
@@ -204,16 +204,16 @@ abstract class ReizuComics : KeiSource() {
             this@toSChapter.title?.takeIf { it.isNotBlank() }?.let { append(": ").append(it) }
             if (this@toSChapter.is_locked == true) append(" 🔒")
         }
-        chapter_number = this@toSChapter.chapter_number?.toFloat() ?: 0f
-        date_upload = this@toSChapter.published_at?.let { Instant.tryParse(it) } ?: 0L
+        chapterNumber = this@toSChapter.chapter_number?.toFloat() ?: 0f
+        dateUpload = this@toSChapter.published_at?.let { Instant.tryParse(it) } ?: 0L
     }
 
-    private fun parseStatus(status: String?): Int = when (status) {
-        "completed" -> SManga.COMPLETED
-        "paused", "hiatus" -> SManga.ON_HIATUS
-        "ongoing" -> SManga.ONGOING
-        "cancelled" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when (status) {
+        "completed" -> SManga.Status.COMPLETED
+        "paused", "hiatus" -> SManga.Status.ON_HIATUS
+        "ongoing" -> SManga.Status.ONGOING
+        "cancelled" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun formatChapterNumber(number: Double?): String {

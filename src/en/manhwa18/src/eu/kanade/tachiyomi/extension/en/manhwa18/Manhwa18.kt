@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.manhwa18
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.tryParseDate
@@ -26,7 +26,7 @@ abstract class Manhwa18 : KeiSource() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList("$baseUrl/tim-kiem?sort=top&page=$page".toHttpUrl())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList("$baseUrl/tim-kiem?sort=top&page=$page".toHttpUrl())
 
     private suspend fun parseMangaList(url: HttpUrl): MangasPage {
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
@@ -35,7 +35,7 @@ abstract class Manhwa18 : KeiSource() {
                 val a = element.selectFirst("a")!!
                 setUrlWithoutDomain(a.attr("abs:href"))
                 title = element.selectFirst(".series-title a")!!.text()
-                thumbnail_url = element.selectFirst(".lazy-bg")?.attr("data-bg")
+                thumbnailUrl = element.selectFirst(".lazy-bg")?.attr("data-bg")
                     ?: element.selectFirst(".img-in-ratio")?.attr("style")?.substringAfter("url('")?.substringBefore("')")
             }
         }
@@ -45,7 +45,7 @@ abstract class Manhwa18 : KeiSource() {
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaList("$baseUrl/tim-kiem?sort=update&page=$page".toHttpUrl())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList("$baseUrl/tim-kiem?sort=update&page=$page".toHttpUrl())
 
     // ============================== Search ===============================
 
@@ -80,7 +80,7 @@ abstract class Manhwa18 : KeiSource() {
 
     // ============================== Details ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -91,7 +91,7 @@ abstract class Manhwa18 : KeiSource() {
         val details = SManga.create().apply {
             url = manga.url
             title = document.selectFirst(".series-name a, .au-bento h1, .au-crumb a:last-child")!!.text()
-            thumbnail_url = document.selectFirst(".series-cover .img-in-ratio")?.attr("style")?.substringAfter("url('")?.substringBefore("')")
+            thumbnailUrl = document.selectFirst(".series-cover .img-in-ratio")?.attr("style")?.substringAfter("url('")?.substringBefore("')")
             description = document.selectFirst(".summary-content")?.text()
 
             val infoItems = document.select(".series-information .info-item")
@@ -103,10 +103,10 @@ abstract class Manhwa18 : KeiSource() {
                     name.contains("Author", true) -> author = value
                     name.contains("Genre", true) -> genre = item.select(".info-value a").joinToString { it.text() }
                     name.contains("Status", true) -> status = when (value.lowercase().replace(" ", "")) {
-                        "ongoing" -> SManga.ONGOING
-                        "completed" -> SManga.COMPLETED
-                        "onhold" -> SManga.ON_HIATUS
-                        else -> SManga.UNKNOWN
+                        "ongoing" -> SManga.Status.ONGOING
+                        "completed" -> SManga.Status.COMPLETED
+                        "onhold" -> SManga.Status.ON_HIATUS
+                        else -> SManga.Status.UNKNOWN
                     }
                 }
             }
@@ -124,7 +124,7 @@ abstract class Manhwa18 : KeiSource() {
 
                 val timeStr = a.selectFirst(".au-chtile-date")?.text()?.substringAfter("·")?.trim()
                     ?: a.selectFirst(".chapter-time")?.text()?.substringAfter("-")?.trim()
-                date_upload = dateFormat.tryParseDate(timeStr)
+                dateUpload = dateFormat.tryParseDate(timeStr)
             }
         }
 

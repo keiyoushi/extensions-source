@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.vi.ungtycomics
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -27,9 +27,9 @@ import java.time.format.DateTimeFormatter
 @Source
 abstract class UngTyComics : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int) = getMangaList(page, sort = "views")
+    override suspend fun getPopularMangaList(page: Int) = getMangaList(page, sort = "views")
 
-    override suspend fun getLatestUpdates(page: Int) = getMangaList(page, sort = "updated_at")
+    override suspend fun getLatestMangaList(page: Int) = getMangaList(page, sort = "updated_at")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getMangaList(
         page,
@@ -57,7 +57,7 @@ abstract class UngTyComics : KeiSource() {
         if (!isSiteUrl(url) || url.pathSegments.first() != "truyen") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf(String::isNotEmpty) ?: return null
         val manga = SManga.create().apply { this.url = "/truyen/$slug" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     private fun isSiteUrl(url: HttpUrl) = url.host.removePrefix("www.") == baseUrl.toHttpUrl().host
@@ -76,13 +76,13 @@ abstract class UngTyComics : KeiSource() {
                 val link = element.selectFirst(".content-title a")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = element.selectFirst(".content-image img")?.coverUrl(this.url)
+                thumbnailUrl = element.selectFirst(".content-image img")?.coverUrl(this.url)
             }
         }
         return MangasPage(mangas, document.selectFirst(".pagination a:has(.fa-angle-double-right)") != null)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -95,15 +95,15 @@ abstract class UngTyComics : KeiSource() {
     private fun mangaDetailsParse(document: Document, mangaUrl: String) = SManga.create().apply {
         url = mangaUrl
         title = document.selectFirst("h1.title-heading")!!.text()
-        thumbnail_url = document.selectFirst(".comics-thumbnail img")?.coverUrl(mangaUrl)
+        thumbnailUrl = document.selectFirst(".comics-thumbnail img")?.coverUrl(mangaUrl)
         author = document.metaInfo("Tác giả")?.text()?.takeUnless { it.isEmpty() || it == "Đang cập nhật" }
         genre = document.metaInfo("Thể loại")?.select("a")?.joinToString { it.text() }?.ifEmpty { null }
         status = when (document.metaInfo("Trạng thái")?.text()?.lowercase()) {
-            "đang tiến hành", "ongoing" -> SManga.ONGOING
-            "đã đủ bộ", "hoàn thành", "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "đang tiến hành", "ongoing" -> SManga.Status.ONGOING
+            "đã đủ bộ", "hoàn thành", "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
-        if (status == SManga.COMPLETED) update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        if (status == SManga.Status.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         description = MarkdownDescription.Builder()
             .rating(
                 document.selectFirst("#averagerate")?.text()?.toDoubleOrNull(),
@@ -130,7 +130,7 @@ abstract class UngTyComics : KeiSource() {
             val link = element.selectFirst(".episode-title a")!!
             setUrlWithoutDomain(link.absUrl("href"))
             name = link.text()
-            date_upload = DATE_FORMAT.tryParseDate(element.selectFirst(".episode-date > span:not(.view)")?.text(), ZONE)
+            dateUpload = DATE_FORMAT.tryParseDate(element.selectFirst(".episode-date > span:not(.view)")?.text(), ZONE)
         }
     }
 

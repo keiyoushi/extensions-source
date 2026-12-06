@@ -8,7 +8,6 @@ keiyoushi {
     name = "Solaris Scans"
     versionCode = 3
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         baseUrl = "https://solaris-scans.fr"

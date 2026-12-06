@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.extension.es.spicyscan
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -60,14 +60,14 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = name
-        thumbnail_url = thumbnailUrl
+        thumbnailUrl = this@MangaDto.thumbnailUrl
     }
 
     fun toSMangaDetails() = toSManga().apply {
         description = synopsis
         status = stateId.toSMangaStatus()
         genre = genres?.joinToString(", ") { it.name }
-        update_strategy = status.toUpdateStrategy()
+        updateStrategy = status.toUpdateStrategy()
     }
 
     fun toSChapterList() = chapters.orEmpty().map { it.toSChapter(slug) }
@@ -87,8 +87,8 @@ class ChapterDto(
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
         url = "$mangaSlug/$slug"
         name = "Capítulo $num"
-        date_upload = Instant.tryParse(createdAt)
-        chapter_number = num
+        dateUpload = Instant.tryParse(createdAt)
+        chapterNumber = num
     }
 }
 
@@ -107,15 +107,15 @@ object FirstobjOrObj : JsonTransformingSerializer<ChapterImagesDto>(ChapterImage
     override fun transformDeserialize(element: JsonElement): JsonElement = if (element is JsonArray) element[0] else element
 }
 
-private fun Int?.toSMangaStatus(): Int = when (this) {
-    1 -> SManga.ONGOING
-    2 -> SManga.ON_HIATUS
-    3, 5 -> SManga.CANCELLED
-    4 -> SManga.COMPLETED
-    else -> SManga.UNKNOWN
+private fun Int?.toSMangaStatus(): SManga.Status = when (this) {
+    1 -> SManga.Status.ONGOING
+    2 -> SManga.Status.ON_HIATUS
+    3, 5 -> SManga.Status.CANCELLED
+    4 -> SManga.Status.COMPLETED
+    else -> SManga.Status.UNKNOWN
 }
 
-private fun Int.toUpdateStrategy(): UpdateStrategy = when (this) {
-    SManga.COMPLETED -> UpdateStrategy.ONLY_FETCH_ONCE
+private fun SManga.Status.toUpdateStrategy(): UpdateStrategy = when (this) {
+    SManga.Status.COMPLETED -> UpdateStrategy.ONLY_FETCH_ONCE
     else -> UpdateStrategy.ALWAYS_UPDATE
 }

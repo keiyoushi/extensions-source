@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.utifa
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -45,14 +45,14 @@ class MangaDto(
     fun toSManga(apiUrl: String) = SManga.create().apply {
         url = id.toString()
         title = this@MangaDto.title
-        thumbnail_url = cover?.let { apiUrl + it }
+        thumbnailUrl = cover?.let { apiUrl + it }
         description = this@MangaDto.description
         author = this@MangaDto.author
         genre = genres?.joinToString()
         status = when (updateStatus) {
-            "0" -> SManga.ONGOING
-            "1" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "0" -> SManga.Status.ONGOING
+            "1" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -66,7 +66,7 @@ class ChapterDto(
     fun toSChapter() = SChapter.create().apply {
         url = id.toString()
         name = title
-        date_upload = Instant.tryParse(updateTime)
+        dateUpload = Instant.tryParse(updateTime)
     }
 }
 

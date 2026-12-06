@@ -8,7 +8,6 @@ keiyoushi {
     name = "Pixiv Comic"
     versionCode = 8
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         name = "Pixivコミック"

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.vi.vietmanhwa
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -19,9 +19,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 @Source
 abstract class VietManhwa : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getListPage(page, "views")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getListPage(page, "views")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getListPage(page, "updatedAt")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getListPage(page, "updatedAt")
 
     private suspend fun getListPage(page: Int, sort: String): MangasPage {
         val url = dataUrl("danh-sach", LIST_ROUTE)
@@ -53,7 +53,7 @@ abstract class VietManhwa : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments[0] != SERIES_PATH) return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf(String::isNotEmpty) ?: return null
         val manga = SManga.create().apply { this.url = slug }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun getMangasByUrl(url: HttpUrl, page: Int): MangasPage {
@@ -78,7 +78,7 @@ abstract class VietManhwa : KeiSource() {
     override fun getMangaUrl(manga: SManga): String = pageUrl("$SERIES_PATH/${manga.url}")
 
     // Details and chapters come from the same page data
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

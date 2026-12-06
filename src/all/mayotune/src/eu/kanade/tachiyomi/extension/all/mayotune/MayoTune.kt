@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.all.mayotune
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -28,15 +28,15 @@ abstract class MayoTune : KeiSource() {
     private val source = SManga.create().apply {
         title = names[lang] ?: names["all"]!!
         url = "/"
-        thumbnail_url = "$baseUrl/img/cover.jpg"
+        thumbnailUrl = "$baseUrl/img/cover.jpg"
         author = "Masakuni Igarashi"
     }
 
     // Popular
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(listOf(source), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(listOf(source), false)
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage = MangasPage(listOf(source), false)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = MangasPage(listOf(source), false)
 
     // Search
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -56,7 +56,7 @@ abstract class MayoTune : KeiSource() {
         return "$baseUrl/$chapterEndpoint/chapter/$id"
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -82,15 +82,15 @@ abstract class MayoTune : KeiSource() {
             description = document.selectFirst(".text-lg")?.text()
             genre = document.selectFirst("span.text-sm:nth-child(2)")?.text()?.replace("•", ",")
             status = when (statusText) {
-                "Ongoing" -> SManga.ONGOING
-                "Completed" -> SManga.COMPLETED
-                "Cancelled" -> SManga.CANCELLED
-                "Hiatus" -> SManga.ON_HIATUS
-                "Finished" -> SManga.PUBLISHING_FINISHED
-                else -> SManga.UNKNOWN
+                "Ongoing" -> SManga.Status.ONGOING
+                "Completed" -> SManga.Status.COMPLETED
+                "Cancelled" -> SManga.Status.CANCELLED
+                "Hiatus" -> SManga.Status.ON_HIATUS
+                "Finished" -> SManga.Status.PUBLISHING_FINISHED
+                else -> SManga.Status.UNKNOWN
             }
-            thumbnail_url = document.selectFirst("img.object-contain")?.absUrl("src")
-                ?.ifEmpty { source.thumbnail_url }
+            thumbnailUrl = document.selectFirst("img.object-contain")?.absUrl("src")
+                ?.ifEmpty { source.thumbnailUrl }
         }
     }
 
@@ -101,8 +101,8 @@ abstract class MayoTune : KeiSource() {
             SChapter.create().apply {
                 url = chapter.getChapterURL(chapterEndpoint)
                 name = chapter.getChapterTitle()
-                chapter_number = chapter.number
-                date_upload = chapter.getDateTimestamp()
+                chapterNumber = chapter.number
+                dateUpload = chapter.getDateTimestamp()
             }
         }
     }

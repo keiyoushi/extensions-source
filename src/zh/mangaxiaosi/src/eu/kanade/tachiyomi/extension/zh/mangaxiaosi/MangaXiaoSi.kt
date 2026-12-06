@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.zh.mangaxiaosi
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -31,7 +31,7 @@ abstract class MangaXiaoSi : KeiSource() {
     // Set a desktop User-Agent to prevent the site from serving the mobile layout
     override fun Headers.Builder.configureHeaders() = set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36")
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/rank", Fetch.DOCUMENT).asJsoup()
 
         val popularSection = document.selectFirst(".mh-list.col3.top-cat > li:has(.title:contains(总榜))")
@@ -43,7 +43,7 @@ abstract class MangaXiaoSi : KeiSource() {
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList("$baseUrl/update?page=$page".toHttpUrl())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList("$baseUrl/update?page=$page".toHttpUrl())
 
     private suspend fun getMangaList(url: HttpUrl): MangasPage {
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
@@ -94,7 +94,7 @@ abstract class MangaXiaoSi : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -115,7 +115,7 @@ abstract class MangaXiaoSi : KeiSource() {
         }.reversed()
 
         if (chapterList.isNotEmpty() && updateDate != 0L) {
-            chapterList[0].date_upload = updateDate
+            chapterList[0].dateUpload = updateDate
         }
 
         return SMangaUpdate(manga, chapterList)
@@ -133,14 +133,14 @@ abstract class MangaXiaoSi : KeiSource() {
             .description(info.selectFirst(".content")?.text())
             .altTitles(listOfNotNull(altTitle).filter { it != title }, "别名")
             .build()
-        thumbnail_url = document.selectFirst(".banner_detail_form .cover img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".banner_detail_form .cover img")?.absUrl("src")
     }
 
     private fun parseStatus(status: String?) = when {
-        status == null -> SManga.UNKNOWN
-        status.contains("连载") -> SManga.ONGOING
-        status.contains("完结") -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        status == null -> SManga.Status.UNKNOWN
+        status.contains("连载") -> SManga.Status.ONGOING
+        status.contains("完结") -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
@@ -165,7 +165,7 @@ abstract class MangaXiaoSi : KeiSource() {
         return SManga.create().apply {
             title = a.text()
             setUrlWithoutDomain(a.attr("abs:href"))
-            thumbnail_url = parseThumbnailFromStyle(element)
+            thumbnailUrl = parseThumbnailFromStyle(element)
         }
     }
 

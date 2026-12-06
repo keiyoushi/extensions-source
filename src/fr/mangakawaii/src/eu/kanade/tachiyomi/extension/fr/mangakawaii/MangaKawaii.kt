@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.fr.mangakawaii
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl
@@ -23,7 +23,7 @@ import java.util.Locale
 abstract class MangaKawaii : KeiSource() {
 
     // ============================== Popular ==============================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/mangas".toHttpUrl().newBuilder()
             .addQueryParameter("sort", "views")
             .addQueryParameter("page", page.toString())
@@ -33,7 +33,7 @@ abstract class MangaKawaii : KeiSource() {
     }
 
     // ============================== Latest ==============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/mangas".toHttpUrl().newBuilder()
             .addQueryParameter("sort", "last_updated")
             .addQueryParameter("dir", "desc")
@@ -66,7 +66,7 @@ abstract class MangaKawaii : KeiSource() {
         SManga.create().apply {
             this.title = title
             setUrlWithoutDomain(element.absUrl("href"))
-            thumbnail_url = img?.absUrl("src")?.takeIf { it.isNotBlank() }
+            thumbnailUrl = img?.absUrl("src")?.takeIf { it.isNotBlank() }
         }
     }
 
@@ -83,11 +83,11 @@ abstract class MangaKawaii : KeiSource() {
         val manga = SManga.create().apply {
             setUrlWithoutDomain("/manga/${segments[1]}")
         }
-        getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }.getOrNull()
 
     // ======================= Details and Chapters =======================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -106,7 +106,7 @@ abstract class MangaKawaii : KeiSource() {
 
     private fun parseDetails(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst("h1")?.text().orEmpty()
-        thumbnail_url = document.selectFirst("img.shadow-2xl")?.absUrl("src")?.takeIf { it.isNotBlank() }
+        thumbnailUrl = document.selectFirst("img.shadow-2xl")?.absUrl("src")?.takeIf { it.isNotBlank() }
         description = document.selectFirst("[x-ref=desc]")?.text()
 
         val authors = mutableListOf<String>()
@@ -124,9 +124,9 @@ abstract class MangaKawaii : KeiSource() {
 
         val info = document.select("details p")
         status = when (info.firstOrNull()?.text()?.substringAfterLast("·")?.trim()?.lowercase(Locale.ROOT)) {
-            "en cours" -> SManga.ONGOING
-            "terminé" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "en cours" -> SManga.Status.ONGOING
+            "terminé" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
         val altNames = info.getOrNull(1)?.text().orEmpty()
@@ -173,9 +173,9 @@ abstract class MangaKawaii : KeiSource() {
                 setUrlWithoutDomain(link.absUrl("href"))
                 name = link.text()
                 CHAPTER_NUMBER_REGEX.find(name)?.let {
-                    chapter_number = it.groupValues[1].toFloat()
+                    chapterNumber = it.groupValues[1].toFloat()
                 }
-                date_upload = parseRelativeDate(element.selectFirst("p")?.text().orEmpty())
+                dateUpload = parseRelativeDate(element.selectFirst("p")?.text().orEmpty())
             }
         }
     }

@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.ru.astramanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
 import kotlinx.coroutines.async
@@ -36,11 +36,11 @@ abstract class AstraManga : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = makeCatalogRequest("-popularity", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = makeCatalogRequest("-popularity", page)
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = makeCatalogRequest("-updated_at", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = makeCatalogRequest("-updated_at", page)
 
     // ============================== Search ================================
 
@@ -94,7 +94,7 @@ abstract class AstraManga : KeiSource() {
                 this.url = url.pathSegments[1]
             }
 
-            return fetchMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
 
         return null
@@ -102,7 +102,7 @@ abstract class AstraManga : KeiSource() {
 
     // ============================== Details ===============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -135,7 +135,7 @@ abstract class AstraManga : KeiSource() {
                         }.awaitAll().flatten().map { it.toSChapter(slug, branch.name) }
                     }
                 }.awaitAll().flatten().sortedWith(
-                    compareByDescending<SChapter> { it.chapter_number }.thenByDescending { it.date_upload },
+                    compareByDescending<SChapter> { it.chapterNumber }.thenByDescending { it.dateUpload },
                 )
             }
         } else {

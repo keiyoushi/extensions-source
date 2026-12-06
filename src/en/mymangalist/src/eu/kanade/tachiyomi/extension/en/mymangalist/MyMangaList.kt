@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.mymangalist
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -26,12 +26,12 @@ import org.jsoup.nodes.Document
 @Source
 abstract class MyMangaList : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = searchPage(page) {
+    override suspend fun getPopularMangaList(page: Int): MangasPage = searchPage(page) {
         addQueryParameter("sort", "popular")
     }
 
     // "Newest" sorts by the latest chapter update
-    override suspend fun getLatestUpdates(page: Int): MangasPage = searchPage(page) {
+    override suspend fun getLatestMangaList(page: Int): MangasPage = searchPage(page) {
         addQueryParameter("sort", "newest")
     }
 
@@ -51,7 +51,7 @@ abstract class MyMangaList : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(card.absUrl("href"))
                 title = card.selectFirst(".card-copy strong")!!.text()
-                thumbnail_url = card.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = card.selectFirst("img")?.absUrl("src")
             }
         }
         // The last page keeps an empty link, and later pages repeat it
@@ -69,11 +69,11 @@ abstract class MyMangaList : KeiSource() {
             else -> return null
         }
         val manga = SManga.create().apply { this.url = "/t-$slug" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // The chapters come from the API, which needs the permalink of the title page, kept in the memo
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -93,14 +93,14 @@ abstract class MyMangaList : KeiSource() {
 
     private fun mangaDetailsParse(document: Document) = SManga.create().apply {
         title = document.selectFirst("h1.page-heading")!!.text()
-        thumbnail_url = document.selectFirst("section.hero img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("section.hero img")?.absUrl("src")
         genre = document.select(".genre-cluster .chip").joinToString { it.text() }.ifEmpty { null }
         author = document.metaValue("Author")
         artist = document.metaValue("Artist")
         status = when (document.metaValue("Status")?.lowercase()) {
-            "ongoing", "on-going", "ong" -> SManga.ONGOING
-            "completed", "complete", "c" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing", "on-going", "ong" -> SManga.Status.ONGOING
+            "completed", "complete", "c" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         // Names lost to a wrong encoding come as question marks only
         val altTitles = document.selectFirst("p.page-lead")?.text()

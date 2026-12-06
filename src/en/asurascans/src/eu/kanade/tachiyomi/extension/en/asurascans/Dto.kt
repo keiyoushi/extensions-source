@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.asurascans
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
@@ -33,7 +33,7 @@ class MangaDto(
 ) {
     fun toSManga(baseUrl: String) = SManga.create().apply {
         title = this@MangaDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
         url = "/series/$slug" // Keep the old URL structure for compatibility with existing bookmarks
         memo = buildJsonObject {
             put("slug", "$baseUrl$publicUrl".toHttpUrl().pathSegments.last())
@@ -58,7 +58,7 @@ class MangaDetailsDto(
 ) {
     fun toSMangaDetails() = SManga.create().apply {
         title = this@MangaDetailsDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         author = this@MangaDetailsDto.author
         artist = this@MangaDetailsDto.artist
         description = parseDescription()
@@ -109,11 +109,11 @@ class MangaDetailsDto(
     }
 
     fun parseStatus() = when (status?.lowercase()) {
-        "ongoing" -> SManga.ONGOING
-        "completed" -> SManga.COMPLETED
-        "hiatus" -> SManga.ON_HIATUS
-        "dropped", "axed" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        "ongoing" -> SManga.Status.ONGOING
+        "completed" -> SManga.Status.COMPLETED
+        "hiatus" -> SManga.Status.ON_HIATUS
+        "dropped", "axed" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 }
 
@@ -192,7 +192,7 @@ class ChapterDto(
             title?.let { append(" - $it") }
         }
 
-        date_upload = runCatching {
+        dateUpload = runCatching {
             Instant.parse(createdAt).toEpochMilliseconds()
         }.getOrDefault(0L)
     }

@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.id.themanga
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.json.JsonElement
@@ -26,13 +26,13 @@ abstract class TheManga : KeiSource() {
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2)
 
     // =============================== Popular ================================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/?q=&sort=popular&page=$page", Fetch.DOCUMENT).asJsoup()
         return mangaListParse(document)
     }
 
     // =============================== Latest =================================
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/?q=&sort=latest_update&page=$page", Fetch.DOCUMENT).asJsoup()
         return mangaListParse(document)
     }
@@ -56,7 +56,7 @@ abstract class TheManga : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(element.attr("href"))
                 title = titleText
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
             }
         }
 
@@ -65,7 +65,7 @@ abstract class TheManga : KeiSource() {
     }
 
     // =========================== Manga Details ============================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -109,12 +109,12 @@ abstract class TheManga : KeiSource() {
         author = document.meta("Author")
         artist = document.meta("Artist")
         description = document.selectFirst(".synopsis-text")?.text()
-        thumbnail_url = document.selectFirst(".hero-cover img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".hero-cover img")?.absUrl("src")
 
         status = when (document.selectFirst(".hero-status-badge")?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
         val genres = document.select(".meta-pill-row .meta-pill")
@@ -131,7 +131,7 @@ abstract class TheManga : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(element.attr("data-href"))
             name = element.selectFirst(".chapter-title")?.text() ?: throw Exception("Missing chapter name")
-            date_upload = Instant.tryParse(element.selectFirst("[data-local-time]")?.attr("data-local-time"))
+            dateUpload = Instant.tryParse(element.selectFirst("[data-local-time]")?.attr("data-local-time"))
         }
     }
 

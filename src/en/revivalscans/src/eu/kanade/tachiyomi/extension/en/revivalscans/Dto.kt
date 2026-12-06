@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.revivalscans
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
-private fun parseStatus(status: String?): Int = when (status?.lowercase()) {
-    "ongoing" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    "hiatus" -> SManga.ON_HIATUS
-    else -> SManga.UNKNOWN
+private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase()) {
+    "ongoing" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    "hiatus" -> SManga.Status.ON_HIATUS
+    else -> SManga.Status.UNKNOWN
 }
 
 @Serializable
@@ -28,7 +28,7 @@ class SeriesDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         this.title = this@SeriesDto.title
         url = id
-        thumbnail_url = coverImage?.let { "$baseUrl$it" }
+        thumbnailUrl = coverImage?.let { "$baseUrl$it" }
         this.status = parseStatus(this@SeriesDto.status)
     }
 }
@@ -53,7 +53,7 @@ class ManhwaDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         this.title = this@ManhwaDto.title
         url = id
-        thumbnail_url = coverImage?.let { "$baseUrl$it" }
+        thumbnailUrl = coverImage?.let { "$baseUrl$it" }
         this.description = this@ManhwaDto.description
         this.author = this@ManhwaDto.author
         this.artist = this@ManhwaDto.artist
@@ -65,7 +65,7 @@ class ManhwaDto(
     fun toSChapterList(showPremium: Boolean): List<SChapter> = chapters
         ?.filter { showPremium || !it.isPremium }
         ?.map { it.toSChapter(id) }
-        ?.sortedByDescending { it.chapter_number }
+        ?.sortedByDescending { it.chapterNumber }
         ?: emptyList()
 }
 
@@ -84,8 +84,8 @@ class ChapterDto(
         url = "/read/$seriesId/$id"
         val chapterName = title ?: "Chapter ${number.toString().removeSuffix(".0")}"
         name = if (isPremium) "🔒 $chapterName" else chapterName
-        chapter_number = number
-        date_upload = Instant.tryParse(releaseDate)
+        chapterNumber = number
+        dateUpload = Instant.tryParse(releaseDate)
     }
 }
 

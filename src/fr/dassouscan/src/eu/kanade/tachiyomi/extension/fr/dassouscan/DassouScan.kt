@@ -4,15 +4,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.tryParseDate
@@ -49,7 +49,7 @@ abstract class DassouScan :
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/catalogue".toHttpUrl().newBuilder().apply {
             addQueryParameter("tri", "popular")
             if (page > 1) {
@@ -62,7 +62,7 @@ abstract class DassouScan :
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/catalogue".toHttpUrl().newBuilder().apply {
             addQueryParameter("tri", "latest")
             if (page > 1) {
@@ -97,7 +97,7 @@ abstract class DassouScan :
 
                 setUrlWithoutDomain(titleElement.absUrl("href"))
 
-                thumbnail_url = element.selectFirst("img.dsc-cover-img")
+                thumbnailUrl = element.selectFirst("img.dsc-cover-img")
                     ?.attr("abs:src")
             }
         }
@@ -119,7 +119,7 @@ abstract class DassouScan :
         return parseMangaDetails(client.get(url, Fetch.DOCUMENT).asJsoup())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -135,7 +135,7 @@ abstract class DassouScan :
         description = document.selectFirst(".dsc-mf__synopsis-text")?.text()
         genre = document.select(".dsc-mf__tags a.dsc-mf__tag").joinToString { it.text() }
 
-        thumbnail_url = document.selectFirst(".dsc-mf__cover img")?.attr("abs:src")
+        thumbnailUrl = document.selectFirst(".dsc-mf__cover img")?.attr("abs:src")
     }
 
     // ============================= Chapters ==============================
@@ -159,7 +159,7 @@ abstract class DassouScan :
                 }
 
                 val dateStr = element.selectFirst(".chapter-info")?.text() ?: ""
-                date_upload = if (dateStr.contains("à")) {
+                dateUpload = if (dateStr.contains("à")) {
                     dateTimeFormat.tryParseDateTime(dateStr, zoneId)
                 } else {
                     dateFormat.tryParseDate(dateStr, zoneId)

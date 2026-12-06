@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.pixivcomic
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -28,7 +28,7 @@ class Ranking(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = this@Ranking.title
-        thumbnail_url = mainImageUrl?.toHttpUrl()?.newBuilder()
+        thumbnailUrl = mainImageUrl?.toHttpUrl()?.newBuilder()
             ?.removePathSegment(1)
             ?.removePathSegment(0)
             ?.build()
@@ -68,7 +68,7 @@ class Product(
         title = this@Product.title
         description = explanation?.let { Jsoup.parseBodyFragment(it).text() }
         author = authorName
-        thumbnail_url = imageUrl?.toHttpUrl()?.newBuilder()
+        thumbnailUrl = imageUrl?.toHttpUrl()?.newBuilder()
             ?.removePathSegment(1)
             ?.removePathSegment(0)
             ?.build()
@@ -105,7 +105,7 @@ class OfficialWork(
         }
         author = this@OfficialWork.author
         genre = categories?.joinToString { it.name } + tags?.joinToString { it.name }
-        thumbnail_url = image?.mainBig
+        thumbnailUrl = image?.mainBig
     }
 }
 
@@ -155,7 +155,7 @@ class Episode(
         val title = if (subTitle.isNullOrEmpty()) "" else ": $subTitle"
         url = id.toString()
         name = lock + numberingTitle + title
-        date_upload = readStartAt ?: 0L
+        dateUpload = readStartAt ?: 0L
     }
 }
 
@@ -185,7 +185,7 @@ class Variant(
         val lock = if (isLocked) "🔒 " else ""
         url = sku
         name = lock + this@Variant.name
-        date_upload = permitStartOn ?: 0L
+        dateUpload = permitStartOn ?: 0L
     }
 }
 

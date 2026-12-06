@@ -3,15 +3,15 @@ package eu.kanade.tachiyomi.extension.all.achymanga
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -38,7 +38,7 @@ abstract class AchyManga : KeiSource() {
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::descrambleImage)
 
     // The site only ranks its Spanish series
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = if (lang == "es") {
             baseUrl.toHttpUrl().newBuilder().addPathSegment("populares").addQueryParameter("adulto", "0").build()
         } else {
@@ -47,7 +47,7 @@ abstract class AchyManga : KeiSource() {
         return parseSeriesList(client.get(url, Fetch.DOCUMENT).asJsoup())
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = catalogueUrl(adult = false).addQueryParameter("orden", "actualizadas").build()
         return parseSeriesList(client.get(url, Fetch.DOCUMENT).asJsoup())
     }
@@ -74,7 +74,7 @@ abstract class AchyManga : KeiSource() {
                 SManga.create().apply {
                     setUrlWithoutDomain(card.absUrl("href"))
                     title = card.attrOrNull("data-title")!!
-                    thumbnail_url = card.attrOrNull("data-cover")
+                    thumbnailUrl = card.attrOrNull("data-cover")
                 }
             }
         return MangasPage(mangas, false)
@@ -95,7 +95,7 @@ abstract class AchyManga : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -106,8 +106,8 @@ abstract class AchyManga : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 name = link.selectFirst("span")!!.text()
-                chapter_number = link.attr("data-num").toFloatOrNull() ?: -1f
-                date_upload = parseRelativeDate(link.selectFirst("span.muted")?.text())
+                chapterNumber = link.attr("data-num").toFloatOrNull() ?: -1f
+                dateUpload = parseRelativeDate(link.selectFirst("span.muted")?.text())
             }
         }
         return SMangaUpdate(parseDetails(document).apply { url = manga.url }, chapterList)
@@ -118,13 +118,13 @@ abstract class AchyManga : KeiSource() {
         author = document.selectFirst("h1 + p")?.text()
         genre = document.select("a.chip[href*=genero=]").joinToString { it.text() }.ifEmpty { null }
         status = when (document.selectFirst(".chip-active")?.text()?.lowercase()) {
-            "en curso", "ongoing" -> SManga.ONGOING
-            "finalizada", "completed" -> SManga.COMPLETED
-            "en pausa", "hiatus" -> SManga.ON_HIATUS
-            "cancelado", "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "en curso", "ongoing" -> SManga.Status.ONGOING
+            "finalizada", "completed" -> SManga.Status.COMPLETED
+            "en pausa", "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelado", "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
-        thumbnail_url = document.selectFirst("main img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("main img")?.absUrl("src")
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#sinopsis"))
             .altTitles(document.selectFirst("h1 ~ p[title]")?.text()?.split(" · ").orEmpty().filterNot { it.equals(title, ignoreCase = true) })

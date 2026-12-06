@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.pt.hentaicomics
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import okhttp3.HttpUrl
@@ -21,12 +21,12 @@ import org.jsoup.nodes.Element
 @Source
 abstract class HentaiComics : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/top-hentais/", Fetch.DOCUMENT).asJsoup()
         return MangasPage(document.select("div.post").map(::postParse), false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = if (page == 1) baseUrl else "$baseUrl/page/$page/"
         return listingParse(client.get(url, Fetch.DOCUMENT).asJsoup(), page)
     }
@@ -45,7 +45,7 @@ abstract class HentaiComics : KeiSource() {
         }.trim()
         check(rawTitle.isNotBlank()) { "Empty title for entry: $url" }
         title = rawTitle
-        thumbnail_url = element.selectFirst("img")?.attrOrNull("abs:src")
+        thumbnailUrl = element.selectFirst("img")?.attrOrNull("abs:src")
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -66,14 +66,14 @@ abstract class HentaiComics : KeiSource() {
         val segments = url.encodedPathSegments.filter { it.isNotEmpty() }
         if (segments.size != 2 || segments[0] in setOf("page", "search")) return null
         val manga = SManga.create().apply { this.url = segments.joinToString("/", postfix = "/") }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/${manga.url}"
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/${chapter.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -85,10 +85,10 @@ abstract class HentaiComics : KeiSource() {
             val rawTitle = document.selectFirst("h1.post-title")?.text().orEmpty()
             check(rawTitle.isNotBlank()) { "Empty title for ${manga.url}" }
             title = rawTitle
-            thumbnail_url = document.selectFirst("div.single-post img[src*=\"/wp-content/uploads/\"]")
+            thumbnailUrl = document.selectFirst("div.single-post img[src*=\"/wp-content/uploads/\"]")
                 ?.attrOrNull("abs:src")
             genre = document.select("div.video-category a[rel~=tag]").joinToString { it.text() }.ifEmpty { null }
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
 
         val updatedChapters = listOf(

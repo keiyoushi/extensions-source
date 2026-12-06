@@ -4,10 +4,6 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.clipstudioreader.ClipStudioReaderInterceptor
 import keiyoushi.lib.clipstudioreader.fetchPages
@@ -15,7 +11,11 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.getPreferencesLazy
@@ -38,7 +38,7 @@ abstract class ComicFesta :
         addCookie(listOf("checked_age" to "1", "sp_display" to "1", "cf_checked_age_guest" to "1", "cf_checked_age" to "1"))
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/sales_rankings/monthly_general".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .build()
@@ -47,7 +47,7 @@ abstract class ComicFesta :
         return MangasPage(mangas, hasNextPage = page != 2)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/titles".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .addQueryParameter("sort", "release")
@@ -70,7 +70,7 @@ abstract class ComicFesta :
         val mangas = document.select("div.list-detail-box").map {
             SManga.create().apply {
                 title = it.selectFirst("div.title-box")!!.text()
-                thumbnail_url = it.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = it.selectFirst("img")?.absUrl("src")
                 setUrlWithoutDomain(it.selectFirst(".list-left-box a")!!.absUrl("href").toHttpUrl().pathSegments.last())
             }
         }
@@ -85,7 +85,7 @@ abstract class ComicFesta :
         return parseDetails(client.get("$baseUrl/titles/$id", Fetch.DOCUMENT).asJsoup()).apply { this.url = id }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -108,9 +108,9 @@ abstract class ComicFesta :
         author = document.select("a[href*='/authors/']").joinToString { it.text() }
         description = document.selectFirst("div[class*='description']")?.text()
         genre = document.select("[class*='outlineTag'] a").joinToString { it.text() }
-        thumbnail_url = document.selectFirst("img[class*='thumbnail']")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("img[class*='thumbnail']")?.absUrl("src")
         val statusText = document.select("[class*='latest-package-num-display']").text()
-        status = if (statusText.contains("完結")) SManga.COMPLETED else SManga.ONGOING
+        status = if (statusText.contains("完結")) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/titles/${manga.url}"

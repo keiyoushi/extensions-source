@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.id.komiknesia
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -44,7 +44,7 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@MangaDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
         author = this@MangaDto.author
         description = buildString {
             sinopsis?.let {
@@ -60,10 +60,10 @@ class MangaDto(
         }
         genre = genres?.joinToString { it.name }
         status = when (this@MangaDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -86,8 +86,8 @@ class ChapterDto(
         // val isLocked = releaseTime > 0L && (System.currentTimeMillis() - releaseTime < 2 * 60 * 60 * 1000L)
         // name = if (isLocked) "🔒 $title" else title
         name = title
-        chapter_number = number.toFloatOrNull() ?: -1f
-        date_upload = releaseTime
+        chapterNumber = number.toFloatOrNull() ?: -1f
+        dateUpload = releaseTime
     }
 }
 

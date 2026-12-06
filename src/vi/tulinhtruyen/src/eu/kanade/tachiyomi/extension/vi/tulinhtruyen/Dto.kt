@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.vi.tulinhtruyen
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -33,7 +33,7 @@ class MangaDto(
     fun toSManga(apiUrl: String): SManga = SManga.create().apply {
         url = "/manga/$id"
         title = attributes.title.preferred()
-        thumbnail_url = coverFileName(apiUrl, id)
+        thumbnailUrl = coverFileName(apiUrl, id)
     }
 
     fun toSManga(apiUrl: String, existingUrl: String): SManga = SManga.create().apply {
@@ -51,17 +51,17 @@ class MangaDto(
             }
             append(attributes.description?.preferred().orEmpty())
         }.trim().ifEmpty { null }
-        thumbnail_url = coverFileName(apiUrl, id)
+        thumbnailUrl = coverFileName(apiUrl, id)
         genre = attributes.tags.mapNotNull { it.attributes.name["en"] ?: it.attributes.name["vi"] }
             .joinToString()
         author = relationships.names("author")
         artist = relationships.names("artist")
         status = when (attributes.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -146,8 +146,8 @@ class ChapterDto(
             chapterTitle != null -> chapterTitle
             else -> "Chương"
         }
-        chapter_number = number?.toFloatOrNull() ?: -1f
-        date_upload = Instant.tryParse(attributes.publishAt)
+        chapterNumber = number?.toFloatOrNull() ?: -1f
+        dateUpload = Instant.tryParse(attributes.publishAt)
         scanlator = uploaderName()
     }
 

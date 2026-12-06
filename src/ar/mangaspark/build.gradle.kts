@@ -8,7 +8,6 @@ keiyoushi {
     name = "MangaSpark"
     versionCode = 9
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
     theme = "madara"
 
     source {

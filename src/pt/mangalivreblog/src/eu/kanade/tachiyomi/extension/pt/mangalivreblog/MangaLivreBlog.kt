@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.pt.mangalivreblog
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -28,7 +28,7 @@ abstract class MangaLivreBlog : KeiSource() {
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2, 1.seconds)
 
     // ============================== Popular ================================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/manga/page/$page/?ordem=popular", Fetch.DOCUMENT).asJsoup()
 
         val mangas = document.select(".manga-archive-grid article.home-manga-card").map(::mangaFromCard)
@@ -38,7 +38,7 @@ abstract class MangaLivreBlog : KeiSource() {
     }
 
     // ============================== Latest ================================
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/?atualizacoes=$page", Fetch.DOCUMENT).asJsoup()
 
         val mangas = document.select(".home-latest-grid article.home-manga-card").map(::mangaFromCard)
@@ -51,7 +51,7 @@ abstract class MangaLivreBlog : KeiSource() {
         val link = el.selectFirst("h3 a")!!
         title = link.text()
         setUrlWithoutDomain(link.attr("abs:href"))
-        thumbnail_url = el.selectFirst("img")?.attr("abs:src")?.let(::cleanThumbnailUrl)
+        thumbnailUrl = el.selectFirst("img")?.attr("abs:src")?.let(::cleanThumbnailUrl)
     }
 
     // ============================== Search ================================
@@ -85,7 +85,7 @@ abstract class MangaLivreBlog : KeiSource() {
                 // The advanced search page renders every card title as "pesquisa"
                 title = img?.attr("alt")?.ifEmpty { null } ?: el.selectFirst("h3.manga-card-title")!!.text()
                 setUrlWithoutDomain(el.selectFirst("a.manga-card-link")!!.attr("abs:href"))
-                thumbnail_url = img?.attr("abs:src")?.let(::cleanThumbnailUrl)
+                thumbnailUrl = img?.attr("abs:src")?.let(::cleanThumbnailUrl)
             }
         }
 
@@ -95,7 +95,7 @@ abstract class MangaLivreBlog : KeiSource() {
     }
 
     // ============================== Details ================================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -105,7 +105,7 @@ abstract class MangaLivreBlog : KeiSource() {
 
         val updatedManga = manga.apply {
             title = document.selectFirst("h1.manga-title")!!.text()
-            document.selectFirst(".manga-cover img")?.attr("abs:src")?.let { thumbnail_url = it }
+            document.selectFirst(".manga-cover img")?.attr("abs:src")?.let { thumbnailUrl = it }
             description = document.selectFirst(".synopsis-content")?.text()
             genre = document.select(".manga-tags a").joinToString { it.text() }
 
@@ -152,16 +152,16 @@ abstract class MangaLivreBlog : KeiSource() {
         SChapter.create().apply {
             name = el.selectFirst(".chapter-number")?.text() ?: "Capítulo"
             setUrlWithoutDomain(el.selectFirst(".chapter-link")!!.attr("abs:href"))
-            date_upload = parseRelativeDate(el.selectFirst(".chapter-date")?.text())
+            dateUpload = parseRelativeDate(el.selectFirst(".chapter-date")?.text())
         }
     }
 
     private fun parseStatus(status: String) = when (status) {
-        "Em Lançamento", "Em Andamento" -> SManga.ONGOING
-        "Completo" -> SManga.COMPLETED
-        "Cancelado" -> SManga.CANCELLED
-        "Pausado", "Hiato" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+        "Em Lançamento", "Em Andamento" -> SManga.Status.ONGOING
+        "Completo" -> SManga.Status.COMPLETED
+        "Cancelado" -> SManga.Status.CANCELLED
+        "Pausado", "Hiato" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     // ============================== Pages ================================

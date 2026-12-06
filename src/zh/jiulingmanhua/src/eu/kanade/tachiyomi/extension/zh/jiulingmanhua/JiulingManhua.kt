@@ -1,12 +1,12 @@
 package eu.kanade.tachiyomi.extension.zh.jiulingmanhua
 
 import eu.kanade.tachiyomi.multisrc.sinmh.SinMH
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl
@@ -21,13 +21,13 @@ abstract class JiulingManhua : SinMH() {
         if (url.host != baseUrl.toHttpUrl().host && url.host != mobileUrl.toHttpUrl().host) return null
         val slug = url.pathSegments.takeIf { it.firstOrNull() == "manhua" }?.getOrNull(1)?.ifEmpty { null } ?: return null
         val manga = SManga.create().apply { this.url = "/manhua/$slug/" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
             .apply { this.url = manga.url }
     }
 
     override fun mangaDetailsParse(document: Document) = SManga.create().apply {
         title = document.selectFirst(".view-sub h1.title")!!.text()
-        thumbnail_url = document.selectFirst("#Cover mip-img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("#Cover mip-img")?.absUrl("src")
         author = document.info("作者")?.text()
         genre = listOfNotNull(document.info("类别")?.text(), document.info("地区")?.text())
             .plus(document.info("主题")?.select("a")?.map { it.text().removePrefix("#") }.orEmpty())
@@ -35,9 +35,9 @@ abstract class JiulingManhua : SinMH() {
             .joinToString()
             .ifEmpty { null }
         status = when (document.info("状态")?.text()) {
-            "连载中" -> SManga.ONGOING
-            "已完结" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载中" -> SManga.Status.ONGOING
+            "已完结" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         val altTitles = document.info("别名")?.text()?.split(",")
             ?.map { it.trim() }

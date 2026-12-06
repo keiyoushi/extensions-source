@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.es.minuscreators
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.Serializable
@@ -35,7 +35,7 @@ class WorkDto(
     fun toSManga(baseUrl: HttpUrl) = SManga.create().apply {
         url = "/obra/$id"
         title = titulo
-        thumbnail_url = baseUrl.image(portada)
+        thumbnailUrl = baseUrl.image(portada)
     }
 }
 
@@ -54,7 +54,7 @@ class RecentItemDto(
     fun toSManga(baseUrl: HttpUrl) = SManga.create().apply {
         url = "/obra/$obraId"
         title = tituloObra
-        thumbnail_url = baseUrl.image(portada)
+        thumbnailUrl = baseUrl.image(portada)
     }
 }
 
@@ -78,11 +78,11 @@ class WorkDetailDto(
     fun toSManga(baseUrl: HttpUrl) = SManga.create().apply {
         url = "/obra/$id"
         title = titulo
-        thumbnail_url = baseUrl.image(portada)
+        thumbnailUrl = baseUrl.image(portada)
         author = autor
         val categories = genero.orEmpty().split(',').filter(String::isNotBlank).map { GENRES[it] ?: it }
         genre = (listOfNotNull(COMIC_TYPES[tipoEntrega]) + categories).joinToString().ifEmpty { null }
-        status = if (serieConcluida) SManga.COMPLETED else SManga.ONGOING
+        status = if (serieConcluida) SManga.Status.COMPLETED else SManga.Status.ONGOING
         description = MarkdownDescription.Builder().description(descripcion).build()
     }
 
@@ -102,9 +102,9 @@ class ChapterDto(
             if (bloqueado) append("🔒 ")
             append(titulo?.takeIf { it.isNotBlank() } ?: "Capítulo $numeroCapitulo")
         }
-        chapter_number = numeroCapitulo.toFloat()
+        chapterNumber = numeroCapitulo.toFloat()
         // In UTC, like the Last-Modified of the uploaded files
-        date_upload = DATE_FORMAT.tryParseDateTime(creadoEn, ZoneOffset.UTC)
+        dateUpload = DATE_FORMAT.tryParseDateTime(creadoEn, ZoneOffset.UTC)
     }
 }
 

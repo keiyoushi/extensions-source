@@ -3,15 +3,15 @@ package eu.kanade.tachiyomi.extension.en.vgperson
 import android.os.Build.VERSION
 import eu.kanade.tachiyomi.AppInfo
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import okhttp3.Headers
 import okhttp3.HttpUrl
@@ -35,20 +35,20 @@ abstract class Vgperson : KeiSource() {
 
     override fun getHomeUrl(): String = homeUrl
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(homeUrl, Fetch.DOCUMENT).asJsoup()
 
         val mangas = document.select(".content a[href^=?m]").map { element ->
             SManga.create().apply {
                 title = element.text()
                 url = element.attr("href")
-                thumbnail_url = getCover(title)
+                thumbnailUrl = getCover(title)
             }
         }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -58,11 +58,11 @@ abstract class Vgperson : KeiSource() {
 
         val manga = SManga.create().apply {
             title = document.selectFirst(".title")!!.text()
-            thumbnail_url = getCover(title)
+            thumbnailUrl = getCover(title)
             status = when (document.select("div.content .complete").text()) {
-                "(Complete)" -> SManga.COMPLETED
-                "(Series in Progress)" -> SManga.ONGOING
-                else -> SManga.UNKNOWN
+                "(Complete)" -> SManga.Status.COMPLETED
+                "(Series in Progress)" -> SManga.Status.ONGOING
+                else -> SManga.Status.UNKNOWN
             }
             description = buildString {
                 document.selectFirst(".content")!!.childNodes().drop(5).takeWhile {
@@ -96,7 +96,7 @@ abstract class Vgperson : KeiSource() {
                 val fullUrl = "$homeUrl$url".toHttpUrl()
 
                 // hardcode special chapter numbers for Three Days of Happiness
-                chapter_number = fullUrl.queryParameter("c")?.toFloat()
+                chapterNumber = fullUrl.queryParameter("c")?.toFloat()
                     ?: (16.5f + fullUrl.queryParameter("b")!!.toFloat() / 10)
                 scanlator = "vgperson"
             }
@@ -118,7 +118,7 @@ abstract class Vgperson : KeiSource() {
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = MangasPage(
-        mangas = getPopularManga(1).mangas.filter { it.title.contains(query, true) },
+        mangas = getPopularMangaList(1).mangas.filter { it.title.contains(query, true) },
         false,
     )
 
@@ -133,7 +133,7 @@ abstract class Vgperson : KeiSource() {
         }
 
         return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false)
-            .manga
+            .manga()
             .apply {
                 this.url = slug
                 initialized = true
@@ -148,5 +148,5 @@ abstract class Vgperson : KeiSource() {
         else -> null
     }?.let { "https://i.imgur.com/$it" }
 
-    override suspend fun getLatestUpdates(page: Int) = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
 }

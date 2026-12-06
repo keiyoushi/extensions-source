@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.kagane
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
@@ -71,7 +71,7 @@ class SearchDto(
         fun toSManga(apiUrl: String, showSource: Boolean, sources: Map<String, String>, cleanTitle: Boolean): SManga = SManga.create().apply {
             title = if (showSource && !sources.isEmpty()) "${this@Book.title.trim()} [${sources[this@Book.sourceId]}]" else this@Book.title.clean(cleanTitle)
             url = id
-            thumbnail_url = coverImage?.let { "$apiUrl/image/$it" }
+            thumbnailUrl = coverImage?.let { "$apiUrl/image/$it" }
         }
     }
 }
@@ -96,7 +96,7 @@ class TrackerDto(
         fun toSManga(apiUrl: String, showSource: Boolean, sources: Map<String, String>, cleanTitle: Boolean): SManga = SManga.create().apply {
             title = if (showSource && !sources.isEmpty()) "${this@Book.title.trim()} [${sources[this@Book.sourceId]}]" else this@Book.title.clean(cleanTitle)
             url = id
-            thumbnail_url = coverImage?.let { "$apiUrl/image/$it" }
+            thumbnailUrl = coverImage?.let { "$apiUrl/image/$it" }
         }
     }
 }
@@ -224,7 +224,7 @@ class DetailsDto(
         val base = this@DetailsDto.title.trim()
         val withEdition = if (showEdition && !this@DetailsDto.editionInfo.isNullOrBlank()) "$base (${this@DetailsDto.editionInfo})" else base
         title = if (showSource && sourceName != null) "$withEdition [$sourceName]" else withEdition.clean(cleanTitle)
-        thumbnail_url = covers.firstOrNull()?.imageId?.let { "$apiUrl/image/$it" }
+        thumbnailUrl = covers.firstOrNull()?.imageId?.let { "$apiUrl/image/$it" }
 
         val byAuthorRoles = seriesStaff.filter { it.roleIs(BOOK_CREATOR_ROLES) }
         val byArtistRoles = seriesStaff.filter { it.roleIs(ARTIST_ROLES) }
@@ -269,12 +269,12 @@ class DetailsDto(
         status = this@DetailsDto.publicationStatus.toStatus()
     }
 
-    private fun String.toStatus(): Int = when (this.uppercase()) {
-        "ONGOING" -> SManga.ONGOING
-        "COMPLETED" -> SManga.COMPLETED
-        "HIATUS" -> SManga.ON_HIATUS
-        "ABANDONED" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun String.toStatus(): SManga.Status = when (this.uppercase()) {
+        "ONGOING" -> SManga.Status.ONGOING
+        "COMPLETED" -> SManga.Status.COMPLETED
+        "HIATUS" -> SManga.Status.ON_HIATUS
+        "ABANDONED" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 }
 
@@ -389,9 +389,9 @@ class ChapterDto(
                 slug?.takeIf { it.isNotBlank() }?.let { put("seriesSlug", it) }
             }
             name = buildChapterName(chapterTitleMode)
-            date_upload = Instant.tryParse(createdAt)
+            dateUpload = Instant.tryParse(createdAt)
             if (useSourceChapterNumber) {
-                chapter_number = number
+                chapterNumber = number
             }
             scanlator = buildString {
                 append(groups.joinToString(", ") { it.title })

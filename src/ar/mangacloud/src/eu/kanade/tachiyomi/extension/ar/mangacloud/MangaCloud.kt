@@ -1,14 +1,14 @@
 package eu.kanade.tachiyomi.extension.ar.mangacloud
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.firestore.Firestore
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -24,9 +24,9 @@ abstract class MangaCloud : KeiSource() {
     // Keyed by orderBy: Popular and Latest page independently
     private val pageTokens = mutableMapOf<String?, String?>()
 
-    override suspend fun getPopularManga(page: Int) = getMangaPage(page, orderBy = null)
+    override suspend fun getPopularMangaList(page: Int) = getMangaPage(page, orderBy = null)
 
-    override suspend fun getLatestUpdates(page: Int) = getMangaPage(page, orderBy = "updatedAt desc")
+    override suspend fun getLatestMangaList(page: Int) = getMangaPage(page, orderBy = "updatedAt desc")
 
     private suspend fun getMangaPage(page: Int, orderBy: String?): MangasPage {
         val pageToken = if (page == 1) null else pageTokens[orderBy]
@@ -57,7 +57,7 @@ abstract class MangaCloud : KeiSource() {
         return getManga(id)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
