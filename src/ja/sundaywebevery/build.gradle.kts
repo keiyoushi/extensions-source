@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Sunday Web Every"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.MIXED
     theme = "gigaviewer"
 

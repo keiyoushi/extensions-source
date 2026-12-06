@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Kurage Bunch"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.MIXED
     theme = "gigaviewer"
 

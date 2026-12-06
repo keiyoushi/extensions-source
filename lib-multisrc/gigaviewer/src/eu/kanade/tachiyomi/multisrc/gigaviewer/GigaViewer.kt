@@ -38,6 +38,7 @@ abstract class GigaViewer :
     ConfigurableSource {
 
     protected open val apiUrl get() = "$baseUrl/graphql"
+    protected open val publisher: String = ""
     protected open val preferences by getPreferencesLazy()
 
     override fun OkHttpClient.Builder.configureClient() = apply {
@@ -149,7 +150,7 @@ abstract class GigaViewer :
         val volumes = async { fetchReadableProducts(seriesId, "volume", series.volumes.totalCount) }
         val chapterList = (episodes.await() + volumes.await())
             .filterNot { (hideLocked && it.isLocked) || (hideUnavailable && it.isUnavailable()) }
-            .map { it.toSChapter(it.isUnavailable()) }
+            .map { it.toSChapter(it.isUnavailable(), publisher) }
 
         SMangaUpdate(
             details,

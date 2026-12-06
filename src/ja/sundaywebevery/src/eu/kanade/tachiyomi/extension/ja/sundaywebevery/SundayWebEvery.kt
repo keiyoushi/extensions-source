@@ -9,6 +9,8 @@ import keiyoushi.utils.asJsoup
 
 @Source
 abstract class SundayWebEvery : GigaViewer() {
+    override val publisher = "小学館"
+
     override val seriesListIds = listOf(
         "3269754496454696025",
         "3269754496454696029",

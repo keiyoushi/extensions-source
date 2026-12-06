@@ -5,6 +5,8 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class ComicEarthStar : GigaViewer() {
+    override val publisher = "アース・スター エンターテイメント"
+
     override val seriesListIds = listOf("14079602755185553136", "14079602755185553138", "14079602755185553142")
 
     override fun getFilterOptions() = listOf(

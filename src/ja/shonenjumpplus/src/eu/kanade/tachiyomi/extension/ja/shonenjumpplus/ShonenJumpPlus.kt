@@ -12,6 +12,8 @@ import java.time.ZoneId
 
 @Source
 abstract class ShonenJumpPlus : GigaViewer() {
+    override val publisher = "集英社"
+
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mangas = fetchSeriesPage("", "ul.series-list li a")
         return MangasPage(mangas, false)

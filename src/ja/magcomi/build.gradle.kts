@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "MAGCOMI"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.SAFE
     theme = "gigaviewer"
 

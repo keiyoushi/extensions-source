@@ -5,6 +5,8 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class MagComi : GigaViewer() {
+    override val publisher = "マッグガーデン"
+
     override val seriesListIds = listOf("2550689798442777403", "2550689798442777409")
 
     override fun getFilterOptions() = listOf(

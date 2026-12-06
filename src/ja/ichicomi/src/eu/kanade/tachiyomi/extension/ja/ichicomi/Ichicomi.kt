@@ -5,6 +5,8 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class Ichicomi : GigaViewer() {
+    override val publisher = "一迅社"
+
     override val seriesListIds = listOf("2550912965889047616")
 
     override fun getFilterOptions() = listOf(

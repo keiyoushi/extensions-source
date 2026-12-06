@@ -142,7 +142,7 @@ class ReadableProduct(
     val isLocked: Boolean
         get() = !purchaseInfo.canRead && !purchaseInfo.unavailable
 
-    fun toSChapter(isUnavailable: Boolean) = SChapter.create().apply {
+    fun toSChapter(isUnavailable: Boolean, publisher: String = "") = SChapter.create().apply {
         val type = viewerUri.toHttpUrl().pathSegments.first()
         val prefix = when {
             isUnavailable -> "🔒 "
@@ -152,6 +152,7 @@ class ReadableProduct(
         val volumePrefix = if (type == "volume") "(Volume) " else ""
         url = readableProductId
         name = prefix + volumePrefix + title
+        scanlator = publisher
         dateUpload = Instant.tryParse(displayOpenAt)
         memo = buildJsonObject {
             put("type", type)

@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Comic Gardo"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.SAFE
     theme = "gigaviewer"
 

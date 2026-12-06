@@ -5,6 +5,8 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class KurageBunch : GigaViewer() {
+    override val publisher = "株式会社"
+
     override val seriesListIds = listOf(
         "13933686331612818223",
         "316112896902234328",
