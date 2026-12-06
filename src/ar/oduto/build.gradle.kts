@@ -8,7 +8,6 @@ keiyoushi {
     name = "Oduto"
     versionCode = 2
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     source {
         baseUrl = "https://nb19u.blogspot.com"

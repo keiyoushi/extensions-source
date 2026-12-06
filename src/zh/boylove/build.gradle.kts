@@ -8,7 +8,6 @@ keiyoushi {
     name = "BoyLove"
     versionCode = 1
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         name = "香香腐宅"

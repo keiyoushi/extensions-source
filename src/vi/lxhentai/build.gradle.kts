@@ -8,7 +8,6 @@ keiyoushi {
     name = "LXManga"
     versionCode = 45
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         id = 6495630445796108150L

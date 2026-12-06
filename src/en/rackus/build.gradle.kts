@@ -9,7 +9,6 @@ keiyoushi {
     pkgName = "en.pmscans"
     versionCode = 7
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
     theme = "mangathemesia"
 
     source {

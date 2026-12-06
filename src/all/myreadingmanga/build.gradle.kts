@@ -8,7 +8,6 @@ keiyoushi {
     name = "MyReadingManga"
     versionCode = 1
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     listOf("ar", "id", "zh", "en", "de", "it", "ja", "ko", "pt-BR", "ru", "es", "tr", "vi").forEach {
         source {

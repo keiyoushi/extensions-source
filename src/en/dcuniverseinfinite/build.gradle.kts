@@ -8,7 +8,6 @@ keiyoushi {
     name = "DC Universe Infinite"
     versionCode = 2
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     source {
         lang = "en"

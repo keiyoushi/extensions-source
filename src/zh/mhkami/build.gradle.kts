@@ -8,7 +8,6 @@ keiyoushi {
     name = "MHkami"
     versionCode = 0
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         name = "漫神"

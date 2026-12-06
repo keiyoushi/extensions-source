@@ -8,7 +8,6 @@ keiyoushi {
     name = "Manhua Plus"
     versionCode = 8
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
     theme = "madara"
 
     source {

@@ -8,7 +8,6 @@ keiyoushi {
     name = "Schale Scans"
     versionCode = 1
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "en"

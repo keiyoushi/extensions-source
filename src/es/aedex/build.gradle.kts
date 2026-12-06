@@ -9,7 +9,6 @@ keiyoushi {
     pkgName = "es.templescanesp"
     versionCode = 78
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
     theme = "catharsis"
 
     source {

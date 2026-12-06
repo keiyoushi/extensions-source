@@ -8,7 +8,6 @@ keiyoushi {
     name = "Manhwa18.net"
     versionCode = 2
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         name = "Manhwa18.Net"

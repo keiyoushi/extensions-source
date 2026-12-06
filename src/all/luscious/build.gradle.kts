@@ -8,7 +8,6 @@ keiyoushi {
     name = "Luscious"
     versionCode = 4
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     listOf("en", "ja", "es", "it", "de", "fr", "zh", "ko", "other", "th", "all", "pt-BR").forEach {
         source {

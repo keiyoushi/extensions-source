@@ -8,7 +8,6 @@ keiyoushi {
     name = "OniSaga"
     versionCode = 7
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     listOf("all", "en", "fr", "ja", "pt-BR", "pt", "es-419", "es").forEach {
         source {

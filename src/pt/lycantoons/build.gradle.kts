@@ -8,7 +8,6 @@ keiyoushi {
     name = "Lycan Toons"
     versionCode = 4
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     source {
         lang = "pt-BR"
