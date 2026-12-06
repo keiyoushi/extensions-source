@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.multisrc.natsuid
 
-import eu.kanade.tachiyomi.network.await
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
