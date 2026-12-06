@@ -5,6 +5,8 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class ComicDays : GigaViewer() {
+    override val publisher = "講談社"
+
     override val seriesListIds = listOf(
         "13932016480029138639",
         "13932016480029138640",

@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Comic Days"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.SAFE
     libVersion = "1.6"
     theme = "gigaviewer"
@@ -15,4 +15,9 @@ keiyoushi {
         lang = "ja"
         baseUrl = "https://comic-days.com"
     }
+}
+
+// The @Source processor only applies to the main source set.
+tasks.matching { it.name.startsWith("ksp") && it.name.contains("UnitTest") }.configureEach {
+    enabled = false
 }

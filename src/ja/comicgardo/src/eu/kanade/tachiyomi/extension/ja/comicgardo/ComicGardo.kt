@@ -5,6 +5,8 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class ComicGardo : GigaViewer() {
+    override val publisher = "オーバーラップ"
+
     override val seriesListIds = listOf("10834108156664921090")
 
     override fun getFilterOptions() = listOf(
