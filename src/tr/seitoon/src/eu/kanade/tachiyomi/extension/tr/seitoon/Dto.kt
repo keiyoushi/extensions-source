@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.tr.seitoon
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.escapeMarkdown
 import keiyoushi.utils.tryParse
@@ -49,7 +49,7 @@ class SeriesDto(
     fun toSManga(baseUrl: HttpUrl) = SManga.create().apply {
         url = "/comics/$slug"
         title = this@SeriesDto.title.trim()
-        thumbnail_url = coverImage?.objectKey?.let { mediaUrl(baseUrl, it) }
+        thumbnailUrl = coverImage?.objectKey?.let { mediaUrl(baseUrl, it) }
     }
 
     fun toSMangaDetails(baseUrl: HttpUrl) = toSManga(baseUrl).apply {
@@ -60,12 +60,12 @@ class SeriesDto(
             .joinToString()
             .ifEmpty { null }
         status = when (publicationStatus) {
-            "current", "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
+            "current", "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
             // "unknown" is shown as "Sezon Finali" on the site
-            "hiatus", "unknown" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "hiatus", "unknown" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(signals?.ratingAverage?.takeIf { signals.ratingCount > 0 }, max = 5, votes = signals?.ratingCount)
@@ -77,7 +77,7 @@ class SeriesDto(
             .markdown(editorialNote?.trim()?.takeIf { it.isNotEmpty() }?.let { "**Editor's note:** ${it.escapeMarkdown()}" })
             .altTitles(alternativeTitles.filterNot { it.equals(title, ignoreCase = true) })
             .build()
-        if (publicationStatus == "completed") update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        if (publicationStatus == "completed") updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     private fun List<CreatorDto>.names(role: String) = filter { it.role == role }
@@ -123,15 +123,15 @@ class ChapterDto(
 ) {
     fun toSChapter() = SChapter.create().apply {
         val locked = accessLevel != "free"
-        val number = chapterNumber.toFloat()
+        val number = this@ChapterDto.chapterNumber.toFloat()
         url = canonicalPath
         name = buildString {
             if (locked) append("🔒 ")
             append("Bölüm ${number.toString().removeSuffix(".0")}")
             this@ChapterDto.title?.trim()?.takeIf { it.isNotEmpty() }?.let { append(" - $it") }
         }
-        chapter_number = number
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = number
+        dateUpload = Instant.tryParse(publishedAt)
         memo = buildJsonObject {
             put("id", id)
             if (locked) put("locked", true)

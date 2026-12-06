@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.tr.mangatepesi
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.Serializable
@@ -25,18 +25,18 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = this@MangaDto.url
         title = this@MangaDto.title.trim()
-        thumbnail_url = imgUrl
+        thumbnailUrl = imgUrl
     }
 
     fun toSMangaDetails() = toSManga().apply {
         genre = (listOfNotNull(mangaType) + mangaCategories.orEmpty().split(","))
             .map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString().ifEmpty { null }
         status = when (mangaStatus?.trim()) {
-            "Devam Ediyor", "Güncel" -> SManga.ONGOING
-            "Tamamlandı" -> SManga.COMPLETED
-            "Bırakıldı" -> SManga.CANCELLED
-            "Sezon Finali" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "Devam Ediyor", "Güncel" -> SManga.Status.ONGOING
+            "Tamamlandı" -> SManga.Status.COMPLETED
+            "Bırakıldı" -> SManga.Status.CANCELLED
+            "Sezon Finali" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)
@@ -63,7 +63,7 @@ class ChapterDto(
     fun toSChapter(manga: MangaDto) = SChapter.create().apply {
         url = "${manga.url.substringBeforeLast('/')}/$chapterNameUrl/$id"
         name = chapterName.trim()
-        date_upload = DATE_FORMAT.tryParseDateTime(createdAt, ZONE)
+        dateUpload = DATE_FORMAT.tryParseDateTime(createdAt, ZONE)
     }
 }
 

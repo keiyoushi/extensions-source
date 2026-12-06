@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.aesir
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -45,7 +45,7 @@ class ComicDto(
     fun toSManga(cdnUrl: String) = SManga.create().apply {
         url = "/comic/$slug"
         title = this@ComicDto.title
-        thumbnail_url = cover?.let { cdnUrl.toHttpUrl().newBuilder().addPathSegments(it).build().toString() }
+        thumbnailUrl = cover?.let { cdnUrl.toHttpUrl().newBuilder().addPathSegments(it).build().toString() }
         author = this@ComicDto.author
         artist = this@ComicDto.artist
         description = MarkdownDescription.Builder()
@@ -57,11 +57,11 @@ class ComicDto(
             .joinToString()
             .ifEmpty { null }
         status = when (this@ComicDto.status) {
-            "ONGOING" -> SManga.ONGOING
-            "END" -> SManga.COMPLETED
-            "END_SEASON" -> SManga.ON_HIATUS
-            "DROP" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ONGOING" -> SManga.Status.ONGOING
+            "END" -> SManga.Status.COMPLETED
+            "END_SEASON" -> SManga.Status.ON_HIATUS
+            "DROP" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -88,8 +88,8 @@ class ChapterDto(
             append(number)
             title?.takeIf(String::isNotBlank)?.let { append(": ").append(it) }
         }
-        number.toFloatOrNull()?.let { chapter_number = it }
-        date_upload = Instant.tryParse(publishedAt)
+        number.toFloatOrNull()?.let { chapterNumber = it }
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

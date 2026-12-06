@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.coronaex
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -23,7 +23,7 @@ class TitleResources(
     fun toSManga(): SManga = SManga.create().apply {
         url = id
         title = this@TitleResources.title
-        thumbnail_url = coverImageUrl
+        thumbnailUrl = coverImageUrl
     }
 }
 
@@ -54,7 +54,7 @@ class TitleDetails(
         }
 
         genre = genres?.joinToString { it.name }
-        thumbnail_url = coverImageUrl
+        thumbnailUrl = coverImageUrl
     }
 }
 
@@ -94,8 +94,8 @@ class ChapterResources(
             title
         }
 
-        chapter_number = episodeOrder.toFloat()
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = episodeOrder.toFloat()
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

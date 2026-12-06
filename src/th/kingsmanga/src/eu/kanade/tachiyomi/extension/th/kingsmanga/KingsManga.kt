@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.th.kingsmanga
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -23,7 +23,7 @@ import org.jsoup.nodes.Document
 @Source
 abstract class KingsManga : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/hot-manga/", Fetch.DOCUMENT).asJsoup()
         // The weekly and monthly charts of the manga tab
         val mangas = document.select("#manga .list-group a[href*=/manga/]").map { link ->
@@ -35,7 +35,7 @@ abstract class KingsManga : KeiSource() {
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getUpdates("", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getUpdates("", page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isBlank()) return getUpdates(filters.firstInstance<UpdatesFilter>().value, page)
@@ -66,7 +66,7 @@ abstract class KingsManga : KeiSource() {
                 val series = post.selectFirst("a.post-footer-category")!!
                 setUrlWithoutDomain(series.absUrl("href"))
                 title = series.text()
-                thumbnail_url = post.selectFirst(".home-box[data-bg]")?.attr("data-bg")
+                thumbnailUrl = post.selectFirst(".home-box[data-bg]")?.attr("data-bg")
                     ?.let { BACKGROUND_URL_REGEX.find(it)?.groupValues?.get(1) }
             }
         }.distinctBy { it.url }
@@ -84,10 +84,10 @@ abstract class KingsManga : KeiSource() {
         }
         val slug = seriesUrl.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
         val manga = SManga.create().apply { this.url = "/manga/$slug/" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -104,7 +104,7 @@ abstract class KingsManga : KeiSource() {
         // The series covers are gone (404) or one placeholder for all: the newest chapter's first page stands in, as on the site's home page
         if (fetchDetails) {
             chapterList.firstOrNull()?.let { newest ->
-                details.thumbnail_url = client.get(getChapterUrl(newest), Fetch.DOCUMENT).asJsoup().pageImages().firstOrNull()
+                details.thumbnailUrl = client.get(getChapterUrl(newest), Fetch.DOCUMENT).asJsoup().pageImages().firstOrNull()
             }
         }
         return SMangaUpdate(details, chapterList)
@@ -120,7 +120,7 @@ abstract class KingsManga : KeiSource() {
         description = MarkdownDescription.Builder()
             .description(summary)
             .build()
-        thumbnail_url = manga.thumbnail_url
+        thumbnailUrl = manga.thumbnailUrl
         initialized = true
     }
 

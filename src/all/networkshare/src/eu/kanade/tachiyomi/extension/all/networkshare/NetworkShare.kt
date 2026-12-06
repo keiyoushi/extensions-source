@@ -8,13 +8,13 @@ import com.hierynomus.smbj.auth.AuthenticationContext
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.UnmeteredSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.long
@@ -73,9 +73,9 @@ abstract class NetworkShare :
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(::intercept)
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = MangasPage(seriesFolders().sortedByDescending { it.lastModified }.map { it.toSManga() }, false)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = MangasPage(seriesFolders().sortedByDescending { it.lastModified }.map { it.toSManga() }, false)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstanceOrNull<SortFilter>()
@@ -98,10 +98,10 @@ abstract class NetworkShare :
             this.url = segments[rootSegments.size]
             title = this.url
         }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -116,7 +116,7 @@ abstract class NetworkShare :
     }
 
     private suspend fun mangaDetails(manga: SManga, files: List<RemoteFile>, chapterFiles: List<RemoteFile>): SManga {
-        manga.thumbnail_url = coverUrl(manga.url)
+        manga.thumbnailUrl = coverUrl(manga.url)
         if (files.any { !it.isDirectory && it.name == ComicInfo.FILE_NAME }) {
             ComicInfo.parse(share.read("${manga.url}/${ComicInfo.FILE_NAME}")).applyTo(manga)
             return manga
@@ -145,7 +145,7 @@ abstract class NetworkShare :
                     SChapter.create().apply {
                         url = path
                         name = if (file.isDirectory) file.name else file.name.substringBeforeLast('.')
-                        date_upload = file.lastModified
+                        dateUpload = file.lastModified
                         memo = buildJsonObject {
                             put(MEMO_SIZE, file.size)
                             put(MEMO_MODIFIED, file.lastModified)
@@ -153,9 +153,9 @@ abstract class NetworkShare :
                         // Metadata is read once per file version: an unchanged file keeps what it gave before
                         if (previous != null && previous.memo[MEMO_SIZE]?.long == file.size && previous.memo[MEMO_MODIFIED]?.long == file.lastModified) {
                             name = previous.name
-                            chapter_number = previous.chapter_number
+                            chapterNumber = previous.chapterNumber
                             scanlator = previous.scanlator
-                            date_upload = previous.date_upload
+                            dateUpload = previous.dateUpload
                         } else {
                             permits.withPermit { readMetadata(path, file, this) }
                         }
@@ -222,7 +222,7 @@ abstract class NetworkShare :
     private fun RemoteFile.toSManga() = SManga.create().apply {
         url = name
         title = name
-        thumbnail_url = coverUrl(name)
+        thumbnailUrl = coverUrl(name)
     }
 
     private fun localUrl(kind: String) = HttpUrl.Builder().scheme("https").host(host).addPathSegment(kind)

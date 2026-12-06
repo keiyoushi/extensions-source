@@ -4,10 +4,6 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.XorInterceptor
@@ -15,7 +11,11 @@ import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstance
@@ -59,9 +59,9 @@ abstract class LezhinComics :
         .addInterceptor(::expiredImageInterceptor)
         .addInterceptor(XorInterceptor(IMAGE_KEY) { it.url.host == imageHost })
 
-    override suspend fun getPopularManga(page: Int): MangasPage = ranking(page, "daily", ALL_GENRE)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = ranking(page, "daily", ALL_GENRE)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val today = ZonedDateTime.now(ZoneId.of("Asia/Tokyo")).dayOfWeek
         return serialization(today.name.take(3).lowercase())
     }
@@ -117,7 +117,7 @@ abstract class LezhinComics :
         return comic(manga)?.toSManga(manga)?.apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

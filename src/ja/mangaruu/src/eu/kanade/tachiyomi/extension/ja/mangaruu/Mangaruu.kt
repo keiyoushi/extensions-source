@@ -8,15 +8,15 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.aesCtr
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.decodeHex
@@ -53,7 +53,7 @@ abstract class Mangaruu :
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getRanking("top/last7Days.json")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getRanking("top/last7Days.json")
 
     // The site's 18+ setting swaps every ranking for its 18+ list
     private suspend fun getRanking(path: String): MangasPage {
@@ -64,7 +64,7 @@ abstract class Mangaruu :
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getListing("", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getListing("", page)
 
     private suspend fun getListing(path: String, page: Int): MangasPage {
         val url = buildString {
@@ -123,14 +123,14 @@ abstract class Mangaruu :
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "m") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
         val manga = SManga.create().apply { this.url = slug }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // =============================== Details ==============================
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/m/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

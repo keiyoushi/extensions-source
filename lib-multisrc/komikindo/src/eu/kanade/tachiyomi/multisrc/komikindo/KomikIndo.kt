@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.multisrc.komikindo
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -35,9 +35,9 @@ abstract class KomikIndo : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(12, 3.seconds)
 
-    override suspend fun getPopularManga(page: Int) = getMangaList(page) { addQueryParameter("order", "popular") }
+    override suspend fun getPopularMangaList(page: Int) = getMangaList(page) { addQueryParameter("order", "popular") }
 
-    override suspend fun getLatestUpdates(page: Int) = getMangaList(page) { addQueryParameter("order", "update") }
+    override suspend fun getLatestMangaList(page: Int) = getMangaList(page) { addQueryParameter("order", "update") }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getMangaList(page) {
         if (query.isNotBlank()) addQueryParameter("title", query.trim())
@@ -52,7 +52,7 @@ abstract class KomikIndo : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(element.selectFirst("div.animposx > a")!!.absUrl("href"))
                 title = element.selectFirst(".tt")!!.text()
-                thumbnail_url = element.selectFirst("div.limit img")?.imgAttr()
+                thumbnailUrl = element.selectFirst("div.limit img")?.imgAttr()
             }
         }
         return MangasPage(mangas, document.selectFirst("a.next.page-numbers") != null)
@@ -62,10 +62,10 @@ abstract class KomikIndo : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "komik") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
         val manga = SManga.create().apply { this.url = "/komik/$slug/" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -78,7 +78,7 @@ abstract class KomikIndo : KeiSource() {
 
     private fun parseDetails(document: Document) = SManga.create().apply {
         title = document.selectFirst("h1.entry-title")!!.text().removePrefix("Komik").trim()
-        thumbnail_url = document.selectFirst(".thumb img")?.imgAttr()?.substringBefore("?")
+        thumbnailUrl = document.selectFirst(".thumb img")?.imgAttr()?.substringBefore("?")
         author = document.info("Author", "Pengarang")
         artist = document.info("Artis", "Ilustrator")
         genre = document.select(".infox .genre-info a, .infox .spe span:has(> b:matchesOwn(^(Grafis|Tema|Konten|Jenis Komik):)) a")
@@ -93,13 +93,13 @@ abstract class KomikIndo : KeiSource() {
     private fun Document.info(vararg labels: String) = labels.firstNotNullOfOrNull { selectFirst(".infox .spe span:has(> b:containsOwn($it))") }
         ?.text()?.substringAfter(':')?.trim()?.ifEmpty { null }
 
-    private fun parseStatus(status: String?): Int {
-        val s = status?.lowercase() ?: return SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status {
+        val s = status?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            "berjalan" in s || "ongoing" in s -> SManga.ONGOING
-            "tamat" in s || "completed" in s -> SManga.COMPLETED
-            "hiatus" in s -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "berjalan" in s || "ongoing" in s -> SManga.Status.ONGOING
+            "tamat" in s || "completed" in s -> SManga.Status.COMPLETED
+            "hiatus" in s -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -108,7 +108,7 @@ abstract class KomikIndo : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             name = link.text()
-            date_upload = element.selectFirst(".dt a")?.text()?.let(::parseChapterDate) ?: 0L
+            dateUpload = element.selectFirst(".dt a")?.text()?.let(::parseChapterDate) ?: 0L
         }
     }
 

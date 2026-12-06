@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.teamshadowi
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
@@ -27,7 +27,7 @@ abstract class TeamShadowi : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val offset = (page - 1) * 20
         val res = client.get("$baseUrl/api/series/popular?timePeriod=all&genre=all&sortBy=rating&offset=$offset&limit=20", Fetch.XHR)
         return parseMangasPage(res)
@@ -41,7 +41,7 @@ abstract class TeamShadowi : KeiSource() {
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val offset = (page - 1) * 20
         val res = client.get("$baseUrl/api/series/popular?timePeriod=all&genre=all&sortBy=created&offset=$offset&limit=20", Fetch.XHR)
         return parseMangasPage(res)
@@ -94,7 +94,7 @@ abstract class TeamShadowi : KeiSource() {
         }
 
         return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false)
-            .manga
+            .manga()
             .apply {
                 initialized = true
                 this.url = mangaUrl
@@ -103,7 +103,7 @@ abstract class TeamShadowi : KeiSource() {
 
     // =============================== Updates ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -116,11 +116,11 @@ abstract class TeamShadowi : KeiSource() {
         val newManga = SManga.create().apply {
             title = seriesData.title
             description = seriesData.description
-            thumbnail_url = seriesData.thumbnailUrl
+            thumbnailUrl = seriesData.thumbnailUrl
             status = when (seriesData.status?.lowercase()) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             genre = (seriesData.genres.orEmpty() + seriesData.tags.orEmpty()).distinct().joinToString()
         }
@@ -133,10 +133,10 @@ abstract class TeamShadowi : KeiSource() {
             SChapter.create().apply {
                 url = "/read/$slug/$numStr"
                 name = if (chap.title.isNullOrBlank()) "Chapter $numStr" else "Chapter $numStr: ${chap.title}"
-                date_upload = Instant.tryParse(cleanDate)
-                chapter_number = chap.number
+                dateUpload = Instant.tryParse(cleanDate)
+                chapterNumber = chap.number
             }
-        }.sortedByDescending { it.chapter_number }
+        }.sortedByDescending { it.chapterNumber }
 
         return SMangaUpdate(newManga, chapters)
     }

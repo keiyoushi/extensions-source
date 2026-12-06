@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.multisrc.senkuro
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.graphQLBody
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseGraphQLAs
@@ -42,7 +42,7 @@ abstract class Senkuro : KeiSource() {
     private suspend fun graphQL(body: RequestBody): Response = client.post(apiUrl, Fetch.XHR, body)
 
     // ============================== Popular ==============================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val offset = (page - 1) * OFFSET_COUNT
         val response = graphQL(
             graphQLBody(
@@ -64,7 +64,7 @@ abstract class Senkuro : KeiSource() {
     }
 
     // ============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // ============================== Search ===============================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -167,7 +167,7 @@ abstract class Senkuro : KeiSource() {
     }
 
     // ============================== Details ==============================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -211,10 +211,10 @@ abstract class Senkuro : KeiSource() {
 
         return data.chapters.map { chapter ->
             SChapter.create().apply {
-                chapter_number = chapter.number.toFloatOrNull() ?: -2f
+                chapterNumber = chapter.number.toFloatOrNull() ?: -2f
                 name = "${chapter.volume}. Глава ${chapter.number} " + (chapter.name ?: "")
                 url = "${manga.url},,${chapter.id},,${chapter.slug}"
-                date_upload = dateFormat.tryParseZonedDateTime(chapter.updatedAt ?: chapter.createdAt)
+                dateUpload = dateFormat.tryParseZonedDateTime(chapter.updatedAt ?: chapter.createdAt)
                 scanlator = chapter.teamIds.mapNotNull { teamsMap[it]?.name }.joinToString().takeIf { it.isNotEmpty() }
             }
         }

@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.all.saymanhwa
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -42,7 +42,7 @@ abstract class SayManhwa : KeiSource() {
 
     private fun HttpUrl.isSite() = host == baseUrl.toHttpUrl().host
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/$saymanhwaLang/popular".toHttpUrl().newBuilder()
             .apply { if (page != 1) addQueryParameter("page", page.toString()) }
             .build()
@@ -50,7 +50,7 @@ abstract class SayManhwa : KeiSource() {
         return parseMangaPage(document)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/$saymanhwaLang/latest".toHttpUrl().newBuilder()
             .apply { if (page != 1) addQueryParameter("page", page.toString()) }
             .build()
@@ -92,10 +92,10 @@ abstract class SayManhwa : KeiSource() {
         val mangaLink = element.selectFirst(".series-card-body h2 a")!!
         setUrlWithoutDomain(mangaLink.absUrl("href"))
         title = mangaLink.text()
-        thumbnail_url = element.selectFirst(".series-card-cover img, a img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst(".series-card-cover img, a img")?.absUrl("src")
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -120,7 +120,7 @@ abstract class SayManhwa : KeiSource() {
     private fun mangaDetailsParse(document: Document, mangaUrl: String): SManga = SManga.create().apply {
         setUrlWithoutDomain(mangaUrl)
         title = document.selectFirst("h1")!!.ownText()
-        thumbnail_url = document.selectFirst(".series-v72-cover img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".series-v72-cover img")?.absUrl("src")
 
         val creatorRows = document.select(".series-v72-meta-row strong.series-creator-links")
         author = creatorRows.getOrNull(0)?.creators()
@@ -154,9 +154,9 @@ abstract class SayManhwa : KeiSource() {
     // The site's placeholder for an unknown author or title
     private fun String.isPlaceholder() = equals("updating", ignoreCase = true)
 
-    private fun String?.toStatus(langPath: String): Int {
+    private fun String?.toStatus(langPath: String): SManga.Status {
         val text = this
-        if (text.isNullOrEmpty()) return SManga.UNKNOWN
+        if (text.isNullOrEmpty()) return SManga.Status.UNKNOWN
 
         val (ongoingWords, completedWords) = when (langPath) {
             "ar" -> listOf("مستمر") to listOf("مكتمل")
@@ -174,9 +174,9 @@ abstract class SayManhwa : KeiSource() {
         }
 
         return when {
-            ongoingWords.any { text.contains(it, ignoreCase = true) } -> SManga.ONGOING
-            completedWords.any { text.contains(it, ignoreCase = true) } -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            ongoingWords.any { text.contains(it, ignoreCase = true) } -> SManga.Status.ONGOING
+            completedWords.any { text.contains(it, ignoreCase = true) } -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -191,7 +191,7 @@ abstract class SayManhwa : KeiSource() {
         return SChapter.create().apply {
             setUrlWithoutDomain(element.absUrl("href"))
             name = if (isVip) "🔒 " + chapterName else chapterName
-            date_upload = Instant.tryParse(dateStr)
+            dateUpload = Instant.tryParse(dateStr)
         }
     }
 
@@ -204,14 +204,14 @@ abstract class SayManhwa : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return document.select(".recommend-card-v71").mapNotNull { element ->
             val link = element.selectFirst("h3 a") ?: return@mapNotNull null
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
             }
         }
     }

@@ -7,17 +7,17 @@ import eu.kanade.tachiyomi.extension.en.manhwalike.ManhwalikeHelper.toOriginal
 import eu.kanade.tachiyomi.extension.en.manhwalike.ManhwalikeHelper.toStatus
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -30,26 +30,26 @@ abstract class Manhwalike : KeiSource() {
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == baseUrl.toHttpUrl().host }
 
     // popular
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("ul.list-hot div.visual").map { element ->
             SManga.create().apply {
                 element.selectFirst("h3.title a")?.text()?.also { title = it }
                 element.selectFirst("a")?.absUrl("href")?.also { setUrlWithoutDomain(it) }
-                thumbnail_url = element.selectFirst("img")?.toOriginal()
+                thumbnailUrl = element.selectFirst("img")?.toOriginal()
             }
         }
         return MangasPage(mangas, false)
     }
 
     // latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("ul.slick_item div.visual").map { element ->
             SManga.create().apply {
                 element.selectFirst("h3.title a")?.text()?.also { title = it }
                 element.selectFirst("a")?.absUrl("href")?.also { setUrlWithoutDomain(it) }
-                thumbnail_url = element.selectFirst("img")?.toOriginal()
+                thumbnailUrl = element.selectFirst("img")?.toOriginal()
             }
         }
         return MangasPage(mangas, false)
@@ -88,12 +88,12 @@ abstract class Manhwalike : KeiSource() {
 
     private fun searchMangaFromElement(element: Element): SManga = SManga.create().apply {
         element.selectFirst("img")?.attr("alt")?.also { title = it }
-        element.selectFirst("img")?.toOriginal()?.also { thumbnail_url = it }
+        element.selectFirst("img")?.toOriginal()?.also { thumbnailUrl = it }
         element.selectFirst("a")?.absUrl("href")?.also { setUrlWithoutDomain(it) }
     }
 
     // details + chapters
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -106,14 +106,14 @@ abstract class Manhwalike : KeiSource() {
             status = document.selectFirst("small:contains(Status) + strong")?.text().toStatus()
             genre = document.select("div.categories a").joinToString { it.text() }
             description = document.selectFirst("div.summary-block p.about")?.text()
-            thumbnail_url = document.selectFirst("div.fixed-img img")?.absUrl("src")
+            thumbnailUrl = document.selectFirst("div.fixed-img img")?.absUrl("src")
         }
 
         val chapterList = document.select("ul.chapter-list li").map { element ->
             SChapter.create().apply {
                 element.selectFirst("a")?.absUrl("href")?.also { setUrlWithoutDomain(it) }
                 element.selectFirst("a")?.text()?.also { name = it }
-                element.selectFirst(".time")?.text().toDate().also { date_upload = it }
+                element.selectFirst(".time")?.text().toDate().also { dateUpload = it }
             }
         }
 

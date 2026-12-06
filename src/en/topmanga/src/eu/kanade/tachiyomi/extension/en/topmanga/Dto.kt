@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.en.topmanga
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.Serializable
 import java.time.Instant
@@ -20,7 +20,7 @@ class CardDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@CardDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }
 
@@ -47,8 +47,8 @@ class ChapterDto(
     fun toSChapter(slug: String) = SChapter.create().apply {
         url = "$slug/$number"
         name = this@ChapterDto.name
-        chapter_number = number.toFloatOrNull() ?: -1f
-        date_upload = publishedAt
+        chapterNumber = number.toFloatOrNull() ?: -1f
+        dateUpload = publishedAt
     }
 }
 
@@ -81,15 +81,15 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@SeriesDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
         author = authors.joinToString().ifEmpty { null }
         genre = (listOfNotNull(type?.replaceFirstChar { it.uppercase() }) + genres.map { it.toGenreName() }).joinToString()
         status = when (this@SeriesDto.status.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled", "canceled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled", "canceled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(rating.avg.takeIf { it > 0 }, max = 5, votes = rating.count.takeIf { it > 0 })

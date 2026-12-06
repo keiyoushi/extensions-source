@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.pt.mangaflix
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -31,7 +31,7 @@ abstract class MangaFlix : KeiSource() {
     private var genresList: List<Genre> = emptyList()
 
     // ============================== Popular ===============================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val result = client.get("$apiUrl/browse", Fetch.XHR).parseAs<BrowseResponseDto>()
         val popularSection = result.data.firstOrNull { it.key == "most-read" }
 
@@ -43,7 +43,7 @@ abstract class MangaFlix : KeiSource() {
     }
 
     // =============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val result = client.get("$apiUrl/latest-releases?selected_language=pt-br", Fetch.XHR).parseAs<LatestResponseDto>()
         val mangas = result.data.map { it.toSManga() }
         return MangasPage(mangas, false)
@@ -56,7 +56,7 @@ abstract class MangaFlix : KeiSource() {
             val mangas = result.data.works.map { item ->
                 SManga.create().apply {
                     title = item.name
-                    thumbnail_url = item.poster?.default_url
+                    thumbnailUrl = item.poster?.default_url
                     description = item.description
                     genre = item.genres.mapNotNull { id -> genresList.find { it.id == id }?.name }.joinToString()
                     url = "/br/manga/${item._id}"
@@ -66,7 +66,7 @@ abstract class MangaFlix : KeiSource() {
         }
 
         val genreId = filters.firstInstanceOrNull<GenreFilter>()?.state?.firstOrNull { it.state }?.id
-            ?: return getLatestUpdates(page)
+            ?: return getLatestMangaList(page)
 
         val offset = (page - 1) * 20
         val result = client.get("$apiUrl/genres/$genreId/mangas/?offset=$offset&limit=20&include_adult=true", Fetch.XHR).parseAs<GenreResponseDto>()
@@ -90,7 +90,7 @@ abstract class MangaFlix : KeiSource() {
     }
 
     // =========================== Manga Details ============================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -102,19 +102,19 @@ abstract class MangaFlix : KeiSource() {
         val updatedManga = SManga.create().apply {
             url = manga.url
             title = details.name
-            thumbnail_url = details.poster?.default_url
+            thumbnailUrl = details.poster?.default_url
             description = details.description
             genre = details.genres.joinToString { it.name }
             author = details.chapters.firstOrNull()?.owners?.firstOrNull()?.name
-            status = SManga.UNKNOWN
+            status = SManga.Status.UNKNOWN
         }
 
         val chapterList = details.chapters.map { chapter ->
             SChapter.create().apply {
-                chapter_number = chapter.number.toFloatOrNull() ?: 0F
+                chapterNumber = chapter.number.toFloatOrNull() ?: 0F
                 name = chapter.name?.ifBlank { null } ?: "Capítulo ${chapter.number}"
                 url = "/br/manga/${chapter._id}"
-                date_upload = dateFormat.tryParseDateTime(chapter.iso_date, ZoneId.of("America/Sao_Paulo"))
+                dateUpload = dateFormat.tryParseDateTime(chapter.iso_date, ZoneId.of("America/Sao_Paulo"))
                 scanlator = chapter.owners.joinToString(separator = ",", transform = { it.name })
             }
         }
@@ -133,7 +133,7 @@ abstract class MangaFlix : KeiSource() {
 
     private fun MangaDto.toSManga() = SManga.create().apply {
         title = name
-        thumbnail_url = poster?.default_url
+        thumbnailUrl = poster?.default_url
         description = this@toSManga.description
         genre = genres.joinToString { it.name }
         url = "/br/manga/$_id"

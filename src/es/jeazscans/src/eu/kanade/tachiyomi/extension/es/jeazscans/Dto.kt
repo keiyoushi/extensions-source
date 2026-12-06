@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.es.jeazscans
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -42,7 +42,7 @@ class SearchResponseItem(
             url = "/manga.php?id=$id"
             title = titulo
             if (!portada.isNullOrBlank()) {
-                thumbnail_url = if (portada.startsWith("http")) portada else "$baseUrl/${portada.trimStart('/')}"
+                thumbnailUrl = if (portada.startsWith("http")) portada else "$baseUrl/${portada.trimStart('/')}"
             }
         }
     }

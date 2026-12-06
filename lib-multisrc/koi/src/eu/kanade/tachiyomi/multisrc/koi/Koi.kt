@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.multisrc.koi
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -55,7 +55,7 @@ abstract class Koi : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/$popularPath/", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("ul.most-views.single-list-comic li.position-relative")
             .mapNotNull(::mangaFromListItem)
@@ -64,7 +64,7 @@ abstract class Koi : KeiSource() {
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = if (page == 1) baseUrl else "$baseUrl/page/$page/"
         return mangaGridParse(client.get(url, Fetch.DOCUMENT).asJsoup())
     }
@@ -88,7 +88,7 @@ abstract class Koi : KeiSource() {
                     SManga.create().apply {
                         title = result.title
                         setUrlWithoutDomain(result.link)
-                        thumbnail_url = result.cover?.toCoverUrl()
+                        thumbnailUrl = result.cover?.toCoverUrl()
                     }
                 }
                 .distinctBy { it.url }
@@ -96,7 +96,7 @@ abstract class Koi : KeiSource() {
         }
 
         val filterPath = filters.filterIsInstance<UriPartFilter>().firstNotNullOfOrNull { it.toUriPart() }
-            ?: return getLatestUpdates(page)
+            ?: return getLatestMangaList(page)
         return getFilterMangaList(filterPath, page)
     }
 
@@ -124,7 +124,7 @@ abstract class Koi : KeiSource() {
         return SManga.create().apply {
             title = link.text()
             setUrlWithoutDomain(link.absUrl("href"))
-            thumbnail_url = element.selectFirst("img.list-left-img")?.coverUrl()
+            thumbnailUrl = element.selectFirst("img.list-left-img")?.coverUrl()
         }
     }
 
@@ -136,7 +136,7 @@ abstract class Koi : KeiSource() {
         return SManga.create().apply {
             title = mangaTitle
             setUrlWithoutDomain(link.absUrl("href"))
-            thumbnail_url = element.selectFirst("img")?.coverUrl()
+            thumbnailUrl = element.selectFirst("img")?.coverUrl()
         }
     }
 
@@ -160,10 +160,10 @@ abstract class Koi : KeiSource() {
         if (mangaUrl.pathSegments.getOrNull(1).isNullOrEmpty()) return null
 
         val manga = SManga.create().apply { setUrlWithoutDomain(mangaUrl.toString()) }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -178,7 +178,7 @@ abstract class Koi : KeiSource() {
 
     protected open fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst("h2.info-title")!!.text()
-        thumbnail_url = document.selectFirst(".comic-intro img.img-thumbnail")?.coverUrl()
+        thumbnailUrl = document.selectFirst(".comic-intro img.img-thumbnail")?.coverUrl()
         author = document.selectFirst("strong:contains(Tác giả) + span")?.text()?.takeUnless(::isPlaceholder)
         genre = document.select(".comic-info .tags a[href*=/the-loai/]")
             .joinToString { it.text() }
@@ -199,12 +199,12 @@ abstract class Koi : KeiSource() {
             ?.removeSurrounding("\"")
     }
 
-    protected fun parseStatus(status: String?): Int {
-        val normalized = status?.lowercase() ?: return SManga.UNKNOWN
+    protected fun parseStatus(status: String?): SManga.Status {
+        val normalized = status?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            "đang tiến hành" in normalized -> SManga.ONGOING
-            "hoàn thành" in normalized || "trọn bộ" in normalized -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "đang tiến hành" in normalized -> SManga.Status.ONGOING
+            "hoàn thành" in normalized || "trọn bộ" in normalized -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -237,7 +237,7 @@ abstract class Koi : KeiSource() {
         return SChapter.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             name = if (element.isLocked()) "🔒 $chapterName" else chapterName
-            date_upload = parseChapterDate(element.selectFirst("td.hidden-xs.hidden-sm")?.text())
+            dateUpload = parseChapterDate(element.selectFirst("td.hidden-xs.hidden-sm")?.text())
         }
     }
 
@@ -317,7 +317,7 @@ abstract class Koi : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select("h3.blue-title")
         .firstOrNull { it.text().equals("Truyện liên quan", ignoreCase = true) }
         ?.nextElementSibling()

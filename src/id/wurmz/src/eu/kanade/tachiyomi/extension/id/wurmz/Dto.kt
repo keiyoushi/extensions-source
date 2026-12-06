@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.id.wurmz
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -24,7 +24,7 @@ class MangaDetailsDto(
                 append(it)
             }
         }
-        thumbnail_url = image
+        thumbnailUrl = image
         author = this@MangaDetailsDto.author?.name
         genre = this@MangaDetailsDto.genre?.joinToString()
         initialized = true
@@ -48,7 +48,7 @@ class ChapterDto(
     fun toSChapter(sourceSlug: String) = SChapter.create().apply {
         url = "/detail/$sourceSlug/chapter/$label"
         name = "Chapter $label"
-        chapter_number = sort
+        chapterNumber = sort
     }
 }
 

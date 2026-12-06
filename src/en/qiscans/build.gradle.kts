@@ -8,7 +8,6 @@ keiyoushi {
     name = "Qi Scans"
     versionCode = 1
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
     theme = "ezmanhwa"
 
     source {

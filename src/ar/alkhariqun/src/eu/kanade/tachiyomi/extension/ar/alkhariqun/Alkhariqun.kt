@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.ar.alkhariqun
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -35,9 +35,9 @@ abstract class Alkhariqun : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { "storage" !in it.pathSegments }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/comics".toHttpUrl().newBuilder().apply {
@@ -55,10 +55,10 @@ abstract class Alkhariqun : KeiSource() {
         if (url.pathSegments.first() !in setOf("comics", "share")) return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
         val manga = SManga.create().apply { this.url = "/comics/$slug" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -69,7 +69,7 @@ abstract class Alkhariqun : KeiSource() {
     }
 
     // "You may also like" carries only slugs and covers; titles come from the comics list
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = coroutineScope {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = coroutineScope {
         val related = async { client.get(getMangaUrl(manga), Fetch.DOCUMENT).inertiaProps<ComicProps>().youMayAlsoLike }
         val firstPage = getComicsPage(1)
         val otherPages = (2..firstPage.meta.lastPage).map { async { getComicsPage(it) } }

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.picacomic
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -66,9 +66,9 @@ class PicaSearchComic(
         artist = this@PicaSearchComic.artist
         description = this@PicaSearchComic.description
         genre = genres.distinct().takeIf { it.isNotEmpty() }?.joinToString()
-        thumbnail_url = thumb.url
+        thumbnailUrl = thumb.url
         url = "$apiUrl/comics/$id"
-        status = if (finished) SManga.COMPLETED else SManga.ONGOING
+        status = if (finished) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }
 

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.all.mangalotus
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -36,7 +36,7 @@ abstract class MangaLotus : KeiSource() {
 
     private val languageTag get() = LANGUAGE_TAGS[lang]
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
             languageTag?.let { addPathSegments("tag/$it/") }
             if (page > 1) addPathSegments("page/$page/")
@@ -55,10 +55,10 @@ abstract class MangaLotus : KeiSource() {
     private fun mangaFromElement(element: Element) = SManga.create().apply {
         title = element.attrOrNull("title")!!
         setUrlWithoutDomain(element.absUrl("href"))
-        thumbnail_url = element.selectFirst("img")?.absUrl("src")?.replace(THUMBNAIL_SIZE, "")
+        thumbnailUrl = element.selectFirst("img")?.absUrl("src")?.replace(THUMBNAIL_SIZE, "")
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
@@ -89,7 +89,7 @@ abstract class MangaLotus : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -101,7 +101,7 @@ abstract class MangaLotus : KeiSource() {
 
     private fun mangaDetailsParse(document: Document) = SManga.create().apply {
         title = document.selectFirst("h1.entry-title")!!.text()
-        thumbnail_url = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
+        thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
         description = MarkdownDescription.Builder()
             .description(document.select(".entry-content > p:not(:has(img))").joinToString("\n\n") { it.wholeText() })
             .build()
@@ -110,10 +110,10 @@ abstract class MangaLotus : KeiSource() {
         genre = (categories + document.select(".meta-tags > a"))
             .joinToString { it.text() }
             .ifEmpty { null }
-        status = if (document.selectFirst("article.herald-single.tag-completed-yaoi-manga") != null) SManga.COMPLETED else SManga.UNKNOWN
+        status = if (document.selectFirst("article.herald-single.tag-completed-yaoi-manga") != null) SManga.Status.COMPLETED else SManga.Status.UNKNOWN
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select("#related .post$MANGA_POST > div > a")
         .map(::mangaFromElement)
 
@@ -132,7 +132,7 @@ abstract class MangaLotus : KeiSource() {
                     url = document.location().toHttpUrl().encodedPath
                 },
             )
-        }.reversed().also { it.first().date_upload = published }
+        }.reversed().also { it.first().dateUpload = published }
     }
 
     // Older posts link their pages over http, which yaoimangaonline.com redirects to https: the extra requests get 429s

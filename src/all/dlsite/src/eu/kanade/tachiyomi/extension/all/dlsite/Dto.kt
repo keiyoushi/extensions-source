@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.all.dlsite
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDateTime
@@ -78,7 +78,7 @@ class ProductDto(
         val credits = (creaters as? JsonObject)?.parseAs<CreditsDto>() ?: CreditsDto()
         url = workno
         title = workName
-        thumbnail_url = imageMain?.url?.let { baseUrl.toHttpUrl().resolve(it) }?.toString()
+        thumbnailUrl = imageMain?.url?.let { baseUrl.toHttpUrl().resolve(it) }?.toString()
         author = (credits.createdBy.map { it.name } + credits.scenarioBy.map { it.name } + this@ProductDto.author.orEmpty().map { it.name })
             .distinct()
             .joinToString()
@@ -91,8 +91,8 @@ class ProductDto(
             if (options.orEmpty().split('#').any { it in DLsite.AI_OPTIONS }) add("AI Generated")
         }.joinToString().ifEmpty { null }
         description = description(null, workUrl)
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         memo = buildJsonObject { put("site", siteId) }
     }
 
@@ -127,7 +127,7 @@ class ProductDto(
         return SChapter.create().apply {
             url = "/free/$workno"
             name = "Free"
-            date_upload = DATE_FORMAT.tryParseDateTime(term.start)
+            dateUpload = DATE_FORMAT.tryParseDateTime(term.start)
             memo = buildJsonObject {
                 put("type", DLsite.FREE)
                 put("workno", workno)
@@ -142,7 +142,7 @@ class ProductDto(
         return SChapter.create().apply {
             url = "/sample/$workno"
             name = "Sample"
-            date_upload = date
+            dateUpload = date
             memo = buildJsonObject {
                 put("type", if (sampleType == "epub") DLsite.BOOK_SAMPLE else DLsite.IMAGE_SAMPLE)
                 put("workno", workno)
@@ -253,7 +253,7 @@ class LibraryWorkDto(
     fun toSManga(locale: String) = SManga.create().apply {
         url = workno
         title = this@LibraryWorkDto.title(locale)
-        thumbnail_url = images?.main
+        thumbnailUrl = images?.main
     }
 }
 

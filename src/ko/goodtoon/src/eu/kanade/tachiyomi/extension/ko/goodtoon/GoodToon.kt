@@ -3,13 +3,13 @@ package eu.kanade.tachiyomi.extension.ko.goodtoon
 import eu.kanade.tachiyomi.multisrc.madara.MadaraNoAjax
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
@@ -61,8 +61,8 @@ abstract class GoodToon : MadaraNoAjax() {
         if (query.isNotEmpty()) addQueryParameter(searchQueryParameter, query)
     }
 
-    override suspend fun getPopularManga(page: Int) = archivePage(page, "", "/recommend/")
-    override suspend fun getLatestUpdates(page: Int) = archivePage(page, "", "/")
+    override suspend fun getPopularMangaList(page: Int) = archivePage(page, "", "/recommend/")
+    override suspend fun getLatestMangaList(page: Int) = archivePage(page, "", "/")
 
     // The site ignores ?q= on genre pages, so the query always wins over the genre filter.
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -82,20 +82,20 @@ abstract class GoodToon : MadaraNoAjax() {
             title = element.selectFirst("div.subject")?.textOrNull() ?: return@mapNotNull null
             // Genre pages use a different card template whose cover has no img-responsive class;
             // in both templates the cover is the only direct img child that is not the platform icon.
-            thumbnail_url = element.selectFirst("div.thumb > img:not(.platform-icon)")?.let { processThumbnail(imageFromElement(it), true) }
+            thumbnailUrl = element.selectFirst("div.thumb > img:not(.platform-icon)")?.let { processThumbnail(imageFromElement(it), true) }
             memo = mangaMemo(mangaPath, emptyList())
         }
     }
 
     override fun parseDetails(document: Document, id: String, preserveUrl: String?): SManga = super.parseDetails(document, id, preserveUrl).apply {
-        status = document.selectFirst(mangaDetailsSelectorStatus)?.text()?.toStatus() ?: SManga.UNKNOWN
+        status = document.selectFirst(mangaDetailsSelectorStatus)?.text()?.toStatus() ?: SManga.Status.UNKNOWN
         genre = document.selectFirst("div.manga-summary-genres")?.textOrNull()
     }
 
     override fun chapterFromElement(element: Element, mangaPath: String): SChapter? = super.chapterFromElement(element, mangaPath)?.apply {
         val link = element.selectFirst(chapterUrlSelector) ?: return null
         link.ownTextOrNull()?.let { name = it }
-        chapterNumberRegex.findAll(name).lastOrNull()?.groupValues?.get(1)?.toFloatOrNull()?.let { chapter_number = it }
+        chapterNumberRegex.findAll(name).lastOrNull()?.groupValues?.get(1)?.toFloatOrNull()?.let { chapterNumber = it }
     }
 
     // Images sit directly in div.reading-content without per-image wrappers.
@@ -105,7 +105,7 @@ abstract class GoodToon : MadaraNoAjax() {
 
     override val chapterDateFormat = DateTimeFormatter.ofPattern("yy.MM.dd", Locale.KOREA)
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = emptyList()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = emptyList()
 
     override suspend fun fetchFilterData(): JsonElement = buildJsonArray {
         client.get(baseUrl, Fetch.DOCUMENT).asJsoup().select("button.genre[data-genre]").forEach { element ->

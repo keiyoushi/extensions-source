@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.ja.rawdevartart
 
 import eu.kanade.tachiyomi.multisrc.rawspa.RawSpa
-import eu.kanade.tachiyomi.source.model.SChapter
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SChapter
 
 @Source
 abstract class Rawdevartart : RawSpa() {

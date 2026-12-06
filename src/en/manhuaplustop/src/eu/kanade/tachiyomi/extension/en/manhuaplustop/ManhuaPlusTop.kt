@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.en.manhuaplustop
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -30,9 +30,9 @@ import java.time.ZonedDateTime
 @Source
 abstract class ManhuaPlusTop : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = allManga(page, "views")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = allManga(page, "views")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = allManga(page, "latest-updated")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = allManga(page, "latest-updated")
 
     private suspend fun allManga(page: Int, sort: String): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
@@ -67,7 +67,7 @@ abstract class ManhuaPlusTop : KeiSource() {
                 val link = element.selectFirst("h3 a")!!
                 title = link.text()
                 setUrlWithoutDomain(link.absUrl("href"))
-                thumbnail_url = element.selectFirst("div.image img")?.imageUrl()
+                thumbnailUrl = element.selectFirst("div.image img")?.imageUrl()
             }
         }
 
@@ -78,10 +78,10 @@ abstract class ManhuaPlusTop : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.size < 2 || url.pathSegments[0] != "manga") return null
 
         val manga = SManga.create().apply { this.url = "/manga/${url.pathSegments[1]}" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -101,13 +101,13 @@ abstract class ManhuaPlusTop : KeiSource() {
         author = info.select("li.author p.col-xs-8 a").joinToString { it.text() }.ifEmpty { null }
         genre = info.select("li.kind p.col-xs-8 a").joinToString { it.text() }.ifEmpty { null }
         status = when (info.selectFirst("li.status p.col-xs-8")?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "on-hold" -> SManga.ON_HIATUS
-            "canceled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "on-hold" -> SManga.Status.ON_HIATUS
+            "canceled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
-        thumbnail_url = info.selectFirst("div.col-image img")?.imageUrl()
+        thumbnailUrl = info.selectFirst("div.col-image img")?.imageUrl()
         description = MarkdownDescription.Builder()
             .description(info.selectFirst("div.detail-content p"), keepNewlines = true)
             .altTitles(info.selectFirst("h2.other-name")?.text()?.split(ALT_TITLE_SEPARATOR).orEmpty().filterNot { it == title })
@@ -118,7 +118,7 @@ abstract class ManhuaPlusTop : KeiSource() {
         val link = element.selectFirst("a")!!
         name = link.text()
         setUrlWithoutDomain(link.absUrl("href"))
-        date_upload = parseRelativeDate(element.select("div.col-xs-4").text())
+        dateUpload = parseRelativeDate(element.select("div.col-xs-4").text())
     }
 
     private fun parseRelativeDate(date: String): Long {

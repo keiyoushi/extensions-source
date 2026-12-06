@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.nortverse
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -16,7 +16,7 @@ class ComicDto(
     fun toSChapter(number: Int) = SChapter.create().apply {
         url = slug
         name = "#$number. ${Parser.unescapeEntities(title.rendered, false)}"
-        date_upload = Instant.tryParse("${dateGmt}Z")
+        dateUpload = Instant.tryParse("${dateGmt}Z")
     }
 }
 

@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.zh.kaobeimanhua
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.asJsoup
@@ -29,9 +29,9 @@ abstract class Kaobeimanhua : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == API_HOST }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getComics(page, "-popular", theme = null)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getComics(page, "-popular", theme = null)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getComics(page, "-datetime_updated", theme = null)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getComics(page, "-datetime_updated", theme = null)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isBlank()) {
@@ -71,7 +71,7 @@ abstract class Kaobeimanhua : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/comic/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

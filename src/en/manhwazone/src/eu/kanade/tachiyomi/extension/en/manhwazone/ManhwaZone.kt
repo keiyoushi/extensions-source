@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.manhwazone
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
@@ -29,9 +29,9 @@ abstract class ManhwaZone : KeiSource() {
 
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ENGLISH)
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/series?sortBy=popularity&page=$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/series?sortBy=popularity&page=$page", Fetch.DOCUMENT).asJsoup())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/series?sortBy=latest&page=$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/series?sortBy=latest&page=$page", Fetch.DOCUMENT).asJsoup())
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || !url.encodedPath.startsWith("/series/")) return null
@@ -78,14 +78,14 @@ abstract class ManhwaZone : KeiSource() {
             SManga.create().apply {
                 title = element.selectFirst(".min-w-0 > a.font-semibold")!!.text()
                 setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
-                thumbnail_url = element.selectFirst("img")?.attr("abs:src")
+                thumbnailUrl = element.selectFirst("img")?.attr("abs:src")
             }
         }
         val hasNextPage = document.selectFirst("a[rel=next], nav a:contains(›)") != null || mangas.size >= 24
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -104,16 +104,16 @@ abstract class ManhwaZone : KeiSource() {
 
         manga.title = document.selectFirst("h1.page-title")!!.text()
         manga.description = document.selectFirst("p.page-subtitle")?.text()
-        manga.thumbnail_url = document.selectFirst("img.aspect-\\[7\\/10\\], figure.relative img")?.attr("abs:src")
+        manga.thumbnailUrl = document.selectFirst("img.aspect-\\[7\\/10\\], figure.relative img")?.attr("abs:src")
         manga.genre = document.select("a.badge-genre").joinToString { it.text() }
 
         val statusText = document.selectFirst("span.badge-sm, span:contains(On Going), span:contains(Completed)")?.text()?.trim()
         manga.status = when (statusText?.lowercase()) {
-            "on going", "ongoing", "currently publishing" -> SManga.ONGOING
-            "completed", "finished" -> SManga.COMPLETED
-            "on hiatus" -> SManga.ON_HIATUS
-            "discontinued", "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "on going", "ongoing", "currently publishing" -> SManga.Status.ONGOING
+            "completed", "finished" -> SManga.Status.COMPLETED
+            "on hiatus" -> SManga.Status.ON_HIATUS
+            "discontinued", "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
 
         val jsonLd = document.selectFirst("script[type=application/ld+json]")?.data()
@@ -170,7 +170,7 @@ abstract class ManhwaZone : KeiSource() {
             SChapter.create().apply {
                 url = webUrl
                 name = chapterDto.name ?: "Chapter"
-                date_upload = dateFormat.tryParseDateTime(chapterDto.published)
+                dateUpload = dateFormat.tryParseDateTime(chapterDto.published)
             }
         }
     }

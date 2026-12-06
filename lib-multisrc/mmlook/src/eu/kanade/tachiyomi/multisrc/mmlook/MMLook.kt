@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.multisrc.mmlook
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.unpacker.Unpacker
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -42,7 +42,7 @@ abstract class MMLook : KeiSource() {
 
     private suspend fun fetchRanking(id: String) = parseRanking(client.get("$desktopUrl/rank/$id", Fetch.DOCUMENT).asJsoup())
 
-    override suspend fun getPopularManga(page: Int) = fetchRanking("1")
+    override suspend fun getPopularMangaList(page: Int) = fetchRanking("1")
 
     private fun parseRanking(document: Document): MangasPage {
         val entries = document.select(".likedata").map { element ->
@@ -51,13 +51,13 @@ abstract class MMLook : KeiSource() {
                 title = element.selectFirst(".le-t")!!.text()
                 author = element.selectFirst(".likeinfo > p")?.text()?.removePrefix("作者：")
                 description = MarkdownDescription.Builder().description(element.selectFirst(".le-j")).build()
-                thumbnail_url = element.selectFirst("img")?.attrOrNull("abs:data-src")
+                thumbnailUrl = element.selectFirst("img")?.attrOrNull("abs:data-src")
             }.formatUrl()
         }
         return MangasPage(entries, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int) = fetchRanking("5")
+    override suspend fun getLatestMangaList(page: Int) = fetchRanking("5")
 
     override fun getFilterList(data: JsonElement?) = FilterList(
         RankingFilter(),
@@ -89,7 +89,7 @@ abstract class MMLook : KeiSource() {
                 else -> {}
             }
         }
-        return getPopularManga(page)
+        return getPopularMangaList(page)
     }
 
     private fun parseSearch(document: Document): MangasPage {
@@ -98,7 +98,7 @@ abstract class MMLook : KeiSource() {
                 url = element.selectFirst("a")!!.attr("href").mustRemoveSurrounding("/", "/")
                 title = element.selectFirst(".e-title, .title")!!.text()
                 author = element.selectFirst(".tip")?.text()
-                thumbnail_url = element.selectFirst("img")?.attrOrNull("abs:data-src")
+                thumbnailUrl = element.selectFirst("img")?.attrOrNull("abs:data-src")
             }.formatUrl()
         }
         return MangasPage(entries, false)
@@ -122,7 +122,7 @@ abstract class MMLook : KeiSource() {
 
     // Desktop page has consistent template and more initial chapters
     // "more chapter" request must be sent to the same domain
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -138,7 +138,7 @@ abstract class MMLook : KeiSource() {
 
     private fun mangaDetailsParse(document: Document) = SManga.create().apply {
         val comicInfo = document.selectFirst(".comicInfo")!!
-        thumbnail_url = comicInfo.selectFirst("img")?.attrOrNull("abs:data-src")
+        thumbnailUrl = comicInfo.selectFirst("img")?.attrOrNull("abs:data-src")
 
         val container = comicInfo.selectFirst(".detinfo")!!
         title = container.selectFirst("h1")!!.text()
@@ -155,9 +155,9 @@ abstract class MMLook : KeiSource() {
                 "标 签：" -> genre = value.replace(" ", ", ")
 
                 "状 态：" -> status = when (value) {
-                    "连载中" -> SManga.ONGOING
-                    "已完结" -> SManga.COMPLETED
-                    else -> SManga.UNKNOWN
+                    "连载中" -> SManga.Status.ONGOING
+                    "已完结" -> SManga.Status.COMPLETED
+                    else -> SManga.Status.UNKNOWN
                 }
 
                 else -> throw Exception("未知字段：$key")

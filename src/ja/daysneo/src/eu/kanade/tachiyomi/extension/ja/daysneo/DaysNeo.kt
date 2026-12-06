@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ja.daysneo
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -24,9 +24,9 @@ import java.time.format.DateTimeFormatter
 @Source
 abstract class DaysNeo : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int) = getWorkList(rankingUrl("all", page))
+    override suspend fun getPopularMangaList(page: Int) = getWorkList(rankingUrl("all", page))
 
-    override suspend fun getLatestUpdates(page: Int) = getWorkList(rankingUrl("new", page))
+    override suspend fun getLatestMangaList(page: Int) = getWorkList(rankingUrl("new", page))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val status = filters.firstInstanceOrNull<StatusFilter>()?.value.orEmpty()
@@ -66,7 +66,7 @@ abstract class DaysNeo : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host) return null
         val id = WORK_REGEX.find(url.encodedPath)?.groupValues?.get(1) ?: return null
-        return getMangaUpdate(SManga.create().apply { this.url = id }, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(SManga.create().apply { this.url = id }, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     private fun rankingUrl(type: String, page: Int) = baseUrl.toHttpUrl().newBuilder()
@@ -82,11 +82,11 @@ abstract class DaysNeo : KeiSource() {
                 this.url = WORK_REGEX.find(link.attr("href"))!!.groupValues[1]
                 title = link.text()
                 author = card.selectFirst("p.author a")?.text()
-                thumbnail_url = card.selectFirst("div.img img")?.absUrl("src")
+                thumbnailUrl = card.selectFirst("div.img img")?.absUrl("src")
                 status = when (card.selectFirst("p.icon:not(.ml0) span")?.text()) {
-                    "連載中" -> SManga.ONGOING
-                    "完結済み" -> SManga.COMPLETED
-                    else -> SManga.UNKNOWN
+                    "連載中" -> SManga.Status.ONGOING
+                    "完結済み" -> SManga.Status.COMPLETED
+                    else -> SManga.Status.UNKNOWN
                 }
             }
         }
@@ -95,7 +95,7 @@ abstract class DaysNeo : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/works/${manga.url}.html"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -110,7 +110,7 @@ abstract class DaysNeo : KeiSource() {
         url = manga.url
         title = info.selectFirst("p.f150")!!.text()
         author = info.selectFirst("p.author a")?.text()
-        thumbnail_url = info.selectFirst("div.img img")?.absUrl("src")
+        thumbnailUrl = info.selectFirst("div.img img")?.absUrl("src")
         genre = info.select("ul.dspFbx li a span").eachText().joinToString().ifEmpty { null }
         description = MarkdownDescription.Builder()
             .description(info.selectFirst("div.p10:not(#favorite) > div:not([class])"), keepNewlines = true)
@@ -128,7 +128,7 @@ abstract class DaysNeo : KeiSource() {
             SChapter.create().apply {
                 url = "$work/$episode"
                 name = link.text()
-                date_upload = DATE_FORMAT.tryParseDate(item.selectFirst("p.date")?.text()?.substringAfter('：'), ZONE)
+                dateUpload = DATE_FORMAT.tryParseDate(item.selectFirst("p.date")?.text()?.substringAfter('：'), ZONE)
             }
         }.reversed()
     }

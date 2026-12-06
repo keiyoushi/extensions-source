@@ -4,13 +4,13 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.WebViewScope
 import keiyoushi.utils.applicationContext
@@ -60,9 +60,9 @@ abstract class Pam :
 
     private val siteView = SiteView(baseUrl) { headers["User-Agent"]!! }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", popularFilters)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", popularFilters)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", latestFilters)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", latestFilters)
 
     protected abstract val popularFilters: FilterList
     protected abstract val latestFilters: FilterList
@@ -106,10 +106,10 @@ abstract class Pam :
         val segments = url.pathSegments
         if (segments.size < 2 || segments[0] != "serie") return null
         val manga = SManga.create().apply { this.url = segments[1] }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -146,17 +146,17 @@ abstract class Pam :
         val details = SManga.create().apply {
             url = manga.url
             title = serie.title
-            thumbnail_url = serie.cover?.let { "$it#$COVER_FRAGMENT" }
+            thumbnailUrl = serie.cover?.let { "$it#$COVER_FRAGMENT" }
             val info = serie.info!!
             author = info.author.joinToString().ifEmpty { null }
             artist = info.artist.joinToString().ifEmpty { null }
             genre = (serie.types + info.genres).distinct().joinToString().ifEmpty { null }
             status = when (info.status) {
-                "ongoing", "upcoming" -> SManga.ONGOING
-                "finished" -> SManga.COMPLETED
-                "dropped" -> SManga.CANCELLED
-                "onhold" -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                "ongoing", "upcoming" -> SManga.Status.ONGOING
+                "finished" -> SManga.Status.COMPLETED
+                "dropped" -> SManga.Status.CANCELLED
+                "onhold" -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
             description = MarkdownDescription.Builder().apply {
                 rating(serie.rating?.substringBefore("/")?.toFloatOrNull())
@@ -169,7 +169,7 @@ abstract class Pam :
         if (!withChapters) return SMangaUpdate(details, known)
 
         // Ages are rounded down to days, weeks, months or years, so a chapter keeps the date it was first stored with
-        val stored = known.associate { it.url to it.date_upload }
+        val stored = known.associate { it.url to it.dateUpload }
         val now = System.currentTimeMillis()
         val showPremium = preferences.getBoolean(SHOW_PREMIUM_PREF, false)
         val chapters = rows.values
@@ -182,7 +182,7 @@ abstract class Pam :
                         append(row.name)
                         row.title?.takeIf { it != row.name }?.let { append(" - ", it) }
                     }
-                    date_upload = stored[row.path]?.takeIf { it > 0 } ?: row.age?.let { ageMillis(it) }?.let { now - it } ?: 0L
+                    dateUpload = stored[row.path]?.takeIf { it > 0 } ?: row.age?.let { ageMillis(it) }?.let { now - it } ?: 0L
                 }
             }
         return SMangaUpdate(details, chapters)

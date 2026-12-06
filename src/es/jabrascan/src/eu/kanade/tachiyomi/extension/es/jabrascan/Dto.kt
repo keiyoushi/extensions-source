@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.jabrascan
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.string
 import keiyoushi.utils.stringOrNull
@@ -33,7 +33,7 @@ class WorkDto(
     fun toSManga() = SManga.create().apply {
         url = id
         title = name
-        thumbnail_url = images.firstOrNull()?.let { "$IMAGE_URL/${it.substringBeforeLast('.')}-900w.webp" }
+        thumbnailUrl = images.firstOrNull()?.let { "$IMAGE_URL/${it.substringBeforeLast('.')}-900w.webp" }
         author = this@WorkDto.author
         genre = categories.orEmpty().flatMap { it.split(",") }.map { it.trim() }.filter { it.isNotEmpty() }.joinToString().ifEmpty { null }
         description = MarkdownDescription.Builder()
@@ -42,10 +42,10 @@ class WorkDto(
             .altTitles(altNames)
             .build()
         status = when (this@WorkDto.status?.lowercase()) {
-            "activo" -> SManga.ONGOING
-            "finalizado" -> SManga.COMPLETED
-            "pausado" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "activo" -> SManga.Status.ONGOING
+            "finalizado" -> SManga.Status.COMPLETED
+            "pausado" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -72,8 +72,8 @@ class ChapterDto(
     fun toSChapter(workId: String) = SChapter.create().apply {
         url = "$workId/$number/$file"
         name = "$number: ${this@ChapterDto.name}"
-        number.toFloatOrNull()?.let { chapter_number = it }
-        date_upload = uploadDate
+        number.toFloatOrNull()?.let { chapterNumber = it }
+        dateUpload = uploadDate
     }
 }
 

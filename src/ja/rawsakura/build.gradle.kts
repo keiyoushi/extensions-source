@@ -8,7 +8,6 @@ keiyoushi {
     name = "RawSakura"
     versionCode = 1
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "rawspa"
 
     source {

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.multporn
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.coroutines.async
@@ -48,7 +48,7 @@ abstract class Multporn : KeiSource() {
         return fetchMangaList(url.build())
     }
 
-    override suspend fun getPopularManga(page: Int) = fetchPopularManga(page - 1, getMultpornFilterList(POPULAR_DEFAULT_SORT_BY_FILTER_STATE))
+    override suspend fun getPopularMangaList(page: Int) = fetchPopularManga(page - 1, getMultpornFilterList(POPULAR_DEFAULT_SORT_BY_FILTER_STATE))
 
     // Latest
 
@@ -68,7 +68,7 @@ abstract class Multporn : KeiSource() {
         return fetchMangaList(url.build())
     }
 
-    override suspend fun getLatestUpdates(page: Int) = fetchLatestManga(page - 1, getMultpornFilterList(LATEST_DEFAULT_SORT_BY_FILTER_STATE))
+    override suspend fun getLatestMangaList(page: Int) = fetchLatestManga(page - 1, getMultpornFilterList(LATEST_DEFAULT_SORT_BY_FILTER_STATE))
 
     // Search
 
@@ -164,7 +164,7 @@ abstract class Multporn : KeiSource() {
         genre = listOf("Tags", "Section", "Characters")
             .flatMap { infoMap.getValue(it) }.distinct().joinToString()
 
-        status = infoMap["Section"]?.firstOrNull { it == "Ongoings" }?.let { SManga.ONGOING } ?: SManga.COMPLETED
+        status = infoMap["Section"]?.firstOrNull { it == "Ongoings" }?.let { SManga.Status.ONGOING } ?: SManga.Status.COMPLETED
 
         val pageCount = document.select(".jb-image img").size
 
@@ -180,7 +180,7 @@ abstract class Multporn : KeiSource() {
             .joinToString("\n\n")
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -196,7 +196,7 @@ abstract class Multporn : KeiSource() {
             SChapter.create().apply {
                 url = manga.url
                 name = "Chapter"
-                chapter_number = 1f
+                chapterNumber = 1f
             },
         )
 
@@ -220,7 +220,7 @@ abstract class Multporn : KeiSource() {
     private fun popularMangaFromElement(element: Element): SManga = SManga.create().apply {
         setUrlWithoutDomain(element.select(".views-field-title a").attr("abs:href"))
         title = element.select(".views-field-title").text()
-        thumbnail_url = element.select("img").attr("abs:src")
+        thumbnailUrl = element.select("img").attr("abs:src")
     }
 
     // Filters

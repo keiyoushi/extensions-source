@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.id.mirrorkomik
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
@@ -39,20 +39,20 @@ abstract class MirrorKomik : KeiSource() {
     // page as an error, so the next page is fetched ahead and kept here until requested, keyed by listing url
     private val nextPages = ConcurrentHashMap<String, Pair<List<SManga>, LoadMoreDto>>()
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".serieslist.pop li").map { li ->
             val link = li.selectFirst(".leftseries h2 a")!!
             SManga.create().apply {
                 url = link.absUrl("href").toMangaPath()
                 title = link.text()
-                thumbnail_url = li.selectFirst("img")?.imgUrl()
+                thumbnailUrl = li.selectFirst("img")?.imgUrl()
             }
         }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = loadMore(typeUrl("Komik"), page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = loadMore(typeUrl("Komik"), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = if (query.isNotEmpty()) {
@@ -104,7 +104,7 @@ abstract class MirrorKomik : KeiSource() {
     private fun Element.toSManga() = SManga.create().apply {
         url = absUrl("href").toMangaPath()
         title = selectFirst("h3, .tt")!!.text()
-        thumbnail_url = selectFirst("img")?.imgUrl()
+        thumbnailUrl = selectFirst("img")?.imgUrl()
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -115,7 +115,7 @@ abstract class MirrorKomik : KeiSource() {
         return parseMangaDetails(document).apply { this.url = path }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -130,7 +130,7 @@ abstract class MirrorKomik : KeiSource() {
 
     private fun parseMangaDetails(document: Document) = SManga.create().apply {
         title = document.selectFirst("h1.entry-title")!!.text().removeSuffix(" Bahasa Indonesia")
-        thumbnail_url = document.selectFirst(".thumb img")?.imgUrl()
+        thumbnailUrl = document.selectFirst(".thumb img")?.imgUrl()
         description = document.selectFirst(".entry-content[itemprop=description]")?.textOrNull()
         author = document.selectFirst(".fmed:has(b:contains(Author)) span")?.textOrNull()
         genre = buildList {
@@ -138,10 +138,10 @@ abstract class MirrorKomik : KeiSource() {
             document.selectFirst(".tsinfo .imptdt:contains(Type) a")?.textOrNull()?.let(::add)
         }.joinToString()
         status = when (document.selectFirst(".tsinfo .imptdt:contains(Status) i")?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -153,7 +153,7 @@ abstract class MirrorKomik : KeiSource() {
                 name = li.selectFirst(".chapternum")!!.text()
             }
         }
-        chapters.firstOrNull()?.date_upload = DATE_FORMAT.tryParseDate(
+        chapters.firstOrNull()?.dateUpload = DATE_FORMAT.tryParseDate(
             document.selectFirst(".fmed:has(b:contains(Updated)) span")?.text(),
             ZONE,
         )

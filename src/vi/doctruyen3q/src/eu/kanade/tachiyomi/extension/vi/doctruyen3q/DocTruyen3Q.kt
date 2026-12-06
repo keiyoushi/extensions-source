@@ -6,14 +6,14 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.multisrc.wpcomics.WPComics
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferences
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -47,7 +47,7 @@ abstract class DocTruyen3Q :
         val sel = element.selectFirst("h3 a")!!
         setUrlWithoutDomain(sel.absUrl("href"))
         title = sel.text()
-        thumbnail_url = imageOrNull(element.selectFirst("img")!!)
+        thumbnailUrl = imageOrNull(element.selectFirst("img")!!)
     }
 
     override fun searchMangaSelector() = popularMangaSelector()
@@ -80,13 +80,13 @@ abstract class DocTruyen3Q :
         description = document.select("p.detail-summary").joinToString("\n") { it.wholeText().trim() }
         status = document.selectFirst("li.status p.detail-info span")?.text().toStatus()
         genre = document.select("li.category p.detail-info a").joinToString { it.text() }
-        thumbnail_url = imageOrNull(document.selectFirst("img.image-comic")!!)
+        thumbnailUrl = imageOrNull(document.selectFirst("img.image-comic")!!)
     }
 
     override fun chapterListSelector() = "div.list-chapter li.row:not(.heading):not([style])"
 
     override fun chapterFromElement(element: Element): SChapter = super.chapterFromElement(element).apply {
-        date_upload = element.selectFirst(".chapters + div")?.text().toDate()
+        dateUpload = element.selectFirst(".chapters + div")?.text().toDate()
     }
 
     override val genresSelector = ".categories-detail ul.nav li:not(.active) a"

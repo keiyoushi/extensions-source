@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.lunaranime
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
@@ -42,7 +42,7 @@ class LunarMangaDto(
 ) {
     fun toSManga(): SManga = SManga.create().apply {
         title = this@LunarMangaDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         url = "/manga/$slug"
         author = this@LunarMangaDto.author?.trim()
         artist = this@LunarMangaDto.artist?.trim()
@@ -54,11 +54,11 @@ class LunarMangaDto(
             .build()
 
         status = when (publicationStatus?.lowercase(Locale.ROOT)) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
 
         genre = buildList {
@@ -102,8 +102,8 @@ class LunarChapterDto(
         } else {
             "$chapterNum: $chapterTitle"
         }
-        (chapter.toFloatOrNull() ?: this@LunarChapterDto.chapterNumber)?.let { chapter_number = it }
-        date_upload = Instant.tryParse(uploadedAt)
+        (chapter.toFloatOrNull() ?: this@LunarChapterDto.chapterNumber)?.let { chapterNumber = it }
+        dateUpload = Instant.tryParse(uploadedAt)
         val languageCode = language.uppercase(Locale.ROOT)
         val uploader = uploaderProfile?.username?.takeIf { it.isNotBlank() }
         scanlator = when {
@@ -194,6 +194,6 @@ class LunarSimilarDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = "/manga/$slug"
         title = this@LunarSimilarDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
     }
 }

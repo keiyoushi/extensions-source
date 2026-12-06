@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.gigaviewer
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -66,7 +66,7 @@ class SeriesListItem(
         return SManga.create().apply {
             url = databaseId
             title = this@SeriesListItem.title
-            thumbnail_url = thumbnailUri ?: latestVolume?.thumbnailUri
+            thumbnailUrl = thumbnailUri ?: latestVolume?.thumbnailUri
             memo = buildJsonObject {
                 put("path", permalink.toHttpUrl().encodedPath)
             }
@@ -112,7 +112,7 @@ class SeriesDetails(
         title = this@SeriesDetails.title
         author = this@SeriesDetails.author?.name
         description = this@SeriesDetails.description
-        thumbnail_url = thumbnailUri ?: latestVolume?.thumbnailUri
+        thumbnailUrl = thumbnailUri ?: latestVolume?.thumbnailUri
         memo = buildJsonObject {
             put("path", (firstEpisode ?: firstVolume)!!.permalink.toHttpUrl().encodedPath)
         }
@@ -152,7 +152,7 @@ class ReadableProduct(
         val volumePrefix = if (type == "volume") "(Volume) " else ""
         url = readableProductId
         name = prefix + volumePrefix + title
-        date_upload = Instant.tryParse(displayOpenAt)
+        dateUpload = Instant.tryParse(displayOpenAt)
         memo = buildJsonObject {
             put("type", type)
         }

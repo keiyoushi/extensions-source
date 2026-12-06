@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ja.jumprookie
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -24,9 +24,9 @@ abstract class JumpRookie : KeiSource() {
         .set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36")
         .build()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSeriesList(page, null)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSeriesList(page, null)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/categories/general/recent".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .build()
@@ -73,10 +73,10 @@ abstract class JumpRookie : KeiSource() {
     private fun Element.toSManga(): SManga = SManga.create().apply {
         setUrlWithoutDomain(selectFirst("a")!!.absUrl("href"))
         title = selectFirst(".series-title")!!.text()
-        thumbnail_url = selectFirst(".cover-image")?.absUrl("src")
+        thumbnailUrl = selectFirst(".cover-image")?.absUrl("src")
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -88,7 +88,7 @@ abstract class JumpRookie : KeiSource() {
             author = document.selectFirst(".user-name")?.text()
             description = document.selectFirst(".series-description")?.text()
             genre = document.select(".series-category").joinToString { it.text() }
-            thumbnail_url = document.selectFirst(".cover-image")?.absUrl("src")
+            thumbnailUrl = document.selectFirst(".cover-image")?.absUrl("src")
         }
 
         val chapterList = document.select("#episode-list > li").map {

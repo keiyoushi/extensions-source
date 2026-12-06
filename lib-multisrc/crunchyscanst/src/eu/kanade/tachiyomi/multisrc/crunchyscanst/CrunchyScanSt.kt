@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.multisrc.crunchyscanst
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getTurnstileToken
 import keiyoushi.utils.parseAs
@@ -44,9 +44,9 @@ abstract class CrunchyScanSt : KeiSource() {
         // Every reader page is its own HTML document; images are static files.
         .rateLimit(permits = 4, period = 1.seconds) { !it.encodedPath.startsWith("/cdn/") }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchCatalogue(page, "", listOf(SortFilter()))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchCatalogue(page, "", listOf(SortFilter()))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchCatalogue(page, "", listOf(SortFilter().apply { state = 1 }))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchCatalogue(page, "", listOf(SortFilter().apply { state = 1 }))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = fetchCatalogue(page, query, filters.filterIsInstance<UrlFilter>())
 
@@ -65,10 +65,10 @@ abstract class CrunchyScanSt : KeiSource() {
     private fun Element.toSManga() = SManga.create().apply {
         setUrlWithoutDomain(absUrl("href"))
         title = selectFirst("h3")!!.text()
-        thumbnail_url = selectFirst("img")?.absUrl("src")
+        thumbnailUrl = selectFirst("img")?.absUrl("src")
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -100,18 +100,18 @@ abstract class CrunchyScanSt : KeiSource() {
 
         url = mangaUrl
         title = selectFirst("h1")!!.text()
-        thumbnail_url = selectFirst("meta[property='og:image']")?.absUrl("content")
+        thumbnailUrl = selectFirst("meta[property='og:image']")?.absUrl("content")
         author = info["Auteur"]
         artist = info["Artiste"]
         description = series?.description
         // The type comes with a flag emoji, e.g. "🇰🇷 Manhwa".
         genre = (listOfNotNull(info["Type"]?.substringAfter(' ')) + series?.genres.orEmpty()).joinToString()
         status = when (info["Statut"]) {
-            "En Cours" -> SManga.ONGOING
-            "Terminé" -> SManga.COMPLETED
-            "En Pause" -> SManga.ON_HIATUS
-            "Abandonné" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "En Cours" -> SManga.Status.ONGOING
+            "Terminé" -> SManga.Status.COMPLETED
+            "En Pause" -> SManga.Status.ON_HIATUS
+            "Abandonné" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -122,9 +122,9 @@ abstract class CrunchyScanSt : KeiSource() {
         name = label.text()
         // "11 mai 2025 · 161 p."
         val meta = label.parent()?.nextElementSibling()?.text()
-        date_upload = DATE_FORMAT.tryParseDate(meta?.substringBefore('·')?.trim(), ZONE)
+        dateUpload = DATE_FORMAT.tryParseDate(meta?.substringBefore('·')?.trim(), ZONE)
         if (name.startsWith("Chapitre")) {
-            chapter_number = attr("data-chapter-slug").toFloatOrNull() ?: -1f
+            chapterNumber = attr("data-chapter-slug").toFloatOrNull() ?: -1f
         }
     }
 

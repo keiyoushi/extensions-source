@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.en.kingcomix
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.tryParse
@@ -27,7 +27,7 @@ abstract class KingComiX : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
         if (page > 1) {
             url.addPathSegment("page")
@@ -41,7 +41,7 @@ abstract class KingComiX : KeiSource() {
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int) = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
 
     // =============================== Search ===============================
 
@@ -84,7 +84,7 @@ abstract class KingComiX : KeiSource() {
                 title = a.text().ifEmpty { a.attr("title") }
                 setUrlWithoutDomain(a.absUrl("href"))
 
-                thumbnail_url = element.selectFirst("img")?.let { img ->
+                thumbnailUrl = element.selectFirst("img")?.let { img ->
                     img.attr("abs:data-src").ifEmpty { img.attr("abs:src") }
                 }
             }
@@ -107,7 +107,7 @@ abstract class KingComiX : KeiSource() {
 
     // =========================== Manga Update ============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -125,18 +125,18 @@ abstract class KingComiX : KeiSource() {
         val tags = document.select(".caTotal .tagsPost a.taxLink").map { it.text() }
         genre = tags.joinToString(", ")
 
-        thumbnail_url = document.selectFirst("meta[property=og:image]")?.attr("content")
+        thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
             ?: document.selectFirst(".entry-content img")?.attr("abs:src")
 
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     private fun parseChapterList(document: Document, url: String): List<SChapter> = listOf(
         SChapter.create().apply {
             name = "Chapter"
             setUrlWithoutDomain(url)
-            date_upload = Instant.tryParse(document.selectFirst("meta[property=article:published_time]")?.attr("content"))
+            dateUpload = Instant.tryParse(document.selectFirst("meta[property=article:published_time]")?.attr("content"))
         },
     )
 

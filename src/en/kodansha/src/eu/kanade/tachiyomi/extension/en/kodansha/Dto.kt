@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.kodansha
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -32,7 +32,7 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         url = uuid
         title = name
-        thumbnail_url = image?.webp?.maxByOrNull { it.width }?.url
+        thumbnailUrl = image?.webp?.maxByOrNull { it.width }?.url
         memo = buildJsonObject { put("slug", slug) }
     }
 
@@ -47,7 +47,7 @@ class SeriesDto(
                 altTitles.forEach { append("\n", it.name) }
             }
         }.trim()
-        status = if (isComplete == true) SManga.COMPLETED else SManga.ONGOING
+        status = if (isComplete == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }
 
@@ -102,8 +102,8 @@ class ChapterDto(
             if (!title.isNullOrBlank()) append(" - ", title)
             if (isUpcoming == true) append(" [Upcoming]")
         }
-        chapter_number = label.toFloatOrNull() ?: -1f
-        date_upload = Instant.tryParse(releaseDate)
+        chapterNumber = label.toFloatOrNull() ?: -1f
+        dateUpload = Instant.tryParse(releaseDate)
         memo = buildJsonObject {
             put("slug", seriesSlug)
             put("label", label)

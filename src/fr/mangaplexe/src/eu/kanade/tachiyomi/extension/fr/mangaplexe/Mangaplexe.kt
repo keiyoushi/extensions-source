@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.fr.mangaplexe
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getString
@@ -30,9 +30,9 @@ abstract class Mangaplexe : KeiSource() {
     // The site stopped publishing in July 2022
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(getEntries(themes = false), false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(getEntries(themes = false), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val category = filters.firstInstanceOrNull<CategoryFilter>()
@@ -76,10 +76,10 @@ abstract class Mangaplexe : KeiSource() {
         val caption = selectFirst("figcaption")!!
         // A heroine's caption is her name in bold, then her series
         title = caption.selectFirst("b")?.text() ?: caption.text()
-        thumbnail_url = selectFirst("img")?.absUrl("src")?.replace(SIZE, "")
+        thumbnailUrl = selectFirst("img")?.absUrl("src")?.replace(SIZE, "")
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -98,7 +98,7 @@ abstract class Mangaplexe : KeiSource() {
         val chapter = SChapter.create().apply {
             url = manga.url
             name = "Images"
-            date_upload = DATE_FORMAT.tryParseDateTime(posts.last().dateGmt, ZoneOffset.UTC)
+            dateUpload = DATE_FORMAT.tryParseDateTime(posts.last().dateGmt, ZoneOffset.UTC)
             // Each post's image is its featured image
             memo = buildJsonObject { put("media", posts.joinToString(",") { it.featuredMedia.toString() }) }
         }

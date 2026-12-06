@@ -8,7 +8,6 @@ keiyoushi {
     name = "Manga Can"
     versionCode = 1
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "mangathemesia"
 
     source {

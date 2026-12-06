@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.webtoonhentai
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -21,13 +21,13 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 @Source
 abstract class WebtoonHentai : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList("popular", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("popular", page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList("", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList("", page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) return getMangaList("search", page, query.trim())
-        val tag = filters.firstInstanceOrNull<TagFilter>()?.slug ?: return getPopularManga(page)
+        val tag = filters.firstInstanceOrNull<TagFilter>()?.slug ?: return getPopularMangaList(page)
         return getMangaList("tags/$tag", page)
     }
 
@@ -35,10 +35,10 @@ abstract class WebtoonHentai : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.first() !in URL_TYPES) return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf(String::isNotEmpty) ?: return null
         val manga = SManga.create().apply { this.url = "/webtoon/$slug" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -49,7 +49,7 @@ abstract class WebtoonHentai : KeiSource() {
             url = manga.url
             // Series pages put "18+ " before every title
             title = document.selectFirst(".series-info h1")!!.text().removePrefix("18+ ")
-            thumbnail_url = document.selectFirst(".series-cover img")?.absUrl("src")
+            thumbnailUrl = document.selectFirst(".series-cover img")?.absUrl("src")
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst(".series-info .desc p"))
                 .build()
@@ -95,7 +95,7 @@ abstract class WebtoonHentai : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(card.absUrl("href"))
                 title = card.selectFirst(".title")!!.text()
-                thumbnail_url = card.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = card.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, document.selectFirst("a[rel=next]") != null)

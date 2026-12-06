@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.id.komiku
 
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
@@ -39,7 +39,7 @@ abstract class Komiku : KeiSource() {
     override fun Headers.Builder.configureHeaders(): Headers.Builder = set("Accept-Language", "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7")
 
     // ============================== Popular ===============================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = if (page > 1) {
             "$apiUrl/other/hot/page/$page/".toHttpUrl()
         } else {
@@ -52,7 +52,7 @@ abstract class Komiku : KeiSource() {
     }
 
     // =============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = mangaApiUrlBuilder(page).addQueryParameter("orderby", "modified").build()
         return mangaListParse(client.get(url, Fetch.DOCUMENT).asJsoup())
     }
@@ -92,7 +92,7 @@ abstract class Komiku : KeiSource() {
     }
 
     // ======================= Details and Chapters ==========================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -120,15 +120,15 @@ abstract class Komiku : KeiSource() {
         author = document.selectFirst("table.inftable td:contains(Pengarang)+td, table.inftable td:contains(Komikus)+td, table.inftable td:contains(Author)+td")?.text()
         genre = document.select("ul.genre li.genre a span").joinToString { it.text() }.takeIf { it.isNotEmpty() }
         status = parseStatus(document.selectFirst("table.inftable tr > td:contains(Status) + td")?.text())
-        thumbnail_url = document.selectFirst("div.ims > img, img[itemprop=image]")?.absUrl("src")?.removeQuery()
+        thumbnailUrl = document.selectFirst("div.ims > img, img[itemprop=image]")?.absUrl("src")?.removeQuery()
     }
 
-    private fun parseStatus(status: String?): Int {
-        val s = status?.lowercase() ?: return SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status {
+        val s = status?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            "ongoing" in s || "on going" in s -> SManga.ONGOING
-            "end" in s || "completed" in s || "tamat" in s -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" in s || "on going" in s -> SManga.Status.ONGOING
+            "end" in s || "completed" in s || "tamat" in s -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -139,7 +139,7 @@ abstract class Komiku : KeiSource() {
             name = a.text()
 
             val timeStamp = element.selectFirst("td.tanggalseries")?.text().orEmpty()
-            date_upload = if (timeStamp.contains("lalu")) {
+            dateUpload = if (timeStamp.contains("lalu")) {
                 parseRelativeDate(timeStamp)
             } else {
                 dateFormat.tryParseDate(timeStamp, ZoneId.of("Asia/Jakarta"))
@@ -232,7 +232,7 @@ abstract class Komiku : KeiSource() {
             SManga.create().apply {
                 title = element.selectFirst("h3")!!.text()
                 setUrlWithoutDomain(element.selectFirst("a:has(h3)")!!.absUrl("href"))
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")?.removeQuery()
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")?.removeQuery()
             }
         }
         val hasNextPage = document.selectFirst("span[hx-get]") != null || mangas.size >= 10

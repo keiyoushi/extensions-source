@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.mangaruu
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -41,7 +41,7 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = name
-        thumbnail_url = image?.let { "$THUMBNAIL_URL/$it" }
+        thumbnailUrl = image?.let { "$THUMBNAIL_URL/$it" }
     }
 }
 
@@ -64,7 +64,7 @@ class CatalogEntryDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = name
-        thumbnail_url = img?.let { "$THUMBNAIL_URL/$it" }
+        thumbnailUrl = img?.let { "$THUMBNAIL_URL/$it" }
     }
 }
 
@@ -96,12 +96,12 @@ class MangaDetailsDto(
         title = name
         author = this@MangaDetailsDto.author?.takeUnless { it == "更新中" }
         status = when (type) {
-            "incomplete" -> SManga.ONGOING
-            "complete" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "incomplete" -> SManga.Status.ONGOING
+            "complete" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         genre = genres.takeIf { it.isNotEmpty() }?.joinToString { it.name }
-        thumbnail_url = image?.let { "$THUMBNAIL_URL/$it" }
+        thumbnailUrl = image?.let { "$THUMBNAIL_URL/$it" }
         description = buildString {
             content?.parseAs<ContentDto>()?.blocks?.forEach { block ->
                 block.data.text?.let { append(Jsoup.parseBodyFragment(it).text(), "\n\n") }
@@ -144,7 +144,7 @@ class ChapterDto(
             this@ChapterDto.name?.let { "第${it.toString().removeSuffix(".0")}話" },
             title,
         ).joinToString(" ")
-        date_upload = Instant.tryParse(publishedAt)
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

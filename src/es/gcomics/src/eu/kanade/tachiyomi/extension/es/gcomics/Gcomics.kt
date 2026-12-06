@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.es.gcomics
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -27,9 +27,9 @@ abstract class Gcomics : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(catalog(webtoons = true, comics = true), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(catalog(webtoons = true, comics = true), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val type = filters.firstInstance<TypeFilter>()
@@ -50,7 +50,7 @@ abstract class Gcomics : KeiSource() {
             this.url = link.absUrl("href").toHttpUrl().encodedPath.trimEnd('/') + "/"
             // The lists only show covers: the address gives the title until the entry is opened
             title = this.url.trim('/').substringAfterLast('/').replace('-', ' ').replaceFirstChar(Char::uppercase)
-            thumbnail_url = link.selectFirst("img")?.absUrl("src")?.let(::https)
+            thumbnailUrl = link.selectFirst("img")?.absUrl("src")?.let(::https)
         }
     }
 
@@ -65,10 +65,10 @@ abstract class Gcomics : KeiSource() {
             segments[0] == "serie" || segments[0] == "comic" || segments.size == 1 -> "/${segments.joinToString("/")}/"
             else -> return null
         }
-        return getMangaUpdate(SManga.create().apply { this.url = path }, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(SManga.create().apply { this.url = path }, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -91,8 +91,8 @@ abstract class Gcomics : KeiSource() {
         val comic = SManga.create().apply {
             url = manga.url
             title = document.title().substringBeforeLast(" - Gcomics").trim()
-            thumbnail_url = manga.thumbnail_url ?: document.selectFirst("main img")?.absUrl("src")?.let(::https)
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            thumbnailUrl = manga.thumbnailUrl ?: document.selectFirst("main img")?.absUrl("src")?.let(::https)
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {
             url = manga.url
@@ -110,7 +110,7 @@ abstract class Gcomics : KeiSource() {
             .description(selectFirst("main .taxo-description"))
             .build()
         // The series page only has a wide banner; the lists have the cover
-        thumbnail_url = manga.thumbnail_url ?: selectFirst("main img.taxo-banner")?.absUrl("src")?.let(::https)
+        thumbnailUrl = manga.thumbnailUrl ?: selectFirst("main img.taxo-banner")?.absUrl("src")?.let(::https)
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

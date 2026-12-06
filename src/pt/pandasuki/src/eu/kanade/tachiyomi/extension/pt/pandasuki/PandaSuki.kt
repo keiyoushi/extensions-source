@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.pt.pandasuki
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -32,19 +32,19 @@ abstract class PandaSuki : KeiSource() {
 
     private val apiUrl get() = "$baseUrl/wp-json/wp/v2"
 
-    override suspend fun getPopularManga(page: Int) = fetchManhwas(page) {
+    override suspend fun getPopularMangaList(page: Int) = fetchManhwas(page) {
         addQueryParameter("orderby", "post_views")
     }
 
     // The site's latest updates are the grid of its home page, which has no other pages
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val mangas = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
             .select(".elementor-widget-loop-grid .e-loop-item")
             .map { item ->
                 SManga.create().apply {
                     url = item.selectFirst("a[href*=/manhwa/]")!!.absUrl("href").toHttpUrl().pathSegments[1]
                     title = item.selectFirst(".elementor-heading-title")!!.text()
-                    thumbnail_url = item.selectFirst("img")?.imageUrl()
+                    thumbnailUrl = item.selectFirst("img")?.imageUrl()
                 }
             }
         return MangasPage(mangas, false)
@@ -118,7 +118,7 @@ abstract class PandaSuki : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/capitulo/${chapter.url}/"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -129,7 +129,7 @@ abstract class PandaSuki : KeiSource() {
             SChapter.create().apply {
                 url = item.absUrl("href").toHttpUrl().pathSegments[1]
                 name = item.selectFirst(".capitulo-titulo")!!.text()
-                date_upload = DATE_FORMAT.tryParseDate(item.selectFirst(".capitulo-data")?.text(), ZONE)
+                dateUpload = DATE_FORMAT.tryParseDate(item.selectFirst(".capitulo-data")?.text(), ZONE)
             }
         }
         return SMangaUpdate(document.toSManga(), chapterList)
@@ -147,17 +147,17 @@ abstract class PandaSuki : KeiSource() {
         return SManga.create().apply {
             url = location().toHttpUrl().pathSegments[1]
             title = post.selectFirst(".elementor-widget-theme-post-title h1")!!.text()
-            thumbnail_url = post.selectFirst(".elementor-widget-theme-post-featured-image img")?.imageUrl()
+            thumbnailUrl = post.selectFirst(".elementor-widget-theme-post-featured-image img")?.imageUrl()
             author = infos.valueOf("Roteiro")
             artist = infos.valueOf("Arte")
             genre = post.select("a[href*=/genero/]").eachText().joinToString().ifEmpty { null }
             status = when (post.selectFirst(".status-manhwa")?.text()?.lowercase()) {
-                "lançamento" -> SManga.ONGOING
+                "lançamento" -> SManga.Status.ONGOING
                 // The site's tooltip: finished in the original, still being translated
-                "em andamento" -> SManga.PUBLISHING_FINISHED
-                "hiato" -> SManga.ON_HIATUS
-                "concluído" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "em andamento" -> SManga.Status.PUBLISHING_FINISHED
+                "hiato" -> SManga.Status.ON_HIATUS
+                "concluído" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             description = MarkdownDescription.Builder()
                 .description(post.selectFirst(".elementor-widget-text-editor"))

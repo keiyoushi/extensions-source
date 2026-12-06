@@ -3,16 +3,16 @@ package eu.kanade.tachiyomi.extension.en.toonz
 import android.webkit.CookieManager
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.extractNextJs
@@ -65,9 +65,9 @@ abstract class Toonz : KeiSource() {
             else -> TOONZ_TYPES
         }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(listingUrl(catalogPath, "popular", page), page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(listingUrl(catalogPath, "popular", page), page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(listingUrl(catalogPath, "latest", page), page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(listingUrl(catalogPath, "latest", page), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -98,10 +98,10 @@ abstract class Toonz : KeiSource() {
         val manga = SManga.create().apply {
             this.url = mangaPath(type, slug)
         }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -137,9 +137,9 @@ abstract class Toonz : KeiSource() {
 
         return manga.apply {
             title = document.selectFirst("h1")?.text() ?: title
-            thumbnail_url = document.selectFirst("img[data-cover]")?.absUrl("src")
+            thumbnailUrl = document.selectFirst("img[data-cover]")?.absUrl("src")
                 ?: document.selectFirst("div.group img[src]")?.absUrl("src")
-                ?: thumbnail_url
+                ?: thumbnailUrl
             description = document.selectFirst("div.prose")?.text()
                 ?: document.selectFirst("meta[name=description]")?.attr("content")?.trim()
             author = document.select("a[href^=/author/]").joinToString { it.text() }.takeIf { it.isNotBlank() }
@@ -213,7 +213,7 @@ abstract class Toonz : KeiSource() {
                 val link = img.closest("a[href], :has(> a[href])")!!.selectFirst("a[href]")!!.absUrl("href").toHttpUrl()
                 this.url = mangaPath(link.pathSegments[0], link.pathSegments[1])
                 title = img.attrOrNull("alt")!!
-                thumbnail_url = img.absUrl("src")
+                thumbnailUrl = img.absUrl("src")
             }
         }
 
@@ -239,10 +239,10 @@ abstract class Toonz : KeiSource() {
         else -> "/$type/$slug"
     }
 
-    private fun parseStatus(status: String?): Int = when (status?.lowercase()) {
-        "ongoing" -> SManga.ONGOING
-        "completed" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase()) {
+        "ongoing" -> SManga.Status.ONGOING
+        "completed" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     companion object {

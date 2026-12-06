@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.vi.vinahentai
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -32,7 +32,7 @@ abstract class VinaHentai : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/danh-sach/".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .addQueryParameter("sort", "views")
@@ -42,7 +42,7 @@ abstract class VinaHentai : KeiSource() {
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/danh-sach/".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .addQueryParameter("sort", "updatedAt")
@@ -130,13 +130,13 @@ abstract class VinaHentai : KeiSource() {
         title = element.select("div[title]")
             .firstOrNull { it.attr("title").isNotBlank() }
             ?.attr("title")!!
-        thumbnail_url = element.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("img")?.absUrl("src")
     }
 
     private fun mapMangaSearch(element: Element): SManga = SManga.create().apply {
         setUrlWithoutDomain(element.absUrl("href"))
         title = element.selectFirst("h2")!!.text()
-        thumbnail_url = element.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("img")?.absUrl("src")
     }
 
     // ============================== Details ===============================
@@ -158,7 +158,7 @@ abstract class VinaHentai : KeiSource() {
             .joinToString()
             .ifEmpty { null }
 
-        thumbnail_url = document.selectFirst("img[alt*=Bìa]")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("img[alt*=Bìa]")?.absUrl("src")
             ?: document.selectFirst("img[src*=story-images]")?.absUrl("src")
 
         description = document.selectFirst("#manga-description-section .text-txt-secondary")
@@ -166,9 +166,9 @@ abstract class VinaHentai : KeiSource() {
 
         status = document.body().text().let { bodyText ->
             when {
-                bodyText.contains("Đang tiến hành") -> SManga.ONGOING
-                bodyText.contains("Đã hoàn thành") -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                bodyText.contains("Đang tiến hành") -> SManga.Status.ONGOING
+                bodyText.contains("Đã hoàn thành") -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
         }
     }
@@ -190,10 +190,10 @@ abstract class VinaHentai : KeiSource() {
         val manga = SManga.create().apply {
             setUrlWithoutDomain("/truyen-hentai/$slug/")
         }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga()
+        return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -216,7 +216,7 @@ abstract class VinaHentai : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(element.attr("href"))
                 name = element.selectFirst("span")?.text() ?: element.text()
-                date_upload = parseRelativeDate(element.selectFirst("time")?.text())
+                dateUpload = parseRelativeDate(element.selectFirst("time")?.text())
             }
         }
         .distinctBy { it.url }

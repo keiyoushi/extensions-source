@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.mangano
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -72,9 +72,9 @@ class Node(
     fun toSManga(): SManga = SManga.create().apply {
         url = id
         title = this@Node.title
-        thumbnail_url = coverImage?.url?.toHttpUrl()?.pathSegments?.last()
+        thumbnailUrl = coverImage?.url?.toHttpUrl()?.pathSegments?.last()
         description = this@Node.description
-        status = if (isCompleted == true) SManga.COMPLETED else SManga.ONGOING
+        status = if (isCompleted == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         author = user?.displayName
         genre = tags?.joinToString { it.title }
     }
@@ -155,8 +155,8 @@ class ChapterNodeX(
         val preview = if (isPreview) "🔒 (Preview) " else ""
         url = id
         name = lock + preview + title
-        chapter_number = number?.toFloat() ?: -1f
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = number?.toFloat() ?: -1f
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

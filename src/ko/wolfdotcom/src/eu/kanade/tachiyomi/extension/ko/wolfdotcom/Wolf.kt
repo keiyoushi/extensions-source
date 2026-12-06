@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.ko.wolfdotcom
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -63,9 +63,9 @@ abstract class Wolf : KeiSource() {
         listOf("최신순" to "n", "신작순" to "r", "인기순" to "f")
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(sortOptions, "f")))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(sortOptions, "f")))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(sortOptions, "n")))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(sortOptions, "n")))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = if (query.isNotBlank()) {
@@ -93,7 +93,7 @@ abstract class Wolf : KeiSource() {
             SManga.create().apply {
                 url = el.absUrl("href").toHttpUrl().queryParameter("toon")!!
                 title = el.selectFirst(".t-title")!!.text()
-                thumbnail_url = el.selectFirst(".t-img img")?.absUrl("src")
+                thumbnailUrl = el.selectFirst(".t-img img")?.absUrl("src")
             }
         }
 
@@ -107,7 +107,7 @@ abstract class Wolf : KeiSource() {
         .addQueryParameter("toon", manga.url)
         .toString()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -117,7 +117,7 @@ abstract class Wolf : KeiSource() {
 
         val updatedManga = manga.apply {
             title = document.selectFirst("h1.w-title")!!.text()
-            thumbnail_url = document.selectFirst(".thumb-wrap img")?.absUrl("src")
+            thumbnailUrl = document.selectFirst(".thumb-wrap img")?.absUrl("src")
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst(".summary"))
                 .build()
@@ -137,7 +137,7 @@ abstract class Wolf : KeiSource() {
                         chapUrl.queryParameter("num")!!,
                     ).toJsonString()
                     name = el.selectFirst(".ep-title")!!.text()
-                    date_upload = dateFormat.tryParseDate(el.selectFirst(".ep-date")?.text())
+                    dateUpload = dateFormat.tryParseDate(el.selectFirst(".ep-date")?.text())
                 }
             }
             if (!document.hasNextPage()) break

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.uk.faust
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -68,7 +68,7 @@ class SearchResponseTitlesDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = name
-        thumbnail_url = coverImageUrl
+        thumbnailUrl = coverImageUrl
     }
 }
 
@@ -94,7 +94,7 @@ class SMangaDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = name
-        thumbnail_url = coverImageUrl
+        thumbnailUrl = coverImageUrl
         description = buildString {
             append(this@SMangaDto.description)
             append("\n\nАльтернативні назви: $englishName")
@@ -109,10 +109,10 @@ class SMangaDto(
             tags?.map { it.name }?.let { addAll(it) }
         }.joinToString()
         status = when (translationStatus) {
-            "Inactive" -> SManga.CANCELLED
-            "Translated" -> SManga.COMPLETED
-            "Active" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "Inactive" -> SManga.Status.CANCELLED
+            "Translated" -> SManga.Status.COMPLETED
+            "Active" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
     fun makeSChapters(mangaSlug: String) = volumes.orEmpty().flatMap {
@@ -157,8 +157,8 @@ class ChaptersListDto(
             else -> "Том $vol Розділ $chp ${this@ChaptersListDto.name}"
         }
         url = "$slug/$mangaSlug"
-        date_upload = Instant.parseOrNull(time)?.toEpochMilliseconds() ?: 0L
-        chapter_number = number
+        dateUpload = Instant.parseOrNull(time)?.toEpochMilliseconds() ?: 0L
+        chapterNumber = number
         scanlator = translationTeams?.joinToString { it.name }
         memo = buildJsonObject {
             put("age", ageBracket)

@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.es.lectormangalat
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
@@ -26,9 +26,9 @@ abstract class LectorMangaLat : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 2) { it.host == API_HOST }
 
-    override suspend fun getPopularManga(page: Int) = search(page, "", "views", null)
+    override suspend fun getPopularMangaList(page: Int) = search(page, "", "views", null)
 
-    override suspend fun getLatestUpdates(page: Int) = search(page, "", null, null)
+    override suspend fun getLatestMangaList(page: Int) = search(page, "", null, null)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstanceOrNull<SortFilter>()?.value
@@ -64,7 +64,7 @@ abstract class LectorMangaLat : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/comics/${chapter.memo["series"]!!.stringOrNull}/capitulo-${chapter.memo["number"]!!.stringOrNull}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

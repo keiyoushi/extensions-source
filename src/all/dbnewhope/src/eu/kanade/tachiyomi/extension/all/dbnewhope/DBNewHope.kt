@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.all.dbnewhope
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -41,9 +41,9 @@ abstract class DBNewHope : KeiSource() {
         title = entry.title
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(languages.map(::entryManga), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(languages.map(::entryManga), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = MangasPage(languages.map(::entryManga), false)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = MangasPage(languages.map(::entryManga), false)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val results = languages
@@ -60,7 +60,7 @@ abstract class DBNewHope : KeiSource() {
         return entryManga(entry)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -77,7 +77,7 @@ abstract class DBNewHope : KeiSource() {
     private fun parseMangaDetails(document: Document, entry: LangEntry): SManga = SManga.create().apply {
         url = entry.listPath
         title = entry.title
-        thumbnail_url = document.selectFirst("img.masthead-avatar")?.attr("abs:src")
+        thumbnailUrl = document.selectFirst("img.masthead-avatar")?.attr("abs:src")
         val welcome = document.selectFirst("header p.masthead-subheading")?.text().orEmpty().trim()
         val sagas = document.select("section#sagas p")
             .map { it.text().trim() }
@@ -99,10 +99,10 @@ abstract class DBNewHope : KeiSource() {
                 SChapter.create().apply {
                     url = link.attr("abs:href")
                     this.name = name
-                    chapter_number = chapterNumberRegex.find(name)?.groupValues?.get(1)?.toFloatOrNull() ?: 0f
+                    chapterNumber = chapterNumberRegex.find(name)?.groupValues?.get(1)?.toFloatOrNull() ?: 0f
                 }
             }
-            .sortedByDescending { it.chapter_number }
+            .sortedByDescending { it.chapterNumber }
     }
 
     private fun pageImage(document: Document): String = document.selectFirst("img.manga-page")?.attr("abs:src")?.takeIf { it.isNotBlank() }

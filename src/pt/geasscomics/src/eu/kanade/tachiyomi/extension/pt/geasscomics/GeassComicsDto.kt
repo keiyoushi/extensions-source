@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.pt.geasscomics
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.Serializable
@@ -39,16 +39,16 @@ class WorkDto(
     fun toSManga() = SManga.create().apply {
         url = "/manga/$slug"
         title = this@WorkDto.title
-        thumbnail_url = coverLarge ?: cover
+        thumbnailUrl = coverLarge ?: cover
         description = synopsis
         author = this@WorkDto.author?.takeIf { it.isNotBlank() }
         genre = tags.joinToString()
         status = when (this@WorkDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -70,9 +70,9 @@ class ChapterDto(
                 append(it)
             }
         }
-        chapter_number = number
+        chapterNumber = number
         // Older chapters use "yyyy-MM-dd HH:mm:ss", newer ones an ISO instant
-        date_upload = if (releasedAt?.contains('T') == true) {
+        dateUpload = if (releasedAt?.contains('T') == true) {
             Instant.tryParse(releasedAt)
         } else {
             dateFormat.tryParseDateTime(releasedAt, ZoneOffset.UTC)

@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.all.junmeitu
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -25,16 +25,16 @@ abstract class Junmeitu : KeiSource() {
 
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ENGLISH)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaList("$baseUrl/beauty/index-$page.html")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList("$baseUrl/beauty/index-$page.html")
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList("$baseUrl/beauty/hot-$page.html")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList("$baseUrl/beauty/hot-$page.html")
 
     private suspend fun parseMangaList(url: String): MangasPage {
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".pic-list > ul > li").map { element ->
             SManga.create().apply {
                 title = element.select("p").text()
-                thumbnail_url = element.select("img").attr("abs:src")
+                thumbnailUrl = element.select("img").attr("abs:src")
                 setUrlWithoutDomain(element.select("a").attr("abs:href"))
             }
         }
@@ -62,7 +62,7 @@ abstract class Junmeitu : KeiSource() {
         return parseMangaList(url)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -80,7 +80,7 @@ abstract class Junmeitu : KeiSource() {
                 append(document.select(".introduce").text())
             }
             genre = document.select(".relation_tags > a").joinToString(", ") { it.text() }
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
         }
 
         val chapter = SChapter.create().apply {
@@ -90,7 +90,7 @@ abstract class Junmeitu : KeiSource() {
             name = "Gallery"
 
             val dateText = document.select(".base-info span:contains(日期)").text().substringAfter("日期:").trim()
-            date_upload = dateFormat.tryParseDate(dateText)
+            dateUpload = dateFormat.tryParseDate(dateText)
         }
 
         return SMangaUpdate(manga, listOf(chapter))

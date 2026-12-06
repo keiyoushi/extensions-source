@@ -7,10 +7,6 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
@@ -18,7 +14,11 @@ import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.aesDecryptWithPrependedIv
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -81,9 +81,9 @@ abstract class ManwaManhua :
         return listOfNotNull(live)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", SortFilter.POPULAR)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", SortFilter.POPULAR)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", SortFilter.LATEST)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", SortFilter.LATEST)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -123,7 +123,7 @@ abstract class ManwaManhua :
         return comicDetails(id.toString())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -146,7 +146,7 @@ abstract class ManwaManhua :
         return list.filterNot { it.scanlator == TAIWAN_EDITION && it.name.replace(TAIWAN_SUFFIX_REGEX, "") in names }
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get("$baseUrl/api/comic/${manga.url}/recommends", Fetch.XHR.from(getMangaUrl(manga)))
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get("$baseUrl/api/comic/${manga.url}/recommends", Fetch.XHR.from(getMangaUrl(manga)))
         .parseAs<List<ComicItemDto>>()
         .map { it.toSManga() }
 

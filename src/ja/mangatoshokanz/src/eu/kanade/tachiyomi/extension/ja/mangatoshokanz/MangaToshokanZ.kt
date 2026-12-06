@@ -3,16 +3,16 @@ package eu.kanade.tachiyomi.extension.ja.mangatoshokanz
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -60,12 +60,12 @@ abstract class MangaToshokanZ : KeiSource() {
         return chain.proceed(request)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mangas = client.get("$baseUrl/ranking/views", Fetch.DOCUMENT).asJsoup().toMangas("ul.rankingListThum > li")
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addPathSegments("title/addpage_renewal")
             .addQueryParameter("type", "official")
@@ -117,7 +117,7 @@ abstract class MangaToshokanZ : KeiSource() {
             url = li.selectFirst("a[href*=/detail/]")!!.attr("href").substringAfterLast("/")
             title = li.selectFirst("h2, span.trim")!!.text()
 
-            thumbnail_url = li.selectFirst("img")!!.attr("data-src").ifBlank {
+            thumbnailUrl = li.selectFirst("img")!!.attr("data-src").ifBlank {
                 li.selectFirst("img")!!.attr("src")
             }
         }
@@ -129,7 +129,7 @@ abstract class MangaToshokanZ : KeiSource() {
 
     private class Sort : Filter.Select<String>("Sort", sortBy)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -152,7 +152,7 @@ abstract class MangaToshokanZ : KeiSource() {
         // instead of manga url that contain series id which used for the chapter section later
         // example: https://www.mangaz.com/series/detail/224931 (manga url)
         //          https://books.j-comi.jp/Books/224/224932/thumb160_1713230205.jpg (thumbnail url)
-        val bookId = manga.thumbnail_url!!.substringBeforeLast("/").substringAfterLast("/")
+        val bookId = manga.thumbnailUrl!!.substringBeforeLast("/").substringAfterLast("/")
         return baseUrl.toHttpUrl().newBuilder()
             .addPathSegments("book/detail")
             .addPathSegment(bookId)
@@ -171,12 +171,12 @@ abstract class MangaToshokanZ : KeiSource() {
         return SManga.create().apply {
             url = manga.url
             title = manga.title
-            thumbnail_url = manga.thumbnail_url
+            thumbnailUrl = manga.thumbnailUrl
             author = authors.joinToString { it.selectFirst("a")!!.text() }.ifEmpty { null }
             artist = artists.joinToString { it.selectFirst("a")!!.text() }.ifEmpty { null }
             description = document.selectFirst(".wordbreak")?.text()
             genre = document.select("#tags li.tag a").joinToString { it.text() }
-            status = SManga.UNKNOWN
+            status = SManga.Status.UNKNOWN
         }
     }
 
@@ -198,8 +198,8 @@ abstract class MangaToshokanZ : KeiSource() {
                 SChapter.create().apply {
                     name = document.selectFirst(".GA4_booktitle")!!.text()
                     url = document.baseUri().substringAfterLast("/")
-                    chapter_number = 1f
-                    date_upload = 0
+                    chapterNumber = 1f
+                    dateUpload = 0
                 },
             )
         }
@@ -209,8 +209,8 @@ abstract class MangaToshokanZ : KeiSource() {
             SChapter.create().apply {
                 name = li.selectFirst(".title")!!.text()
                 url = li.selectFirst("a")!!.attr("href").substringAfterLast("/")
-                chapter_number = i.toFloat()
-                date_upload = 0
+                chapterNumber = i.toFloat()
+                dateUpload = 0
             }
         }.reversed()
     }

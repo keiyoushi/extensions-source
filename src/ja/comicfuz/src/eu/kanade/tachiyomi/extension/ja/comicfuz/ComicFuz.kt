@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ja.comicfuz
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.parseAsProto
 import keiyoushi.utils.toRequestBodyProto
@@ -26,9 +26,9 @@ abstract class ComicFuz : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(ImageInterceptor)
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", getFilterList())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", getFilterList())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val payload = DayOfWeekRequest(
             deviceInfo = DeviceInfo(
                 deviceType = DeviceType.BROWSER,
@@ -82,7 +82,7 @@ abstract class ComicFuz : KeiSource() {
 
     override fun getFilterList(data: JsonElement?) = getFilters()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

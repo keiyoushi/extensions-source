@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ru.tomilolib
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -41,7 +41,7 @@ class TitleDto(
     fun toSManga(baseUrl: String): SManga = SManga.create().apply {
         url = "$slug/$id"
         title = name.trim()
-        thumbnail_url = resolveImageUrl(coverImage, baseUrl)
+        thumbnailUrl = resolveImageUrl(coverImage, baseUrl)
         author = this@TitleDto.author
         artist = this@TitleDto.artist
         genre = genres.joinToString()
@@ -81,9 +81,9 @@ class ChapterDto(
         if (locked && hidePaid) return null
         return SChapter.create().apply {
             url = id
-            name = this@ChapterDto.name ?: "Глава ${chapterNumber.toString().removeSuffix(".0")}"
-            chapter_number = chapterNumber.toFloat()
-            date_upload = Instant.tryParse(releaseDate)
+            name = this@ChapterDto.name ?: "Глава ${this@ChapterDto.chapterNumber.toString().removeSuffix(".0")}"
+            chapterNumber = this@ChapterDto.chapterNumber.toFloat()
+            dateUpload = Instant.tryParse(releaseDate)
             if (locked) {
                 scanlator = "🔒 Платно"
             }
@@ -99,11 +99,11 @@ class ChapterDetailDto(
 
 private const val CDN_URL = "https://tomilolib.s3.regru.cloud"
 
-private fun parseStatus(status: String?): Int = when (status) {
-    "ongoing" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    "pause", "frozen" -> SManga.ON_HIATUS
-    else -> SManga.UNKNOWN
+private fun parseStatus(status: String?): SManga.Status = when (status) {
+    "ongoing" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    "pause", "frozen" -> SManga.Status.ON_HIATUS
+    else -> SManga.Status.UNKNOWN
 }
 
 private fun isLockedNow(freeAt: String?): Boolean {

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.lmtoonline
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -42,7 +42,7 @@ class Manga(
                 append(alternativeTitles.joinToString())
             }
         }
-        thumbnail_url = coverImage
+        thumbnailUrl = coverImage
         genre = buildList {
             add(type?.replaceFirstChar { it.uppercase() })
             genres?.let { addAll(it) }
@@ -53,11 +53,11 @@ class Manga(
         initialized = true
     }
 
-    private fun parseStatus(text: String?): Int = when (text?.lowercase()) {
-        "ongoing" -> SManga.ONGOING
-        "completed" -> SManga.COMPLETED
-        "paused" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+    private fun parseStatus(text: String?): SManga.Status = when (text?.lowercase()) {
+        "ongoing" -> SManga.Status.ONGOING
+        "completed" -> SManga.Status.COMPLETED
+        "paused" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 }
 
@@ -77,7 +77,7 @@ class Chapter(
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
         url = "$mangaSlug/$slug"
         name = "Cap. ${number.toString().removeSuffix(".0")}"
-        date_upload = Instant.tryParse(createdAt)
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

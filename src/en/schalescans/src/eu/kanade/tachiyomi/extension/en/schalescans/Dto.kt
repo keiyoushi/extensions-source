@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.schalescans
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -31,7 +31,7 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         url = id
         title = this@SeriesDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         memo = buildJsonObject {
             put(MEMO_SLUG, slug)
             put(MEMO_R18, isR18)
@@ -77,16 +77,16 @@ class SeriesDetailsDto(
     fun toSManga() = SManga.create().apply {
         url = id
         title = this@SeriesDetailsDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         author = authors?.filter { it.role == "author" }?.joinToString { it.name }?.ifEmpty { null }
         artist = authors?.filter { it.role == "artist" }?.joinToString { it.name }?.ifEmpty { null }
         genre = seriesGenres.joinToString { it.genres.name.toTitleCase() }
         status = when (this@SeriesDetailsDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed", "oneshot" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "dropped" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed", "oneshot" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "dropped" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = buildString {
             this@SeriesDetailsDto.description?.let { append(it.trim()) }
@@ -158,15 +158,15 @@ class ChapterDto(
     @SerialName("created_at") private val createdAt: Instant,
 ) {
     fun toSChapter(seriesSlug: String, isR18: Boolean) = SChapter.create().apply {
-        val number = chapterNumber.toString().removeSuffix(".0")
+        val number = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
         url = id
         name = buildString {
             volumeNumber?.let { append("Vol. ${it.toString().removeSuffix(".0")} ") }
             append("Ch. $number")
             title?.let { append(": $it") }
         }
-        chapter_number = chapterNumber
-        date_upload = (publishedAt ?: createdAt).toEpochMilliseconds()
+        chapterNumber = this@ChapterDto.chapterNumber
+        dateUpload = (publishedAt ?: createdAt).toEpochMilliseconds()
         memo = buildJsonObject {
             put(MEMO_SLUG, seriesSlug)
             put(MEMO_NUMBER, number)

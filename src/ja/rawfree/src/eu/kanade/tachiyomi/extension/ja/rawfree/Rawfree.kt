@@ -4,12 +4,12 @@ import eu.kanade.tachiyomi.multisrc.zing.GenreFilter
 import eu.kanade.tachiyomi.multisrc.zing.ZingBase
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -28,12 +28,12 @@ import java.util.Locale
 
 @Source
 abstract class Rawfree : ZingBase() {
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(pageUrl(1, "ranking").build(), Fetch.DOCUMENT).asJsoup()
         return MangasPage(document.select(".entry-ma").map(::mangaFromCard), false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = listPage(pageUrl(page, "browse"))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = listPage(pageUrl(page, "browse"))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotEmpty()) {
@@ -43,7 +43,7 @@ abstract class Rawfree : ZingBase() {
             return MangasPage(mangas, mangas.isNotEmpty())
         }
         val genre = filters.firstInstanceOrNull<GenreFilter>()?.value
-            ?: return getLatestUpdates(page)
+            ?: return getLatestMangaList(page)
         return listPage(pageUrl(page, CATEGORY_PATH, genre))
     }
 
@@ -72,11 +72,11 @@ abstract class Rawfree : ZingBase() {
     override fun parseDetails(document: Document) = SManga.create().apply {
         val info = document.selectFirst(".ma-box")!!
         title = info.selectFirst("h1.name")!!.text().removeTitleSuffix()
-        thumbnail_url = info.selectFirst(".main-thumb img")?.absUrl("src")
+        thumbnailUrl = info.selectFirst(".main-thumb img")?.absUrl("src")
         genre = info.select(".genres-wrap a").joinToString { it.text() }.ifEmpty { null }
         status = when (info.selectFirst("h1.name + span")?.text()) {
-            "OnGoing" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "OnGoing" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .info(info.selectFirst("div:has(> h1.name) + p")?.textOrNull())
@@ -89,7 +89,7 @@ abstract class Rawfree : ZingBase() {
             val link = element.selectFirst("a")!!
             setUrlWithoutDomain(link.absUrl("href"))
             name = link.text()
-            date_upload = DATE_FORMAT.tryParseDate(element.selectFirst(".date")?.text(), ZONE)
+            dateUpload = DATE_FORMAT.tryParseDate(element.selectFirst(".date")?.text(), ZONE)
         }
     }
 
@@ -128,7 +128,7 @@ abstract class Rawfree : ZingBase() {
         val link = element.selectFirst(".ma-name a")!!
         setUrlWithoutDomain(link.absUrl("href"))
         title = link.text().removeTitleSuffix()
-        thumbnail_url = element.selectFirst(".thumb img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst(".thumb img")?.absUrl("src")
     }
 
     companion object {

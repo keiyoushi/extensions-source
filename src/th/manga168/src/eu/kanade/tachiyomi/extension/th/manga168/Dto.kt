@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.th.manga168
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
@@ -32,7 +32,7 @@ class ApiMangaDto(
     fun toSManga() = SManga.create().apply {
         url = "/manga/$slug"
         title = this@ApiMangaDto.title
-        thumbnail_url = coverImage?.ifEmpty { null }
+        thumbnailUrl = coverImage?.ifEmpty { null }
     }
 }
 
@@ -65,7 +65,7 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         url = "/manga/$slug"
         title = this@SeriesDto.title
-        thumbnail_url = coverImage?.ifEmpty { null }
+        thumbnailUrl = coverImage?.ifEmpty { null }
     }
 }
 

@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.pt.mediocretoons
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
@@ -58,7 +58,7 @@ class MangaDto(
         // Same url format as 1.4, so existing library entries and chapters keep matching
         url = "/obra/$id"
         title = nome
-        thumbnail_url = coverUrl(id, imagem)
+        thumbnailUrl = coverUrl(id, imagem)
     }
 }
 
@@ -76,15 +76,15 @@ class MangaDetailsDto(
     fun toSManga() = SManga.create().apply {
         url = "/obra/$id"
         title = nome
-        thumbnail_url = coverUrl(id, imagem)
+        thumbnailUrl = coverUrl(id, imagem)
         description = descriptionMarkdown()
         genre = tags.joinToString { it.nome }
         this.status = when (this@MangaDetailsDto.status?.lowercase()) {
-            "em_lancamento" -> SManga.ONGOING
-            "finalizado" -> SManga.COMPLETED
-            "hiato" -> SManga.ON_HIATUS
-            "cancelado" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "em_lancamento" -> SManga.Status.ONGOING
+            "finalizado" -> SManga.Status.COMPLETED
+            "hiato" -> SManga.Status.ON_HIATUS
+            "cancelado" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -93,7 +93,7 @@ class MangaDetailsDto(
         .altTitles(parseAltTitles(alternativeTitles), "Nomes alternativos")
         .build()
 
-    fun toChapterList() = capitulos.map(ChapterDto::toSChapter).sortedByDescending(SChapter::chapter_number)
+    fun toChapterList() = capitulos.map(ChapterDto::toSChapter).sortedByDescending(SChapter::chapterNumber)
 
     @Serializable
     class TagDto(
@@ -111,8 +111,8 @@ class MangaDetailsDto(
         fun toSChapter() = SChapter.create().apply {
             url = "/capitulo/$id"
             name = nome
-            chapter_number = num
-            date_upload = Instant.tryParse(lancadoEm ?: criadoEm)
+            chapterNumber = num
+            dateUpload = Instant.tryParse(lancadoEm ?: criadoEm)
         }
     }
 }

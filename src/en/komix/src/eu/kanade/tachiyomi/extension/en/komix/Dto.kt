@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.komix
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -24,7 +24,7 @@ class BrowseMangaDto(
     fun toSManga(baseUrl: HttpUrl) = SManga.create().apply {
         url = slug
         title = this@BrowseMangaDto.title.trim()
-        thumbnail_url = coverImage?.let { baseUrl.resolve(it)?.toString() }
+        thumbnailUrl = coverImage?.let { baseUrl.resolve(it)?.toString() }
     }
 }
 
@@ -87,13 +87,13 @@ class MangaDto(
             .ifEmpty { null }
             ?.joinToString()
         status = when (this@MangaDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled", "dropped" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled", "dropped" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
-        thumbnail_url = coverImage?.let { baseUrl.resolve(it)?.toString() }
+        thumbnailUrl = coverImage?.let { baseUrl.resolve(it)?.toString() }
     }
 }
 
@@ -110,7 +110,7 @@ class ChapterDto(
             .addPathSegment("title")
             .addPathSegment(mangaSlug)
             .addPathSegment("chapter")
-            .addPathSegment(chapterNumber.toString().removeSuffix(".0"))
+            .addPathSegment(this@ChapterDto.chapterNumber.toString().removeSuffix(".0"))
             .apply { group?.let { addQueryParameter("group", it) } }
             .build()
         url = buildString {
@@ -119,7 +119,7 @@ class ChapterDto(
         }
         name = title
         scanlator = group?.takeUnless { it == "(none)" }
-        date_upload = Instant.tryParse(releaseDate ?: createdAt)
+        dateUpload = Instant.tryParse(releaseDate ?: createdAt)
     }
 }
 

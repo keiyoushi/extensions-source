@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.all.lemoon
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -39,7 +39,7 @@ class ComicDto(
     fun toSManga() = SManga.create().apply {
         url = publicId
         title = this@ComicDto.title
-        thumbnail_url = coverImage?.url
+        thumbnailUrl = coverImage?.url
     }
 }
 
@@ -56,7 +56,7 @@ class ComicDetailsDto(
     fun toSManga() = SManga.create().apply {
         url = publicId
         title = this@ComicDetailsDto.title
-        thumbnail_url = coverImage?.url
+        thumbnailUrl = coverImage?.url
         author = comic.createdBy.profile?.displayName
         description = MarkdownDescription.Builder()
             .description(this@ComicDetailsDto.description)
@@ -64,13 +64,13 @@ class ComicDetailsDto(
             .build()
         genre = comic.categories.joinToString { genreName(it) }.ifEmpty { null }
         status = when (this@ComicDetailsDto.status) {
-            "published" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "paused" -> SManga.ON_HIATUS
-            "canceled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "published" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "paused" -> SManga.Status.ON_HIATUS
+            "canceled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
-        update_strategy = if (status == SManga.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
+        updateStrategy = if (status == SManga.Status.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
     }
 }
 
@@ -104,8 +104,8 @@ class EpisodeDto(
     fun toSChapter() = SChapter.create().apply {
         url = "/series/$comicId/$publicId"
         name = if (isLocked || isMemberLocked || isMature) "🔒 $title" else title
-        chapter_number = position.toFloat()
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = position.toFloat()
+        dateUpload = Instant.tryParse(publishedAt)
         memo = buildJsonObject {
             put("locked", isLocked || isMemberLocked)
             put("mature", isMature)

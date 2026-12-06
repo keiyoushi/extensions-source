@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.vi.nettruyenzz
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -25,19 +25,19 @@ import org.jsoup.nodes.Element
 @Source
 abstract class NetTruyenZZ : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".rank-list a.rank-item").map { item ->
             SManga.create().apply {
                 setUrlWithoutDomain(item.absUrl("href"))
                 title = item.selectFirst(".rank-name")!!.text()
-                thumbnail_url = item.selectFirst(".rank-thumb")?.backgroundImage()
+                thumbnailUrl = item.selectFirst(".rank-thumb")?.backgroundImage()
             }
         }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(page, "", ALL_GENRES, "")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(page, "", ALL_GENRES, "")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = getMangaList(
         page,
@@ -59,7 +59,7 @@ abstract class NetTruyenZZ : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.selectFirst(".manga-title")!!.text()
-                thumbnail_url = link.selectFirst(".cover-bg")?.backgroundImage()
+                thumbnailUrl = link.selectFirst(".cover-bg")?.backgroundImage()
             }
         }
         // The pager's links drop the query: only the next link's presence counts
@@ -79,7 +79,7 @@ abstract class NetTruyenZZ : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -107,12 +107,12 @@ abstract class NetTruyenZZ : KeiSource() {
 
     private fun SManga.parseDetails(document: Document) {
         title = document.selectFirst("h1.manga-main-title")!!.text()
-        thumbnail_url = document.selectFirst("img.cover-img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("img.cover-img")?.absUrl("src")
         genre = document.select(".genre-tags a.genre-tag").joinToString { it.text() }.ifEmpty { null }
         status = when (document.statValue("Tình trạng")?.lowercase()) {
-            "đang tiến hành" -> SManga.ONGOING
-            "đã hoàn thành" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "đang tiến hành" -> SManga.Status.ONGOING
+            "đã hoàn thành" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         // Series without a summary get the template of the site the data comes from
         val summary = document.selectFirst(".panel-text")?.takeUnless { SEO_SUMMARY in it.text() }
@@ -129,7 +129,7 @@ abstract class NetTruyenZZ : KeiSource() {
     private fun Element.toSChapter() = SChapter.create().apply {
         setUrlWithoutDomain(absUrl("href"))
         name = selectFirst(".chapter-title")!!.text()
-        date_upload = parseRelativeDate(selectFirst(".chapter-time")?.text())
+        dateUpload = parseRelativeDate(selectFirst(".chapter-time")?.text())
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

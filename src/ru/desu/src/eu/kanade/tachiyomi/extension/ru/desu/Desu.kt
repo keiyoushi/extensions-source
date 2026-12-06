@@ -4,17 +4,17 @@ import android.widget.Toast
 import androidx.preference.ListPreference
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -87,7 +87,7 @@ abstract class Desu :
                 name
             }
             manga.url = "/$id"
-            manga.thumbnail_url = cover.preview
+            manga.thumbnailUrl = cover.preview
             val totalVotes = score?.votes ?: 0L
             manga.description = if (isEng.equals("rus")) {
                 name
@@ -97,17 +97,17 @@ abstract class Desu :
                 totalVotes + ")\n" + altName + description
             manga.genre = ("$category, $rawAgeStop, $genresStr").split(", ").filter { it.isNotEmpty() }.joinToString { it.trim() }
             manga.status = when (trans_status) {
-                "continued" -> SManga.ONGOING
+                "continued" -> SManga.Status.ONGOING
 
-                "completed" -> SManga.COMPLETED
+                "completed" -> SManga.Status.COMPLETED
 
                 else -> when (status) {
-                    "ongoing" -> SManga.ONGOING
+                    "ongoing" -> SManga.Status.ONGOING
 
-                    "released" -> SManga.COMPLETED
+                    "released" -> SManga.Status.COMPLETED
 
-                    //  "copyright" -> SManga.LICENSED  Hides available chapters!
-                    else -> SManga.UNKNOWN
+                    //  "copyright" -> SManga.Status.LICENSED  Hides available chapters!
+                    else -> SManga.Status.UNKNOWN
                 }
             }
             manga.author = authorsStr
@@ -197,7 +197,7 @@ abstract class Desu :
             } else {
                 originalName.ifEmpty { russianName }
             }
-            thumbnail_url = cover
+            thumbnailUrl = cover
         }
     }
 
@@ -232,16 +232,16 @@ abstract class Desu :
         return SManga.create().apply {
             url = "/$id"
             title = if (isEng.equals("rus")) russianName else originalName
-            thumbnail_url = cover
+            thumbnailUrl = cover
         }
     }
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", FilterList(OrderBy(ORDER_POPULAR)))
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList(OrderBy(ORDER_POPULAR)))
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", FilterList(OrderBy(ORDER_UPDATED)))
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", FilterList(OrderBy(ORDER_UPDATED)))
 
     // ============================== Manga/Chapters ===============================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -269,8 +269,8 @@ abstract class Desu :
                             put("mangaUrl", manga.url)
                             put("viewUrl", chapter.view_url)
                         }
-                        chapter_number = chapter.number.toFloatOrNull() ?: -1f
-                        date_upload = chapter.publish_date.times(1000L)
+                        chapterNumber = chapter.number.toFloatOrNull() ?: -1f
+                        dateUpload = chapter.publish_date.times(1000L)
                     }
                 }
             }
@@ -313,7 +313,7 @@ abstract class Desu :
             val tmpManga = SManga.create().apply {
                 this.url = "/${url.pathSegments[1].substringAfterLast(".")}"
             }
-            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
         return null
     }

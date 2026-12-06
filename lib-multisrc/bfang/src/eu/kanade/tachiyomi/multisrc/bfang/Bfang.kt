@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.multisrc.bfang
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -54,7 +54,7 @@ abstract class Bfang : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/manga".toHttpUrl().newBuilder()
             .addQueryParameter("sort", "views_desc")
             .addQueryParameter("page", page.toString())
@@ -65,7 +65,7 @@ abstract class Bfang : KeiSource() {
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/manga".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .build()
@@ -77,7 +77,7 @@ abstract class Bfang : KeiSource() {
         val linkElement = element.selectFirst("a[href^=/manga/]")!!
         setUrlWithoutDomain(linkElement.absUrl("href"))
         title = getFullListTitle(element)
-        thumbnail_url = element.selectFirst("img")?.let {
+        thumbnailUrl = element.selectFirst("img")?.let {
             it.absUrl("data-src").ifEmpty { it.absUrl("src") }
         }
     }
@@ -136,7 +136,7 @@ abstract class Bfang : KeiSource() {
 
         val slug = url.pathSegments.getOrNull(1) ?: return null
         val manga = SManga.create().apply { setUrlWithoutDomain("/manga/$slug") }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga()
+        return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
     // ============================== Details ===============================
@@ -166,10 +166,10 @@ abstract class Bfang : KeiSource() {
             )
             .build()
         status = parseStatus(document.selectFirst(".manga-status-pill")?.text())
-        thumbnail_url = document.selectFirst(".detail-cover img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".detail-cover img")?.absUrl("src")
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -182,11 +182,11 @@ abstract class Bfang : KeiSource() {
         )
     }
 
-    private fun parseStatus(status: String?): Int = when (status) {
-        "Còn tiếp" -> SManga.ONGOING
-        "Hoàn thành" -> SManga.COMPLETED
-        "Tạm dừng" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when (status) {
+        "Còn tiếp" -> SManga.Status.ONGOING
+        "Hoàn thành" -> SManga.Status.COMPLETED
+        "Tạm dừng" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     // ============================== Chapters ==============================
@@ -228,7 +228,7 @@ abstract class Bfang : KeiSource() {
                 ?.trim()
                 ?.ifEmpty { null }
 
-            date_upload = parseRelativeDate(relativeDate).takeIf { it != 0L }
+            dateUpload = parseRelativeDate(relativeDate).takeIf { it != 0L }
                 ?: dateFormat.tryParseDate(absoluteDate)
         }
     }
@@ -443,7 +443,7 @@ abstract class Bfang : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
         return listOf("manga-related-author-title", "manga-related-similar-title")
             .flatMap { sectionId ->
@@ -461,7 +461,7 @@ abstract class Bfang : KeiSource() {
         return SManga.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             this.title = title
-            thumbnail_url = card.selectFirst("img")?.absUrl("src")
+            thumbnailUrl = card.selectFirst("img")?.absUrl("src")
         }
     }
 

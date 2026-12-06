@@ -2,14 +2,14 @@ package eu.kanade.tachiyomi.multisrc.fuzzydoodle
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -26,7 +26,7 @@ import java.util.Calendar
 abstract class FuzzyDoodle : KeiSource() {
 
     // Popular
-    override suspend fun getPopularManga(page: Int) = popularMangaParse(client.get("$baseUrl/manga?page=$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int) = popularMangaParse(client.get("$baseUrl/manga?page=$page", Fetch.DOCUMENT).asJsoup())
 
     open fun popularMangaSelector() = "div#card-real"
     open fun popularMangaNextPageSelector() = "ul.pagination > li:last-child:not(.pagination-disabled)"
@@ -42,13 +42,13 @@ abstract class FuzzyDoodle : KeiSource() {
     open fun popularMangaFromElement(element: Element) = SManga.create().apply {
         setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
         title = element.selectFirst("h2.text-sm")!!.text()
-        thumbnail_url = element.selectFirst("img")?.imgAttr()
+        thumbnailUrl = element.selectFirst("img")?.imgAttr()
     }
 
     // latest
     protected open val latestFromHomePage = false
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = if (latestFromHomePage) latestHomePageUrl(page) else latestPageUrl(page)
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         val entries = document.select(latestUpdatesSelector())
@@ -137,7 +137,7 @@ abstract class FuzzyDoodle : KeiSource() {
     }
 
     // details and chapters come from the same page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -151,7 +151,7 @@ abstract class FuzzyDoodle : KeiSource() {
     protected open fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
         val genres = mutableListOf<String>()
         with(document.selectFirst("main > section > div")!!) {
-            thumbnail_url = selectFirst("div.relative img")?.imgAttr()
+            thumbnailUrl = selectFirst("div.relative img")?.imgAttr()
             title = selectFirst("div.flex > h1, div.flex > h2")!!.ownText()
             genres.addAll(select("div.flex > a.inline-block").eachText())
             description = buildString {
@@ -178,15 +178,15 @@ abstract class FuzzyDoodle : KeiSource() {
         genre = genres.joinToString()
     }
 
-    protected open fun String?.parseStatus(): Int {
-        this ?: return SManga.UNKNOWN
+    protected open fun String?.parseStatus(): SManga.Status {
+        this ?: return SManga.Status.UNKNOWN
 
         return when {
-            listOf("ongoing", "مستمر", "en cours").any { contains(it, true) } -> SManga.ONGOING
-            listOf("dropped", "cancelled", "متوقف").any { contains(it, true) } -> SManga.CANCELLED
-            listOf("completed", "مكتمل", "terminé").any { contains(it, true) } -> SManga.COMPLETED
-            listOf("hiatus").any { contains(it, true) } -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            listOf("ongoing", "مستمر", "en cours").any { contains(it, true) } -> SManga.Status.ONGOING
+            listOf("dropped", "cancelled", "متوقف").any { contains(it, true) } -> SManga.Status.CANCELLED
+            listOf("completed", "مكتمل", "terminé").any { contains(it, true) } -> SManga.Status.COMPLETED
+            listOf("hiatus").any { contains(it, true) } -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -219,7 +219,7 @@ abstract class FuzzyDoodle : KeiSource() {
     open fun chapterFromElement(element: Element) = SChapter.create().apply {
         setUrlWithoutDomain(element.absUrl("href"))
         name = element.selectFirst("#item-title, span")!!.ownText()
-        date_upload = element.selectFirst("span.text-gray-500")?.text().parseRelativeDate()
+        dateUpload = element.selectFirst("span.text-gray-500")?.text().parseRelativeDate()
     }
 
     // from madara

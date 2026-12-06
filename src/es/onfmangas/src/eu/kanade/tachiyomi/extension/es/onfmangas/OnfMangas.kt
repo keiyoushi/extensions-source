@@ -6,17 +6,17 @@ import androidx.preference.SwitchPreferenceCompat
 import app.cash.quickjs.QuickJs
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.JSON_MEDIA_TYPE
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
@@ -111,7 +111,7 @@ abstract class OnfMangas :
 
     private val authorPlaceholders = setOf("Autor Desconocido", "Desconocido", "Sin dato")
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/populares.php", Fetch.DOCUMENT).asJsoup()
         // The podium lists #2 before #1
         val entries = document.select("a.pop-podium-card.gold") + document.select("a.pop-podium-card:not(.gold), a.pop-card")
@@ -119,13 +119,13 @@ abstract class OnfMangas :
             SManga.create().apply {
                 title = element.selectFirst(".pop-podium-name, .pop-name")!!.text()
                 setUrlWithoutDomain(element.attr("abs:href"))
-                thumbnail_url = element.selectFirst("img")?.attrOrNull("abs:src")
+                thumbnailUrl = element.selectFirst("img")?.attrOrNull("abs:src")
             }
         }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/mangas.php".toHttpUrl().newBuilder()
@@ -142,7 +142,7 @@ abstract class OnfMangas :
             SManga.create().apply {
                 title = element.selectFirst(".manga-title")!!.text()
                 setUrlWithoutDomain(element.selectFirst("a")!!.attr("abs:href"))
-                thumbnail_url = element.selectFirst(".card-cover img")?.attrOrNull("abs:src")
+                thumbnailUrl = element.selectFirst(".card-cover img")?.attrOrNull("abs:src")
             }
         }
         val hasNextPage = document.selectFirst(".pagination a.page-btn:contains(Siguiente)") != null
@@ -160,7 +160,7 @@ abstract class OnfMangas :
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -178,13 +178,13 @@ abstract class OnfMangas :
             .altTitles(document.select(".onf-alt-desktop .mal-alt-titulo").eachText(), "Nombres alternativos")
             .build()
         genre = document.select(".genre-tag").eachText().joinToString().ifEmpty { null }
-        thumbnail_url = document.selectFirst(".manga-poster")?.attrOrNull("abs:src")
+        thumbnailUrl = document.selectFirst(".manga-poster")?.attrOrNull("abs:src")
 
         val statusText = document.selectLast(".manga-meta span")?.text().orEmpty().lowercase()
         status = when {
-            "emisión" in statusText -> SManga.ONGOING
-            "finalizado" in statusText -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "emisión" in statusText -> SManga.Status.ONGOING
+            "finalizado" in statusText -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

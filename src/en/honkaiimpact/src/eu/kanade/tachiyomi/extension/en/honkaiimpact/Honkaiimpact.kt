@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.honkaiimpact
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import okhttp3.OkHttpClient
@@ -25,13 +25,13 @@ abstract class Honkaiimpact : KeiSource() {
         .followRedirects(true)
 
     // Popular
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mangas = client.get("$baseUrl/book", Fetch.DOCUMENT).asJsoup().select("a[href*=book]").map { it.toSManga() }
         return MangasPage(mangas, false)
     }
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // Search
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -45,7 +45,7 @@ abstract class Honkaiimpact : KeiSource() {
     }
 
     // Manga details
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -58,7 +58,7 @@ abstract class Honkaiimpact : KeiSource() {
     private suspend fun fetchMangaDetails(manga: SManga): SManga {
         val document = client.get(baseUrl + manga.url, Fetch.DOCUMENT).asJsoup()
         return SManga.create().apply {
-            thumbnail_url = document.select("img.cover").attr("abs:src")
+            thumbnailUrl = document.select("img.cover").attr("abs:src")
             description = document.select("div.detail_info1").text()
             title = document.select("div.title").text()
         }
@@ -75,6 +75,6 @@ abstract class Honkaiimpact : KeiSource() {
     private fun org.jsoup.nodes.Element.toSManga() = SManga.create().apply {
         setUrlWithoutDomain(attr("abs:href"))
         title = select(".container-title").text()
-        thumbnail_url = select(".container-cover img").attr("abs:src")
+        thumbnailUrl = select(".container-cover img").attr("abs:src")
     }
 }

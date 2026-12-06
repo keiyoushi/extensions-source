@@ -1,17 +1,17 @@
 package eu.kanade.tachiyomi.extension.ar.peachbl
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -34,9 +34,9 @@ abstract class PeachBL : KeiSource() {
     // The image script throttles readers who go too fast
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 3) { it.encodedPath.endsWith("/img.php") }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = mangaListParse(page, "most_viewed")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = mangaListParse(page, "most_viewed")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = mangaListParse(page, "latest_chapter")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = mangaListParse(page, "latest_chapter")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val genres = filters.firstInstanceOrNull<GenreFilter>()?.state.orEmpty()
@@ -61,7 +61,7 @@ abstract class PeachBL : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(card.selectFirst("a.cover-link")!!.absUrl("href"))
                 title = card.selectFirst(".title-text")!!.text()
-                thumbnail_url = card.selectFirst("img.cover-image")?.absUrl("src")
+                thumbnailUrl = card.selectFirst("img.cover-image")?.absUrl("src")
             }
         }
         return MangasPage(mangas, document.selectFirst(".rf-pagination a.next") != null)
@@ -80,7 +80,7 @@ abstract class PeachBL : KeiSource() {
         return mangaDetailsParse(document).apply { setUrlWithoutDomain(seriesUrl.toString()) }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -94,7 +94,7 @@ abstract class PeachBL : KeiSource() {
                     append(link.selectFirst(".chapter-number")!!.text())
                     link.selectFirst(".chapter-type")?.text()?.let { append(" ($it)") }
                 }
-                date_upload = DATE_FORMAT.tryParseDate(link.selectFirst(".chapter-date")?.text(), ZoneOffset.UTC)
+                dateUpload = DATE_FORMAT.tryParseDate(link.selectFirst(".chapter-date")?.text(), ZoneOffset.UTC)
             }
         }
         return SMangaUpdate(mangaDetailsParse(document).apply { url = manga.url }, chapterList)
@@ -102,7 +102,7 @@ abstract class PeachBL : KeiSource() {
 
     private fun mangaDetailsParse(document: Document) = SManga.create().apply {
         title = document.selectFirst("h1.wt-title")!!.text()
-        thumbnail_url = document.selectFirst("img[fifulocal-featured]")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("img[fifulocal-featured]")?.absUrl("src")
         val details = document.select(".wt-detail-row").mapNotNull { row ->
             val key = row.selectFirst(".wt-detail-key")?.text() ?: return@mapNotNull null
             val value = row.selectFirst(".wt-detail-val") ?: return@mapNotNull null
@@ -112,10 +112,10 @@ abstract class PeachBL : KeiSource() {
         artist = details["الرسّام"]?.text()
         author = details["الكاتب"]?.text()
         status = when (details["الحالة"]?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "stopped" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "stopped" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         // The site joins the alternative names with spaces, so they can't be split into a list
         description = MarkdownDescription.Builder()

@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.pt.dropescan
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.parseAs
@@ -25,9 +25,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 @Source
 abstract class DropeScan : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = obras(page) {}
+    override suspend fun getPopularMangaList(page: Int): MangasPage = obras(page) {}
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$API_URL/chapters/recent".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .build()
@@ -68,10 +68,10 @@ abstract class DropeScan : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.size < 2 || url.pathSegments[0] != "obras") return null
 
         val manga = SManga.create().apply { this.url = "/obras/${url.pathSegments[1]}" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -91,7 +91,7 @@ abstract class DropeScan : KeiSource() {
 
         return client.get("$API_URL/obras/$obraId/chapters", Fetch.XHR.from(mangaUrl)).parseAs<DataDto<ChapterListDto>>().data.chapters
             .map { it.toSChapter(obraId) }
-            .sortedByDescending { it.chapter_number }
+            .sortedByDescending { it.chapterNumber }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

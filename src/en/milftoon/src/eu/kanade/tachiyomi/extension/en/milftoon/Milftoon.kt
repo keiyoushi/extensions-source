@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.milftoon
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -61,16 +61,16 @@ abstract class Milftoon : KeiSource() {
                 title = item.title
                 author = item.author
                 setUrlWithoutDomain("/comics/${item.slug}")
-                thumbnail_url = item.coverPath?.let { cdnUrl + it }
+                thumbnailUrl = item.coverPath?.let { cdnUrl + it }
             }
         }
         val hasNext = data.page * data.pageSize < data.total
         return MangasPage(mangas, hasNext)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList("views", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("views", page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList("latest", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList("latest", page)
 
     private suspend fun getMangaList(orderBy: String, page: Int): MangasPage {
         val url = "$baseUrl/manga_list/all".toHttpUrl().newBuilder()
@@ -82,7 +82,7 @@ abstract class Milftoon : KeiSource() {
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        if (query.isBlank()) return getLatestUpdates(page)
+        if (query.isBlank()) return getLatestMangaList(page)
         val url = "$baseUrl/search_result".toHttpUrl().newBuilder()
             .addQueryParameter("keyword", query)
             .addQueryParameter("page", page.toString())
@@ -95,10 +95,10 @@ abstract class Milftoon : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "comics") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
         val manga = SManga.create().apply { this.url = "/comics/$slug" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -115,11 +115,11 @@ abstract class Milftoon : KeiSource() {
                 .build()
             genre = (comic.genres + comic.tags).map { it.name }.distinct().joinToString().ifEmpty { null }
             status = when (comic.status) {
-                "ongoing" -> SManga.ONGOING
-                "end" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "end" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
-            thumbnail_url = comic.coverPath?.let { cdnUrl + it }
+            thumbnailUrl = comic.coverPath?.let { cdnUrl + it }
         }
         // Keeps the bare comic url for this chapter so library entries saved before chapter urls still match
         val landingSlug = route.data.chapter?.slug
@@ -127,7 +127,7 @@ abstract class Milftoon : KeiSource() {
             SChapter.create().apply {
                 name = listOfNotNull(chapter.name, chapter.nameExtend).filter { it.isNotBlank() }.joinToString(" ")
                 url = if (chapter.slug == landingSlug) manga.url else "${manga.url}/${chapter.slug}"
-                date_upload = Instant.tryParse(chapter.publishedAt)
+                dateUpload = Instant.tryParse(chapter.publishedAt)
             }
         }.asReversed()
         return SMangaUpdate(details, chapterList)

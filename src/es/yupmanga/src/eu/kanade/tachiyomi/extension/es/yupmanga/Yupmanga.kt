@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.extension.es.yupmanga
 
 import android.webkit.WebResourceResponse
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -47,9 +47,9 @@ abstract class Yupmanga : KeiSource() {
             .set("X-Requested-With", "XMLHttpRequest")
             .build()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseSeriesList(client.get("$baseUrl/top", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseSeriesList(client.get("$baseUrl/top", Fetch.DOCUMENT).asJsoup())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseSeriesList(client.get("$baseUrl/?page=$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseSeriesList(client.get("$baseUrl/?page=$page", Fetch.DOCUMENT).asJsoup())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.length < 3) {
@@ -78,7 +78,7 @@ abstract class Yupmanga : KeiSource() {
                 SManga.create().apply {
                     this.title = title
                     url = id
-                    thumbnail_url = element.selectFirst("img.object-cover")?.attr("abs:src")
+                    thumbnailUrl = element.selectFirst("img.object-cover")?.attr("abs:src")
                 }
             } ?: emptyList()
         val hasNextPage = document.selectFirst("div.flex > a:contains(Siguiente)") != null
@@ -87,7 +87,7 @@ abstract class Yupmanga : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/series.php?id=${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -113,16 +113,16 @@ abstract class Yupmanga : KeiSource() {
             genre = container.select("a.genre-tag").joinToString { genre ->
                 genre.text().replaceFirstChar { it.uppercase() }
             }
-            thumbnail_url = document.selectFirst("meta[property=og:image]")?.attr("content")
+            thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
         }
     }
 
-    private fun Element?.parseStatus(): Int = when (this?.text()?.lowercase()) {
-        "activo" -> SManga.ONGOING
-        "finalizado" -> SManga.COMPLETED
-        "abandonado" -> SManga.CANCELLED
-        "pausado" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+    private fun Element?.parseStatus(): SManga.Status = when (this?.text()?.lowercase()) {
+        "activo" -> SManga.Status.ONGOING
+        "finalizado" -> SManga.Status.COMPLETED
+        "abandonado" -> SManga.Status.CANCELLED
+        "pausado" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     private suspend fun fetchChapterList(mangaId: String): List<SChapter> {
@@ -158,7 +158,7 @@ abstract class Yupmanga : KeiSource() {
         SChapter.create().apply {
             name = chapterName
             url = "$chapterKey#$mangaId"
-            chapter_number = chapterKey.toFloat()
+            chapterNumber = chapterKey.toFloat()
         }
     }
 

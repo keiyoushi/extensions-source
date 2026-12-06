@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.all.hentairun
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
@@ -37,9 +37,9 @@ abstract class HentaiRun : KeiSource() {
             else -> null
         }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(POPULAR_SORT)))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(POPULAR_SORT)))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
@@ -82,10 +82,10 @@ abstract class HentaiRun : KeiSource() {
         if (segments.firstOrNull() !in setOf("gallery", "view")) return null
         val id = segments.getOrNull(1)?.takeIf { it.all(Char::isDigit) } ?: return null
         val manga = SManga.create().apply { this.url = "/gallery/$id/" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -104,7 +104,7 @@ abstract class HentaiRun : KeiSource() {
     private fun Document.toSManga(path: String) = SManga.create().apply {
         url = path
         title = selectFirst("h1")!!.text()
-        thumbnail_url = selectFirst("a[href^=/view/] img")?.absUrl("src")
+        thumbnailUrl = selectFirst("a[href^=/view/] img")?.absUrl("src")
         val artists = info("Artists")
         author = artists.ifEmpty { info("Groups") }.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
@@ -117,8 +117,8 @@ abstract class HentaiRun : KeiSource() {
             .field("Category", info("Category"))
             .field("Pages", select("span:containsOwn(Pages:) + span").text())
             .build()
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     // The names under a heading of the gallery's details, such as "Tags" or "Artists"
@@ -143,7 +143,7 @@ abstract class HentaiRun : KeiSource() {
                 setUrlWithoutDomain(link.absUrl("href"))
                 // Titles in lists are escaped twice
                 title = Parser.unescapeEntities(link.attr("aria-label"), false)
-                thumbnail_url = link.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = link.selectFirst("img")?.absUrl("src")
             }
         }
         // The last page of a list has no "Next" link (a button in search results)

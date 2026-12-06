@@ -13,16 +13,16 @@ import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.UnmeteredSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -113,9 +113,9 @@ class Komga(
         dns(Dns.SYSTEM) // don't use DNS over HTTPS as it breaks IP addressing
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SeriesSort(Filter.Sort.Selection(1, true))))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SeriesSort(Filter.Sort.Selection(1, true))))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SeriesSort(Filter.Sort.Selection(3, false))))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SeriesSort(Filter.Sort.Selection(3, false))))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (baseUrl.isBlank()) throw Exception("Set Address in Settings")
@@ -207,7 +207,7 @@ class Komga(
         return MangasPage(data.content.map { it.toSManga(baseUrl) }, !data.last)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -256,13 +256,13 @@ class Komga(
             val book = response.parseAs<BookDto>()
             return listOf(
                 SChapter.create().apply {
-                    chapter_number = 1F
+                    chapterNumber = 1F
                     this.url = "$baseUrl/api/v1/books/${book.id}"
                     name = book.getChapterName(chapterNameTemplate, isFromReadList = true, manga.title)
                     scanlator = book.metadata.authors
                         .filter { it.role == "translator" }
                         .joinToString(separator) { it.name }
-                    date_upload = parseDate(
+                    dateUpload = parseDate(
                         book.metadata.releaseDate
                             ?: book.created
                             ?: book.fileLastModified,
@@ -280,7 +280,7 @@ class Komga(
             }
             .mapIndexed { index, book ->
                 SChapter.create().apply {
-                    chapter_number = if (!isFromReadList) book.metadata.numberSort else index + 1F
+                    chapterNumber = if (!isFromReadList) book.metadata.numberSort else index + 1F
                     this.url = "$baseUrl/api/v1/books/${book.id}"
                     name = book.getChapterName(chapterNameTemplate, isFromReadList, manga.title)
                     scanlator = book.metadata.authors
@@ -289,14 +289,14 @@ class Komga(
                     // XXX: `Book.fileLastModified` actually uses the server's running timezone,
                     // not UTC, even if the timestamp ends with a Z! We cannot determine the
                     // server's timezone, which is why this is a last resort option.
-                    date_upload = parseDate(
+                    dateUpload = parseDate(
                         book.metadata.releaseDate
                             ?: book.created
                             ?: book.fileLastModified,
                     )
                 }
             }
-            .sortedByDescending { it.chapter_number }
+            .sortedByDescending { it.chapterNumber }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.all.wporncomics
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -31,9 +31,9 @@ abstract class WPornComics : KeiSource() {
 
     override val supportsFilterFetching = true
 
-    override suspend fun getPopularManga(page: Int) = fetchList(listUrl("", page, SORT_VIEWS))
+    override suspend fun getPopularMangaList(page: Int) = fetchList(listUrl("", page, SORT_VIEWS))
 
-    override suspend fun getLatestUpdates(page: Int) = fetchList(listUrl("", page, SORT_DATE))
+    override suspend fun getLatestMangaList(page: Int) = fetchList(listUrl("", page, SORT_DATE))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstance<SortFilter>().state
@@ -87,7 +87,7 @@ abstract class WPornComics : KeiSource() {
         val link = selectFirst("> h2.block-name-comix-set > a")!!
         setUrlWithoutDomain(link.absUrl("href"))
         title = link.text().cleanTitle()
-        thumbnail_url = selectFirst(".block-images-comix-set img")?.absUrl("data-src")
+        thumbnailUrl = selectFirst(".block-images-comix-set img")?.absUrl("data-src")
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -100,7 +100,7 @@ abstract class WPornComics : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -110,7 +110,7 @@ abstract class WPornComics : KeiSource() {
         val chapter = SChapter.create().apply {
             url = manga.url
             name = "Chapter"
-            date_upload = DateTimeFormatter.ISO_LOCAL_DATE.tryParseDate(
+            dateUpload = DateTimeFormatter.ISO_LOCAL_DATE.tryParseDate(
                 document.selectFirst("ul.comix-info > li:contains(Date:) > i")?.text(),
             )
         }
@@ -121,7 +121,7 @@ abstract class WPornComics : KeiSource() {
         val heading = selectFirst("h1.block-name-comix")!!.text()
         val info = select("#foot-block-comix-category")
         title = heading.cleanTitle()
-        thumbnail_url = selectFirst(".block-images-comix img")?.absUrl("data-src")
+        thumbnailUrl = selectFirst(".block-images-comix img")?.absUrl("data-src")
         author = info.select("a[href*=/studios/]").joinToString { it.text() }.ifEmpty { null }
         genre = (info.select("a[href*=/categories/]") + info.select("a[href*=/tag_page/]"))
             .map { it.text() }
@@ -132,7 +132,7 @@ abstract class WPornComics : KeiSource() {
         description = MarkdownDescription.Builder()
             .description(selectFirst("#block-comix-grid .mini-description")?.text()?.substringAfter(heading))
             .build()
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

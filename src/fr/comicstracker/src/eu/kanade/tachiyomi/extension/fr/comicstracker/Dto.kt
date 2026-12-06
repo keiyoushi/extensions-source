@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.fr.comicstracker
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
@@ -35,7 +35,7 @@ class EditionCardDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = "/comics/$id"
         title = frenchTitle
-        thumbnail_url = coverUrl(baseUrl, id)
+        thumbnailUrl = coverUrl(baseUrl, id)
     }
 }
 
@@ -47,7 +47,7 @@ class EditionPageDto(
     fun toSManga(baseUrl: String, url: String) = SManga.create().apply {
         this.url = url
         title = edition.frenchTitle
-        thumbnail_url = coverUrl(baseUrl, edition.id)
+        thumbnailUrl = coverUrl(baseUrl, edition.id)
         // The period of the publisher's line, as the site files its editions
         genre = breadcrumbs.firstOrNull()?.firstOrNull()?.label?.substringBefore(" · ")
         description = MarkdownDescription.Builder()
@@ -55,8 +55,8 @@ class EditionPageDto(
             .field("ISBN", edition.isbn)
             .field("Sortie", edition.releaseDate)
             .build()
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     fun toSChapter(url: String) = SChapter.create().apply {
@@ -64,7 +64,7 @@ class EditionPageDto(
         // The app strips the entry's title from chapter names: the edition's would leave nothing
         name = "Édition"
         // A date, or a date and a time
-        date_upload = DATE_FORMAT.tryParseDate(edition.createdAt?.take(10), ZoneOffset.UTC)
+        dateUpload = DATE_FORMAT.tryParseDate(edition.createdAt?.take(10), ZoneOffset.UTC)
         memo = buildJsonObject { put("folder", edition.link) }
     }
 

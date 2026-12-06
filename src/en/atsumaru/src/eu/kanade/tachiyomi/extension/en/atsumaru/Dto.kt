@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.atsumaru
 
 import eu.kanade.tachiyomi.source.model.Filter
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -57,7 +57,7 @@ class MangaDto(
     fun toSManga(baseUrl: String): SManga = SManga.create().apply {
         url = id
         title = this@MangaDto.title
-        thumbnail_url = (largeImage ?: posterMedium?.replace("-medium.", "-large."))?.let { cdnUrl(baseUrl, it) }
+        thumbnailUrl = (largeImage ?: posterMedium?.replace("-medium.", "-large."))?.let { cdnUrl(baseUrl, it) }
     }
 }
 
@@ -92,7 +92,7 @@ class MangaPageDto(
     fun toSManga(baseUrl: String): SManga = SManga.create().apply {
         url = id
         title = this@MangaPageDto.title
-        thumbnail_url = cdnUrl(baseUrl, poster.largeImage)
+        thumbnailUrl = cdnUrl(baseUrl, poster.largeImage)
         author = authors.filter { it.type != "Artist" }.joinToString { it.name }.ifEmpty { null }
         artist = authors.filter { it.type == "Artist" }.joinToString { it.name }.ifEmpty { null }
         genre = buildList {
@@ -102,11 +102,11 @@ class MangaPageDto(
             tags.mapTo(this) { it.name }
         }.distinct().joinToString()
         status = when (this@MangaPageDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "canceled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "canceled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(avgRating?.takeIf { it > 0 })
@@ -199,10 +199,10 @@ class ChapterDto(
 
     fun toSChapter(slug: String, scanlatorName: String? = null): SChapter = SChapter.create().apply {
         url = "$slug/$id"
-        chapter_number = number
+        chapterNumber = number
         name = title
         scanlator = scanlatorName
-        date?.let { date_upload = dateUploadMillis() }
+        date?.let { dateUpload = dateUploadMillis() }
     }
 }
 

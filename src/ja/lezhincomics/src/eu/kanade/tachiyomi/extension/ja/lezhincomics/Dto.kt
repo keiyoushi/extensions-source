@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.lezhincomics
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -54,7 +54,7 @@ class ComicItemDto(
     fun toSManga() = SManga.create().apply {
         url = id
         title = name
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
         author = this@ComicItemDto.author?.joinToString { it.name }?.ifEmpty { null }
         genre = genres(this@ComicItemDto.genre.orEmpty(), tag.orEmpty())
     }
@@ -73,10 +73,10 @@ class ComicDto(
 ) {
     fun toSManga(manga: SManga) = manga.apply {
         title = name
-        thumbnail_url = cover
+        thumbnailUrl = cover
         author = this@ComicDto.author.data.joinToString { it.name }.ifEmpty { null }
         genre = genres(this@ComicDto.genre.data, tag.data)
-        status = if (tag.data.any { it.name == "完結" }) SManga.COMPLETED else SManga.UNKNOWN
+        status = if (tag.data.any { it.name == "完結" }) SManga.Status.COMPLETED else SManga.Status.UNKNOWN
         description = MarkdownDescription.Builder()
             .description(this@ComicDto.description?.let { Jsoup.parseBodyFragment(it).body() })
             .field("出版社", publisher?.name)

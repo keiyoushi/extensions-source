@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.yurivan
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -32,7 +32,7 @@ class FeedItem(
     fun toSManga() = SManga.create().apply {
         url = id
         title = this@FeedItem.title
-        thumbnail_url = thumbUrl
+        thumbnailUrl = thumbUrl
     }
 }
 
@@ -52,13 +52,13 @@ class ComicSeriesDto(
     fun toSManga(id: String) = SManga.create().apply {
         url = id
         title = name
-        thumbnail_url = image
+        thumbnailUrl = image
         author = this@ComicSeriesDto.author?.name
         genre = keywords
         status = when (creativeWorkStatus?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(aggregateRating?.ratingValue, max = 5, votes = aggregateRating?.ratingCount)
@@ -95,7 +95,7 @@ class ChapterDto(
     fun toSChapter(storyId: String) = SChapter.create().apply {
         url = id
         name = title?.takeIf { it.isNotBlank() } ?: "Chapter ${chapterIndex + 1}"
-        date_upload = Instant.tryParse(createdAt)
+        dateUpload = Instant.tryParse(createdAt)
         memo = buildJsonObject {
             put(MEMO_STORY_ID, storyId)
             put(MEMO_CHAPTER_INDEX, chapterIndex)

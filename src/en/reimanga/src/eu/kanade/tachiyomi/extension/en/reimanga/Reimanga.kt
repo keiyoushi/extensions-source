@@ -7,17 +7,17 @@ import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
@@ -67,7 +67,7 @@ abstract class Reimanga :
 
     private val spaceRegex = Regex("""\s+""")
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         if (page > 1) {
             val filters = getFilterList().apply {
                 firstInstance<SortFilter>().state = Filter.Sort.Selection(2, false)
@@ -79,7 +79,7 @@ abstract class Reimanga :
         return MangasPage(data.map { it.toSManga(baseUrl) }, true)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", getFilterList())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", getFilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/api/manga".toHttpUrl().newBuilder().apply {
@@ -136,14 +136,14 @@ abstract class Reimanga :
             emptyList(),
             fetchDetails = true,
             fetchChapters = false,
-        ).manga
+        ).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${manga.url}"
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/manga/${chapter.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -187,7 +187,7 @@ abstract class Reimanga :
             SChapter.create().apply {
                 url = "${data.manga.slug}-${data.manga.id}/${chapter.id}"
                 name = chapter.name.replace(spaceRegex, " ").trim()
-                date_upload = Instant.tryParse(
+                dateUpload = Instant.tryParse(
                     chapter.uploadDate ?: chapter.updatedAt ?: chapter.createdAt,
                 )
             }
@@ -196,7 +196,7 @@ abstract class Reimanga :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val mangaId = manga.url.substringAfterLast("-")
         return client.get("$baseUrl/api/manga/$mangaId/similar", Fetch.XHR)
             .parseAs<List<Manga>>()

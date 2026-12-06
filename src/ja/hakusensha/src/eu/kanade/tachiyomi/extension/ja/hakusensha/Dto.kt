@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.hakusensha
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
@@ -33,7 +33,7 @@ class Group(
     fun toSManga() = SManga.create().apply {
         url = productGroupName
         title = productGroupTitle
-        thumbnail_url = coverImage?.toThumbnail()
+        thumbnailUrl = coverImage?.toThumbnail()
         memo = buildJsonObject {
             put("type", type)
         }
@@ -51,7 +51,7 @@ class ProductsResponse(
         author = first.author?.joinToString { it.authorName }
         description = first.introduction
         genre = first.category?.joinToString()
-        thumbnail_url = sorted.last().coverImage?.toThumbnail()
+        thumbnailUrl = sorted.last().coverImage?.toThumbnail()
         memo = buildJsonObject {
             put("type", first.type)
         }
@@ -78,8 +78,8 @@ class Product(
         val lock = if (isLocked(purchased)) "🔒 " else ""
         url = productName
         name = lock + productOrderTitle
-        date_upload = releaseAt ?: 0L
-        chapter_number = productOrder?.toFloat() ?: -1f
+        dateUpload = releaseAt ?: 0L
+        chapterNumber = productOrder?.toFloat() ?: -1f
         memo = buildJsonObject {
             val access = when {
                 productName in purchased -> "bookshelf"

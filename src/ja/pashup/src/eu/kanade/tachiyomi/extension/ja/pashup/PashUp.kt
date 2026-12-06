@@ -4,10 +4,6 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.publus.PublusContent
 import keiyoushi.lib.publus.PublusInterceptor
@@ -15,7 +11,11 @@ import keiyoushi.lib.publus.fetchPages
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
@@ -33,7 +33,7 @@ abstract class PashUp :
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(PublusInterceptor())
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$apiUrl/contents.php".toHttpUrl().newBuilder()
             .addQueryParameter("type", "ranking")
             .addQueryParameter("period", "daily")
@@ -44,7 +44,7 @@ abstract class PashUp :
         return client.get(url, Fetch.DOCUMENT).toMangasPage(page)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$apiUrl/products.php".toHttpUrl().newBuilder()
             .addQueryParameter("type", "update")
             .addQueryParameter("period", "daily")
@@ -80,7 +80,7 @@ abstract class PashUp :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/content/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -98,8 +98,8 @@ abstract class PashUp :
             .filter { it.isAvailable && (!hideLocked || !it.isLocked) }
             .groupBy { it.salesUnit }
 
-        val episodes = products["1"].orEmpty().map { it.toSChapter(manga.url) }.sortedByDescending { it.date_upload }
-        val volumes = products["2"].orEmpty().map { it.toSChapter(manga.url) }.sortedByDescending { it.date_upload }
+        val episodes = products["1"].orEmpty().map { it.toSChapter(manga.url) }.sortedByDescending { it.dateUpload }
+        val volumes = products["2"].orEmpty().map { it.toSChapter(manga.url) }.sortedByDescending { it.dateUpload }
 
         return SMangaUpdate(
             contents.first().toSManga(),

@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.all.v2ph
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.tryParseDate
@@ -35,7 +35,7 @@ abstract class V2ph : KeiSource() {
     }
 
     // ============================== Popular ==============================
-    override suspend fun getPopularManga(page: Int) = popularMangaParse(
+    override suspend fun getPopularMangaList(page: Int) = popularMangaParse(
         client.get(
             "$baseUrl/category/best-quality?page=$page",
             Fetch.DOCUMENT,
@@ -50,7 +50,7 @@ abstract class V2ph : KeiSource() {
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/?page=$page", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("#latest-albums-title ~ .albums-list .card").mapNotNull(::mangaFromElement)
         val hasNextPage = document.selectFirst("ul.pagination li.page-item a:contains(Next)") != null
@@ -61,7 +61,7 @@ abstract class V2ph : KeiSource() {
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.pathSegments.count(String::isNotBlank) < 2) return null
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             SManga.create().apply { this.url = url.encodedPath },
             emptyList(),
             true,
@@ -93,7 +93,7 @@ abstract class V2ph : KeiSource() {
 
     override val supportRelatedMangasBySearch = true
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -110,7 +110,7 @@ abstract class V2ph : KeiSource() {
     private fun parseDetails(document: Document) = SManga.create().apply {
         setUrlWithoutDomain(document.location())
         title = document.selectFirst("h1")!!.text()
-        thumbnail_url = document.selectFirst("[property=og:image]")?.attr("content")
+        thumbnailUrl = document.selectFirst("[property=og:image]")?.attr("content")
 
         author = document.selectFirst("dl dt:contains(Vendor) + dd a")?.text()
         artist = document.selectFirst("dl dt:contains(Model) + dd a")?.text()
@@ -126,15 +126,15 @@ abstract class V2ph : KeiSource() {
             intro?.let(::append)
         }.trim()
 
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     private fun parseChapters(document: Document) = listOf(
         SChapter.create().apply {
             name = "Gallery"
             setUrlWithoutDomain(document.location())
-            date_upload = dateFormat.tryParseDate(
+            dateUpload = dateFormat.tryParseDate(
                 document.selectFirst("dl dt:contains(Date) + dd")?.text(),
             )
         },
@@ -200,7 +200,7 @@ abstract class V2ph : KeiSource() {
         return SManga.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             title = titleEl.text()
-            thumbnail_url = element.selectFirst(".card-cover img")?.attr("abs:src")
+            thumbnailUrl = element.selectFirst(".card-cover img")?.attr("abs:src")
         }
     }
 

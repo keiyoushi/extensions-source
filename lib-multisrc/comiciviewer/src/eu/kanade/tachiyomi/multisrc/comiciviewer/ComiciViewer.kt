@@ -4,14 +4,14 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.boolean
 import keiyoushi.utils.extractNextJs
@@ -41,7 +41,7 @@ abstract class ComiciViewer :
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(ImageInterceptor())
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val result = client.get("$baseUrl$RANKING_PATH", rscHeaders, Fetch.XHR).extractNextJs<RankingResponse> {
             it is JsonObject && (it["className"] as? JsonPrimitive)?.content == "series-list mode-ranking"
         }
@@ -50,7 +50,7 @@ abstract class ComiciViewer :
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int) = client.get("$baseUrl/series/list/up/$page", Fetch.DOCUMENT).toMangasPage()
+    override suspend fun getLatestMangaList(page: Int) = client.get("$baseUrl/series/list/up/$page", Fetch.DOCUMENT).toMangasPage()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -69,7 +69,7 @@ abstract class ComiciViewer :
         val path = filters.firstInstance<CategoryFilter>().value
 
         if (path == RANKING_PATH) {
-            return getPopularManga(page)
+            return getPopularMangaList(page)
         }
 
         return client.get("$baseUrl$path/$page", Fetch.DOCUMENT).toMangasPage()
@@ -81,7 +81,7 @@ abstract class ComiciViewer :
             SManga.create().apply {
                 url = it.selectFirst("a.series-list-item-link")!!.absUrl("href").toHttpUrl().seriesHash()
                 title = it.selectFirst("div.series-list-item-h span[data-e2e=sliTitle]")!!.text()
-                thumbnail_url = it.selectFirst("img.series-list-item-img")?.absUrl("src")
+                thumbnailUrl = it.selectFirst("img.series-list-item-img")?.absUrl("src")
             }
         }
 
@@ -98,7 +98,7 @@ abstract class ComiciViewer :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/series/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.es.mangavault
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.array
 import keiyoushi.utils.asJsoup
@@ -30,20 +30,20 @@ abstract class MangaVault : KeiSource() {
     override val supportsFilterFetching = true
 
     // The site's only ranking is the home page's trending series of the week
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val section = document.selectFirst("h2:containsOwn(Tendencias de la semana)")!!.closest("section")!!
         val mangas = section.select("a[href^=/manga/]").map { card ->
             SManga.create().apply {
                 setUrlWithoutDomain(card.absUrl("href"))
                 title = card.selectFirst("h3")!!.text()
-                thumbnail_url = card.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = card.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/api/mangas/search".toHttpUrl().newBuilder().apply {
@@ -63,10 +63,10 @@ abstract class MangaVault : KeiSource() {
         val segments = url.pathSegments
         if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host || segments.first() != "manga" || segments.size < 2) return null
         val manga = SManga.create().apply { this.url = "/manga/${segments[1]}" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -80,16 +80,16 @@ abstract class MangaVault : KeiSource() {
     private fun Document.toSManga(url: String) = SManga.create().apply {
         this.url = url
         title = selectFirst("main h1")!!.text()
-        thumbnail_url = selectFirst("main img[fetchpriority=high]")?.absUrl("src")
+        thumbnailUrl = selectFirst("main img[fetchpriority=high]")?.absUrl("src")
         val byline = selectFirst("main p:containsOwn(por)")
         author = byline?.selectFirst("span")?.text()
         // Type, status and demographic, then the genres
         val tags = selectFirst("main details")?.previousElementSibling()?.select("span")?.map { it.text() }.orEmpty()
         status = when {
-            "En emisión" in tags -> SManga.ONGOING
-            "Finalizado" in tags -> SManga.COMPLETED
-            "Pausado" in tags -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "En emisión" in tags -> SManga.Status.ONGOING
+            "Finalizado" in tags -> SManga.Status.COMPLETED
+            "Pausado" in tags -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         genre = tags.filterNot { it in STATUSES }.joinToString().ifEmpty { null }
         description = MarkdownDescription.Builder()

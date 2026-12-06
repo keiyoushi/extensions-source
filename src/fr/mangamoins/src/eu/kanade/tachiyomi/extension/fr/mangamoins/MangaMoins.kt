@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.fr.mangamoins
 
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -36,7 +36,7 @@ abstract class MangaMoins : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val result = client.get("$apiUrl/trend", Fetch.XHR).parseAs<TrendResponse>()
         val mangas = result.data.map { it.toSManga() }
         return MangasPage(mangas, false) // Trend API has no pagination
@@ -44,7 +44,7 @@ abstract class MangaMoins : KeiSource() {
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$apiUrl/mangas".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .addQueryParameter("limit", MANGA_PAGE_LIMIT.toString())
@@ -75,7 +75,7 @@ abstract class MangaMoins : KeiSource() {
 
     // ============================== Details ===============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -93,11 +93,11 @@ abstract class MangaMoins : KeiSource() {
             artist = info.author.unescapeHtml()
             description = info.description.unescapeHtml().ifBlank { null }
             status = when {
-                info.status.lowercase(Locale.FRENCH).contains("en cours") -> SManga.ONGOING
-                info.status.lowercase(Locale.FRENCH).contains("termin") -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                info.status.lowercase(Locale.FRENCH).contains("en cours") -> SManga.Status.ONGOING
+                info.status.lowercase(Locale.FRENCH).contains("termin") -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
-            thumbnail_url = info.cover
+            thumbnailUrl = info.cover
         }
 
         val chapterList = result.chapters.map { ch ->
@@ -112,7 +112,7 @@ abstract class MangaMoins : KeiSource() {
                     }
                 }
                 url = ch.slug
-                date_upload = ch.time * 1000L
+                dateUpload = ch.time * 1000L
             }
         }
 

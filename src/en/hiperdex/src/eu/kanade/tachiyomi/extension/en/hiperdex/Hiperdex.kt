@@ -8,9 +8,9 @@ import androidx.preference.CheckBoxPreference
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.multisrc.hiper.Hiper
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SManga
 import okhttp3.Headers
 import okhttp3.Response
 

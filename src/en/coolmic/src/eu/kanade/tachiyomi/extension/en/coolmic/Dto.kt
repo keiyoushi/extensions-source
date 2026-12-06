@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.coolmic
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -25,7 +25,7 @@ class Result(
         url = titleId.toString()
         title = titleName
         val id = titleId.toString().padStart(9, '0')
-        thumbnail_url = "$cdnUrl/titles/${id.take(3)}/${id.take(6)}/$id/${id}_large_vertical.jpg"
+        thumbnailUrl = "$cdnUrl/titles/${id.take(3)}/${id.take(6)}/$id/${id}_large_vertical.jpg"
     }
 }
 
@@ -61,8 +61,8 @@ class Title(
             .map(NamedEntity::name)
             .distinct()
             .joinToString()
-        status = if (isCompleted == true) SManga.COMPLETED else SManga.ONGOING
-        thumbnail_url = thumbnailUrl?.replace("_vertical.jpg", "_large_vertical.jpg")
+        status = if (isCompleted == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
+        thumbnailUrl = this@Title.thumbnailUrl?.replace("_vertical.jpg", "_large_vertical.jpg")
     }
 }
 
@@ -87,8 +87,8 @@ class Episode(
         val lock = if (isLocked) "🔒 " else ""
         url = id.toString()
         name = lock + "Chapter $number"
-        date_upload = dateFormat.tryParseDate(startAt)
-        chapter_number = displayOrder?.toFloat() ?: -1f
+        dateUpload = dateFormat.tryParseDate(startAt)
+        chapterNumber = displayOrder?.toFloat() ?: -1f
     }
 }
 

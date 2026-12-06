@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.id.komikucom
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -39,16 +39,16 @@ class ComicDto(
         return SManga.create().apply {
             url = comicUrl
             this.title = comicTitle
-            thumbnail_url = comicThumbnail
+            thumbnailUrl = comicThumbnail
             author = listOfNotNull(comicAuthor, comicArtist).filter { it.isNotBlank() }.joinToString()
             description = comicSynopsis
             genre = comicGenres?.joinToString()
             status = when (lowerStatus) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                "hiatus" -> SManga.ON_HIATUS
-                "cancelled", "canceled" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "hiatus" -> SManga.Status.ON_HIATUS
+                "cancelled", "canceled" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
             memo = buildJsonObject {
                 put("id", comicId)
@@ -69,8 +69,8 @@ class ChapterDto(
         val number = n?.let { if (it % 1f == 0f) it.toInt().toString() else it.toString() }
         url = "/$comicId/$id"
         name = title ?: "Chapter $number"
-        date_upload = parseRelativeLabel(releasedLabel)
-        chapter_number = n ?: 0F
+        dateUpload = parseRelativeLabel(releasedLabel)
+        chapterNumber = n ?: 0F
         if (number != null) {
             memo = buildJsonObject {
                 put("path", "/read/id/$slug/ch$number-$id")

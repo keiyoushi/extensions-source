@@ -8,7 +8,6 @@ keiyoushi {
     name = "PornPics"
     versionCode = 2
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     listOf("en", "zh", "es", "de", "fr", "it", "ru", "ja").forEach { langCode ->
         source {

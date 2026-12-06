@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.ja.senmanga
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -28,19 +28,19 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         this.title = this@SeriesDto.title
         this.url = slug
-        this.thumbnail_url = cover
+        this.thumbnailUrl = cover
         this.description = this@SeriesDto.description
         this.genre = this@SeriesDto.genre
         this.status = parseStatus(this@SeriesDto.status)
     }
 
-    private fun parseStatus(statusString: String?): Int = when {
-        statusString == null -> SManga.UNKNOWN
-        statusString.contains("ongoing", ignoreCase = true) -> SManga.ONGOING
-        statusString.contains("complete", ignoreCase = true) -> SManga.COMPLETED
-        statusString.contains("hiatus", ignoreCase = true) -> SManga.ON_HIATUS
-        statusString.contains("dropped", ignoreCase = true) -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(statusString: String?): SManga.Status = when {
+        statusString == null -> SManga.Status.UNKNOWN
+        statusString.contains("ongoing", ignoreCase = true) -> SManga.Status.ONGOING
+        statusString.contains("complete", ignoreCase = true) -> SManga.Status.COMPLETED
+        statusString.contains("hiatus", ignoreCase = true) -> SManga.Status.ON_HIATUS
+        statusString.contains("dropped", ignoreCase = true) -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 }
 

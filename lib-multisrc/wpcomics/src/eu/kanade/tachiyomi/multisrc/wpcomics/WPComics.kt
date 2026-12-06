@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.multisrc.wpcomics
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -60,7 +60,7 @@ abstract class WPComics : KeiSource() {
 
     open val popularPath = "hot"
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/$popularPath" + if (page > 1) "?page=$page" else ""
         return parseMangaPage(client.get(url, Fetch.DOCUMENT), popularMangaSelector(), ::popularMangaFromElement)
     }
@@ -72,14 +72,14 @@ abstract class WPComics : KeiSource() {
             title = it.text()
             setUrlWithoutDomain(it.attr("abs:href"))
         }
-        thumbnail_url = imageOrNull(element.select("div.image:first-of-type img").first()!!)
+        thumbnailUrl = imageOrNull(element.select("div.image:first-of-type img").first()!!)
     }
 
     protected open fun popularMangaNextPageSelector() = "a.next-page, a[rel=next]"
 
     // ============================== Latest ======================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = baseUrl + if (page > 1) "?page=$page" else ""
         return parseMangaPage(client.get(url, Fetch.DOCUMENT), latestUpdatesSelector(), ::latestUpdatesFromElement)
     }
@@ -117,7 +117,7 @@ abstract class WPComics : KeiSource() {
             title = it.text()
             setUrlWithoutDomain(it.attr("abs:href"))
         }
-        thumbnail_url = imageOrNull(element.select("div.image a img").first()!!)
+        thumbnailUrl = imageOrNull(element.select("div.image a img").first()!!)
     }
 
     protected open val mangaUrlDirectory: String? = null
@@ -134,12 +134,12 @@ abstract class WPComics : KeiSource() {
         if (!isSiteHost(url.host) || segments.size !in 2..3 || segments[0] != directory) return null
 
         val manga = SManga.create().apply { this.url = "/$directory/${segments[1]}" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // ============================== Details ======================================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -163,7 +163,7 @@ abstract class WPComics : KeiSource() {
             author = info.select("li.author p.col-xs-8").text()
             status = info.select("li.status p.col-xs-8").text().toStatus()
             genre = info.select("li.kind p.col-xs-8 a").joinToString { it.text() }
-            thumbnail_url = imageOrNull(info.selectFirst("div.col-image img")!!)
+            thumbnailUrl = imageOrNull(info.selectFirst("div.col-image img")!!)
             description = MarkdownDescription.Builder().apply {
                 info.select("div.detail-content div.shortened > *")
                     .ifEmpty { info.select("div.detail-content p") }
@@ -173,16 +173,16 @@ abstract class WPComics : KeiSource() {
         }
     }
 
-    open fun String?.toStatus(): Int {
+    open fun String?.toStatus(): SManga.Status {
         val ongoingWords = listOf("Ongoing", "Updating", "Đang tiến hành", "Đang cập nhật", "Đang thực hiện", "Đang ra", "連載中")
         val completedWords = listOf("Complete", "Completed", "Hoàn thành", "Đã hoàn thành", "Full", "Truyện Full", "完結済み")
         val hiatusWords = listOf("Tạm Ngưng", "Tạm Hoãn")
         return when {
-            this == null -> SManga.UNKNOWN
-            ongoingWords.doesInclude(this) -> SManga.ONGOING
-            completedWords.doesInclude(this) -> SManga.COMPLETED
-            hiatusWords.doesInclude(this) -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            this == null -> SManga.Status.UNKNOWN
+            ongoingWords.doesInclude(this) -> SManga.Status.ONGOING
+            completedWords.doesInclude(this) -> SManga.Status.COMPLETED
+            hiatusWords.doesInclude(this) -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -213,7 +213,7 @@ abstract class WPComics : KeiSource() {
             name = it.text()
             setUrlWithoutDomain(it.attr("href"))
         }
-        date_upload = element.select("div.col-xs-4").text().toDate()
+        dateUpload = element.select("div.col-xs-4").text().toDate()
     }
 
     protected open fun chapterListSelector() = "div.list-chapter li.row:not(.heading)"

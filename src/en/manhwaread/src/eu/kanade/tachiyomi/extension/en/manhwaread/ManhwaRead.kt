@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.en.manhwaread
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.ratingStars
@@ -28,10 +28,10 @@ abstract class ManhwaRead : KeiSource() {
     private val dateFormat = DateTimeFormatter.ofPattern("d/M/yyyy", Locale.ROOT)
 
     // Popular
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", SortByFilter.POPULAR)
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", SortByFilter.POPULAR)
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", SortByFilter.LATEST)
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", SortByFilter.LATEST)
 
     // Search
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -40,7 +40,7 @@ abstract class ManhwaRead : KeiSource() {
 
         // Rewrite to strip suffixes after slug
         val manga = SManga.create().apply { this.url = "/manhwa/$slug/" }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -99,11 +99,11 @@ abstract class ManhwaRead : KeiSource() {
         val link = element.selectFirst("a.manga-item__link")!!
         setUrlWithoutDomain(link.absUrl("href"))
         title = link.text()
-        thumbnail_url = element.selectFirst(".manga-item__img img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst(".manga-item__img img")?.absUrl("src")
     }
 
     // Details
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -171,15 +171,15 @@ abstract class ManhwaRead : KeiSource() {
 
             val statusText = document.selectFirst("#mangaSummary .manga-status")?.attr("data-status")
             status = when (statusText) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                "canceled" -> SManga.CANCELLED
-                "on-hold" -> SManga.ON_HIATUS
-                "incomplete" -> SManga.PUBLISHING_FINISHED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "canceled" -> SManga.Status.CANCELLED
+                "on-hold" -> SManga.Status.ON_HIATUS
+                "incomplete" -> SManga.Status.PUBLISHING_FINISHED
+                else -> SManga.Status.UNKNOWN
             }
 
-            thumbnail_url = document.selectFirst("head meta[property=og:image]")?.absUrl("content")
+            thumbnailUrl = document.selectFirst("head meta[property=og:image]")?.absUrl("content")
         }
 
         val chapterList = document
@@ -193,7 +193,7 @@ abstract class ManhwaRead : KeiSource() {
     private fun chapterFromElement(element: Element) = SChapter.create().apply {
         setUrlWithoutDomain(element.absUrl("href"))
         name = element.selectFirst("span.chapter-item__name")!!.text()
-        date_upload = dateFormat.tryParseDate(element.selectFirst("span.chapter-item__date")?.text())
+        dateUpload = dateFormat.tryParseDate(element.selectFirst("span.chapter-item__date")?.text())
     }
 
     // Pages

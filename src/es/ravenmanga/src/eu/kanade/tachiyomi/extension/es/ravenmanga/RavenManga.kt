@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.extension.es.ravenmanga
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -29,12 +29,12 @@ abstract class RavenManga : KeiSource() {
         rateLimit(2) { it.host == baseUrl.toHttpUrl().host }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("div#div-diario figure, div#div-semanal figure, div#div-mensual figure")
             .map { element ->
                 SManga.create().apply {
-                    thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                    thumbnailUrl = element.selectFirst("img")?.absUrl("src")
                     title = element.selectFirst("figcaption")?.text().orEmpty()
                     element.selectFirst("a")?.attr("href")?.let { setUrlWithoutDomain(it) }
                 }
@@ -44,11 +44,11 @@ abstract class RavenManga : KeiSource() {
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("section.flex > div.grid > figure").map { element ->
             SManga.create().apply {
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
                 title = element.selectFirst("figcaption")?.text().orEmpty()
                 element.selectFirst("a")?.attr("href")?.let { setUrlWithoutDomain(it) }
             }
@@ -72,7 +72,7 @@ abstract class RavenManga : KeiSource() {
 
         val mangas = document.select("section.flex > div.grid > figure").map { element ->
             SManga.create().apply {
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
                 title = element.selectFirst("figcaption")?.text().orEmpty()
                 element.selectFirst("a")?.attr("href")?.let { setUrlWithoutDomain(it) }
             }
@@ -108,7 +108,7 @@ abstract class RavenManga : KeiSource() {
         return parseMangaDetails(document).apply { setUrlWithoutDomain(url.toString()) }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -124,7 +124,7 @@ abstract class RavenManga : KeiSource() {
             title = mainElement.attr("data-project")
         }
 
-        thumbnail_url = document.selectFirst("#coverProject")?.attr("src")
+        thumbnailUrl = document.selectFirst("#coverProject")?.attr("src")
 
         val container = document.selectFirst("section#section-sinopsis")
         if (container != null) {
@@ -138,7 +138,7 @@ abstract class RavenManga : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(element.attr("href"))
             name = element.selectFirst("div#name")?.text().orEmpty()
-            date_upload = element.selectFirst("time")?.text()?.let { parseRelativeDate(it) } ?: 0L
+            dateUpload = element.selectFirst("time")?.text()?.let { parseRelativeDate(it) } ?: 0L
         }
     }
 

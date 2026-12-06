@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.all.kodokustudio
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -17,9 +17,9 @@ class SeriesDto(
     fun toSManga(languageCode: String) = SManga.create().apply {
         url = "$slug/$languageCode"
         title = "${this@SeriesDto.title} [${languageCode.uppercase()}]"
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         description = this@SeriesDto.description
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
     }
 }
 
@@ -32,10 +32,10 @@ class ChapterEntryDto(
     private val availableAt: String? = null,
 ) {
     fun toSChapter() = SChapter.create().apply {
-        url = "$chapterNumber/$languageCode"
-        name = "${if (available) "" else "🔒 "}Chapter $chapterNumber"
-        chapter_number = chapterNumber.toFloatOrNull() ?: 0f
-        date_upload = Instant.tryParse(availableAt ?: uploadedAt ?: "")
+        url = "${this@ChapterEntryDto.chapterNumber}/$languageCode"
+        name = "${if (available) "" else "🔒 "}Chapter ${this@ChapterEntryDto.chapterNumber}"
+        chapterNumber = this@ChapterEntryDto.chapterNumber.toFloatOrNull() ?: 0f
+        dateUpload = Instant.tryParse(availableAt ?: uploadedAt ?: "")
     }
 }
 

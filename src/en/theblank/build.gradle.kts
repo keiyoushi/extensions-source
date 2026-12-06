@@ -8,7 +8,6 @@ keiyoushi {
     name = "The Blank"
     versionCode = 8
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         lang = "en"

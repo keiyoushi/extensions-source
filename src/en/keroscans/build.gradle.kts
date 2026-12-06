@@ -8,7 +8,6 @@ keiyoushi {
     name = "KeroScans"
     versionCode = 10
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         baseUrl = "https://keroscans.net"

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.lazymonkiscans
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.longOrNull
@@ -30,7 +30,7 @@ class MangaDto(
     fun toSManga(id: String, coverUrl: String?) = SManga.create().apply {
         url = "/?view=manga&manga=$id"
         title = this@MangaDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
     }
 
     fun toSMangaDetails(id: String, coverUrl: String?) = toSManga(id, coverUrl).apply {
@@ -41,10 +41,10 @@ class MangaDto(
             .build()
         genre = genres.joinToString().ifEmpty { null }
         status = when (this@MangaDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -65,11 +65,11 @@ class ChapterDto(
     val listOrder: Float get() = chapterNumber?.content?.toFloatOrNull()?.takeIf { it.isFinite() } ?: 0f
 
     fun toSChapter(id: String) = SChapter.create().apply {
-        val numberText = listOf(number, chapterNumber).firstNotNullOfOrNull { value -> value?.content?.takeIf { it.toFloatOrNull()?.isFinite() == true } }
+        val numberText = listOf(number, this@ChapterDto.chapterNumber).firstNotNullOfOrNull { value -> value?.content?.takeIf { it.toFloatOrNull()?.isFinite() == true } }
         url = "/?view=reader&manga=$mangaId&chapter=$id"
         name = listOfNotNull(numberText?.let { "Chapter $it" }, title?.ifEmpty { null }).joinToString(": ").ifEmpty { "Chapter" }
-        numberText?.let { chapter_number = it.toFloat() }
-        date_upload = createdAtMillis
+        numberText?.let { chapterNumber = it.toFloat() }
+        dateUpload = createdAtMillis
         scanlator = if (type == "mtl") "MTL" else null
     }
 }

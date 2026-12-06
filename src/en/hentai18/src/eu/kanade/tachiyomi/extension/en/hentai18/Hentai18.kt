@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.hentai18
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -29,9 +29,9 @@ import java.time.format.DateTimeFormatter
 @Source
 abstract class Hentai18 : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(listUrl("top-hentai", page))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(listUrl("top-hentai", page))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(listUrl("new-manga-hentai", page))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(listUrl("new-manga-hentai", page))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -55,10 +55,10 @@ abstract class Hentai18 : KeiSource() {
         val seriesPath = document.selectFirst("[data-comic-url]")?.attr("data-comic-url")
             ?: return parseDetails(document, url.encodedPath).apply { initialized = true }
         val manga = SManga.create().apply { this.url = seriesPath }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -69,7 +69,7 @@ abstract class Hentai18 : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
                 name = element.selectFirst(".hx-ep-name")!!.text()
-                date_upload = DATE_FORMAT.tryParseDate(element.selectFirst("time.hx-ep-date")?.attrOrNull("datetime"), ZoneOffset.UTC)
+                dateUpload = DATE_FORMAT.tryParseDate(element.selectFirst("time.hx-ep-date")?.attrOrNull("datetime"), ZoneOffset.UTC)
             }
         }
         return SMangaUpdate(parseDetails(document, manga.url), chapterList)
@@ -85,7 +85,7 @@ abstract class Hentai18 : KeiSource() {
         url = path
         val info = document.selectFirst(".hx-detail-info")!!
         title = info.selectFirst("h1")!!.text()
-        thumbnail_url = document.selectFirst("[data-share-image]")?.attrOrNull("data-share-image")
+        thumbnailUrl = document.selectFirst("[data-share-image]")?.attrOrNull("data-share-image")
             ?: document.selectFirst(".hx-detail-poster img")?.largestImage()
         author = info.select("a.hx-pill-artist").eachText().joinToString().ifEmpty { null }
         artist = author
@@ -94,11 +94,11 @@ abstract class Hentai18 : KeiSource() {
             .joinToString()
             .ifEmpty { null }
         status = when (info.selectFirst(".hx-pill-status, .hx-pill-done")?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
-        if (status == SManga.COMPLETED) update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        if (status == SManga.Status.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         // Alternative titles come escaped twice ("Maiden&#039;s")
         val altTitles = info.selectFirst(".hx-detail-alt")?.ownText()
             ?.let { Parser.unescapeEntities(it, false) }
@@ -126,7 +126,7 @@ abstract class Hentai18 : KeiSource() {
                 val link = card.selectFirst("h3.hx-card-title a")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = card.selectFirst("img")?.largestImage()
+                thumbnailUrl = card.selectFirst("img")?.largestImage()
             }
         }
         return MangasPage(mangas, document.selectFirst("a[rel=next]") != null)

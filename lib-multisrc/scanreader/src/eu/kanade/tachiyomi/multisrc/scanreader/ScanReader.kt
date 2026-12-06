@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.multisrc.scanreader
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -33,7 +33,7 @@ abstract class ScanReader : KeiSource() {
 
     // ====================== Popular ======================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = if (page > 1) {
             val url = if (page > 2) {
                 "$baseUrl/bibliotheque/page/${page - 1}/?sort=views"
@@ -66,7 +66,7 @@ abstract class ScanReader : KeiSource() {
 
     // ====================== Latest ======================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = if (page > 1) "$baseUrl/dernieres-sorties/page/$page/" else "$baseUrl/dernieres-sorties/"
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("div.manga-cover")
@@ -97,12 +97,12 @@ abstract class ScanReader : KeiSource() {
         val manga = SManga.create().apply {
             this.url = "/mangas/${url.pathSegments[1]}/"
         }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // ====================== Manga Details & Chapters ======================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -125,9 +125,9 @@ abstract class ScanReader : KeiSource() {
     private fun parseMangaDetails(document: Document, manga: SManga) {
         manga.apply {
             document.selectFirst("h1.manga-title")?.text()?.let { title = it }
-            thumbnail_url = document.selectFirst("meta[property='og:image']")?.absUrl("content")?.takeIf { it.isNotEmpty() }
+            thumbnailUrl = document.selectFirst("meta[property='og:image']")?.absUrl("content")?.takeIf { it.isNotEmpty() }
                 ?: extractLazySrc(document.selectFirst("img.wp-post-image"))
-                ?: thumbnail_url
+                ?: thumbnailUrl
             description = document.selectFirst("div.manga-content div[style*='background: #333'] p")?.text()
 
             document.select("div.manga-info-grid > div").forEach { row ->
@@ -141,11 +141,11 @@ abstract class ScanReader : KeiSource() {
                     label.contains("statut") -> {
                         val statusText = valueEl.text().lowercase(Locale.FRENCH)
                         status = when {
-                            statusText.contains("cours") -> SManga.ONGOING
-                            statusText.contains("terminé") -> SManga.COMPLETED
-                            statusText.contains("hiatus") -> SManga.ON_HIATUS
-                            statusText.contains("licencié") -> SManga.LICENSED
-                            else -> SManga.UNKNOWN
+                            statusText.contains("cours") -> SManga.Status.ONGOING
+                            statusText.contains("terminé") -> SManga.Status.COMPLETED
+                            statusText.contains("hiatus") -> SManga.Status.ON_HIATUS
+                            statusText.contains("licencié") -> SManga.Status.LICENSED
+                            else -> SManga.Status.UNKNOWN
                         }
                     }
                 }
@@ -211,7 +211,7 @@ abstract class ScanReader : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(href)
                 name = h4.text()
-                date_upload = dateFormatter.tryParseDate(h4.nextElementSibling()?.ownText(), zone = parisZone)
+                dateUpload = dateFormatter.tryParseDate(h4.nextElementSibling()?.ownText(), zone = parisZone)
                 this.scanlator = scanlator
             }
         }
@@ -255,7 +255,7 @@ abstract class ScanReader : KeiSource() {
         return SManga.create().apply {
             setUrlWithoutDomain(link.attr("href"))
             this.title = title
-            thumbnail_url = extractCoverFromOnClick(link.attr("onclick"))
+            thumbnailUrl = extractCoverFromOnClick(link.attr("onclick"))
                 ?: extractLazySrc(element.selectFirst("img"))
         }
     }
@@ -266,7 +266,7 @@ abstract class ScanReader : KeiSource() {
         return SManga.create().apply {
             setUrlWithoutDomain(url)
             this.title = title
-            thumbnail_url = extractLazySrc(cover.selectFirst("img"))
+            thumbnailUrl = extractLazySrc(cover.selectFirst("img"))
         }
     }
 

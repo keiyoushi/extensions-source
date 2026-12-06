@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.kemonocafe
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.textOrNull
@@ -34,9 +34,9 @@ abstract class KemonoCafe : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2) { !it.encodedPath.startsWith("/wp-content/") }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(fetchComics(), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(fetchComics(), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val comics = fetchComics().filter { it.title.contains(query, ignoreCase = true) }
@@ -63,7 +63,7 @@ abstract class KemonoCafe : KeiSource() {
             parent()!!.previousElementSibling()?.text()?.takeUnless { it == "Archived" },
             selectFirst(".adult-chip")?.text(),
         ).joinToString().ifEmpty { null }
-        thumbnail_url = selectFirst("img")?.absUrl("src")
+        thumbnailUrl = selectFirst("img")?.absUrl("src")
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -77,7 +77,7 @@ abstract class KemonoCafe : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter): String = comicUrl(chapter.url).toString()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -104,7 +104,7 @@ abstract class KemonoCafe : KeiSource() {
             SChapter.create().apply {
                 url = storedUrl(chapter.posts.first().url.toHttpUrl())
                 name = chapter.name
-                date_upload = chapter.posts.first().date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                dateUpload = chapter.posts.first().date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
             }
         }
         if (chapters.isEmpty()) {
@@ -116,7 +116,7 @@ abstract class KemonoCafe : KeiSource() {
             )
         }
         // The archive lists chapters in the site's term order, which some comics never sorted; same-day ones keep it
-        return chapters.sortedBy { it.date_upload }.reversed()
+        return chapters.sortedBy { it.dateUpload }.reversed()
     }
 
     /**

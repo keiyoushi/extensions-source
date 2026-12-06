@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.multisrc.komiko
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
@@ -36,7 +36,7 @@ class CatalogueProductDto(
     fun toSManga() = SManga.create().apply {
         url = "$seo/$ref"
         title = titre
-        thumbnail_url = images.thumbnail
+        thumbnailUrl = images.thumbnail
     }
 }
 
@@ -95,9 +95,9 @@ class ProductDetailsDto(
             .altTitles(listOfNotNull(originalTitle?.takeIf(String::isNotBlank)))
             .build()
         genre = genres.joinToString { it.name }.ifEmpty { null }
-        thumbnail_url = images.cover
+        thumbnailUrl = images.cover
         // A volume yet to be released gets its preview later
-        update_strategy = if (extraits.isEmpty()) UpdateStrategy.ALWAYS_UPDATE else UpdateStrategy.ONLY_FETCH_ONCE
+        updateStrategy = if (extraits.isEmpty()) UpdateStrategy.ALWAYS_UPDATE else UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     fun toChapters(): List<SChapter> {
@@ -106,7 +106,7 @@ class ProductDetailsDto(
             SChapter.create().apply {
                 url = ref.toString()
                 name = "Extrait"
-                date_upload = RELEASE_DATE_FORMAT.tryParseDate(releaseDate, ZONE)
+                dateUpload = RELEASE_DATE_FORMAT.tryParseDate(releaseDate, ZONE)
                 memo = buildJsonObject { putJsonArray("pages") { extraits.forEach { add(it.full) } } }
             },
         )

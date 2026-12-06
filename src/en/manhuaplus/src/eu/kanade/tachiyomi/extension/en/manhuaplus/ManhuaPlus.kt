@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.manhuaplus
 
 import eu.kanade.tachiyomi.multisrc.madara.Madara
-import eu.kanade.tachiyomi.source.model.Page
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.Page
 import okhttp3.Request
 
 @Source

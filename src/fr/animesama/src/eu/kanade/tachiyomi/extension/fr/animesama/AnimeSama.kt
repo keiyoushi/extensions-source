@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.fr.animesama
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -28,7 +28,7 @@ abstract class AnimeSama : KeiSource() {
     override fun Headers.Builder.configureHeaders(): Headers.Builder = add("Accept-Language", "fr-FR")
 
     // ========================= Popular =========================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/catalogue".toHttpUrl().newBuilder()
             .addQueryParameter("type[]", "Scans")
             .addQueryParameter("page", page.toString())
@@ -37,7 +37,7 @@ abstract class AnimeSama : KeiSource() {
     }
 
     // ========================= Latest =========================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangasPage(client.get(baseUrl, Fetch.DOCUMENT).asJsoup(), "div#containerAjoutsScans > div", "scan/vf/")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangasPage(client.get(baseUrl, Fetch.DOCUMENT).asJsoup(), "div#containerAjoutsScans > div", "scan/vf/")
 
     // ========================= Search =========================
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -79,7 +79,7 @@ abstract class AnimeSama : KeiSource() {
     }
 
     // ========================= Details =========================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -105,15 +105,15 @@ abstract class AnimeSama : KeiSource() {
             ?.joinToString { it.text() }
 
         title = document.selectFirst("h1#titreOeuvre")!!.text()
-        thumbnail_url = document.selectFirst(".oe-affiche img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".oe-affiche img")?.absUrl("src")
         author = document.selectFirst("dl.oe-infos dt:contains(Auteur) + dd")?.text()
         status = parseStatus(document.selectFirst("dl.oe-infos dt:contains(Statut) + dd")?.text())
     }
 
-    private fun parseStatus(status: String?): Int = when (status?.lowercase()) {
-        "en cours" -> SManga.ONGOING
-        "terminé" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase()) {
+        "en cours" -> SManga.Status.ONGOING
+        "terminé" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     // ========================= Chapters =========================
@@ -249,7 +249,7 @@ abstract class AnimeSama : KeiSource() {
                 title = it.selectFirst(".as-carte-titre")!!.text()
                 val url = it.selectFirst("a")!!.absUrl("href")
                 setUrlWithoutDomain(if (urlSuffixToRemove.isNotEmpty()) url.removeSuffix(urlSuffixToRemove) else url)
-                thumbnail_url = it.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = it.selectFirst("img")?.absUrl("src")
             }
         }
         val hasNextPage = document.selectFirst("#list_pagination .pagi-actuelle + a") != null

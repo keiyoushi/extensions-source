@@ -3,16 +3,16 @@ package eu.kanade.tachiyomi.extension.es.komiwa
 import android.util.Base64
 import android.webkit.WebResourceResponse
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.InjectionEvent
 import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.asJsoup
@@ -40,9 +40,9 @@ abstract class Komiwa : KeiSource() {
 
     private var saltCache: Pair<String, String>? = null
 
-    override suspend fun getPopularManga(page: Int) = fetchCatalog(CatalogBodyDto(page, PAGE_SIZE, "views", "desc"))
+    override suspend fun getPopularMangaList(page: Int) = fetchCatalog(CatalogBodyDto(page, PAGE_SIZE, "views", "desc"))
 
-    override suspend fun getLatestUpdates(page: Int) = fetchCatalog(CatalogBodyDto(page, PAGE_SIZE, "updatedAt", "desc"))
+    override suspend fun getLatestMangaList(page: Int) = fetchCatalog(CatalogBodyDto(page, PAGE_SIZE, "updatedAt", "desc"))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstanceOrNull<SortFilter>()
@@ -102,7 +102,7 @@ abstract class Komiwa : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/chapter/${chapter.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

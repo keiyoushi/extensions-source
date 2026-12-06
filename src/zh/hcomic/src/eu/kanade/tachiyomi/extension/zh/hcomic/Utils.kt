@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.hcomic
 
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.array
 import keiyoushi.utils.get
 import keiyoushi.utils.getInt
@@ -45,9 +45,9 @@ data class HManga(
         author = this@HManga.author
         description = filterTags("parody") + filterTags("character") + filterTags("group") + "**页数：** $numPages"
         genre = tags.filter { it.type == "tag" }.joinToString { it.nameZH }
-        thumbnail_url = "$imgUrl/$source/$mediaId"
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        thumbnailUrl = "$imgUrl/$source/$mediaId"
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         memo = buildJsonObject {
             put("mediaId", "$source/$mediaId")
             put("numPages", numPages)

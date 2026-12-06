@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.multisrc.masonry
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -28,9 +28,9 @@ abstract class Masonry : KeiSource() {
 
     override val supportsFilterFetching = true
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getGridPage(page, "updates", "trending")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getGridPage(page, "updates", "trending")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getGridPage(page, "updates", "newest")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getGridPage(page, "updates", "newest")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -61,12 +61,12 @@ abstract class Masonry : KeiSource() {
         return parseMangaDetails(document, SManga.create()).apply {
             this.url = "/$slug/"
             title = document.selectFirst("header h1")!!.text()
-            thumbnail_url = firstImage.selectFirst("img")?.imgAttr()
+            thumbnailUrl = firstImage.selectFirst("img")?.imgAttr()
             initialized = true
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -88,8 +88,8 @@ abstract class Masonry : KeiSource() {
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#content > p"))
             .build()
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     protected open fun parseChapterList(document: Document, manga: SManga): List<SChapter> = listOf(
@@ -148,7 +148,7 @@ abstract class Masonry : KeiSource() {
         return SManga.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             title = name
-            thumbnail_url = element.selectFirst("img")?.imgAttr()
+            thumbnailUrl = element.selectFirst("img")?.imgAttr()
         }
     }
 

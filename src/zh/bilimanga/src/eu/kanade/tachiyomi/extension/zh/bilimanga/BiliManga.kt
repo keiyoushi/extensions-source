@@ -5,10 +5,6 @@ import android.webkit.WebResourceResponse
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
@@ -16,7 +12,11 @@ import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -64,12 +64,12 @@ abstract class BiliManga :
         rateLimit(10, 15.seconds) { it.host != baseUrl.toHttpUrl().host }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val path = preferences.getString(PREF_POPULAR_MANGA_DISPLAY, "/top/weekvisit/%d.html")!!.format(page)
         return parseMangasPage(client.get(baseUrl.toHttpUrl().resolve(path)!!, Fetch.DOCUMENT).asJsoup())
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addPathSegments("top/lastupdate/$page.html")
             .build()
@@ -131,7 +131,7 @@ abstract class BiliManga :
         return document
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -159,13 +159,13 @@ abstract class BiliManga :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return document.selectLast("#book-friend-list-container")?.select(".module-slide-a")?.map {
             SManga.create().apply {
                 setUrlWithoutDomain(it.absUrl("href"))
                 title = it.selectFirst(".module-slide-caption")!!.text()
-                thumbnail_url = it.selectFirst(".module-slide-img")?.absUrl("data-src")
+                thumbnailUrl = it.selectFirst(".module-slide-img")?.absUrl("data-src")
             }
         }.orEmpty()
     }
@@ -219,7 +219,7 @@ abstract class BiliManga :
             SManga.create().apply {
                 setUrlWithoutDomain(it.absUrl("href"))
                 val image = it.selectFirst("img")!!
-                thumbnail_url = image.absUrl("data-src")
+                thumbnailUrl = image.absUrl("data-src")
                 title = image.attrOrNull("alt")!!
             }
         }
@@ -245,14 +245,14 @@ abstract class BiliManga :
         val (main, extra) = document.select(".book-meta em").map(Element::text).partition(META_REGEX::containsMatchIn)
         setUrlWithoutDomain(document.location())
         title = document.selectFirst(".book-title")!!.text()
-        thumbnail_url = document.selectFirst(".book-cover")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".book-cover")?.absUrl("src")
         description = buildDescription(document)
         artist = document.selectFirst(".authorname")?.text()
         author = document.selectFirst(".illname")?.text() ?: artist
         status = when (main.lastOrNull()) {
-            "連載中" -> SManga.ONGOING
-            "已完結" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "連載中" -> SManga.Status.ONGOING
+            "已完結" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         genre = (document.select(".tag-small").map(Element::text) + extra).joinToString()
         initialized = true
@@ -289,7 +289,7 @@ abstract class BiliManga :
             }
         }.reversed()
         val updated = DATE_REGEX.find(document.selectFirst(".chapter-sub-title")!!.text())?.value
-        chapters.firstOrNull()?.date_upload = DATE_FORMAT.tryParseDate(updated)
+        chapters.firstOrNull()?.dateUpload = DATE_FORMAT.tryParseDate(updated)
         return chapters
     }
 

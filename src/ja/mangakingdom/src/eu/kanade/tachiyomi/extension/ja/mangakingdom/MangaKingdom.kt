@@ -5,17 +5,17 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.network.head
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
@@ -57,13 +57,13 @@ abstract class MangaKingdom :
         }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/rank/", desktopHeaders, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".book-list-ranking .book-list--item").map(::mangaFromElement)
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/search/new/".toHttpUrl().newBuilder()
             .addQueryParameter("search_option[category]", "0")
             .addQueryParameter("search_option[new]", "0")
@@ -140,12 +140,12 @@ abstract class MangaKingdom :
     private fun mangaFromElement(element: Element): SManga = SManga.create().apply {
         url = element.absUrl("href").toHttpUrl().pathSegments[1]
         title = element.selectFirst(".book-list--title")!!.text()
-        thumbnail_url = element.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("img")?.absUrl("src")
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/title/${manga.url}/pv"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -159,8 +159,8 @@ abstract class MangaKingdom :
             description = document.selectFirst(".book-info--desc p[itemprop=description]")?.textOrNull()
             genre = document.selectFirst(".book-info--detail dt:contains(ジャンル) + dd")?.select("a")?.joinToString { it.text() }
             val completed = document.selectFirst(".book-info--detail dt:contains(配信) + dd")?.textOrNull()?.contains("完結") == true
-            status = if (completed) SManga.COMPLETED else SManga.ONGOING
-            thumbnail_url = document.selectFirst("img.book-info--img")?.absUrl("src")
+            status = if (completed) SManga.Status.COMPLETED else SManga.Status.ONGOING
+            thumbnailUrl = document.selectFirst("img.book-info--img")?.absUrl("src")
         }
 
         if (!fetchChapters) return@coroutineScope SMangaUpdate(details, chapters)

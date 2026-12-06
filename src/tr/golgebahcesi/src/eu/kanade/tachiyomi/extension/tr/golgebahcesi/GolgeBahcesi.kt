@@ -3,15 +3,15 @@ package eu.kanade.tachiyomi.extension.tr.golgebahcesi
 import android.util.Base64
 import android.webkit.WebResourceResponse
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
@@ -38,13 +38,13 @@ abstract class GolgeBahcesi : KeiSource() {
 
     private val apiBaseUrl get() = "https://api.golgebahcesi.com/api"
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", SortFilter.POPULAR)
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", SortFilter.POPULAR)
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", SortFilter.LATEST)
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", SortFilter.LATEST)
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         val slug = url.pathSegments.getOrNull(1) ?: return null
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             SManga.create().apply { this.url = slug },
             emptyList(),
             true,
@@ -80,12 +80,12 @@ abstract class GolgeBahcesi : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga) = client.get(
+    override suspend fun getRelatedMangaList(manga: SManga) = client.get(
         "$apiBaseUrl/recommendations/series/${manga.url}/similar",
         Fetch.XHR,
     ).parseAs<Recommended>().recommendations.map { it.toSManga() }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -98,8 +98,8 @@ abstract class GolgeBahcesi : KeiSource() {
                     SChapter.create().apply {
                         url = "/${chapter.id}/${chapter.seriesSlug}/${chapter.slug}"
                         name = chapter.title
-                        chapter_number = chapter.number
-                        date_upload = Instant.tryParse(chapter.releaseDate ?: chapter.createdAt)
+                        chapterNumber = chapter.number
+                        dateUpload = Instant.tryParse(chapter.releaseDate ?: chapter.createdAt)
                     }
                 }
             } else {

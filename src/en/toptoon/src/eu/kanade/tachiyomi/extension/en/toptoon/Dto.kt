@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.toptoon
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -40,14 +40,14 @@ class ComicDto(
     fun toSManga() = SManga.create().apply {
         url = "/content/$comicId"
         title = information.title
-        thumbnail_url = thumbnailImage.webp?.firstOrNull()?.path
+        thumbnailUrl = thumbnailImage.webp?.firstOrNull()?.path
     }
 
     fun toSMangaDetails() = toSManga().apply {
         author = this@ComicDto.author.joinToString().ifEmpty { null }
         genre = (listOfNotNull("Mature".takeIf { "MATURE" in labels }) + genres.orEmpty() + keywords.orEmpty())
             .distinct().joinToString().ifEmpty { null }
-        status = if (isCompleted) SManga.COMPLETED else SManga.ONGOING
+        status = if (isCompleted) SManga.Status.COMPLETED else SManga.Status.ONGOING
         description = MarkdownDescription.Builder()
             .rating(information.score)
             .info(
@@ -108,7 +108,7 @@ class EpisodeDto(
         url = "/content/$comicId/$episodeId"
         val title = listOfNotNull(information.title, information.subTitle?.takeIf { it.isNotBlank() }).joinToString(": ")
         name = if (locked) "🔒 $title" else title
-        date_upload = Instant.tryParse(information.publishedAt?.date)
+        dateUpload = Instant.tryParse(information.publishedAt?.date)
     }
 }
 

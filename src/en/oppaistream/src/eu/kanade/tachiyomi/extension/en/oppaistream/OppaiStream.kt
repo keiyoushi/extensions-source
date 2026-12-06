@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.oppaistream
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -24,17 +24,17 @@ abstract class OppaiStream : KeiSource() {
     private val cdnUrl = "https://myspacecat.pictures"
 
     // popular
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(OrderByFilter("views")))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(OrderByFilter("views")))
 
     // latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(OrderByFilter("uploaded")))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(OrderByFilter("uploaded")))
 
     // search
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val slug = url.queryParameter("m") ?: return null
 
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             manga = SManga.create().apply { this.url = "/manhwa?m=$slug" },
             chapters = emptyList(),
             fetchDetails = true,
@@ -61,7 +61,7 @@ abstract class OppaiStream : KeiSource() {
 
         val mangas = elements.map { element ->
             SManga.create().apply {
-                thumbnail_url = element.select("img.read-cover").attr("src")
+                thumbnailUrl = element.select("img.read-cover").attr("src")
                 title = element.select("h3.man-title").text()
                 val rawUrl = element.absUrl("href")
                 val url = if (rawUrl.contains("/fw?to=")) {
@@ -77,7 +77,7 @@ abstract class OppaiStream : KeiSource() {
     }
 
     // manga details + chapter list
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -86,7 +86,7 @@ abstract class OppaiStream : KeiSource() {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
 
         val updatedManga = manga.apply {
-            thumbnail_url = document.select(".cover-img").attr("src")
+            thumbnailUrl = document.select(".cover-img").attr("src")
             document.select(".manhwa-info-in").let { info ->
                 info.select("h1").run {
                     title = text().substringBeforeLast("By").trim()
@@ -102,7 +102,7 @@ abstract class OppaiStream : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(element.attr("href"))
                 name = element.select("div > h4").text()
-                date_upload = element.select("div > h6").text().parseRelativeDate()
+                dateUpload = element.select("div > h6").text().parseRelativeDate()
             }
         }
 

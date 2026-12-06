@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.id.komikav
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -35,9 +35,9 @@ abstract class KomikAV : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(4)
 
-    override suspend fun getPopularManga(page: Int) = mangaList("$baseUrl/popular/".toHttpUrl(), page)
+    override suspend fun getPopularMangaList(page: Int) = mangaList("$baseUrl/popular/".toHttpUrl(), page)
 
-    override suspend fun getLatestUpdates(page: Int) = mangaList("$baseUrl/".toHttpUrl(), page)
+    override suspend fun getLatestMangaList(page: Int) = mangaList("$baseUrl/".toHttpUrl(), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val genre = filters.firstInstanceOrNull<GenreFilter>()?.selected
@@ -70,7 +70,7 @@ abstract class KomikAV : KeiSource() {
         setUrlWithoutDomain(element.absUrl("href"))
         val img = element.selectFirst("img")!!
         title = img.attr("alt")
-        thumbnail_url = img.absUrl("data-src")
+        thumbnailUrl = img.absUrl("data-src")
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -80,7 +80,7 @@ abstract class KomikAV : KeiSource() {
         return parseDetails(client.get(baseUrl + manga.url, Fetch.DOCUMENT).asJsoup(), manga)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -95,14 +95,14 @@ abstract class KomikAV : KeiSource() {
 
     private fun parseDetails(document: Document, manga: SManga) = manga.apply {
         document.selectFirst("h1.font-kghappy")?.text()?.let { title = it }
-        document.selectFirst("meta[property=og:image]")?.attr("content")?.let { thumbnail_url = it }
+        document.selectFirst("meta[property=og:image]")?.attr("content")?.let { thumbnailUrl = it }
         author = document.select("p:containsOwn(Author) ~ p").joinToString { it.text() }
         val type = document.selectFirst("div.rounded-l-full")?.text()
         genre = (listOfNotNull(type) + document.select("a[href^=\"/tax/genre/\"]").map { it.text() }).joinToString()
         status = when (document.selectFirst("div.rounded-r-full")?.text()?.lowercase()) {
-            "on-going" -> SManga.ONGOING
-            "end" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "on-going" -> SManga.Status.ONGOING
+            "end" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         // The synopsis is plain text with newlines and a literal "&#x20;" the site fails to decode.
         description = MarkdownDescription.Builder()
@@ -114,7 +114,7 @@ abstract class KomikAV : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(element.absUrl("href"))
             name = element.selectFirst("p")!!.text()
-            date_upload = parseRelativeDate(element.selectFirst("p.text-xs")?.text())
+            dateUpload = parseRelativeDate(element.selectFirst("p.text-xs")?.text())
         }
     }
 

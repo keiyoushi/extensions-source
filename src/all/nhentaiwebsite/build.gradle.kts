@@ -8,7 +8,6 @@ keiyoushi {
     name = "NHentai.website"
     versionCode = 0
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
     theme = "galleryadults"
 
     listOf("en", "ja", "zh").forEach { language ->

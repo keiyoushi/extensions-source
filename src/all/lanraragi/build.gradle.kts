@@ -8,7 +8,6 @@ keiyoushi {
     name = "LANraragi"
     versionCode = 3
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     source {
         name = "LANraragi (1)"

@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.all.digimonweb
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import kotlinx.coroutines.async
@@ -35,15 +35,15 @@ abstract class DigimonWeb : KeiSource() {
             else -> listOf("${DREAMERS_PATH}cn/")
         }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = coroutineScope {
+    override suspend fun getPopularMangaList(page: Int): MangasPage = coroutineScope {
         val works = catalogPages.map { async { getWorks(it) } }.awaitAll().flatten()
         MangasPage(works.map { it.manga }, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val mangas = getPopularManga(page).mangas.filter { it.title.contains(query.trim(), ignoreCase = true) }
+        val mangas = getPopularMangaList(page).mangas.filter { it.title.contains(query.trim(), ignoreCase = true) }
         return MangasPage(mangas, false)
     }
 
@@ -61,11 +61,11 @@ abstract class DigimonWeb : KeiSource() {
         val mangaUrl = listOf(COMIC_URL_REGEX, DREAMERS_URL_REGEX, AWARD_URL_REGEX).firstNotNullOfOrNull { it.find(path)?.value }
         if (mangaUrl == null || mangaUrl.language() != lang) return null
         val manga = SManga.create().apply { this.url = mangaUrl }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // Details and episodes are on the page that lists the work
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -108,7 +108,7 @@ abstract class DigimonWeb : KeiSource() {
         val manga = SManga.create().apply {
             url = "${path}comic/$key/"
             title = image.attr("alt")
-            thumbnail_url = image.absUrl("src")
+            thumbnailUrl = image.absUrl("src")
             author = credit?.substringBefore('（')?.trim()
             description = MarkdownDescription.Builder()
                 .info(credit?.substringAfter('（', "")?.removeSuffix("）"))
@@ -123,7 +123,7 @@ abstract class DigimonWeb : KeiSource() {
         val manga = SManga.create().apply {
             url = path
             title = title().substringBefore(" | ")
-            thumbnail_url = (selectFirst("img[src*=img_comic_vol]") ?: selectFirst("h3.pg-tit img"))?.absUrl("src")
+            thumbnailUrl = (selectFirst("img[src*=img_comic_vol]") ?: selectFirst("h3.pg-tit img"))?.absUrl("src")
             author = listOfNotNull(selectFirst(".pg-tit__explanation--draft dd")?.text(), artist).joinToString().ifEmpty { null }
             this.artist = artist
             description = MarkdownDescription.Builder()
@@ -139,14 +139,14 @@ abstract class DigimonWeb : KeiSource() {
         val manga = SManga.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             title = item.selectFirst("div.pg-awardList__tit--01 h5")!!.text()
-            thumbnail_url = link.selectFirst("img")?.absUrl("src")
+            thumbnailUrl = link.selectFirst("img")?.absUrl("src")
             author = item.selectFirst("div.author")?.text()
             description = MarkdownDescription.Builder()
                 .info(item.closest("div.pg-award")?.selectFirst("h4 img")?.attr("alt")?.substringBefore(' '))
                 .description(item.selectFirst(".pg-story__content")?.text())
                 .build()
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         Work(
             manga,

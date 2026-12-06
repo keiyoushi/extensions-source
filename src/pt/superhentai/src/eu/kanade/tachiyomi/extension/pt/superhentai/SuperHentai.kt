@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.pt.superhentai
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -31,9 +31,9 @@ abstract class SuperHentai : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = mangaListParse(client.get(listUrl("", page), Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = mangaListParse(client.get(listUrl("", page), Fetch.DOCUMENT).asJsoup())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val path = filters.firstInstanceOrNull<CategoryFilter>()?.selectedPath()
@@ -60,7 +60,7 @@ abstract class SuperHentai : KeiSource() {
                 SManga.create().apply {
                     setUrlWithoutDomain(anchor.absUrl("href"))
                     title = anchor.attr("title")
-                    thumbnail_url = anchor.selectFirst(".image")?.attr("style")
+                    thumbnailUrl = anchor.selectFirst(".image")?.attr("style")
                         ?.let { BACKGROUND_IMAGE_REGEX.find(it)?.groupValues?.get(1) }
                 }
             }
@@ -74,7 +74,7 @@ abstract class SuperHentai : KeiSource() {
         return mangaDetailsParse(document).apply { setUrlWithoutDomain(url.toString()) }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -84,7 +84,7 @@ abstract class SuperHentai : KeiSource() {
         val chapter = SChapter.create().apply {
             url = manga.url
             name = "Capítulo único"
-            date_upload = Instant.tryParse(
+            dateUpload = Instant.tryParse(
                 document.selectFirst("script.yoast-schema-graph")?.data()
                     ?.let { DATE_PUBLISHED_REGEX.find(it)?.groupValues?.get(1) },
             )
@@ -95,11 +95,11 @@ abstract class SuperHentai : KeiSource() {
     private fun mangaDetailsParse(document: Document) = SManga.create().apply {
         val article = document.selectFirst("#cn-article")!!
         title = article.selectFirst("h1")!!.text()
-        thumbnail_url = document.selectFirst("meta[property=og:image]")?.attr("content")
+        thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
         genre = article.select(".category a").eachText().joinToString()
         description = article.selectFirst(".description > p")?.text()
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()

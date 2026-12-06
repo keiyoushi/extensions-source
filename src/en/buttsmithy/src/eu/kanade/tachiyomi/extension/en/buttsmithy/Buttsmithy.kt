@@ -1,10 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.buttsmithy
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.textinterceptor.TextInterceptor
 import keiyoushi.lib.textinterceptor.TextInterceptorHelper
@@ -12,7 +8,11 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import kotlinx.coroutines.async
@@ -34,9 +34,9 @@ abstract class Buttsmithy : KeiSource() {
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(TextInterceptor())
         .rateLimit(3) { it.encodedPath.startsWith("/archives/chapter/") }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(fetchAllComics(), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(fetchAllComics(), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val comics = fetchAllComics().filter { it.title.contains(query, ignoreCase = true) }
@@ -53,7 +53,7 @@ abstract class Buttsmithy : KeiSource() {
         else -> null
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -143,9 +143,9 @@ abstract class Buttsmithy : KeiSource() {
                     title = link.text()
                     author = INCASE
                     artist = INCASE
-                    status = SManga.COMPLETED
+                    status = SManga.Status.COMPLETED
                     genre = "NSFW"
-                    thumbnail_url = TextInterceptorHelper.createUrl(title, "")
+                    thumbnailUrl = TextInterceptorHelper.createUrl(title, "")
                 }
             }
         return listOf(alfieManga()) + comics
@@ -157,7 +157,7 @@ abstract class Buttsmithy : KeiSource() {
         author = INCASE
         artist = INCASE
         genre = "fantasy, NSFW"
-        thumbnail_url = TextInterceptorHelper.createUrl(ALFIE, "")
+        thumbnailUrl = TextInterceptorHelper.createUrl(ALFIE, "")
     }
 
     companion object {

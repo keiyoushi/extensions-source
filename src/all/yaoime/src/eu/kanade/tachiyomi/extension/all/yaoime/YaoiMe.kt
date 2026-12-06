@@ -5,15 +5,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
 import keiyoushi.utils.asJsoup
@@ -46,9 +46,9 @@ abstract class YaoiMe :
 
     private val siteLang get() = lang.lowercase()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", SortFilter.POPULAR)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", SortFilter.POPULAR)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", SortFilter.LATEST)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", SortFilter.LATEST)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/browse".toHttpUrl().newBuilder().apply {
@@ -79,7 +79,7 @@ abstract class YaoiMe :
             SManga.create().apply {
                 this.url = link.absUrl("href").toSeriesId()
                 title = link.attr("title")
-                thumbnail_url = covers[link.attr("href")]
+                thumbnailUrl = covers[link.attr("href")]
             }
         }
         return MangasPage(mangas, document.selectFirst("nav a:containsOwn(Next)") != null)
@@ -96,7 +96,7 @@ abstract class YaoiMe :
         return client.get("$baseUrl/series/$id", Fetch.DOCUMENT).asJsoup().toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -119,7 +119,7 @@ abstract class YaoiMe :
             .first { it.type == "ComicSeries" }
         url = series.url!!.toSeriesId()
         title = series.name!!
-        thumbnail_url = series.image?.withoutQuery()
+        thumbnailUrl = series.image?.withoutQuery()
 
         val authors = mutableListOf<String>()
         val artists = mutableListOf<String>()
@@ -139,11 +139,11 @@ abstract class YaoiMe :
 
         genre = select("a[href^=/genre/], a[href^=/tag/]").joinToString { it.text() }
         status = when (selectFirst("dt:containsOwn(Status) + dd")?.text()?.lowercase()) {
-            "completed" -> SManga.COMPLETED
-            "releasing" -> SManga.ONGOING
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "completed" -> SManga.Status.COMPLETED
+            "releasing" -> SManga.Status.ONGOING
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
 
         val altTitles = series.alternateName
@@ -164,13 +164,13 @@ abstract class YaoiMe :
         initialized = true
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select("main a[title][href^=/series/]")
         .map { link ->
             SManga.create().apply {
                 url = link.absUrl("href").toSeriesId()
                 title = link.attr("title")
-                thumbnail_url = link.selectFirst("img")?.coverUrl()
+                thumbnailUrl = link.selectFirst("img")?.coverUrl()
             }
         }
         .filter { it.url != manga.url }

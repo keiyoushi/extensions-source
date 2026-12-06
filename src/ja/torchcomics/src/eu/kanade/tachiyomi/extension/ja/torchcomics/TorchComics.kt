@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ja.torchcomics
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -23,9 +23,9 @@ abstract class TorchComics : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchListing(page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchListing(page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isBlank()) return MangasPage(emptyList(), false)
@@ -56,7 +56,7 @@ abstract class TorchComics : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/story/${chapter.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         _chapters: List<SChapter>,
         _fetchDetails: Boolean,
@@ -108,7 +108,7 @@ abstract class TorchComics : KeiSource() {
         SManga.create().apply {
             url = slug
             this.title = title
-            thumbnail_url = element.selectFirst("img")?.attrOrNull("abs:src")
+            thumbnailUrl = element.selectFirst("img")?.attrOrNull("abs:src")
             description = element.select("p").lastOrNull()?.text()
         }
     }
@@ -123,7 +123,7 @@ abstract class TorchComics : KeiSource() {
                 ?.let { title = it }
 
             header?.selectFirst("img")?.attrOrNull("abs:src")
-                ?.let { thumbnail_url = it }
+                ?.let { thumbnailUrl = it }
 
             document.selectFirst(".profile p.name")?.textOrNull()
                 ?.let { author = it }
@@ -135,7 +135,7 @@ abstract class TorchComics : KeiSource() {
                     ?.let { description = it }
             }
 
-            status = SManga.ONGOING
+            status = SManga.Status.ONGOING
             initialized = true
         }
     }
@@ -156,8 +156,8 @@ abstract class TorchComics : KeiSource() {
                 SChapter.create().apply {
                     url = slug
                     this.name = name
-                    chapter_number = CHAPTER_NUMBER.find(name)?.value?.toFloatOrNull() ?: 0f
-                    date_upload = 0L
+                    chapterNumber = CHAPTER_NUMBER.find(name)?.value?.toFloatOrNull() ?: 0f
+                    dateUpload = 0L
                 }
             }
             .reversed()
@@ -179,8 +179,8 @@ abstract class TorchComics : KeiSource() {
             SChapter.create().apply {
                 url = href.substringAfterLast("/story/").trim('/')
                 this.name = name
-                chapter_number = 1f
-                date_upload = 0L
+                chapterNumber = 1f
+                dateUpload = 0L
             },
         )
     }

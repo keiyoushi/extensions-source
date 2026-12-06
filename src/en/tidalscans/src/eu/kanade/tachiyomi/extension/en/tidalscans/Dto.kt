@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.tidalscans
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -27,7 +27,7 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@SeriesDto.title
-        thumbnail_url = cover.webp
+        thumbnailUrl = cover.webp
     }
 }
 
@@ -48,7 +48,7 @@ class LatestSeriesDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@LatestSeriesDto.title
-        thumbnail_url = cover.webp
+        thumbnailUrl = cover.webp
     }
 }
 
@@ -68,7 +68,7 @@ class SeriesDetailsDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@SeriesDetailsDto.title
-        thumbnail_url = cover.webp
+        thumbnailUrl = cover.webp
         // Roles are story, art and original (the novel an adaptation is based on)
         author = creators.filter { it.role != "art" }.map { it.name }.distinct().joinToString()
         artist = creators.filter { it.role == "art" }.map { it.name }.distinct().joinToString()
@@ -80,12 +80,12 @@ class SeriesDetailsDto(
         // The API sends genre keys such as "slice-of-life"
         genre = genres.joinToString { key -> key.replace('-', ' ').replaceFirstChar { it.uppercase() } }
         status = when (this@SeriesDetailsDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "dropped" -> SManga.CANCELLED
-            "licensed" -> SManga.LICENSED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "dropped" -> SManga.Status.CANCELLED
+            "licensed" -> SManga.Status.LICENSED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -103,8 +103,8 @@ class ChapterDto(
     fun toSChapter(slug: String) = SChapter.create().apply {
         url = "$slug/$number"
         name = if (title == null) "Chapter $number" else "Chapter $number: $title"
-        chapter_number = number.toFloat()
-        date_upload = Instant.tryParse(published)
+        chapterNumber = number.toFloat()
+        dateUpload = Instant.tryParse(published)
         scanlator = groups.joinToString()
     }
 }

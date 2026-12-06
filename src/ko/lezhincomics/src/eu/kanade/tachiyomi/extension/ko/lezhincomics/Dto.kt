@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ko.lezhincomics
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -29,7 +29,7 @@ class ContentDto(
     fun toSManga() = SManga.create().apply {
         url = alias
         title = this@ContentDto.title
-        thumbnail_url = thumbnailUrl(id, updatedAt)
+        thumbnailUrl = thumbnailUrl(id, updatedAt)
         author = artists.authors()
         artist = artists.painters()
         genre = tags.ifEmpty { null }?.joinToString()
@@ -38,9 +38,9 @@ class ContentDto(
 }
 
 private fun parseStatus(state: String?) = when (state) {
-    "scheduled" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    else -> SManga.UNKNOWN
+    "scheduled" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    else -> SManga.Status.UNKNOWN
 }
 
 private fun Long.grouped() = String.format(Locale.ROOT, "%,d", this)
@@ -74,7 +74,7 @@ class ComicPageDto(
 
     fun toSManga(manga: SManga) = manga.apply {
         title = content.display.title
-        thumbnail_url = thumbnailUrl(content.id, content.updatedAt)
+        thumbnailUrl = thumbnailUrl(content.id, content.updatedAt)
         author = content.artists.authors()
         artist = content.artists.painters()
         genre = content.properties.tags.ifEmpty { null }?.joinToString()
@@ -160,9 +160,9 @@ class EpisodeDto(
             }
         }
         // The site's episode list shows when an episode became free
-        date_upload = freedAt?.takeIf { it < now + FREE_LEEWAY } ?: publishedAt
+        dateUpload = freedAt?.takeIf { it < now + FREE_LEEWAY } ?: publishedAt
         // Regular episodes ("g"); prologues, notices, epilogues and extras have no number
-        if (display.type == "g") key.toFloatOrNull()?.let { chapter_number = it }
+        if (display.type == "g") key.toFloatOrNull()?.let { chapterNumber = it }
     }
 
     // Titles like "429화", "프롤로그" or "외전 : ..." that already carry the display name

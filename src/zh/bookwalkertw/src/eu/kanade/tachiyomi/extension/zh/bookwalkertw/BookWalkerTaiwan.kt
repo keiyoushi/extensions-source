@@ -1,10 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.bookwalkertw
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.publus.PublusContent
 import keiyoushi.lib.publus.PublusInterceptor
@@ -13,7 +9,11 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -36,9 +36,9 @@ abstract class BookWalkerTaiwan : KeiSource() {
         addInterceptor(PublusInterceptor())
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = searchPage(searchUrl(page, "rank").build())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = searchPage(searchUrl(page, "rank").build())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = searchPage(searchUrl(page, "sell_desc").build())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = searchPage(searchUrl(page, "sell_desc").build())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = searchUrl(page, filters.firstInstance<SortFilter>().value!!).apply {
@@ -64,7 +64,7 @@ abstract class BookWalkerTaiwan : KeiSource() {
         val id = segments.getOrNull(1)
         return when (segments.first()) {
             "search" -> url.queryParameter("series")?.let {
-                getMangaUpdate(SManga.create().apply { this.url = seriesUrl(it) }, emptyList(), fetchDetails = true, fetchChapters = false).manga
+                getMangaUpdate(SManga.create().apply { this.url = seriesUrl(it) }, emptyList(), fetchDetails = true, fetchChapters = false).manga()
             }
             "serial" -> id?.let { pageManga("$baseUrl/serial/$it") }
             "product", "browserViewer" -> id?.takeIf { it.all(Char::isDigit) }?.let { pageManga("$baseUrl/product/$it") }
@@ -102,7 +102,7 @@ abstract class BookWalkerTaiwan : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(card.selectFirst("a")!!.absUrl("href"))
                 title = card.selectFirst("h4")!!.text()
-                thumbnail_url = card.selectFirst("img[data-src]")?.absUrl("data-src")?.let(::bigCover)
+                thumbnailUrl = card.selectFirst("img[data-src]")?.absUrl("data-src")?.let(::bigCover)
             }
         }
         // The last page has no next link; the pages after it repeat it
@@ -116,7 +116,7 @@ abstract class BookWalkerTaiwan : KeiSource() {
         return cover.newBuilder().setPathSegment(2, "zoom_big_$id.jpg").build().toString()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -156,7 +156,7 @@ abstract class BookWalkerTaiwan : KeiSource() {
     private fun Document.toSerialManga(url: String) = SManga.create().apply {
         this.url = url
         title = selectFirst("h1.bookName")!!.text()
-        thumbnail_url = selectFirst(".mainDescCover img")?.absUrl("src")?.replace("_mask.jpg", ".jpg")
+        thumbnailUrl = selectFirst(".mainDescCover img")?.absUrl("src")?.replace("_mask.jpg", ".jpg")
         val credits = select("ul.bookDetailList li").associate { li ->
             li.ownText().substringBefore('：') to li.select("a").joinToString { it.text() }
         }
@@ -164,9 +164,9 @@ abstract class BookWalkerTaiwan : KeiSource() {
         artist = listOfNotNull(credits["漫畫"], credits["插畫"]).joinToString().ifEmpty { null }
         genre = select(".tagKeywordBox a.tagKeyword").joinToString { it.text() }.ifEmpty { null }
         status = when (selectFirst(".bookTags span")?.text()) {
-            "連載中" -> SManga.ONGOING
-            "已完結" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "連載中" -> SManga.Status.ONGOING
+            "已完結" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(selectFirst(".bookIntroConBox .bookIntroCon"))

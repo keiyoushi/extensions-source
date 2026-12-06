@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.vi.dilib
 
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -30,7 +30,7 @@ abstract class Dilib : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl$searchPath".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .addQueryParameter("media", bookType)
@@ -42,7 +42,7 @@ abstract class Dilib : KeiSource() {
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getPopularManga(page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getPopularMangaList(page)
 
     // ============================== Search ================================
 
@@ -94,7 +94,7 @@ abstract class Dilib : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(mangaLink.absUrl("href"))
                 title = mangaTitle
-                thumbnail_url = element.selectFirst(".block_product_thumbnail img")?.let { img ->
+                thumbnailUrl = element.selectFirst(".block_product_thumbnail img")?.let { img ->
                     img.absUrl("data-src").ifEmpty { img.absUrl("src") }
                 }
             }
@@ -124,10 +124,10 @@ abstract class Dilib : KeiSource() {
             setUrlWithoutDomain(detailPath)
         }
 
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga()
+        return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -148,7 +148,7 @@ abstract class Dilib : KeiSource() {
         val updateTime = updateTimeValue?.let { "Cập nhật lúc: $it" }
 
         title = document.selectFirst("div#primary h1")!!.text()
-        thumbnail_url = document.selectFirst("div#primary .size-shop_catalog img")
+        thumbnailUrl = document.selectFirst("div#primary .size-shop_catalog img")
             ?.absUrl("src")
             ?.normalizeImageUrl()
         genre = document.select("fieldset#pdf a.button2")
@@ -161,11 +161,11 @@ abstract class Dilib : KeiSource() {
         status = parseStatus(document.selectFirst("p:contains(Tình trạng)")?.ownText())
     }
 
-    private fun parseStatus(statusText: String?): Int = when {
-        statusText == null -> SManga.UNKNOWN
-        "đang cập nhật" in statusText.lowercase() -> SManga.ONGOING
-        "hoàn thành" in statusText.lowercase() -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(statusText: String?): SManga.Status = when {
+        statusText == null -> SManga.Status.UNKNOWN
+        "đang cập nhật" in statusText.lowercase() -> SManga.Status.ONGOING
+        "hoàn thành" in statusText.lowercase() -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     // ============================== Chapters ==============================

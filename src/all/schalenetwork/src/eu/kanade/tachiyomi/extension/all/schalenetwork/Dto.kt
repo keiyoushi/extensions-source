@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.all.schalenetwork
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.util.Locale
@@ -39,7 +39,7 @@ class Entry(
     fun toSManga(removeAddInfo: Boolean = false) = SManga.create().apply {
         url = "${this@Entry.id}/$key"
         title = if (removeAddInfo) this@Entry.title.shortenTitle() else this@Entry.title
-        thumbnail_url = thumbnail.path
+        thumbnailUrl = thumbnail.path
     }
 }
 
@@ -93,7 +93,7 @@ class MangaDetail(
 
         url = "$id/$key"
         title = if (removeAddInfo) this@MangaDetail.title.shortenTitle() else this@MangaDetail.title
-        thumbnail_url = thumbnails.base + thumbnails.main.path
+        thumbnailUrl = thumbnails.base + thumbnails.main.path
 
         author = (circles.emptyToNull() ?: artists).joinToString { it.capitalizeEach() }
         artist = artists.joinToString { it.capitalizeEach() }
@@ -124,15 +124,15 @@ class MangaDetail(
 
             append("Pages: ", thumbnails.entries.size, "\n\n")
         }
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         initialized = true
     }
 
     fun toSChapter() = SChapter.create().apply {
         name = "Chapter"
         url = "$id/$key"
-        date_upload = updatedAt ?: createdAt
+        dateUpload = updatedAt ?: createdAt
     }
 
     private fun String.capitalizeEach() = this.split(" ").joinToString(" ") { s ->

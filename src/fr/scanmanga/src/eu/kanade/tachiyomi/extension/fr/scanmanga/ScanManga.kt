@@ -4,15 +4,15 @@ import android.content.ComponentName
 import android.content.Intent
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.inflate
@@ -64,14 +64,14 @@ abstract class ScanManga : KeiSource() {
         .add("X-Requested-With", "")
 
     // Popular
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mangas = client.get("$baseUrl/TOP-Manga-Webtoon-47.html", Fetch.DOCUMENT).asJsoup().select("#carouselTOPContainer div.top").map { element ->
             SManga.create().apply {
                 val titleElement = element.selectFirst("a.atop")!!
 
                 title = titleElement.text()
                 setUrlWithoutDomain(titleElement.attr("href"))
-                thumbnail_url = element.selectFirst("img")?.attr("data-original")
+                thumbnailUrl = element.selectFirst("img")?.attr("data-original")
             }
         }
 
@@ -79,7 +79,7 @@ abstract class ScanManga : KeiSource() {
     }
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val mangas = client.get(baseUrl, Fetch.DOCUMENT).asJsoup().select("#content_news .publi").map { element ->
             SManga.create().apply {
                 val mangaElement = element.selectFirst("a.l_manga")!!
@@ -87,7 +87,7 @@ abstract class ScanManga : KeiSource() {
                 title = mangaElement.text()
                 setUrlWithoutDomain(mangaElement.attr("href"))
 
-                thumbnail_url = element.selectFirst("img")?.attr("src")
+                thumbnailUrl = element.selectFirst("img")?.attr("src")
             }
         }
 
@@ -118,7 +118,7 @@ abstract class ScanManga : KeiSource() {
                 SManga.create().apply {
                     title = it.nomMatch
                     setUrlWithoutDomain(it.url)
-                    thumbnail_url = "$baseImageUrl/${it.image}"
+                    thumbnailUrl = "$baseImageUrl/${it.image}"
                 }
             }.orEmpty()
 
@@ -126,7 +126,7 @@ abstract class ScanManga : KeiSource() {
     }
 
     // Details + chapters (same page)
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -154,12 +154,12 @@ abstract class ScanManga : KeiSource() {
 
         val statutText = document.selectFirst("div.titres_souspart:has(div:containsOwn(Statut))")?.ownText()?.lowercase().orEmpty()
         status = when {
-            "en cours" in statutText -> SManga.ONGOING
-            "terminé" in statutText -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "en cours" in statutText -> SManga.Status.ONGOING
+            "terminé" in statutText -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
-        thumbnail_url = document.selectFirst("meta[itemprop=image]")?.absUrl("content")
+        thumbnailUrl = document.selectFirst("meta[itemprop=image]")?.absUrl("content")
     }
 
     private fun chapterListParse(document: Document): List<SChapter> {

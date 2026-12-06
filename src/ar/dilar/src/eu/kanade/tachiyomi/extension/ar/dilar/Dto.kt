@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ar.dilar
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -41,18 +41,18 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         title = this@SeriesDto.title
         url = "$id/$title"
-        thumbnail_url = cover?.let { source.createThumbnail(id, it) }
+        thumbnailUrl = cover?.let { source.createThumbnail(id, it) }
         description = summary
 
         author = staff.filter { it.staff?.role == "Author" }.joinToString { it.name }
         artist = staff.filter { it.staff?.role == "Artist" }.joinToString { it.name }
         genre = categories.joinToString { it.name }
         status = when (translationStatus) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "dropped" -> SManga.CANCELLED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "dropped" -> SManga.Status.CANCELLED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -138,8 +138,8 @@ class ReleaseDto(
         val number = chapter.chapter.removeSuffix(".00")
         url = "$mangaUrl/$number#$id"
         name = "$number$title"
-        chapter_number = chapter.chapter.toFloatOrNull() ?: -1F
-        date_upload = Instant.tryParse(createdAt)
+        chapterNumber = chapter.chapter.toFloatOrNull() ?: -1F
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

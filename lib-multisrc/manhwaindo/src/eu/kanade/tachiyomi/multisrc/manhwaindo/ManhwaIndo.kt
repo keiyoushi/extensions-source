@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.multisrc.manhwaindo
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -29,9 +29,9 @@ abstract class ManhwaIndo : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(4) { it.host == baseUrl.toHttpUrl().host }
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter(1)))
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter(1)))
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter(0)))
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter(0)))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
@@ -52,7 +52,7 @@ abstract class ManhwaIndo : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(card.absUrl("href"))
                 title = card.selectFirst(".bm-card__title")!!.text()
-                thumbnail_url = card.selectFirst("img")?.imageUrl()
+                thumbnailUrl = card.selectFirst("img")?.imageUrl()
             }
         }
         return MangasPage(mangas, document.selectFirst("nav.bm-pager a.next") != null)
@@ -69,10 +69,10 @@ abstract class ManhwaIndo : KeiSource() {
             else -> null
         } ?: return null
         val manga = SManga.create().apply { this.url = "/series/$slug/" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -86,7 +86,7 @@ abstract class ManhwaIndo : KeiSource() {
 
     private fun parseMangaDetails(document: Document) = SManga.create().apply {
         title = document.selectFirst("h1.bm-series__title")!!.text()
-        thumbnail_url = document.selectFirst(".bm-series__cover img")?.imageUrl()
+        thumbnailUrl = document.selectFirst(".bm-series__cover img")?.imageUrl()
         author = document.metaValue("Penulis")
         artist = document.metaValue("Artist")
         val type = document.selectFirst(".bm-series__badges .bm-badge:not(.bm-badge--status)")?.text()
@@ -95,10 +95,10 @@ abstract class ManhwaIndo : KeiSource() {
             .joinToString()
             .ifEmpty { null }
         status = when (document.selectFirst(".bm-series__badges .bm-badge--status")?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(document.statValue("skor")?.toDoubleOrNull())
@@ -134,7 +134,7 @@ abstract class ManhwaIndo : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(chapter.url)
                 name = "Chapter ${chapter.chapter}"
-                date_upload = (chapter.date ?: dates[chapter.id])?.times(1000) ?: parseRelativeDate(chapter.time)
+                dateUpload = (chapter.date ?: dates[chapter.id])?.times(1000) ?: parseRelativeDate(chapter.time)
             }
         }
     }

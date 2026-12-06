@@ -8,7 +8,6 @@ keiyoushi {
     name = "Dua Leo Truyen"
     versionCode = 41
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         name = "Dưa Leo Truyện"

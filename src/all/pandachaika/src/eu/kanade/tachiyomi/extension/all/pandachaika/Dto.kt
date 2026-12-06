@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.pandachaika
 
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.Instant
@@ -58,7 +58,7 @@ class LongArchive(
 
         url = id.toString()
         title = this@LongArchive.title
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
         author = groups ?: artists
         artist = artists
         genre = listOfNotNull(male, female, others).joinToString()
@@ -100,8 +100,8 @@ class LongArchive(
                 append("Posted: ", dateReformat.format(Instant.ofEpochSecond(it).atZone(ZoneId.systemDefault())), "\n")
             }
         }
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         initialized = true
     }
 }

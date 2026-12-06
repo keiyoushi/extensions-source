@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.toonhub
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -28,7 +28,7 @@ class ComicDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@ComicDto.title.trim()
-        thumbnail_url = images.firstOrNull { it.kind == "thumbnail" && it.size == "original" }?.url
+        thumbnailUrl = images.firstOrNull { it.kind == "thumbnail" && it.size == "original" }?.url
         genre = genres.joinToString { it.name }.ifEmpty { null }
         description = MarkdownDescription.Builder()
             .description(this@ComicDto.description)
@@ -36,9 +36,9 @@ class ComicDto(
             .field("Age rating", ageRating?.let { "$it+" })
             .build()
         status = when (this@ComicDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -68,8 +68,8 @@ class EpisodeDto(
         url = "/comics/$comicSlug/$slug/"
         val fullName = listOfNotNull(title, episodeName?.takeIf { it.isNotBlank() }).joinToString(": ")
         name = if (locked) "🔒 $fullName" else fullName
-        chapter_number = episodeNumber ?: -1f
-        date_upload = Instant.tryParse(scheduledPublishAt ?: createdAt)
+        chapterNumber = episodeNumber ?: -1f
+        dateUpload = Instant.tryParse(scheduledPublishAt ?: createdAt)
     }
 }
 

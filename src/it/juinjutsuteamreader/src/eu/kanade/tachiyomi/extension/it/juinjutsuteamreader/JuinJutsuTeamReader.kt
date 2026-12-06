@@ -1,14 +1,14 @@
 package eu.kanade.tachiyomi.extension.it.juinjutsuteamreader
 
 import eu.kanade.tachiyomi.multisrc.foolslide.FoolSlide
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -23,7 +23,7 @@ abstract class JuinJutsuTeamReader : FoolSlide() {
 
     private val chapterNumberRegex = Regex("""/(\d+(?:\.\d+)?)/(?:\d+/)?$""")
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         if (page == 1) seenMangaUrls.clear()
         val document = client.get("$baseUrl/latest/$page/", headers, Fetch.DOCUMENT, ensureSuccess = false).asJsoup()
         val mangas = document.select(popularMangaSelector()).map { popularMangaFromElement(it) }
@@ -38,11 +38,11 @@ abstract class JuinJutsuTeamReader : FoolSlide() {
 
     override fun chapterFromElement(element: Element): SChapter = super.chapterFromElement(element).apply {
         chapterNumberRegex.find(url)?.groupValues?.get(1)?.toFloatOrNull()?.let {
-            chapter_number = it
+            chapterNumber = it
         }
     }
 
-    override suspend fun fetchMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
+    override suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
         val document: Document? = if (fetchDetails || fetchChapters) {
             client.get(baseUrl + manga.url, adultHeaders, Fetch.DOCUMENT).asJsoup()
         } else {

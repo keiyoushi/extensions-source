@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.codearc
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -24,7 +24,7 @@ class SearchItemDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = "/$slug"
         title = titulo
-        thumbnail_url = portada?.let {
+        thumbnailUrl = portada?.let {
             if (it.startsWith("http")) it else "$baseUrl$it"
         }
     }
@@ -39,7 +39,7 @@ class RelatedItemDto(
     fun toSManga() = SManga.create().apply {
         url = href.toHttpUrl().encodedPath
         title = titulo
-        thumbnail_url = portada
+        thumbnailUrl = portada
     }
 }
 
@@ -69,16 +69,16 @@ class DetailsResponseDto(
     fun toSManga() = SManga.create().apply {
         title = titulo
         description = sipnosis
-        thumbnail_url = "$CDN_HOST${portadaUrl.removePrefix("/uploads")}"
+        thumbnailUrl = "$CDN_HOST${portadaUrl.removePrefix("/uploads")}"
         genre = tagsData.joinToString { it.name }.ifEmpty { null }
 
         artist = artistaData.joinToString { it.name }.ifEmpty { null }
         author = artistaData.joinToString { it.name }.ifEmpty { null }
 
         status = when (estadoKey) {
-            "FINALIZADO" -> SManga.COMPLETED
-            "EN_EMISION" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "FINALIZADO" -> SManga.Status.COMPLETED
+            "EN_EMISION" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -86,8 +86,8 @@ class DetailsResponseDto(
         SChapter.create().apply {
             url = "/reader/$mangaSlugValue/${chapter.numero}/cascade"
             name = chapter.titulo?.takeUnless { it == titulo } ?: "Capítulo ${chapter.numero}"
-            chapter_number = chapter.numero.toFloatOrNull() ?: -1f
-            date_upload = Instant.tryParse(chapter.createdAt)
+            chapterNumber = chapter.numero.toFloatOrNull() ?: -1f
+            dateUpload = Instant.tryParse(chapter.createdAt)
         }
     }
 }

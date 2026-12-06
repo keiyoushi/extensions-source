@@ -8,14 +8,14 @@ import eu.kanade.tachiyomi.multisrc.kemono.KemonoCreatorDto.Companion.serviceNam
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getIntOrNull
@@ -256,9 +256,9 @@ abstract class Kemono :
         else -> null
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", getFilterList(null))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", getFilterList(null))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", getLatestUpdatesFilterList(getTypes))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", getLatestUpdatesFilterList(getTypes))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val isPostsMode = filters.firstInstanceOrNull<SearchModeFilter>()?.isPostsMode == true
@@ -452,7 +452,7 @@ abstract class Kemono :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val segments = getMangaUrl(manga).toHttpUrl().pathSegments.filter(String::isNotEmpty)
         if (segments.size < 3 || segments[1] != "user") return emptyList()
         val (service, _, user) = segments
@@ -470,7 +470,7 @@ abstract class Kemono :
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -494,7 +494,7 @@ abstract class Kemono :
                         listOf(
                             post.toSChapter(datePref).apply {
                                 name = "Post"
-                                chapter_number = 1f
+                                chapterNumber = 1f
                             },
                         )
                     } else {
@@ -617,7 +617,7 @@ abstract class Kemono :
 
         // Unique numbers stop "Skip duplicate chapters" merging posts
         finalChapters.forEachIndexed { index, chapter ->
-            chapter.chapter_number = (finalChapters.size - index).toFloat()
+            chapter.chapterNumber = (finalChapters.size - index).toFloat()
         }
 
         ChapterListResult(finalChapters, if (!newOnly) pages else null)
@@ -631,7 +631,7 @@ abstract class Kemono :
         return SChapter.create().apply {
             url = "/fanbox/user/$user/fancards"
             name = "Fancards"
-            date_upload = fancards.maxOfOrNull { it.addedDate } ?: 0L
+            dateUpload = fancards.maxOfOrNull { it.addedDate } ?: 0L
         }
     }
 

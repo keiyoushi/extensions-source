@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.extension.ja.comicmeteor
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.speedbinb.SpeedBinbInterceptor
 import keiyoushi.lib.speedbinb.fetchPages
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -38,9 +38,9 @@ abstract class ComicMeteor : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(SpeedBinbInterceptor())
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get("$baseUrl/titles", Fetch.DOCUMENT).toMangasPage()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get("$baseUrl/titles", Fetch.DOCUMENT).toMangasPage()
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -64,7 +64,7 @@ abstract class ComicMeteor : KeiSource() {
                 setUrlWithoutDomain(it.absUrl("href"))
                 val img = it.selectFirst("img")!!
                 title = img.attr("alt")
-                thumbnail_url = img.absUrl("src")
+                thumbnailUrl = img.absUrl("src")
             }
         }
 
@@ -80,7 +80,7 @@ abstract class ComicMeteor : KeiSource() {
         return MangasPage(mangas + apiMangas, false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -116,7 +116,7 @@ abstract class ComicMeteor : KeiSource() {
                             val segments = link.absUrl("href").toHttpUrl().pathSegments
                             url = segments[3]
                             name = document.selectFirst(".latest-episode-title")!!.text()
-                            date_upload = dateFormat.tryParseDate(document.selectFirst(".last-update")?.text()?.substringBefore("更新"))
+                            dateUpload = dateFormat.tryParseDate(document.selectFirst(".last-update")?.text()?.substringBefore("更新"))
                             memo = buildJsonObject {
                                 put("label", segments[1])
                                 put("slug", segments[2])

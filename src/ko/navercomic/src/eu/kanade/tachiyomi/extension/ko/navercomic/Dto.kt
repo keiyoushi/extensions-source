@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ko.navercomic
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -44,8 +44,8 @@ class MangaChapter(
     fun toSChapter(mType: String, titleId: Int, parseDate: (String) -> Long) = SChapter.create().apply {
         url = "/$mType/detail?titleId=$titleId&no=$no"
         name = subtitle
-        chapter_number = no.toFloat()
-        date_upload = parseDate(serviceDateDescription)
+        chapterNumber = no.toFloat()
+        dateUpload = parseDate(serviceDateDescription)
     }
 }
 
@@ -62,13 +62,13 @@ class Manga(
     fun toSManga(mType: String) = SManga.create().apply {
         title = titleName
         description = synopsis
-        thumbnail_url = thumbnailUrl
+        thumbnailUrl = this@Manga.thumbnailUrl
         url = "/$mType/list?titleId=$titleId"
         author = communityArtists.joinToString { it.name }
         status = when {
-            rest -> SManga.ON_HIATUS
-            finished -> SManga.COMPLETED
-            else -> SManga.ONGOING
+            rest -> SManga.Status.ON_HIATUS
+            finished -> SManga.Status.COMPLETED
+            else -> SManga.Status.ONGOING
         }
     }
 }
@@ -81,7 +81,7 @@ class MangaChallenge(
 ) {
     fun toSManga(mType: String) = SManga.create().apply {
         title = titleName
-        thumbnail_url = thumbnailUrl
+        thumbnailUrl = this@MangaChallenge.thumbnailUrl
         url = "/$mType/list?titleId=$titleId"
     }
 }

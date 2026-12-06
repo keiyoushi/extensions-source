@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.ru.mangamen
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -39,11 +39,11 @@ abstract class MangaMen : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = makeCatalogRequest(SORT_POPULAR, page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = makeCatalogRequest(SORT_POPULAR, page)
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = makeCatalogRequest(SORT_LATEST, page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = makeCatalogRequest(SORT_LATEST, page)
 
     // =============================== Search ===============================
 
@@ -92,7 +92,7 @@ abstract class MangaMen : KeiSource() {
                 SManga.create().apply {
                     title = element.selectFirst(".media-card__title")?.text()!!
                     setUrlWithoutDomain(element.absUrl("href"))
-                    thumbnail_url = element.absUrl("data-src").takeIf { it.isNotEmpty() }
+                    thumbnailUrl = element.absUrl("data-src").takeIf { it.isNotEmpty() }
                         ?: BG_IMAGE_REGEX.find(element.attr("style"))?.groupValues?.get(1)
                 }
             }
@@ -138,13 +138,13 @@ abstract class MangaMen : KeiSource() {
             val tmpManga = SManga.create().apply {
                 this.url = "/${url.pathSegments[0]}"
             }
-            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
         return null
     }
 
     // ============================== Manga ================================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -165,7 +165,7 @@ abstract class MangaMen : KeiSource() {
             ?: document.selectFirst("h1")?.text()!!
 
         // `src` is a placeholder (`/images/preroll.svg`); real URL is on `data-src`.
-        thumbnail_url = document.selectFirst(".manga__image img.manga__cover, .manga__image img")
+        thumbnailUrl = document.selectFirst(".manga__image img.manga__cover, .manga__image img")
             ?.let { it.attr("abs:data-src").ifBlank { it.attr("abs:src") } }
             ?.takeIf { !it.endsWith("/preroll.svg") && it.isNotBlank() }
             ?: document.selectFirst("meta[property=og:image]")?.attr("content")
@@ -221,12 +221,12 @@ abstract class MangaMen : KeiSource() {
         }
     }
 
-    private fun parseStatus(raw: String?): Int = when (raw?.lowercase()) {
-        "онгоинг", "продолжается" -> SManga.ONGOING
-        "завершён", "завершен", "закончен" -> SManga.COMPLETED
-        "приостановлен", "заморожен" -> SManga.ON_HIATUS
-        "заброшен", "выпуск прекращён", "выпуск прекращен" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(raw: String?): SManga.Status = when (raw?.lowercase()) {
+        "онгоинг", "продолжается" -> SManga.Status.ONGOING
+        "завершён", "завершен", "закончен" -> SManga.Status.COMPLETED
+        "приостановлен", "заморожен" -> SManga.Status.ON_HIATUS
+        "заброшен", "выпуск прекращён", "выпуск прекращен" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     // =============================== Chapters ===============================
@@ -238,8 +238,8 @@ abstract class MangaMen : KeiSource() {
             val volume = item.attr("data-volume").ifBlank { "1" }
             val number = item.attr("data-number")
             name = link.text().ifEmpty { "Том $volume. Глава $number" }
-            chapter_number = number.toFloatOrNull() ?: -1f
-            date_upload = item.selectFirst(".chapter-item__date")?.text().parseChapterDate()
+            chapterNumber = number.toFloatOrNull() ?: -1f
+            dateUpload = item.selectFirst(".chapter-item__date")?.text().parseChapterDate()
             scanlator = item.selectFirst(".chapter-item__added span")?.text()
                 ?.takeIf(String::isNotEmpty)
         }

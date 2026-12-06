@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.es.nexusscanlation
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.json.JsonElement
@@ -49,7 +49,7 @@ abstract class Nexusscanlation : KeiSource() {
 
     // ======================= Popular ======================================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = apiBaseUrl.toHttpUrl().newBuilder()
             .addPathSegment("catalog")
             .addQueryParameter("page", page.toString())
@@ -62,7 +62,7 @@ abstract class Nexusscanlation : KeiSource() {
 
     // ======================= Latest =======================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = apiBaseUrl.toHttpUrl().newBuilder()
             .addPathSegment("public")
             .addPathSegment("landing")
@@ -160,7 +160,7 @@ abstract class Nexusscanlation : KeiSource() {
 
     // ======================= Details and Chapters =========================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -227,7 +227,7 @@ abstract class Nexusscanlation : KeiSource() {
         return SManga.create().apply {
             url = item.slug
             title = item.titulo
-            thumbnail_url = resolveCoverUrl(item.portadaUrl, item.id)
+            thumbnailUrl = resolveCoverUrl(item.portadaUrl, item.id)
         }
     }
 
@@ -236,7 +236,7 @@ abstract class Nexusscanlation : KeiSource() {
         return SManga.create().apply {
             url = item.serieSlug
             title = item.serieTitulo
-            thumbnail_url = resolveCoverUrl(item.portadaUrl, item.serieId)
+            thumbnailUrl = resolveCoverUrl(item.portadaUrl, item.serieId)
         }
     }
 
@@ -260,26 +260,26 @@ abstract class Nexusscanlation : KeiSource() {
         return SChapter.create().apply {
             url = "$seriesSlug/${chapter.slug}"
             name = chapterName
-            chapter_number = chapter.numero
-            date_upload = Instant.tryParse(chapter.publishedAt)
+            this.chapterNumber = chapter.numero
+            dateUpload = Instant.tryParse(chapter.publishedAt)
         }
     }
 
     private fun seriesToManga(series: SeriesDto): SManga = SManga.create().apply {
         url = series.slug
         title = series.titulo
-        thumbnail_url = resolveCoverUrl(series.portadaUrl, series.id)
+        thumbnailUrl = resolveCoverUrl(series.portadaUrl, series.id)
         description = series.descripcion
         genre = series.generos
             ?.mapNotNull { it.nombre.takeIf { name -> name.isNotBlank() } }
             ?.joinToString()
 
         status = when (series.estado.lowercase(Locale.ROOT)) {
-            "en_emision" -> SManga.ONGOING
-            "finalizado" -> SManga.COMPLETED
-            "pausado" -> SManga.ON_HIATUS
-            "cancelado" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "en_emision" -> SManga.Status.ONGOING
+            "finalizado" -> SManga.Status.COMPLETED
+            "pausado" -> SManga.Status.ON_HIATUS
+            "cancelado" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
 
         val credits = series.autores.orEmpty().mapNotNull { credit ->

@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.zh.nnhanman
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -41,7 +41,7 @@ abstract class NNHanman : KeiSource() {
         title = link.attr("title")
             .ifEmpty { selectFirst("a.txtA")?.text().orEmpty() }
             .ifEmpty { text() }
-        thumbnail_url = selectFirst("source[srcset]")?.attr("srcset")
+        thumbnailUrl = selectFirst("source[srcset]")?.attr("srcset")
             ?: selectFirst("img[src]")?.attr("src")
     }
 
@@ -51,7 +51,7 @@ abstract class NNHanman : KeiSource() {
             val link = box.selectFirst("a.title")!!
             url = link.attr("href")
             title = link.attr("title").ifEmpty { link.text() }
-            thumbnail_url = box.selectFirst("img[src]")?.attr("src")
+            thumbnailUrl = box.selectFirst("img[src]")?.attr("src")
         }
     }
 
@@ -65,11 +65,11 @@ abstract class NNHanman : KeiSource() {
 
     // ---- 热门（排行页，单页无分页） ----
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(parseItemBoxes(client.get("$baseUrl/ranking", Fetch.DOCUMENT).asJsoup()), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(parseItemBoxes(client.get("$baseUrl/ranking", Fetch.DOCUMENT).asJsoup()), false)
 
     // ---- 最新（更新页，无分页） ----
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = MangasPage(parseItemBoxes(client.get("$baseUrl/update", Fetch.DOCUMENT).asJsoup()), false)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = MangasPage(parseItemBoxes(client.get("$baseUrl/update", Fetch.DOCUMENT).asJsoup()), false)
 
     // ---- 搜索与筛选 ----
 
@@ -106,7 +106,7 @@ abstract class NNHanman : KeiSource() {
 
     // ---- 详情与章节（同一详情页，只请求一次） ----
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -120,16 +120,16 @@ abstract class NNHanman : KeiSource() {
         url = document.location().toHttpUrl().encodedPath
         title = document.selectFirst("h1")!!.text()
             .removePrefix("《").removeSuffix("》")
-        thumbnail_url = document.selectFirst("div.pic img")?.attr("src")
+        thumbnailUrl = document.selectFirst("div.pic img")?.attr("src")
         author = document.select("div.sub_r > p.txtItme")
             .firstOrNull { it.selectFirst("a[href^=/comics/]") == null && it.selectFirst("span.date") == null }
             ?.ownText()?.takeIf { it.isNotEmpty() }
         genre = document.select("p.txtItme a[href^=/comics/]").joinToString { it.text() }
         val statusText = document.selectFirst("span.date")?.text().orEmpty()
         status = when {
-            statusText.contains("连载中") -> SManga.ONGOING
-            statusText.contains("已完结") -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            statusText.contains("连载中") -> SManga.Status.ONGOING
+            statusText.contains("已完结") -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = document.selectFirst("p.txtDesc")?.text()
             ?.removePrefix("介绍:")?.trim()
@@ -143,7 +143,7 @@ abstract class NNHanman : KeiSource() {
                 SChapter.create().apply {
                     url = a.attr("href")
                     name = a.selectFirst("span")?.text() ?: a.text()
-                    chapter_number = (index + 1).toFloat()
+                    chapterNumber = (index + 1).toFloat()
                 }
             }
     }

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.multisrc.origines
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
@@ -122,12 +122,12 @@ abstract class Origines : KeiSource() {
     private fun mangaFromElement(element: Element) = SManga.create().apply {
         url = element.attr("href").toMangaSlug()
         title = element.selectFirst("span.ori-card-title")!!.text()
-        thumbnail_url = element.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("img")?.absUrl("src")
     }
 
-    override suspend fun getPopularManga(page: Int) = getCatalogue(page, sort = "populaire")
+    override suspend fun getPopularMangaList(page: Int) = getCatalogue(page, sort = "populaire")
 
-    override suspend fun getLatestUpdates(page: Int) = getCatalogue(page, sort = "recents")
+    override suspend fun getLatestMangaList(page: Int) = getCatalogue(page, sort = "recents")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getCatalogue(
         page = page,
@@ -162,10 +162,10 @@ abstract class Origines : KeiSource() {
 
         val manga = SManga.create().apply { this.url = url.encodedPath.toMangaSlug() }
 
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -188,7 +188,7 @@ abstract class Origines : KeiSource() {
         }
 
         title = document.selectFirst("h1.ori-sr-title")!!.text()
-        thumbnail_url = document.selectFirst("div.ori-sr-cover img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("div.ori-sr-cover img")?.absUrl("src")
         author = infos["auteur"] ?: infos["scénario"]
         artist = infos["artiste"] ?: infos["dessin"]
         description = buildString {
@@ -204,11 +204,11 @@ abstract class Origines : KeiSource() {
             .filter(String::isNotBlank)
             .joinToString()
         status = when (infos["statut"]?.lowercase(Locale.FRENCH)) {
-            "en cours" -> SManga.ONGOING
-            "terminé" -> SManga.COMPLETED
-            "en pause" -> SManga.ON_HIATUS
-            "abandonné", "annulé" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "en cours" -> SManga.Status.ONGOING
+            "terminé" -> SManga.Status.COMPLETED
+            "en pause" -> SManga.Status.ON_HIATUS
+            "abandonné", "annulé" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -224,7 +224,7 @@ abstract class Origines : KeiSource() {
             SChapter.create().apply {
                 url = link.attr("href").toChapterSlug()
                 name = element.selectFirst("span.ori-chl-nom")?.text() ?: link.text()
-                date_upload = parseChapterDate(element.selectFirst("span.ori-chl-date")?.attr("title"))
+                dateUpload = parseChapterDate(element.selectFirst("span.ori-chl-date")?.attr("title"))
             }
         }
     }

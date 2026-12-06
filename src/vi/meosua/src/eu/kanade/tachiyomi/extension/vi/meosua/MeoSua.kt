@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.vi.meosua
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -36,7 +36,7 @@ abstract class MeoSua : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/xem-nhieu-nhat/".toHttpUrl().newBuilder()
             .addQueryParameter("trang", page.toString())
             .build()
@@ -45,7 +45,7 @@ abstract class MeoSua : KeiSource() {
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/truyen-moi-cap-nhat/".toHttpUrl().newBuilder()
             .addQueryParameter("trang", page.toString())
             .build()
@@ -70,7 +70,7 @@ abstract class MeoSua : KeiSource() {
             return parseMangaList(client.get(url, Fetch.DOCUMENT))
         }
 
-        return getLatestUpdates(page)
+        return getLatestMangaList(page)
     }
 
     private fun parseSearchManga(response: Response): MangasPage {
@@ -98,7 +98,7 @@ abstract class MeoSua : KeiSource() {
         return SManga.create().apply {
             title = titleLink.text()
             setUrlWithoutDomain(mangaUrl)
-            thumbnail_url = element.selectFirst("img")?.let(::imageUrlFromElement)
+            thumbnailUrl = element.selectFirst("img")?.let(::imageUrlFromElement)
         }
     }
 
@@ -109,12 +109,12 @@ abstract class MeoSua : KeiSource() {
         title = document.selectFirst(
             "h2#category-title, section#single-block h2, #single-block h2.uk-margin-remove-top, h2.uk-margin-remove-top",
         )!!.text()
-        thumbnail_url = document.selectFirst(".single-thumb img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".single-thumb img")?.absUrl("src")
         status = document.selectFirst(".tab-story [uk-icon=\"icon: file-edit\"]")
             ?.parent()
             ?.text()
             ?.let(::parseStatus)
-            ?: SManga.UNKNOWN
+            ?: SManga.Status.UNKNOWN
         genre = document.select(".tab-story a[href*=\"/the-loai/\"]")
             .joinToString { it.text() }
             .ifEmpty { null }
@@ -143,10 +143,10 @@ abstract class MeoSua : KeiSource() {
         val manga = SManga.create().apply {
             setUrlWithoutDomain("/truyen/$slug/")
         }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga()
+        return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -208,7 +208,7 @@ abstract class MeoSua : KeiSource() {
         return SChapter.create().apply {
             setUrlWithoutDomain(chapterUrl)
             name = if (isLocked) "🔒 $chapterName" else chapterName
-            date_upload = parseDate(chapterDate)
+            dateUpload = parseDate(chapterDate)
         }
     }
 
@@ -222,12 +222,12 @@ abstract class MeoSua : KeiSource() {
         }.getOrDefault(0L)
     }
 
-    private fun parseStatus(statusText: String): Int {
+    private fun parseStatus(statusText: String): SManga.Status {
         val normalizedStatus = statusText.lowercase()
         return when {
-            "trọn bộ" in normalizedStatus -> SManga.COMPLETED
-            "đang tiến hành" in normalizedStatus -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "trọn bộ" in normalizedStatus -> SManga.Status.COMPLETED
+            "đang tiến hành" in normalizedStatus -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -282,7 +282,7 @@ abstract class MeoSua : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val relatedSlider = document.select("h3")
             .firstOrNull { it.text().equals("Truyện khác của nhóm", ignoreCase = true) }
@@ -297,7 +297,7 @@ abstract class MeoSua : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 this.title = title
-                thumbnail_url = link.selectFirst("img")?.let(::imageUrlFromElement)
+                thumbnailUrl = link.selectFirst("img")?.let(::imageUrlFromElement)
             }
         }.distinctBy { it.url }
     }

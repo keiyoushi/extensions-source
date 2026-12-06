@@ -1,18 +1,18 @@
 package eu.kanade.tachiyomi.extension.all.hentailoop
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.parseAs
@@ -40,9 +40,9 @@ abstract class HentaiLoop : KeiSource() {
             .set("X-Requested-With", "XMLHttpRequest")
             .build()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList("manga", null, "views", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("manga", null, "views", page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList("manga", null, "date", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList("manga", null, "date", page)
 
     private fun parseMangaList(response: Response): MangasPage {
         val document = response.asJsoup()
@@ -51,7 +51,7 @@ abstract class HentaiLoop : KeiSource() {
             SManga.create().apply {
                 url = element.absUrl("href").toHttpUrl().pathSegments[1]
                 title = element.selectFirst(".title")!!.ownText().trim()
-                thumbnail_url = element.selectFirst("img.attachment-manga_thumb")?.imgAttr()
+                thumbnailUrl = element.selectFirst("img.attachment-manga_thumb")?.imgAttr()
             }
         }
         val hasNextPage = document.selectFirst("nav.navigation a.next") != null
@@ -87,7 +87,7 @@ abstract class HentaiLoop : KeiSource() {
 
         val manga = SManga.create().apply { this.url = url.pathSegments[1] }
 
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -128,7 +128,7 @@ abstract class HentaiLoop : KeiSource() {
             SManga.create().apply {
                 url = manga.link.toHttpUrl().pathSegments[1]
                 title = manga.title
-                thumbnail_url = manga.thumb
+                thumbnailUrl = manga.thumb
             }
         }
 
@@ -290,7 +290,7 @@ abstract class HentaiLoop : KeiSource() {
                 url = element.selectFirst("a[href*=/manga/]")!!.absUrl("href")
                     .toHttpUrl().pathSegments[1]
                 title = element.selectFirst(".title")!!.ownText().trim()
-                thumbnail_url = element.selectFirst(".thumb img")?.imgAttr()
+                thumbnailUrl = element.selectFirst(".thumb img")?.imgAttr()
             }
         }
 
@@ -307,7 +307,7 @@ abstract class HentaiLoop : KeiSource() {
         return url
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -319,9 +319,9 @@ abstract class HentaiLoop : KeiSource() {
             title = document.selectFirst(".manga-title")!!.text()
             author = document.select(".manga-term-content a[href*=/artists/]").eachText().joinToString()
             artist = author
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
-            thumbnail_url = document.selectFirst(".manga-thumb img")?.imgAttr()
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+            thumbnailUrl = document.selectFirst(".manga-thumb img")?.imgAttr()
             description = buildString {
                 document.selectFirst(".manga-subtitle")?.text()?.also {
                     append("Alternative Name: ")
@@ -365,7 +365,7 @@ abstract class HentaiLoop : KeiSource() {
             SChapter.create().apply {
                 url = manga.url
                 name = "Chapter"
-                date_upload = Instant.tryParse(date)
+                dateUpload = Instant.tryParse(date)
             },
         )
 
@@ -374,14 +374,14 @@ abstract class HentaiLoop : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
 
         return document.select(".related-entry a").map { element ->
             SManga.create().apply {
                 url = element.absUrl("href").toHttpUrl().pathSegments[1]
                 title = element.selectFirst(".related-title")!!.ownText().trim()
-                thumbnail_url = element.selectFirst("img")?.imgAttr()
+                thumbnailUrl = element.selectFirst("img")?.imgAttr()
             }
         }
     }

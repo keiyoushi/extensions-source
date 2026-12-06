@@ -9,7 +9,6 @@ keiyoushi {
     theme = "madara"
     versionCode = 0
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     listOf("all", "en", "ko").forEach {
         source {

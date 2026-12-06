@@ -6,17 +6,17 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getLocalStorage
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
@@ -112,7 +112,7 @@ abstract class Ariverse :
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         loadAuthToken()
         val url = "$apiUrl/stories/hot".toHttpUrl().newBuilder()
             .addQueryParameter("type", "comic")
@@ -129,7 +129,7 @@ abstract class Ariverse :
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         loadAuthToken()
         val url = "$apiUrl/stories".toHttpUrl().newBuilder()
             .addQueryParameter("type", "comic")
@@ -235,7 +235,7 @@ abstract class Ariverse :
         throw HttpException(code)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -256,7 +256,7 @@ abstract class Ariverse :
                 if (fetchChapters) {
                     client.get("$apiUrl/stories/$slug/chapters", Fetch.XHR)
                         .parseAs<ChapterListResponse>().data.toSChapters()
-                        .sortedByDescending { it.chapter_number }
+                        .sortedByDescending { it.chapterNumber }
                 } else {
                     chapters
                 }
@@ -301,7 +301,7 @@ abstract class Ariverse :
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         loadAuthToken()
         val slug = manga.url.substringAfterLast("/")
         val genreSlug = manga.memo["genreSlug"]?.stringOrNull ?: return emptyList()

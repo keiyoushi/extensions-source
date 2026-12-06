@@ -2,11 +2,11 @@ package eu.kanade.tachiyomi.extension.th.rankermanga
 
 import eu.kanade.tachiyomi.multisrc.zmanga.ZManga
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -22,27 +22,27 @@ abstract class RankerManga : ZManga() {
     override val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH)
 
     // The site has no advanced search page: popular is the home page's ranking
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("div.popular div.flexbox-item > a").map { link ->
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.selectFirst(".flexbox-title")!!.text()
-                thumbnail_url = link.selectFirst("img")?.cover()
+                thumbnailUrl = link.selectFirst("img")?.cover()
             }
         }
         return MangasPage(mangas, false)
     }
 
     // The home page lists every series by its latest chapter
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/${pagePathSegment(page)}", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("div.flexbox4-item").map { item ->
             SManga.create().apply {
                 val link = item.selectFirst(".flexbox4-side .title a")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = item.selectFirst(".flexbox4-thumb img")?.cover()
+                thumbnailUrl = item.selectFirst(".flexbox4-thumb img")?.cover()
             }
         }
         return MangasPage(mangas, document.selectFirst(popularMangaNextPageSelector()) != null)
@@ -58,7 +58,7 @@ abstract class RankerManga : ZManga() {
             SManga.create().apply {
                 setUrlWithoutDomain(item.selectFirst("div.flexbox2-content a")!!.absUrl("href"))
                 title = item.selectFirst("div.flexbox2-title > span")!!.text()
-                thumbnail_url = item.selectFirst("img")?.cover()
+                thumbnailUrl = item.selectFirst("img")?.cover()
             }
         }
         return MangasPage(mangas, document.selectFirst(popularMangaNextPageSelector()) != null)

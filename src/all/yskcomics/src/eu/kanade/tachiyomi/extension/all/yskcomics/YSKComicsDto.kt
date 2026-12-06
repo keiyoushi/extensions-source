@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.yskcomics
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.ratingStars
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -82,8 +82,8 @@ class MangaPopularRaw(
             append(plainText)
         }
         genre = genres.joinToString { it.name }
-        status = SManga.UNKNOWN
-        thumbnail_url = image
+        status = SManga.Status.UNKNOWN
+        thumbnailUrl = image
     }
 }
 
@@ -109,8 +109,8 @@ class MangaLatestRaw(
             trimEnd()
         }
         genre = genres.joinToString { it.name }
-        status = SManga.UNKNOWN
-        thumbnail_url = image
+        status = SManga.Status.UNKNOWN
+        thumbnailUrl = image
     }
 }
 
@@ -123,8 +123,8 @@ class MangaSearchRaw(
     fun toSManga(lang: String) = SManga.create().apply {
         url = "/$lang/comic/$slug"
         title = fullName
-        status = SManga.UNKNOWN
-        thumbnail_url = image
+        status = SManga.Status.UNKNOWN
+        thumbnailUrl = image
     }
 }
 
@@ -180,11 +180,11 @@ class DetailsRaw(
         }
         genre = genres.joinToString { it.name }
         status = when (this@DetailsRaw.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
-        thumbnail_url = image
+        thumbnailUrl = image
     }
 }
 

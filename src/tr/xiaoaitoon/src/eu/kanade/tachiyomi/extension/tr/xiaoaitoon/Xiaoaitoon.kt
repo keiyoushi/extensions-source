@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.tr.xiaoaitoon
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -23,9 +23,9 @@ import kotlin.time.Instant
 @Source
 abstract class Xiaoaitoon : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList("$baseUrl/manga/?m_orderby=views".toHttpUrl())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("$baseUrl/manga/?m_orderby=views".toHttpUrl())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList("$baseUrl/manga/?m_orderby=latest".toHttpUrl())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList("$baseUrl/manga/?m_orderby=latest".toHttpUrl())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isBlank()) {
@@ -48,7 +48,7 @@ abstract class Xiaoaitoon : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(card.absUrl("href"))
                 this.title = title
-                thumbnail_url = card.selectFirst(".cover img")?.absUrl("src")?.toOriginalSize()
+                thumbnailUrl = card.selectFirst(".cover img")?.absUrl("src")?.toOriginalSize()
             }
         }
         return MangasPage(mangas, false)
@@ -72,7 +72,7 @@ abstract class Xiaoaitoon : KeiSource() {
         return parseDetails(document, "/manga/$slug/").apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -85,7 +85,7 @@ abstract class Xiaoaitoon : KeiSource() {
     private fun parseDetails(document: Document, url: String) = SManga.create().apply {
         this.url = url
         title = document.selectFirst("h1.series-title")!!.text()
-        thumbnail_url = document.selectFirst(".series-cover img")?.absUrl("src")?.toOriginalSize()
+        thumbnailUrl = document.selectFirst(".series-cover img")?.absUrl("src")?.toOriginalSize()
         author = document.select(".series-creator")
             .firstOrNull { it.selectFirst(".lbl")?.text() == "Yazar/Çizer" }
             ?.select("a")
@@ -93,9 +93,9 @@ abstract class Xiaoaitoon : KeiSource() {
             ?.ifEmpty { null }
         genre = document.select(".series-genres a.genre-tag").joinToString { it.text().removePrefix("#") }.ifEmpty { null }
         status = when (document.selectFirst(".series-stats .st-item")?.text()) {
-            "Devam Ediyor" -> SManga.ONGOING
-            "Tamamlandı" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "Devam Ediyor" -> SManga.Status.ONGOING
+            "Tamamlandı" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".series-summary .summary-text"))
@@ -111,7 +111,7 @@ abstract class Xiaoaitoon : KeiSource() {
                 setUrlWithoutDomain(link.absUrl("href"))
                 val title = link.selectFirst(".ch-name")!!.text()
                 name = if (!loggedIn && link.selectFirst(".ch-lock") != null) "🔒 $title" else title
-                date_upload = Instant.tryParse(link.selectFirst("time.ch-date")?.attr("datetime"))
+                dateUpload = Instant.tryParse(link.selectFirst("time.ch-date")?.attr("datetime"))
             }
         }
     }

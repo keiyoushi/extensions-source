@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.ithinkilikeyou
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import kotlinx.serialization.SerialName
@@ -20,7 +20,7 @@ class SeriesDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = "/series/$slug/"
         title = name
-        thumbnail_url = embedded?.featuredMedia?.firstOrNull()?.sourceUrl
+        thumbnailUrl = embedded?.featuredMedia?.firstOrNull()?.sourceUrl
         genre = embedded?.terms?.flatten()?.joinToString { Parser.unescapeEntities(it.name, false) }?.ifEmpty { null }
         // Series for patrons only show that instead of a description
         description = content?.rendered?.takeUnless { "patron_only" in it }

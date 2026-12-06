@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.multisrc.greenshit
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -67,9 +67,9 @@ class GreenShitChapterSimpleDto(
 
     fun toSChapter(): SChapter = SChapter.create().apply {
         name = locked + this@GreenShitChapterSimpleDto.name
-        chapter_number = number ?: 0f
+        chapterNumber = number ?: 0f
         url = "/capitulo/$id"
-        date_upload = Instant.tryParse(createdAt)
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 
@@ -88,7 +88,7 @@ class GreenShitMangaDto(
     fun toSManga(cdnUrl: String, isDetails: Boolean = false): SManga {
         val sManga = SManga.create().apply {
             title = name
-            thumbnail_url = buildImageUrl(path = "/scans/$scanId/obras/$id/", src = image ?: "", width = 300, base = cdnUrl)
+            thumbnailUrl = buildImageUrl(path = "/scans/$scanId/obras/$id/", src = image ?: "", width = 300, base = cdnUrl)
             initialized = isDetails
             url = "/obra/$id"
             genre = (listOfNotNull(genero?.name) + tags.map { it.name }).filter { it.isNotBlank() }.joinToString()
@@ -98,11 +98,11 @@ class GreenShitMangaDto(
 
         status?.let {
             sManga.status = when (it.name.lowercase()) {
-                "em andamento", "ativo" -> SManga.ONGOING
-                "concluído" -> SManga.COMPLETED
-                "hiato" -> SManga.ON_HIATUS
-                "cancelado" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "em andamento", "ativo" -> SManga.Status.ONGOING
+                "concluído" -> SManga.Status.COMPLETED
+                "hiato" -> SManga.Status.ON_HIATUS
+                "cancelado" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
         }
         return sManga

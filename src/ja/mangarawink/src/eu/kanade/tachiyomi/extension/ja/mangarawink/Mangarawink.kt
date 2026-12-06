@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ja.mangarawink
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -23,11 +23,11 @@ import java.time.temporal.ChronoUnit
 @Source
 abstract class Mangarawink : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(page) {
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(page) {
         addQueryParameter("sort", "10")
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(page) {
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(page) {
         addQueryParameter("sort", "-1")
     }
 
@@ -50,7 +50,7 @@ abstract class Mangarawink : KeiSource() {
                 val link = element.selectFirst(".book_name a")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = element.selectFirst(".book_avatar img")?.attrOrNull("abs:data-original")
+                thumbnailUrl = element.selectFirst(".book_avatar img")?.attrOrNull("abs:data-original")
             }
         }
         val hasNextPage = document.selectFirst(".page_redirect a:has(p.active) + a") != null
@@ -61,10 +61,10 @@ abstract class Mangarawink : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "manga") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
         val manga = SManga.create().apply { this.url = "/manga/$slug" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -78,7 +78,7 @@ abstract class Mangarawink : KeiSource() {
         val info = document.selectFirst(".book_info")!!
         url = mangaUrl
         title = info.selectFirst("h1")!!.text()
-        thumbnail_url = info.selectFirst(".book_avatar img")?.attrOrNull("abs:src")
+        thumbnailUrl = info.selectFirst(".book_avatar img")?.attrOrNull("abs:src")
         author = info.selectFirst(".author .col-xs-9")?.text()
             ?.takeIf { it != "更新中" }
             ?.split(",")
@@ -101,7 +101,7 @@ abstract class Mangarawink : KeiSource() {
             val link = element.selectFirst(".name-chap a")!!
             setUrlWithoutDomain(link.absUrl("href"))
             name = link.text()
-            date_upload = parseRelativeDate(element.selectFirst(".time-chap")?.text())
+            dateUpload = parseRelativeDate(element.selectFirst(".time-chap")?.text())
         }
     }
 

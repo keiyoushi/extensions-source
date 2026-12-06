@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.mangadotnet
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.SerialName
@@ -77,7 +77,7 @@ class BrowseManga(
         url = id.toString()
         title = this@BrowseManga.title
 
-        thumbnail_url = if (isAdult && hideAdultCovers) {
+        thumbnailUrl = if (isAdult && hideAdultCovers) {
             "https://fakeimg.cnbattle.com/400x600/?text=NSFW"
         } else {
             photo?.let {
@@ -198,7 +198,7 @@ class Manga(
     fun toSManga(baseUrl: String, showTags: Boolean = true, extraVolumeCount: Int? = null) = SManga.create().apply {
         url = id.toString()
         title = this@Manga.title
-        thumbnail_url = photo?.let {
+        thumbnailUrl = photo?.let {
             if (it.startsWith("/")) {
                 baseUrl + it
             } else if (it.startsWith("http")) {
@@ -230,11 +230,11 @@ class Manga(
         }.joinToString()
         status = when {
             else -> when (this@Manga.status?.lowercase()) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                "hiatus" -> SManga.ON_HIATUS
-                "cancelled" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "hiatus" -> SManga.Status.ON_HIATUS
+                "cancelled" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
         }
         description = MarkdownDescription.Builder().apply {

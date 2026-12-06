@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.pt.muitohentai
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonArray
@@ -38,7 +38,7 @@ abstract class MuitoHentai : KeiSource() {
         return client.get("$baseUrl/mangas/$pageStr", newHeaders, Fetch.DOCUMENT).asJsoup()
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = fetchMangaList(page)
         val mangas = document.select("#archive-content article.tvshows").map { popularMangaFromElement(it) }
         val hasNextPage = document.selectFirst("#paginacao a:last-child:contains(»)") != null
@@ -47,11 +47,11 @@ abstract class MuitoHentai : KeiSource() {
 
     private fun popularMangaFromElement(element: Element): SManga = SManga.create().apply {
         title = element.selectFirst("div.data h3 a")!!.text()
-        thumbnail_url = element.selectFirst("div.poster img")!!.attr("abs:src")
+        thumbnailUrl = element.selectFirst("div.poster img")!!.attr("abs:src")
         setUrlWithoutDomain(element.selectFirst("a")!!.attr("href"))
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = fetchMangaList(page)
         val mangas = document.select("ul.lancamento-cap2 > li").map { latestUpdatesFromElement(it) }
         val hasNextPage = document.selectFirst("#paginacao a:last-child:contains(»)") != null
@@ -60,7 +60,7 @@ abstract class MuitoHentai : KeiSource() {
 
     private fun latestUpdatesFromElement(element: Element): SManga = SManga.create().apply {
         title = element.selectFirst("h2")!!.text()
-        thumbnail_url = element.selectFirst("div.capaMangaHentai img")!!.attr("abs:src")
+        thumbnailUrl = element.selectFirst("div.capaMangaHentai img")!!.attr("abs:src")
         setUrlWithoutDomain(element.selectFirst("a")!!.attr("abs:href"))
     }
 
@@ -74,7 +74,7 @@ abstract class MuitoHentai : KeiSource() {
         return MangasPage(mangas, false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -90,7 +90,7 @@ abstract class MuitoHentai : KeiSource() {
                 it.text().replaceFirstChar { ch -> ch.titlecase(LOCALE) }
             }
             description = document.selectFirst("div.backgroundpost:contains(Sinopse)")?.ownText()
-            thumbnail_url = document.selectFirst("#capaAnime img")?.attr("abs:src")
+            thumbnailUrl = document.selectFirst("#capaAnime img")?.attr("abs:src")
         }
 
         val chapterList = document.select("div.backgroundpost:contains(Capítulos de) h3 > a")

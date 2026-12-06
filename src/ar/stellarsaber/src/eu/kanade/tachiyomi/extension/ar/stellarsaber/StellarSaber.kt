@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.ar.stellarsaber
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.aesDecryptWithPrependedIv
 import keiyoushi.utils.aesGcm
 import keiyoushi.utils.asJsoup
@@ -37,13 +37,13 @@ abstract class StellarSaber : KeiSource() {
 
     // ------------------- Popular / Latest -------------------
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val response = client.get("$baseUrl/manga/${page.pageNumber()}?sort=rating", Fetch.DOCUMENT)
 
         return parseMangaListPage(response.asJsoup())
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val response = client.get("$baseUrl/manga/${page.pageNumber()}?sort=latest", Fetch.DOCUMENT)
 
         return parseMangaListPage(response.asJsoup())
@@ -54,7 +54,7 @@ abstract class StellarSaber : KeiSource() {
             SManga.create().apply {
                 title = element.selectFirst(".card__title")!!.text()
                 setUrlWithoutDomain(element.select("a").first()!!.attr("href"))
-                thumbnail_url = element.select("img").attr("abs:src")
+                thumbnailUrl = element.select("img").attr("abs:src")
             }
         }
 
@@ -74,7 +74,7 @@ abstract class StellarSaber : KeiSource() {
 
         val manga = SManga.create().apply { setUrlWithoutDomain(url.toString()) }
 
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga().apply {
+        return getMangaUpdate(manga, emptyList(), true, false).manga().apply {
             this.url = manga.url
             initialized = true
         }
@@ -100,7 +100,7 @@ abstract class StellarSaber : KeiSource() {
                 SManga.create().apply {
                     setUrlWithoutDomain(result.url)
                     title = result.title
-                    thumbnail_url = result.cover
+                    thumbnailUrl = result.cover
                 }
             }
 
@@ -127,7 +127,7 @@ abstract class StellarSaber : KeiSource() {
 
     // ------------------- details & chapters -------------------
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -145,7 +145,7 @@ abstract class StellarSaber : KeiSource() {
         val element = document.selectFirst(".detail-content")!!
 
         title = element.select(".detail-info__title").text()
-        thumbnail_url = element.selectFirst(".detail-poster img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst(".detail-poster img")?.absUrl("src")
         genre = element.select(".detail-genres a").joinToString { it.text() }
 
         val otherName = element.select(".detail-info__alt-title").text()
@@ -160,11 +160,11 @@ abstract class StellarSaber : KeiSource() {
                 label.contains("المؤلف") -> author = value
                 label.contains("الرسّام") -> artist = value
                 label.contains("الحالة") -> status = when {
-                    "مستمر" in value -> SManga.ONGOING
-                    "مكتمل" in value -> SManga.COMPLETED
-                    "ملغا" in value -> SManga.CANCELLED
-                    "متوقف" in value -> SManga.ON_HIATUS
-                    else -> SManga.UNKNOWN
+                    "مستمر" in value -> SManga.Status.ONGOING
+                    "مكتمل" in value -> SManga.Status.COMPLETED
+                    "ملغا" in value -> SManga.Status.CANCELLED
+                    "متوقف" in value -> SManga.Status.ON_HIATUS
+                    else -> SManga.Status.UNKNOWN
                 }
             }
         }
@@ -192,7 +192,7 @@ abstract class StellarSaber : KeiSource() {
                     append(title)
                 }
 
-                date_upload = parseRelativeDate(element.selectFirst(".chapter-item__date")?.text())
+                dateUpload = parseRelativeDate(element.selectFirst(".chapter-item__date")?.text())
                 scanlator = element.selectFirst(".chapter-item__team")?.text()
             }
         }

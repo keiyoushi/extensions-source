@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ar.mangatuk
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -31,7 +31,7 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         url = id
         title = this@SeriesDto.title
-        thumbnail_url = coverImage
+        thumbnailUrl = coverImage
         memo = buildJsonObject { put("slug", slug) }
     }
 
@@ -46,11 +46,11 @@ class SeriesDto(
             }
         }
         status = when (this@SeriesDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         initialized = true
     }
@@ -76,8 +76,8 @@ class ChapterDto(
             append("الفصل ", number)
             title?.takeIf(String::isNotBlank)?.let { append(" - ", it) }
         }
-        chapter_number = number.toFloatOrNull() ?: -1f
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = number.toFloatOrNull() ?: -1f
+        dateUpload = Instant.tryParse(publishedAt)
         memo = buildJsonObject {
             put("series", seriesSlug)
             put("slug", slug)

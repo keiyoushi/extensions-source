@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.all.stashapp
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -134,7 +134,7 @@ internal fun Gallery.toMangaBrief(baseUrl: String): SManga? {
     return SManga.create().apply {
         url = toAbsoluteUrl(baseUrl, "/galleries/$galleryId")
         title = toTitle()
-        thumbnail_url = cover?.toThumbnailUrl()
+        thumbnailUrl = cover?.toThumbnailUrl()
     }
 }
 
@@ -153,9 +153,9 @@ internal fun Gallery.toMangaDetails(baseUrl: String): SManga? {
             .filter(String::isNotBlank)
             .joinToString()
             .takeIf(String::isNotBlank)
-        status = SManga.UNKNOWN
-        thumbnail_url = cover?.toThumbnailUrl()
-        update_strategy = UpdateStrategy.ALWAYS_UPDATE
+        status = SManga.Status.UNKNOWN
+        thumbnailUrl = cover?.toThumbnailUrl()
+        updateStrategy = UpdateStrategy.ALWAYS_UPDATE
         initialized = true
     }
 }

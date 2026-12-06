@@ -3,14 +3,14 @@ package eu.kanade.tachiyomi.multisrc.mangadventure
 import android.os.Build.VERSION
 import eu.kanade.tachiyomi.AppInfo
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
@@ -44,9 +44,9 @@ abstract class MangAdventure : KeiSource() {
 
     override fun Headers.Builder.configureHeaders() = set("User-Agent", userAgent)
 
-    override suspend fun getLatestUpdates(page: Int) = parseMangasPage(client.get("$apiUrl/series?page=$page&sort=-latest_upload", Fetch.XHR))
+    override suspend fun getLatestMangaList(page: Int) = parseMangasPage(client.get("$apiUrl/series?page=$page&sort=-latest_upload", Fetch.XHR))
 
-    override suspend fun getPopularManga(page: Int) = parseMangasPage(client.get("$apiUrl/series?page=$page&sort=-views", Fetch.XHR))
+    override suspend fun getPopularMangaList(page: Int) = parseMangasPage(client.get("$apiUrl/series?page=$page&sort=-views", Fetch.XHR))
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.size < 2) return null
@@ -69,7 +69,7 @@ abstract class MangAdventure : KeiSource() {
         MangasPage(it.map(::mangaFromJSON), !it.last)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -89,8 +89,8 @@ abstract class MangAdventure : KeiSource() {
                     append(chapter.fullTitle)
                     if (chapter.final) append(" [END]")
                 }
-                chapter_number = chapter.number
-                date_upload = chapter.published.toLong()
+                chapterNumber = chapter.number
+                dateUpload = chapter.published.toLong()
                 scanlator = chapter.groups.joinToString()
             }
         }
@@ -116,7 +116,7 @@ abstract class MangAdventure : KeiSource() {
     private fun mangaFromJSON(series: Series) = SManga.create().apply {
         url = series.slug
         title = series.title
-        thumbnail_url = series.cover
+        thumbnailUrl = series.cover
         description = buildString {
             series.description?.let(::append)
             series.aliases.let {
@@ -129,14 +129,14 @@ abstract class MangAdventure : KeiSource() {
         artist = series.artists?.joinToString()
         genre = series.categories?.joinToString()
         status = if (series.licensed == true) {
-            SManga.LICENSED
+            SManga.Status.LICENSED
         } else {
             when (series.status) {
-                "completed" -> SManga.COMPLETED
-                "ongoing" -> SManga.ONGOING
-                "hiatus" -> SManga.ON_HIATUS
-                "canceled" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "completed" -> SManga.Status.COMPLETED
+                "ongoing" -> SManga.Status.ONGOING
+                "hiatus" -> SManga.Status.ON_HIATUS
+                "canceled" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
         }
     }

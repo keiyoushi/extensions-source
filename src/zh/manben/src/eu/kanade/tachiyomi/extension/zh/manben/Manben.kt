@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.extension.zh.manben
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.unpacker.Unpacker
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -29,9 +29,9 @@ abstract class Manben : KeiSource() {
 
     private val apiHeaders get() = headersBuilder().set("X-Requested-With", "XMLHttpRequest").build()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(page, sort = "4")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(page, sort = "4")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(page, sort = "2")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(page, sort = "2")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isBlank()) {
@@ -96,7 +96,7 @@ abstract class Manben : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -112,7 +112,7 @@ abstract class Manben : KeiSource() {
         val details = document.selectFirst(DETAILS_SELECTOR)!!
         val fields = details.select("p.subtitle")
         title = details.selectFirst("p.title")!!.text()
-        thumbnail_url = details.selectFirst("img.cover")?.absUrl("src")
+        thumbnailUrl = details.selectFirst("img.cover")?.absUrl("src")
         author = fields.firstOrNull { it.text().startsWith("作者") }?.wholeText()?.substringAfter('：')
             ?.split(AUTHOR_SEPARATOR)?.filter { it.isNotBlank() }?.joinToString()?.ifEmpty { null }
         genre = fields.firstOrNull { it.text().startsWith("类型") }?.text()?.substringAfter('：')

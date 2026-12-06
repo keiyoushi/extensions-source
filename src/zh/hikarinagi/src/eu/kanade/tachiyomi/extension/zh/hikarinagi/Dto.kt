@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.hikarinagi
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.getObject
 import keiyoushi.utils.getString
 import keiyoushi.utils.getStringOrNull
@@ -52,15 +52,15 @@ class MangaItem(
         title = nameCn ?: name
         author = people?.getOrDefault("ORIGINAL_CREATOR", people["AUTHOR"])
         artist = people?.get("ART")
-        thumbnail_url = covers.firstOrNull()?.obj?.getObject("media")?.getString("src")?.let {
+        thumbnailUrl = covers.firstOrNull()?.obj?.getObject("media")?.getString("src")?.let {
             if (it.startsWith("http")) it else "${Hikarinagi.IMAGE_BASR_URL}/$it"
         }
         description = summary
         genre = tags?.joinToString()
         status = when (serialStatus) {
-            "SERIALIZING" -> SManga.ONGOING
-            "FINISHED" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "SERIALIZING" -> SManga.Status.ONGOING
+            "FINISHED" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         memo = buildJsonObject { put("updateAt", Instant.tryParse(latestChapterAt)) }
     }
@@ -77,7 +77,7 @@ class ChapterItem(
         url = id.toString()
         name = title?.takeIf(String::isNotBlank) ?: number?.let { "第${it}话" }.orEmpty()
         scanlator = size?.let { "${it}P" }
-        date_upload = timestamp
+        dateUpload = timestamp
         memo = buildJsonObject { put("cid", cid) }
     }
 }

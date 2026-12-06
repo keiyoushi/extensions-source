@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.en.girlstop
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.tryParseDate
@@ -32,7 +32,7 @@ abstract class GirlsTop : KeiSource() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = if (page == 1) {
             "$baseUrl/filter.php?srt=viw"
         } else {
@@ -43,7 +43,7 @@ abstract class GirlsTop : KeiSource() {
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = if (page == 1) {
             "$baseUrl/index.php"
         } else {
@@ -73,7 +73,7 @@ abstract class GirlsTop : KeiSource() {
 
     // ============================== Details ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -84,7 +84,7 @@ abstract class GirlsTop : KeiSource() {
             val gallery = SChapter.create().apply {
                 url = manga.url
                 name = "Gallery"
-                chapter_number = 1f
+                chapterNumber = 1f
             }
             return SMangaUpdate(details, listOf(gallery))
         }
@@ -107,8 +107,8 @@ abstract class GirlsTop : KeiSource() {
         if (isModel) {
             title = document.selectFirst("h1.index")?.text()?.replace(TITLE_SUFFIX_REGEX, "")?.trim()!!
             description = document.selectFirst("#modeldesc")?.text()
-            thumbnail_url = document.selectFirst(".model-cover img")?.absUrl("src")
-            status = SManga.ONGOING
+            thumbnailUrl = document.selectFirst(".model-cover img")?.absUrl("src")
+            status = SManga.Status.ONGOING
         } else {
             title = document.selectFirst("h1")?.text()!!
             author = document.selectFirst(".ps-desc a[href*='user.php']")?.text()
@@ -118,8 +118,8 @@ abstract class GirlsTop : KeiSource() {
                     append(it.text()).append("\n")
                 }
             }.trim()
-            thumbnail_url = document.selectFirst(".tiles-wrap img")?.absUrl("src")
-            status = SManga.COMPLETED
+            thumbnailUrl = document.selectFirst(".tiles-wrap img")?.absUrl("src")
+            status = SManga.Status.COMPLETED
         }
     }
 
@@ -140,7 +140,7 @@ abstract class GirlsTop : KeiSource() {
                         it.selectFirst("td")?.text()?.contains("Approved") == true
                     }
                     val dateStr = dateRow?.select("td")?.last()?.text()
-                    date_upload = parseDate(dateStr)
+                    dateUpload = parseDate(dateStr)
                 }
             }
 
@@ -176,7 +176,7 @@ abstract class GirlsTop : KeiSource() {
                 val a = element.selectFirst(".post_title a")!!
                 title = a.text()
                 setUrlWithoutDomain(a.absUrl("href"))
-                thumbnail_url = element.selectFirst("picture img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("picture img")?.absUrl("src")
             }
         }
         val hasNextPage = document.selectFirst("li.next a") != null

@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.all.toomics
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -61,11 +61,11 @@ abstract class ToomicsGlobal : KeiSource() {
 
     // ================================== Popular =======================================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/$siteLang/webtoon/ranking", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/$siteLang/webtoon/ranking", Fetch.DOCUMENT).asJsoup())
 
     // ================================== Latest =======================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/$siteLang/webtoon/new_comics", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/$siteLang/webtoon/new_comics", Fetch.DOCUMENT).asJsoup())
 
     private fun parseMangaList(document: Document): MangasPage {
         val mangas = document.select("li > div.visual a:has(img)").mapNotNull { element ->
@@ -73,7 +73,7 @@ abstract class ToomicsGlobal : KeiSource() {
 
             SManga.create().apply {
                 this.title = title
-                thumbnail_url = element.selectFirst("img")?.let { img ->
+                thumbnailUrl = element.selectFirst("img")?.let { img ->
                     if (img.hasAttr("data-original")) {
                         img.attr("data-original")
                     } else {
@@ -101,7 +101,7 @@ abstract class ToomicsGlobal : KeiSource() {
 
             SManga.create().apply {
                 this.title = title
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
 
                 val href = anchor.attr("href").substringAfter("Base.setFamilyMode('N', '").substringBefore("'")
                 val url = when {
@@ -117,7 +117,7 @@ abstract class ToomicsGlobal : KeiSource() {
 
     // ================================== Manga Details ================================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -141,7 +141,7 @@ abstract class ToomicsGlobal : KeiSource() {
             val tags = header.select("a[data-tag-name]").map { it.attr("data-tag-name") }
             genre = (genres + tags).map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString()
             description = header.selectFirst(".break-noraml.text-xs")?.text()
-            thumbnail_url = document.selectFirst("head meta[property='og:image']")?.attr("content")
+            thumbnailUrl = document.selectFirst("head meta[property='og:image']")?.attr("content")
         }
 
         // coin-type1 - free chapter, coin-type6 - already read chapter
@@ -153,8 +153,8 @@ abstract class ToomicsGlobal : KeiSource() {
 
             SChapter.create().apply {
                 name = "$numText$title"
-                chapter_number = num.toFloatOrNull() ?: -1f
-                date_upload = dateFormat.tryParseDate(element.selectFirst("div.cell-time time")?.text())
+                chapterNumber = num.toFloatOrNull() ?: -1f
+                dateUpload = dateFormat.tryParseDate(element.selectFirst("div.cell-time time")?.text())
                 scanlator = "Toomics"
                 url = link.substringAfter("href='").substringBefore("'")
             }

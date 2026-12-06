@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.ru.unicomics
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -34,7 +34,7 @@ abstract class UniComics : KeiSource() {
         rateLimit(3)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = comicsGridPage(client.get("$baseUrl/comics/series/page/$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = comicsGridPage(client.get("$baseUrl/comics/series/page/$page", Fetch.DOCUMENT).asJsoup())
 
     private fun comicsGridPage(document: Document): MangasPage {
         val mangas = document.select(".comics-grid .comic-card").mapNotNull(::popularMangaFromElement)
@@ -54,11 +54,11 @@ abstract class UniComics : KeiSource() {
         return SManga.create().apply {
             this.title = title
             setUrlWithoutDomain(url)
-            thumbnail_url = element.selectFirst(".comic-image-link img, img")?.absUrl("src")
+            thumbnailUrl = element.selectFirst(".comic-image-link img, img")?.absUrl("src")
         }
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = comicsGridPage(client.get("$baseUrl/comics/online/page/$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = comicsGridPage(client.get("$baseUrl/comics/online/page/$page", Fetch.DOCUMENT).asJsoup())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val events = filters.firstInstanceOrNull<GetEventsList>()
@@ -72,7 +72,7 @@ abstract class UniComics : KeiSource() {
                 return comicsGridPage(client.get("$baseUrl$PATH_PUBLISHERS/$publisherName/page/$page", Fetch.DOCUMENT).asJsoup())
             }
 
-            else -> return getPopularManga(page)
+            else -> return getPopularMangaList(page)
         }
     }
 
@@ -117,7 +117,7 @@ abstract class UniComics : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(url)
                 this.title = title
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, false)
@@ -133,7 +133,7 @@ abstract class UniComics : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -155,7 +155,7 @@ abstract class UniComics : KeiSource() {
         val isIssue = document.selectFirst(".issue-info-grid") != null
         if (isIssue) {
             title = document.selectFirst(".issue-info h1")?.text() ?: ""
-            thumbnail_url = document.selectFirst(".issue-cover img")?.absUrl("src")
+            thumbnailUrl = document.selectFirst(".issue-cover img")?.absUrl("src")
 
             val labels = document.select(".issue-info-grid .issue-info-label")
             val values = document.select(".issue-info-grid .issue-info-value")
@@ -167,7 +167,7 @@ abstract class UniComics : KeiSource() {
             val titleRu = document.selectFirst(".series-main h1")?.text()
             val titleEn = document.selectFirst(".series-main h2")?.text()
             title = titleRu ?: titleEn ?: ""
-            thumbnail_url = document.selectFirst(".cover-series img, .cover-series-mobile img")?.absUrl("src")
+            thumbnailUrl = document.selectFirst(".cover-series img, .cover-series-mobile img")?.absUrl("src")
 
             val labels = document.select(".series-info-grid .label")
             val values = document.select(".series-info-grid .value")
@@ -195,7 +195,7 @@ abstract class UniComics : KeiSource() {
                 name = document.selectFirst(".issue-info h1")?.text() ?: "Глава"
                 val match = CHAPTER_NUMBER_REGEX.find(name)
                 if (match != null) {
-                    chapter_number = match.groupValues[1].toFloatOrNull() ?: 1f
+                    chapterNumber = match.groupValues[1].toFloatOrNull() ?: 1f
                 }
 
                 val readBtn = document.selectFirst(".btn-read-online-issues")
@@ -245,7 +245,7 @@ abstract class UniComics : KeiSource() {
         name = ruTitle.ifEmpty { enTitle }
 
         val match = CHAPTER_NUMBER_REGEX.find(name)?.groupValues?.get(1)?.let {
-            chapter_number = it.toFloatOrNull() ?: -1f
+            chapterNumber = it.toFloatOrNull() ?: -1f
         }
     }
 

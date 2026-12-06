@@ -8,7 +8,6 @@ keiyoushi {
     name = "MANGA Plus Creators by SHUEISHA"
     versionCode = 2
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     listOf("en", "es").forEach {
         source {

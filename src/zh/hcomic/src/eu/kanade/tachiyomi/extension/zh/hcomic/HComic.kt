@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.zh.hcomic
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.int
 import keiyoushi.utils.long
@@ -23,13 +23,13 @@ abstract class HComic : KeiSource() {
     private val imgUrl = "https://h-comic.link/api"
 
     // Popular (Random)
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val result = client.get("$baseUrl/random/__data.json", Fetch.XHR).parseAsMangaList(0)
         return MangasPage(result.first.map { it.toSManga(imgUrl) }, true)
     }
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val result = client.get("$baseUrl/__data.json?page=$page", Fetch.XHR).parseAsMangaList(page)
         return MangasPage(result.first.map { it.toSManga(imgUrl) }, result.second)
     }
@@ -52,7 +52,7 @@ abstract class HComic : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = baseUrl + chapter.url
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -67,7 +67,7 @@ abstract class HComic : KeiSource() {
         val sChapter = SChapter.create().apply {
             url = sManga.url
             name = sManga.title
-            date_upload = sManga.memo["timestamp"]!!.long
+            dateUpload = sManga.memo["timestamp"]!!.long
             scanlator = sManga.memo["category"]!!.string
             memo = sManga.memo
         }

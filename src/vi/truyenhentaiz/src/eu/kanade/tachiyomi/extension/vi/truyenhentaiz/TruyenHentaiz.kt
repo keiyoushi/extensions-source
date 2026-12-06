@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.vi.truyenhentaiz
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -41,11 +41,11 @@ abstract class TruyenHentaiz : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaPage(client.get(buildPagedUrl("/xem-nhieu-nhat", page), Fetch.DOCUMENT))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaPage(client.get(buildPagedUrl("/xem-nhieu-nhat", page), Fetch.DOCUMENT))
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaPage(client.get(buildPagedUrl("/moi-cap-nhat", page), Fetch.DOCUMENT))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaPage(client.get(buildPagedUrl("/moi-cap-nhat", page), Fetch.DOCUMENT))
 
     // ============================== Search ================================
 
@@ -60,7 +60,7 @@ abstract class TruyenHentaiz : KeiSource() {
             }.build()
         } else {
             val genreSlug = filters.firstInstanceOrNull<GenreFilter>()?.toUriPart()
-                ?: return getPopularManga(page)
+                ?: return getPopularMangaList(page)
             buildPagedUrl("/category/$genreSlug", page).toHttpUrl()
         }
 
@@ -81,7 +81,7 @@ abstract class TruyenHentaiz : KeiSource() {
         val manga = SManga.create().apply {
             setUrlWithoutDomain(detailPath)
         }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga()
+        return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
     private fun parseMangaPage(response: Response): MangasPage {
@@ -98,7 +98,7 @@ abstract class TruyenHentaiz : KeiSource() {
         val linkElement = element.selectFirst("div.card-manga-body > a[href]")!!
         title = linkElement.selectFirst("h2.card-manga-title")!!.text()
         setUrlWithoutDomain(linkElement.absUrl("href"))
-        thumbnail_url = element.selectFirst("img.card-img-top")?.extractImageUrl()
+        thumbnailUrl = element.selectFirst("img.card-img-top")?.extractImageUrl()
     }
 
     private fun buildPagedUrl(path: String, page: Int): String = if (page > 1) {
@@ -114,7 +114,7 @@ abstract class TruyenHentaiz : KeiSource() {
 
     // ============================== Details ===============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -131,7 +131,7 @@ abstract class TruyenHentaiz : KeiSource() {
         setUrlWithoutDomain(manga.url)
         val mangaInfo = document.selectFirst(".card.mb-3 .manga-info")
         title = document.selectFirst(".card.mb-3 h3.card-title, .pagetitle h1")!!.text()
-        thumbnail_url = document.selectFirst(".card.mb-3 img.single-thumbnail, .card.mb-3 img")?.extractImageUrl()
+        thumbnailUrl = document.selectFirst(".card.mb-3 img.single-thumbnail, .card.mb-3 img")?.extractImageUrl()
         status = parseStatus(mangaInfo?.selectFirst("span:contains(Status:) strong")?.text())
         genre = mangaInfo?.select(".categories a")
             ?.joinToString { it.text() }
@@ -141,14 +141,14 @@ abstract class TruyenHentaiz : KeiSource() {
             ?.ifEmpty { null }
     }
 
-    private fun parseStatus(statusText: String?): Int {
+    private fun parseStatus(statusText: String?): SManga.Status {
         val normalizedStatus = statusText?.lowercase(Locale.ROOT)
         return when {
-            normalizedStatus == null -> SManga.UNKNOWN
-            "đang tiến hành" in normalizedStatus || "đang cập nhật" in normalizedStatus -> SManga.ONGOING
-            "hoàn thành" in normalizedStatus -> SManga.COMPLETED
-            "tạm ngưng" in normalizedStatus || "tạm dừng" in normalizedStatus -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            normalizedStatus == null -> SManga.Status.UNKNOWN
+            "đang tiến hành" in normalizedStatus || "đang cập nhật" in normalizedStatus -> SManga.Status.ONGOING
+            "hoàn thành" in normalizedStatus -> SManga.Status.COMPLETED
+            "tạm ngưng" in normalizedStatus || "tạm dừng" in normalizedStatus -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -160,7 +160,7 @@ abstract class TruyenHentaiz : KeiSource() {
             SChapter.create().apply {
                 name = chapterLink.selectFirst("span.fw-bold")?.text() ?: chapterLink.text()
                 setUrlWithoutDomain(chapterLink.absUrl("href"))
-                date_upload = parseChapterDate(element.selectFirst("em")?.text())
+                dateUpload = parseChapterDate(element.selectFirst("em")?.text())
             }
         }
 
@@ -246,7 +246,7 @@ abstract class TruyenHentaiz : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val relatedContainer = document.select("h2.card-title")
             .firstOrNull { it.text().contains("Truyện liên quan") }

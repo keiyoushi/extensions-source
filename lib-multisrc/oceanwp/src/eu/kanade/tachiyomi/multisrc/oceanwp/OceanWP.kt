@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.multisrc.oceanwp
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -25,7 +25,7 @@ abstract class OceanWP : KeiSource() {
     override val supportsLatest = false
 
     // Popular
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(if (page > 1) "$baseUrl/page/$page/" else baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("article.blog-entry").map { element ->
             popularMangaFromElement(element)
@@ -38,11 +38,11 @@ abstract class OceanWP : KeiSource() {
         val link = element.selectFirst("h2.blog-entry-title a")!!
         title = link.text()
         setUrlWithoutDomain(link.absUrl("href"))
-        thumbnail_url = element.selectFirst("div.thumbnail img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("div.thumbnail img")?.absUrl("src")
     }
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // Search
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -83,7 +83,7 @@ abstract class OceanWP : KeiSource() {
         val link = element.selectFirst("h2.search-entry-title a, h2.blog-entry-title a")!!
         title = link.text()
         setUrlWithoutDomain(link.absUrl("href"))
-        thumbnail_url = element.selectFirst("div.thumbnail img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("div.thumbnail img")?.absUrl("src")
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -93,7 +93,7 @@ abstract class OceanWP : KeiSource() {
     }
 
     // Details
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -112,9 +112,9 @@ abstract class OceanWP : KeiSource() {
         title = content.selectFirst(".entry-title")!!.text()
         description = content.selectFirst("div.entry-content")?.text()
         genre = content.select("li.meta-cat a, li.meta-category a").joinToString { it.text() }
-        thumbnail_url = content.selectFirst("div.thumbnail img")?.absUrl("src")
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
-        status = SManga.COMPLETED
+        thumbnailUrl = content.selectFirst("div.thumbnail img")?.absUrl("src")
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
     }
 
     // Pages

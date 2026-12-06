@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.zh.zazhimi
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
@@ -29,7 +29,7 @@ abstract class Zazhimi : KeiSource() {
 
     // Popular
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val result = client.get("$apiUrl/index.php?p=$page&s=20", Fetch.XHR).parseAs<IndexResponse>()
         val mangas = result.new.map(NewItem::toSManga)
         return MangasPage(mangas, mangas.isNotEmpty())
@@ -37,7 +37,7 @@ abstract class Zazhimi : KeiSource() {
 
     // Latest
 
-    override suspend fun getLatestUpdates(page: Int) = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
 
     // Search
 
@@ -63,7 +63,7 @@ abstract class Zazhimi : KeiSource() {
 
     // Manga Detail Page / Chapters Page
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -75,15 +75,15 @@ abstract class Zazhimi : KeiSource() {
         val details = SManga.create().apply {
             title = item.magName
             author = item.magName.split(" ")[0]
-            thumbnail_url = item.magPic
+            thumbnailUrl = item.magPic
             url = "/show.php?a=${item.magId}"
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {
             url = "/show.php?a=${item.magId}"
             // Mihon strips the manga title from chapter names, which left this one blank
             name = "全本"
-            chapter_number = 1F
+            chapterNumber = 1F
         }
         return SMangaUpdate(details, listOf(chapter))
     }

@@ -8,7 +8,6 @@ keiyoushi {
     name = "HentaiKun"
     versionCode = 2
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         lang = "en"

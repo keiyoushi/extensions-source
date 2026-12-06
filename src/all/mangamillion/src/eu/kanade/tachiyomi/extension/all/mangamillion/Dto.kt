@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.mangamillion
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -39,7 +39,7 @@ class Series(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }
 
@@ -66,7 +66,7 @@ class Details(
         description = summary
         genre = genres?.joinToString { it.name }
         author = authorName
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }
 
@@ -114,7 +114,7 @@ class ChapterList(
 
     fun toSChapter(titleId: String) = SChapter.create().apply {
         url = id.toString()
-        chapter_number = chapterNumbers
+        chapterNumber = chapterNumbers
         name = chapterName
         memo = buildJsonObject {
             put("titleId", titleId)

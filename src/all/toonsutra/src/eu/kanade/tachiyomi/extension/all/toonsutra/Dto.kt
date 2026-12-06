@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.toonsutra
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -65,10 +65,10 @@ class ComicDto(
     fun toSManga() = SManga.create().apply {
         url = comicPath(languageId, englishAlias ?: name, id)
         title = name.trim()
-        thumbnail_url = thumbnail?.withoutExpiry()
+        thumbnailUrl = thumbnail?.withoutExpiry()
         author = this@ComicDto.author
         genre = genres?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct()?.joinToString()
-        status = if (completed == 1) SManga.COMPLETED else SManga.UNKNOWN
+        status = if (completed == 1) SManga.Status.COMPLETED else SManga.Status.UNKNOWN
     }
 }
 
@@ -89,7 +89,7 @@ class EditorComicDto(
     fun toSManga() = SManga.create().apply {
         url = comicPath(languageId, englishAlias ?: name, id)
         title = name.trim()
-        thumbnail_url = thumbnail?.withoutExpiry()
+        thumbnailUrl = thumbnail?.withoutExpiry()
     }
 }
 
@@ -123,8 +123,8 @@ class ChapterDto(
     fun toSChapter(mangaUrl: String) = SChapter.create().apply {
         url = "$mangaUrl/episode/$id"
         name = if (locked) "🔒 ${this@ChapterDto.name}" else this@ChapterDto.name
-        chapter_number = sequence
-        date_upload = DATE_FORMAT.tryParseDate(publishDate, SITE_ZONE)
+        chapterNumber = sequence
+        dateUpload = DATE_FORMAT.tryParseDate(publishDate, SITE_ZONE)
     }
 }
 

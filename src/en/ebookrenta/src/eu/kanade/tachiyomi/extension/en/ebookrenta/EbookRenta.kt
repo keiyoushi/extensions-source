@@ -4,16 +4,16 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
@@ -40,9 +40,9 @@ abstract class EbookRenta :
         addCookie(listOf("r18" to "1", "rbc" to "1002"))
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 3 }))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 3 }))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter()))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter()))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/renta/sc/frm/search".toHttpUrl().newBuilder().apply {
@@ -64,7 +64,7 @@ abstract class EbookRenta :
                 val link = it.selectFirst("a.search-typeDesc-titleLink")!!
                 this.url = link.absUrl("href").toHttpUrl().pathSegments[4]
                 title = link.text()
-                thumbnail_url = it.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = it.selectFirst("img")?.absUrl("src")
             }
         }
         val pager = document.selectFirst("#ja-search-Pn-wrap")
@@ -72,7 +72,7 @@ abstract class EbookRenta :
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -84,8 +84,8 @@ abstract class EbookRenta :
             author = document.select("#js-productDetailsSection [data-schema-attribute=author] a").joinToString { it.text() }
             description = document.selectFirst("[data-text-type=textViewMore_toggle]")?.textOrNull()
             genre = document.select(".item-tags_wrap a:not([href*=price])").joinToString { it.text().replace('_', ' ') }
-            status = if (document.selectFirst(".item-tags_wrap a[href$=\"keyword=Completed\"]") != null) SManga.COMPLETED else SManga.ONGOING
-            thumbnail_url = document.selectFirst("img.fvSeries-cover-image")?.absUrl("src")
+            status = if (document.selectFirst(".item-tags_wrap a[href$=\"keyword=Completed\"]") != null) SManga.Status.COMPLETED else SManga.Status.ONGOING
+            thumbnailUrl = document.selectFirst("img.fvSeries-cover-image")?.absUrl("src")
         }
 
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)

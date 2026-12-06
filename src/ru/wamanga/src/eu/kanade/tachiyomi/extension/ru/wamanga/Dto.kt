@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.ru.wamanga
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParse
@@ -133,7 +133,7 @@ class MangaDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = "$type/$slug"
         title = this@MangaDto.title
-        thumbnail_url = coverUrl.toAbsoluteUrl(baseUrl)
+        thumbnailUrl = coverUrl.toAbsoluteUrl(baseUrl)
     }
 }
 
@@ -193,16 +193,16 @@ class MangaDetailsDto(
         return SManga.create().apply {
             url = mangaUrl
             title = this@MangaDetailsDto.title
-            thumbnail_url = coverUrl.toAbsoluteUrl(baseUrl)
+            thumbnailUrl = coverUrl.toAbsoluteUrl(baseUrl)
             author = authors.toCreditString()
             artist = artists.toCreditString()
             genre = genres.joinToString()
             status = when (statusTitle?.lowercase()) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                "paused", "on hiatus", "hiatus" -> SManga.ON_HIATUS
-                "discontinued", "cancelled", "abandoned" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "paused", "on hiatus", "hiatus" -> SManga.Status.ON_HIATUS
+                "discontinued", "cancelled", "abandoned" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
             description = fullDescription
         }
@@ -255,7 +255,7 @@ class RelatedMangaDto(
     fun toSManga() = SManga.create().apply {
         url = this@RelatedMangaDto.url
         title = this@RelatedMangaDto.title
-        thumbnail_url = this@RelatedMangaDto.thumbnail
+        thumbnailUrl = this@RelatedMangaDto.thumbnail
     }
 }
 
@@ -267,8 +267,8 @@ class ChapterDto(
     fun toSChapter(mangaUrl: String) = SChapter.create().apply {
         url = "$mangaUrl/${position.content}"
         name = "Глава ${position.content}"
-        chapter_number = position.content.toFloatOrNull() ?: -1f
-        date_upload = Instant.tryParse(createdAt)
+        chapterNumber = position.content.toFloatOrNull() ?: -1f
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 
@@ -331,7 +331,7 @@ private fun formatCount(count: Int): String = when {
 
 /** Caches the related list on the manga so opening it doesn't refetch the same details response. */
 internal fun List<SManga>.toMemo(): JsonObject = buildJsonObject {
-    put("related", map { RelatedMangaDto(it.url, it.title, it.thumbnail_url) }.toJsonElement())
+    put("related", map { RelatedMangaDto(it.url, it.title, it.thumbnailUrl) }.toJsonElement())
 }
 
 /** Cached related list, or null when absent or unreadable. Falls back to a network fetch then, never poisons the cache. */

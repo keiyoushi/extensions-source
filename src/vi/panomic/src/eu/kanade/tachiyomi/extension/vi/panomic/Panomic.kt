@@ -2,10 +2,10 @@ package eu.kanade.tachiyomi.extension.vi.panomic
 
 import eu.kanade.tachiyomi.multisrc.koi.Koi
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
 import keiyoushi.annotation.Source
 import keiyoushi.network.addCookie
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.MangasPage
 import okhttp3.OkHttpClient
 
 @Source
@@ -24,9 +24,9 @@ abstract class Panomic : Koi() {
         hasNextPage,
     )
 
-    override suspend fun getPopularManga(page: Int): MangasPage = super.getPopularManga(page).withoutNovels()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = super.getPopularMangaList(page).withoutNovels()
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = super.getLatestUpdates(page).withoutNovels()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = super.getLatestMangaList(page).withoutNovels()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = super.getSearchMangaList(page, query, filters).withoutNovels()
 }

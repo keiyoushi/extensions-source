@@ -3,14 +3,14 @@
 package eu.kanade.tachiyomi.multisrc.gattsu
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import okhttp3.Headers
@@ -29,9 +29,9 @@ abstract class Gattsu : KeiSource() {
     // Website does not have a popular, so the latest listing is used instead.
     override val supportsLatest = false
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val path = if (page == 1) "" else "page/$page"
         val document = client.get("$baseUrl/$path", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(latestUpdatesSelector()).map { element ->
@@ -48,7 +48,7 @@ abstract class Gattsu : KeiSource() {
 
     open fun latestUpdatesFromElement(element: Element): SManga = SManga.create().apply {
         title = element.select("span.thumb-titulo").first()!!.text()
-        thumbnail_url = element.select("span.thumb-imagem img.wp-post-image").first()!!.attr("src")
+        thumbnailUrl = element.select("span.thumb-imagem img.wp-post-image").first()!!.attr("src")
         setUrlWithoutDomain(element.attr("href"))
     }
 
@@ -84,7 +84,7 @@ abstract class Gattsu : KeiSource() {
     }
 
     // Details and chapters come from the same page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -105,8 +105,8 @@ abstract class Gattsu : KeiSource() {
             .joinToString("\n\n") { it.text() }
             .replace("Sinopse :", "")
             .trim()
-        status = SManga.COMPLETED
-        thumbnail_url = postBox.select("div.post-capa > img.wp-post-image")
+        status = SManga.Status.COMPLETED
+        thumbnailUrl = postBox.select("div.post-capa > img.wp-post-image")
             .attr("src")
             .withoutSize()
     }
@@ -125,7 +125,7 @@ abstract class Gattsu : KeiSource() {
     open fun chapterFromElement(element: Element): SChapter = SChapter.create().apply {
         name = "Capítulo único"
         scanlator = element.select("ul.post-itens li:contains(Tradutor) a").firstOrNull()?.text()
-        date_upload = element.ownerDocument()!!.select("meta[property=article:published_time]").firstOrNull()
+        dateUpload = element.ownerDocument()!!.select("meta[property=article:published_time]").firstOrNull()
             ?.attr("content")
             .orEmpty()
             .toDate()

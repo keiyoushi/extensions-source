@@ -8,7 +8,6 @@ keiyoushi {
     name = "Manhuarm"
     versionCode = 1
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "manhuarm"
 
     listOf("ar", "en", "es", "fr", "id", "it", "pt-BR").forEach {

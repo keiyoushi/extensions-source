@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.th.bocchimanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -30,9 +30,9 @@ abstract class BocchiManga : KeiSource() {
 
     override val supportsFilterFetching = true
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchSeries(page, "", emptyList())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchSeries(page, "", emptyList())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = fetchSeries(page, query, filters.filterIsInstance<LabelFilter>().flatMap { it.labels })
 
@@ -67,7 +67,7 @@ abstract class BocchiManga : KeiSource() {
         return fetchSeries(1, "", listOf(label)).mangas.firstOrNull()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -84,16 +84,16 @@ abstract class BocchiManga : KeiSource() {
         val info = selectFirst(".hartomy-bookmark-btn")!!
         val postBody = selectFirst("div.post-body")!!
         title = selectFirst("h1.entry-judul")!!.text()
-        thumbnail_url = info.attrOrNull("data-image")?.fullSizeImage()
+        thumbnailUrl = info.attrOrNull("data-image")?.fullSizeImage()
         author = postBody.selectFirst(".infonya.author > span, .infoTambahan > .authorKomik").infoText()
         artist = postBody.selectFirst(".infonya.artist > span, .infoTambahan > .artist").infoText()
         genre = (listOfNotNull(info.attrOrNull("data-type")) + select(".genreManga a[rel=tag]").map { it.text() })
             .distinct()
             .joinToString()
         status = when (info.attr("data-status")) {
-            "Ongoing" -> SManga.ONGOING
-            "Completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "Ongoing" -> SManga.Status.ONGOING
+            "Completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(info.attrOrNull("data-skor")?.toDoubleOrNull())

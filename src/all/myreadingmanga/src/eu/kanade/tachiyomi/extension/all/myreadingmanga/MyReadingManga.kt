@@ -4,15 +4,15 @@ import android.net.Uri
 import android.webkit.URLUtil
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -64,13 +64,13 @@ abstract class MyReadingManga : KeiSource() {
     }
 
     // Popular - Random
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/page/$page/?s=&ep_sort=rand&ep_filter_lang=$siteLang", Fetch.DOCUMENT).asJsoup() // Random Manga as returned by search
         return searchMangaParse(document)
     }
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/lang/${latestLang.lowercase()}" + if (page > 1) "/page/$page/" else "", Fetch.DOCUMENT).asJsoup() // Home Page - Latest Manga
         val mangas = document.select("article:not(.category-video)").map { element ->
             buildManga(element.selectFirst("a[rel]")!!, element.selectFirst("a.entry-image-link img"))
@@ -115,7 +115,7 @@ abstract class MyReadingManga : KeiSource() {
             setUrlWithoutDomain(titleElement.absUrl("href"))
             title = cleanTitle(titleElement.text())
         }
-        if (thumbnailElement != null) manga.thumbnail_url = getThumbnail(getImage(thumbnailElement))
+        if (thumbnailElement != null) manga.thumbnailUrl = getThumbnail(getImage(thumbnailElement))
         return manga
     }
 
@@ -143,14 +143,14 @@ abstract class MyReadingManga : KeiSource() {
     private fun cleanAuthor(author: String) = author.substringAfter("[").substringBefore("]").trim()
 
     // Manga Details
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val needCover = fetchDetails &&
-            (manga.thumbnail_url?.let { url -> client.get(url, Fetch.IMAGE, ensureSuccess = false).use { !it.isSuccessful } } ?: true)
+            (manga.thumbnailUrl?.let { url -> client.get(url, Fetch.IMAGE, ensureSuccess = false).use { !it.isSuccessful } } ?: true)
 
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
 
@@ -171,13 +171,13 @@ abstract class MyReadingManga : KeiSource() {
         val extendedDescription = document.select(".entry-content p:not(p:containsOwn(|)):not(.chapter-class + p)").joinToString("\n") { it.text() }
         description = listOfNotNull(basicDescription, scanlatedBy, extendedDescription).joinToString("\n").trim()
         status = when (document.selectFirst("a[href*=status]")?.text()) {
-            "Ongoing" -> SManga.ONGOING
-            "Completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "Ongoing" -> SManga.Status.ONGOING
+            "Completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
         if (needCover) {
-            thumbnail_url = client.get("$baseUrl/?s=${document.location()}", Fetch.DOCUMENT).asJsoup()
+            thumbnailUrl = client.get("$baseUrl/?s=${document.location()}", Fetch.DOCUMENT).asJsoup()
                 .selectFirst("div.ep-search-content div.entry-content img")
                 ?.let {
                     getThumbnail(getImage(it))
@@ -210,7 +210,7 @@ abstract class MyReadingManga : KeiSource() {
         val chapter = SChapter.create()
         chapter.setUrlWithoutDomain("$mangaUrl/$pageNumber")
         chapter.name = chname
-        chapter.date_upload = date
+        chapter.dateUpload = date
         return chapter
     }
 

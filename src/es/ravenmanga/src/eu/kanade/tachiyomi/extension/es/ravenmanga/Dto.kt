@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.es.ravenmanga
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -12,7 +12,7 @@ class Dto(
 ) {
     fun toSManga() = SManga.create().apply {
         title = this@Dto.title
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
         url = "/sr2/$slug"
     }
 }

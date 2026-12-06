@@ -3,13 +3,13 @@ package eu.kanade.tachiyomi.extension.zh.tibiucomics
 import eu.kanade.tachiyomi.multisrc.mccms.MCCMS
 import eu.kanade.tachiyomi.multisrc.mccms.MCCMSConfig
 import eu.kanade.tachiyomi.multisrc.mccms.ResultDto
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -36,18 +36,18 @@ abstract class TibiuComics : MCCMS() {
             this.url = "/comic/$id"
             title = Entities.unescape(name)
         }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // The theme's chapter dates need a time, while the site gives the day only
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate = coroutineScope {
         val chapterList = async { if (fetchChapters) fetchChapterList(manga) else chapters }
-        val details = super.fetchMangaUpdate(manga, chapters, fetchDetails, fetchChapters = false).manga()
+        val details = super.getMangaUpdate(manga, chapters, fetchDetails, fetchChapters = false).manga()
         SMangaUpdate(details, chapterList.await())
     }
 

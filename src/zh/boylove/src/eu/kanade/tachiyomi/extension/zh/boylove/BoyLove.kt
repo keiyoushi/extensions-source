@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.zh.boylove
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -31,7 +31,7 @@ abstract class BoyLove : KeiSource() {
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(UnscramblerInterceptor())
         .rateLimit(2)
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaPage("$baseUrl/home/api/getpage/tp/1-topestmh-${page - 1}")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaPage("$baseUrl/home/api/getpage/tp/1-topestmh-${page - 1}")
 
     private suspend fun parseMangaPage(url: String): MangasPage {
         val listPage = client.get(url, Fetch.XHR).parseAs<ResultDto<ListPageDto<MangaDto>>>().result
@@ -39,7 +39,7 @@ abstract class BoyLove : KeiSource() {
         return MangasPage(mangas, !listPage.lastPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val mangas = client.get("$baseUrl/home/Api/getDailyUpdate.html?widx=4&page=${page - 1}&limit=10", Fetch.XHR)
             .parseAs<ResultDto<List<MangaDto>>>().result.map { it.toSManga() }
         return MangasPage(mangas, mangas.size >= 10)
@@ -56,7 +56,7 @@ abstract class BoyLove : KeiSource() {
     // for WebView
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/home/book/index/id/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

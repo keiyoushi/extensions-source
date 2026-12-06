@@ -4,18 +4,18 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.MirrorPreferences
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
@@ -81,7 +81,7 @@ abstract class WNACG :
 
     private val popularPagingState = FilterPagingState()
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val blacklist = preferences.titleBlacklist
         if (blacklist.isEmpty()) {
             popularPagingState.reset()
@@ -103,7 +103,7 @@ abstract class WNACG :
 
     private val latestPagingState = FilterPagingState()
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val blacklist = preferences.titleBlacklist
         if (blacklist.isEmpty()) {
             latestPagingState.reset()
@@ -179,7 +179,7 @@ abstract class WNACG :
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -199,16 +199,16 @@ abstract class WNACG :
         val category = document.selectFirst("div.uwconn label:contains(分類：)")?.text()
             ?.removePrefix("分類：")?.split('／').orEmpty()
         genre = (category + document.select("div.addtags a.tagshow").eachText()).distinct().joinToString().ifEmpty { null }
-        thumbnail_url = document.selectFirst("div.uwthumb img")?.attrOrNull("src")?.toImageUrl()
+        thumbnailUrl = document.selectFirst("div.uwthumb img")?.attrOrNull("src")?.toImageUrl()
         description = document.selectFirst("div.uwconn p:contains(簡介：)")?.wholeText()
             ?.removePrefix("簡介：")?.trim()?.ifEmpty { null }
         // Collections (合集) carry a chapter count; single galleries don't change
         if (document.selectFirst("div.uwconn label:contains(章節：)") == null) {
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         } else {
             val statusText = document.selectFirst("div.uwconn label:contains(狀態)")?.text().orEmpty()
-            status = if ("連載中" in statusText) SManga.ONGOING else SManga.COMPLETED
+            status = if ("連載中" in statusText) SManga.Status.ONGOING else SManga.Status.COMPLETED
         }
     }
 
@@ -231,7 +231,7 @@ abstract class WNACG :
                 SChapter.create().apply {
                     url = manga.url
                     name = "Ch. 1"
-                    date_upload = chapterDateFormat.tryParseDate(
+                    dateUpload = chapterDateFormat.tryParseDate(
                         document.selectFirst("li.gallary_item .info_col")?.text()?.let { chapterDateRegex.find(it)?.value },
                         chapterZone,
                     )
@@ -242,7 +242,7 @@ abstract class WNACG :
             SChapter.create().apply {
                 url = "/photos-index-aid-${element.attr("data-chid")}.html"
                 name = element.text()
-                date_upload = chapterDateFormat.tryParseDate(
+                dateUpload = chapterDateFormat.tryParseDate(
                     chapterDateRegex.find(element.attr("title"))?.value,
                     chapterZone,
                 )
@@ -252,13 +252,13 @@ abstract class WNACG :
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select("a.ar_item")
         .mapNotNull { element ->
             SManga.create().apply {
                 url = element.attrOrNull("href") ?: return@mapNotNull null
                 title = element.attrOrNull("title") ?: return@mapNotNull null
-                thumbnail_url = element.selectFirst("img")?.attrOrNull("src")?.toImageUrl()
+                thumbnailUrl = element.selectFirst("img")?.attrOrNull("src")?.toImageUrl()
             }
         }
 
@@ -346,7 +346,7 @@ abstract class WNACG :
         val link = element.selectFirst(".title > a")!!
         url = link.attr("href")
         title = link.text()
-        thumbnail_url = element.selectFirst("img")?.attrOrNull("src")?.toImageUrl()
+        thumbnailUrl = element.selectFirst("img")?.attrOrNull("src")?.toImageUrl()
     }
 
     // Protocol-relative image urls, some with extra leading slashes

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.lectortmoonlineunoriginal
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -42,18 +42,18 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@MangaDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
         description = synopsis
         author = this@MangaDto.author
         artist = this@MangaDto.artist
         genre = (listOfNotNull(type) + genres.map { it.name }).joinToString().ifEmpty { null }
         status = this@MangaDto.status.orEmpty().lowercase().let {
             when {
-                "curso" in it -> SManga.ONGOING
-                "finalizado" in it -> SManga.COMPLETED
-                "pausado" in it -> SManga.ON_HIATUS
-                "cancelado" in it -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "curso" in it -> SManga.Status.ONGOING
+                "finalizado" in it -> SManga.Status.COMPLETED
+                "pausado" in it -> SManga.Status.ON_HIATUS
+                "cancelado" in it -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
         }
     }
@@ -75,8 +75,8 @@ class ChapterDto(
     fun toSChapter() = SChapter.create().apply {
         url = slug
         name = title ?: "Capítulo $number"
-        number.toFloatOrNull()?.let { chapter_number = it }
-        date_upload = Instant.tryParse(publishedAt)
+        number.toFloatOrNull()?.let { chapterNumber = it }
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

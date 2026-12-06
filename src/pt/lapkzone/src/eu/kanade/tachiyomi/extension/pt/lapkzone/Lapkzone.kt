@@ -1,17 +1,17 @@
 package eu.kanade.tachiyomi.extension.pt.lapkzone
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
@@ -34,7 +34,7 @@ abstract class Lapkzone : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == host }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val listUrl = if (page == 1) "$baseUrl/mais-vistos/" else "$baseUrl/mais-vistos/page/$page/"
         val document = client.get(listUrl, Fetch.DOCUMENT).asJsoup()
         // Page 1 starts with the pinned posts, which are ads that redirect to another site
@@ -44,7 +44,7 @@ abstract class Lapkzone : KeiSource() {
                 SManga.create().apply {
                     url = link.absUrl("href").toHttpUrl().pathSegments.first()
                     title = link.selectFirst(".thumb-titulo")!!.text().cleanTitle()
-                    thumbnail_url = link.selectFirst("img")?.absUrl("src")
+                    thumbnailUrl = link.selectFirst("img")?.absUrl("src")
                 }
             }
             .filterNot { it.url in pinned }
@@ -52,7 +52,7 @@ abstract class Lapkzone : KeiSource() {
         return MangasPage(mangas, document.selectFirst(".paginacao .next a") != null)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchPosts(page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchPosts(page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val categoryFilter = filters.firstInstanceOrNull<CategoryFilter>()
@@ -106,7 +106,7 @@ abstract class Lapkzone : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/${chapter.url}/"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -119,7 +119,7 @@ abstract class Lapkzone : KeiSource() {
         val chapter = SChapter.create().apply {
             url = manga.url
             name = if (isPreview) "Prévia" else "Capítulo Único"
-            date_upload = Instant.tryParse(document.selectFirst(".lapk-post-published time")?.attrOrNull("datetime"))
+            dateUpload = Instant.tryParse(document.selectFirst(".lapk-post-published time")?.attrOrNull("datetime"))
         }
 
         return SMangaUpdate(document.toSManga(manga.url), listOf(chapter))
@@ -136,8 +136,8 @@ abstract class Lapkzone : KeiSource() {
             .distinctBy { it.lowercase() }
             .joinToString()
             .ifEmpty { null }
-        thumbnail_url = selectFirst("meta[property=og:image]")?.attrOrNull("content")
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        thumbnailUrl = selectFirst("meta[property=og:image]")?.attrOrNull("content")
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()

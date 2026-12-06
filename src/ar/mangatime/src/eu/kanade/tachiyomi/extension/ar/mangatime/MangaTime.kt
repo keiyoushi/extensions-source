@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.ar.mangatime
 
 import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.toJsonString
@@ -58,11 +58,11 @@ abstract class MangaTime : KeiSource() {
 
     // Popular
 
-    override suspend fun getPopularManga(page: Int): MangasPage = searchSeries(page, "popularity")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = searchSeries(page, "popularity")
 
     // Latest
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = searchSeries(page, "recent")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = searchSeries(page, "recent")
 
     // Search
 
@@ -70,7 +70,7 @@ abstract class MangaTime : KeiSource() {
 
     // Details & Chapters
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

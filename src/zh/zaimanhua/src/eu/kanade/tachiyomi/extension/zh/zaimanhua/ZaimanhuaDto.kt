@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.zh.zaimanhua
 
 import eu.kanade.tachiyomi.extension.zh.zaimanhua.Zaimanhua.Companion.DEFAULT_PAGE_SIZE
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -27,7 +27,7 @@ class MangaDto(
         description = this@MangaDto.description
         genre = types?.joinToString { it.name }
         status = parseStatus(this@MangaDto.status?.firstOrNull()?.name.orEmpty())
-        thumbnail_url = cover
+        thumbnailUrl = cover
         initialized = true
     }
 }
@@ -71,8 +71,8 @@ class ChapterGroupDto(
                 // For some chapters, api will always return current time as upload time
                 // Therefore upload times that differ too little from the current time will be ignored
                 // When the chapter is the latest chapter, use the last update time as the upload time
-                if ((current - date_upload) < 10000) {
-                    date_upload = if (url == lastUpdateChapter) {
+                if ((current - dateUpload) < 10000) {
+                    dateUpload = if (url == lastUpdateChapter) {
                         lastUpdateTime * 1000
                     } else {
                         0L
@@ -98,7 +98,7 @@ class ChapterDto(
     fun toSChapterInternal() = SChapter.create().apply {
         url = id.toString()
         name = this@ChapterDto.name.formatChapterName()
-        date_upload = updateTime?.times(1000) ?: 0L
+        dateUpload = updateTime?.times(1000) ?: 0L
     }
 }
 
@@ -154,7 +154,7 @@ class PageItemDto(
         author = authors?.formatList()
         genre = types?.formatList()
         status = parseStatus(this@PageItemDto.status ?: "")
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }
 

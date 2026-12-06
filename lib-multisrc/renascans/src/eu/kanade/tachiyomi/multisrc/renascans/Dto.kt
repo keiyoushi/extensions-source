@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.renascans
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -24,7 +24,7 @@ class MangaDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = slug
         title = this@MangaDto.title
-        thumbnail_url = cover?.toCoverUrl(baseUrl)
+        thumbnailUrl = cover?.toCoverUrl(baseUrl)
         genre = genreOf(type, genres)
         status = statusOf(this@MangaDto.status)
     }
@@ -48,7 +48,7 @@ class MangaDetailsDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = slug
         title = this@MangaDetailsDto.title
-        thumbnail_url = cover?.toCoverUrl(baseUrl)
+        thumbnailUrl = cover?.toCoverUrl(baseUrl)
         author = this@MangaDetailsDto.author?.trim()?.takeIf { it.isNotEmpty() }
         artist = this@MangaDetailsDto.artist?.trim()?.takeIf { it.isNotEmpty() }
         genre = genreOf(type, genres)
@@ -70,11 +70,11 @@ class ChapterDto(
     @SerialName("created_at") private val createdAt: String?,
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        val number = chapterNumber.toString().removeSuffix(".0")
+        val number = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
         url = "/manga/$mangaSlug/chapter-$number"
         name = if (isLocked) "🔒 Chapter $number" else "Chapter $number"
-        chapter_number = chapterNumber
-        date_upload = Instant.tryParse(releasedAt?.takeIf { it.isNotEmpty() } ?: createdAt)
+        chapterNumber = this@ChapterDto.chapterNumber
+        dateUpload = Instant.tryParse(releasedAt?.takeIf { it.isNotEmpty() } ?: createdAt)
         memo = buildJsonObject { put(MEMO_CHAPTER_ID, id) }
     }
 }
@@ -92,11 +92,11 @@ class GenreDto(
 private fun genreOf(type: String?, genres: List<String>) = (listOfNotNull(type?.replaceFirstChar(Char::titlecase)) + genres).takeIf { it.isNotEmpty() }?.joinToString()
 
 private fun statusOf(status: String?) = when (status?.lowercase()) {
-    "ongoing" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    "hiatus" -> SManga.ON_HIATUS
-    "cancelled", "dropped" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+    "ongoing" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    "hiatus" -> SManga.Status.ON_HIATUS
+    "cancelled", "dropped" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }
 
 // Site paths are used as they are when absolute, otherwise under /uploads/

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ja.comicgrast
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -28,9 +28,9 @@ abstract class ComicGrast : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(ImageInterceptor())
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get("$baseUrl/comic/serial/$page", Fetch.DOCUMENT).asJsoup().parseMangaList()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get("$baseUrl/comic/serial/$page", Fetch.DOCUMENT).asJsoup().parseMangaList()
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/comic/search/$page".toHttpUrl().newBuilder()
@@ -45,14 +45,14 @@ abstract class ComicGrast : KeiSource() {
             SManga.create().apply {
                 title = element.select("dl > dt > p.line-clamp.n2").text()
                 setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
-                thumbnail_url = element.selectFirst("img")?.absUrl("data-src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("data-src")
             }
         }
         val hasNextPage = selectFirst(".pageList li.next") != null
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -66,7 +66,7 @@ abstract class ComicGrast : KeiSource() {
             description = document.selectFirst(".comicStory .txtAcd_text_inner")?.text()
             author = document.select(".credit li").joinToString { it.text() }
             genre = document.select(".topCategoryTag ul li a").joinToString { it.text().removePrefix("#") }
-            thumbnail_url = document.selectFirst(".serialMainImage")?.absUrl("src") ?: manga.thumbnail_url
+            thumbnailUrl = document.selectFirst(".serialMainImage")?.absUrl("src") ?: manga.thumbnailUrl
         }
 
         val chapterList = document.select(".comicSerialList article a").mapNotNull { element ->
@@ -74,7 +74,7 @@ abstract class ComicGrast : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(chapterUrl)
                 name = element.select(".storyTitle").text()
-                date_upload = dateFormat.tryParseDate(element.select(".update").text().replace(" 更新", ""), ZoneId.of("Asia/Tokyo"))
+                dateUpload = dateFormat.tryParseDate(element.select(".update").text().replace(" 更新", ""), ZoneId.of("Asia/Tokyo"))
             }
         }
 

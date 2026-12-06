@@ -1,12 +1,12 @@
 package eu.kanade.tachiyomi.extension.es.dragontranslationorg
 
 import eu.kanade.tachiyomi.multisrc.madara.Madara
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.parseAs
@@ -24,7 +24,7 @@ abstract class DragonTranslationOrg : Madara() {
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/$mangaSubString/".toHttpUrl().newBuilder().apply {
             if (page > 1) addPathSegments("page/$page/")
             addQueryParameter("m_orderby", "latest")
@@ -63,7 +63,7 @@ abstract class DragonTranslationOrg : Madara() {
             SChapter.create().apply {
                 setUrlWithoutDomain(chapterDto.url)
                 name = chapterDto.name
-                date_upload = parseChapterDate(chapterDto.ago)
+                dateUpload = parseChapterDate(chapterDto.ago)
             }
         }
 }

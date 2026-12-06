@@ -1,17 +1,17 @@
 package eu.kanade.tachiyomi.extension.pt.taosect
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.json.JsonElement
@@ -44,7 +44,7 @@ abstract class TaoSect : KeiSource() {
 
     private var latestChapterPage = 1
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val apiUrl = "$baseUrl/$API_BASE_PATH/projetos".toHttpUrl().newBuilder()
             .addQueryParameter("order", "desc")
             .addQueryParameter("orderby", "views")
@@ -67,11 +67,11 @@ abstract class TaoSect : KeiSource() {
 
     private fun popularMangaFromObject(obj: TaoSectProjectDto): SManga = SManga.create().apply {
         title = Parser.unescapeEntities(obj.title!!.rendered, true)
-        thumbnail_url = obj.thumbnail
+        thumbnailUrl = obj.thumbnail
         setUrlWithoutDomain(obj.link!!)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         if (page == 1) {
             latestIds = emptyList()
             latestChapterPage = 1
@@ -154,7 +154,7 @@ abstract class TaoSect : KeiSource() {
         .addQueryParameter("_fields", fields)
         .build()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -189,7 +189,7 @@ abstract class TaoSect : KeiSource() {
             description = Jsoup.parse(project.content!!.rendered).text() +
                 "\n\nTítulo original: " + project.info.originalTitle +
                 "\nSerialização: " + project.info.serialization
-            thumbnail_url = project.thumbnail
+            thumbnailUrl = project.thumbnail
         }
     }
 
@@ -217,7 +217,7 @@ abstract class TaoSect : KeiSource() {
     private fun chapterFromObject(obj: TaoSectChapterDto, projectSlug: String): SChapter = SChapter.create().apply {
         name = obj.name
         scanlator = this@TaoSect.name
-        date_upload = DATE_FORMATTER.tryParseDateTime(obj.date)
+        dateUpload = DATE_FORMATTER.tryParseDateTime(obj.date)
         url = "/leitor-online/projeto/$projectSlug/${obj.slug}/"
     }
 
@@ -254,7 +254,7 @@ abstract class TaoSect : KeiSource() {
         val firstPage = pages[0]
 
         val hasExceededViewLimit = runCatching {
-            val firstPageRequest = imageRequest(firstPage)
+            val firstPageRequest = getImageRequest(firstPage)
 
             client.get(firstPageRequest.url, firstPageRequest.headers, Fetch.IMAGE, ensureSuccess = false).use {
                 val isHtml = it.headers["Content-Type"]!!.contains("text/html")
@@ -301,10 +301,10 @@ abstract class TaoSect : KeiSource() {
     )
 
     private fun String.toStatus() = when (this) {
-        "Ativos" -> SManga.ONGOING
-        "Finalizados", "Oneshots" -> SManga.COMPLETED
-        "Cancelados" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        "Ativos" -> SManga.Status.ONGOING
+        "Finalizados", "Oneshots" -> SManga.Status.COMPLETED
+        "Cancelados" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun getCountryList(): List<Tag> = listOf(

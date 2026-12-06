@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.vyvymanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.md5
@@ -39,7 +39,7 @@ abstract class VyvyManga : KeiSource() {
     private val relativeDateRegex = Regex("""(\d+)""")
     private val ratingRegex = Regex("""([\d.]+)/10 \(([\d,]+) votes\)""")
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/search".toHttpUrl().newBuilder().apply {
             if (page != 1) addQueryParameter("page", page.toString())
         }.build()
@@ -52,14 +52,14 @@ abstract class VyvyManga : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
                 title = element.selectFirst(".comic-title")!!.text()
-                thumbnail_url = element.selectFirst(".comic-image img.image.lozad")?.absUrl("data-src")
+                thumbnailUrl = element.selectFirst(".comic-image img.image.lozad")?.absUrl("data-src")
             }
         }
         val hasNextPage = document.selectFirst("[rel=next]") != null
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/search".toHttpUrl().newBuilder().apply {
             addQueryParameter("sort", "updated_at")
             if (page != 1) addQueryParameter("page", page.toString())
@@ -99,10 +99,10 @@ abstract class VyvyManga : KeiSource() {
         if (url.pathSegments.size < 2 || url.pathSegments[0] != "manga") return null
 
         val manga = SManga.create().apply { this.url = "/manga/${url.pathSegments[1]}" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -125,11 +125,11 @@ abstract class VyvyManga : KeiSource() {
                 .build()
             genre = document.select(".pre-title:contains(Genres) ~ a").eachText().joinToString().ifEmpty { null }
             status = when (document.selectFirst(".pre-title:contains(Status) ~ span:not(.space)")?.text()) {
-                "Ongoing" -> SManga.ONGOING
-                "Completed" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "Ongoing" -> SManga.Status.ONGOING
+                "Completed" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
-            thumbnail_url = document.selectFirst(".img-manga img")?.absUrl("src")
+            thumbnailUrl = document.selectFirst(".img-manga img")?.absUrl("src")
         }
 
         // Stored chapters by name: links expire and recent rows show relative dates
@@ -144,9 +144,9 @@ abstract class VyvyManga : KeiSource() {
                 val stored = storedChapters[title]
                 url = stored?.url ?: "$chapterDate:$title".md5().toHexString().takeLast(10)
                 name = title
-                element.id().removePrefix("chapter-").toFloatOrNull()?.let { chapter_number = it }
+                element.id().removePrefix("chapter-").toFloatOrNull()?.let { chapterNumber = it }
                 scanlator = info?.selectFirst("span.font-weight-bold")?.textOrNull()
-                date_upload = if (stored != null && dateText?.endsWith("ago") == true) stored.date_upload else chapterDate
+                dateUpload = if (stored != null && dateText?.endsWith("ago") == true) stored.dateUpload else chapterDate
                 memo = buildJsonObject {
                     put("mangaUrl", mangaUrl)
                     put("chapterUrl", element.absUrl("href"))

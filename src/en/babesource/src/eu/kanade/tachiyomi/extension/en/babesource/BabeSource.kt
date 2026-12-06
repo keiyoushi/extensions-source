@@ -3,17 +3,17 @@ package eu.kanade.tachiyomi.extension.en.babesource
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -50,9 +50,9 @@ abstract class BabeSource : KeiSource() {
 
     private val gateClient by lazy { client.newBuilder().followRedirects(false).build() }
 
-    override suspend fun getPopularManga(page: Int) = getListing("$baseUrl/most-viewed/".toHttpUrl(), page)
+    override suspend fun getPopularMangaList(page: Int) = getListing("$baseUrl/most-viewed/".toHttpUrl(), page)
 
-    override suspend fun getLatestUpdates(page: Int) = getListing("$baseUrl/newest/".toHttpUrl(), page)
+    override suspend fun getLatestMangaList(page: Int) = getListing("$baseUrl/newest/".toHttpUrl(), page)
 
     // Search path the site's search gate resolved for the last query
     private var searchPath: Pair<String, HttpUrl>? = null
@@ -102,7 +102,7 @@ abstract class BabeSource : KeiSource() {
         return SManga.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             title = image.attrOrNull("alt")!!
-            thumbnail_url = image.absUrl("src")
+            thumbnailUrl = image.absUrl("src")
         }
     }
 
@@ -124,10 +124,10 @@ abstract class BabeSource : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments[0] != "galleries" || url.pathSegments.size != 2 || !url.pathSegments[1].endsWith(".html")) return null
         val manga = SManga.create().apply { this.url = url.encodedPath }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -159,21 +159,21 @@ abstract class BabeSource : KeiSource() {
                 .links(listOfNotNull(paysiteName?.let { it to paysite.absUrl("href") }), "Paysite")
                 .links(models, "Models")
                 .build()
-            thumbnail_url = manga.thumbnail_url ?: document.selectFirst("$PAGE_SELECTOR img")?.absUrl("src")
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            thumbnailUrl = manga.thumbnailUrl ?: document.selectFirst("$PAGE_SELECTOR img")?.absUrl("src")
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {
             url = manga.url
             name = "Gallery"
-            date_upload = DATE_FORMAT.tryParseDate(dates.firstOrNull())
+            dateUpload = DATE_FORMAT.tryParseDate(dates.firstOrNull())
         }
         return SMangaUpdate(details, listOf(chapter))
     }
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select("#bs-rel-cards .main-content__tumba").mapNotNull(::galleryCard)
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()

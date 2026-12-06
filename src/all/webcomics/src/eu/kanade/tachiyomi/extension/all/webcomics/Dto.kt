@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.webcomics
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
@@ -95,7 +95,7 @@ class BookItemDto(
     fun toSManga() = SManga.create().apply {
         url = bookId
         title = name
-        thumbnail_url = cover
+        thumbnailUrl = cover
         memo = buildJsonObject {
             put("slug", category.first().toSlug())
             put("name", name.toSlug())

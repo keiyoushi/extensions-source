@@ -8,15 +8,15 @@ import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -165,10 +165,10 @@ abstract class GroupLe :
     }
 
     // ============================== Popular ===============================
-    override suspend fun getPopularManga(page: Int): MangasPage = makeSearchRequest("RATING", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = makeSearchRequest("RATING", page)
 
     // ============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = makeSearchRequest("DATE_UPDATE", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = makeSearchRequest("DATE_UPDATE", page)
 
     // ============================== Search ===============================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = makeSearchRequest("RATING", page, query, filters)
@@ -239,13 +239,13 @@ abstract class GroupLe :
             val tmpManga = SManga.create().apply {
                 this.url = "/${url.pathSegments[0]}"
             }
-            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
         return null
     }
 
     // ============================== Manga ======================================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -286,15 +286,15 @@ abstract class GroupLe :
         val translationStatus = details["перевод"] ?: ""
 
         status = when {
-            releaseStatus.contains("продолж") || releaseStatus.contains("начат") -> SManga.ONGOING
+            releaseStatus.contains("продолж") || releaseStatus.contains("начат") -> SManga.Status.ONGOING
 
             releaseStatus.contains("заверш") -> if (translationStatus.contains("заверш")) {
-                SManga.COMPLETED
+                SManga.Status.COMPLETED
             } else {
-                SManga.PUBLISHING_FINISHED
+                SManga.Status.PUBLISHING_FINISHED
             }
-            releaseStatus.contains("приост") || releaseStatus.contains("заморож") -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            releaseStatus.contains("приост") || releaseStatus.contains("заморож") -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
 
         val authorNames = mutableListOf<String>()
@@ -355,7 +355,7 @@ abstract class GroupLe :
         }
 
         val thumbElement = document.selectFirst(".cr-hero-poster__img") ?: document.selectFirst(".cr-hero-overlay__bg")
-        thumbnail_url = thumbElement?.let { element ->
+        thumbnailUrl = thumbElement?.let { element ->
             element.absUrl("src").ifEmpty { element.absUrl("data-src") }
                 .ifEmpty { element.absUrl("data-original") }
                 .ifEmpty { element.absUrl("data-bg") }
@@ -387,7 +387,7 @@ abstract class GroupLe :
 
                 scanlator = chapterScanlatorFromElement(urlElement, element)
 
-                chapter_number = chapterInf.attr("data-num").toFloat() / 10
+                chapterNumber = chapterInf.attr("data-num").toFloat() / 10
 
                 name = urlElement.ownText().trim()
                 if (manga.title.length > 25) {
@@ -408,19 +408,19 @@ abstract class GroupLe :
                         if (name.substringAfter("Экстра").isBlank()) {
                             name = name.replaceFirst(
                                 " ",
-                                " - " + DecimalFormat("#,###.##").format(chapter_number).replace(",", ".") + " ",
+                                " - " + DecimalFormat("#,###.##").format(chapterNumber).replace(",", ".") + " ",
                             )
                         }
                     }
 
                     SINGLE_REGEX.containsMatchIn(name) -> {
                         if (name.substringAfter("Сингл").isBlank()) {
-                            name = DecimalFormat("#,###.##").format(chapter_number).replace(",", ".") + " " + name
+                            name = DecimalFormat("#,###.##").format(chapterNumber).replace(",", ".") + " " + name
                         }
                     }
                 }
 
-                date_upload = dateFormat.tryParseDate(element.select("td.d-none").last()?.text())
+                dateUpload = dateFormat.tryParseDate(element.select("td.d-none").last()?.text())
             }
         }
     }
@@ -524,14 +524,14 @@ abstract class GroupLe :
     // =========================== Related Manga (Komikku) ============================
     override val supportsRelatedMangas: Boolean = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = "$baseUrl/list/like${manga.url.substringBefore("__")}"
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         return document.select(".entity-cards-grid .similar-item-card").mapNotNull {
             SManga.create().apply {
                 setUrlWithoutDomain(it.selectFirst("a.entity-card-tile")?.absUrl("href") ?: return@mapNotNull null)
                 title = it.selectFirst(".entity-card-tile__title")?.text() ?: return@mapNotNull null
-                thumbnail_url = it.selectFirst("img.ui-cover")?.attr("data-src") ?: ""
+                thumbnailUrl = it.selectFirst("img.ui-cover")?.attr("data-src") ?: ""
             }
         }
     }
