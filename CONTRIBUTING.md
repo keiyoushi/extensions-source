@@ -516,9 +516,9 @@ The generated `keiyoushi.source.Generated` class implements `SourceFactory` auto
 
 #### Extension API
 
-Extensions compile against the `stub` module, a copy of [tachiyomix](https://github.com/mihonapp/tachiyomix)
-1.6 that provides some interfaces and stubs from the [app](https://github.com/mihonapp/mihon) for
-compilation purposes. The actual implementations can be found [in the Mihon source code](https://github.com/mihonapp/mihon/tree/main/app/src/main/java/eu/kanade/tachiyomi/source).
+Extensions compile against the `stub` module, derived from [tachiyomix](https://github.com/mihonapp/tachiyomix)
+1.6 with some changes. It provides some interfaces and stubs from the [app](https://github.com/mihonapp/mihon)
+for compilation purposes. The actual implementations can be found [in the Mihon source code](https://github.com/mihonapp/mihon/tree/main/app/src/main/java/eu/kanade/tachiyomi/source).
 Referencing the actual implementation will help with understanding extensions' call flow.
 
 #### lib tools
