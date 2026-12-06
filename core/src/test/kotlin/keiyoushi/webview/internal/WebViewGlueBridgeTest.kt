@@ -69,6 +69,7 @@ class WebViewGlueBridgeTest {
         assertEquals("Android", hints["PLATFORM"])
         assertEquals(true, hints["MOBILE"])
         assertEquals("ONEPLUS A6003", hints["MODEL"])
+        assertEquals("", hints["ARCHITECTURE"])
     }
 
     @Test
@@ -79,6 +80,26 @@ class WebViewGlueBridgeTest {
         assertEquals("19.0.0", hints["PLATFORM_VERSION"])
         assertEquals("x86", hints["ARCHITECTURE"])
         assertEquals(false, hints["MOBILE"])
+        assertEquals("", hints["MODEL"])
+        assertEquals(64, hints["BITNESS"])
+        assertEquals(listOf("Desktop"), (hints["FORM_FACTORS"] as Array<*>).toList())
+    }
+
+    // As Chrome 158 and WebView 157 send them
+    @Test
+    fun brandsFollowTheClaimedVersion() {
+        assertEquals(
+            listOf(
+                listOf("Chromium", "158", "158.0.8127.42"),
+                listOf("Not.A/Brand", "24", "24.0.0.0"),
+                listOf("Google Chrome", "158", "158.0.8127.42"),
+            ),
+            chromeBrandVersionList(158, "158.0.8127.42").map { it.toList() },
+        )
+        assertEquals(
+            listOf("Not-A.Brand", "Google Chrome", "Chromium"),
+            chromeBrandVersionList(157, "157.0.8103.50").map { it[0] },
+        )
     }
 
     @Test

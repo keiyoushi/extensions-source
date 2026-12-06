@@ -284,6 +284,8 @@ internal fun clientHintsFor(userAgent: String, current: Map<String, Any>): Mutab
             val androidVersion = ANDROID_VERSION_REGEX.find(userAgent)?.groupValues?.get(1) ?: ""
             platform = "Android"
             platformVersion = androidVersion
+            // Chrome on Android leaves the architecture empty
+            architecture = ""
         }
         userAgent.contains("iPhone") || userAgent.contains("iPad") -> {
             platform = "iOS"
@@ -317,27 +319,12 @@ internal fun clientHintsFor(userAgent: String, current: Map<String, Any>): Mutab
         (current["PLATFORM_VERSION"] as? String)?.let { platformVersion = it }
     }
 
-    val brandList = current["BRAND_VERSION_LIST"]
-    if (brandList is Array<*> && brandList.isArrayOf<Array<String>>()) {
-        @Suppress("UNCHECKED_CAST")
-        val brands = brandList as Array<Array<String>>
-
-        val updatedBrands = brands.map { original ->
-            original.copyOf().also { brand ->
-                if (brand.size < 3) return@also
-
-                when (brand[0]) {
-                    "Android WebView" -> brand[0] = "Google Chrome"
-                    "Chromium" -> Unit
-                    else -> return@also
-                }
-
-                brand[1] = majorVersion
-                brand[2] = hintFullVersion
-            }
-        }.toTypedArray()
-
-        updated["BRAND_VERSION_LIST"] = updatedBrands
+    updated["BRAND_VERSION_LIST"] = chromeBrandVersionList(majorVersion.toInt(), hintFullVersion)
+    if (platform != "Android" && platform != "iOS") {
+        // The engine's are a phone's
+        updated["MODEL"] = ""
+        updated["BITNESS"] = 64
+        updated["FORM_FACTORS"] = arrayOf("Desktop")
     }
 
     updated["FULL_VERSION"] = hintFullVersion
@@ -347,6 +334,32 @@ internal fun clientHintsFor(userAgent: String, current: Map<String, Any>): Mutab
     updated["MOBILE"] = isMobile
     return updated
 }
+
+/**
+ * The brands Chrome [major] sends, as Chromium's GenerateBrandVersionList (components/embedder_support/user_agent_utils.cc)
+ * makes them: the GREASE brand, its version and the order all follow the major version, so they can't be the engine's.
+ */
+internal fun chromeBrandVersionList(major: Int, fullVersion: String): Array<Array<String>> {
+    val greaseVersion = GREASED_VERSIONS[major % GREASED_VERSIONS.size]
+    val grease = "Not${GREASEY_CHARS[major % GREASEY_CHARS.size]}A${GREASEY_CHARS[(major + 1) % GREASEY_CHARS.size]}Brand"
+    val order = BRAND_ORDERS[major % BRAND_ORDERS.size]
+    val brands = arrayOfNulls<Array<String>>(3)
+    brands[order[0]] = arrayOf(grease, greaseVersion, "$greaseVersion.0.0.0")
+    brands[order[1]] = arrayOf("Chromium", "$major", fullVersion)
+    brands[order[2]] = arrayOf("Google Chrome", "$major", fullVersion)
+    return brands.requireNoNulls()
+}
+
+private val GREASEY_CHARS = listOf(" ", "(", ":", "-", ".", "/", ")", ";", "=", "?", "_")
+private val GREASED_VERSIONS = listOf("8", "99", "24")
+private val BRAND_ORDERS = listOf(
+    intArrayOf(0, 1, 2),
+    intArrayOf(0, 2, 1),
+    intArrayOf(1, 0, 2),
+    intArrayOf(1, 2, 0),
+    intArrayOf(2, 0, 1),
+    intArrayOf(2, 1, 0),
+)
 
 private val CHROME_VERSION_REGEX = """Chrome/(\d+)(\.[\d.]+)?""".toRegex()
 private val MAC_OS_X_REGEX = """Mac OS X ([\d_]+)""".toRegex()
