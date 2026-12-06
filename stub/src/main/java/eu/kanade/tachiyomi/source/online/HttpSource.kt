@@ -88,29 +88,6 @@ abstract class HttpSource : CatalogueSource {
     protected open fun imageRequest(page: Page): Request = throw Exception("Stub!")
 
     /**
-     * Assigns the url of the chapter without the scheme and domain. It saves some redundancy from
-     * database and the urls could still work after a domain change.
-     *
-     * @param url the full url to the chapter.
-     */
-    fun SChapter.setUrlWithoutDomain(url: String): Unit = throw Exception("Stub!")
-
-    /**
-     * Assigns the url of the manga without the scheme and domain. It saves some redundancy from
-     * database and the urls could still work after a domain change.
-     *
-     * @param url the full url to the manga.
-     */
-    fun SManga.setUrlWithoutDomain(url: String): Unit = throw Exception("Stub!")
-
-    /**
-     * Returns the url of the given string without the scheme and domain.
-     *
-     * @param orig the full url.
-     */
-    private fun getUrlWithoutDomain(orig: String): String = throw Exception("Stub!")
-
-    /**
      * Returns the url of the provided manga
      *
      * @since tachiyomix 1.4

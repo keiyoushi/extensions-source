@@ -1,7 +1,13 @@
 package androidx.preference;
 
+import android.content.Context;
+
 @SuppressWarnings("unused")
 public class Preference {
+
+  public Preference(Context context) {
+    throw new RuntimeException("Stub!");
+  }
 
   public void setOnPreferenceChangeListener(OnPreferenceChangeListener onPreferenceChangeListener) {
     throw new RuntimeException("Stub!");

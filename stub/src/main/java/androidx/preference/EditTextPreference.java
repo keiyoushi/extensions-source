@@ -7,6 +7,7 @@ import android.widget.EditText;
 public class EditTextPreference extends DialogPreference {
 
   public EditTextPreference(Context context) {
+    super(context);
     throw new RuntimeException("Stub!");
   }
 

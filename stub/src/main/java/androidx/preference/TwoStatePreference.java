@@ -6,6 +6,7 @@ import android.content.Context;
 public class TwoStatePreference extends Preference {
 
   public TwoStatePreference(Context context) {
+    super(context);
     throw new RuntimeException("Stub!");
   }
 

@@ -6,6 +6,7 @@ import android.content.Context;
 public class ListPreference extends Preference {
 
   public ListPreference(Context context) {
+    super(context);
     throw new RuntimeException("Stub!");
   }
 

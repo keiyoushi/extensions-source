@@ -7,6 +7,7 @@ import java.util.Set;
 public class MultiSelectListPreference extends DialogPreference {
 
   public MultiSelectListPreference(Context context) {
+    super(context);
     throw new RuntimeException("Stub!");
   }
 
