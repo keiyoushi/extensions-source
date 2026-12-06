@@ -8,7 +8,6 @@ keiyoushi {
     name = "Doujin.io - J18"
     versionCode = 6
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         lang = "en"

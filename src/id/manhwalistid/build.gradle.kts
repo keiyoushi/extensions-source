@@ -8,7 +8,6 @@ keiyoushi {
     name = "Manhwa List"
     versionCode = 8
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
     theme = "mangathemesia"
 
     source {

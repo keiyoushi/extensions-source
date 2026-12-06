@@ -8,7 +8,6 @@ keiyoushi {
     name = "Elder Manga"
     versionCode = 3
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
     theme = "uzaymanga"
 
     source {

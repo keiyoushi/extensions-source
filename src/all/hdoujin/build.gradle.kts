@@ -8,7 +8,6 @@ keiyoushi {
     name = "HDoujin"
     versionCode = 3
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     listOf("all", "en", "es", "ja", "ko", "zh").forEach {
         source {

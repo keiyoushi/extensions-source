@@ -8,7 +8,6 @@ keiyoushi {
     name = "XCOMIC"
     versionCode = 11
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     listOf(
         "all", "en", "fr", "es", "es-419", "pt", "pt-BR", "ja", "ko", "zh", "zh-Hant", "ru", "id",

@@ -8,7 +8,6 @@ keiyoushi {
     name = "177Manhua"
     versionCode = 1
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         name = "177漫畫"

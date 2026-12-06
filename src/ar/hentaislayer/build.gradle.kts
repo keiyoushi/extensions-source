@@ -8,7 +8,6 @@ keiyoushi {
     name = "Hentai Slayer"
     versionCode = 0
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
     theme = "fuzzydoodle"
 
     source {

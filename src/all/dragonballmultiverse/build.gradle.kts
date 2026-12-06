@@ -8,7 +8,6 @@ keiyoushi {
     name = "Dragon Ball Multiverse"
     versionCode = 1
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     val dbmUrl = "https://www.dragonball-multiverse.com"
 

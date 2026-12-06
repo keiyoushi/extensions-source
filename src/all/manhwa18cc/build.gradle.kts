@@ -8,7 +8,6 @@ keiyoushi {
     name = "Manhwa18.cc"
     versionCode = 65
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
     theme = "yiimadara"
 
     listOf("en", "ko", "all").forEach {

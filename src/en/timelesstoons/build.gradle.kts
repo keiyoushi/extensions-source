@@ -8,7 +8,6 @@ keiyoushi {
     name = "TimelessToons"
     versionCode = 2
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "keyoapp"
 
     source {

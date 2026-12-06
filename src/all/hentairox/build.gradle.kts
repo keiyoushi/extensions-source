@@ -8,7 +8,6 @@ keiyoushi {
     name = "HentaiRox"
     versionCode = 2
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
     theme = "galleryadults"
 
     listOf("en", "ja", "all").forEach { language ->

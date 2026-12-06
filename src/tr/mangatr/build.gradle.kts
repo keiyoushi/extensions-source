@@ -8,7 +8,6 @@ keiyoushi {
     name = "Manga-TR"
     versionCode = 29
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     deeplink {
         host("www.manga-tr.com")

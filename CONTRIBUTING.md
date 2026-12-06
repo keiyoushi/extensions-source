@@ -263,8 +263,7 @@ $ python ext-bootstrap.py -n "My Source" -l en -u https://mysource.com
 
 This creates `src/<lang>/<mysourcename>/build.gradle.kts` along with the extension's package
 directory and a starter source class. New (non-multisrc) sources are scaffolded extending
-`KeiSource` with `libVersion = "1.6"`; sources based on an existing multisrc theme (`-m`) extend
-that theme's base class and use its `libVersion`.
+`KeiSource`; sources based on an existing multisrc theme (`-m`) extend that theme's base class.
 
 Available options:
 
@@ -347,7 +346,6 @@ keiyoushi {
     name = "Example" // Replace with your actual source name
     versionCode = 1
     contentWarning = ContentWarning.NSFW // Options: ContentWarning.SAFE, ContentWarning.MIXED, ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         name = "Example" // Optional, defaults to the top-level name
@@ -364,13 +362,12 @@ At least one `source {}` block is required for every extension.
 | `name`           | The name of the extension. Should be romanized if site name is not in English.                                                                                                                                                            |
 | `versionCode`    | The extension version code. This must be a positive integer and incremented with any change to the code. Do not bump for changes that do not affect users, such as changing a private function to a public function.                      |
 | `contentWarning` | Content safety classification. Must be set explicitly to one of `ContentWarning.SAFE`, `ContentWarning.MIXED`, or `ContentWarning.NSFW`.                                                                                                  |
-| `libVersion`     | The extension library version. Must be `"1.6"`; the source class must implement `KeiSource` (see [Extension main class](#extension-main-class)). |
 | `theme`          | Name of a multi-source theme from `lib-multisrc/` to inherit from (e.g. `"madara"`). When set, the extension's version code is `theme.baseVersionCode + versionCode`.                                                                     |
 | `pkgName`        | Overrides the application ID suffix (defaults to `<lang>.<source dir>` derived from the module path). Only needed when moving a module to a different directory - see [Moving a source to a different directory](#moving-a-source-to-a-different-directory). |
 | `source {}`      | Declares one source (or multiple, for multi-language or multi-mirror extensions) using KSP code generation. This block is mandatory. See [Source declaration](#source-declaration).                                                       |
 | `deeplink {}`    | Declares a URL deeplink intent filter. See [URL intent filter](#url-intent-filter).                                                                                                                                                       |
 
-The extension's version name is generated automatically by concatenating `libVersion` and the calculated version code.
+The extension's version name is generated automatically by concatenating the extension library version (`1.6`) and the calculated version code.
 With the example used above, the version would be `1.6.1`.
 
 ### Source declaration
@@ -392,7 +389,7 @@ abstract class MySource : KeiSource() {
 }
 ```
 
-Sources must extend `KeiSource` (with `libVersion = "1.6"`), never `HttpSource` directly; the build fails otherwise - see [Extension main class](#extension-main-class) for details.
+Sources must extend `KeiSource`, never `HttpSource` directly; the build fails otherwise - see [Extension main class](#extension-main-class) for details.
 
 #### Declare sources in build.gradle.kts
 
@@ -403,7 +400,6 @@ keiyoushi {
     name = "My Source"
     versionCode = 1
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     source {
         lang = "en"
@@ -499,7 +495,6 @@ keiyoushi {
     name = "Example"
     versionCode = 1
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     source {
         name = "Example EN"
@@ -521,9 +516,9 @@ The generated `keiyoushi.source.Generated` class implements `SourceFactory` auto
 
 #### Extension API
 
-Extensions rely on [extensions-lib](https://github.com/tachiyomiorg/extensions-lib), which provides
-some interfaces and stubs from the [app](https://github.com/mihonapp/mihon) for compilation
-purposes. The actual implementations can be found [in the Mihon source code](https://github.com/mihonapp/mihon/tree/main/app/src/main/java/eu/kanade/tachiyomi/source).
+Extensions compile against the `stub` module, derived from [tachiyomix](https://github.com/mihonapp/tachiyomix)
+1.6 with some changes. It provides some interfaces and stubs from the [app](https://github.com/mihonapp/mihon)
+for compilation purposes. The actual implementations can be found [in the Mihon source code](https://github.com/mihonapp/mihon/tree/main/app/src/main/java/eu/kanade/tachiyomi/source).
 Referencing the actual implementation will help with understanding extensions' call flow.
 
 #### lib tools
@@ -1423,7 +1418,7 @@ the main app has at the expense of app size.
 ### Extension main class
 
 The class annotated with `@Source` and referenced by your `source {}` block(s). **All
-extensions must implement `KeiSource`** (`libVersion = "1.6"`), either directly or through a theme.
+extensions must implement `KeiSource`**, either directly or through a theme.
 A `@Source` class that extends `HttpSource` directly fails the build.
 
 > [!NOTE]
@@ -1432,7 +1427,7 @@ A `@Source` class that extends `HttpSource` directly fails the build.
 | Class              | Description                                                                                                                                                                                     |
 |--------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `SourceFactory`    | **Obsolete.** Used to expose multiple `Source`s manually. With `source {}` blocks, this is generated automatically.                                                                             |
-| `KeiSource`        | **The base class for all online sources** (`libVersion = "1.6"`). A suspend-based API. Use this directly or extend a `KeiSource`-based theme base class. See [KeiSource](#keisource) below.     |
+| `KeiSource`        | **The base class for all online sources**. A suspend-based API. Use this directly or extend a `KeiSource`-based theme base class. See [KeiSource](#keisource) below.     |
 | `HttpSource`       | Superclass of `KeiSource`. Do not extend it directly; `@Source` classes that do fail the build.                                                                                                 |
 | `ParsedHttpSource` | Deprecated, use `KeiSource` instead.                                                                                                                                                            |
 
@@ -1803,7 +1798,7 @@ If the extension uses a theme (via `theme = "<theme_name>"`), deeplinks defined 
 Once deeplinks are declared, implement URL handling. When a deeplink is opened on the device, the app fires a
 search with the full URL as the query.
 
-On `KeiSource` (`libVersion = "1.6"`), simply implement `getMangaByUrl`:
+On `KeiSource`, simply implement `getMangaByUrl`:
 
 ```kotlin
 import keiyoushi.source.model.SManga
@@ -1939,7 +1934,6 @@ plugins {
 
 keiyoushi {
     baseVersionCode = 1
-    libVersion = "1.6"
 }
 ```
 
@@ -1948,7 +1942,6 @@ If the CMS generates URLs with a consistent structure shared by all sites built 
 ```kotlin
 keiyoushi {
     baseVersionCode = 1
-    libVersion = "1.6"
 
     deeplink {
         path("/manga/..*")
@@ -1962,7 +1955,6 @@ When no `host()` is specified in a theme `deeplink {}` block, the host is resolv
 | Field             | Description                                                                                                                                                                                                                                                              |
 |-------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `baseVersionCode` | The theme's base version code. This must be a positive integer and **incremented** whenever a change is made to the theme implementation that affects the extensions.                                                                                                    |
-| `libVersion`      | The extension library version. Must be `"1.6"`, and the theme's main class must extend `KeiSource`. Every extension using the theme inherits this value and must not set its own `libVersion`. |
 | `deeplink {}`     | Declares URL deeplink patterns inherited by all extensions using this theme. See [URL intent filter](#url-intent-filter).                                                                                                                                                |
 
 #### Theme main class
@@ -1996,7 +1988,6 @@ keiyoushi {
     theme = "example" // Replace with your actual theme name
     versionCode = 1
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6" // Must match the theme's own libVersion
 
     source {
         lang = "en"

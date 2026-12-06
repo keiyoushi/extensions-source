@@ -8,7 +8,6 @@ keiyoushi {
     name = "Raw18"
     versionCode = 17
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
     theme = "wpcomics"
 
     source {

@@ -8,7 +8,6 @@ keiyoushi {
     name = "Tappytoon"
     versionCode = 4
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     listOf("en", "fr", "de").forEach {
         source {
