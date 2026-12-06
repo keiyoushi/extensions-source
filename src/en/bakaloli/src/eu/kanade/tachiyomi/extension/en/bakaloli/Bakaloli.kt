@@ -16,6 +16,8 @@ import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.toJsonRequestBody
+import okhttp3.Cookie
+import okhttp3.CookieJar
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -37,7 +39,25 @@ abstract class Bakaloli : KeiSource() {
 
     override fun Headers.Builder.configureHeaders() = set(FULL_VERSION_LIST, FULL_VERSION_LIST_VALUE)
 
-    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::renewSession).cronet()
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder {
+        val appCookies = network.client.cookieJar
+        val cookies = object : CookieJar {
+            override fun loadForRequest(url: HttpUrl): List<Cookie> {
+                val (keys, cookies) = appCookies.loadForRequest(url).partition { it.name == KEY_COOKIE }
+                if (keys.isNotEmpty()) {
+                    val removal = Cookie.Builder().name(KEY_COOKIE).value("").hostOnlyDomain(url.host).path("/")
+                        .expiresAt(0).secure().httpOnly().build()
+                    appCookies.saveFromResponse(url, listOf(removal))
+                }
+                return cookies
+            }
+
+            override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+                appCookies.saveFromResponse(url, cookies.filter { it.name != KEY_COOKIE })
+            }
+        }
+        return addInterceptor(::renewSession).cookieJar(cookies).cronet()
+    }
 
     // The whole site is one folder tree (an h5ai index): every series is a folder of the root
     override suspend fun getPopularManga(page: Int) = MangasPage(series().map { it.toSManga(baseUrl) }, false)
@@ -123,6 +143,7 @@ abstract class Bakaloli : KeiSource() {
     companion object {
         private const val FULL_VERSION_LIST = "Sec-CH-UA-Full-Version-List"
         private const val FULL_VERSION_LIST_VALUE = "\"\""
+        private const val KEY_COOKIE = "__cf_key"
         private const val ONESHOT = "Oneshot"
         private val IMAGE_EXTENSIONS = listOf(".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif")
     }
