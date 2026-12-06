@@ -16,16 +16,21 @@ import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.getLocalStorage
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.intOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.runWebView
 import keiyoushi.utils.string
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.toJsonString
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonArray
@@ -220,29 +225,9 @@ abstract class AsuraScans :
             }
 
             if (pages.isEmpty()) {
-                val accessToken = client.cookieJar.loadForRequest(baseUrl.toHttpUrl())
-                    .find { it.name == "access_token" }?.value
-                    ?: return emptyList()
-
-                val pageToken = document.selectFirst("script:containsData(pageToken)")
-                    ?.data()?.let { PAGE_TOKEN_REGEX.find(it)?.groupValues?.get(1) }
-                    ?: "asura-reader-2026"
-
                 val mangaSlug = response.request.url.pathSegments[1]
                 val number = response.request.url.pathSegments[3]
-                val url = "$apiUrl/series/$mangaSlug/chapters/$number"
-                val headers = headersBuilder()
-                    .set("Authorization", "Bearer $accessToken")
-                    .set("X-Page-Token", pageToken)
-                    .build()
-
-                pages = try {
-                    client.get(url, headers, Fetch.XHR).use { premiumResponse ->
-                        premiumResponse.parseAs<PremiumPageListDto>().data.chapter.pages
-                    }
-                } catch (_: Exception) {
-                    emptyList()
-                }
+                pages = fetchPremiumPages(mangaSlug, number)
             }
 
             return pages.mapIndexed { index, pageDto ->
@@ -261,6 +246,89 @@ abstract class AsuraScans :
 
                 Page(index, imageUrl = url)
             }
+        }
+    }
+
+    private suspend fun fetchPremiumPages(mangaSlug: String, number: String): List<PageDto> {
+        // The site's reader sends the access_token it keeps in WebView localStorage
+        // as a Bearer token; the cookie of the same name is only a fallback copy.
+        val accessToken = getWebViewToken("access_token") ?: cookieToken("access_token")
+            ?: return emptyList()
+
+        val pages = fetchPremiumPages(mangaSlug, number, accessToken)
+        if (pages.isNotEmpty()) return pages
+
+        // An expired access token is treated as anonymous by the API and returns
+        // no pages, so refresh it once like the site's reader does before retrying.
+        val refreshToken = getWebViewToken("refresh_token") ?: cookieToken("refresh_token")
+            ?: return emptyList()
+        val refreshed = refreshAccessToken(refreshToken) ?: return emptyList()
+        saveTokensToWebView(refreshed.first, refreshed.second)
+
+        return if (refreshed.first != accessToken) {
+            fetchPremiumPages(mangaSlug, number, refreshed.first)
+        } else {
+            emptyList()
+        }
+    }
+
+    private suspend fun fetchPremiumPages(mangaSlug: String, number: String, accessToken: String): List<PageDto> {
+        val headers = headersBuilder()
+            .set("Authorization", "Bearer $accessToken")
+            .build()
+
+        return try {
+            client.get("$apiUrl/series/$mangaSlug/chapters/$number", headers, Fetch.XHR).use { response ->
+                response.parseAs<PremiumPageListDto>().data.chapter.pages
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private suspend fun refreshAccessToken(refreshToken: String): Pair<String, String?>? = try {
+        client.post(
+            url = "$apiUrl/auth/refresh",
+            fetch = Fetch.XHR,
+            body = RefreshRequestDto(refreshToken).toJsonRequestBody(),
+        ).use { response ->
+            response.parseAs<RefreshTokenDto>().data.let { it.accessToken to it.refreshToken }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private suspend fun getWebViewToken(key: String): String? = try {
+        getLocalStorage(baseUrl, key)?.takeIf { it.isNotBlank() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Throwable) {
+        null
+    }
+
+    private fun cookieToken(name: String): String? = client.cookieJar.loadForRequest(baseUrl.toHttpUrl())
+        .find { it.name == name }?.value?.takeIf { it.isNotBlank() }
+
+    // Keep the WebView session in sync when the API rotates the refresh token.
+    private suspend fun saveTokensToWebView(accessToken: String, refreshToken: String?) {
+        val script = buildString {
+            append("localStorage.setItem('access_token', ${accessToken.toJsonString()});")
+            append("document.cookie = 'access_token=' + localStorage.getItem('access_token') + ';path=/;max-age=86400';")
+            if (refreshToken != null) {
+                append("localStorage.setItem('refresh_token', ${refreshToken.toJsonString()});")
+                append("document.cookie = 'refresh_token=' + localStorage.getItem('refresh_token') + ';path=/;max-age=2592000';")
+            }
+        }
+
+        try {
+            runWebView(timeout = 10.seconds) {
+                onPageFinished { evaluateJs(script) { resolve(Unit) } }
+                loadData(baseUrl, """<link rel="icon" href="data:,">""")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            // Best effort: the refreshed token already served this request.
         }
     }
 
@@ -406,5 +474,4 @@ private const val PER_PAGE_LIMIT = 20
 private val OLD_FORMAT_MANGA_REGEX = """^/manga/(\d+-)?([^/]+)/?$""".toRegex()
 private const val PREF_HIDE_PREMIUM_CHAPTERS = "pref_hide_premium_chapters"
 private const val SLUG_MAP = "slug_map_v2"
-private val PAGE_TOKEN_REGEX = Regex("""pageToken\*=\*"([^"]+)"""")
 private val URL_RANDOM_PART = Regex("""-[a-z0-9]{8}$""")
