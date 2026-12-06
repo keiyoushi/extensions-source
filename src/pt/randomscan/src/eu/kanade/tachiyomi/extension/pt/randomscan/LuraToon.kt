@@ -31,6 +31,7 @@ import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
 import java.io.IOException
 
+// Geo-blocked: the site only serves Brazilian IPs
 @Source
 abstract class LuraToon :
     KeiSource(),
