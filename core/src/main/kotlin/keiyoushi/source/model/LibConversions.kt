@@ -4,6 +4,7 @@ import eu.kanade.tachiyomi.source.model.MangasPage as LibMangasPage
 import eu.kanade.tachiyomi.source.model.Page as LibPage
 import eu.kanade.tachiyomi.source.model.SChapter as LibSChapter
 import eu.kanade.tachiyomi.source.model.SManga as LibSManga
+import eu.kanade.tachiyomi.source.model.UpdateStrategy as LibUpdateStrategy
 
 /** The app's models leave url, title and name unset (lateinit) until a source sets them; an empty value here stays unset there. */
 internal fun SManga.toLib(): LibSManga = LibSManga.create().also {
@@ -15,7 +16,7 @@ internal fun SManga.toLib(): LibSManga = LibSManga.create().also {
     it.status = status
     it.description = description
     it.genre = genre
-    it.update_strategy = updateStrategy
+    it.update_strategy = updateStrategy.toLib()
     it.memo = memo
     it.initialized = initialized
 }
@@ -29,7 +30,7 @@ internal fun LibSManga.toCore(): SManga = SManga().also {
     it.status = status
     it.description = description
     it.genre = genre
-    it.updateStrategy = update_strategy
+    it.updateStrategy = update_strategy.toCore()
     it.memo = memo
     it.initialized = initialized
 }
@@ -59,3 +60,13 @@ internal fun LibPage.toCore(): Page = Page(index, url, imageUrl)
 internal fun MangasPage.toLib(): LibMangasPage = LibMangasPage(mangas.map { it.toLib() }, hasNextPage)
 
 internal fun LibMangasPage.toCore(): MangasPage = MangasPage(mangas.map { it.toCore() }, hasNextPage)
+
+private fun UpdateStrategy.toLib(): LibUpdateStrategy = when (this) {
+    UpdateStrategy.ALWAYS_UPDATE -> LibUpdateStrategy.ALWAYS_UPDATE
+    UpdateStrategy.ONLY_FETCH_ONCE -> LibUpdateStrategy.ONLY_FETCH_ONCE
+}
+
+private fun LibUpdateStrategy.toCore(): UpdateStrategy = when (this) {
+    LibUpdateStrategy.ALWAYS_UPDATE -> UpdateStrategy.ALWAYS_UPDATE
+    LibUpdateStrategy.ONLY_FETCH_ONCE -> UpdateStrategy.ONLY_FETCH_ONCE
+}

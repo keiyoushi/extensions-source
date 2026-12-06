@@ -1,6 +1,5 @@
 package keiyoushi.source.model
 
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import kotlinx.serialization.json.JsonObject
 import java.net.URI
 import java.net.URISyntaxException
