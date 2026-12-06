@@ -105,13 +105,18 @@ abstract class XXXYaoi : KeiSource() {
     }
 
     private fun parseMangaList(document: Document): MangasPage {
-        val mangas = document.select("a.acard").mapNotNull { card ->
-            val path = card.attrOrNull("abs:href")?.toHttpUrl()?.encodedPath?.takeIf { it.matches(SERIES_PATH) } ?: return@mapNotNull null
-            val mangaTitle = card.selectFirst(".ac-t")?.textOrNull() ?: return@mapNotNull null
+        val mangas = document.select("a[href]").mapNotNull { link ->
+            val href = link.attrOrNull("abs:href") ?: return@mapNotNull null
+            val path = href.toHttpUrl().encodedPath ?: return@mapNotNull null
+            if (!path.matches(SERIES_PATH)) return@mapNotNull null
+            val title = link.attrOrNull("title") ?: link.textOrNull() ?: return@mapNotNull null
+            val thumbnail = link.selectFirst("img")?.let { img ->
+                img.attrOrNull("data-src") ?: img.attrOrNull("abs:src") ?: null
+            }?.ifEmpty { null }
             SManga.create().apply {
                 url = path
-                title = mangaTitle
-                thumbnailUrl = card.selectFirst("img.ac-cover")?.absUrl("src")?.ifEmpty { null }
+                this.title = title
+                thumbnailUrl = thumbnail
             }
         }.distinctBy { it.url }
         val hasNextPage = document.selectFirst("a.nextpostslink") != null
@@ -178,15 +183,22 @@ abstract class XXXYaoi : KeiSource() {
     }
 
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = seriesDocument(getMangaUrl(manga))
-        .select("a.xyaoi-scan-work-item")
+        .select("a[href]")
         .mapNotNull { link ->
-            val path = link.absUrl("href").toHttpUrl().encodedPath.takeIf { it.matches(SERIES_PATH) } ?: return@mapNotNull null
+            val href = link.attrOrNull("abs:href") ?: return@mapNotNull null
+            val path = href.toHttpUrl().encodedPath ?: return@mapNotNull null
+            if (!path.matches(SERIES_PATH) || path == manga.url) return@mapNotNull null
+            val title = link.attrOrNull("title") ?: link.textOrNull() ?: return@mapNotNull null
+            val thumbnail = link.selectFirst("img")?.let { img ->
+                img.attrOrNull("abs:src") ?: img.attrOrNull("data-src") ?: null
+            }?.ifEmpty { null }
             SManga.create().apply {
                 url = path
-                title = link.attrOrNull("title") ?: return@mapNotNull null
-                thumbnailUrl = link.selectFirst("img")?.absUrl("src")?.ifEmpty { null }
+                this.title = title
+                thumbnailUrl = thumbnail
             }
         }
+        .distinctBy { it.url }
 
     override fun getFilterList(data: JsonElement?): FilterList {
         val genres = data?.parseAs<List<Genre>>().orEmpty()
