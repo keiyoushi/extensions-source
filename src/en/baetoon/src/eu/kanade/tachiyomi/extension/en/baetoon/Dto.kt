@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.baetoon
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -31,7 +31,7 @@ class TitleDto(
     fun toSManga() = SManga.create().apply {
         url = id
         title = this@TitleDto.title
-        thumbnail_url = coverNormal
+        thumbnailUrl = coverNormal
         author = this@TitleDto.author?.takeUnless { it in PLACEHOLDER_CREATORS }
         genre = tags.joinToString().ifEmpty { null }
         status = parseStatus(this@TitleDto.status)
@@ -60,7 +60,7 @@ class DetailDto(
     fun toSManga() = SManga.create().apply {
         url = id
         title = this@DetailDto.title
-        thumbnail_url = coverNormal
+        thumbnailUrl = coverNormal
         author = this@DetailDto.author?.takeUnless { it in PLACEHOLDER_CREATORS }
         artist = this@DetailDto.artist?.takeUnless { it in PLACEHOLDER_CREATORS }
         genre = (listOfNotNull(type) + tags + keywords).distinct().joinToString().ifEmpty { null }
@@ -93,9 +93,9 @@ class UploadDto(
     fun toSChapter(chapter: ChapterDto, label: String = sourceName) = SChapter.create().apply {
         url = id
         name = chapter.title
-        chapter.number.toFloatOrNull()?.let { chapter_number = it }
+        chapter.number.toFloatOrNull()?.let { chapterNumber = it }
         scanlator = label
-        date_upload = Instant.tryParse(datetime)
+        dateUpload = Instant.tryParse(datetime)
     }
 }
 
@@ -109,7 +109,7 @@ class ReaderDto(
     fun toSManga() = SManga.create().apply {
         url = seriesId
         title = seriesTitle
-        thumbnail_url = seriesCover
+        thumbnailUrl = seriesCover
     }
 }
 
@@ -119,9 +119,9 @@ class GenresDto(
 )
 
 private fun parseStatus(status: String?) = when (status?.lowercase()) {
-    "ongoing" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    else -> SManga.UNKNOWN
+    "ongoing" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    else -> SManga.Status.UNKNOWN
 }
 
 // The site's author and artist for titles with no credited creators

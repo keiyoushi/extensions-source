@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.rehanman
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -59,14 +59,14 @@ class Entry(
     fun toSManga(cdnUrl: String) = SManga.create().apply {
         url = titleNormalized
         title = this@Entry.title
-        thumbnail_url = thumbnail?.let { "$cdnUrl/$it" }
+        thumbnailUrl = thumbnail?.let { "$cdnUrl/$it" }
         description = this@Entry.description
         author = authors.joinToString { it.name }.ifEmpty { null }
         genre = genres.joinToString { it.name }.ifEmpty { null }
         status = when (this@Entry.status) {
-            "on-going" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "on-going" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -79,7 +79,7 @@ class Entry(
                 // The site gives the first two chapters of premium titles for free
                 name = if (premium && chapter.index >= 2) "🔒 ${chapter.name}" else chapter.name
             }
-        }.reversed().also { it.firstOrNull()?.date_upload = Instant.tryParse(modifiedDate) }
+        }.reversed().also { it.firstOrNull()?.dateUpload = Instant.tryParse(modifiedDate) }
     }
 
     fun chapterImages(index: Int): List<String> = data?.chapters?.find { it.index == index }?.images.orEmpty()

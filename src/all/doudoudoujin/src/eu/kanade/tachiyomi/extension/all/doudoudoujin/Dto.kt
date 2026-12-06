@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.doudoudoujin
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -36,11 +36,11 @@ class SeriesDto(
         description = MarkdownDescription.Builder().description(this@SeriesDto.description).build()
         genre = genres.joinToString { it.name }.ifEmpty { null }
         status = when (this@SeriesDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
-        thumbnail_url = thumbnailUrl
+        thumbnailUrl = this@SeriesDto.thumbnailUrl
     }
 }
 
@@ -66,8 +66,8 @@ class MangaDto(
         url = "/mangas/$slug"
         name = title
         scanlator = Locale.forLanguageTag(language).let { it.getDisplayLanguage(it) }.replaceFirstChar { it.uppercase() }
-        chapter_number = chapterNumber ?: -1f
-        date_upload = Instant.tryParse(publishDate)
+        chapterNumber = this@MangaDto.chapterNumber ?: -1f
+        dateUpload = Instant.tryParse(publishDate)
     }
 
     val number get() = chapterNumber ?: 0f

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.desirescans
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.parseAs
@@ -24,9 +24,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 @Source
 abstract class DesireScans : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int) = getSeries(page) { addQueryParameter("sort", "popular") }
+    override suspend fun getPopularMangaList(page: Int) = getSeries(page) { addQueryParameter("sort", "popular") }
 
-    override suspend fun getLatestUpdates(page: Int) = getSeries(page) { addQueryParameter("sort", "updated") }
+    override suspend fun getLatestMangaList(page: Int) = getSeries(page) { addQueryParameter("sort", "updated") }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getSeries(page) {
         if (query.isNotBlank()) addQueryParameter("q", query.trim())
@@ -54,7 +54,7 @@ abstract class DesireScans : KeiSource() {
     }
 
     // The series page lists 100 chapters at a time
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

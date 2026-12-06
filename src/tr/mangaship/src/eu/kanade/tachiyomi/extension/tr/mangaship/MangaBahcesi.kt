@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.tr.mangaship
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
@@ -76,14 +76,14 @@ abstract class MangaBahcesi : KeiSource() {
         return chain.proceed(request)
     }
 
-    override suspend fun getPopularManga(page: Int) = parseMangas(
+    override suspend fun getPopularMangaList(page: Int) = parseMangas(
         client.get(
             "$baseUrl/Tr/PopulerMangalar?page=$page",
             Fetch.DOCUMENT,
         ),
     )
 
-    override suspend fun getLatestUpdates(page: Int) = parseMangas(
+    override suspend fun getLatestMangaList(page: Int) = parseMangas(
         client.get(
             "$baseUrl/Tr/YeniMangalar?page=$page",
             Fetch.DOCUMENT,
@@ -99,7 +99,7 @@ abstract class MangaBahcesi : KeiSource() {
 
                 val id = element.selectFirst("img.series-card__image")?.attrOrNull("data-cover-id")
                 if (id != null) {
-                    thumbnail_url = "$baseUrl/decrypt?id=${URLEncoder.encode(id, "UTF-8")}"
+                    thumbnailUrl = "$baseUrl/decrypt?id=${URLEncoder.encode(id, "UTF-8")}"
                 }
             }
         }
@@ -112,7 +112,7 @@ abstract class MangaBahcesi : KeiSource() {
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.pathSegments.count(String::isNotBlank) < 3) return null
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             SManga.create().apply { this.url = url.encodedPath },
             emptyList(),
             true,
@@ -158,7 +158,7 @@ abstract class MangaBahcesi : KeiSource() {
 
     override val supportRelatedMangasBySearch = true
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -178,16 +178,16 @@ abstract class MangaBahcesi : KeiSource() {
         val script = document.selectFirst("div#mangaKapakRes script")?.data()
         val id = script?.substringAfter("\"id\": '")?.substringBefore("'")
         if (!id.isNullOrEmpty()) {
-            thumbnail_url = "$baseUrl/decrypt?id=${URLEncoder.encode(id, "UTF-8")}"
+            thumbnailUrl = "$baseUrl/decrypt?id=${URLEncoder.encode(id, "UTF-8")}"
         }
 
         author = document.selectFirst("dl.manga-detail__facts dt:contains(Yazar) + dd")?.text()
 
         val badges = document.select("div.manga-detail__badges span").text().lowercase()
         status = when {
-            badges.contains("devam ediyor") -> SManga.ONGOING
-            badges.contains("tamamlandı") -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            badges.contains("devam ediyor") -> SManga.Status.ONGOING
+            badges.contains("tamamlandı") -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
         val genres = document.select("div.manga-detail__genres a").map { it.text() }
@@ -205,7 +205,7 @@ abstract class MangaBahcesi : KeiSource() {
             val isVip = element.select("span:contains(VIP)").isNotEmpty()
             name = if (isVip) "[VIP] $chapterName" else chapterName
 
-            date_upload = element.selectFirst(".manga-detail__chapter-date")?.text()?.let { parseDate(it) } ?: 0L
+            dateUpload = element.selectFirst(".manga-detail__chapter-date")?.text()?.let { parseDate(it) } ?: 0L
         }
     }
 

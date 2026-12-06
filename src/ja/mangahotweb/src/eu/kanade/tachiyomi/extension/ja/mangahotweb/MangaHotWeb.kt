@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.ja.mangahotweb
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.booleanOrNull
@@ -34,15 +34,15 @@ abstract class MangaHotWeb : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(ImageInterceptor())
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getWorkList("$baseUrl/ranking/".toHttpUrl())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getWorkList("$baseUrl/ranking/".toHttpUrl())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = if (query.isNotBlank()) {
             "$baseUrl/search/".toHttpUrl().newBuilder().addQueryParameter("keyword", query).build()
         } else {
-            val genreId = filters.firstInstanceOrNull<GenreFilter>()?.genreId ?: return getPopularManga(page)
+            val genreId = filters.firstInstanceOrNull<GenreFilter>()?.genreId ?: return getPopularMangaList(page)
             "$baseUrl/genre/".toHttpUrl().newBuilder().addQueryParameter("genre_id", genreId).build()
         }
         return getWorkList(url)
@@ -54,7 +54,7 @@ abstract class MangaHotWeb : KeiSource() {
             SManga.create().apply {
                 this.url = card.absUrl("href").toHttpUrl().queryParameter("work_code")!!
                 title = card.selectFirst(".work_name")!!.text()
-                thumbnail_url = card.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = card.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, false)
@@ -66,7 +66,7 @@ abstract class MangaHotWeb : KeiSource() {
             ?: url.queryParameter("story_id")?.let { getWorkCode(it) }
             ?: return null
         val manga = SManga.create().apply { this.url = workCode }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // An episode's reader links to its work, and a locked episode redirects to it
@@ -78,7 +78,7 @@ abstract class MangaHotWeb : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/works/detail.php?work_code=${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -97,7 +97,7 @@ abstract class MangaHotWeb : KeiSource() {
         return SManga.create().apply {
             url = manga.url
             title = work.selectFirst(".work_name")!!.text()
-            thumbnail_url = work.selectFirst("> img")?.absUrl("src")
+            thumbnailUrl = work.selectFirst("> img")?.absUrl("src")
             author = creators.filter { it.first !in ARTIST_ROLES }.map { it.second }.distinct().joinToString().ifEmpty { null }
             artist = creators.filter { it.first in ARTIST_ROLES }.map { it.second }.distinct().joinToString().ifEmpty { null }
             description = MarkdownDescription.Builder()

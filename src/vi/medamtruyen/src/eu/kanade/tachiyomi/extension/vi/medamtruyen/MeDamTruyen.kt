@@ -2,13 +2,13 @@ package eu.kanade.tachiyomi.extension.vi.medamtruyen
 
 import eu.kanade.tachiyomi.multisrc.koi.Koi
 import eu.kanade.tachiyomi.network.GET
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import okhttp3.HttpUrl
@@ -35,7 +35,7 @@ abstract class MeDamTruyen : Koi() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("#day-charts .sidebar-comic-block")
             .mapNotNull(::mangaFromBlock)
@@ -46,7 +46,7 @@ abstract class MeDamTruyen : Koi() {
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getFilterMangaList("/truyen-moi-cap-nhat/", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getFilterMangaList("/truyen-moi-cap-nhat/", page)
 
     // ============================== Search ================================
 
@@ -72,7 +72,7 @@ abstract class MeDamTruyen : Koi() {
         return SManga.create().apply {
             title = titleElement.text()
             setUrlWithoutDomain(linkElement.absUrl("href"))
-            thumbnail_url = element.selectFirst("img.koi-img, div.comic-block-img img")?.coverUrl()
+            thumbnailUrl = element.selectFirst("img.koi-img, div.comic-block-img img")?.coverUrl()
         }
     }
 
@@ -90,7 +90,7 @@ abstract class MeDamTruyen : Koi() {
         val infoRows = document.select("div.comic-desc-list ul.list-unstyled li")
 
         title = document.selectFirst("h2.comic-title")!!.text()
-        thumbnail_url = document.selectFirst("div.comic-desc-list meta[itemprop=image]")
+        thumbnailUrl = document.selectFirst("div.comic-desc-list meta[itemprop=image]")
             ?.absUrl("content")
             ?.takeIf { it.isNotEmpty() }
             ?.toCoverUrl()
@@ -121,13 +121,13 @@ abstract class MeDamTruyen : Koi() {
             setUrlWithoutDomain(linkElement.absUrl("href"))
             val normalizedName = normalizeChapterName(rawChapterName)
             name = if (element.isLocked()) "🔒 $normalizedName" else normalizedName
-            date_upload = element.selectFirst("p.chapter-meta")
+            dateUpload = element.selectFirst("p.chapter-meta")
                 ?.text()
                 ?.let(::parseChapterDate)
                 ?: 0L
 
             chapterNumberRegex.find(name)?.value?.replace(",", ".")?.toFloatOrNull()?.let {
-                chapter_number = it
+                chapterNumber = it
             }
         }
     }
@@ -153,7 +153,7 @@ abstract class MeDamTruyen : Koi() {
 
     // =============================== Related ==============================
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val relatedList = document.select("h3")
             .firstOrNull { it.text().equals("Truyện Liên Quan", ignoreCase = true) }

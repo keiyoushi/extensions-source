@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.es.shonensemanal
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.SerialName
@@ -33,7 +33,7 @@ internal fun Document.extractCatalog(): List<MangaDto> {
 fun MangaDto.toSManga(): SManga = SManga.create().apply {
     title = name
     url = "/manga/$slug"
-    thumbnail_url = cardImage
+    thumbnailUrl = cardImage
     author = this@toSManga.author.takeIf(String::isNotEmpty)
     genre = (listOf(genreName) + tags).filter(String::isNotEmpty).joinToString().takeIf(String::isNotEmpty)
     description = MarkdownDescription.Builder()

@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.tr.webtoonoku
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.tryParse
@@ -29,9 +29,9 @@ abstract class WebtoonOku : KeiSource() {
         rateLimit(2)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = listPage(page, "popular")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = listPage(page, "popular")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = listPage(page, "latest")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = listPage(page, "latest")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -60,7 +60,7 @@ abstract class WebtoonOku : KeiSource() {
                 val link = element.selectFirst(".manga-title a")!!
                 url = link.absUrl("href").toHttpUrl().pathSegments[1]
                 title = link.text()
-                thumbnail_url = element.selectFirst(".manga-thumb img")?.absUrl("data-src")
+                thumbnailUrl = element.selectFirst(".manga-thumb img")?.absUrl("data-src")
             }
         }
         return MangasPage(mangas, document.selectFirst("a.next.page-numbers") != null)
@@ -81,7 +81,7 @@ abstract class WebtoonOku : KeiSource() {
         return mangaDetails(document).apply { this.url = slug }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -93,17 +93,17 @@ abstract class WebtoonOku : KeiSource() {
 
     private fun mangaDetails(document: Document) = SManga.create().apply {
         title = document.selectFirst("h1.manga-title-main")!!.text()
-        thumbnail_url = document.selectFirst(".manga-cover-img")?.absUrl("data-src")
+        thumbnailUrl = document.selectFirst(".manga-cover-img")?.absUrl("data-src")
         author = document.infoValue("Yazar")
         artist = document.infoValue("Sanatçı")
         genre = document.select(".manga-genres a").joinToString { it.text() }
         description = document.selectFirst(".synopsis-content")?.wholeText()?.trim()
         status = when (document.infoValue("Durum")?.lowercase()) {
-            "devam ediyor" -> SManga.ONGOING
-            "tamamlandı" -> SManga.COMPLETED
-            "ara verildi" -> SManga.ON_HIATUS
-            "bırakıldı" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "devam ediyor" -> SManga.Status.ONGOING
+            "tamamlandı" -> SManga.Status.COMPLETED
+            "ara verildi" -> SManga.Status.ON_HIATUS
+            "bırakıldı" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -115,8 +115,8 @@ abstract class WebtoonOku : KeiSource() {
             SChapter.create().apply {
                 url = element.absUrl("href").toHttpUrl().pathSegments[0]
                 name = element.selectFirst(".chapter-num")!!.ownText()
-                chapter_number = element.attr("data-chapter").toFloatOrNull() ?: -1f
-                date_upload = Instant.tryParse(element.selectFirst(".chapter-date")?.attr("data-time-iso"))
+                chapterNumber = element.attr("data-chapter").toFloatOrNull() ?: -1f
+                dateUpload = Instant.tryParse(element.selectFirst(".chapter-date")?.attr("data-time-iso"))
             }
         }
         .distinctBy { it.url }

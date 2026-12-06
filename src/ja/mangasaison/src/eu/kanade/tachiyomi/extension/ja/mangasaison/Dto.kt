@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.mangasaison
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
@@ -67,7 +67,7 @@ class Ranking(
     fun toSManga() = SManga.create().apply {
         url = titleId.toString()
         title = this@Ranking.title.titleName
-        thumbnail_url = this@Ranking.title.compressedTitleThumbnailPath
+        thumbnailUrl = this@Ranking.title.compressedTitleThumbnailPath
     }
 }
 
@@ -100,7 +100,7 @@ class Hit(
     fun toSManga() = SManga.create().apply {
         url = titleId.toString()
         title = titleName
-        thumbnail_url = compressedTitleThumbnailPath
+        thumbnailUrl = compressedTitleThumbnailPath
     }
 }
 
@@ -141,8 +141,8 @@ class BookTitle(
             }
         }
         genre = genres?.mapNotNull { it.genre?.name }?.joinToString()
-        status = if (hasLastVolume == true) SManga.COMPLETED else SManga.ONGOING
-        thumbnail_url = compressedTitleThumbnailPath
+        status = if (hasLastVolume == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
+        thumbnailUrl = compressedTitleThumbnailPath
     }
 }
 
@@ -183,8 +183,8 @@ class BookContent(
             isPreview -> "🔒 (Preview) "
             else -> ""
         } + contentName
-        date_upload = dateFormat.tryParseDateTime(salesStartAt)
-        chapter_number = volumeNo?.toFloat() ?: -1f
+        dateUpload = dateFormat.tryParseDateTime(salesStartAt)
+        chapterNumber = volumeNo?.toFloat() ?: -1f
         val readableId = limitedReadPeriodBookContent?.distributionId ?: sampleDistributionId.takeIf { isPreview }
         if (readableId != null) {
             memo = buildJsonObject {

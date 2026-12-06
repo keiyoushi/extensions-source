@@ -10,15 +10,15 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonString
@@ -78,26 +78,26 @@ abstract class DbMultiverse : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addNetworkInterceptor(::drawBalloonsOnImage)
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/$internalLang/read.html", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("#dbm-reads .dbm-read").map { element ->
             SManga.create().apply {
                 title = element.selectFirst("h3")!!.text()
                 setUrlWithoutDomain(element.selectFirst("a")!!.attr("abs:href"))
-                thumbnail_url = element.selectFirst("img")?.attr("abs:src")
+                thumbnailUrl = element.selectFirst("img")?.attr("abs:src")
                 description = element.selectFirst("> div")?.text()
             }
         }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = MangasPage(emptyList(), false)
 
     protected open val chapterListSelector: String = ".cadrelect.chapter"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

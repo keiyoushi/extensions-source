@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.all.ithinkilikeyou
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -27,9 +27,9 @@ abstract class IThinkILikeYou : KeiSource() {
     // The site's only list is its handful of series
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(getSeries().map { it.toSManga(baseUrl) }, false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(getSeries().map { it.toSManga(baseUrl) }, false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val series = getSeries().filter { it.name.contains(query.trim(), ignoreCase = true) }
@@ -50,7 +50,7 @@ abstract class IThinkILikeYou : KeiSource() {
     }
 
     // The details come from the site's API, the comics from the series page, 30 at a time
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -68,7 +68,7 @@ abstract class IThinkILikeYou : KeiSource() {
                 page = document.selectFirst("nav.pagination a.next")?.absUrl("href")?.toHttpUrl()
             }
             // Titles are free text: comics are numbered in order, so that numbers in titles aren't taken for chapter numbers
-            list.onEachIndexed { index, chapter -> chapter.chapter_number = (list.size - index).toFloat() }
+            list.onEachIndexed { index, chapter -> chapter.chapterNumber = (list.size - index).toFloat() }
         }
         SMangaUpdate(details.await(), comics.await())
     }
@@ -101,7 +101,7 @@ abstract class IThinkILikeYou : KeiSource() {
             url = link.absUrl("href").toHttpUrl().encodedPath
             val title = selectFirst(".comic-title")!!.text()
             name = if (selectFirst("img[src*=lockedTn]") != null) "🔒 $title" else title
-            date_upload = DATE_FORMAT.tryParseDate(selectFirst(".comic-post-date")?.text())
+            dateUpload = DATE_FORMAT.tryParseDate(selectFirst(".comic-post-date")?.text())
         }
     }
 

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.gaoqingpao
 
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.jsoup.Jsoup
@@ -18,10 +18,10 @@ class PostDto(
     fun toSManga(imageBaseUrl: String) = SManga.create().apply {
         url = id.toString()
         title = Parser.unescapeEntities(this@PostDto.title.rendered, false)
-        thumbnail_url = content.imageUrls(imageBaseUrl).firstOrNull()
+        thumbnailUrl = content.imageUrls(imageBaseUrl).firstOrNull()
         genre = embedded?.terms?.flatten()?.joinToString { it.name }
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 }
 

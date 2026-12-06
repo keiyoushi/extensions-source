@@ -3,10 +3,6 @@ package eu.kanade.tachiyomi.extension.all.onisaga
 import android.util.LruCache
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -14,7 +10,11 @@ import keiyoushi.network.head
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
@@ -51,9 +51,9 @@ abstract class OniSaga : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = browse(page, BrowseInput(PAGE_SIZE, languages = siteLanguage?.let(::listOf)))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = browse(page, BrowseInput(PAGE_SIZE, languages = siteLanguage?.let(::listOf)))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val yearFrom = filters.firstInstance<YearFromFilter>().year
@@ -95,10 +95,10 @@ abstract class OniSaga : KeiSource() {
             else -> return null
         }
         val manga = SManga.create().apply { this.url = path }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -130,16 +130,16 @@ abstract class OniSaga : KeiSource() {
         val series = selectFirst("script[type=\"application/ld+json\"]")!!.data().parseAs<SeriesDto>()
         url = "/title/${location().toHttpUrl().pathSegments[1]}"
         title = series.name
-        thumbnail_url = selectFirst("section[aria-labelledby=work-title] img[srcset]")?.absUrl("src")?.let { fullSizeCover(it) }
+        thumbnailUrl = selectFirst("section[aria-labelledby=work-title] img[srcset]")?.absUrl("src")?.let { fullSizeCover(it) }
         author = series.author.joinToString { it.name }.ifEmpty { null }
         artist = series.creator.joinToString { it.name }.ifEmpty { null }
         genre = (listOfNotNull(selectFirst("span[data-medium]:not([aria-hidden])")?.text()) + series.genre).joinToString().ifEmpty { null }
         status = when (selectFirst("dt:matchesOwn(^Status$) + dd")?.text()?.lowercase()) {
-            "publishing" -> SManga.ONGOING
-            "publication finished" -> SManga.COMPLETED
-            "publication on hiatus" -> SManga.ON_HIATUS
-            "publication cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "publishing" -> SManga.Status.ONGOING
+            "publication finished" -> SManga.Status.COMPLETED
+            "publication on hiatus" -> SManga.Status.ON_HIATUS
+            "publication cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .markdown(selectFirst("p#synopsis")?.wholeText())
@@ -159,7 +159,7 @@ abstract class OniSaga : KeiSource() {
                 async { chapterPages(languagePage(language, alternatives), language) }
             }.awaitAll().flatten()
         }
-        return chapters.sortedByDescending { it.chapter_number }
+        return chapters.sortedByDescending { it.chapterNumber }
     }
 
     // Some languages are only in another numbering of the title ("stream")
@@ -205,7 +205,7 @@ abstract class OniSaga : KeiSource() {
                     setUrlWithoutDomain(link.absUrl("href"))
                 }
                 setName(label, title)
-                date_upload = Instant.tryParse(version.selectFirst("time[datetime]")?.attr("datetime"))
+                dateUpload = Instant.tryParse(version.selectFirst("time[datetime]")?.attr("datetime"))
                 val group = version.select("a[href^=/group/]").joinToString { it.text() }.ifEmpty { null }
                 scanlator = listOfNotNull(language?.uppercase(), group).joinToString(" - ").ifEmpty { null }
             }
@@ -217,7 +217,7 @@ abstract class OniSaga : KeiSource() {
         val number = CHAPTER_NUMBER_REGEX.matchEntire(label)?.groupValues?.get(1)
         val baseName = number?.let { "Chapter $it" } ?: label
         name = if (title == null || title == label || GENERIC_TITLE_REGEX.matches(title)) baseName else "$baseName: $title"
-        number?.let { chapter_number = it.toFloat() }
+        number?.let { chapterNumber = it.toFloat() }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
@@ -242,7 +242,7 @@ abstract class OniSaga : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addPathSegment("title")
             .addPathSegment(titleSlug(manga))
@@ -254,7 +254,7 @@ abstract class OniSaga : KeiSource() {
                 SManga.create().apply {
                     setUrlWithoutDomain(link.absUrl("href"))
                     title = link.selectFirst("strong, h3")!!.text()
-                    thumbnail_url = link.selectFirst("img")?.absUrl("src")?.let { fullSizeCover(it) }
+                    thumbnailUrl = link.selectFirst("img")?.absUrl("src")?.let { fullSizeCover(it) }
                 }
             }
             .distinctBy { it.url }

@@ -6,15 +6,15 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -39,7 +39,7 @@ abstract class MantaComics :
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$apiUrl/manta/v1/search/series?cat=New&lang=$lang"
 
         return parseSearchManga(client.get(url, Fetch.XHR))
@@ -47,7 +47,7 @@ abstract class MantaComics :
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // =============================== Search ===============================
 
@@ -75,7 +75,7 @@ abstract class MantaComics :
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val seriesUrl = "$apiUrl/front/v1/series/${manga.url}?lang=$lang"
         val related = client.get(seriesUrl, Fetch.XHR).parseAs<MantaResponse<RelatedSeries>>().data
         return related.relatedSeriesList.map { it.toSManga(lang) }
@@ -98,7 +98,7 @@ abstract class MantaComics :
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -116,8 +116,8 @@ abstract class MantaComics :
             artist = details.artists.joinToString()
             author = details.authors.joinToString()
             status = when (details.isCompleted) {
-                true -> SManga.COMPLETED
-                else -> SManga.ONGOING
+                true -> SManga.Status.COMPLETED
+                else -> SManga.Status.ONGOING
             }
             initialized = true
         }
@@ -129,8 +129,8 @@ abstract class MantaComics :
                 SChapter.create().apply {
                     name = it.asString(lang)
                     url = it.id.toString()
-                    date_upload = it.timestamp
-                    chapter_number = it.ord.toFloat()
+                    dateUpload = it.timestamp
+                    chapterNumber = it.ord.toFloat()
                 }
             }.reversed()
 

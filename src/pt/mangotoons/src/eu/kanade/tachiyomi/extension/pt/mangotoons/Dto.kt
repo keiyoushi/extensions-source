@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.pt.mangotoons
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -32,7 +32,7 @@ class MangaDto(
         title = nome
         url = "/obra/$id"
         // most covers are absolute CDN URLs, a few are paths on the site
-        thumbnail_url = imagem?.let { if (it.startsWith("/")) "$baseUrl$it" else it }
+        thumbnailUrl = imagem?.let { if (it.startsWith("/")) "$baseUrl$it" else it }
         description = descricao?.takeIf { it.isNotBlank() }
         genre = tags.joinToString().takeIf { it.isNotEmpty() }
         status = parseStatus(this@MangaDto.status)
@@ -40,7 +40,7 @@ class MangaDto(
 
     fun chapterList() = capitulos
         .map { it.toSChapter(id) }
-        .sortedByDescending { it.chapter_number }
+        .sortedByDescending { it.chapterNumber }
 }
 
 @Serializable
@@ -53,10 +53,10 @@ class ChapterDto(
         val parsed = numero.toFloatOrNull()
         val number = parsed?.toString()?.removeSuffix(".0") ?: numero
         name = "Capitulo $number"
-        chapter_number = parsed ?: -1f
+        chapterNumber = parsed ?: -1f
         url = "/obra/$mangaId/capitulo/$number"
         // published_at is null for many chapters
-        date_upload = Instant.tryParse(publishedAt)
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 
@@ -79,9 +79,9 @@ class PageDto(
 )
 
 private fun parseStatus(status: String?) = when (status?.trim()?.lowercase()) {
-    "em andamento", "lançando", "ativo" -> SManga.ONGOING
-    "concluído", "finalizado" -> SManga.COMPLETED
-    "hiato", "pausado" -> SManga.ON_HIATUS
-    "cancelado" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+    "em andamento", "lançando", "ativo" -> SManga.Status.ONGOING
+    "concluído", "finalizado" -> SManga.Status.COMPLETED
+    "hiato", "pausado" -> SManga.Status.ON_HIATUS
+    "cancelado" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }

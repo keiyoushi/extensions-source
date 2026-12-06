@@ -1,18 +1,18 @@
 package eu.kanade.tachiyomi.extension.all.cosplayrule34
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.int
@@ -39,9 +39,9 @@ abstract class CosplayRule34 : KeiSource() {
     // Pages and the photo API answer 503 to bursts; images aren't limited
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 3, period = 1.seconds) { !it.encodedPath.startsWith("/images/") }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchList(listOf("top"), page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchList(listOf("top"), page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchList(emptyList(), page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchList(emptyList(), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val category = filters.firstInstanceOrNull<CategoryFilter>()?.selected
@@ -67,7 +67,7 @@ abstract class CosplayRule34 : KeiSource() {
             SManga.create().apply {
                 this.url = link.attr("href").substringAfterLast('/')
                 title = link.text()
-                thumbnail_url = COVER_REGEX.find(element.attr("style"))?.groupValues?.get(1)
+                thumbnailUrl = COVER_REGEX.find(element.attr("style"))?.groupValues?.get(1)
             }
         }
         // Searches and model, cosplay and fandom lists keep their next link on their last page, then serve empty pages,
@@ -89,7 +89,7 @@ abstract class CosplayRule34 : KeiSource() {
             "post" -> {
                 val id = segments.getOrNull(1)?.takeIf { it.all(Char::isDigit) } ?: return MangasPage(emptyList(), false)
                 val manga = SManga.create().apply { this.url = id }
-                MangasPage(listOf(getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga), false)
+                MangasPage(listOf(getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()), false)
             }
             "top" -> fetchList(listOf("top"), page)
             in LIST_TYPES -> if (segments.size > 1) fetchList(segments.take(2), page) else MangasPage(emptyList(), false)
@@ -99,7 +99,7 @@ abstract class CosplayRule34 : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/post/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -154,12 +154,12 @@ abstract class CosplayRule34 : KeiSource() {
         url = id
         title = constants.getValue("title").replace(SPACES, " ")
         // The og:image of a post is a .jpg that doesn't exist
-        thumbnail_url = "$baseUrl/images/albums/${constants.getValue(OWNER_ID)}/${constants.getValue(ALBUM_ID)}.webp"
+        thumbnailUrl = "$baseUrl/images/albums/${constants.getValue(OWNER_ID)}/${constants.getValue(ALBUM_ID)}.webp"
         author = select("a.btn[href^=/model/]").eachText().distinct().joinToString().ifEmpty { null }
         genre = select("a.btn[href^=/cosplay/], a.btn[href^=/fandom/]").eachText().distinct().joinToString().ifEmpty { null }
         description = selectFirst(".accordion-body")?.text()
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     override fun getFilterList(data: JsonElement?): FilterList = getFilters()

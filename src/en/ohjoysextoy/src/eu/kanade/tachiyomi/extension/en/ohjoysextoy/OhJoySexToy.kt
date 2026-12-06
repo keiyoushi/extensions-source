@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.ohjoysextoy
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -27,14 +27,14 @@ abstract class OhJoySexToy : KeiSource() {
 
     // Browse
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/category/comic/page/$page/", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".comicthumbwrap").map { element ->
             SManga.create().apply {
                 val link = element.selectFirst(".comicarchiveframe > a")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = element.selectFirst(".comicthumbdate")!!.text().substringBefore(" by")
-                thumbnail_url = link.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = link.selectFirst("img")?.absUrl("src")
             }
         }
         val hasNextPage = document.selectFirst(".pagenav-left a") != null
@@ -44,14 +44,14 @@ abstract class OhJoySexToy : KeiSource() {
 
     // Latest
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("#MattsRecentComicsBar > ul > div").map { element ->
             SManga.create().apply {
                 val link = element.selectFirst(".comicarchiveframe > a")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = element.selectFirst(".comicthumbdate")!!.text().substringBefore(" by")
-                thumbnail_url = link.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = link.selectFirst("img")?.absUrl("src")
             }
         }
 
@@ -78,7 +78,7 @@ abstract class OhJoySexToy : KeiSource() {
 
     // Details & Chapters
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -95,16 +95,16 @@ abstract class OhJoySexToy : KeiSource() {
             genre = document.select("meta[property=\"article:section\"]:not(:first-of-type)")
                 .eachAttr("content")
                 .joinToString()
-            status = SManga.COMPLETED
-            thumbnail_url = document.selectFirst("meta[property=\"og:image\"]")?.absUrl("content")
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            status = SManga.Status.COMPLETED
+            thumbnailUrl = document.selectFirst("meta[property=\"og:image\"]")?.absUrl("content")
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             setUrlWithoutDomain(document.selectFirst("meta[property=\"og:url\"]")!!.absUrl("content"))
         }
 
         val chapter = SChapter.create().apply {
             name = document.title()
             scanlator = document.selectFirst(".post-author a")?.text()
-            date_upload = dateFormat.tryParseDate(document.selectFirst(".post-date")?.text())
+            dateUpload = dateFormat.tryParseDate(document.selectFirst(".post-date")?.text())
             setUrlWithoutDomain(document.location())
         }
 

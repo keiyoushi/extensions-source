@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.zh.manhuashe
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl
 import org.jsoup.nodes.Document
@@ -23,7 +23,7 @@ abstract class Manhuashe : KeiSource() {
             SManga.create().apply {
                 title = element.selectFirst("h3 a")!!.text()
                 setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
-                thumbnail_url = element.selectFirst("img")!!.attr("src")
+                thumbnailUrl = element.selectFirst("img")!!.attr("src")
             }
         }
         val nextPage = document.selectFirst("div.pagination > a.next")!!.attr("href")
@@ -31,12 +31,12 @@ abstract class Manhuashe : KeiSource() {
         return MangasPage(mangas, nextPage != currentPage)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/category/order/hits/page/$page", Fetch.DOCUMENT).asJsoup()
         return parseManga(document)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/category/order/addtime/page/$page", Fetch.DOCUMENT).asJsoup()
         return parseManga(document)
     }
@@ -49,10 +49,10 @@ abstract class Manhuashe : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (!url.encodedPath.startsWith("/comic_")) return null
         val manga = SManga.create().apply { setUrlWithoutDomain(url.toString()) }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -61,14 +61,14 @@ abstract class Manhuashe : KeiSource() {
         val document = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
         manga.apply {
             title = document.selectFirst("div.comic-meta-info > h1")!!.text()
-            thumbnail_url = document.selectFirst("div.comic-cover-large > img")!!.absUrl("src")
+            thumbnailUrl = document.selectFirst("div.comic-cover-large > img")!!.absUrl("src")
             author = document.selectFirst("div.comic-stats > div.stat-item:contains(作者：)")!!.text().removePrefix("作者：")
             genre = document.selectFirst("div.comic-meta-info > div.comic-tags > span")?.text()?.replace(" ", ", ")
             description = document.selectFirst("div.comic-description > p")!!.text()
             status = when (document.select("div.comic-meta-info > div.comic-tags > span").last()?.text()) {
-                "连载", "连载中" -> SManga.ONGOING
-                "完结", "已完结" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "连载", "连载中" -> SManga.Status.ONGOING
+                "完结", "已完结" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
         }
         val chapters = document.select("#chapter-list > div.chapter-item > a").map { element: Element ->

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.comiciviewer
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -28,7 +28,7 @@ class Ranking(
     fun toSManga() = SManga.create().apply {
         url = hash
         title = img.alt
-        thumbnail_url = img.thumbnail
+        thumbnailUrl = img.thumbnail
     }
 }
 
@@ -103,8 +103,8 @@ class SeriesSummary(
             ?.parseAs<List<DescriptionNode>>()
             ?.joinToString("\n") { node -> node.children.joinToString("") { it.resolveText().orEmpty() } }
         genre = tag?.joinToString { it.name }
-        thumbnail_url = images?.firstOrNull()?.url
-        status = if (isCompleted == true) SManga.COMPLETED else SManga.ONGOING
+        thumbnailUrl = images?.firstOrNull()?.url
+        status = if (isCompleted == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }
 
@@ -158,7 +158,7 @@ class Episode(
             else -> ""
         }
         name = lock + title
-        datePublished?.let { date_upload = it * 1000L }
+        datePublished?.let { dateUpload = it * 1000L }
         if (access?.needsLogin == true) {
             memo = buildJsonObject {
                 put("login", true)

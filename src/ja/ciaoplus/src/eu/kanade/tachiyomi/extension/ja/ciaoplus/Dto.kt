@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.ciaoplus
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -35,7 +35,7 @@ class TitleDetail(
     fun toSManga(): SManga = SManga.create().apply {
         url = titleId.toString().padStart(5, '0')
         title = titleName
-        thumbnail_url = thumbnailImageUrl
+        thumbnailUrl = thumbnailImageUrl
     }
 }
 
@@ -64,7 +64,7 @@ class WebTitle(
             newEpisodeUpdateCycleText?.let { append("\n\n$it") }
         }
         genre = genres
-        thumbnail_url = thumbnailImageUrl
+        thumbnailUrl = thumbnailImageUrl
     }
 }
 
@@ -101,8 +101,8 @@ class Episode(
             originalChapterName
         }
 
-        chapter_number = index?.toFloat() ?: -1f
-        date_upload = dateFormat.tryParseDateTime(startTime)
+        chapterNumber = index?.toFloat() ?: -1f
+        dateUpload = dateFormat.tryParseDateTime(startTime)
         memo = buildJsonObject {
             put("titleId", titleId.toString().padStart(5, '0'))
         }

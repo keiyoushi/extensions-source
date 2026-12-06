@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.en.heytoon
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
@@ -25,7 +25,7 @@ import java.util.Locale
 
 @Source
 abstract class HeyToon : KeiSource() {
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         if (page != 1) {
             return getSearchMangaList(page - 1, "", SortFilter.popular)
         }
@@ -36,7 +36,7 @@ abstract class HeyToon : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
                 title = element.text()
-                thumbnail_url = element.selectFirst("img[alt!=badge]")
+                thumbnailUrl = element.selectFirst("img[alt!=badge]")
                     ?.absUrl("data-src")
             }
         }
@@ -44,7 +44,7 @@ abstract class HeyToon : KeiSource() {
         return MangasPage(entries, hasNextPage = true)
     }
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", SortFilter.latest)
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", SortFilter.latest)
 
     override fun getFilterList(data: JsonElement?) = FilterList(
         Filter.Header("Doesn't work with text search"),
@@ -77,7 +77,7 @@ abstract class HeyToon : KeiSource() {
                 setUrlWithoutDomain(element.absUrl("href"))
                 with(element.selectFirst("img[alt!=badge]")!!) {
                     title = attr("title")
-                    thumbnail_url = absUrl("data-src")
+                    thumbnailUrl = absUrl("data-src")
                 }
             }
         }
@@ -102,7 +102,7 @@ abstract class HeyToon : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(comic.url)
                 title = comic.title
-                thumbnail_url = comic.cover
+                thumbnailUrl = comic.cover
             }
         }
 
@@ -116,7 +116,7 @@ abstract class HeyToon : KeiSource() {
         @SerialName("raw_thumb") val cover: String? = null,
     )
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -128,14 +128,14 @@ abstract class HeyToon : KeiSource() {
             title = document.selectFirst("#titleSubWrapper h1.titCon")!!.text()
             description = document.selectFirst("#modal_detail .cont_area p")?.text()
             genre = document.select("#modal_detail a[href*=genres]").eachText().joinToString()
-            thumbnail_url = document.selectFirst("meta[property=og:image]")?.attr("content")
+            thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
             status = with(document.select(".badgeArea span").eachText()) {
                 if (contains("Up")) {
-                    SManga.ONGOING
+                    SManga.Status.ONGOING
                 } else if (contains("Completed")) {
-                    SManga.COMPLETED
+                    SManga.Status.COMPLETED
                 } else {
-                    SManga.UNKNOWN
+                    SManga.Status.UNKNOWN
                 }
             }
         }
@@ -144,7 +144,7 @@ abstract class HeyToon : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(it.absUrl("href"))
                 name = it.selectFirst(".comicInfo p.episodeStitle")!!.text()
-                date_upload = dateFormat.tryParseDate(it.selectFirst(".comicInfo .episodeDate")?.text())
+                dateUpload = dateFormat.tryParseDate(it.selectFirst(".comicInfo .episodeDate")?.text())
             }
         }.asReversed()
 

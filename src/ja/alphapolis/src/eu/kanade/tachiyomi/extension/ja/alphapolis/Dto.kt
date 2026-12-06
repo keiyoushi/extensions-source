@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.ja.alphapolis
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -30,7 +30,7 @@ class Episode(
         val lock = if (isLocked) "🔒 " else ""
         url = mangaUrl.pathSegments[3]
         name = lock + mainTitle
-        date_upload = dateFormat.tryParseDate(upTime)
+        dateUpload = dateFormat.tryParseDate(upTime)
         memo = buildJsonObject {
             put("mangaId", mangaUrl.pathSegments[2].toInt())
         }

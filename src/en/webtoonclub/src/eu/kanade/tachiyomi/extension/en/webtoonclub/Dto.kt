@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.webtoonclub
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -23,8 +23,8 @@ class ChapterDto(
         val number = slug.removePrefix("chapter-")
         url = "$mangaUrl/chapter/$number"
         name = listOfNotNull("Chapter $number", title).joinToString(": ")
-        chapter_number = chapterNumber.toFloat()
-        date_upload = Instant.tryParse(date)
+        chapterNumber = this@ChapterDto.chapterNumber.toFloat()
+        dateUpload = Instant.tryParse(date)
     }
 }
 

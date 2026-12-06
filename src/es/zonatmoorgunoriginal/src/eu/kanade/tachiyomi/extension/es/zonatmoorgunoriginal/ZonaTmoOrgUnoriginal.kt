@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.es.zonatmoorgunoriginal
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -45,9 +45,9 @@ abstract class ZonaTmoOrgUnoriginal : KeiSource() {
                 .set("X-Requested-With", "XMLHttpRequest")
                 .build()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", getFilterList(null))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", getFilterList(null))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url =
             "$baseUrl/ultimas-subidas"
                 .toHttpUrl()
@@ -68,7 +68,7 @@ abstract class ZonaTmoOrgUnoriginal : KeiSource() {
                 SManga.create().apply {
                     setUrlWithoutDomain(mangaUrl)
                     this.title = title
-                    thumbnail_url = thumbnailUrl
+                    this.thumbnailUrl = thumbnailUrl
                 }
             }
 
@@ -142,7 +142,7 @@ abstract class ZonaTmoOrgUnoriginal : KeiSource() {
             setUrlWithoutDomain(mangaIdentityUrl(title, type))
             this.title = title
             memo = memo.withCanonicalMangaUrl(canonicalUrl)
-            thumbnail_url = link.selectFirst("img.cover-bg-img")?.absUrl("src")
+            thumbnailUrl = link.selectFirst("img.cover-bg-img")?.absUrl("src")
         }
     }
 
@@ -167,7 +167,7 @@ abstract class ZonaTmoOrgUnoriginal : KeiSource() {
         ?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         ?: super.getMangaUrl(manga)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -213,7 +213,7 @@ abstract class ZonaTmoOrgUnoriginal : KeiSource() {
 
     private fun parseMangaDetails(document: Document) = SManga.create().apply {
         title = document.selectFirst("h1.zt-hd__title")!!.text()
-        thumbnail_url = document.selectFirst(".zt-hd__cover img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".zt-hd__cover img")?.absUrl("src")
         author = document.select(".zt-hd__facts a[href*=filter_by=author]").joinToString { it.text() }.ifEmpty { null }
         artist = document.select(".zt-hd__facts a[href*=filter_by=artist]").joinToString { it.text() }.ifEmpty { null }
         genre = document.select(".zt-hd__kicker > :not(.zt-hd__state), a.zt-hd__genre")
@@ -222,11 +222,11 @@ abstract class ZonaTmoOrgUnoriginal : KeiSource() {
             .joinToString()
             .ifEmpty { null }
         status = when {
-            document.selectFirst(".zt-hd__state--publishing") != null -> SManga.ONGOING
-            document.selectFirst(".zt-hd__state--ended") != null -> SManga.COMPLETED
-            document.selectFirst(".zt-hd__state--hiatus") != null -> SManga.ON_HIATUS
-            document.selectFirst(".zt-hd__state--cancelled") != null -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            document.selectFirst(".zt-hd__state--publishing") != null -> SManga.Status.ONGOING
+            document.selectFirst(".zt-hd__state--ended") != null -> SManga.Status.COMPLETED
+            document.selectFirst(".zt-hd__state--hiatus") != null -> SManga.Status.ON_HIATUS
+            document.selectFirst(".zt-hd__state--cancelled") != null -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         val altTitles = document.selectFirst("p.zt-hd__alt")?.text()?.split("; ").orEmpty() +
             document.select("details.zt-hd__alts summary span, details.zt-hd__alts li").eachText()
@@ -253,7 +253,7 @@ abstract class ZonaTmoOrgUnoriginal : KeiSource() {
                     setUrlWithoutDomain(link.absUrl("href"))
                     name = "Capítulo $numberText"
                     scanlator = link.parent()?.selectFirst("a[href*=/groups/]")?.text()
-                    date_upload = date
+                    dateUpload = date
                 }
             }
         }.distinctBy { it.url }

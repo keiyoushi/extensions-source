@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ko.ridibooks
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
@@ -49,7 +49,7 @@ class CategoryBookDto(
     fun toSManga() = SManga.create().apply {
         url = serial?.serialId ?: bookId
         title = serial?.title ?: this@CategoryBookDto.title
-        thumbnail_url = coverUrl(url)
+        thumbnailUrl = coverUrl(url)
     }
 }
 
@@ -73,7 +73,7 @@ class SearchBookDto(
     fun toSManga() = SManga.create().apply {
         url = bookId
         title = this@SearchBookDto.title
-        thumbnail_url = coverUrl(bookId)
+        thumbnailUrl = coverUrl(bookId)
     }
 }
 
@@ -89,15 +89,15 @@ class BookDto(
     fun toSManga(intro: String?) = SManga.create().apply {
         url = series?.id ?: id
         title = series?.property?.title ?: this@BookDto.title.main
-        thumbnail_url = thumbnail?.xxlarge ?: coverUrl(url)
+        thumbnailUrl = thumbnail?.xxlarge ?: coverUrl(url)
         author = authors.filter { it.role !in setOf("illustrator", "translator") }
             .joinToString { it.name }.ifEmpty { null }
         artist = authors.filter { it.role in setOf("illustrator", "comic_author") }
             .joinToString { it.name }.ifEmpty { null }
         genre = categories.joinToString { it.name }
         status = when (series?.property?.isSerialComplete) {
-            null, true -> SManga.COMPLETED
-            false -> SManga.ONGOING
+            null, true -> SManga.Status.COMPLETED
+            false -> SManga.Status.ONGOING
         }
         description = MarkdownDescription.Builder()
             .description(intro)
@@ -226,7 +226,7 @@ class EpisodeDto(
         val episodeTitle = title.removePrefix(seriesTitle).trim().ifEmpty { title }
         val locked = (price?.sellingPrice ?: 0) > 0 && metadata?.ownership == null
         name = if (locked) "🔒 $episodeTitle" else episodeTitle
-        date_upload = dateFormat.tryParseDate(metadata?.regDate, seoul)
+        dateUpload = dateFormat.tryParseDate(metadata?.regDate, seoul)
     }
 }
 

@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.extension.all.misskon
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.tryParse
@@ -35,14 +35,14 @@ abstract class MissKon : KeiSource() {
         val titleEL = element.selectFirst(".post-box-title")!!
         return SManga.create().apply {
             title = titleEL.text()
-            thumbnail_url = element.selectFirst(".post-thumbnail img")?.absUrl("data-src")
+            thumbnailUrl = element.selectFirst(".post-thumbnail img")?.absUrl("data-src")
             setUrlWithoutDomain(titleEL.selectFirst("a")!!.absUrl("href"))
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
     }
 
     // region popular
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/top3/", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("article.item-list").map { mangaFromElement(it) }
         return MangasPage(mangas, false)
@@ -50,7 +50,7 @@ abstract class MissKon : KeiSource() {
     // endregion
 
     // region latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/page/$page", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("article.item-list").map { mangaFromElement(it) }
         val hasNextPage = document.selectFirst(".current + a.page") != null
@@ -78,7 +78,7 @@ abstract class MissKon : KeiSource() {
     // endregion
 
     // region Details
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -95,8 +95,8 @@ abstract class MissKon : KeiSource() {
         return SManga.create().apply {
             title = postInnerEl.select(".post-title").text()
             genre = postInnerEl.select(".post-tag > a").joinToString { it.text() }
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
     }
 
@@ -112,7 +112,7 @@ abstract class MissKon : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain("$mangaUrl/$page")
                 name = "Page $page"
-                date_upload = dateUpload
+                this.dateUpload = dateUpload
             }
         }
     }
@@ -120,13 +120,13 @@ abstract class MissKon : KeiSource() {
     /* Related titles */
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return document.select(".content > .yarpp-related a.yarpp-thumbnail").map { element ->
             SManga.create().apply {
                 setUrlWithoutDomain(element.attr("abs:href"))
                 title = element.attr("title")
-                thumbnail_url = element.selectFirst("img")?.absUrl("data-src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("data-src")
             }
         }
     }

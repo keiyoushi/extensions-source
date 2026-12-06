@@ -2,14 +2,14 @@ package eu.kanade.tachiyomi.multisrc.yiimadara
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.ownTextOrNull
@@ -67,11 +67,11 @@ abstract class YiiMadara : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = directoryPage(page, "trending")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = directoryPage(page, "trending")
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = directoryPage(page, null)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = directoryPage(page, null)
 
     private suspend fun directoryPage(page: Int, order: String?): MangasPage {
         val path = directoryPath!!
@@ -98,7 +98,7 @@ abstract class YiiMadara : KeiSource() {
         val path = filters.firstInstanceOrNull<GenreFilter>()?.value?.takeIf(String::isNotEmpty)
             ?: filters.firstInstanceOrNull<CategoryFilter>()?.value?.takeIf(String::isNotEmpty)
             ?: directoryPath
-            ?: return getLatestUpdates(page)
+            ?: return getLatestMangaList(page)
         val sort = filters.firstInstanceOrNull<SortFilter>()?.value
         val url = listUrl(path, page).apply {
             if (!sort.isNullOrEmpty()) addQueryParameter("orderby", sort)
@@ -119,7 +119,7 @@ abstract class YiiMadara : KeiSource() {
                 val link = element.selectFirst("h3 a")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = element.selectFirst("img")?.imgUrl()
+                thumbnailUrl = element.selectFirst("img")?.imgUrl()
             }
         }.filterRaw(rawListing)
         return MangasPage(mangas, document.selectFirst("#blog-pager li.next a") != null)
@@ -143,10 +143,10 @@ abstract class YiiMadara : KeiSource() {
         val manga = SManga.create().apply {
             this.url = "/$mangaPath/$slug" + if (trailingSlash) "/" else ""
         }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -160,16 +160,16 @@ abstract class YiiMadara : KeiSource() {
         val heading = document.selectFirst(".post-title h1")!!
         // Some sites put an "18+" badge inside the heading
         title = heading.ownTextOrNull() ?: heading.text()
-        thumbnail_url = document.selectFirst(".summary_image img")?.imgUrl()
+        thumbnailUrl = document.selectFirst(".summary_image img")?.imgUrl()
         author = document.info("Author")?.names()
         artist = document.info("Artist")?.names()
         genre = listOfNotNull(document.info("Genre")?.names(), document.info("Type")?.value())
             .joinToString()
             .ifEmpty { null }
         status = when (document.info("Status")?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         val synopsis = document.selectFirst(".dsct, .ss-manga, .post-content_item .entry-content")?.let { block ->
             block.select("p").ifEmpty { listOf(block) }
@@ -205,13 +205,13 @@ abstract class YiiMadara : KeiSource() {
     override val supportsRelatedMangas = true
 
     // Served from the HTTP cache right after the details request
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select(".related-manga a:has(img), .relations-box a:has(img), .relation-content a:has(img)")
         .map { link ->
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.attr("title").ifEmpty { link.selectFirst("img")!!.attr("alt") }
-                thumbnail_url = link.selectFirst("img")?.imgUrl()
+                thumbnailUrl = link.selectFirst("img")?.imgUrl()
             }
         }
         .distinctBy { it.url }
@@ -224,7 +224,7 @@ abstract class YiiMadara : KeiSource() {
             val link = element.selectFirst("a")!!
             setUrlWithoutDomain(link.absUrl("href"))
             name = link.text()
-            date_upload = dateFormat.tryParseDate(element.selectFirst(".chapter-time")?.text())
+            dateUpload = dateFormat.tryParseDate(element.selectFirst(".chapter-time")?.text())
         }
     }
 

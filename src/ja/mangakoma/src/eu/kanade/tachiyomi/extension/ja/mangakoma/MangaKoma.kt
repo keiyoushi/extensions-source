@@ -2,13 +2,13 @@ package eu.kanade.tachiyomi.extension.ja.mangakoma
 
 import eu.kanade.tachiyomi.multisrc.liliana.FilterData
 import eu.kanade.tachiyomi.multisrc.liliana.Liliana
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl
@@ -22,7 +22,7 @@ import java.time.ZonedDateTime
 @Source
 abstract class MangaKoma : Liliana() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = popularMangaParse(client.get("$baseUrl/all-manga/$page/?sort=views", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = popularMangaParse(client.get("$baseUrl/all-manga/$page/?sort=views", Fetch.DOCUMENT).asJsoup())
 
     override fun popularMangaSelector() = "div.items div.item"
 
@@ -30,12 +30,12 @@ abstract class MangaKoma : Liliana() {
         val link = element.selectFirst("figcaption h3 a")!!
         setUrlWithoutDomain(link.absUrl("href"))
         title = link.text()
-        thumbnail_url = element.selectFirst("div.image img")?.absUrl("data-original")
+        thumbnailUrl = element.selectFirst("div.image img")?.absUrl("data-original")
     }
 
     override fun popularMangaNextPageSelector() = "ul.pagination li.active + li a"
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = popularMangaParse(client.get("$baseUrl/all-manga/$page/?sort=latest-updated", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = popularMangaParse(client.get("$baseUrl/all-manga/$page/?sort=latest-updated", Fetch.DOCUMENT).asJsoup())
 
     override fun parseFilters(document: Document) = FilterData(
         genreName = document.selectFirst("div.form-group:has(div.genre-item) > label")?.text() ?: "",
@@ -69,15 +69,15 @@ abstract class MangaKoma : Liliana() {
 
     override fun mangaDetailsParse(document: Document) = SManga.create().apply {
         title = document.selectFirst("article#item-detail h1.title-detail")!!.text()
-        thumbnail_url = document.selectFirst("div.col-image img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("div.col-image img")?.absUrl("src")
         author = document.selectFirst("li.author p.col-xs-8")?.text()?.takeUnless { it.isEmpty() || it == "未詳" }
         genre = document.select("li.kind p.col-xs-8 a").joinToString { it.text() }.ifEmpty { null }
         status = when (document.selectFirst("li.status p.col-xs-8")?.text()) {
-            "進行中" -> SManga.ONGOING
-            "完了" -> SManga.COMPLETED
-            "保留" -> SManga.ON_HIATUS
-            "キャンセル" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "進行中" -> SManga.Status.ONGOING
+            "完了" -> SManga.Status.COMPLETED
+            "保留" -> SManga.Status.ON_HIATUS
+            "キャンセル" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("div.detail-content > p"))
@@ -90,7 +90,7 @@ abstract class MangaKoma : Liliana() {
         val link = element.selectFirst("div.chapter a")!!
         setUrlWithoutDomain(link.absUrl("href"))
         name = link.text()
-        date_upload = parseRelativeDate(element.selectFirst("div.col-xs-4")?.text())
+        dateUpload = parseRelativeDate(element.selectFirst("div.col-xs-4")?.text())
     }
 
     // The site only shows how long ago a chapter came out

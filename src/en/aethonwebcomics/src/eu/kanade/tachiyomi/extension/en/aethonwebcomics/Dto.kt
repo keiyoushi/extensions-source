@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.aethonwebcomics
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -23,12 +23,12 @@ class Series(
         genre = embedded.terms("webcomic_genre")
         description = meta.description()
         status = when (meta.status) {
-            "ongoing" -> SManga.ONGOING
-            "hiatus", "between_seasons" -> SManga.ON_HIATUS
-            "complete" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "hiatus", "between_seasons" -> SManga.Status.ON_HIATUS
+            "complete" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
-        thumbnail_url = cover
+        thumbnailUrl = cover
         initialized = true
     }
 }

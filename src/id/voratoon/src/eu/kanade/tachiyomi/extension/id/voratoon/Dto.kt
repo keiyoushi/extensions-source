@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.id.voratoon
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -39,16 +39,16 @@ class SeriesItem(
     fun toSManga(): SManga = SManga.create().apply {
         url = "/series/${data.slug ?: id}"
         title = data.title
-        thumbnail_url = data.coverImage
+        thumbnailUrl = data.coverImage
         author = data.author
         description = data.synopsis
         genre = data.genres?.joinToString { it.data.name } ?: ""
         status = when (data.status?.lowercase()) {
-            "ongoing", "on going" -> SManga.ONGOING
-            "completed", "complete" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled", "canceled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing", "on going" -> SManga.Status.ONGOING
+            "completed", "complete" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled", "canceled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         initialized = true
     }
@@ -104,8 +104,8 @@ class ChapterItem(
         } else {
             "Chapter $formattedIndex: ${data.title}"
         }
-        date_upload = parseChapterDate(createdAt ?: updatedAt ?: "")
-        chapter_number = index
+        dateUpload = parseChapterDate(createdAt ?: updatedAt ?: "")
+        chapterNumber = index
     }
 
     fun toPageList(chapterUrl: String = ""): List<Page> = data.images?.mapIndexed { index, imageUrl ->

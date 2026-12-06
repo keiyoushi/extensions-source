@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.es.leermangaesp
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
@@ -37,7 +37,7 @@ private fun buildSManga(slug: String, titulo: String, portada: String?, imageBas
     return SManga.create().apply {
         url = slug
         title = titulo
-        thumbnail_url = portada
+        thumbnailUrl = portada
             ?.removePrefix("/")
             ?.takeIf(String::isNotBlank)
             ?.let { relPath ->

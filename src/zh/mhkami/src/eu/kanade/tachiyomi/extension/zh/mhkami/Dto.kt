@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.mhkami
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import org.jsoup.parser.Parser
 
@@ -27,10 +27,10 @@ class Manga(
         description = Parser.unescapeEntities(content, false)
         genre = tags.joinToString()
         status = when (state) {
-            "1" -> SManga.COMPLETED
-            "0" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "1" -> SManga.Status.COMPLETED
+            "0" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }

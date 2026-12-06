@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.all.ososedki
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
@@ -30,7 +30,7 @@ abstract class Ososedki : KeiSource() {
 
     // ========================= Popular =========================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getAlbums(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getAlbums(
         page = page,
         type = "top",
         value = "1",
@@ -38,7 +38,7 @@ abstract class Ososedki : KeiSource() {
 
     // ========================= Latest =========================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getAlbums(page = page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getAlbums(page = page)
 
     // ========================= Search =========================
 
@@ -49,7 +49,7 @@ abstract class Ososedki : KeiSource() {
 
         val albumId = url.pathSegments.toAlbumIdOrNull()
         if (albumId != null) {
-            val manga = fetchMangaUpdate(
+            val manga = getMangaUpdate(
                 manga = SManga.create().apply { this.url = albumId },
                 chapters = emptyList(),
                 fetchDetails = true,
@@ -69,7 +69,7 @@ abstract class Ososedki : KeiSource() {
         val trimmedQuery = query.trim()
 
         if (trimmedQuery.isBlank()) {
-            return getPopularManga(page)
+            return getPopularMangaList(page)
         }
 
         return getAlbums(
@@ -83,7 +83,7 @@ abstract class Ososedki : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = buildPhotoUrl(manga.url).toString()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -119,7 +119,7 @@ abstract class Ososedki : KeiSource() {
         val updatedManga = SManga.create().apply {
             url = albumId
             title = parsedTitle
-            thumbnail_url = getCoverFromAlbumId(albumId)
+            thumbnailUrl = getCoverFromAlbumId(albumId)
                 ?: document.selectFirst(ENTRY_IMAGE_SELECTOR)?.imgSrc()
                 ?: document.selectFirst("meta[property=og:image]")?.attr("content")
             author = modelTags
@@ -132,15 +132,15 @@ abstract class Ososedki : KeiSource() {
                 .distinct()
                 .joinToString()
                 .takeIf(String::isNotBlank)
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
 
         val chapter = SChapter.create().apply {
             url = albumId
             name = "Gallery"
-            chapter_number = 0F
-            date_upload = parseUploadDate(document)
+            chapterNumber = 0F
+            dateUpload = parseUploadDate(document)
         }
 
         return SMangaUpdate(updatedManga, listOf(chapter))
@@ -219,10 +219,10 @@ abstract class Ososedki : KeiSource() {
         return SManga.create().apply {
             url = albumId
             title = parsedTitle
-            thumbnail_url = selectFirst(ENTRY_IMAGE_SELECTOR)?.imgSrc()
+            thumbnailUrl = selectFirst(ENTRY_IMAGE_SELECTOR)?.imgSrc()
             author = selectFirst(ENTRY_AUTHOR_SELECTOR)?.text()?.trim()?.takeIf(String::isNotBlank)
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
     }
 

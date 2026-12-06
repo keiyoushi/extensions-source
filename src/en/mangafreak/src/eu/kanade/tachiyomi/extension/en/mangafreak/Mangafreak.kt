@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.en.mangafreak
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
@@ -35,7 +35,7 @@ abstract class Mangafreak : KeiSource() {
         .followRedirects(true)
 
     private fun mangaFromElement(element: Element, urlSelector: String): SManga = SManga.create().apply {
-        thumbnail_url = element.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("img")?.absUrl("src")
         element.selectFirst(urlSelector)!!.run {
             title = text()
             setUrlWithoutDomain(absUrl("href"))
@@ -44,7 +44,7 @@ abstract class Mangafreak : KeiSource() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/Genre/All/$page", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("div.ranking_item").map { mangaFromElement(it, "a") }
         val hasNextPage = document.select("a.next_p").isNotEmpty()
@@ -53,7 +53,7 @@ abstract class Mangafreak : KeiSource() {
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         // The homepage mixes today's, yesterday's and older titles, so use the site's Latest page.
         val url = if (page == 1) {
             "$baseUrl/Latest_Releases"
@@ -63,7 +63,7 @@ abstract class Mangafreak : KeiSource() {
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("div.latest_releases_item").map { element ->
             SManga.create().apply {
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")?.let {
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")?.let {
                     val url = it.toHttpUrlOrNull()
                     if (url != null && url.pathSegments.firstOrNull() == "mini_images" && url.pathSegments.size >= 2) {
                         val slug = url.pathSegments[1]
@@ -124,7 +124,7 @@ abstract class Mangafreak : KeiSource() {
 
     // ============================== Details ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -133,12 +133,12 @@ abstract class Mangafreak : KeiSource() {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
 
         val details = SManga.create().apply {
-            thumbnail_url = document.selectFirst("div.manga_series_image img")?.absUrl("src")
+            thumbnailUrl = document.selectFirst("div.manga_series_image img")?.absUrl("src")
             title = document.select("div.manga_series_data h5").text()
             status = when (document.select("div.manga_series_data > div:eq(2)").text().lowercase()) {
-                "on-going", "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "on-going", "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             author = document.select("div.manga_series_data > div:eq(3)").text()
             artist = document.select("div.manga_series_data > div:eq(4)").text()
@@ -151,7 +151,7 @@ abstract class Mangafreak : KeiSource() {
                 name = element.select("td:eq(0)").text()
 
                 val match = floatLetterPattern.find(name)
-                chapter_number = if (match == null) {
+                chapterNumber = if (match == null) {
                     -1f
                 } else {
                     if (match.groupValues[2].isEmpty() || match.groupValues[2][0] == '.') {
@@ -169,7 +169,7 @@ abstract class Mangafreak : KeiSource() {
                 }
 
                 setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
-                date_upload = dateFormat.tryParseDate(element.select("td:eq(1)").text(), ZoneOffset.UTC)
+                dateUpload = dateFormat.tryParseDate(element.select("td:eq(1)").text(), ZoneOffset.UTC)
             }
         }.reversed()
 

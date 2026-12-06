@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.all.twicomi
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -23,9 +23,9 @@ abstract class Twicomi : KeiSource() {
 
     private val apiUrl = "https://api.twicomi.com/api/v2"
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList("$apiUrl/manga/featured/list?page_no=$page&page_limit=24".toHttpUrl())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("$apiUrl/manga/featured/list?page_no=$page&page_limit=24".toHttpUrl())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList("$apiUrl/manga/list?order_by=create_time&page_no=$page&page_limit=24".toHttpUrl())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList("$apiUrl/manga/list?order_by=create_time&page_no=$page&page_limit=24".toHttpUrl())
 
     private suspend fun getMangaList(url: HttpUrl): MangasPage {
         val data = client.get(url, Fetch.XHR).parseAs<TwicomiResponse<MangaListWithCount>>()
@@ -80,7 +80,7 @@ abstract class Twicomi : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = baseUrl + chapter.url.substringBefore("#")
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -116,7 +116,7 @@ abstract class Twicomi : KeiSource() {
         return results.mapIndexed { i, it ->
             dummyChapterFromManga(it.toSManga()).apply {
                 name = it.tweet.tweetText.split("\n").first()
-                chapter_number = i + 1F
+                chapterNumber = i + 1F
             }
         }.reversed()
     }
@@ -124,7 +124,7 @@ abstract class Twicomi : KeiSource() {
     private fun dummyChapterFromManga(manga: SManga) = SChapter.create().apply {
         url = manga.url
         name = "Tweet"
-        date_upload = manga.url.substringAfter("#").substringBefore(",").toLong()
+        dateUpload = manga.url.substringAfter("#").substringBefore(",").toLong()
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

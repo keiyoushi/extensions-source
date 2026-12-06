@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.multisrc.wpcomics
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -23,7 +23,7 @@ class ChapterDto(
     fun toSChapter(url: String, dateFormat: DateTimeFormatter, zone: ZoneId) = SChapter.create().apply {
         this.url = url
         name = chapterName
-        date_upload = dateFormat.tryParseDateTime(updatedAt, zone)
-        chapter_number = chapterNum
+        dateUpload = dateFormat.tryParseDateTime(updatedAt, zone)
+        chapterNumber = chapterNum
     }
 }

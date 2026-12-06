@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.extension.th.mikudoujin
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -37,14 +37,14 @@ abstract class MikuDoujin : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/?page=$page", Fetch.DOCUMENT).asJsoup()
         return mangaListParse(document)
     }
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // ============================== Search ===============================
 
@@ -63,7 +63,7 @@ abstract class MikuDoujin : KeiSource() {
             return mangaListParse(document)
         }
 
-        return getPopularManga(page)
+        return getPopularMangaList(page)
     }
 
     private fun mangaListParse(document: Document): MangasPage {
@@ -72,7 +72,7 @@ abstract class MikuDoujin : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(a.attr("href"))
                 title = a.selectFirst("div.inz-title")?.text() ?: throw Exception("Missing title")
-                thumbnail_url = a.selectFirst("img")?.attr("abs:src")
+                thumbnailUrl = a.selectFirst("img")?.attr("abs:src")
             }
         }
         val hasNextPage = mangas.isNotEmpty() &&
@@ -83,7 +83,7 @@ abstract class MikuDoujin : KeiSource() {
 
     // ============================== Details ===============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -119,14 +119,14 @@ abstract class MikuDoujin : KeiSource() {
         artist = author
         genre = infoElement.select("div.col-md-8 div.tags a").joinToString { it.text() }
         description = infoElement.selectFirst("div.col-md-8")?.ownText()
-        thumbnail_url = infoElement.selectFirst("div.col-md-4 img")?.attr("abs:src")
+        thumbnailUrl = infoElement.selectFirst("div.col-md-4 img")?.attr("abs:src")
 
         val tableEpisodes = document.select("table.table-episode tr td a")
         status = if (tableEpisodes.isEmpty()) {
-            SManga.COMPLETED
+            SManga.Status.COMPLETED
         } else {
             val hasEnd = tableEpisodes.any { it.text().split(" ").last() == "จบ" }
-            if (hasEnd) SManga.COMPLETED else SManga.UNKNOWN
+            if (hasEnd) SManga.Status.COMPLETED else SManga.Status.UNKNOWN
         }
 
         initialized = true
@@ -142,7 +142,7 @@ abstract class MikuDoujin : KeiSource() {
                 SChapter.create().apply {
                     url = mangaUrl
                     name = "Chapter 1"
-                    chapter_number = 1.0f
+                    chapterNumber = 1.0f
                 },
             )
         }
@@ -152,7 +152,7 @@ abstract class MikuDoujin : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(a.attr("href"))
                 name = a.text()
-                chapter_number = if (name.isEmpty()) {
+                chapterNumber = if (name.isEmpty()) {
                     0.0f
                 } else {
                     val lastWord = name.split(" ").last()

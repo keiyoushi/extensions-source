@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.es.mangako
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import kotlinx.coroutines.async
@@ -29,9 +29,9 @@ abstract class MangaKo : KeiSource() {
     // The API allows 300 requests per minute
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 5, period = 1.seconds) { it.host == API_URL.host }
 
-    override suspend fun getPopularManga(page: Int) = searchTitles(page, "", SORTS[0])
+    override suspend fun getPopularMangaList(page: Int) = searchTitles(page, "", SORTS[0])
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val result = client.post(
             API_URL.resolve("searcher/type/search")!!,
             Fetch.XHR,
@@ -69,8 +69,8 @@ abstract class MangaKo : KeiSource() {
             }
             "searcher" -> when (val text = segments.getOrNull(1).orEmpty()) {
                 "type" -> when (segments.getOrNull(2)) {
-                    "popular" -> getPopularManga(page)
-                    "chapters" -> getLatestUpdates(page)
+                    "popular" -> getPopularMangaList(page)
+                    "chapters" -> getLatestMangaList(page)
                     else -> searchTitles(page, "", SORTS[1])
                 }
                 else -> searchTitles(page, text, SORTS[1])
@@ -88,11 +88,11 @@ abstract class MangaKo : KeiSource() {
             else -> return null
         }
         val manga = SManga.create().apply { this.url = "/title/$titleId" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // Details come with the first page of chapters, 20 per page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

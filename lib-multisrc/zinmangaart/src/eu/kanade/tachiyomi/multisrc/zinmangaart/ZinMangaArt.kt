@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.multisrc.zinmangaart
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -43,8 +43,8 @@ abstract class ZinMangaArt : KeiSource() {
     protected open val searchPath: String = "/"
     protected open val urlLayout: UrlLayout = UrlLayout.MANGA_SLUG_CHAPTER_SLUG
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter.POPULAR))
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter.LATEST))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter.POPULAR))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter.LATEST))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val orderBy = (filters.firstInstanceOrNull<SortFilter>() ?: SortFilter()).toUriPart()
@@ -96,7 +96,7 @@ abstract class ZinMangaArt : KeiSource() {
                 UrlLayout.LEGACY_MANGA_PATH_CHAPTER_PATH, UrlLayout.LEGACY_MANGA_PATH_CHAPTER_SLUG -> "/manga/$slug"
             }
             title = link.text()
-            thumbnail_url = image?.absUrl("data-backup")
+            thumbnailUrl = image?.absUrl("data-backup")
                 ?.ifBlank { image.absUrl("data-src") }
                 ?.ifBlank { image.absUrl("src") }
         }
@@ -137,7 +137,7 @@ abstract class ZinMangaArt : KeiSource() {
         UrlLayout.LEGACY_MANGA_PATH_CHAPTER_PATH -> super.getChapterUrl(chapter)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -163,7 +163,7 @@ abstract class ZinMangaArt : KeiSource() {
 
         title = document.selectFirst("div.post-title h1")!!.text()
 
-        thumbnail_url = document.selectFirst(".summary_image img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".summary_image img")?.absUrl("src")
         author = authors?.joinToString { Parser.unescapeEntities(it, false) }?.ifEmpty { null }
         memo = buildJsonObject {
             put(
@@ -179,10 +179,10 @@ abstract class ZinMangaArt : KeiSource() {
             .ifEmpty { null }
 
         status = when (document.selectFirst(".post-status .post-content_item:has(.summary-heading h5:containsOwn(Status)) .summary-content")?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "drop" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "drop" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         val mainPlot = document.selectFirst(".description-summary .summary__content h3:containsOwn(Main Plot)")
             ?.nextElementSibling()
@@ -248,7 +248,7 @@ abstract class ZinMangaArt : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = manga.memo["relatedMangas"]
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = manga.memo["relatedMangas"]
         ?.parseAs<List<RelatedManga>>()
         ?.map(RelatedManga::toSManga)
         .orEmpty()

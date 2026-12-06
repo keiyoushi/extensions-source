@@ -3,17 +3,17 @@ package eu.kanade.tachiyomi.extension.id.cosmicscansid
 import android.util.Base64
 import android.util.LruCache
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getTurnstileToken
@@ -60,12 +60,12 @@ abstract class CosmicScansID : KeiSource() {
         .trimEnd('/')
 
     // ============================== Popular ===============================
-    override suspend fun getPopularManga(page: Int): MangasPage = browse("popular", page) {
+    override suspend fun getPopularMangaList(page: Int): MangasPage = browse("popular", page) {
         addQueryParameter("order_by", "popular")
     }
 
     // =============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = browse("update", page) {
+    override suspend fun getLatestMangaList(page: Int): MangasPage = browse("update", page) {
         addQueryParameter("order_by", "update")
     }
 
@@ -95,13 +95,13 @@ abstract class CosmicScansID : KeiSource() {
         val manga = SManga.create().apply {
             setUrlWithoutDomain("/series/$slug")
         }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // ======================= Details and Chapters ==========================
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/chapter/${chapter.url.substringAfterLast('/')}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

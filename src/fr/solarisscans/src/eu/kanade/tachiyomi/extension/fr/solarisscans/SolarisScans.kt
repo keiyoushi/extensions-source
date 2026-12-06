@@ -5,16 +5,16 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -50,9 +50,9 @@ abstract class SolarisScans :
         }.also(screen::addPreference)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = catalog(page, query = "", sort = "popular")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = catalog(page, query = "", sort = "popular")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = catalog(page, query = "", sort = "recent")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = catalog(page, query = "", sort = "recent")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstanceOrNull<SortFilter>()?.toUriPart() ?: "popular"
@@ -89,7 +89,7 @@ abstract class SolarisScans :
             SManga.create().apply {
                 this.title = title
                 setUrlWithoutDomain(href)
-                thumbnail_url = imageUrl(element.selectFirst(".solaris-catalog-card__cover img"))
+                thumbnailUrl = imageUrl(element.selectFirst(".solaris-catalog-card__cover img"))
             }
         }
 
@@ -111,11 +111,11 @@ abstract class SolarisScans :
         val mangaUrl = "/manga/$slug/"
         val manga = SManga.create().apply { this.url = mangaUrl }
         return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false)
-            .manga
+            .manga()
             .apply { this.url = mangaUrl }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -140,7 +140,7 @@ abstract class SolarisScans :
         }
         title = document.selectFirst("section.sz-ri-info-card h1")?.text()
             ?: error("Manga title not found: ${document.location()}")
-        thumbnail_url = imageUrl(document.selectFirst(".sz-ri-cover img"))
+        thumbnailUrl = imageUrl(document.selectFirst(".sz-ri-cover img"))
         description = document.selectFirst("[data-hero-synopsis-full]")?.textOrNull()
             ?: document.selectFirst("[data-hero-synopsis-short]")?.textOrNull()
 
@@ -160,14 +160,14 @@ abstract class SolarisScans :
         }.distinctBy { it.lowercase() }.joinToString().ifBlank { null }
     }
 
-    private fun String?.toStatus(): Int {
+    private fun String?.toStatus(): SManga.Status {
         val value = this?.lowercase().orEmpty()
         return when {
-            "en cours" in value -> SManga.ONGOING
-            "termin" in value || "achev" in value -> SManga.COMPLETED
-            "pause" in value -> SManga.ON_HIATUS
-            "abandon" in value || "annul" in value -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "en cours" in value -> SManga.Status.ONGOING
+            "termin" in value || "achev" in value -> SManga.Status.COMPLETED
+            "pause" in value -> SManga.Status.ON_HIATUS
+            "abandon" in value || "annul" in value -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -228,8 +228,8 @@ abstract class SolarisScans :
                     }
                     append(baseName)
                 }
-                number.toFloatOrNull()?.let { chapter_number = it }
-                date_upload = element.attr("data-recent").toLongOrNull()?.times(1000L) ?: 0L
+                number.toFloatOrNull()?.let { chapterNumber = it }
+                dateUpload = element.attr("data-recent").toLongOrNull()?.times(1000L) ?: 0L
             }
             chapter to isPremium
         }

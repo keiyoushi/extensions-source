@@ -7,16 +7,16 @@ import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
@@ -105,7 +105,7 @@ abstract class Tappytoon :
 
     private var nextUrl: String? = null
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = apiUrl.newBuilder()
             .addEncodedPathSegment("comics")
             .addEncodedQueryParameter("sort_by", "trending")
@@ -117,7 +117,7 @@ abstract class Tappytoon :
         return parseComics(apiGet(url))
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = apiUrl.newBuilder()
             .addEncodedPathSegment("comics")
             .addEncodedQueryParameter("day_of_week", day)
@@ -154,7 +154,7 @@ abstract class Tappytoon :
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/comics/${manga.slug}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -183,7 +183,7 @@ abstract class Tappytoon :
             .entities.comics.values.firstOrNull { it.slug == slug } ?: return null
 
         val manga = SManga.create().apply { this.url = comic.toString() }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     private suspend fun chapterList(comicUrl: HttpUrl, canUserRead: Boolean): List<SChapter> {
@@ -198,8 +198,8 @@ abstract class Tappytoon :
             SChapter.create().apply {
                 name = if (!canUserRead || it.isLocked) "$it \uD83D\uDD12" else it.toString()
                 this.url = it.id.toString()
-                chapter_number = it.order + 1f
-                date_upload = Instant.tryParse(it.willAccessibleAt)
+                chapterNumber = it.order + 1f
+                dateUpload = Instant.tryParse(it.willAccessibleAt)
             }
         }.asReversed()
     }

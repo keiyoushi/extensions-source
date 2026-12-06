@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.all.d9comics
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
@@ -30,13 +30,13 @@ class SeriesDto(
     fun toSManga(baseUrl: String, lang: String) = SManga.create().apply {
         url = url(lang)
         title = titles.localized(lang)!!
-        thumbnail_url = cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
+        thumbnailUrl = cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         author = authors.joinToString().ifEmpty { null }
         genre = tags.joinToString().ifEmpty { null }
         status = when (this@SeriesDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(descriptions.localized(lang))
@@ -64,19 +64,19 @@ class ComicDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = this@ComicDto.url
         title = this@ComicDto.title
-        thumbnail_url = cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
+        thumbnailUrl = cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         author = authors.joinToString().ifEmpty { null }
         genre = tags.joinToString().ifEmpty { null }
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     fun toSChapter() = SChapter.create().apply {
         url = this@ComicDto.url
         // Exclusive comics need an access code or a purchase
         name = if (exclusive) "🔒 $title" else title
-        issueNumber?.let { chapter_number = it.toFloat() }
-        date_upload = DATE_FORMAT.tryParseDate(date, ZoneOffset.UTC)
+        issueNumber?.let { chapterNumber = it.toFloat() }
+        dateUpload = DATE_FORMAT.tryParseDate(date, ZoneOffset.UTC)
     }
 }
 

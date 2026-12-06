@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.pt.plumacomics
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.parseAs
@@ -27,7 +27,7 @@ import kotlin.time.Duration.Companion.seconds
 abstract class PlumaComics : KeiSource() {
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3, 1.seconds)
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(
         page,
         "",
         FilterList(
@@ -35,7 +35,7 @@ abstract class PlumaComics : KeiSource() {
         ),
     )
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/api/obras".toHttpUrl().newBuilder()
@@ -73,12 +73,12 @@ abstract class PlumaComics : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
+    override suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
 
         manga.apply {
             title = document.selectFirst("meta[property*=title]")!!.text().substringBeforeLast("|")
-            thumbnail_url = document.selectFirst("img.object-cover")?.absUrl("src")
+            thumbnailUrl = document.selectFirst("img.object-cover")?.absUrl("src")
             description = document.selectFirst("div p.text-neutral-300.text-sm")?.text()
             genre = document.select("a[href*='?genre=']").joinToString { it.text() }
         }

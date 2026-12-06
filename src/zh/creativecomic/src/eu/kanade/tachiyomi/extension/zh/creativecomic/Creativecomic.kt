@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.zh.creativecomic
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.decodeHex
@@ -108,11 +108,11 @@ abstract class Creativecomic : KeiSource() {
 
     // Popular
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList("$apiUrl/book?page=$page&rows_per_page=24&sort_by=like_count&class=2".toHttpUrl())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("$apiUrl/book?page=$page&rows_per_page=24&sort_by=like_count&class=2".toHttpUrl())
 
     // Latest
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList("$apiUrl/book?page=$page&rows_per_page=24&sort_by=updated_at&class=2".toHttpUrl())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList("$apiUrl/book?page=$page&rows_per_page=24&sort_by=updated_at&class=2".toHttpUrl())
 
     // Search
 
@@ -131,7 +131,7 @@ abstract class Creativecomic : KeiSource() {
 
     // Details & Chapters
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

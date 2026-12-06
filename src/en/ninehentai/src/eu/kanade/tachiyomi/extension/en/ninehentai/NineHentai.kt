@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.en.ninehentai
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -31,10 +31,10 @@ abstract class NineHentai : KeiSource() {
     private fun coverUrl(id: Int) = "$imageBaseUrl/$id/cover.jpg"
 
     // ============================== Popular ==============================
-    override suspend fun getPopularManga(page: Int): MangasPage = search(page = page, sort = 1)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = search(page = page, sort = 1)
 
     // ============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = search(page = page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = search(page = page)
 
     // ============================== Search ===============================
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -76,7 +76,7 @@ abstract class NineHentai : KeiSource() {
     }
 
     // ============================== Details ==============================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -89,8 +89,8 @@ abstract class NineHentai : KeiSource() {
         document.selectFirst("div#bigcontainer")?.let { info ->
             manga.apply {
                 title = info.select("h1").text()
-                thumbnail_url = manga.url.substringAfter("/g/").substringBefore("/").toIntOrNull()?.let(::coverUrl) ?: thumbnail_url
-                status = SManga.COMPLETED
+                thumbnailUrl = manga.url.substringAfter("/g/").substringBefore("/").toIntOrNull()?.let(::coverUrl) ?: thumbnailUrl
+                status = SManga.Status.COMPLETED
                 artist = info.selectTextOrNull("div.field-name:contains(Artist:) a.tag")
                 author = info.selectTextOrNull("div.field-name:contains(Group:) a.tag") ?: "Unknown circle"
                 genre = info.selectTextOrNull("div.field-name:contains(Tag:) a.tag")
@@ -108,7 +108,7 @@ abstract class NineHentai : KeiSource() {
         val time = document.select("div#info div time").text()
         val chapter = SChapter.create().apply {
             name = "Chapter"
-            date_upload = parseChapterDate(time)
+            dateUpload = parseChapterDate(time)
             url = path
         }
 

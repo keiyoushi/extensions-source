@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.multisrc.zeistmanga
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -56,16 +56,16 @@ abstract class ZeistManga : KeiSource() {
     protected open val popularMangaSelectorTitle = "figcaption > a"
     protected open val popularMangaSelectorUrl = "figcaption > a"
 
-    override suspend fun getPopularManga(page: Int) = if (supportsLatest) {
+    override suspend fun getPopularMangaList(page: Int) = if (supportsLatest) {
         parsePopularManga(client.get(popularMangaUrl(page), Fetch.DOCUMENT))
     } else {
-        getLatestUpdates(page)
+        getLatestMangaList(page)
     }
 
     open fun parsePopularManga(response: Response): MangasPage {
         val mangas = response.asJsoup().select(popularMangaSelector).map { element ->
             SManga.create().apply {
-                thumbnail_url = element.selectFirst("img")!!.attr("abs:src")
+                thumbnailUrl = element.selectFirst("img")!!.attr("abs:src")
                 title = element.selectFirst(popularMangaSelectorTitle)!!.text()
                 setUrlWithoutDomain(element.selectFirst(popularMangaSelectorUrl)!!.attr("href"))
             }
@@ -84,7 +84,7 @@ abstract class ZeistManga : KeiSource() {
             .build().toString()
     }
 
-    override suspend fun getLatestUpdates(page: Int) = parseSearchManga(client.get(latestUpdatesUrl(page), Fetch.XHR))
+    override suspend fun getLatestMangaList(page: Int) = parseSearchManga(client.get(latestUpdatesUrl(page), Fetch.XHR))
 
     // Search
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -186,7 +186,7 @@ abstract class ZeistManga : KeiSource() {
     // Details + Chapters
     override val supportRelatedMangasBySearch = true
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -266,7 +266,7 @@ abstract class ZeistManga : KeiSource() {
     open fun mangaDetailsParse(document: Document): SManga {
         val profileManga = document.selectFirst(mangaDetailsSelector)!!
         return SManga.create().apply {
-            thumbnail_url = profileManga.selectFirst(mangaDetailsSelectorThumbnail)!!.attr("abs:src")
+            thumbnailUrl = profileManga.selectFirst(mangaDetailsSelectorThumbnail)!!.attr("abs:src")
             description = buildString {
                 append(profileManga.select(mangaDetailsSelectorDescription).text())
                 append("\n\n")
@@ -286,7 +286,7 @@ abstract class ZeistManga : KeiSource() {
                 val infoText = element.ownText().trim().ifEmpty { element.selectFirst(mangaDetailsSelectorInfoTitle)?.text()?.trim() ?: "" }
                 val descText = element.select(mangaDetailsSelectorInfoDescription).text().trim()
                 when {
-                    status == SManga.UNKNOWN && statusSelectorList.any { infoText.contains(it) } -> {
+                    status == SManga.Status.UNKNOWN && statusSelectorList.any { infoText.contains(it) } -> {
                         status = parseStatus(descText)
                     }
 
@@ -528,12 +528,12 @@ abstract class ZeistManga : KeiSource() {
 
     protected open fun parseDate(dateStr: String?) = dateFormat.tryParseDate(dateStr).takeIf { it > 0 } ?: Instant.tryParse(dateStr)
 
-    protected open fun parseStatus(element: String): Int = when (element.lowercase().trim()) {
-        in statusOnGoingList -> SManga.ONGOING
-        in statusCompletedList -> SManga.COMPLETED
-        in statusHiatusList -> SManga.ON_HIATUS
-        in statusCancelledList -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    protected open fun parseStatus(element: String): SManga.Status = when (element.lowercase().trim()) {
+        in statusOnGoingList -> SManga.Status.ONGOING
+        in statusCompletedList -> SManga.Status.COMPLETED
+        in statusHiatusList -> SManga.Status.ON_HIATUS
+        in statusCancelledList -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun String.replaceLast(oldValue: String, newValue: String): String {

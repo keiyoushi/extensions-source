@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.es.enchiladascan
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -32,14 +32,14 @@ abstract class EnchiladaScan : KeiSource() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mangaList = fetchCatalog().map { it.toSManga(baseUrl) }
         return MangasPage(mangaList, false)
     }
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // ============================== Search ===============================
 
@@ -53,7 +53,7 @@ abstract class EnchiladaScan : KeiSource() {
 
     // ============================== Details ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -64,7 +64,7 @@ abstract class EnchiladaScan : KeiSource() {
 
         manga.apply {
             title = container.selectFirst(".manga-title")!!.text()
-            thumbnail_url = container.selectFirst(".manga-cover img")!!.attr("abs:src")
+            thumbnailUrl = container.selectFirst(".manga-cover img")!!.attr("abs:src")
             author = container.selectFirst(".manga-meta-list > li:contains(Autor)")?.ownText()
             artist = container.selectFirst(".manga-meta-list > li:contains(Arte)")?.ownText()
             genre = container.selectFirst(".manga-meta-list > li:contains(Género)")?.ownText()
@@ -103,9 +103,9 @@ abstract class EnchiladaScan : KeiSource() {
 
     // ============================= Utilities =============================
 
-    private fun parseStatus(text: String?): Int = when (text?.lowercase()) {
-        "en publicación" -> SManga.ONGOING
-        "finalizado" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(text: String?): SManga.Status = when (text?.lowercase()) {
+        "en publicación" -> SManga.Status.ONGOING
+        "finalizado" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 }

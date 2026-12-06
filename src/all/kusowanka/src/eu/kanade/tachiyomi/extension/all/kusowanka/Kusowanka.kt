@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.all.kusowanka
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -31,9 +31,9 @@ abstract class Kusowanka : KeiSource() {
     // The name lookup only answers requests sent like the site's own
     private val lookupHeaders get() = headersBuilder().set("X-Requested-With", "XMLHttpRequest").build()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getPostList(baseUrl.toHttpUrl().newBuilder().addQueryParameter("page", page.toString()).build())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getPostList(baseUrl.toHttpUrl().newBuilder().addQueryParameter("page", page.toString()).build())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().addPathSegment("search").addPathSegment("")
@@ -73,7 +73,7 @@ abstract class Kusowanka : KeiSource() {
         SManga.create().apply {
             url = item.selectFirst("a")!!.absUrl("href").toHttpUrl().pathSegments[1]
             title = "Post $url"
-            thumbnail_url = item.selectFirst("[data-bg]")?.absUrl("data-bg")
+            thumbnailUrl = item.selectFirst("[data-bg]")?.absUrl("data-bg")
         }
     }
 
@@ -86,10 +86,10 @@ abstract class Kusowanka : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments[0] != "post") return null
         val manga = SManga.create().apply { this.url = url.pathSegments[1] }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -105,9 +105,9 @@ abstract class Kusowanka : KeiSource() {
                 .field("Parodies", document.select(".parodies_list a").map { it.text() })
                 .field("Characters", document.select(".characters_list a").map { it.text() })
                 .build()
-            thumbnail_url = document.postImage() ?: thumbnail_url
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            thumbnailUrl = document.postImage() ?: thumbnailUrl
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {
             url = manga.url
@@ -125,7 +125,7 @@ abstract class Kusowanka : KeiSource() {
         return listOf(Page(0, imageUrl = imageUrl))
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = postMangas(client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup(), ".related_posts .box_thumbs")
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = postMangas(client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup(), ".related_posts .box_thumbs")
 
     override fun getMangaUrl(manga: SManga): String = postUrl(manga.url)
 

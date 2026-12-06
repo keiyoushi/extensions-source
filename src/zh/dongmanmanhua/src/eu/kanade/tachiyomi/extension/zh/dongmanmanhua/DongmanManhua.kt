@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.zh.dongmanmanhua
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -22,7 +22,7 @@ import java.util.Locale
 @Source
 abstract class DongmanManhua : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/dailySchedule", Fetch.DOCUMENT).asJsoup()
 
         val entries = document.select("div#dailyList .daily_section li a, div.daily_lst.comp li a")
@@ -35,10 +35,10 @@ abstract class DongmanManhua : KeiSource() {
     private fun mangaFromElement(element: Element): SManga = SManga.create().apply {
         setUrlWithoutDomain(element.attr("href"))
         title = element.selectFirst("p.subj")!!.text()
-        thumbnail_url = element.selectFirst("img")?.attr("abs:src")
+        thumbnailUrl = element.selectFirst("img")?.attr("abs:src")
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/dailySchedule?sortOrder=UPDATE&webtoonCompleteType=ONGOING", Fetch.DOCUMENT).asJsoup()
         val day = when (Calendar.getInstance().get(Calendar.DAY_OF_WEEK)) {
             Calendar.SUNDAY -> "div._list_SUNDAY"
@@ -75,7 +75,7 @@ abstract class DongmanManhua : KeiSource() {
         return MangasPage(entries, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -104,12 +104,12 @@ abstract class DongmanManhua : KeiSource() {
             description = infoElement?.selectFirst("p.summary")?.text()
             status = with(infoElement?.selectFirst("p.day_info")?.text().orEmpty()) {
                 when {
-                    contains("更新") -> SManga.ONGOING
-                    contains("完结") -> SManga.COMPLETED
-                    else -> SManga.UNKNOWN
+                    contains("更新") -> SManga.Status.ONGOING
+                    contains("完结") -> SManga.Status.COMPLETED
+                    else -> SManga.Status.UNKNOWN
                 }
             }
-            thumbnail_url = run {
+            thumbnailUrl = run {
                 val picElement = document.selectFirst("#content > div.cont_box > div.detail_body")
                 val discoverPic = document.selectFirst("#content > div.cont_box > div.detail_header > span.thmb")
                 picElement?.attr("style")
@@ -145,7 +145,7 @@ abstract class DongmanManhua : KeiSource() {
     private fun chapterFromElement(element: Element): SChapter = SChapter.create().apply {
         name = element.selectFirst("span.subj span")!!.text()
         setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
-        date_upload = dateFormat.tryParseDate(element.selectFirst("span.date")?.text())
+        dateUpload = dateFormat.tryParseDate(element.selectFirst("span.date")?.text())
     }
 
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-M-d", Locale.ENGLISH)

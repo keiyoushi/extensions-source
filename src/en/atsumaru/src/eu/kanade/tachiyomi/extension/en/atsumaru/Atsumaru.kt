@@ -8,17 +8,17 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.head
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -50,9 +50,9 @@ abstract class Atsumaru :
 
     private var randomSeed = 1
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getBrowsePage("popular", page, timeframe = "daily")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getBrowsePage("popular", page, timeframe = "daily")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getBrowsePage("recentlyUpdated", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getBrowsePage("recentlyUpdated", page)
 
     private suspend fun getBrowsePage(
         path: String,
@@ -163,12 +163,12 @@ abstract class Atsumaru :
         if (url.pathSegments.getOrNull(0) !in listOf("manga", "read")) return null
         val id = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
 
-        return getMangaUpdate(SManga.create().apply { this.url = id }, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(SManga.create().apply { this.url = id }, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -215,9 +215,9 @@ abstract class Atsumaru :
             chapterDtos.map {
                 it.toSChapter(manga.url, it.scanlationMangaId?.let { id -> scanlatorMap[id] })
             }.sortedWith(
-                compareByDescending<SChapter> { it.chapter_number }
+                compareByDescending<SChapter> { it.chapterNumber }
                     .thenBy { it.scanlator }
-                    .thenByDescending { it.date_upload },
+                    .thenByDescending { it.dateUpload },
             )
         } ?: chapters
 
@@ -226,7 +226,7 @@ abstract class Atsumaru :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = fetchMangaPage(manga).relatedManga(baseUrl)
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = fetchMangaPage(manga).relatedManga(baseUrl)
 
     private suspend fun fetchMangaPage(manga: SManga): MangaPageDto {
         val url = "$baseUrl/api/manga/page".toHttpUrl().newBuilder()

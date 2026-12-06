@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.ezmanhwa
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -44,7 +44,7 @@ data class EZManhwaSeriesDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@EZManhwaSeriesDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
         author = this@EZManhwaSeriesDto.author?.trim()?.takeIf { it.isNotBlank() }
         artist = this@EZManhwaSeriesDto.artist?.trim()?.takeIf { it.isNotBlank() }
         description = buildString {
@@ -55,11 +55,11 @@ data class EZManhwaSeriesDto(
         }.trim().takeIf { it.isNotBlank() }
         genre = genres?.joinToString { it.name }
         status = when (this@EZManhwaSeriesDto.status) {
-            "ONGOING", "MASS_RELEASED" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            "DROPPED" -> SManga.CANCELLED
-            "HIATUS" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ONGOING", "MASS_RELEASED" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            "DROPPED" -> SManga.Status.CANCELLED
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -107,8 +107,8 @@ data class EZManhwaChapterDto(
         }
 
         name = prefix + chapterName
-        chapter_number = number?.toFloat() ?: -1f
-        date_upload = EZMANHWA_DATE_FORMAT.tryParse(becameFreeAt ?: createdAt)
+        chapterNumber = number?.toFloat() ?: -1f
+        dateUpload = EZMANHWA_DATE_FORMAT.tryParse(becameFreeAt ?: createdAt)
     }
 
     private fun isChapterTitle(title: String, numStr: String): Boolean = title.contains(numStr) && CHAPTER_PREFIX_REGEX.matches(title)

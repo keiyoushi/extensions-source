@@ -1,17 +1,17 @@
 package eu.kanade.tachiyomi.extension.en.darthsdroids
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import keiyoushi.utils.tryParseZonedDateTime
@@ -92,9 +92,9 @@ abstract class DarthsDroids : KeiSource() {
         else -> "$baseUrl/cast/Vader4.jpg"
     }
 
-    private fun dndManga(archiveUrl: String, mangaTitle: String, mangaStatus: Int, nthManga: Int): SManga = SManga.create().apply {
+    private fun dndManga(archiveUrl: String, mangaTitle: String, mangaStatus: SManga.Status, nthManga: Int): SManga = SManga.create().apply {
         setUrlWithoutDomain(archiveUrl)
-        thumbnail_url = dndThumbnailUrlForTitle(nthManga)
+        thumbnailUrl = dndThumbnailUrlForTitle(nthManga)
         title = mangaTitle
         author = "David Morgan-Mar & Co."
         artist = "David Morgan-Mar & Co."
@@ -107,8 +107,8 @@ abstract class DarthsDroids : KeiSource() {
         """.trimMargin()
         genre = "Campaign Comic, Comedy, Space Opera, Science Fiction"
         status = mangaStatus
-        update_strategy = when (mangaStatus) {
-            SManga.COMPLETED -> UpdateStrategy.ONLY_FETCH_ONCE
+        updateStrategy = when (mangaStatus) {
+            SManga.Status.COMPLETED -> UpdateStrategy.ONLY_FETCH_ONCE
             else -> UpdateStrategy.ALWAYS_UPDATE
         }
         initialized = true
@@ -144,7 +144,7 @@ abstract class DarthsDroids : KeiSource() {
     // even worse in terms of user experience. Maybe one day we’ll have new
     // extension APIs for dealing with unique webcomic weirdnesses. ’cause
     // trust me, there’s worse.
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mainArchive = client.get("$baseUrl/archive.html", Fetch.DOCUMENT).asJsoup()
         val archiveData = mainArchive.select("div.text > table.text > tbody > tr")
 
@@ -160,12 +160,12 @@ abstract class DarthsDroids : KeiSource() {
                 } else {
                     val maybeArchive = it.selectFirst("""td[colspan="3"] > a""")?.absUrl("href")
                     if (maybeArchive != null) {
-                        mangas.add(dndManga(maybeArchive, nextMangaTitle, SManga.COMPLETED, nthManga++))
+                        mangas.add(dndManga(maybeArchive, nextMangaTitle, SManga.Status.COMPLETED, nthManga++))
                     } else {
                         // We reached the end, assuming the page layout stays consistent beyond D&D8.
                         // Thus, we append our final manga with this current page as its archive.
                         // Unfortunately this means we will needlessly fetch this page twice.
-                        mangas.add(dndManga("/archive.html", nextMangaTitle, SManga.ONGOING, nthManga))
+                        mangas.add(dndManga("/archive.html", nextMangaTitle, SManga.Status.ONGOING, nthManga))
                         return@stop
                     }
                 }
@@ -175,11 +175,11 @@ abstract class DarthsDroids : KeiSource() {
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = throw UnsupportedOperationException()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -192,7 +192,7 @@ abstract class DarthsDroids : KeiSource() {
     // Not efficient, but the simplest way for me to refresh.
     // We also can’t really use the `mangaDetailsRequest + mangaDetailsParse`
     // approach, for we actually expect one of the books’ `url`s to change.
-    private suspend fun fetchMangaDetails(manga: SManga): SManga = getPopularManga(0)
+    private suspend fun fetchMangaDetails(manga: SManga): SManga = getPopularMangaList(0)
         .mangas
         // Do not test for URL-equality, for the last book will always
         // eventually migrate its archive page from `/archive.html` to
@@ -225,8 +225,8 @@ abstract class DarthsDroids : KeiSource() {
                 if (pageAnchor != null) {
                     SChapter.create().apply {
                         name = pageAnchor!!.text()
-                        chapter_number = (i++).toFloat()
-                        date_upload = DATE_FMT.tryParseDate(pageData[0].text())
+                        chapterNumber = (i++).toFloat()
+                        dateUpload = DATE_FMT.tryParseDate(pageData[0].text())
                         setUrlWithoutDomain(pageAnchor!!.absUrl("href"))
                     }
                 } else if (!pageData.hasAttr("colspan")) {
@@ -235,8 +235,8 @@ abstract class DarthsDroids : KeiSource() {
                     if (pageAnchor != null) {
                         SChapter.create().apply {
                             name = pageAnchor.text()
-                            chapter_number = (i++).toFloat()
-                            date_upload = pageDate
+                            chapterNumber = (i++).toFloat()
+                            dateUpload = pageDate
                             setUrlWithoutDomain(pageAnchor.absUrl("href"))
                         }
                     } else {

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.onfmangas
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.toJsonString
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
@@ -34,8 +34,8 @@ class ChapterDto(
     private fun toSChapter(parent: ChapterDto) = SChapter.create().apply {
         url = this@ChapterDto.url
         name = chapterName(parent)
-        chapter_number = numberFloat
-        date_upload = dateFormat.tryParseDateTime(date, ZoneOffset.UTC)
+        chapterNumber = numberFloat
+        dateUpload = dateFormat.tryParseDateTime(date, ZoneOffset.UTC)
         scanlator = groups?.joinToString(" & ") { it.nombre }?.ifEmpty { null }
     }
 

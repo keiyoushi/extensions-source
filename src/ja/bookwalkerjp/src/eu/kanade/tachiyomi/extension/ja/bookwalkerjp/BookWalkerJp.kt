@@ -6,10 +6,6 @@ import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.publus.PublusAuthHandler
 import keiyoushi.lib.publus.PublusContent
@@ -20,7 +16,11 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -81,9 +81,9 @@ abstract class BookWalkerJp :
         return chain.proceed(GET(fallbackUrl, request.headers))
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaCategory("rank", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaCategory("rank", page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaCategory("release", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaCategory("release", page)
 
     private suspend fun getMangaCategory(order: String, page: Int): MangasPage {
         val url = "$baseUrl/category/$MANGA_CATEGORY/".toHttpUrl().newBuilder()
@@ -134,7 +134,7 @@ abstract class BookWalkerJp :
             val link = card.selectFirst(".t-o-heading-book-title__link, .o-tile-ttl a")!!
             SManga.create().apply {
                 title = link.text()
-                thumbnail_url = card.selectFirst(".t-o-thumbnail__img, .o-tile-book-img img")
+                thumbnailUrl = card.selectFirst(".t-o-thumbnail__img, .o-tile-book-img img")
                     ?.let { it.absUrl("data-lazy-src").ifEmpty { it.absUrl("data-original") } }
                     .getHiResCoverFromLegacyUrl()
                 url = card.selectFirst("[data-series-id]")?.attrOrNull("data-series-id") ?: link.hrefId()
@@ -143,7 +143,7 @@ abstract class BookWalkerJp :
         return MangasPage(mangas, hasNextPage())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

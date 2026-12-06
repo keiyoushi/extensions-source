@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.mangademon
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
@@ -29,7 +29,7 @@ abstract class MangaDemon : KeiSource() {
         rateLimit(2)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = mangaList("$baseUrl/advanced.php?list=$page&status=all&orderby=VIEWS%20DESC".toHttpUrl())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = mangaList("$baseUrl/advanced.php?list=$page&status=all&orderby=VIEWS%20DESC".toHttpUrl())
 
     private suspend fun mangaList(url: HttpUrl): MangasPage {
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
@@ -37,14 +37,14 @@ abstract class MangaDemon : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(element.selectFirst("a")!!.encodedAttr("href"))
                 title = element.selectFirst("h1")!!.ownText()
-                thumbnail_url = element.selectFirst("img")?.attr("abs:src")
+                thumbnailUrl = element.selectFirst("img")?.attr("abs:src")
             }
         }
         val hasNextPage = document.selectFirst("div.pagination > ul > a > li:contains(Next)") != null
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/lastupdates.php?list=$page", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("div#updates-container > div.updates-element:not(:has(.toffee-badge))").map { element ->
             SManga.create().apply {
@@ -52,7 +52,7 @@ abstract class MangaDemon : KeiSource() {
                     setUrlWithoutDomain(selectFirst("a")!!.encodedAttr("href"))
                     title = selectFirst("a")!!.ownText()
                 }
-                thumbnail_url = element.selectFirst("div.thumb img")!!.attr("abs:src")
+                thumbnailUrl = element.selectFirst("div.thumb img")!!.attr("abs:src")
             }
         }
         val hasNextPage = document.selectFirst("div.pagination > ul > a > li:contains(Next)") != null
@@ -72,7 +72,7 @@ abstract class MangaDemon : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(element.encodedAttr("href"))
                 title = element.selectFirst("div.seach-right > div")!!.ownText()
-                thumbnail_url = element.selectFirst("img")!!.attr("abs:src")
+                thumbnailUrl = element.selectFirst("img")!!.attr("abs:src")
             }
         }
         return MangasPage(mangas, false)
@@ -103,7 +103,7 @@ abstract class MangaDemon : KeiSource() {
 
     override fun getFilterList(data: JsonElement?) = getFilters()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -114,7 +114,7 @@ abstract class MangaDemon : KeiSource() {
         manga.apply {
             with(document.selectFirst("div#manga-info-container")!!) {
                 title = selectFirst("h1.big-fat-titles")!!.ownText()
-                thumbnail_url = selectFirst("div#manga-page img")!!.attr("abs:src")
+                thumbnailUrl = selectFirst("div#manga-page img")!!.attr("abs:src")
                 genre = select("div.genres-list > li").joinToString { it.text() }
                 description = selectFirst("div#manga-info-rightColumn > div > div.white-font")!!.text()
                 author = parseAuthor(select("div#manga-info-stats > div:has(> li:eq(0):contains(Author)) > li:eq(1)").text())
@@ -126,7 +126,7 @@ abstract class MangaDemon : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(element.encodedAttr("href"))
                 name = element.ownText()
-                date_upload = DATE_FORMATTER.tryParseDate(element.selectFirst("span")?.ownText())
+                dateUpload = DATE_FORMATTER.tryParseDate(element.selectFirst("span")?.ownText())
             }
         }
 
@@ -139,10 +139,10 @@ abstract class MangaDemon : KeiSource() {
     }
 
     private fun parseStatus(status: String?) = when {
-        status == null -> SManga.UNKNOWN
-        status.contains("Ongoing", ignoreCase = true) -> SManga.ONGOING
-        status.contains("Completed", ignoreCase = true) -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        status == null -> SManga.Status.UNKNOWN
+        status.contains("Ongoing", ignoreCase = true) -> SManga.Status.ONGOING
+        status.contains("Completed", ignoreCase = true) -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

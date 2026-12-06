@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.pornhwa18
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -26,7 +26,7 @@ class SeriesDto(
         url = id.toString()
         title = this@SeriesDto.title
         // The site's own covers on this IP host are dead; the same files are served by manhwa18.com
-        thumbnail_url = poster?.replace("/188.165.221.196/", "/manhwa18.com/")
+        thumbnailUrl = poster?.replace("/188.165.221.196/", "/manhwa18.com/")
         memo = buildJsonObject { put("slug", slug) }
     }
 
@@ -43,10 +43,10 @@ class SeriesDto(
             }
         }
         status = when (this@SeriesDto.status) {
-            "on-going" -> SManga.ONGOING
-            "end" -> SManga.COMPLETED
-            "on-hold" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "on-going" -> SManga.Status.ONGOING
+            "end" -> SManga.Status.COMPLETED
+            "on-hold" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -73,8 +73,8 @@ class ChapterDto(
         val number = chapter.toString().removeSuffix(".0")
         url = id.toString()
         name = "Chapter $number"
-        chapter_number = chapter
-        date_upload = Instant.tryParse(createdAt)
+        chapterNumber = chapter
+        dateUpload = Instant.tryParse(createdAt)
         memo = buildJsonObject {
             put("slug", seriesSlug)
             put("chapter", number)

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.all.rawkumame
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
@@ -25,9 +25,9 @@ abstract class RawkumaMe : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(TextOverlayInterceptor { baseUrl })
 
-    override suspend fun getPopularManga(page: Int): MangasPage = browse(page, "popular")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = browse(page, "popular")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = browse(page, "date")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = browse(page, "date")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val order = filters.firstInstanceOrNull<OrderFilter>()?.toUriPart() ?: "popular"
@@ -63,10 +63,10 @@ abstract class RawkumaMe : KeiSource() {
         if (index == -1) return null
         val slug = url.pathSegments.getOrNull(index + 1)?.takeIf { it.isNotEmpty() } ?: return null
         val manga = SManga.create().apply { this.url = slug }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

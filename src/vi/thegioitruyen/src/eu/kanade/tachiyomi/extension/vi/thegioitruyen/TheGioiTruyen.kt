@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.vi.thegioitruyen
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -33,7 +33,7 @@ abstract class TheGioiTruyen : KeiSource() {
     // ============================== Popular ===============================
 
     // /truyen/ is the full list sorted by latest update
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = if (page == 1) "$baseUrl/truyen/" else "$baseUrl/truyen/page/$page/"
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         return parseMangaList(document)
@@ -44,7 +44,7 @@ abstract class TheGioiTruyen : KeiSource() {
     // No dedicated latest page on this site
     override val supportsLatest get() = false
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // =============================== Search ===============================
 
@@ -74,7 +74,7 @@ abstract class TheGioiTruyen : KeiSource() {
             return parseMangaList(document)
         }
 
-        return getPopularManga(page)
+        return getPopularMangaList(page)
     }
 
     private fun parseMangaList(document: Document): MangasPage {
@@ -88,7 +88,7 @@ abstract class TheGioiTruyen : KeiSource() {
         return SManga.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             title = link.text()
-            thumbnail_url = selectFirst(".tgt-card-thumb img")
+            thumbnailUrl = selectFirst(".tgt-card-thumb img")
                 ?.let { it.attr("abs:src").ifEmpty { it.attr("abs:data-src") } }
                 ?.takeIf { it.isNotBlank() }
         }
@@ -96,7 +96,7 @@ abstract class TheGioiTruyen : KeiSource() {
 
     // ============================== Details ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -114,7 +114,7 @@ abstract class TheGioiTruyen : KeiSource() {
         memo = manga.memo
         title = document.selectFirst("h1.tgt-info-title")?.text()
             ?: document.selectFirst("p.tgt-sidebar-title")!!.text()
-        thumbnail_url = document.selectFirst(".tgt-info-thumb img")?.attr("abs:src")
+        thumbnailUrl = document.selectFirst(".tgt-info-thumb img")?.attr("abs:src")
         description = document.selectFirst(".tgt-desc")?.wholeText()?.trim()
 
         document.select(".tgt-meta-table tr").forEach { row ->
@@ -130,17 +130,17 @@ abstract class TheGioiTruyen : KeiSource() {
         }
     }
 
-    private fun parseStatus(text: String): Int = when (text.lowercase()) {
-        "đang phát hành" -> SManga.ONGOING
-        "hoàn thành" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(text: String): SManga.Status = when (text.lowercase()) {
+        "đang phát hành" -> SManga.Status.ONGOING
+        "hoàn thành" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     // =============================== Related ==============================
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return document.select(".tgt-similar-grid .tgt-card").mapNotNull { it.toSMangaOrNull() }
     }

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.fr.yureiscan
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -13,6 +13,6 @@ class SearchResultDto(
     fun toSManga() = SManga.create().apply {
         url = "/manga.php?id=$id"
         title = this@SearchResultDto.title
-        thumbnail_url = coverImage
+        thumbnailUrl = coverImage
     }
 }

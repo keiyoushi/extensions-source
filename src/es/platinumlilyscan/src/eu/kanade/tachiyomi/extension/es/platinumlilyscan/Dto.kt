@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.platinumlilyscan
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -31,16 +31,16 @@ class SeriesDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         this.title = this@SeriesDto.title.trim()
         this.url = slug // store only the slug
-        this.thumbnail_url = this@SeriesDto.coverUrl?.let { baseUrl + it }
+        this.thumbnailUrl = this@SeriesDto.coverUrl?.let { baseUrl + it }
         this.description = this@SeriesDto.description
         this.author = this@SeriesDto.author
         this.artist = this@SeriesDto.artist
         this.genre = this@SeriesDto.genres?.mapNotNull { it.genre?.name }?.joinToString()
         this.status = when (this@SeriesDto.status) {
-            "ONGOING" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            "HIATUS" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ONGOING" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         this.initialized = true
     }
@@ -87,8 +87,8 @@ class ChapterDto(
 ) {
     fun toSChapter(seriesSlug: String) = SChapter.create().apply {
         this.url = "$seriesSlug#$id" // store only slug#chapterId
-        this.chapter_number = this@ChapterDto.number
-        this.date_upload = Instant.tryParse(this@ChapterDto.publishedAt)
+        this.chapterNumber = this@ChapterDto.number
+        this.dateUpload = Instant.tryParse(this@ChapterDto.publishedAt)
         this.name = buildString {
             append("Capítulo ")
             append(this@ChapterDto.number.toString().removeSuffix(".0"))

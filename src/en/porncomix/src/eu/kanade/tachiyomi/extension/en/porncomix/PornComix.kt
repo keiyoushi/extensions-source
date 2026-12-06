@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.porncomix
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -22,7 +22,7 @@ abstract class PornComix : KeiSource() {
 
     // ======================== Popular ========================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = if (page == 1) {
+    override suspend fun getPopularMangaList(page: Int): MangasPage = if (page == 1) {
         parseMangaList("$baseUrl/allmultking/".toHttpUrl())
     } else {
         parseMangaList("$baseUrl/allmultking/page/$page/".toHttpUrl())
@@ -36,7 +36,7 @@ abstract class PornComix : KeiSource() {
                 setUrlWithoutDomain(anchor.attr("href"))
                 title = anchor.text()
 
-                thumbnail_url = element.selectFirst("img")?.let { img ->
+                thumbnailUrl = element.selectFirst("img")?.let { img ->
                     img.absUrl("data-pagespeed-lazy-src")
                         .ifEmpty { img.absUrl("data-src") }
                         .ifEmpty { img.absUrl("src") }
@@ -49,12 +49,12 @@ abstract class PornComix : KeiSource() {
 
     // ======================== Latest (disabled) ========================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // ======================== Search ========================
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        if (query.isBlank()) return getPopularManga(page)
+        if (query.isBlank()) return getPopularMangaList(page)
 
         val url = baseUrl.toHttpUrl().newBuilder().apply {
             if (page > 1) {
@@ -69,7 +69,7 @@ abstract class PornComix : KeiSource() {
 
     // ======================== Details ========================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -95,7 +95,7 @@ abstract class PornComix : KeiSource() {
 
         manga.title = document.selectFirst("h1.post-title, h1.entry-title")!!.text()
 
-        manga.thumbnail_url = document.selectFirst(
+        manga.thumbnailUrl = document.selectFirst(
             "div.post-inner img, div.entry-content img, article img",
         )?.let { img ->
             img.absUrl("data-pagespeed-lazy-src")
@@ -115,8 +115,8 @@ abstract class PornComix : KeiSource() {
             manga.genre = tags.joinToString()
         }
 
-        manga.status = SManga.COMPLETED
-        manga.update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        manga.status = SManga.Status.COMPLETED
+        manga.updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
 
         return manga
     }

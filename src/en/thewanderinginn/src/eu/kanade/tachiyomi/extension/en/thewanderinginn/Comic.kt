@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.thewanderinginn
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 
 enum class Comic(
     val title: String,
@@ -12,7 +12,7 @@ enum class Comic(
     private val author: String? = null,
     private val artist: String? = null,
     private val description: String? = null,
-    private val status: Int = SManga.UNKNOWN,
+    private val status: SManga.Status = SManga.Status.UNKNOWN,
 ) {
     MAIN(
         title = "The Wandering Inn",
@@ -26,7 +26,7 @@ enum class Comic(
         description = "This story begins with Erin Solstice, a young woman who is mysteriously transported to an unknown " +
             "world with unknown rules. With no idea where she is and nothing to help her, she stumbles upon an abandoned " +
             "inn and, in a twist of fate, becomes an [Innkeeper].",
-        status = SManga.ONGOING,
+        status = SManga.Status.ONGOING,
     ),
     MINI_COMICS(
         title = "The Wandering Inn Mini Comics",
@@ -41,7 +41,7 @@ enum class Comic(
     fun toSManga() = SManga.create().apply {
         url = this@Comic.url
         title = this@Comic.title
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
         author = this@Comic.author
         artist = this@Comic.artist
         description = this@Comic.description

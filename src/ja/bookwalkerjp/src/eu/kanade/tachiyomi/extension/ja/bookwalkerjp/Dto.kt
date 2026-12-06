@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.ja.bookwalkerjp
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.Serializable
 
@@ -29,7 +29,7 @@ class DetailsResponse(
             .field("Label", labelName)
             .description(copyRightString)
             .build()
-        thumbnail_url = coverImageUrl
+        thumbnailUrl = coverImageUrl
     }
 }
 
@@ -58,6 +58,6 @@ class Entity(
     fun toSManga() = SManga.create().apply {
         url = seriesId.toString()
         title = seriesName
-        thumbnail_url = imageUrl?.getHiResCoverFromLegacyUrl()
+        thumbnailUrl = imageUrl?.getHiResCoverFromLegacyUrl()
     }
 }

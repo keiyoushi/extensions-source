@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.bookwalker
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
@@ -80,7 +80,7 @@ class SeriesDto(
     fun toSManga(thumbnailSize: Int) = SManga.create().apply {
         url = "/series/${id.removePrefix("CNT_")}/$slug"
         title = this@SeriesDto.title
-        thumbnail_url = thumbnail?.imageUrl(thumbnailSize)
+        thumbnailUrl = thumbnail?.imageUrl(thumbnailSize)
         genre = tags.joinToString { it.name }
     }
 }
@@ -135,8 +135,8 @@ class DetailsResponseDto(
         author = names("AUTHOR")
         artist = names("ARTIST")
         status = when (this@DetailsResponseDto.status) {
-            2 -> SManga.COMPLETED
-            else -> SManga.ONGOING
+            2 -> SManga.Status.COMPLETED
+            else -> SManga.Status.ONGOING
         }
         description = MarkdownDescription.Builder()
             .description(tagline)

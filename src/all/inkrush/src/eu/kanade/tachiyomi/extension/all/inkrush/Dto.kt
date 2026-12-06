@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.inkrush
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -21,7 +21,7 @@ class ComicDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = id
         title = this@ComicDto.title
-        thumbnail_url = cover?.let { baseUrl + it }
+        thumbnailUrl = cover?.let { baseUrl + it }
     }
 }
 
@@ -42,7 +42,7 @@ class DetailDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = id
         title = this@DetailDto.title
-        thumbnail_url = cover?.let { baseUrl + it }
+        thumbnailUrl = cover?.let { baseUrl + it }
         author = this@DetailDto.author?.takeIf { it.isNotBlank() }
         description = buildString {
             this@DetailDto.description?.takeIf { it.isNotBlank() }?.let(::append)
@@ -54,11 +54,11 @@ class DetailDto(
         }
         genre = (listOfNotNull(format) + this@DetailDto.genre + themes).distinct().joinToString()
         status = when (this@DetailDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -73,8 +73,8 @@ class ChapterDto(
     fun toSChapter(mangaId: String) = SChapter.create().apply {
         url = "$mangaId/$id"
         name = this@ChapterDto.name
-        chapter_number = chapterNumber
-        date_upload = Instant.tryParse(releaseDate)
+        chapterNumber = this@ChapterDto.chapterNumber
+        dateUpload = Instant.tryParse(releaseDate)
     }
 }
 

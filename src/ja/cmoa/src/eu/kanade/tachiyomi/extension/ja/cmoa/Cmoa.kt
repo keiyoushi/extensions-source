@@ -5,10 +5,6 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.speedbinb.SpeedBinbInterceptor
 import keiyoushi.lib.speedbinb.fetchPages
@@ -16,7 +12,11 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
@@ -45,14 +45,14 @@ abstract class Cmoa :
     // load desktop selectors
     override fun Headers.Builder.configureHeaders() = set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36")
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get("$baseUrl/search/purpose/ranking/all?period=daily&daily=all", Fetch.DOCUMENT).toMangasPage()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get("$baseUrl/search/purpose/ranking/all?period=daily&daily=all", Fetch.DOCUMENT).toMangasPage()
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/newrelease/?page=$page", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("ul.title_list li.title_wrap").map {
             SManga.create().apply {
                 title = it.selectFirst("div.text_box p.title_name")!!.text()
-                thumbnail_url = it.selectFirst("div.thum_box a img")?.absUrl("src")
+                thumbnailUrl = it.selectFirst("div.thum_box a img")?.absUrl("src")
                 url = it.selectFirst("div.thum_box a")!!.absUrl("href").toHttpUrl().pathSegments[1]
             }
         }
@@ -92,7 +92,7 @@ abstract class Cmoa :
             SManga.create().apply {
                 title = it.selectFirst("div.search_result_box_right_sec1 a.title")!!.text()
                 val img = it.selectFirst("div.search_result_box_left img")
-                thumbnail_url = img?.absUrl("data-src")?.ifEmpty { img.absUrl("src") }
+                thumbnailUrl = img?.absUrl("data-src")?.ifEmpty { img.absUrl("src") }
                 url = it.selectFirst("div.search_result_box_left a.title")!!.absUrl("href").toHttpUrl().pathSegments[1]
             }
         }
@@ -102,7 +102,7 @@ abstract class Cmoa :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/title/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -119,8 +119,8 @@ abstract class Cmoa :
                 document.select("div.category_line_f_r_l.genre_detail a").mapTo(this) { it.text() }
             }.joinToString()
             val completed = document.selectFirst("div.volume")?.textOrNull()?.contains("完結")
-            status = if (completed == true) SManga.COMPLETED else SManga.ONGOING
-            thumbnail_url = document.selectFirst("div.thumBox img")?.absUrl("src")
+            status = if (completed == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
+            thumbnailUrl = document.selectFirst("div.thumBox img")?.absUrl("src")
         }
 
         if (!fetchChapters) return@coroutineScope SMangaUpdate(details, chapters)

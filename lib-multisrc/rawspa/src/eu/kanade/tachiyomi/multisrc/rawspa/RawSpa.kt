@@ -2,14 +2,14 @@ package eu.kanade.tachiyomi.multisrc.rawspa
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -22,9 +22,9 @@ abstract class RawSpa : KeiSource() {
 
     protected open val idPrefix = ""
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", getFilterList())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", getFilterList())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = client.get("$baseUrl/spa/latest-manga?page=$page", Fetch.XHR)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = client.get("$baseUrl/spa/latest-manga?page=$page", Fetch.XHR)
         .parseAs<MangaListDto>()
         .toMangasPage()
 
@@ -52,7 +52,7 @@ abstract class RawSpa : KeiSource() {
         return fetchMangaDetail(mangaId).toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

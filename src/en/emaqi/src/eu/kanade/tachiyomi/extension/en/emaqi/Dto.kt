@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.emaqi
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -102,7 +102,7 @@ class Comic(
     fun toSManga() = SManga.create().apply {
         url = comicId
         title = this@Comic.title
-        thumbnail_url = cover?.url
+        thumbnailUrl = cover?.url
         memo = buildJsonObject {
             put("slug", slug)
         }
@@ -157,8 +157,8 @@ class ComicDetails(
             }
         }
         genre = genres?.joinToString { it.name }
-        status = if (completed == true) SManga.COMPLETED else SManga.ONGOING
-        thumbnail_url = cover?.url
+        status = if (completed == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
+        thumbnailUrl = cover?.url
         memo = buildJsonObject {
             put("slug", slug)
         }
@@ -184,10 +184,10 @@ class Chapter(
 
     fun toSChapter(comicSlug: String) = SChapter.create().apply {
         val lock = if (isLocked) "🔒 " else ""
-        url = chapterNumber.toString()
+        url = this@Chapter.chapterNumber.toString()
         name = lock + this@Chapter.name
-        date_upload = Instant.tryParse(releasesAt)
-        chapter_number = chapterNumber.toFloat()
+        dateUpload = Instant.tryParse(releasesAt)
+        chapterNumber = this@Chapter.chapterNumber.toFloat()
         memo = buildJsonObject {
             put("type", "chapter")
             put("comicId", comicId)
@@ -219,8 +219,8 @@ class Volume(
         val preview = if (isPreview) "(Preview) " else ""
         url = eisbn ?: volumeNumber.toString()
         name = lock + preview + this@Volume.name.ifEmpty { "Oneshot" }
-        date_upload = Instant.tryParse(releasesAt)
-        chapter_number = volumeNumber.toFloat()
+        dateUpload = Instant.tryParse(releasesAt)
+        chapterNumber = volumeNumber.toFloat()
         memo = buildJsonObject {
             put("type", "volume")
             put("comicId", comicId)

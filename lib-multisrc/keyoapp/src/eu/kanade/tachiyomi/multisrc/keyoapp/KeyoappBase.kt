@@ -3,8 +3,8 @@ package eu.kanade.tachiyomi.multisrc.keyoapp
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.source.KeiSource
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.tryParseDate
 import org.jsoup.nodes.Element
@@ -39,12 +39,12 @@ abstract class KeyoappBase :
 
     open fun Element.isNovel() = select("""[data-type="novel" i], [aria-label="novel" i], span:matchesOwn((?i)^novel$)""").isNotEmpty()
 
-    protected fun Element?.parseStatus(): Int = when (this?.text()?.substringBefore(' ')?.lowercase()) {
-        "ongoing" -> SManga.ONGOING
-        "dropped" -> SManga.CANCELLED
-        "paused", "hiatus" -> SManga.ON_HIATUS
-        "completed" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    protected fun Element?.parseStatus(): SManga.Status = when (this?.text()?.substringBefore(' ')?.lowercase()) {
+        "ongoing" -> SManga.Status.ONGOING
+        "dropped" -> SManga.Status.CANCELLED
+        "paused", "hiatus" -> SManga.Status.ON_HIATUS
+        "completed" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     open fun String.parseDate(): Long = if (this.contains("ago")) {

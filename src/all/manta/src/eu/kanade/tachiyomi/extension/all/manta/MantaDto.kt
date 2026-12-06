@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.manta
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import java.text.SimpleDateFormat
@@ -38,7 +38,7 @@ class Series<T : Any>(
 fun Series<Title>.toSManga(lang: String) = SManga.create().apply {
     title = asString(lang)
     url = id.toString()
-    thumbnail_url = image.toString()
+    thumbnailUrl = image.toString()
 }
 
 @Serializable

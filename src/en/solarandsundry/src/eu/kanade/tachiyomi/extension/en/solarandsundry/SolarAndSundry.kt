@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.solarandsundry
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -36,18 +36,18 @@ abstract class SolarAndSundry : KeiSource() {
         url = "/page"
         author = "Ewan Breakey"
         artist = author
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         description = "a sci-fi horror webcomic about life blooming against all odds"
-        thumbnail_url = "https://imagedelivery.net/zthi1l8fKrUGB5ig08mq-Q/de292ba7-f164-4f43-ec17-1876a7a44600/public"
+        thumbnailUrl = "https://imagedelivery.net/zthi1l8fKrUGB5ig08mq-Q/de292ba7-f164-4f43-ec17-1876a7a44600/public"
     }
 
     // Popular
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(listOf(createManga()), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(listOf(createManga()), false)
 
     // Latest
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // Search
 
@@ -57,7 +57,7 @@ abstract class SolarAndSundry : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = ARCHIVE_URL
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -71,15 +71,15 @@ abstract class SolarAndSundry : KeiSource() {
             SChapter.create().apply {
                 name = page.name
                 setUrlWithoutDomain(baseUrl + "/page/" + page.pageNumber)
-                chapter_number = page.pageNumber.toFloat()
-                date_upload = Instant.tryParse(page.publishedAt)
+                chapterNumber = page.pageNumber.toFloat()
+                dateUpload = Instant.tryParse(page.publishedAt)
             }
         }.reversed()
 
         return SMangaUpdate(details, chapterList)
     }
 
-    override fun getChapterUrl(chapter: SChapter): String = ARCHIVE_URL + "/comic/" + chapter.chapter_number
+    override fun getChapterUrl(chapter: SChapter): String = ARCHIVE_URL + "/comic/" + chapter.chapterNumber
 
     // Pages
 

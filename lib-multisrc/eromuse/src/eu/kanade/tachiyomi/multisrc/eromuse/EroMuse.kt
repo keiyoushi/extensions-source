@@ -2,14 +2,14 @@ package eu.kanade.tachiyomi.multisrc.eromuse
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import kotlinx.serialization.json.JsonElement
@@ -72,7 +72,7 @@ abstract class EroMuse : KeiSource() {
     private fun mangaFromElement(element: Element): SManga = SManga.create().apply {
         setUrlWithoutDomain(element.attr("href"))
         title = element.text()
-        thumbnail_url = element.select("img").firstOrNull()?.imgAttr()
+        thumbnailUrl = element.select("img").firstOrNull()?.imgAttr()
     }
 
     protected fun getAlbumType(url: String, default: Int = AUTHOR): Int = albums.filter { it.third != SEARCH_RESULTS_OR_BASE && url.contains(it.second, true) }
@@ -177,11 +177,11 @@ abstract class EroMuse : KeiSource() {
         return parseManga(client.get(stackUrl(), Fetch.DOCUMENT).asJsoup())
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchManga("$baseUrl/porn/album/Various-Authors", page, "")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchManga("$baseUrl/porn/album/Various-Authors", page, "")
 
     // Latest
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchManga("$baseUrl/porn/album/Various-Authors?sort=date", page, "date")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchManga("$baseUrl/porn/album/Various-Authors?sort=date", page, "date")
 
     // Search
 
@@ -221,7 +221,7 @@ abstract class EroMuse : KeiSource() {
 
     // Details
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -236,7 +236,7 @@ abstract class EroMuse : KeiSource() {
     protected open fun parseDetails(document: Document): SManga = SManga.create().apply {
         with(document) {
             setUrlWithoutDomain(location())
-            thumbnail_url = select("$albumSelector img").firstOrNull()?.imgAttr()
+            thumbnailUrl = select("$albumSelector img").firstOrNull()?.imgAttr()
             author = when (getAlbumType(url)) {
                 AUTHOR -> {
                     // eg. https://comics.8muses.com/comics/album/ShadBase-Comics/RickMorty

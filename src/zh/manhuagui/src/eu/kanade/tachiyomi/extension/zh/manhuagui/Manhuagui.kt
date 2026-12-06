@@ -6,10 +6,6 @@ import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.lzstring.LZString
 import keiyoushi.lib.unpacker.Unpacker
@@ -18,7 +14,11 @@ import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -85,7 +85,7 @@ abstract class Manhuagui :
         }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/list/view_p$page.html", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/list/view_p$page.html", Fetch.DOCUMENT).asJsoup())
 
     private fun parseMangaList(document: Document): MangasPage {
         val mangas = document.select("ul#contList > li").map(::mangaFromElement)
@@ -93,7 +93,7 @@ abstract class Manhuagui :
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/list/update_p$page.html", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/list/update_p$page.html", Fetch.DOCUMENT).asJsoup())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = if (query.isNotEmpty()) {
@@ -156,7 +156,7 @@ abstract class Manhuagui :
             title = it.attr("title")
             val thumbnailElement = it.selectFirst("img")
             if (thumbnailElement != null) {
-                thumbnail_url = if (thumbnailElement.hasAttr("src")) {
+                thumbnailUrl = if (thumbnailElement.hasAttr("src")) {
                     thumbnailElement.absUrl("src")
                 } else {
                     thumbnailElement.absUrl("data-src")
@@ -173,7 +173,7 @@ abstract class Manhuagui :
                 title = a.attr("title")
             }
         }
-        thumbnail_url = element.selectFirst("div.book-cover > a.bcover > img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("div.book-cover > a.bcover > img")?.absUrl("src")
     }
 
     override fun getMangaUrl(manga: SManga): String = mobileWebsiteUrl + manga.url
@@ -190,7 +190,7 @@ abstract class Manhuagui :
     }
 
     @OptIn(DelicateCoroutinesApi::class)
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -234,13 +234,13 @@ abstract class Manhuagui :
     private fun SManga.parseDetails(document: Document) {
         title = document.selectFirst("div.book-title > h1:nth-child(1)")?.text() ?: ""
         description = document.selectFirst("div#intro-all")?.text() ?: ""
-        thumbnail_url = document.selectFirst("p.hcover > img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("p.hcover > img")?.absUrl("src")
         author = document.select("span:contains(漫画作者) > a , span:contains(漫畫作者) > a").text().replace(" ", ", ")
         genre = document.select("span:contains(漫画剧情) > a , span:contains(漫畫劇情) > a").text().replace(" ", ", ")
         status = when (document.selectFirst("div.book-detail > ul.detail-list > li.status > span > span")?.text()) {
-            "连载中", "連載中" -> SManga.ONGOING
-            "已完结", "已完結" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载中", "連載中" -> SManga.Status.ONGOING
+            "已完结", "已完結" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -276,7 +276,7 @@ abstract class Manhuagui :
                     if (currentChapter.url == latestChapterHref) {
                         val dateElement = document.select("div.book-detail > ul.detail-list > li.status > span > span.red").last()
                         if (dateElement != null) {
-                            currentChapter.date_upload = dateFormat.tryParseDate(dateElement.text())
+                            currentChapter.dateUpload = dateFormat.tryParseDate(dateElement.text())
                         }
                     }
                     chapters.add(currentChapter)

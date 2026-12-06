@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.readvagabondmanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -30,9 +30,9 @@ class ChapterDto(
 ) {
     fun toSChapter(): SChapter = SChapter.create().apply {
         name = title
-        chapter_number = number.toFloat()
+        chapterNumber = number.toFloat()
         url = "/volume-$volume/chapter-$number/#$mangaId"
-        date_upload = Instant.tryParse(releaseDate)
+        dateUpload = Instant.tryParse(releaseDate)
         scanlator = "Read Vagabond Manga"
     }
 }
@@ -50,14 +50,14 @@ class MangaDto(
     fun toSManga(): SManga = SManga.create().apply {
         title = this@MangaDto.title
         url = "/#$id"
-        thumbnail_url = cover
+        thumbnailUrl = cover
         author = this@MangaDto.author
         artist = this@MangaDto.artist
         description = this@MangaDto.description
         status = when (this@MangaDto.status) {
-            MangaStatus.ONGOING -> SManga.ONGOING
-            MangaStatus.COMPLETED -> SManga.COMPLETED
-            MangaStatus.HIATUS -> SManga.ON_HIATUS
+            MangaStatus.ONGOING -> SManga.Status.ONGOING
+            MangaStatus.COMPLETED -> SManga.Status.COMPLETED
+            MangaStatus.HIATUS -> SManga.Status.ON_HIATUS
         }
     }
 }

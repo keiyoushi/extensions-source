@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.multisrc.fansubscat
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -22,13 +22,13 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = name
-        thumbnail_url = thumbnailUrl
+        thumbnailUrl = this@MangaDto.thumbnailUrl
         author = this@MangaDto.author
         description = synopsis
         status = when {
-            this@MangaDto.status.contains("ongoing", ignoreCase = true) -> SManga.ONGOING
-            this@MangaDto.status.contains("finished", ignoreCase = true) -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            this@MangaDto.status.contains("ongoing", ignoreCase = true) -> SManga.Status.ONGOING
+            this@MangaDto.status.contains("finished", ignoreCase = true) -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         genre = genres
     }
@@ -45,9 +45,9 @@ class ChapterDto(
     fun toSChapter() = SChapter.create().apply {
         url = id
         name = title
-        chapter_number = number
+        chapterNumber = number
         scanlator = fansub
-        date_upload = created
+        dateUpload = created
     }
 }
 

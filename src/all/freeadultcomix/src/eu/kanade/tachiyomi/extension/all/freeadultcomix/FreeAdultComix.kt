@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.all.freeadultcomix
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -27,9 +27,9 @@ abstract class FreeAdultComix : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = mangaListParse(client.get(listUrl("", page), Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = mangaListParse(client.get(listUrl("", page), Fetch.DOCUMENT).asJsoup())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val category = filters.firstInstanceOrNull<CategoryFilter>()?.selected()
@@ -53,7 +53,7 @@ abstract class FreeAdultComix : KeiSource() {
                 val link = item.selectFirst("a.titulo")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = item.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = item.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, document.selectFirst("ul.paginacao li.next") != null)
@@ -66,12 +66,12 @@ abstract class FreeAdultComix : KeiSource() {
         return mangaDetailsParse(document).apply {
             setUrlWithoutDomain(document.location())
             // Posts don't show their cover
-            thumbnail_url = pages.first()
+            thumbnailUrl = pages.first()
             initialized = true
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -99,7 +99,7 @@ abstract class FreeAdultComix : KeiSource() {
         description = MarkdownDescription.Builder()
             .description(document.select(".post-texto > :not(.dgwt-jg-gallery)").eachText().filterNot { it == title }.joinToString("\n\n"))
             .build()
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = pageUrls(client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup())

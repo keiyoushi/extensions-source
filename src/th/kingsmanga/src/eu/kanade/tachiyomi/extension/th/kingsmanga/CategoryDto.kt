@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.th.kingsmanga
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.parser.Parser

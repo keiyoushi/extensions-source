@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.ja.idolgravureprincessdate
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -26,7 +26,7 @@ import kotlin.time.Instant
 abstract class IdolGravureprincessDate : KeiSource() {
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get(apiUrlBuilder(page).build(), Fetch.XHR).parseAs<BloggerDto>().toMangasPage()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get(apiUrlBuilder(page).build(), Fetch.XHR).parseAs<BloggerDto>().toMangasPage()
 
     private fun BloggerDto.toMangasPage(): MangasPage {
         val manga = feed.entry.map { entry ->
@@ -35,10 +35,10 @@ abstract class IdolGravureprincessDate : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(entry.link.first { it.rel == "alternate" }.href + "#${entry.published.t}")
                 title = entry.title.t
-                thumbnail_url = content.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = content.selectFirst("img")?.absUrl("src")
                 genre = entry.category?.joinToString { it.term }
-                status = SManga.COMPLETED
-                update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+                status = SManga.Status.COMPLETED
+                updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
                 initialized = true
             }
         }
@@ -47,7 +47,7 @@ abstract class IdolGravureprincessDate : KeiSource() {
         return MangasPage(manga, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val searchQuery = buildString {
@@ -75,7 +75,7 @@ abstract class IdolGravureprincessDate : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl${manga.url}".substringBefore("#")
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -86,7 +86,7 @@ abstract class IdolGravureprincessDate : KeiSource() {
         val chapter = SChapter.create().apply {
             url = manga.url.substringBefore("#")
             name = "Gallery"
-            date_upload = Instant.tryParse(date)
+            dateUpload = Instant.tryParse(date)
         }
 
         return SMangaUpdate(manga, listOf(chapter))

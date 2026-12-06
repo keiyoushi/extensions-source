@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.extension.all.webcomics
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getInt
@@ -56,7 +56,7 @@ abstract class Webcomics : KeiSource() {
 
     private val apiHeaders: Headers get() = headers.newBuilder().set("lang", apiLang).build()
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
             addPathSegment(lang)
             addPathSegment(genreTitle.toPathSegment())
@@ -75,7 +75,7 @@ abstract class Webcomics : KeiSource() {
         return nuxtData.unflatten(bookList).parseAs<BookListDto>().toMangasPage()
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
             addPathSegment(lang)
             addPathSegment(genreTitle.toPathSegment())
@@ -124,7 +124,7 @@ abstract class Webcomics : KeiSource() {
             }
         }
 
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = baseUrl.toHttpUrl().newBuilder().apply {
@@ -142,7 +142,7 @@ abstract class Webcomics : KeiSource() {
         addPathSegment(chapter.memo.getString("mangaId"))
     }.build().toString()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -164,11 +164,11 @@ abstract class Webcomics : KeiSource() {
         return SManga.create().apply {
             url = manga.url
             title = dto.name
-            thumbnail_url = dto.cover
+            thumbnailUrl = dto.cover
             description = dto.description
             author = dto.author
             genre = dto.category.joinToString()
-            status = if (dto.status == statuses[1]) SManga.ONGOING else SManga.COMPLETED
+            status = if (dto.status == statuses[1]) SManga.Status.ONGOING else SManga.Status.COMPLETED
             memo = manga.memo
         }
     }
@@ -181,8 +181,8 @@ abstract class Webcomics : KeiSource() {
         return dto.list.map { chapter ->
             SChapter.create().apply {
                 name = if (chapter.isPay) "🔒 ${chapter.name}" else chapter.name
-                date_upload = chapter.updateTime
-                chapter_number = chapter.index.toFloat()
+                dateUpload = chapter.updateTime
+                chapterNumber = chapter.index.toFloat()
                 url = chapter.chapterId
                 memo = buildJsonObject {
                     put("index", chapter.index)

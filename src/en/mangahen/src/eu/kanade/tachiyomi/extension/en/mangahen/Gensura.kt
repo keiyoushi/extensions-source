@@ -5,16 +5,16 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.SManga.Companion.COMPLETED
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SManga.Status.COMPLETED
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import kotlinx.serialization.json.JsonElement
@@ -34,7 +34,7 @@ abstract class Gensura :
     private var tagsList: Map<String, String> = emptyMap()
 
     // Popular
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get("$advSearchURL/?search=1&type=0&sort=1&page=$page", Fetch.XHR).toMangasPage()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get("$advSearchURL/?search=1&type=0&sort=1&page=$page", Fetch.XHR).toMangasPage()
 
     private fun Response.toMangasPage(): MangasPage {
         val doc = asJsoup()
@@ -49,11 +49,11 @@ abstract class Gensura :
     private fun popularMangaFromElement(element: Element): SManga = SManga.create().apply {
         title = element.selectFirst("h2")!!.ownText()
         setUrlWithoutDomain(element.absUrl("href"))
-        thumbnail_url = element.selectFirst("img")!!.absUrl("src")
+        thumbnailUrl = element.selectFirst("img")!!.absUrl("src")
     }
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage = client.get("$advSearchURL/?search=1&type=0&sort=2&page=$page", Fetch.XHR).toMangasPage()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = client.get("$advSearchURL/?search=1&type=0&sort=2&page=$page", Fetch.XHR).toMangasPage()
 
     // Search
 
@@ -112,7 +112,7 @@ abstract class Gensura :
 
     // Details
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -125,9 +125,9 @@ abstract class Gensura :
         fun createChapter(chapNum: Float = -1f, chapUrl: String = "", chapTitle: String = ""): SChapter = SChapter.create().apply {
             val titles = document.selectFirst("h1.font-semibold")!!.text().split(" | ")
             val titleText = chapTitle.ifEmpty { titles[0] }
-            chapter_number = if (chapNum == -1f) 1f else chapNum
+            chapterNumber = if (chapNum == -1f) 1f else chapNum
             if (showAllChapters()) {
-                name = "${if (chapter_number % 1f == 0f) chapter_number.toInt() else chapter_number} - $titleText"
+                name = "${if (chapterNumber % 1f == 0f) chapterNumber.toInt() else chapterNumber} - $titleText"
             } else {
                 name = "Chapter"
             }
@@ -151,7 +151,7 @@ abstract class Gensura :
             return SMangaUpdate(details, chapters)
         }
 
-        allChapters.sortByDescending { it.chapter_number }
+        allChapters.sortByDescending { it.chapterNumber }
 
         return SMangaUpdate(details, allChapters)
     }
@@ -181,7 +181,7 @@ abstract class Gensura :
                 append(document.select("tr:contains(view)").text(), "\n")
                 if (mainSeries.isNotBlank() && showAllChapters()) append("\nMain Series: ", mainSeries, "\n")
             }
-            thumbnail_url = document.selectFirst("img[src*=thumbnail].w-96")?.absUrl("src")
+            thumbnailUrl = document.selectFirst("img[src*=thumbnail].w-96")?.absUrl("src")
             status = COMPLETED
         }
     }

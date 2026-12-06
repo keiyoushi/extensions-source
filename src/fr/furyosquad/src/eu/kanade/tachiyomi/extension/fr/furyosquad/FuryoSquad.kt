@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.fr.furyosquad
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import okhttp3.HttpUrl
@@ -31,7 +31,7 @@ abstract class FuryoSquad : KeiSource() {
 
     // ========================= Popular =========================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/mangas", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("div#fs-tous div.fs-card-body").mapNotNull { element ->
             val titleElement = element.selectFirst("span.fs-comic-title a") ?: return@mapNotNull null
@@ -39,7 +39,7 @@ abstract class FuryoSquad : KeiSource() {
                 val rawUrl = element.selectFirst("div.fs-card-img-container a")?.attr("href") ?: return@mapNotNull null
                 url = rawUrl.toHttpUrlOrNull()?.encodedPath ?: rawUrl
                 title = titleElement.text()
-                thumbnail_url = element.selectFirst("div.fs-card-img-container img")?.attr("abs:src")
+                thumbnailUrl = element.selectFirst("div.fs-card-img-container img")?.attr("abs:src")
             }
         }
         return MangasPage(mangas, false)
@@ -47,7 +47,7 @@ abstract class FuryoSquad : KeiSource() {
 
     // ========================= Latest =========================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("table.table-striped tr").mapNotNull { element ->
             val titleElement = element.selectFirst("span.fs-comic-title a") ?: return@mapNotNull null
@@ -55,7 +55,7 @@ abstract class FuryoSquad : KeiSource() {
                 val rawUrl = titleElement.attr("href")
                 url = rawUrl.toHttpUrlOrNull()?.encodedPath ?: rawUrl
                 title = titleElement.text()
-                thumbnail_url = element.selectFirst("img.fs-chap-img")?.attr("abs:src")
+                thumbnailUrl = element.selectFirst("img.fs-chap-img")?.attr("abs:src")
             }
         }.distinctBy { it.url }
 
@@ -77,7 +77,7 @@ abstract class FuryoSquad : KeiSource() {
             else -> return null
         }
 
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             manga = SManga.create().apply { this.url = path },
             chapters = emptyList(),
             fetchDetails = true,
@@ -86,14 +86,14 @@ abstract class FuryoSquad : KeiSource() {
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val mangasPage = getPopularManga(1)
+        val mangasPage = getPopularMangaList(1)
         val filteredMangas = mangasPage.mangas.filter { it.title.contains(query, ignoreCase = true) }
         return MangasPage(filteredMangas, false)
     }
 
     // ========================= Details =========================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -112,7 +112,7 @@ abstract class FuryoSquad : KeiSource() {
                 }
             }
             description = info.selectFirst("div.fs-comic-description")?.text()
-            thumbnail_url = info.selectFirst("img.comic-cover")?.attr("abs:src")
+            thumbnailUrl = info.selectFirst("img.comic-cover")?.attr("abs:src")
         }
 
         val chapterList = document.select("div.fs-chapter-list div.element").map { element ->
@@ -121,7 +121,7 @@ abstract class FuryoSquad : KeiSource() {
                 val rawUrl = titleElement.attr("href")
                 url = rawUrl.toHttpUrlOrNull()?.encodedPath ?: rawUrl
                 name = titleElement.attr("title")
-                date_upload = parseChapterDate(element.selectFirst("div.meta_r")?.text() ?: "")
+                dateUpload = parseChapterDate(element.selectFirst("div.meta_r")?.text() ?: "")
             }
         }
 

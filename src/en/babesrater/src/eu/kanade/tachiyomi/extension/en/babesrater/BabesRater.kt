@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.en.babesrater
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.escapeMarkdown
@@ -30,9 +30,9 @@ abstract class BabesRater : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3) { it.host == baseUrl.toHttpUrl().host }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getHottest("girls")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getHottest("girls")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val list = filters.firstInstanceOrNull<ListFilter>()
@@ -41,7 +41,7 @@ abstract class BabesRater : KeiSource() {
             query.isNotBlank() -> "$baseUrl/search/searchbyname".toHttpUrl().newBuilder().addQueryParameter("name", query.trim()).build()
             letter != null -> "$baseUrl/list-all-babes".toHttpUrl().newBuilder().addPathSegment(letter).addPathSegment(page.toString()).build()
             list?.hottestPictures == true -> return getHottest("girlpictures")
-            else -> return getPopularManga(page)
+            else -> return getPopularMangaList(page)
         }
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("li.picListAll").map { item ->
@@ -49,7 +49,7 @@ abstract class BabesRater : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = item.selectFirst("img")?.absUrl("data-src")
+                thumbnailUrl = item.selectFirst("img")?.absUrl("data-src")
             }
         }
         // Name search shows its first 50 results only, without pages
@@ -64,7 +64,7 @@ abstract class BabesRater : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = item.selectFirst(".hottestPic img")?.absUrl("data-src")
+                thumbnailUrl = item.selectFirst(".hottestPic img")?.absUrl("data-src")
             }
         }
         return MangasPage(mangas, false)
@@ -80,10 +80,10 @@ abstract class BabesRater : KeiSource() {
             else -> return null
         }
         val manga = SManga.create().apply { this.url = personPath }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -103,13 +103,13 @@ abstract class BabesRater : KeiSource() {
             pictureChapters(document, mangaUrl, "hrPictures", "pageHot", "HotnessRater pictures") +
             galleries
         // Names like "Nude pictures, page 2" and "Forfeit 1" would otherwise give several chapters one number
-        chapterList.forEachIndexed { index, chapter -> chapter.chapter_number = index + 1f }
+        chapterList.forEachIndexed { index, chapter -> chapter.chapterNumber = index + 1f }
         return SMangaUpdate(parseDetails(document, manga), chapterList.reversed())
     }
 
     private fun parseDetails(document: Document, manga: SManga) = manga.apply {
         title = document.selectFirst("h1 [itemprop=name]")!!.text()
-        thumbnail_url = document.selectFirst("meta[property=og:image]")?.absUrl("content")
+        thumbnailUrl = document.selectFirst("meta[property=og:image]")?.absUrl("content")
         val votes = document.selectFirst("#bio [itemprop=ratingExplanation]")?.ownText()?.let { VOTES_REGEX.find(it) }?.value?.toIntOrNull()
         val stats = document.select("#bio .person-bio-div tr").mapNotNull { row ->
             val cells = row.select("td").takeIf { it.size == 2 } ?: return@mapNotNull null

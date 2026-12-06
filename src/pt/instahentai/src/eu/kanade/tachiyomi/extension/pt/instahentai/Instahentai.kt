@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.pt.instahentai
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -33,9 +33,9 @@ abstract class Instahentai : KeiSource() {
     // Covers on /wp-content/ load with every listing page
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == host && !it.encodedPath.startsWith("/wp-content/") }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getListing("melhores", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getListing("melhores", page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getListing("novos-hentai", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getListing("novos-hentai", page)
 
     private suspend fun getListing(path: String, page: Int): MangasPage = client.get(listingUrl(path, page), Fetch.DOCUMENT).asJsoup().toMangasPage()
 
@@ -71,7 +71,7 @@ abstract class Instahentai : KeiSource() {
         val link = selectFirst(".serie_title a")!!
         url = link.slug()
         title = link.text()
-        thumbnail_url = selectFirst(".picture img")?.imageUrl()
+        thumbnailUrl = selectFirst(".picture img")?.imageUrl()
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -91,7 +91,7 @@ abstract class Instahentai : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/ler/${chapter.url}/"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -106,7 +106,7 @@ abstract class Instahentai : KeiSource() {
             SChapter.create().apply {
                 url = link.slug()
                 name = link.text().removePrefix("${details.title} - ")
-                if (index == 0) date_upload = Instant.tryParse(updated)
+                if (index == 0) dateUpload = Instant.tryParse(updated)
             }
         }
         return SMangaUpdate(details, chapterList)
@@ -120,12 +120,12 @@ abstract class Instahentai : KeiSource() {
         artist = info.select("a[href*=/arte/]").joinToString { it.text() }.ifEmpty { null }
         genre = info.select("a[href*=/categoria/], a[href*=/generos/]").joinToString { it.text() }.ifEmpty { null }
         description = info.selectFirst("#textDiv")?.textOrNull()
-        thumbnail_url = selectFirst(".sheader_content .poster img")?.imageUrl()
+        thumbnailUrl = selectFirst(".sheader_content .poster img")?.imageUrl()
     }
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select("section.homeModule article.card_item:has(a[href*=/serie/])")
         .map { it.toSManga() }
 

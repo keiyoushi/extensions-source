@@ -3,15 +3,15 @@ package eu.kanade.tachiyomi.extension.en.hiveworks
 import android.net.Uri
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
@@ -38,7 +38,7 @@ abstract class Hiveworks : KeiSource() {
 
     // Popular
 
-    override suspend fun getPopularManga(page: Int): MangasPage = comicBlocksParse(client.get(baseUrl, Fetch.DOCUMENT))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = comicBlocksParse(client.get(baseUrl, Fetch.DOCUMENT))
 
     private fun comicBlocksParse(response: Response): MangasPage {
         val document = response.asJsoup()
@@ -55,7 +55,7 @@ abstract class Hiveworks : KeiSource() {
 
     // Latest
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val day = LocalDate.now().dayOfWeek.name.lowercase(Locale.US)
         return comicBlocksParse(client.get("$baseUrl/home/update-day/$day", Fetch.DOCUMENT))
     }
@@ -95,7 +95,7 @@ abstract class Hiveworks : KeiSource() {
     }
 
     private fun searchOriginalMangaFromElement(element: Element): SManga = SManga.create().apply {
-        thumbnail_url = element.select("img")[1].attr("abs:src")
+        thumbnailUrl = element.select("img")[1].attr("abs:src")
         title = element.select("div.header").text().substringBefore("by").trim()
         author = element.select("div.header").text().substringAfter("by").trim()
         artist = author
@@ -109,7 +109,7 @@ abstract class Hiveworks : KeiSource() {
         val manga = SManga.create()
         manga.url = element.select("a.comiclink").first()!!.attr("abs:href")
         manga.title = element.select("h1").text()
-        manga.thumbnail_url = element.select("img").attr("abs:src")
+        manga.thumbnailUrl = element.select("img").attr("abs:src")
         manga.artist = element.select("h2").text().removePrefix("by").trim()
         manga.author = manga.artist
         manga.description = element.select("div.description").text()
@@ -121,7 +121,7 @@ abstract class Hiveworks : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter): String = chapter.url
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -144,7 +144,7 @@ abstract class Hiveworks : KeiSource() {
     // Chapters
 
     private suspend fun fetchChapterList(manga: SManga): List<SChapter> {
-        if (manga.status == SManga.LICENSED) throw Exception("Licensed - No chapters to show")
+        if (manga.status == SManga.Status.LICENSED) throw Exception("Licensed - No chapters to show")
 
         val uri = Uri.parse(manga.url).buildUpon()
         when {
@@ -188,7 +188,7 @@ abstract class Hiveworks : KeiSource() {
     private fun createChapter(element: Element, baseUrl: String?) = SChapter.create().apply {
         name = element.text().substringAfter("-").trim()
         url = baseUrl + element.attr("value")
-        date_upload = DATE_FORMATTER.tryParseDate(element.text().substringBefore("-").trim())
+        dateUpload = DATE_FORMATTER.tryParseDate(element.text().substringBefore("-").trim())
     }
 
     // Pages
@@ -242,10 +242,10 @@ abstract class Hiveworks : KeiSource() {
             chapters.add(
                 SChapter.create().apply {
                     val chapterNumber = it.select(".archive-date").text().substringAfter("#").substringBefore(",")
-                    chapter_number = chapterNumber.toFloat()
+                    this.chapterNumber = chapterNumber.toFloat()
                     name = "#$chapterNumber ${it.select("div.archive-title").text()} (${it.select(".archive-game").text()})"
                     url = it.select("a").attr("abs:href")
-                    date_upload = AWKWARDZOMBIE_DATE_FORMAT.tryParseDate(it.select(".archive-date").text().substringAfter(", "))
+                    dateUpload = AWKWARDZOMBIE_DATE_FORMAT.tryParseDate(it.select(".archive-date").text().substringAfter(", "))
                 },
             )
         }
@@ -264,7 +264,7 @@ abstract class Hiveworks : KeiSource() {
             chapter.url = elements[i].attr("href")
             // Date upload isn't available for witchy, unfortunately. As a
             // workaround to ensure notifications work, use system time.
-            chapter.date_upload = System.currentTimeMillis()
+            chapter.dateUpload = System.currentTimeMillis()
             chapters.add(chapter)
         }
         chapters.retainAll { it.url.contains("page-") }
@@ -294,7 +294,7 @@ abstract class Hiveworks : KeiSource() {
                 val urlPath = elements[c].attr("href")
                 chapter.url = requestUrl.resolve("../../$urlPath").toString()
                 // use system time as the date of the chapters are per page and takes to long to pull each one.
-                chapter.date_upload = System.currentTimeMillis()
+                chapter.dateUpload = System.currentTimeMillis()
                 chapters.add(chapter)
             }
         }

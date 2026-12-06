@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.fr.aralosbd
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.parser.Parser
@@ -33,11 +33,11 @@ abstract class AralosBD : KeiSource() {
         .trim()
 
     // Sorted by total views (title + chapters)
-    override suspend fun getPopularManga(page: Int): MangasPage = searchMangas("$baseUrl/manga/search?s=sort:allviews;limit:24;-id:3;page:${page - 1};order:desc", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = searchMangas("$baseUrl/manga/search?s=sort:allviews;limit:24;-id:3;page:${page - 1};order:desc", page)
 
     // A new title will always have a greater ID, so we can sort by ID. Using year would not be
     // accurate because it's the release year. Last updated is not yet in the API
-    override suspend fun getLatestUpdates(page: Int): MangasPage = searchMangas("$baseUrl/manga/search?s=sort:id;limit:24;-id:3;page:${page - 1};order:desc", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = searchMangas("$baseUrl/manga/search?s=sort:id;limit:24;-id:3;page:${page - 1};order:desc", page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = searchMangas("$baseUrl/manga/search?s=page:${page - 1};sort:id;order:desc;text:$query", page)
 
@@ -51,7 +51,7 @@ abstract class AralosBD : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter): String = chapter.url
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -78,7 +78,7 @@ abstract class AralosBD : KeiSource() {
         author = authors?.joinToString { it.name }
         description = cleanString("${this@toSManga.description}\n\n" + (fulldescription ?: ""))
         genre = tags?.joinToString { it.tag }
-        thumbnail_url = "$baseUrl/$icon"
+        thumbnailUrl = "$baseUrl/$icon"
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

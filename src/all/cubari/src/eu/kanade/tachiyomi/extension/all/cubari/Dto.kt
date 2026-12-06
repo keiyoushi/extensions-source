@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.cubari
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.string
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -66,13 +66,13 @@ private fun createManga(
     this.description = description?.substringBefore("Tags: ")?.replace(STATUS_REGEX, "")?.trim()?.ifEmpty { null }
     genre = description?.takeIf { "Tags: " in it }?.substringAfter("Tags: ")
     status = when (description?.let { STATUS_REGEX.find(it) }?.groupValues?.get(1)?.trim()?.lowercase()) {
-        "ongoing" -> SManga.ONGOING
-        "completed" -> SManga.COMPLETED
-        "cancelled" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        "ongoing" -> SManga.Status.ONGOING
+        "completed" -> SManga.Status.COMPLETED
+        "cancelled" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
     this.url = url
-    thumbnail_url = cover
+    thumbnailUrl = cover
 }
 
 // Status line some gists write next to the "Tags: " one

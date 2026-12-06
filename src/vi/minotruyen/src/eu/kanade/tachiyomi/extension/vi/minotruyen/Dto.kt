@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.vi.minotruyen
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -76,7 +76,7 @@ class Book(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = "/books/$bookId"
         title = info.title.trim()
-        thumbnail_url = resolveThumbnailUrl(cover?.imageUrl, baseUrl)
+        thumbnailUrl = resolveThumbnailUrl(cover?.imageUrl, baseUrl)
     }
 }
 
@@ -95,7 +95,7 @@ class BookDetail(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = "/books/$bookId"
         title = info.title.trim()
-        thumbnail_url = resolveThumbnailUrl(cover?.imageUrl, baseUrl)
+        thumbnailUrl = resolveThumbnailUrl(cover?.imageUrl, baseUrl)
         author = authors.mapNotNull { it.author?.name }.joinToString()
         description = this@BookDetail.description
         genre = tags.joinToString { it.name }
@@ -111,9 +111,9 @@ class Chapter(
 ) {
     fun toSChapter(bookId: String) = SChapter.create().apply {
         url = "/books/$bookId/$chapterId"
-        name = title?.takeIf { it.isNotBlank() } ?: "Chapter $chapterNumber"
-        chapter_number = chapterNumber.toFloatOrNull() ?: -1F
-        date_upload = parseDate(createdAt)
+        name = title?.takeIf { it.isNotBlank() } ?: "Chapter ${this@Chapter.chapterNumber}"
+        chapterNumber = this@Chapter.chapterNumber.toFloatOrNull() ?: -1F
+        dateUpload = parseDate(createdAt)
     }
 }
 

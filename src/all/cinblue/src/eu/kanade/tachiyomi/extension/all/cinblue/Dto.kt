@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.all.cinblue
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -24,7 +24,7 @@ class GalleryDto(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = this@GalleryDto.title.main
-        thumbnail_url = cover?.t
+        thumbnailUrl = cover?.t
     }
 }
 
@@ -45,7 +45,7 @@ class BookDto(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = this@BookDto.title.main
-        thumbnail_url = images.cover?.t
+        thumbnailUrl = images.cover?.t
         artist = tags("artist").joinToString().ifEmpty { null }
         author = artist ?: tags("group").joinToString().ifEmpty { null }
         genre = tags("tag").joinToString().ifEmpty { null }
@@ -58,8 +58,8 @@ class BookDto(
             .field("Pages", numPages.toString())
             .altTitles(this@BookDto.title.others)
             .build()
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     fun toSChapter() = SChapter.create().apply {
@@ -67,7 +67,7 @@ class BookDto(
         name = "Chapter"
         scanlator = this@BookDto.scanlator?.ifBlank { null }
         // Seconds for the galleries the site has just fetched, milliseconds in a string for the others
-        date_upload = uploadDate?.content?.toLongOrNull()?.let { if (it < 10_000_000_000L) it * 1000 else it } ?: 0L
+        dateUpload = uploadDate?.content?.toLongOrNull()?.let { if (it < 10_000_000_000L) it * 1000 else it } ?: 0L
     }
 
     fun toPages() = images.pages.mapIndexed { index, image -> Page(index, imageUrl = image.t) }

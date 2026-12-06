@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.zh.mhkami
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDateTime
@@ -28,9 +28,9 @@ abstract class MHkami : KeiSource() {
 
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", getFilterList())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", getFilterList())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         suspend fun fetch(day: Int) = client.get("$baseUrl/update/$day.html", Fetch.DOCUMENT)
             .asJsoup()
             .select(".update-body li.comic-item")
@@ -45,7 +45,7 @@ abstract class MHkami : KeiSource() {
             SManga.create().apply {
                 url = it.selectFirst("a")!!.attr("href").removePrefix("/book/").trim('/')
                 title = it.selectFirst("p.title")!!.text()
-                thumbnail_url = it.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = it.selectFirst("img")?.absUrl("src")
             }
         }
 
@@ -78,7 +78,7 @@ abstract class MHkami : KeiSource() {
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         val id = url.pathSegments.getOrNull(1)?.toIntOrNull() ?: return null
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             SManga.create().apply { this.url = id.toString() },
             emptyList(),
             true,
@@ -86,7 +86,7 @@ abstract class MHkami : KeiSource() {
         ).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -101,11 +101,11 @@ abstract class MHkami : KeiSource() {
             description = document.selectFirst("#js_desc_content")?.text()
             genre = document.select(".types a.type").joinToString { it.text() }
             status = when (document.selectFirst("span.origin")?.text()) {
-                "连载" -> SManga.ONGOING
-                "完结" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "连载" -> SManga.Status.ONGOING
+                "完结" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
-            thumbnail_url = document.selectFirst(".book-cover img")?.absUrl("src")
+            thumbnailUrl = document.selectFirst(".book-cover img")?.absUrl("src")
         }
 
         val chapterList = document.select("a.comic-chapter-link").map {
@@ -115,7 +115,7 @@ abstract class MHkami : KeiSource() {
             }
         }.apply {
             val lastUpdated = document.selectFirst(".update_time")?.text().orEmpty()
-            lastOrNull()?.date_upload = dateFormat.tryParseDateTime(lastUpdated)
+            lastOrNull()?.dateUpload = dateFormat.tryParseDateTime(lastUpdated)
         }.reversed()
 
         return SMangaUpdate(details, chapterList)

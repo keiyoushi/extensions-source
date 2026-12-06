@@ -6,11 +6,6 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
@@ -18,7 +13,12 @@ import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.tryParseDate
@@ -152,12 +152,12 @@ abstract class Akuma :
         }.also(screen::addPreference)
     }
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val id = url.pathSegments.getOrNull(1) ?: return null
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             SManga.create().apply {
                 this.url = "/g/$id"
             },
@@ -233,7 +233,7 @@ abstract class Akuma :
                 title = element.select(".overlay-title").text().replace("\"", "").let {
                     if (displayFullTitle) it else it.shortenTitle()
                 }
-                thumbnail_url = element.select("img").attr("abs:src")
+                thumbnailUrl = element.select("img").attr("abs:src")
             }
         }
 
@@ -244,7 +244,7 @@ abstract class Akuma :
         return MangasPage(mangas, !nextHash.isNullOrEmpty())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -262,7 +262,7 @@ abstract class Akuma :
         title = document.select(".entry-title").text().replace("\"", "").let {
             if (displayFullTitle) it else it.shortenTitle()
         }
-        thumbnail_url = document.select(".img-thumbnail").attr("abs:src")
+        thumbnailUrl = document.select(".img-thumbnail").attr("abs:src")
 
         author = document.select(".group~.value").eachText().joinToString()
         artist = document.select(".artist~.value").eachText().joinToString()
@@ -294,15 +294,15 @@ abstract class Akuma :
             parodies.takeIf { it.isNotEmpty() }?.let { append("Parodies: ", parodies.joinToString(), "\n") }
             characters.takeIf { it.isNotEmpty() }?.let { append("Characters: ", characters.joinToString(), "\n") }
         }
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
-        status = SManga.UNKNOWN
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.UNKNOWN
     }
 
     private fun chapterListParse(document: Document): List<SChapter> = listOf(
         SChapter.create().apply {
             setUrlWithoutDomain("${document.location()}/1")
             name = "Chapter"
-            date_upload = dateFormat.tryParseDate(document.select(".date .value>time").text())
+            dateUpload = dateFormat.tryParseDate(document.select(".date .value>time").text())
         },
     )
 
@@ -326,7 +326,7 @@ abstract class Akuma :
 
     override fun getFilterList(data: JsonElement?): FilterList = getFilters()
 
-    override suspend fun getLatestUpdates(page: Int) = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
 
     companion object {
         private const val PREF_TITLE = "pref_title"

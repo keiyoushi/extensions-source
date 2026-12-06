@@ -1,13 +1,13 @@
 package eu.kanade.tachiyomi.multisrc.keyoapp
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -24,11 +24,11 @@ abstract class KeyoappV2 : KeyoappBase() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int) = fetchMangaListPage(page, sort = "popular")
+    override suspend fun getPopularMangaList(page: Int) = fetchMangaListPage(page, sort = "popular")
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addQueryParameter("_ajax", "recent-chapters")
             .addQueryParameter("page", page.toString())
@@ -43,7 +43,7 @@ abstract class KeyoappV2 : KeyoappBase() {
         val link = selectFirst("h2.ru-title > a")!!
         setUrlWithoutDomain(link.absUrl("href"))
         title = link.text()
-        thumbnail_url = selectFirst("img.ru-cover-img")?.attrOrNull("data-src")
+        thumbnailUrl = selectFirst("img.ru-cover-img")?.attrOrNull("data-src")
     }
 
     // ============================== Search ===============================
@@ -74,7 +74,7 @@ abstract class KeyoappV2 : KeyoappBase() {
     private fun Element.toSManga() = SManga.create().apply {
         setUrlWithoutDomain(absUrl("href"))
         title = selectFirst("h2")!!.text()
-        thumbnail_url = selectFirst("img")?.attrOrNull("data-src")
+        thumbnailUrl = selectFirst("img")?.attrOrNull("data-src")
     }
 
     // ========================= Details + Chapters ========================
@@ -98,7 +98,7 @@ abstract class KeyoappV2 : KeyoappBase() {
         return parseMangaDetails(seriesDocument, seriesSlug).apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -130,7 +130,7 @@ abstract class KeyoappV2 : KeyoappBase() {
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#series-desc"), keepNewlines = true)
             .build()
-        thumbnail_url = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
+        thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
         genre = document.select("a[href*=\"?browse&tag\"]").eachText().joinToString().ifBlank { null }
         // l2 layout: "By Author, Artist, Artist2"
         val byline = document.selectFirst("p.l2-by")?.textOrNull()?.removePrefix("By ")
@@ -161,7 +161,7 @@ abstract class KeyoappV2 : KeyoappBase() {
                 SChapter.create().apply {
                     setUrlWithoutDomain(element.absUrl("href"))
                     name = if (locked) "🔒 $label" else label
-                    element.selectFirst(".ch-date-row span:last-child")?.text()?.let { date_upload = it.parseDate() }
+                    element.selectFirst(".ch-date-row span:last-child")?.text()?.let { dateUpload = it.parseDate() }
                 }
             }
     }

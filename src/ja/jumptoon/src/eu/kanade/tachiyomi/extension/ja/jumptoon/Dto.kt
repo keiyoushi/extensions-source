@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.jumptoon
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -93,7 +93,7 @@ class Series(
     fun toSManga(): SManga = SManga.create().apply {
         url = id
         title = name
-        thumbnail_url = seriesThumbnailV2ImageUrl
+        thumbnailUrl = seriesThumbnailV2ImageUrl
     }
 }
 
@@ -121,13 +121,13 @@ class SeriesDetails(
             this@SeriesDetails.description?.let(::add)
             copyright?.let(::add)
         }.joinToString("\n\n")
-        thumbnail_url = seriesThumbnailV2ImageUrl
+        thumbnailUrl = seriesThumbnailV2ImageUrl
         author = authorList?.joinToString { it.author.name }
         genre = genreTypes?.joinToString { GENRES[it] ?: it }
         status = when {
-            isSuspended -> SManga.ON_HIATUS
-            seriesStatusType == "COMPLETED" || seriesStatusType == "ONE_SHOT" -> SManga.COMPLETED
-            else -> SManga.ONGOING
+            isSuspended -> SManga.Status.ON_HIATUS
+            seriesStatusType == "COMPLETED" || seriesStatusType == "ONE_SHOT" -> SManga.Status.COMPLETED
+            else -> SManga.Status.ONGOING
         }
     }
 }
@@ -170,8 +170,8 @@ class Episode(
         url = id
         val lock = if (isLocked) "🔒 " else ""
         name = if (title != null) "$lock$notation - $title" else "$lock$notation"
-        chapter_number = number?.toFloat() ?: -1f
-        date_upload = publishStartDatetime?.toLong() ?: 0L
+        chapterNumber = number?.toFloat() ?: -1f
+        dateUpload = publishStartDatetime?.toLong() ?: 0L
         memo = buildJsonObject {
             put("seriesId", seriesId)
         }
@@ -206,8 +206,8 @@ class Volume(
         val lock = if (isLocked) "🔒 " else ""
         val preview = if (isPreview) "(Preview) " else ""
         name = lock + preview + notation
-        chapter_number = number?.toFloat() ?: -1f
-        date_upload = publishStartDatetime?.toLong() ?: 0L
+        chapterNumber = number?.toFloat() ?: -1f
+        dateUpload = publishStartDatetime?.toLong() ?: 0L
         memo = buildJsonObject {
             put("seriesId", seriesId)
             put("type", if (isPreview) "preview" else "comics")

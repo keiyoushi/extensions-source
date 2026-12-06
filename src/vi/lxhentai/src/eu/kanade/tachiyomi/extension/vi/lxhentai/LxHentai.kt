@@ -3,17 +3,17 @@ package eu.kanade.tachiyomi.extension.vi.lxhentai
 import android.util.Base64
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.firstInstanceOrNull
@@ -46,11 +46,11 @@ abstract class LxHentai : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaPage(client.get(browseMangaUrl(page, "-views"), Fetch.DOCUMENT))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaPage(client.get(browseMangaUrl(page, "-views"), Fetch.DOCUMENT))
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaPage(client.get(browseMangaUrl(page, "-updated_at"), Fetch.DOCUMENT))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaPage(client.get(browseMangaUrl(page, "-updated_at"), Fetch.DOCUMENT))
 
     // ============================== Search ================================
 
@@ -89,7 +89,7 @@ abstract class LxHentai : KeiSource() {
         val manga = SManga.create().apply {
             setUrlWithoutDomain("/truyen/$slug")
         }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga()
+        return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
     private fun browseMangaUrl(page: Int, sortBy: String): HttpUrl = "$baseUrl/tim-kiem".toHttpUrl().newBuilder()
@@ -118,7 +118,7 @@ abstract class LxHentai : KeiSource() {
         return SManga.create().apply {
             title = titleElement.text()
             setUrlWithoutDomain(titleElement.absUrl("href"))
-            thumbnail_url = coverElement?.let { it: Element -> getThumbnailUrl(it) }
+            thumbnailUrl = coverElement?.let { it: Element -> getThumbnailUrl(it) }
         }
     }
 
@@ -128,7 +128,7 @@ abstract class LxHentai : KeiSource() {
 
     // ============================== Details ===============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -144,7 +144,7 @@ abstract class LxHentai : KeiSource() {
     private fun parseMangaDetails(document: Document, manga: SManga): SManga = SManga.create().apply {
         setUrlWithoutDomain(manga.url)
         title = document.selectFirst("div.flex.flex-row.truncate.mb-4 span.grow.text-lg.ml-1.text-ellipsis.font-semibold")!!.text()
-        thumbnail_url = document.selectFirst("div.md\\:col-span-2 div.cover-frame > div.cover")
+        thumbnailUrl = document.selectFirst("div.md\\:col-span-2 div.cover-frame > div.cover")
             ?.let { element: Element -> getThumbnailUrl(element) }
         author = document.infoRow("Tác giả:")
             ?.select("a[href*=/tac-gia/]")
@@ -176,12 +176,12 @@ abstract class LxHentai : KeiSource() {
     private fun Document.infoRow(label: String): Element? = select("div")
         .firstOrNull { row: Element -> row.selectFirst("> span.font-semibold")?.text() == label }
 
-    private fun parseStatus(rawStatus: String?): Int {
-        val status = rawStatus?.lowercase() ?: return SManga.UNKNOWN
+    private fun parseStatus(rawStatus: String?): SManga.Status {
+        val status = rawStatus?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            "đang tiến hành" in status -> SManga.ONGOING
-            "hoàn thành" in status || "completed" in status -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "đang tiến hành" in status -> SManga.Status.ONGOING
+            "hoàn thành" in status || "completed" in status -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -199,7 +199,7 @@ abstract class LxHentai : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
                 name = chapterName
-                date_upload = parseChapterDate(element.selectFirst("span.timeago"))
+                dateUpload = parseChapterDate(element.selectFirst("span.timeago"))
             }
         }
     }

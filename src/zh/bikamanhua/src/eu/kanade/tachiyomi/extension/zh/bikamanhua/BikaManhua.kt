@@ -9,13 +9,13 @@ import eu.kanade.tachiyomi.multisrc.mccms.ResultDto
 import eu.kanade.tachiyomi.multisrc.mccms.SortFilter
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -57,7 +57,7 @@ abstract class BikaManhua : MCCMS() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.selectFirst(".title")!!.text()
-                thumbnail_url = link.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = link.selectFirst("img")?.absUrl("src")
             }
         }
         val nextPage = document.select(".fetch-status a.page").firstOrNull { it.text() == "下一页" }
@@ -80,7 +80,7 @@ abstract class BikaManhua : MCCMS() {
     }
 
     // The theme looks series up by title in the API, which the site refuses, so they come from their own page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -95,7 +95,7 @@ abstract class BikaManhua : MCCMS() {
     private fun mangaDetailsParse(document: Document) = SManga.create().apply {
         val hero = document.selectFirst(".book-hero")!!
         title = hero.selectFirst(".title")!!.text()
-        thumbnail_url = hero.selectFirst("img.bg")?.absUrl("src")
+        thumbnailUrl = hero.selectFirst("img.bg")?.absUrl("src")
         genre = hero.select(".tags .item").flatMap { it.text().split(' ') }.filter { it.isNotEmpty() }.joinToString().ifEmpty { null }
         author = document.selectFirst(".book-container__author")?.text()?.removePrefix("作者：")
         description = document.selectFirst(".book-container__detail")?.text()
@@ -112,7 +112,7 @@ abstract class BikaManhua : MCCMS() {
             SChapter.create().apply {
                 url = link.attr("href")
                 name = link.text()
-                date_upload = dates[url.substringAfter('-').substringBefore('.')] ?: 0L
+                dateUpload = dates[url.substringAfter('-').substringBefore('.')] ?: 0L
             }
         }.asReversed()
     }

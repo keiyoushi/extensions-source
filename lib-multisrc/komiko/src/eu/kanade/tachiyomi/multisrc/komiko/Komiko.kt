@@ -1,14 +1,14 @@
 package eu.kanade.tachiyomi.multisrc.komiko
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getArray
 import keiyoushi.utils.parseAs
@@ -42,9 +42,9 @@ abstract class Komiko : KeiSource() {
 
     override val supportsFilterFetching get() = true
 
-    override suspend fun getPopularManga(page: Int) = catalogue(page, SORT_POPULARITY)
+    override suspend fun getPopularMangaList(page: Int) = catalogue(page, SORT_POPULARITY)
 
-    override suspend fun getLatestUpdates(page: Int) = catalogue(page, SORT_RELEASE)
+    override suspend fun getLatestMangaList(page: Int) = catalogue(page, SORT_RELEASE)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstanceOrNull<SortFilter>()?.state ?: SORT_POPULARITY
@@ -77,7 +77,7 @@ abstract class Komiko : KeiSource() {
     override fun getMangaUrl(manga: SManga) = "$baseUrl/$productPath/${manga.url}"
 
     // Details and chapter come from the same answer
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

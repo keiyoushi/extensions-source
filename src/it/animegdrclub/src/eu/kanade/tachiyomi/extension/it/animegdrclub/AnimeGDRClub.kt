@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.it.animegdrclub
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -18,9 +18,9 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class AnimeGDRClub : KeiSource() {
-    override suspend fun getPopularManga(page: Int): MangasPage = mangasParse(client.get("$baseUrl/serie.php", Fetch.DOCUMENT), popularMangaSelector(), 1)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = mangasParse(client.get("$baseUrl/serie.php", Fetch.DOCUMENT), popularMangaSelector(), 1)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = mangasParse(client.get("$baseUrl/", Fetch.DOCUMENT), latestUpdatesSelector(), 2)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = mangasParse(client.get("$baseUrl/", Fetch.DOCUMENT), latestUpdatesSelector(), 2)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/".toHttpUrl().newBuilder()
@@ -91,7 +91,7 @@ abstract class AnimeGDRClub : KeiSource() {
 
     private fun popularMangaFromElement(element: Element): SManga {
         val manga = SManga.create()
-        manga.thumbnail_url = "$baseUrl/${element.selectFirst("img")!!.attr("src")}"
+        manga.thumbnailUrl = "$baseUrl/${element.selectFirst("img")!!.attr("src")}"
         manga.url = element.selectFirst("a.linkalmanga")!!.attr("href")
         manga.title = element.selectFirst("div.nomeserie > span")!!.text()
         return manga
@@ -101,7 +101,7 @@ abstract class AnimeGDRClub : KeiSource() {
         val manga = SManga.create()
         manga.setUrlWithoutDomain("$baseUrl/progetto.php?nome=${element.attr("href").toHttpUrl().queryParameter("nome")}")
         manga.title = element.selectFirst(".titolo")!!.text()
-        manga.thumbnail_url = "$baseUrl/${element.selectFirst("img")!!.attr("src")}"
+        manga.thumbnailUrl = "$baseUrl/${element.selectFirst("img")!!.attr("src")}"
         return manga
     }
 
@@ -110,7 +110,7 @@ abstract class AnimeGDRClub : KeiSource() {
     // Popular/search entries store the site's relative href without a leading slash
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/${manga.url.removePrefix("/")}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -123,10 +123,10 @@ abstract class AnimeGDRClub : KeiSource() {
             url = manga.url
             title = manga.title
             status = when {
-                infoElement.text().contains("In Corso") -> SManga.ONGOING
-                infoElement.text().contains("Concluso") -> SManga.COMPLETED
-                infoElement.text().contains("Interrotto") -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                infoElement.text().contains("In Corso") -> SManga.Status.ONGOING
+                infoElement.text().contains("Concluso") -> SManga.Status.COMPLETED
+                infoElement.text().contains("Interrotto") -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
             genre = infoElement.select("span.generi > a").joinToString(", ") {
                 it.text()
@@ -138,7 +138,7 @@ abstract class AnimeGDRClub : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(element.attr("href").replace("reader", "readerr"))
                 name = element.text()
-                chapter_number = element.text().removePrefix("Capitolo ").trim().toFloatOrNull() ?: 0f
+                chapterNumber = element.text().removePrefix("Capitolo ").trim().toFloatOrNull() ?: 0f
             }
         }.reversed()
 

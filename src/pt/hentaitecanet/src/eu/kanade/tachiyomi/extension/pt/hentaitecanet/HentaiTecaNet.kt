@@ -7,12 +7,12 @@ import eu.kanade.tachiyomi.multisrc.madara.MadaraNoAjax
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.ownTextOrNull
@@ -65,11 +65,11 @@ abstract class HentaiTecaNet :
         return super.getMangaByUrl(url.newBuilder().encodedPath("/$mangaSubString/$slug/").query(null).build())
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga) = fetchRelatedMangaList(manga.url, relatedGenres(manga))
+    override suspend fun getRelatedMangaList(manga: SManga) = getRelatedMangaList(manga.url, relatedGenres(manga))
 
     override fun parseDetails(document: Document, id: String, preserveUrl: String?): SManga = super.parseDetails(document, id, preserveUrl).apply {
         // The details image srcset stops at 386 px, og:image is the original upload
-        thumbnail_url = document.selectFirst("meta[property=og:image]")?.attr("abs:content") ?: thumbnail_url
+        thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("abs:content") ?: thumbnailUrl
         // Type first, the theme appends it
         genre = (listOfNotNull(document.selectFirst(seriesTypeSelector)?.textOrNull()) + genre.orEmpty().split(", "))
             .filter(String::isNotEmpty).distinctBy(String::lowercase).joinToString().ifEmpty { null }

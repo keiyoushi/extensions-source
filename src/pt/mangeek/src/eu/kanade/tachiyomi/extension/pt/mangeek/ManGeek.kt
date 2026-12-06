@@ -1,17 +1,17 @@
 package eu.kanade.tachiyomi.extension.pt.mangeek
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.md5
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -31,12 +31,12 @@ abstract class ManGeek : KeiSource() {
 
     private val apiUrl = "http://geekstations.com.br/api/v2/pt".toHttpUrl()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(
         fetchHome().catalogMangas().map { it.toSManga() },
         hasNextPage = false,
     )
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = MangasPage(
+    override suspend fun getLatestMangaList(page: Int): MangasPage = MangasPage(
         fetchHome().news
             .map { it.manga }
             .distinctBy { it.id }
@@ -49,7 +49,7 @@ abstract class ManGeek : KeiSource() {
         val includedTags = filters.includedTags()
 
         if (normalizedQuery.isBlank() && includedTags.isEmpty()) {
-            return getPopularManga(page)
+            return getPopularMangaList(page)
         }
 
         val mangas = if (normalizedQuery.isBlank()) {
@@ -91,14 +91,14 @@ abstract class ManGeek : KeiSource() {
 
         val manga = SManga.create().apply { this.url = id }
 
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false)
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false)
             .manga()
             .apply { initialized = true }
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.vi.cuutruyen
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -34,7 +34,7 @@ class MangaListItem(
     fun toSManga(useMobileCover: Boolean): SManga = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnail_url = (if (useMobileCover) coverMobileUrl ?: coverUrl else coverUrl).normalizeStorageUrl()
+        thumbnailUrl = (if (useMobileCover) coverMobileUrl ?: coverUrl else coverUrl).normalizeStorageUrl()
     }
 }
 
@@ -54,19 +54,19 @@ class MangaDetailDto(
     fun toSManga(useMobileCover: Boolean): SManga = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnail_url = (if (useMobileCover) coverMobileUrl ?: coverUrl else coverUrl).normalizeStorageUrl()
+        thumbnailUrl = (if (useMobileCover) coverMobileUrl ?: coverUrl else coverUrl).normalizeStorageUrl()
         author = this@MangaDetailDto.author?.name
         genre = tags.joinToString { it.name }
         description = fullDescription.toPlainText()
         status = tags.toStatus()
     }
 
-    private fun List<MangaTagDto>.toStatus(): Int {
+    private fun List<MangaTagDto>.toStatus(): SManga.Status {
         val statusTags = joinToString(" ") { it.name }.lowercase(Locale.ROOT)
         return when {
-            "tạm ngưng" in statusTags -> SManga.ON_HIATUS
-            "hoàn thành" in statusTags -> SManga.COMPLETED
-            else -> SManga.ONGOING
+            "tạm ngưng" in statusTags -> SManga.Status.ON_HIATUS
+            "hoàn thành" in statusTags -> SManga.Status.COMPLETED
+            else -> SManga.Status.ONGOING
         }
     }
 }
@@ -98,7 +98,7 @@ class ChapterDto(
                 append(it)
             }
         }
-        date_upload = Instant.tryParse(createdAt)
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

@@ -142,7 +142,7 @@ def write_keisource_source(f, classname: str) -> None:
 
     f.write("\toverride suspend fun getMangaByUrl(url: HttpUrl): SManga? = null\n\n")
 
-    f.write("\toverride suspend fun fetchMangaUpdate(\n")
+    f.write("\toverride suspend fun getMangaUpdate(\n")
     f.write("\t\tmanga: SManga,\n")
     f.write("\t\tchapters: List<SChapter>,\n")
     f.write("\t\tfetchDetails: Boolean,\n")

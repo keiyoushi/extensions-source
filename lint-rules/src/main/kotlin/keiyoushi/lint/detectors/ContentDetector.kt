@@ -6,22 +6,25 @@ import com.android.tools.lint.detector.api.Detector
 import com.android.tools.lint.detector.api.JavaContext
 import com.android.tools.lint.detector.api.Severity
 import com.android.tools.lint.detector.api.SourceCodeScanner
-import com.intellij.psi.PsiMember
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMethod
 import keiyoushi.lint.BuildScript
-import keiyoushi.lint.SCHAPTER
-import keiyoushi.lint.SMANGA
+import keiyoushi.lint.SCHAPTER_FQNS
+import keiyoushi.lint.SMANGA_FQNS
 import keiyoushi.lint.asCall
 import keiyoushi.lint.issue
 import keiyoushi.lint.loc
+import keiyoushi.lint.modelConstructorArguments
+import keiyoushi.lint.modelField
 import keiyoushi.lint.stringValue
 import org.jetbrains.uast.UBinaryExpression
 import org.jetbrains.uast.UCallExpression
 import org.jetbrains.uast.UClass
 import org.jetbrains.uast.UElement
+import org.jetbrains.uast.UExpression
 import org.jetbrains.uast.ULiteralExpression
 import org.jetbrains.uast.UastBinaryOperator
-import org.jetbrains.uast.tryResolve
+import org.jetbrains.uast.toUElement
 
 /** Stored URLs, descriptions and other values the app or reviewers expect in a given shape. */
 class ContentDetector :
@@ -89,17 +92,17 @@ class ContentDetector :
     }
 
     private fun checkAssignment(context: JavaContext, node: UBinaryExpression) {
-        val target = node.leftOperand.tryResolve() as? PsiMember ?: return
-        val owner = target.containingClass?.qualifiedName ?: return
-        if (owner != SMANGA && owner != SCHAPTER) return
-        val field = target.name?.removePrefix("set")?.replaceFirstChar { it.lowercase() } ?: return
-        val value = node.rightOperand.sourcePsi?.text ?: return
+        val (owner, field) = node.leftOperand.modelField() ?: return
+        val text = node.rightOperand.sourcePsi?.text ?: return
+        checkModelField(context, owner, field, text, node.rightOperand.asCall(), node.sourcePsi ?: return)
+    }
 
+    /** [text], stored in [field] of [owner] by an assignment or a constructor argument; reported on [node]. */
+    private fun checkModelField(context: JavaContext, owner: String, field: String, text: String, call: UCallExpression?, node: PsiElement) {
         if (field == "url") {
-            val call = node.rightOperand.asCall()
             val absolute = call?.methodName == "absUrl" ||
                 (call?.methodName == "attr" && call.valueArguments.firstOrNull().stringValue()?.startsWith("abs:") == true) ||
-                ABSOLUTE.containsMatchIn(value)
+                ABSOLUTE.containsMatchIn(text)
             if (absolute) {
                 context.report(
                     ABSOLUTE_URL,
@@ -108,7 +111,7 @@ class ContentDetector :
                     "Store the ID/slug or a relative path (`setUrlWithoutDomain`), not an absolute URL",
                 )
             }
-            if (FRAGMENT.containsMatchIn(value)) {
+            if (FRAGMENT.containsMatchIn(text)) {
                 context.report(
                     URL_FRAGMENT,
                     node,
@@ -118,7 +121,7 @@ class ContentDetector :
             }
         }
 
-        if (owner == SCHAPTER && field == "name" && TITLE_STRIP.containsMatchIn(value)) {
+        if (owner in SCHAPTER_FQNS && field == "name" && TITLE_STRIP.containsMatchIn(text)) {
             context.report(
                 STRIP_MANGA_TITLE,
                 node,
@@ -164,7 +167,7 @@ class ContentDetector :
                 if (separator != "/" && separator != "?") return
                 val receiver = node.receiver?.sourcePsi?.text ?: return
                 // Stored SManga/SChapter urls are relative paths or slugs, which HttpUrl can't parse
-                val storedUrl = (node.receiver?.tryResolve() as? PsiMember)?.containingClass?.qualifiedName in setOf(SMANGA, SCHAPTER)
+                val storedUrl = node.receiver?.modelField() != null
                 if (!storedUrl && URL_RECEIVER.containsMatchIn(receiver)) {
                     context.report(
                         URL_STRING_SPLIT,
@@ -177,15 +180,22 @@ class ContentDetector :
         }
     }
 
-    override fun getApplicableConstructorTypes(): List<String> = listOf("java.util.zip.ZipInputStream")
+    override fun getApplicableConstructorTypes(): List<String> = listOf("java.util.zip.ZipInputStream") + SMANGA_FQNS + SCHAPTER_FQNS
 
     override fun visitConstructor(context: JavaContext, node: UCallExpression, constructor: PsiMethod) {
-        context.report(
-            ZIP_INPUT_STREAM,
-            node,
-            context.loc(node),
-            "Use `client.zipDirectory`/`readZipEntry` from `keiyoushi.zip`, which read single entries with Range requests",
-        )
+        val owner = constructor.containingClass?.qualifiedName ?: return
+        if (owner == "java.util.zip.ZipInputStream") {
+            context.report(
+                ZIP_INPUT_STREAM,
+                node,
+                context.loc(node),
+                "Use `client.zipDirectory`/`readZipEntry` from `keiyoushi.zip`, which read single entries with Range requests",
+            )
+            return
+        }
+        modelConstructorArguments(node, constructor).forEach { (field, value) ->
+            checkModelField(context, owner, field, value.text, (value.toUElement() as? UExpression).asCall(), value)
+        }
     }
 
     companion object {

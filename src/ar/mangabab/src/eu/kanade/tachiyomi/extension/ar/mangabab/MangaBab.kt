@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ar.mangabab
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -21,10 +21,10 @@ import org.jsoup.nodes.Element
 @Source
 abstract class MangaBab : KeiSource() {
     // ============================== Popular ===============================
-    override suspend fun getPopularManga(page: Int): MangasPage = parseListing(client.get(listingUrl("11", page).toHttpUrl(), Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseListing(client.get(listingUrl("11", page).toHttpUrl(), Fetch.DOCUMENT).asJsoup())
 
     // =============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseListing(client.get(listingUrl("-1", page).toHttpUrl(), Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseListing(client.get(listingUrl("-1", page).toHttpUrl(), Fetch.DOCUMENT).asJsoup())
 
     // =============================== Search ===============================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -65,7 +65,7 @@ abstract class MangaBab : KeiSource() {
         return SManga.create().apply {
             setUrlWithoutDomain(link)
             this.title = title
-            thumbnail_url = selectFirst("img[data-original]")?.attr("abs:data-original")
+            thumbnailUrl = selectFirst("img[data-original]")?.attr("abs:data-original")
                 ?: selectFirst("img[src]")?.attr("abs:src")
         }
     }
@@ -77,7 +77,7 @@ abstract class MangaBab : KeiSource() {
     }
 
     // ===================== Details + Chapters (update) ====================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -89,7 +89,7 @@ abstract class MangaBab : KeiSource() {
 
     private fun parseMangaDetails(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst("h1.font-haffer, h1")!!.text()
-        thumbnail_url = document.selectFirst("img[src*='mangaonl.com'], img[src*='covers/']")
+        thumbnailUrl = document.selectFirst("img[src*='mangaonl.com'], img[src*='covers/']")
             ?.attr("abs:src")
             ?: document.selectFirst("meta[property='og:image']")?.attr("content")
         status = document.selectFirst("p:contains(الحالة)")?.selectFirst("span[class]")?.text()
@@ -104,11 +104,11 @@ abstract class MangaBab : KeiSource() {
     }
 
     private fun String?.parseStatus() = when {
-        this == null -> SManga.UNKNOWN
-        contains("مستمر", ignoreCase = true) -> SManga.ONGOING
-        contains("مكتمل", ignoreCase = true) || contains("النهاية", ignoreCase = true) -> SManga.COMPLETED
-        contains("متوقف", ignoreCase = true) -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+        this == null -> SManga.Status.UNKNOWN
+        contains("مستمر", ignoreCase = true) -> SManga.Status.ONGOING
+        contains("مكتمل", ignoreCase = true) || contains("النهاية", ignoreCase = true) -> SManga.Status.COMPLETED
+        contains("متوقف", ignoreCase = true) -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     // ============================== Chapters ==============================
@@ -126,7 +126,7 @@ abstract class MangaBab : KeiSource() {
             name = selectFirst(".font-semibold")?.text()
                 ?: selectFirst("p")?.text()
                 ?: url.substringAfterLast("/")
-            date_upload = selectFirst(".text-lightgray")?.text().parseRelativeDate()
+            dateUpload = selectFirst(".text-lightgray")?.text().parseRelativeDate()
         }
     }
 

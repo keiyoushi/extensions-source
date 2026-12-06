@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.id.mgkomik
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -21,7 +21,7 @@ import java.util.Calendar
 abstract class MGKomik : KeiSource() {
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addPathSegment("komik")
             .addPathSegment("")
@@ -35,7 +35,7 @@ abstract class MGKomik : KeiSource() {
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addPathSegment("komik")
             .addPathSegment("")
@@ -121,7 +121,7 @@ abstract class MGKomik : KeiSource() {
                 url = path
                 title = element.selectFirst("img.manga-cover")?.attr("alt")
                     ?: element.selectFirst(".manga-title")?.text()!!
-                thumbnail_url = element.selectFirst("img.manga-cover")?.attr("abs:src")
+                thumbnailUrl = element.selectFirst("img.manga-cover")?.attr("abs:src")
             }
         }.distinctBy { it.url }
 
@@ -134,13 +134,13 @@ abstract class MGKomik : KeiSource() {
     private fun parseMangaDetails(document: Document, manga: SManga): SManga = SManga.create().apply {
         url = manga.url
         title = document.selectFirst(".manga-title")?.text() ?: manga.title
-        thumbnail_url = document.selectFirst("img.manga-cover-large")?.attr("abs:src") ?: manga.thumbnail_url
+        thumbnailUrl = document.selectFirst("img.manga-cover-large")?.attr("abs:src") ?: manga.thumbnailUrl
         description = document.selectFirst("#sinopsisContainer p, .manga-description .sinopsis-wrapper p")?.text()
         genre = document.select(".genre-tag").joinToString { it.text().trim() }
         status = when {
-            document.selectFirst(".status-Ongoing, .status-ongoing") != null -> SManga.ONGOING
-            document.selectFirst(".status-Completed, .status-completed") != null -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            document.selectFirst(".status-Ongoing, .status-ongoing") != null -> SManga.Status.ONGOING
+            document.selectFirst(".status-Completed, .status-completed") != null -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         initialized = true
     }
@@ -154,7 +154,7 @@ abstract class MGKomik : KeiSource() {
             SChapter.create().apply {
                 url = path
                 name = link.selectFirst(".chapter-number")?.text() ?: link.text()
-                date_upload = parseRelativeDate(link.selectFirst(".chapter-date")?.text().orEmpty())
+                dateUpload = parseRelativeDate(link.selectFirst(".chapter-date")?.text().orEmpty())
             }
         }
     }
@@ -165,7 +165,7 @@ abstract class MGKomik : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter): String = getUrl(chapter.url)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

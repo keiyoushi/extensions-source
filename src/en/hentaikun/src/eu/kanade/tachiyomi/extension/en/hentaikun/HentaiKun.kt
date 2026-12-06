@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.hentaikun
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -46,7 +46,7 @@ abstract class HentaiKun : KeiSource() {
 
     // =============================== Popular ================================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val pageStr = if (page > 1) "$page/" else ""
         val document = client.get("$baseUrl/manga/manga-list/most-viewed/$pageStr", Fetch.DOCUMENT).asJsoup()
         return MangasPage(
@@ -57,7 +57,7 @@ abstract class HentaiKun : KeiSource() {
 
     // =============================== Latest =================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val pageStr = if (page > 1) "$page/" else ""
         val document = client.get("$baseUrl/manga/manga-list/last-updated/$pageStr", Fetch.DOCUMENT).asJsoup()
         return MangasPage(
@@ -75,7 +75,7 @@ abstract class HentaiKun : KeiSource() {
         val document = if (query.isNotBlank()) {
             client.get("$baseUrl/manga/search/$searchType/${query.trim()}/$pageStr", Fetch.DOCUMENT).asJsoup()
         } else {
-            return getPopularManga(page)
+            return getPopularMangaList(page)
         }
         val hasNextPage = document.selectFirst("ul.pagination li[aria-label=Next]") != null
 
@@ -94,7 +94,7 @@ abstract class HentaiKun : KeiSource() {
         title = document.selectFirst("div.single_title h1")?.text()
             ?: throw Exception("Title not found")
 
-        thumbnail_url = document.selectFirst("meta[property='og:image']")?.absUrl("content")
+        thumbnailUrl = document.selectFirst("meta[property='og:image']")?.absUrl("content")
 
         author = document.select("h2:has(strong:contains(Artist)) a")
             .joinToString { it.text() }
@@ -108,8 +108,8 @@ abstract class HentaiKun : KeiSource() {
             addAll(tags)
         }.joinToString().ifEmpty { null }
 
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         initialized = true
     }
 
@@ -121,12 +121,12 @@ abstract class HentaiKun : KeiSource() {
             setUrlWithoutDomain(anchor.absUrl("href"))
             val row = anchor.closest("tr")
             val dateText = row?.selectFirst("td:last-child h6")?.text()
-            date_upload = dateFormat.tryParseDate(dateText)
-            chapter_number = chapterNumberRegex.find(name)?.groupValues?.get(1)?.toFloatOrNull() ?: 1f
+            dateUpload = dateFormat.tryParseDate(dateText)
+            chapterNumber = chapterNumberRegex.find(name)?.groupValues?.get(1)?.toFloatOrNull() ?: 1f
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -166,7 +166,7 @@ abstract class HentaiKun : KeiSource() {
             SManga.create().apply {
                 title = anchor.text()
                 setUrlWithoutDomain(anchor.absUrl("href"))
-                thumbnail_url = Jsoup.parseBodyFragment(anchor.attr("title"), baseUrl)
+                thumbnailUrl = Jsoup.parseBodyFragment(anchor.attr("title"), baseUrl)
                     .selectFirst("img")?.absUrl("src")
             }
         }
@@ -178,7 +178,7 @@ abstract class HentaiKun : KeiSource() {
             SManga.create().apply {
                 title = overlayAnchor.text()
                 setUrlWithoutDomain(overlayAnchor.absUrl("href"))
-                thumbnail_url = div.selectFirst("img.img-responsive")?.absUrl("src")
+                thumbnailUrl = div.selectFirst("img.img-responsive")?.absUrl("src")
             }
         }
     }

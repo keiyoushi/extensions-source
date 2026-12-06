@@ -2,10 +2,10 @@ package eu.kanade.tachiyomi.extension.id.kumopoi
 
 import eu.kanade.tachiyomi.multisrc.aesir.Aesir
 import eu.kanade.tachiyomi.multisrc.aesir.ChapterDto
-import eu.kanade.tachiyomi.source.model.SChapter
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.toJsonElement
 

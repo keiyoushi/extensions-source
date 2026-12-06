@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.en.myhentaigallery
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -23,11 +23,11 @@ import org.jsoup.nodes.Element
 abstract class MyHentaiGallery : KeiSource() {
     // =============================== Popular ================================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseComicListing("$baseUrl/views/$page".toHttpUrl())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseComicListing("$baseUrl/views/$page".toHttpUrl())
 
     // =============================== Latest =================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseComicListing("$baseUrl/gpage/$page".toHttpUrl())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseComicListing("$baseUrl/gpage/$page".toHttpUrl())
 
     // =============================== Search =================================
 
@@ -99,7 +99,7 @@ abstract class MyHentaiGallery : KeiSource() {
             SManga.create().apply {
                 title = element.selectFirst("h2")!!.text()
                 setUrlWithoutDomain(element.selectFirst("a")!!.attr("href"))
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")?.encodeSpaces()
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")?.encodeSpaces()
             }
         }
 
@@ -109,7 +109,7 @@ abstract class MyHentaiGallery : KeiSource() {
 
     // =========================== Manga Details ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -141,8 +141,8 @@ abstract class MyHentaiGallery : KeiSource() {
                     parodies.map { "$PARODY_GENRE_PREFIX$it" }
                 ).joinToString()
             artist = artists.joinToString()
-            thumbnail_url = document.selectFirst(".comic-listing .comic-inner img")?.absUrl("src")?.encodeSpaces()
-            status = SManga.COMPLETED
+            thumbnailUrl = document.selectFirst(".comic-listing .comic-inner img")?.absUrl("src")?.encodeSpaces()
+            status = SManga.Status.COMPLETED
             description = buildString {
                 info.select("div:containsOwn(groups) a")
                     .takeIf { it.isNotEmpty() }

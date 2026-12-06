@@ -2,14 +2,14 @@ package eu.kanade.tachiyomi.multisrc.zmanga
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.get
 import keiyoushi.utils.string
@@ -44,7 +44,7 @@ abstract class ZManga : KeiSource() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/$searchPath/${pagePathSegment(page)}?order=popular", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(popularMangaSelector()).map { element ->
             popularMangaFromElement(element)
@@ -58,14 +58,14 @@ abstract class ZManga : KeiSource() {
     open fun popularMangaFromElement(element: Element): SManga = SManga.create().apply {
         setUrlWithoutDomain(element.select("div.flexbox2-content a").attr("abs:href"))
         title = element.select("div.flexbox2-title > span").first()!!.text()
-        thumbnail_url = element.select("img").attr("abs:src")
+        thumbnailUrl = element.select("img").attr("abs:src")
     }
 
     open fun popularMangaNextPageSelector() = "div.pagination .next"
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/$searchPath/${pagePathSegment(page)}?order=update", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(latestUpdatesSelector()).map { element ->
             latestUpdatesFromElement(element)
@@ -139,7 +139,7 @@ abstract class ZManga : KeiSource() {
 
     // ============================== Details ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -158,7 +158,7 @@ abstract class ZManga : KeiSource() {
 
     open fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
         val thumb = document.select("div.series-thumb img")
-        thumbnail_url = thumb.attr("data-lazy-src").takeIf { it.isNotBlank() }
+        thumbnailUrl = thumb.attr("data-lazy-src").takeIf { it.isNotBlank() }
             ?: thumb.attr("abs:src")
         author = document.select(".series-infolist li:contains(Author) span").text()
         artist = document.select(".series-infolist li:contains(Artist) span").text()
@@ -197,7 +197,7 @@ abstract class ZManga : KeiSource() {
     open fun chapterFromElement(element: Element): SChapter = SChapter.create().apply {
         setUrlWithoutDomain(element.attr("abs:href"))
         name = element.select("span").first()!!.ownText()
-        date_upload = parseDate(element.select("span.date").text())
+        dateUpload = parseDate(element.select("span.date").text())
     }
 
     protected open fun parseDate(dateString: String): Long = try {
@@ -268,12 +268,12 @@ abstract class ZManga : KeiSource() {
 
     protected fun pagePathSegment(page: Int): String = if (page > 1) "page/$page/" else ""
 
-    private fun parseStatus(status: String?): Int {
-        val lowerCaseStatus = status?.lowercase() ?: return SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status {
+        val lowerCaseStatus = status?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            lowerCaseStatus.contains("ongoing") -> SManga.ONGOING
-            lowerCaseStatus.contains("completed") -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            lowerCaseStatus.contains("ongoing") -> SManga.Status.ONGOING
+            lowerCaseStatus.contains("completed") -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

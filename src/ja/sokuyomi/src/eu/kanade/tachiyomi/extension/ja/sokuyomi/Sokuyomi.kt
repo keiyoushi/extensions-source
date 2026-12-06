@@ -6,15 +6,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.GraphQLErrorInterceptor
 import keiyoushi.utils.GraphQLException
 import keiyoushi.utils.firstInstance
@@ -63,7 +63,7 @@ abstract class Sokuyomi :
 
     override fun Headers.Builder.configureHeaders() = set("Client-Version", LocalDate.now(jst).format(clientVersionFormat))
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.post(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.post(
         apiUrl,
         Fetch.XHR,
         graphQLBody(
@@ -73,7 +73,7 @@ abstract class Sokuyomi :
         ),
     ).toMangasPage()
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = client.post(
+    override suspend fun getLatestMangaList(page: Int): MangasPage = client.post(
         apiUrl,
         Fetch.XHR,
         graphQLBody(
@@ -110,7 +110,7 @@ abstract class Sokuyomi :
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/comics/${manga.url}/detail/"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

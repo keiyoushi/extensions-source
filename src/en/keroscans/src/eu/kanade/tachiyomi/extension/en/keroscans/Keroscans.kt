@@ -4,15 +4,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
@@ -38,9 +38,9 @@ abstract class Keroscans :
 
     private val preferences by getPreferencesLazy()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getApiMangasPage(page, "popular")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getApiMangasPage(page, "popular")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getApiMangasPage(page, "latest")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getApiMangasPage(page, "latest")
 
     private suspend fun getApiMangasPage(page: Int, sort: String): MangasPage = getMangasPage(
         "$baseUrl/series".toHttpUrl().newBuilder()
@@ -73,7 +73,7 @@ abstract class Keroscans :
                 SManga.create().apply {
                     title = a.selectFirst("h3")!!.text().trim()
                     url = a.attr("href")
-                    thumbnail_url = cover.selectFirst("img")?.absUrl("src")
+                    thumbnailUrl = cover.selectFirst("img")?.absUrl("src")
                     memo = buildJsonObject {
                         put("id", url)
                         put("slug", url.substringAfterLast('/'))
@@ -106,7 +106,7 @@ abstract class Keroscans :
         }.orEmpty()
 
         title = document.selectFirst("#series-title")!!.text().trim()
-        thumbnail_url = document.selectFirst("section[aria-label=\"Cover\"] img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("section[aria-label=\"Cover\"] img")?.absUrl("src")
         url = "/series/comic/$slug"
         memo = buildJsonObject {
             put("id", url)
@@ -145,7 +145,7 @@ abstract class Keroscans :
         }.build()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -173,8 +173,8 @@ abstract class Keroscans :
             if (isLocked) {
                 name = "\uD83D\uDD12 $name"
             }
-            date_upload = Instant.tryParse(selectFirst("time")?.attr("datetime"))
-            chapter_number = numberString.toFloat()
+            dateUpload = Instant.tryParse(selectFirst("time")?.attr("datetime"))
+            chapterNumber = numberString.toFloat()
             url = a.attr("href")
             memo = buildJsonObject {
                 put("id", url)
@@ -267,12 +267,12 @@ abstract class Keroscans :
         return "$baseUrl/series/comic/$slug/chapter/$number"
     }
 
-    private fun String?.toSMangaStatus(): Int = when (this) {
-        "Ongoing" -> SManga.ONGOING
-        "Completed" -> SManga.COMPLETED
-        "Hiatus" -> SManga.ON_HIATUS
-        "Cancelled" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun String?.toSMangaStatus(): SManga.Status = when (this) {
+        "Ongoing" -> SManga.Status.ONGOING
+        "Completed" -> SManga.Status.COMPLETED
+        "Hiatus" -> SManga.Status.ON_HIATUS
+        "Cancelled" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     companion object {

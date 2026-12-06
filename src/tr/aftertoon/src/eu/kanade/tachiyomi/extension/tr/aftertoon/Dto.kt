@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.tr.aftertoon
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -28,7 +28,7 @@ class CatalogSeriesDto(
     fun toSManga() = SManga.create().apply {
         url = "/manga/$slug"
         title = this@CatalogSeriesDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
     }
 }
 
@@ -42,7 +42,7 @@ class PopularSeriesDto(
     fun toSManga() = SManga.create().apply {
         url = "/manga/$slug"
         title = this@PopularSeriesDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
     }
 }
 
@@ -63,10 +63,10 @@ class SeriesDto(
     private val description: String? = null,
     private val genres: List<GenreDto>,
 ) {
-    fun toSManga(author: String?, status: Int) = SManga.create().apply {
+    fun toSManga(author: String?, status: SManga.Status) = SManga.create().apply {
         url = "/manga/$slug"
         title = this@SeriesDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         this.author = author
         this.status = status
         genre = genres.joinToString { it.name }.ifEmpty { null }
@@ -87,7 +87,7 @@ class ChapterDto(
     fun toSChapter(seriesSlug: String) = SChapter.create().apply {
         url = "/manga/$seriesSlug/$slug"
         name = title
-        date_upload = DATE_FORMAT.tryParseDate(timeAgo, ZONE)
+        dateUpload = DATE_FORMAT.tryParseDate(timeAgo, ZONE)
     }
 
     companion object {

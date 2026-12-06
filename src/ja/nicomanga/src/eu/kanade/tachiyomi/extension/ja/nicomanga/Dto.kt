@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.nicomanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.toMarkdown
 import kotlinx.serialization.SerialName
@@ -40,7 +40,7 @@ class NListManga(
     fun toSManga() = SManga.create().apply {
         title = name
         url = mangaUrl.toHttpUrlOrNull()?.encodedPath ?: mangaUrl
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }
 
@@ -65,14 +65,14 @@ class NManga(
 ) {
     fun toSManga(baseUrl: String) = SManga.create().apply {
         title = name
-        thumbnail_url = cover
+        thumbnailUrl = cover
         author = authorsList.takeIf { it.isNotEmpty() }?.joinToString { it.name }
         artist = artists?.ifEmpty { null } ?: authorsList.firstOrNull()?.name
         genre = genresList.takeIf { it.isNotEmpty() }?.joinToString { it.name }
         status = when (statusText?.lowercase()) {
-            "on going", "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "on going", "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         val desc = this@NManga.description
             ?.takeIf { it.isNotBlank() }
@@ -95,7 +95,7 @@ class NChapter(
     fun toSChapter() = SChapter.create().apply {
         url = chapterUrl.toHttpUrlOrNull()?.encodedPath ?: chapterUrl
         name = title?.takeIf { it.isNotBlank() } ?: "Chapter ${chapter.orEmpty()}"
-        date_upload = updatedAt?.times(1000L) ?: 0L
+        dateUpload = updatedAt?.times(1000L) ?: 0L
     }
 }
 

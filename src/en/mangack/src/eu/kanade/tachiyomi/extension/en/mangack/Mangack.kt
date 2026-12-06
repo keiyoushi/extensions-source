@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.en.mangack
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -35,7 +35,7 @@ abstract class Mangack : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = mangaListUrlBuilder(page)
             .addQueryParameter("orderby", "date")
             .addQueryParameter("order", "desc")
@@ -47,7 +47,7 @@ abstract class Mangack : KeiSource() {
 
     // The REST `orderby=modified` reflects any edit to the manga post, not just
     // chapter publication, so we scrape /updates/ for true latest-by-chapter.
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val path = if (page <= 1) "/updates/" else "/updates/page/$page/"
         val document = client.get(baseUrl + path, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".latestmanga .Latest_chapter_update").mapNotNull { card ->
@@ -55,7 +55,7 @@ abstract class Mangack : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.attr("abs:href"))
                 title = link.attr("title").ifBlank { link.text() }
-                thumbnail_url = card.selectFirst("img")?.imgAttr()
+                thumbnailUrl = card.selectFirst("img")?.imgAttr()
             }
         }
         val hasNextPage = document.selectFirst(".pagination a.next, a.next.page-numbers") != null
@@ -85,7 +85,7 @@ abstract class Mangack : KeiSource() {
         val list = response.parseAs<List<MangaDto>>().map { dto ->
             SManga.create().apply {
                 title = dto.title()
-                thumbnail_url = dto.coverUrl()
+                thumbnailUrl = dto.coverUrl()
                 setUrlWithoutDomain(dto.link())
             }
         }
@@ -94,7 +94,7 @@ abstract class Mangack : KeiSource() {
 
     // ============================== Details ================================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -116,7 +116,7 @@ abstract class Mangack : KeiSource() {
                 ?: doc.selectFirst("meta[property=og:title]")?.attr("content")?.removeSuffix(" mangack")
                 ?: throw Exception("Title not found")
 
-            thumbnail_url = doc.selectFirst("meta[property=og:image]")?.attr("content")
+            thumbnailUrl = doc.selectFirst("meta[property=og:image]")?.attr("content")
                 ?: article?.selectFirst("figure img, .mediumthumbnail1 img")?.imgAttr()
 
             val typeName = articleClasses
@@ -175,7 +175,7 @@ abstract class Mangack : KeiSource() {
             val link = li.selectFirst("a.title, a[href*=/chapter/]")!!
             setUrlWithoutDomain(link.attr("abs:href"))
             name = link.ownText().ifEmpty { link.text() }
-            date_upload = parseChapterDate(li.selectFirst(".entry-date")?.text())
+            dateUpload = parseChapterDate(li.selectFirst(".entry-date")?.text())
         }
     }
 
@@ -232,12 +232,12 @@ abstract class Mangack : KeiSource() {
 
     // =============================== Helpers ===============================
 
-    private fun parseStatus(slug: String?): Int = when (slug?.lowercase(Locale.ROOT)) {
-        "ongoing", "publishing", "updating" -> SManga.ONGOING
-        "completed", "complete", "finished" -> SManga.COMPLETED
-        "hiatus", "on-hiatus", "on-hold" -> SManga.ON_HIATUS
-        "cancelled", "canceled", "dropped" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(slug: String?): SManga.Status = when (slug?.lowercase(Locale.ROOT)) {
+        "ongoing", "publishing", "updating" -> SManga.Status.ONGOING
+        "completed", "complete", "finished" -> SManga.Status.COMPLETED
+        "hiatus", "on-hiatus", "on-hold" -> SManga.Status.ON_HIATUS
+        "cancelled", "canceled", "dropped" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun String.humanizeSlug(): String = split('-')

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ja.nikkangecchan
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import okhttp3.Request
 
@@ -17,7 +17,7 @@ import okhttp3.Request
 abstract class Nikkangecchan : KeiSource() {
 
     override val supportsLatest = false
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".contentInner > figure").mapNotNull { element ->
             val imgBox = element.selectFirst(".imgBox")
@@ -28,7 +28,7 @@ abstract class Nikkangecchan : KeiSource() {
 
             SManga.create().apply {
                 title = mangaTitle
-                thumbnail_url = imgBox.selectFirst("a > img")?.attr("abs:src")
+                thumbnailUrl = imgBox.selectFirst("a > img")?.attr("abs:src")
                 setUrlWithoutDomain(mangaUrl)
             }
         }
@@ -38,11 +38,11 @@ abstract class Nikkangecchan : KeiSource() {
 
     // Does not have search, use complete list (in popular) instead.
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val filtered = getPopularManga(page).mangas.filter { it.title.contains(query, ignoreCase = true) }
+        val filtered = getPopularMangaList(page).mangas.filter { it.title.contains(query, ignoreCase = true) }
         return MangasPage(filtered, false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -57,7 +57,7 @@ abstract class Nikkangecchan : KeiSource() {
             author = detailBox.selectFirst(".author")?.text()
             artist = author
             description = document.selectFirst(".description")?.text()
-            status = SManga.ONGOING
+            status = SManga.Status.ONGOING
         }
 
         val chapterList = document.select(".episodeBox").mapNotNull { element ->
@@ -67,7 +67,7 @@ abstract class Nikkangecchan : KeiSource() {
 
             SChapter.create().apply {
                 name = if (dataTitle.isNotEmpty()) "$title - $dataTitle" else title
-                chapter_number = title.toFloatOrNull() ?: -1f
+                chapterNumber = title.toFloatOrNull() ?: -1f
                 scanlator = "Akita Publishing"
 
                 val dataSrc = episodePage.attr("abs:data-src").ifEmpty { baseUrl + episodePage.attr("data-src") }
@@ -86,5 +86,5 @@ abstract class Nikkangecchan : KeiSource() {
         .header("Referer", baseUrl + page.url.substringBeforeLast("/"))
         .build()
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 }

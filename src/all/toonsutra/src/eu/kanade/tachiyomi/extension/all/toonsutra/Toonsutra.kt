@@ -8,10 +8,6 @@ import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
@@ -19,7 +15,11 @@ import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.get
@@ -69,8 +69,8 @@ abstract class Toonsutra :
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3) { it.host == apiHost }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
-        if (page > 1) return getLatestUpdates(page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
+        if (page > 1) return getLatestMangaList(page)
         val url = apiUrl.newBuilder()
             .addPathSegments("v4.0/comic/get-editor-setting-list")
             .addQueryParameter("filter[language_id]", languageId.toString())
@@ -80,11 +80,11 @@ abstract class Toonsutra :
             .distinctBy { it.id }
             .map { it.toSManga() }
         // The site features nothing for some languages: their home is the catalogue
-        if (mangas.isEmpty()) return getLatestUpdates(page)
+        if (mangas.isEmpty()) return getLatestMangaList(page)
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = apiUrl.newBuilder().apply {
@@ -111,7 +111,7 @@ abstract class Toonsutra :
         return fetchDetails(comic).apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

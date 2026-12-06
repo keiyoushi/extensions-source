@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.mangamo
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -36,12 +36,12 @@ class SeriesDto(
             .build()
         genre = genres?.joinToString { it.name }
         status = when (releaseStatusTag) {
-            "Ongoing" -> SManga.ONGOING
-            "series-complete", "Completed" -> SManga.COMPLETED
-            "Paused" -> SManga.ON_HIATUS
-            else -> if (ongoing == true) SManga.ONGOING else SManga.UNKNOWN
+            "Ongoing" -> SManga.Status.ONGOING
+            "series-complete", "Completed" -> SManga.Status.COMPLETED
+            "Paused" -> SManga.Status.ON_HIATUS
+            else -> if (ongoing == true) SManga.Status.ONGOING else SManga.Status.UNKNOWN
         }
-        thumbnail_url = titleArt
+        thumbnailUrl = titleArt
         initialized = true
     }
 }
@@ -78,8 +78,8 @@ class ChapterDto(
         return SChapter.create().apply {
             url = "?$SERIES_QUERY_PARAM=$seriesId&$CHAPTER_QUERY_PARAM=$id"
             this.name = name + suffix
-            chapter_number = chapterNumber
-            createdAt?.let { date_upload = it }
+            this.chapterNumber = chapterNumber
+            createdAt?.let { dateUpload = it }
         }
     }
 }

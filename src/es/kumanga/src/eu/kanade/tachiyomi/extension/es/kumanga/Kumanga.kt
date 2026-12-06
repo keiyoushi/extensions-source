@@ -3,16 +3,16 @@ package eu.kanade.tachiyomi.extension.es.kumanga
 import android.webkit.WebResourceResponse
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.asJsoup
@@ -38,15 +38,15 @@ abstract class Kumanga : KeiSource() {
 
     private val redirectClient by lazy { client.newBuilder().followRedirects(false).build() }
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".update_item h4 a").map { element ->
             SManga.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
                 title = element.text()
-                thumbnail_url = coverUrl(url.toMangaId())
+                thumbnailUrl = coverUrl(url.toMangaId())
             }
         }.distinctBy { it.url }
         return MangasPage(mangas, false)
@@ -67,7 +67,7 @@ abstract class Kumanga : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(element.attr("onclick").substringAfter("'").substringBefore("'"))
                 title = element.selectFirst(".km-title-p-card")!!.text()
-                thumbnail_url = element.selectFirst("img.km-img-crd")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img.km-img-crd")?.absUrl("src")
             }
         }
         val hasNextPage = document.selectFirst(".section-nav-pagination a[href]:has(.fa-chevron-right)") != null
@@ -91,7 +91,7 @@ abstract class Kumanga : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -104,7 +104,7 @@ abstract class Kumanga : KeiSource() {
 
     private fun parseDetails(document: Document) = SManga.create().apply {
         title = document.selectFirst("h1.media-name__main")!!.ownText()
-        thumbnail_url = document.selectFirst("img.lazy-loaded")?.absUrl("data-src")
+        thumbnailUrl = document.selectFirst("img.lazy-loaded")?.absUrl("data-src")
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#idesc")?.textOrNull()?.takeIf { it != "Sin descripción." })
             .altTitles(document.selectFirst(".media-name__alt")?.text()?.split(", ").orEmpty(), "Nombres alternativos")
@@ -112,10 +112,10 @@ abstract class Kumanga : KeiSource() {
         genre = (listOfNotNull(document.infoValue("Tipo")) + document.select(".media-cats a").map { it.text() })
             .joinToString().ifEmpty { null }
         status = when (document.infoValue("Estado")?.lowercase()) {
-            "en emisión" -> SManga.ONGOING
-            "finalizado" -> SManga.COMPLETED
-            "abandonado" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "en emisión" -> SManga.Status.ONGOING
+            "finalizado" -> SManga.Status.COMPLETED
+            "abandonado" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

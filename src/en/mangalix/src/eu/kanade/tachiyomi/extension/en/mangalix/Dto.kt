@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.mangalix
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.LocalDate
@@ -26,7 +26,7 @@ internal class MangaDto(
     fun toSManga(baseUrl: String): SManga = SManga.create().apply {
         url = slug
         title = this@MangaDto.title
-        thumbnail_url = coverImage.takeIf { it.isNotBlank() }?.let {
+        thumbnailUrl = coverImage.takeIf { it.isNotBlank() }?.let {
             when {
                 it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) -> it
                 it.startsWith("//") -> "https:$it"
@@ -61,15 +61,15 @@ internal fun String?.toMangaTimestamp(): Long = this?.let { value ->
         .getOrDefault(0L)
 } ?: 0L
 
-private fun String.toMangaStatus(): Int = when (
+private fun String.toMangaStatus(): SManga.Status = when (
     lowercase(Locale.ROOT)
         .trim()
         .replace("-", " ")
         .replace(Regex("""\s+"""), " ")
 ) {
-    "ongoing", "publishing", "releasing", "active" -> SManga.ONGOING
-    "completed", "complete", "finished" -> SManga.COMPLETED
-    "hiatus", "on hiatus", "paused" -> SManga.ON_HIATUS
-    "cancelled", "canceled", "dropped", "axed", "discontinued" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+    "ongoing", "publishing", "releasing", "active" -> SManga.Status.ONGOING
+    "completed", "complete", "finished" -> SManga.Status.COMPLETED
+    "hiatus", "on hiatus", "paused" -> SManga.Status.ON_HIATUS
+    "cancelled", "canceled", "dropped", "axed", "discontinued" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }

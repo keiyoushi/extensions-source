@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.vi.lorangeteam
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -36,9 +36,9 @@ abstract class LorangeTeam : KeiSource() {
     override val supportsFilterFetching = true
 
     // The catalogue has no sort option: it is always in alphabetical order
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/truyen".toHttpUrl().newBuilder().apply {
@@ -68,10 +68,10 @@ abstract class LorangeTeam : KeiSource() {
         val segments = url.pathSegments.filter { it.isNotEmpty() }
         if (!url.isSiteUrl() || segments.size < 2 || segments[0] != "truyen") return null
         val manga = SManga.create().apply { this.url = "/truyen/${segments[1]}" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -109,24 +109,24 @@ abstract class LorangeTeam : KeiSource() {
         return SManga.create().apply {
             setUrlWithoutDomain(absUrl("href"))
             title = selectFirst("h3")!!.text()
-            thumbnail_url = selectFirst("img")?.absUrl("src")
+            thumbnailUrl = selectFirst("img")?.absUrl("src")
         }
     }
 
     private fun Document.toSManga(mangaUrl: String) = SManga.create().apply {
         url = mangaUrl
         title = selectFirst("main h1")!!.text()
-        thumbnail_url = selectFirst("main img")?.absUrl("src")
+        thumbnailUrl = selectFirst("main img")?.absUrl("src")
         genre = select("span:containsOwn(Thể loại) + div a.tag-pill")
             .mapNotNull { it.textOrNull() }
             .distinct()
             .joinToString()
             .ifEmpty { null }
         status = when (selectFirst("span:containsOwn(Trạng thái) + span")?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(selectFirst("section:has(h2:contains(Nội dung)) > p"))
@@ -137,7 +137,7 @@ abstract class LorangeTeam : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             name = link.selectFirst("span.font-semibold")!!.text()
-            date_upload = parseRelativeDate(link.selectFirst("span.text-xs")?.text())
+            dateUpload = parseRelativeDate(link.selectFirst("span.text-xs")?.text())
         }
     }
 

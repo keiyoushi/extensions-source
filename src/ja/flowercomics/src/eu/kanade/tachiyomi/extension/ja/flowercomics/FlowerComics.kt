@@ -4,15 +4,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstance
@@ -35,13 +35,13 @@ abstract class FlowerComics :
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(ImageInterceptor())
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val data = client.get("$baseUrl/ranking", rscHeaders, Fetch.XHR).extractNextJs<List<RankingBlock>>()
         val mangas = data.orEmpty().firstOrNull { it.rankingTypeName == "総合" }?.titles.orEmpty().map { it.toSManga() }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getUpdateDay(LocalDate.now(jst).dayOfWeek.name.take(3).lowercase())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getUpdateDay(LocalDate.now(jst).dayOfWeek.name.take(3).lowercase())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val category = filters.firstInstance<CategoryFilter>()
@@ -62,7 +62,7 @@ abstract class FlowerComics :
             SManga.create().apply {
                 this.url = it.absUrl("href").toHttpUrl().pathSegments.last()
                 title = it.selectFirst("p.text-black")!!.text()
-                thumbnail_url = it.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = it.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, false)
@@ -74,7 +74,7 @@ abstract class FlowerComics :
         return MangasPage(mangas, false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -87,12 +87,12 @@ abstract class FlowerComics :
             author = document.select("a[href^=/author/] p").joinToString { it.text() }
             description = document.selectFirst("div.whitespace-pre-wrap p")?.text()
             genre = document.select("ul[aria-label=ジャンルタグ一覧] p").joinToString { it.text() }
-            thumbnail_url = document.selectFirst("section img.object-cover")?.absUrl("src")
+            thumbnailUrl = document.selectFirst("section img.object-cover")?.absUrl("src")
             val statusText = document.select("div.bg-main-blue p").text()
             status = when {
-                statusText.contains("完結") -> SManga.COMPLETED
-                statusText.contains("更新予定") || statusText.contains("連載") -> SManga.ONGOING
-                else -> SManga.UNKNOWN
+                statusText.contains("完結") -> SManga.Status.COMPLETED
+                statusText.contains("更新予定") || statusText.contains("連載") -> SManga.Status.ONGOING
+                else -> SManga.Status.UNKNOWN
             }
         }
 

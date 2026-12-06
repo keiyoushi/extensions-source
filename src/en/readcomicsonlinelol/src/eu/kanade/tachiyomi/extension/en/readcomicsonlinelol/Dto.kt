@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.en.readcomicsonlinelol
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import keiyoushi.utils.tryParseDate
@@ -41,13 +41,13 @@ class ComicDto(
     fun toSManga() = SManga.create().apply {
         url = this@ComicDto.url
         title = this@ComicDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 
     fun mangaStatus() = when (status?.lowercase()) {
-        "ongoing" -> SManga.ONGOING
-        "completed" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        "ongoing" -> SManga.Status.ONGOING
+        "completed" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     // The site's search and catalogue filters, which it applies in the browser
@@ -87,14 +87,14 @@ class SeriesDto(
     private val publisher: PersonDto? = null,
     @SerialName("genre") private val genres: List<String> = emptyList(),
 ) {
-    fun toSManga(mangaStatus: Int) = SManga.create().apply {
+    fun toSManga(mangaStatus: SManga.Status) = SManga.create().apply {
         title = name
-        thumbnail_url = image
+        thumbnailUrl = image
         author = writer?.name
         artist = illustrator?.name
         genre = genres.joinToString().ifEmpty { null }
         status = mangaStatus
-        if (status == SManga.COMPLETED) update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        if (status == SManga.Status.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         description = MarkdownDescription.Builder()
             .description(this@SeriesDto.description)
             .field("Publisher", publisher?.name)
@@ -117,8 +117,8 @@ class IssueDto(
     fun toSChapter(comicUrl: String) = SChapter.create().apply {
         url = "$comicUrl/$slug"
         name = title
-        date_upload = releaseDateFormat.tryParseDate(releaseDate, ZoneOffset.UTC)
-        slug.toFloatOrNull()?.let { chapter_number = it }
+        dateUpload = releaseDateFormat.tryParseDate(releaseDate, ZoneOffset.UTC)
+        slug.toFloatOrNull()?.let { chapterNumber = it }
     }
 }
 

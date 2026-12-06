@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.es.enchiladascan
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -18,6 +18,6 @@ class Manga(
     fun toSManga(baseUrl: String): SManga = SManga.create().apply {
         title = this@Manga.title
         url = postUrl
-        thumbnail_url = baseUrl + coverUrl
+        thumbnailUrl = baseUrl + coverUrl
     }
 }

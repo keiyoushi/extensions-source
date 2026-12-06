@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.all.magicaltranslators
 
 import eu.kanade.tachiyomi.multisrc.guya.Guya
-import eu.kanade.tachiyomi.source.model.MangasPage
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.MangasPage
 
 @Source
 abstract class MagicalTranslators : Guya() {

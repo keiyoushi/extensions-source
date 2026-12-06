@@ -2,18 +2,18 @@ package eu.kanade.tachiyomi.extension.th.nekohentai
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -40,20 +40,20 @@ abstract class NekoHentai : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2) { !it.encodedPath.startsWith("/uploads/") }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".bg-top div.col-sm-12").map { element ->
             SManga.create().apply {
                 val link = element.selectFirst(".sr-title-sm a")!!
                 url = slug(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = element.selectFirst(".img-top-image")?.backgroundImage()
+                thumbnailUrl = element.selectFirst(".img-top-image")?.backgroundImage()
             }
         }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int) = listing(page)
+    override suspend fun getLatestMangaList(page: Int) = listing(page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -95,10 +95,10 @@ abstract class NekoHentai : KeiSource() {
         val link = element.selectFirst("a")!!
         url = slug(link.absUrl("href"))
         title = link.selectFirst("h2")!!.text()
-        thumbnail_url = link.selectFirst(".poster")?.backgroundImage()
+        thumbnailUrl = link.selectFirst(".poster")?.backgroundImage()
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga) = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga) = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select("div.item-grid")
         .map(::mangaFromCard)
 
@@ -115,12 +115,12 @@ abstract class NekoHentai : KeiSource() {
         val segments = url.pathSegments.filter { it.isNotEmpty() }
         if (segments.size !in 1..2 || segments[0] in RESERVED_PATHS) return null
         val manga = SManga.create().apply { this.url = segments[0] }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/${manga.url}/"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -131,12 +131,12 @@ abstract class NekoHentai : KeiSource() {
         val details = mangaDetails(manga, document)
         // One-shots have their reader on the details page instead of a chapter list
         if (document.selectFirst("#manga-content") != null) {
-            details.status = SManga.COMPLETED
-            details.update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            details.status = SManga.Status.COMPLETED
+            details.updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             val chapter = SChapter.create().apply {
                 url = manga.url
                 name = document.selectFirst("div.heading:has(i.fa-star) h2")!!.text()
-                date_upload = parseRelativeDate(document.selectFirst(".sr-post-header")?.text()?.substringAfter("อัพเดทเมื่อ ")?.substringBefore(" /"))
+                dateUpload = parseRelativeDate(document.selectFirst(".sr-post-header")?.text()?.substringAfter("อัพเดทเมื่อ ")?.substringBefore(" /"))
             }
             return SMangaUpdate(details, listOf(chapter))
         }
@@ -158,7 +158,7 @@ abstract class NekoHentai : KeiSource() {
 
     private fun mangaDetails(manga: SManga, document: Document) = manga.apply {
         title = document.selectFirst("h1")!!.ownText()
-        thumbnail_url = document.selectFirst("img.img-thumbnail")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("img.img-thumbnail")?.absUrl("src")
         val info = document.select("div.col-md-9 > div.row.mt-3").mapNotNull { row ->
             row.selectFirst(".col-2")?.let { it.text() to row.select(".col-9 a") }
         }.toMap()
@@ -175,7 +175,7 @@ abstract class NekoHentai : KeiSource() {
         val segments = link.absUrl("href").toHttpUrl().pathSegments.filter { it.isNotEmpty() }
         url = segments.joinToString("/")
         name = link.text()
-        date_upload = parseRelativeDate(row.selectFirst("> div:last-child")?.text())
+        dateUpload = parseRelativeDate(row.selectFirst("> div:last-child")?.text())
     }
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/${chapter.url}/"

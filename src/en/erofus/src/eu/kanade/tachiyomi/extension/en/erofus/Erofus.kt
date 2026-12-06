@@ -2,11 +2,11 @@ package eu.kanade.tachiyomi.extension.en.erofus
 
 import eu.kanade.tachiyomi.multisrc.eromuse.EroMuse
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -18,8 +18,8 @@ abstract class Erofus : EroMuse() {
     override val albumSelector = "a.a-click"
     override val topLevelPathSegment = "comics"
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchManga("$baseUrl/comics/various-authors?sort=viewed&page=1", page, "viewed")
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchManga("$baseUrl/comics/various-authors?sort=recent&page=1", page, "recent")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchManga("$baseUrl/comics/various-authors?sort=viewed&page=1", page, "viewed")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchManga("$baseUrl/comics/various-authors?sort=recent&page=1", page, "recent")
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (page == 1) {
             pageStack.clear()
@@ -50,7 +50,7 @@ abstract class Erofus : EroMuse() {
     override fun parseDetails(document: Document): SManga = SManga.create().apply {
         with(document) {
             setUrlWithoutDomain(location())
-            thumbnail_url = select("$albumSelector img").firstOrNull()?.imgAttr()
+            thumbnailUrl = select("$albumSelector img").firstOrNull()?.imgAttr()
             author = when (getAlbumType(url)) {
                 AUTHOR -> {
                     // eg. https://www.erofus.com/comics/witchking00-comics/adventure-time

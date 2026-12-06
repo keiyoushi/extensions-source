@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.es.leermangaesp
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -31,7 +31,7 @@ abstract class LeerMangaEsp : KeiSource() {
         get() = (baseUrl.replace("https://", "https://images.") + "/file/leermangaesp").toHttpUrl()
 
     // ========================= Popular =========================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val allMangas = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
             .selectFirst("script#ssr-trends-data")
             ?.data()
@@ -45,7 +45,7 @@ abstract class LeerMangaEsp : KeiSource() {
     }
 
     // ========================= Latest =========================
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addPathSegment("api")
             .addPathSegment("latest_chapters_with_dates")
@@ -106,7 +106,7 @@ abstract class LeerMangaEsp : KeiSource() {
     // ========================= Details =========================
     override fun getMangaUrl(manga: SManga): String = mangaUrlFromSlug(manga.url).toString()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -198,12 +198,12 @@ abstract class LeerMangaEsp : KeiSource() {
         }
     }
 
-    private fun parseStatus(statusText: String): Int {
+    private fun parseStatus(statusText: String): SManga.Status {
         val normalized = statusText.lowercase(Locale.ROOT)
         return when {
-            "en curso" in normalized -> SManga.ONGOING
-            "finalizado" in normalized || "completo" in normalized -> SManga.COMPLETED // NOTE: All entries are currently marked as 'en curso' by the source
-            else -> SManga.UNKNOWN
+            "en curso" in normalized -> SManga.Status.ONGOING
+            "finalizado" in normalized || "completo" in normalized -> SManga.Status.COMPLETED // NOTE: All entries are currently marked as 'en curso' by the source
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -230,7 +230,7 @@ abstract class LeerMangaEsp : KeiSource() {
             SChapter.create().apply {
                 url = chapterPath
                 name = chapterName
-                date_upload = chapterDateFormat.tryParseDate(element.selectFirst(".chapter-date")?.text()?.trim())
+                dateUpload = chapterDateFormat.tryParseDate(element.selectFirst(".chapter-date")?.text()?.trim())
             }
         }
     }
@@ -246,7 +246,7 @@ abstract class LeerMangaEsp : KeiSource() {
         return SManga.create().apply {
             url = slug
             title = titleText
-            thumbnail_url = document.selectFirst("img.manga-cover")?.attr("abs:src")
+            thumbnailUrl = document.selectFirst("img.manga-cover")?.attr("abs:src")
             description = document.selectFirst("#synopsis-text")?.text()?.trim()
             genre = document.parseGenres()
             status = parseStatus(document.selectFirst("#info-block .info-value")?.text().orEmpty())

@@ -1,14 +1,14 @@
 package eu.kanade.tachiyomi.extension.pt.shiraiscans
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -25,11 +25,11 @@ abstract class ShiraiScans : KeiSource() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int) = parseLatest(client.get(baseUrl, Fetch.DOCUMENT))
+    override suspend fun getLatestMangaList(page: Int) = parseLatest(client.get(baseUrl, Fetch.DOCUMENT))
 
     private fun parseLatest(response: Response): MangasPage {
         val document = response.asJsoup()
@@ -39,7 +39,7 @@ abstract class ShiraiScans : KeiSource() {
                 val onClick = it.attr("onclick")
                 url = "/" + onClick.substringAfter("href='").substringBefore("'")
                 title = it.selectFirst(".manga-title")!!.text()
-                thumbnail_url = it.selectFirst(".manga-cover")?.absUrl("src")
+                thumbnailUrl = it.selectFirst(".manga-cover")?.absUrl("src")
             }
         }
 
@@ -72,7 +72,7 @@ abstract class ShiraiScans : KeiSource() {
                 val onClick = it.attr("onclick")
                 url = "/" + onClick.substringAfter("href='").substringBefore("'")
                 title = it.selectFirst(".library-title")!!.text()
-                thumbnail_url = it.selectFirst(".library-cover")?.absUrl("src")
+                thumbnailUrl = it.selectFirst(".library-cover")?.absUrl("src")
             }
         }
 
@@ -81,7 +81,7 @@ abstract class ShiraiScans : KeiSource() {
 
     // ============================== Details ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -96,7 +96,7 @@ abstract class ShiraiScans : KeiSource() {
 
     private fun parseDetails(document: Document) = SManga.create().apply {
         title = document.selectFirst(".obra-titulo")!!.text()
-        thumbnail_url = document.selectFirst(".obra-capa-grande")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".obra-capa-grande")?.absUrl("src")
         author = document.selectFirst(".info-linha:contains(Autor) span:last-child")?.text()?.takeIf { it != "?" }
         artist = document.selectFirst(".info-linha:contains(Artista) span:last-child")?.text()?.takeIf { it != "?" }
         description = document.selectFirst(".obra-sinopse")?.text()
@@ -104,11 +104,11 @@ abstract class ShiraiScans : KeiSource() {
 
         val statusText = document.selectFirst(".info-linha:contains(Status) span:last-child")?.text()
         status = when {
-            statusText == null -> SManga.UNKNOWN
-            statusText.contains("Lançamento", true) -> SManga.ONGOING
-            statusText.contains("Completo", true) -> SManga.COMPLETED
-            statusText.contains("Hiato", true) -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            statusText == null -> SManga.Status.UNKNOWN
+            statusText.contains("Lançamento", true) -> SManga.Status.ONGOING
+            statusText.contains("Completo", true) -> SManga.Status.COMPLETED
+            statusText.contains("Hiato", true) -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -118,7 +118,7 @@ abstract class ShiraiScans : KeiSource() {
         SChapter.create().apply {
             url = "/" + it.attr("href")
             name = it.selectFirst(".capitulo-title")!!.text().replace("NOVO", "").trim()
-            date_upload = it.selectFirst(".capitulo-date")?.text()?.let { dateStr ->
+            dateUpload = it.selectFirst(".capitulo-date")?.text()?.let { dateStr ->
                 dateFormat.tryParseDate(dateStr)
             } ?: 0L
         }

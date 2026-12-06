@@ -3,16 +3,16 @@ package eu.kanade.tachiyomi.extension.id.doujindesu
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -57,9 +57,9 @@ abstract class Doujindesu : KeiSource() {
         add("x-app-secret", APP_SECRET)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchMangaList(mangaListUrl(page, "rating"), page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchMangaList(mangaListUrl(page, "rating"), page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchMangaList(mangaListUrl(page), page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchMangaList(mangaListUrl(page), page)
 
     private fun mangaListUrl(page: Int, sort: String = "latest_chapter"): HttpUrl {
         val offset = (page - 1) * LIMIT
@@ -174,7 +174,7 @@ abstract class Doujindesu : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

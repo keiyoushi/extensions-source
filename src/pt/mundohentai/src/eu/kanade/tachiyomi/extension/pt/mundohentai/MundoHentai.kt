@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.extension.pt.mundohentai
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import kotlinx.serialization.json.JsonElement
@@ -30,11 +30,11 @@ abstract class MundoHentai : KeiSource() {
 
     private fun genericMangaFromElement(element: Element): SManga = SManga.create().apply {
         title = element.select("span.thumb-titulo").text()
-        thumbnail_url = element.select("img.attachment-post-thumbnail").attr("src")
+        thumbnailUrl = element.select("img.attachment-post-thumbnail").attr("src")
         setUrlWithoutDomain(element.select("a:has(span.thumb-imagem)").attr("href"))
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val newHeaders = headers.newBuilder()
             .set("Referer", if (page == 1) baseUrl else "$baseUrl/category/doujinshi/page/${page - 1}")
             .build()
@@ -59,7 +59,7 @@ abstract class MundoHentai : KeiSource() {
             val tagSlug = tagFilter.values[tagFilter.state].slug
 
             if (tagSlug.isEmpty()) {
-                return getPopularManga(page)
+                return getPopularMangaList(page)
             }
 
             val newHeaders = headers.newBuilder()
@@ -77,7 +77,7 @@ abstract class MundoHentai : KeiSource() {
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -93,9 +93,9 @@ abstract class MundoHentai : KeiSource() {
             author = post.select("ul.post-itens li:contains(Artista:) a").text()
             genre = post.select("ul.post-itens li:contains(Tags:) a").joinToString { it.text() }
             description = post.select("ul.post-itens li:contains(Cor:)").text()
-            status = SManga.COMPLETED
-            thumbnail_url = post.select("div.post-capa img").attr("src")
-            update_strategy = if (multipleChapters.isNotEmpty()) UpdateStrategy.ALWAYS_UPDATE else UpdateStrategy.ONLY_FETCH_ONCE
+            status = SManga.Status.COMPLETED
+            thumbnailUrl = post.select("div.post-capa img").attr("src")
+            updateStrategy = if (multipleChapters.isNotEmpty()) UpdateStrategy.ALWAYS_UPDATE else UpdateStrategy.ONLY_FETCH_ONCE
         }
 
         val chapterList = if (multipleChapters.isNotEmpty()) {
@@ -104,7 +104,7 @@ abstract class MundoHentai : KeiSource() {
             listOf(
                 SChapter.create().apply {
                     name = "Capítulo"
-                    chapter_number = 1f
+                    chapterNumber = 1f
                     setUrlWithoutDomain(document.location())
                 },
             )
@@ -118,7 +118,7 @@ abstract class MundoHentai : KeiSource() {
         val title = element.selectFirst("div.galeriaTabTitulo")?.text()
 
         name = "Capítulo $chapterId" + (if (!title.isNullOrEmpty()) " - $title" else "")
-        chapter_number = chapterId.toFloatOrNull() ?: -1f
+        chapterNumber = chapterId.toFloatOrNull() ?: -1f
         setUrlWithoutDomain("${element.ownerDocument()!!.location()}#$chapterId")
     }
 
@@ -143,5 +143,5 @@ abstract class MundoHentai : KeiSource() {
         TagFilter(getTags()),
     )
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 }

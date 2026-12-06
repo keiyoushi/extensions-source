@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.mokuro
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -65,13 +65,13 @@ class CatalogSeriesDto(
     fun toSManga(pref: String = "native", coverUrl: String? = null): SManga = SManga.create().apply {
         title = displayTitle(pref)
         url = seriesTitle
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
     }
 
     fun fillDetails(manga: SManga, pref: String = "native", coverUrl: String? = null) {
         manga.title = displayTitle(pref)
         manga.genre = tag
-        coverUrl?.let { manga.thumbnail_url = it }
+        coverUrl?.let { manga.thumbnailUrl = it }
         manga.description = buildString {
             titles?.english?.takeIf { it.isNotBlank() && it != manga.title }?.let {
                 append("English: ").appendLine(it)
@@ -129,8 +129,8 @@ class VolumeDto(
 ) {
     fun toSChapter(seriesTitle: String) = SChapter.create().apply {
         name = this@VolumeDto.volumeTitle
-        chapter_number = parseChapterNumber(this@VolumeDto.volumeTitle)
-        date_upload = mokuroModified?.times(1000L) ?: 0L
+        chapterNumber = parseChapterNumber(this@VolumeDto.volumeTitle)
+        dateUpload = mokuroModified?.times(1000L) ?: 0L
         url = "$seriesTitle|${this@VolumeDto.volumeTitle}"
     }
 

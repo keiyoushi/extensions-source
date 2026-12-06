@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.it.zeurelscan
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -23,19 +23,19 @@ abstract class ZeurelScan : KeiSource() {
 
     // Popular (not actually sorted as site has no such functionality)
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(fetchSeries(), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(fetchSeries(), false)
 
     private suspend fun fetchSeries(): List<SManga> = client.get("$baseUrl/series", Fetch.DOCUMENT).asJsoup().select("a.series-card").map {
         SManga.create().apply {
             setUrlWithoutDomain(it.absUrl("href"))
             title = it.select("span.series-title").text()
-            thumbnail_url = it.select("img").attr("src")
+            thumbnailUrl = it.select("img").attr("src")
         }
     }
 
     // Latest
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/ultimi", Fetch.DOCUMENT).asJsoup()
         // Cache titles for deduplication
         val titles = mutableListOf<String>()
@@ -48,7 +48,7 @@ abstract class ZeurelScan : KeiSource() {
                     // Rows link to the chapter reader (/read/<slug>/<chapter>)
                     url = "/serie/" + element.absUrl("href").toHttpUrl().pathSegments[1]
                     title = element.select("span.latest-title").text()
-                    thumbnail_url = element.select("img.latest-thumb").attr("src")
+                    thumbnailUrl = element.select("img.latest-thumb").attr("src")
                 }
             } else {
                 null
@@ -61,7 +61,7 @@ abstract class ZeurelScan : KeiSource() {
 
     // Details
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -80,15 +80,15 @@ abstract class ZeurelScan : KeiSource() {
         artist = info.selectFirst("p:contains(Artista)")!!.wholeOwnText().trim()
         genre = info.selectFirst("p:contains(Genere)")!!.wholeOwnText().trim()
         description = info.selectFirst("p.series-plot")!!.text().trim()
-        thumbnail_url = document.select("img").attr("abs:src")
+        thumbnailUrl = document.select("img").attr("abs:src")
 
         status = parseStatus(info.selectFirst("p:contains(Stato)")!!.wholeOwnText())
     }
 
     private fun parseStatus(status: String) = when {
-        status.contains("In Corso", true) -> SManga.ONGOING
-        status.contains("Completa", true) -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        status.contains("In Corso", true) -> SManga.Status.ONGOING
+        status.contains("Completa", true) -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     // Chapters
@@ -124,8 +124,8 @@ abstract class ZeurelScan : KeiSource() {
                 setUrlWithoutDomain(it.selectFirst("a")!!.absUrl("href"))
                 name = title
                 // text is "dd/MM/yyyy – <views>"
-                date_upload = dateFormat.tryParseDate(it.selectFirst("span.chapter-date")!!.text().substringBefore(" "))
-                chapter_number = chapterNum
+                dateUpload = dateFormat.tryParseDate(it.selectFirst("span.chapter-date")!!.text().substringBefore(" "))
+                chapterNumber = chapterNum
             }
         }
     }

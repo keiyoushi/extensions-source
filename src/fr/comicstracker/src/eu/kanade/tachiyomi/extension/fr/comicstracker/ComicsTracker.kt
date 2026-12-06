@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.fr.comicstracker
 
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.getString
@@ -25,19 +25,19 @@ import kotlin.time.Clock
 abstract class ComicsTracker : KeiSource() {
 
     // The editions most read lately, on the home page
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val home = client.get(baseUrl, Fetch.DOCUMENT).asJsoup().extractNextJs<HomeDto>()!!
         return MangasPage(home.topEngagement.map { it.toSManga(baseUrl) }, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val recent = client.get("$baseUrl/recent", Fetch.DOCUMENT).asJsoup().extractNextJs<EditionListDto>()!!
         return MangasPage(recent.editions.map { it.toSManga(baseUrl) }, false)
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         // The search needs words
-        if (query.isBlank()) return getLatestUpdates(page)
+        if (query.isBlank()) return getLatestMangaList(page)
         val url = "$baseUrl/api/search".toHttpUrl().newBuilder()
             .addQueryParameter("q", query.trim())
             .addQueryParameter("scope", "vf")
@@ -60,19 +60,19 @@ abstract class ComicsTracker : KeiSource() {
         return when {
             edition != null -> {
                 val manga = SManga.create().apply { this.url = "/comics/$edition" }
-                MangasPage(listOf(getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga), false)
+                MangasPage(listOf(getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()), false)
             }
             segments.size == 2 && segments[0] == "vf" -> {
                 val series = client.get(url, Fetch.DOCUMENT).asJsoup().extractNextJs<SeriesDto>()!!
                 MangasPage(series.members.map { it.toSManga(baseUrl) }, false)
             }
-            segments == listOf("recent") -> getLatestUpdates(page)
+            segments == listOf("recent") -> getLatestMangaList(page)
             segments == listOf("search") -> getSearchMangaList(page, url.queryParameter("q").orEmpty(), FilterList())
             else -> MangasPage(emptyList(), false)
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

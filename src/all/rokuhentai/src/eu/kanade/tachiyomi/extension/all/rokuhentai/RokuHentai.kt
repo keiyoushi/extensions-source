@@ -5,16 +5,16 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -66,12 +66,12 @@ abstract class RokuHentai :
         val info = e.selectFirst(".mdc-typography--caption:last-child")!!.text().split(" images ")
         setUrlWithoutDomain(e.absUrl("href").substringBeforeLast('/') + "#${info[0]},${DATE_FORMAT.tryParseDateTime(info[1], ZoneOffset.UTC)}")
         title = e.selectFirst(".site-manga-card__title--primary")!!.text()
-        thumbnail_url = IMG_REGEX.matchEntire(e.selectFirst(".mdc-card__media")!!.attr("style"))?.groups[1]?.value
+        thumbnailUrl = IMG_REGEX.matchEntire(e.selectFirst(".mdc-card__media")!!.attr("style"))?.groups[1]?.value
     }
 
     // Popular Page
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = if (page == 1) baseUrl else "$baseUrl/_search?p=${offset["popular"]}"
         return parseMangasPage(client.get(url, if (page == 1) Fetch.DOCUMENT else Fetch.XHR))
     }
@@ -94,7 +94,7 @@ abstract class RokuHentai :
 
     // Latest Page
 
-    override suspend fun getLatestUpdates(page: Int) = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
 
     // Search Page
 
@@ -119,7 +119,7 @@ abstract class RokuHentai :
 
     // Manga Detail
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -130,23 +130,23 @@ abstract class RokuHentai :
             val img = doc.selectFirst(".site-manga-info .mdc-card__media")
             val titles = doc.select(".site-manga-info__info h6")
             manga.apply {
-                thumbnail_url = IMG_REGEX.matchEntire(img!!.attr("style"))?.groups[1]?.value
+                thumbnailUrl = IMG_REGEX.matchEntire(img!!.attr("style"))?.groups[1]?.value
                 description = titles.getOrNull(1)?.text()
                 genre = doc.select(".mdc-chip").joinToString {
                     val text = it.text().split(": ")
                     if (text[0] == "artist") author = text[1]
                     if (text[1].contains(' ')) "${text[0]}: \"${text[1]}\"" else it.text()
                 }
-                status = SManga.COMPLETED
-                update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+                status = SManga.Status.COMPLETED
+                updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             }
         }
 
         val chapter = SChapter.create().apply {
             url = manga.id
             name = manga.title
-            date_upload = manga.url.substringAfter(',').toLong()
-            chapter_number = 0F
+            dateUpload = manga.url.substringAfter(',').toLong()
+            chapterNumber = 0F
             scanlator = "${manga.url.substringAfter('#').substringBefore(',')}P"
         }
 

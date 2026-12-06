@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.es.jeazscans
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -34,26 +34,26 @@ abstract class JeazScans : KeiSource() {
         .toFormatter(Locale.US)
 
     // The site migrated to custom home sections and PHP routes for search.
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("a.popular-card[href*='manga.php?id=']").map { element ->
             SManga.create().apply {
                 setUrlWithoutDomain(element.attr("abs:href"))
                 title = element.selectFirst(".popular-info strong")!!.text()
-                thumbnail_url = element.selectFirst("img")?.attr("abs:src")
+                thumbnailUrl = element.selectFirst("img")?.attr("abs:src")
             }
         }.distinctBy { it.url }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("article.release-card").map { element ->
             SManga.create().apply {
                 val link = element.selectFirst("a.release-title")!!
                 setUrlWithoutDomain(link.attr("abs:href"))
                 title = link.text()
-                thumbnail_url = element.selectFirst("img")?.attr("abs:src")
+                thumbnailUrl = element.selectFirst("img")?.attr("abs:src")
             }
         }
 
@@ -61,7 +61,7 @@ abstract class JeazScans : KeiSource() {
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        if (query.isBlank()) return getLatestUpdates(page)
+        if (query.isBlank()) return getLatestMangaList(page)
 
         val url = "$baseUrl/ajax_search.php".toHttpUrl().newBuilder()
             .addQueryParameter("q", query.trim())
@@ -73,7 +73,7 @@ abstract class JeazScans : KeiSource() {
         return MangasPage(mangas, false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -98,18 +98,18 @@ abstract class JeazScans : KeiSource() {
             }
         }
 
-        thumbnail_url = document.selectFirst("div.lg\\:col-span-3 div.cultivation-panel img")?.attr("abs:src")
+        thumbnailUrl = document.selectFirst("div.lg\\:col-span-3 div.cultivation-panel img")?.attr("abs:src")
 
         genre = document.select("a[href*='directorio.php?genero=']").joinToString { it.text() }
 
         val statusText = document.selectFirst("span.status-badge")?.text().orEmpty().lowercase()
         if (statusText.isNotEmpty()) {
             status = when {
-                statusText.contains("complet") -> SManga.COMPLETED
-                arrayOf("pausa", "hiato").any { statusText.contains(it) } -> SManga.ON_HIATUS
-                arrayOf("cancel", "aband").any { statusText.contains(it) } -> SManga.CANCELLED
-                arrayOf("cultivo", "curso", "ongoing", "emision").any { statusText.contains(it) } -> SManga.ONGOING
-                else -> SManga.UNKNOWN
+                statusText.contains("complet") -> SManga.Status.COMPLETED
+                arrayOf("pausa", "hiato").any { statusText.contains(it) } -> SManga.Status.ON_HIATUS
+                arrayOf("cancel", "aband").any { statusText.contains(it) } -> SManga.Status.CANCELLED
+                arrayOf("cultivo", "curso", "ongoing", "emision").any { statusText.contains(it) } -> SManga.Status.ONGOING
+                else -> SManga.Status.UNKNOWN
             }
         }
     }
@@ -134,9 +134,9 @@ abstract class JeazScans : KeiSource() {
                 SChapter.create().apply {
                     // Same number format as the chapter links rendered by the site
                     url = "/leer/$slug/capitulo-${chapter.number.toBigDecimal().setScale(2)}"
-                    chapter_number = chapter.number.toFloat()
+                    chapterNumber = chapter.number.toFloat()
                     name = chapter.title.ifEmpty { "Chapter ${chapter.number}" }
-                    date_upload = parseChapterDate(chapter.publishedAt)
+                    dateUpload = parseChapterDate(chapter.publishedAt)
                 }
             }
 

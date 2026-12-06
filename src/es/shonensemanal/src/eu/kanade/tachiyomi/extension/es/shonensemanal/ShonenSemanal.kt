@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.es.shonensemanal
 
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -24,9 +24,9 @@ abstract class ShonenSemanal : KeiSource() {
 
     private val siteHost get() = baseUrl.toHttpUrl().host
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(catalog().map { it.toSManga() }, false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(catalog().map { it.toSManga() }, false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val entries = document.extractCatalog().associateBy { it.slug }
         val mangas = document.select("#latestCarousel .carousel-item[data-manga-slug]").mapNotNull { card ->
@@ -55,10 +55,10 @@ abstract class ShonenSemanal : KeiSource() {
             emptyList(),
             fetchDetails = true,
             fetchChapters = false,
-        ).manga
+        ).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -80,7 +80,7 @@ abstract class ShonenSemanal : KeiSource() {
         return document.select("a.manga-chapter-card").map { card ->
             SChapter.create().apply {
                 name = "${card.attr("data-chapter")} ${card.attr("data-title")}"
-                chapter_number = card.attr("data-sort-order").toFloat()
+                chapterNumber = card.attr("data-sort-order").toFloat()
                 setUrlWithoutDomain(card.absUrl("href"))
             }
         }.reversed()

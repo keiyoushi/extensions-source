@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.collectedcurios
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 
 @Source
@@ -18,49 +18,49 @@ abstract class Collectedcurios : KeiSource() {
     override val supportsLatest = false
 
     // ============================== Popular ===============================
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(
         arrayListOf(
             SManga.create().apply {
                 title = "Sequential Art"
                 artist = "Jolly Jack aka Phillip M Jackson"
                 author = "Jolly Jack aka Phillip M Jackson"
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
                 url = "/sequentialart.php"
                 description = "Sequential Art webcomic."
-                thumbnail_url = "https://www.collectedcurios.com/images/CC_2011_Sequential_Art_Button.jpg"
+                thumbnailUrl = "https://www.collectedcurios.com/images/CC_2011_Sequential_Art_Button.jpg"
             },
 
             SManga.create().apply {
                 title = "Battle Bunnies"
                 artist = "Jolly Jack aka Phillip M Jackson"
                 author = "Jolly Jack aka Phillip M Jackson"
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
                 url = "/battlebunnies.php"
                 description = "Battle Bunnies webcomic."
-                thumbnail_url = "https://www.collectedcurios.com/images/CC_2011_Battle_Bunnies_Button.jpg"
+                thumbnailUrl = "https://www.collectedcurios.com/images/CC_2011_Battle_Bunnies_Button.jpg"
             },
 
             SManga.create().apply {
                 title = "Spider and Scorpion"
                 artist = "Jolly Jack aka Phillip M Jackson"
                 author = "Jolly Jack aka Phillip M Jackson"
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
                 url = "/spiderandscorpion.php"
                 description = "Spider and Scorpion webcomic."
-                thumbnail_url = "https://www.collectedcurios.com/images/CC_2011_Spider_And_Scorpion_Button.jpg"
+                thumbnailUrl = "https://www.collectedcurios.com/images/CC_2011_Spider_And_Scorpion_Button.jpg"
             },
         ),
         false,
     )
 
     // =============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // =============================== Search ===============================
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = getPopularManga(1)
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = getPopularMangaList(1)
 
     // ============================== Chapters ==============================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -82,8 +82,8 @@ abstract class Collectedcurios : KeiSource() {
             SChapter.create().apply {
                 url = "${manga.url}?s=$i"
                 name = "Chapter - $i"
-                chapter_number = i.toFloat()
-                date_upload = 0L
+                chapterNumber = i.toFloat()
+                dateUpload = 0L
             }
         }
 

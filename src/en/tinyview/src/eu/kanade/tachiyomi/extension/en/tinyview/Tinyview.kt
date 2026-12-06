@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.tinyview
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -26,9 +26,9 @@ abstract class Tinyview : KeiSource() {
     // The site's pages read their comics from the JSON files of its CDN
     private val cdnUrl get() = "https://cdn.${baseUrl.toHttpUrl().host}"
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(getDirectory().map { it.toSManga(cdnUrl) }, false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(getDirectory().map { it.toSManga(cdnUrl) }, false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val series = getDirectory().filter { it.matches(query.trim()) }
@@ -42,7 +42,7 @@ abstract class Tinyview : KeiSource() {
         return getDirectory().firstOrNull { it.path == "/$series" }?.toSManga(cdnUrl)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -57,8 +57,8 @@ abstract class Tinyview : KeiSource() {
                 .description(comic.description?.asJsoup(baseUrl)?.body())
                 .links(comic.links.map { (site, link) -> site.replaceFirstChar { it.uppercase() } to link })
                 .build()
-            thumbnail_url = comic.panels.firstOrNull { it.image != null && it.action == null }
-                ?.let { imageUrl(manga.url, it.image!!) } ?: manga.thumbnail_url
+            thumbnailUrl = comic.panels.firstOrNull { it.image != null && it.action == null }
+                ?.let { imageUrl(manga.url, it.image!!) } ?: manga.thumbnailUrl
         }
         val now = Clock.System.now().toEpochMilliseconds()
         val comics = comic.panels

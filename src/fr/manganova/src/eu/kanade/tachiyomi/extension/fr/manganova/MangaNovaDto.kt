@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.fr.manganova
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -115,8 +115,8 @@ fun Serie.toDetailedSManga(): SManga = SManga.create().apply {
     description = this@toDetailedSManga.description
     artist = this@toDetailedSManga.dessinateur
     author = this@toDetailedSManga.author
-    status = if (this@toDetailedSManga.running == 0) SManga.COMPLETED else SManga.ONGOING
-    thumbnail_url = this@toDetailedSManga.poster
+    status = if (this@toDetailedSManga.running == 0) SManga.Status.COMPLETED else SManga.Status.ONGOING
+    thumbnailUrl = this@toDetailedSManga.poster
     url = "/manga/${this@toDetailedSManga.slug}"
     genre = this@toDetailedSManga.genres.replace(",", ", ")
     initialized = true

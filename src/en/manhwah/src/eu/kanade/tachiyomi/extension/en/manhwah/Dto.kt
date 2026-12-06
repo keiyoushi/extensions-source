@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.manhwah
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
@@ -38,7 +38,7 @@ class ComicDto(
     fun toSManga() = SManga.create().apply {
         url = id
         title = this@ComicDto.title
-        thumbnail_url = coverImage
+        thumbnailUrl = coverImage
         genre = genreOf(type, genres)
         status = parseStatus(this@ComicDto.status)
     }
@@ -66,7 +66,7 @@ class ComicDetailDto(
     fun toSManga() = SManga.create().apply {
         url = id
         title = this@ComicDetailDto.title
-        thumbnail_url = coverImage
+        thumbnailUrl = coverImage
         author = this@ComicDetailDto.author?.takeUnless { it == PLACEHOLDER_CREATOR }
         artist = this@ComicDetailDto.artist?.takeUnless { it == PLACEHOLDER_CREATOR }
         genre = genreOf(type, genres)
@@ -104,10 +104,10 @@ class ChapterDto(
     fun toSChapter(raw: Boolean) = SChapter.create().apply {
         url = id
         // The site shows the number, not the API's chapter title
-        name = "Chapter ${chapterNumber.toString().removeSuffix(".0")}"
-        chapter_number = chapterNumber
+        name = "Chapter ${this@ChapterDto.chapterNumber.toString().removeSuffix(".0")}"
+        chapterNumber = this@ChapterDto.chapterNumber
         scanlator = if (raw) "Raw" else null
-        date_upload = DATE_FORMAT.tryParseDateTime(createdAt, ZoneOffset.UTC)
+        dateUpload = DATE_FORMAT.tryParseDateTime(createdAt, ZoneOffset.UTC)
     }
 }
 
@@ -121,7 +121,7 @@ class ReaderDto(
     fun toSManga() = SManga.create().apply {
         url = comicId
         title = comicTitle
-        thumbnail_url = comicCover
+        thumbnailUrl = comicCover
     }
 }
 
@@ -136,11 +136,11 @@ private fun genreOf(type: String?, genres: List<GenreNameDto>?) = (listOfNotNull
     .distinct().joinToString().ifEmpty { null }
 
 private fun parseStatus(status: String?) = when (status?.lowercase()) {
-    "ongoing", "on-going" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    "hiatus" -> SManga.ON_HIATUS
-    "cancelled" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+    "ongoing", "on-going" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    "hiatus" -> SManga.Status.ON_HIATUS
+    "cancelled" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }
 
 // The site's author and artist for titles with no credited creators

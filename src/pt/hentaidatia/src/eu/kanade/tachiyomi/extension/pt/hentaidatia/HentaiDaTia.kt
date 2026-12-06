@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.pt.hentaidatia
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -33,14 +33,14 @@ abstract class HentaiDaTia : KeiSource() {
     private val host get() = baseUrl.toHttpUrl().host
 
     // The five popular posts of the home page are the site's only popular list
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mangas = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
             .select(".lista:has(h2:contains(Populares)) .thumb-conteudo > a[href]")
             .map { it.toSManga() }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int) = fetchList(listUrl("", page))
+    override suspend fun getLatestMangaList(page: Int) = fetchList(listUrl("", page))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = listUrl("", page).newBuilder().apply {
@@ -74,7 +74,7 @@ abstract class HentaiDaTia : KeiSource() {
     private fun Element.toSManga() = SManga.create().apply {
         setUrlWithoutDomain(absUrl("href"))
         title = selectFirst(".thumb-titulo")!!.text()
-        thumbnail_url = selectFirst("img")?.originalImageUrl()
+        thumbnailUrl = selectFirst("img")?.originalImageUrl()
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -87,7 +87,7 @@ abstract class HentaiDaTia : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -97,14 +97,14 @@ abstract class HentaiDaTia : KeiSource() {
         val chapter = SChapter.create().apply {
             url = manga.url
             name = "Capítulo único"
-            date_upload = Instant.tryParse(document.selectFirst("meta[property=article:published_time]")?.attr("content"))
+            dateUpload = Instant.tryParse(document.selectFirst("meta[property=article:published_time]")?.attr("content"))
         }
         return SMangaUpdate(document.toSManga().apply { url = manga.url }, listOf(chapter))
     }
 
     private fun Document.toSManga() = SManga.create().apply {
         title = selectFirst("h1.post-titulo")!!.text()
-        thumbnail_url = selectFirst(".post-capa img")?.originalImageUrl()
+        thumbnailUrl = selectFirst(".post-capa img")?.originalImageUrl()
         author = postItem("Autor").joinToString().ifEmpty { null }
         genre = (postItem("Categorias") + postItem("Tags")).joinToString().ifEmpty { null }
         description = MarkdownDescription.Builder()
@@ -113,8 +113,8 @@ abstract class HentaiDaTia : KeiSource() {
             .field("Paródia", postItem("Paródia"))
             .field("Tradutor", postItem("Tradutor"))
             .build()
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     private fun Document.postItem(label: String): List<String> = select("ul.post-itens > li")

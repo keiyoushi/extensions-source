@@ -5,16 +5,16 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
@@ -58,7 +58,7 @@ abstract class MusicBookJp :
         }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/comic/store/rankingDetails".toHttpUrl().newBuilder()
             .addQueryParameter("rankingType", "D")
             .addQueryParameter("page", page.toString())
@@ -66,7 +66,7 @@ abstract class MusicBookJp :
         return client.get(url, Fetch.DOCUMENT).toMangasPage()
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/comic/store/newRelease".toHttpUrl().newBuilder()
             .addQueryParameter("tab", "male")
             .addQueryParameter("page", page.toString())
@@ -89,7 +89,7 @@ abstract class MusicBookJp :
             SManga.create().apply {
                 url = link.absUrl("href").toHttpUrl().queryParameter("seriesId")!!
                 title = link.attrOrNull("aria-label")!!
-                thumbnail_url = it.selectFirst("img.copy-guard-image")?.coverUrl()
+                thumbnailUrl = it.selectFirst("img.copy-guard-image")?.coverUrl()
             }
         }
 
@@ -108,10 +108,10 @@ abstract class MusicBookJp :
 
     private fun Document.toSManga() = SManga.create().apply {
         title = selectFirst("article.main h1")!!.text()
-        thumbnail_url = selectFirst("img.copy-guard-image[src*=comicsp.file]")?.coverUrl()
+        thumbnailUrl = selectFirst("img.copy-guard-image[src*=comicsp.file]")?.coverUrl()
         author = selectFirst("article.main a[href*=authorDetails]")?.textOrNull()
         genre = select("section.series-additional-section a[href*=genreDetails]").joinToString { it.text() }.ifEmpty { null }
-        status = if (selectFirst("article.main span.completed-flag") != null) SManga.COMPLETED else SManga.ONGOING
+        status = if (selectFirst("article.main span.completed-flag") != null) SManga.Status.COMPLETED else SManga.Status.ONGOING
         description = MarkdownDescription.Builder()
             .description(selectFirst("section.series-outline-section p.text"))
             .field("Publisher", selectFirst("section.series-additional-section a[href*=publisherDetails]")?.textOrNull())
@@ -119,7 +119,7 @@ abstract class MusicBookJp :
             .build()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

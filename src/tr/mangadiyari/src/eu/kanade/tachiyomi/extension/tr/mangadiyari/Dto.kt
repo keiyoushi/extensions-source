@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.tr.mangadiyari
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -44,7 +44,7 @@ class SeriesDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = slug
         title = this@SeriesDto.title
-        thumbnail_url = coverUrl?.let { baseUrl.resolveImage(it) }
+        thumbnailUrl = coverUrl?.let { baseUrl.resolveImage(it) }
         author = this@SeriesDto.author
         artist = this@SeriesDto.artist
         genre = buildList {
@@ -62,11 +62,11 @@ class SeriesDto(
             }
         }.ifBlank { null }
         status = when (this@SeriesDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -80,7 +80,7 @@ class ChapterDto(
     @SerialName("created_at") private val createdAt: String? = null,
 ) {
     fun toSChapter(slug: String) = SChapter.create().apply {
-        val number = chapterNumber.toString().removeSuffix(".0")
+        val number = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
 
         url = id.toString()
         memo = buildJsonObject {
@@ -88,8 +88,8 @@ class ChapterDto(
             put("number", number)
         }
         name = title?.takeIf { it.isNotBlank() } ?: "Bölüm $number"
-        chapter_number = chapterNumber
-        date_upload = Instant.tryParse(publishAt ?: createdAt)
+        chapterNumber = this@ChapterDto.chapterNumber
+        dateUpload = Instant.tryParse(publishAt ?: createdAt)
     }
 }
 

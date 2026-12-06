@@ -3,15 +3,15 @@ package eu.kanade.tachiyomi.extension.ja.klto9
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
@@ -27,7 +27,7 @@ import org.jsoup.nodes.Element
 @Source
 abstract class Klto9 : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/manga-list.html".toHttpUrl().newBuilder()
             .addQueryParameter("listType", "pagination")
             .addQueryParameter("page", page.toString())
@@ -38,7 +38,7 @@ abstract class Klto9 : KeiSource() {
         return parseMangasPage(document)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/manga-list.html".toHttpUrl().newBuilder()
             .addQueryParameter("listType", "pagination")
             .addQueryParameter("page", page.toString())
@@ -101,7 +101,7 @@ abstract class Klto9 : KeiSource() {
         return SManga.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             title = link.text()
-            thumbnail_url = element.selectFirst("img.update-cover-img")?.coverUrl()
+            thumbnailUrl = element.selectFirst("img.update-cover-img")?.coverUrl()
         }
     }
 
@@ -137,7 +137,7 @@ abstract class Klto9 : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -161,12 +161,12 @@ abstract class Klto9 : KeiSource() {
             ).joinToString("\n\n").ifEmpty { null }
             genre = document.select("a.cinema-genre-pill").joinToString { it.text() }.ifEmpty { null }
             status = when (document.selectFirst("span.poster-status-chip")?.text()?.lowercase()) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                "paused" -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "paused" -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
-            thumbnail_url = document.selectFirst("#btn-manga-bookmark")?.attrOrNull("abs:data-cover")
+            thumbnailUrl = document.selectFirst("#btn-manga-bookmark")?.attrOrNull("abs:data-cover")
         }
     }
 

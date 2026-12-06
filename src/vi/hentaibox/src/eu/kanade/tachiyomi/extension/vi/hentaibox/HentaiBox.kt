@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.vi.hentaibox
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -35,9 +35,9 @@ abstract class HentaiBox : KeiSource() {
 
     override val supportsFilterFetching = true
 
-    override suspend fun getPopularManga(page: Int) = getMangaList(listUrl(page, sort = "views"))
+    override suspend fun getPopularMangaList(page: Int) = getMangaList(listUrl(page, sort = "views"))
 
-    override suspend fun getLatestUpdates(page: Int) = getMangaList(listUrl(page))
+    override suspend fun getLatestMangaList(page: Int) = getMangaList(listUrl(page))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -69,10 +69,10 @@ abstract class HentaiBox : KeiSource() {
         val segments = url.pathSegments
         if (url.host != baseUrl.toHttpUrl().host || segments.size < 2 || segments[0] != "truyen" || segments[1].isEmpty()) return null
         val manga = SManga.create().apply { this.url = "/truyen/${segments[1]}" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -112,19 +112,19 @@ abstract class HentaiBox : KeiSource() {
         val link = selectFirst(".card-body h3 a")!!
         setUrlWithoutDomain(link.absUrl("href"))
         title = link.text()
-        thumbnail_url = selectFirst(".card-img img")?.absUrl("src")
+        thumbnailUrl = selectFirst(".card-img img")?.absUrl("src")
     }
 
     private fun Document.toSManga(mangaUrl: String) = SManga.create().apply {
         url = mangaUrl
         title = selectFirst(".detail-head h1")!!.text()
-        thumbnail_url = selectFirst(".detail-cover img")?.absUrl("src")
+        thumbnailUrl = selectFirst(".detail-cover img")?.absUrl("src")
         author = fact("Tác giả")?.takeUnless { it == UNKNOWN_AUTHOR }
         genre = select(".detail-head a.chip").joinToString { it.text() }.ifEmpty { null }
         status = when (selectFirst(".detail-head .pill")?.text()?.lowercase()) {
-            "đang tiến hành" -> SManga.ONGOING
-            "hoàn thành" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "đang tiến hành" -> SManga.Status.ONGOING
+            "hoàn thành" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(selectFirst(".detail-body .desc")?.text())
@@ -138,8 +138,8 @@ abstract class HentaiBox : KeiSource() {
             val link = item.selectFirst("a")!!
             setUrlWithoutDomain(link.absUrl("href"))
             name = link.selectFirst(".ch-name")!!.text()
-            chapter_number = item.attr("data-n").toFloatOrNull() ?: -1f
-            date_upload = parseDate(item.selectFirst(".ch-meta")?.ownText())
+            chapterNumber = item.attr("data-n").toFloatOrNull() ?: -1f
+            dateUpload = parseDate(item.selectFirst(".ch-meta")?.ownText())
         }
     }
 

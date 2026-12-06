@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.xomanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
@@ -24,7 +24,7 @@ class Manga(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = (baseUrl + link).toHttpUrl().queryParameter("id").toString()
         title = this@Manga.title
-        thumbnail_url = image
+        thumbnailUrl = image
     }
 
     fun matchesQuery(query: String): Boolean = query.isEmpty() || title.lowercase().contains(query)
@@ -49,13 +49,13 @@ class DetailsResponse(
         description = this@DetailsResponse.description
         genre = tags?.joinToString()
         status = when (this@DetailsResponse.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }
 
@@ -76,12 +76,12 @@ class Chapters(
             val chapterStr = if (chapter % 1f == 0f) chapter.toInt().toString() else chapter.toString()
             url = "$slug#$chapterNum"
             name = "${prefix}Chapter $chapterStr"
-            date_upload = if (date.endsWith("Z")) {
+            dateUpload = if (date.endsWith("Z")) {
                 Instant.tryParse(date)
             } else {
                 dateFormat.tryParseDate(date)
             }
-            chapter_number = chapter
+            chapterNumber = chapter
         }
     }
 }

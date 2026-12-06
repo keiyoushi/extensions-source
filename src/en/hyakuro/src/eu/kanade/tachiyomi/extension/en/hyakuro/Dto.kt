@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.hyakuro
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
@@ -41,14 +41,14 @@ class MangaAttributes(
     fun toSManga(baseUrl: String): SManga = SManga.create().apply {
         title = this@MangaAttributes.title
         url = "/manga/$slug"
-        thumbnail_url = cover?.data?.attributes?.url?.let { "$baseUrl/backend$it" }
+        thumbnailUrl = cover?.data?.attributes?.url?.let { "$baseUrl/backend$it" }
         author = this@MangaAttributes.author
         artist = this@MangaAttributes.artist
         status = when (this@MangaAttributes.status) {
-            "Ongoing" -> SManga.ONGOING
-            "Completed" -> SManga.COMPLETED
-            "Dropped" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "Ongoing" -> SManga.Status.ONGOING
+            "Completed" -> SManga.Status.COMPLETED
+            "Dropped" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
 
         description = synopsis
@@ -101,11 +101,11 @@ class ChapterInListDto(
             else -> "Chapter $chapterStr"
         }
         val date = translatedOn ?: parent.publishedAt
-        date_upload = when {
+        dateUpload = when {
             date?.contains("T") == true -> Instant.tryParse(date)
             else -> dateFormat.tryParseDate(date)
         }
-        chapter_number = chapter
+        chapterNumber = chapter
     }
 }
 

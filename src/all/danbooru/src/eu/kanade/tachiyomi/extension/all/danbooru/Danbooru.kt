@@ -5,17 +5,17 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -56,11 +56,11 @@ abstract class Danbooru :
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(filterOrder("created_at")))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(filterOrder("created_at")))
 
     // ============================== Search ===============================
 
@@ -110,7 +110,7 @@ abstract class Danbooru :
         url = element.selectFirst(".post-preview-link")!!.attr("href")
         title = element.selectFirst("div.text-center")!!.text()
 
-        thumbnail_url = element.selectFirst("source")?.attr("srcset")
+        thumbnailUrl = element.selectFirst("source")?.attr("srcset")
             ?.substringAfterLast(',')?.trim()
             ?.substringBeforeLast(' ')?.trimStart()
     }
@@ -130,7 +130,7 @@ abstract class Danbooru :
 
     // ============================== Details ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -149,7 +149,7 @@ abstract class Danbooru :
             description = document.getElementById("description")?.wholeText()
             author = document.selectFirst("#description a[href*=artists]")?.ownText()
             artist = author
-            update_strategy = if (!preference.splitChaptersPref) {
+            updateStrategy = if (!preference.splitChaptersPref) {
                 UpdateStrategy.ONLY_FETCH_ONCE
             } else {
                 UpdateStrategy.ALWAYS_UPDATE
@@ -167,11 +167,11 @@ abstract class Danbooru :
                 SChapter.create().apply {
                     url = "/posts/$id"
                     name = "Post ${index + 1}"
-                    chapter_number = index + 1f
+                    chapterNumber = index + 1f
                 }
             }.reversed().apply {
                 if (isNotEmpty()) {
-                    this[0].date_upload = Instant.tryParse(data.updatedAt)
+                    this[0].dateUpload = Instant.tryParse(data.updatedAt)
                 }
             }
         } else {
@@ -179,8 +179,8 @@ abstract class Danbooru :
                 SChapter.create().apply {
                     url = "/pools/${data.id}"
                     name = "Oneshot"
-                    date_upload = Instant.tryParse(data.updatedAt)
-                    chapter_number = 0F
+                    dateUpload = Instant.tryParse(data.updatedAt)
+                    chapterNumber = 0F
                 },
             )
         }

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.it.hentaiita
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.getObjectOrNull
 import keiyoushi.utils.getStringOrNull
 import kotlinx.serialization.SerialName
@@ -55,7 +55,7 @@ class PostDto(
     fun toSManga() = SManga.create().apply {
         url = path
         title = plainTitle
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
     }
 }
 

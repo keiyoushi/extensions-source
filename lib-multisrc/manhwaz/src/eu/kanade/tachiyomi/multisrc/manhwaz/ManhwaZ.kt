@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.multisrc.manhwaz
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -59,7 +59,7 @@ abstract class ManhwaZ : KeiSource() {
 
     // ============================== Popular ======================================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val response = client.get(baseUrl, Fetch.DOCUMENT)
         return parseMangaPage(response, popularMangaSelector(), ::popularMangaFromElement, hasNextPage = false)
     }
@@ -71,12 +71,12 @@ abstract class ManhwaZ : KeiSource() {
             title = it.text()
             setUrlWithoutDomain(it.attr("href"))
         }
-        thumbnail_url = element.selectFirst(".img-item img")?.imgAttr()
+        thumbnailUrl = element.selectFirst(".img-item img")?.imgAttr()
     }
 
     // ============================== Latest ======================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val response = client.get("$baseUrl/?page=$page", Fetch.DOCUMENT)
         return parseMangaPage(response, latestUpdatesSelector(), ::latestUpdatesFromElement)
     }
@@ -88,7 +88,7 @@ abstract class ManhwaZ : KeiSource() {
             title = it.text()
             setUrlWithoutDomain(it.attr("href"))
         }
-        thumbnail_url = element.selectFirst(".item-thumb img")?.imgAttr()
+        thumbnailUrl = element.selectFirst(".item-thumb img")?.imgAttr()
     }
 
     protected open fun latestUpdatesNextPageSelector(): String? = "ul.pager a[rel=next]"
@@ -134,7 +134,7 @@ abstract class ManhwaZ : KeiSource() {
 
     // ============================== Details ======================================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -158,11 +158,11 @@ abstract class ManhwaZ : KeiSource() {
         description = document.selectFirst("div.summary__content")?.text()
         genre = document.select("div.genres-content a[rel=tag]").joinToString { it.text() }
         status = when {
-            ongoingStatusList.any { statusText.contains(it, ignoreCase = true) } -> SManga.ONGOING
-            completedStatusList.any { statusText.contains(it, ignoreCase = true) } -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            ongoingStatusList.any { statusText.contains(it, ignoreCase = true) } -> SManga.Status.ONGOING
+            completedStatusList.any { statusText.contains(it, ignoreCase = true) } -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
-        thumbnail_url = document.selectFirst("div.summary_image img")?.imgAttr()
+        thumbnailUrl = document.selectFirst("div.summary_image img")?.imgAttr()
     }
 
     private val ongoingStatusList = listOf("ongoing", "đang ra")
@@ -178,7 +178,7 @@ abstract class ManhwaZ : KeiSource() {
             }
 
             element.selectFirst("span.chapter-release-date")?.text()?.let { date: String ->
-                date_upload = parseRelativeDate(date)
+                dateUpload = parseRelativeDate(date)
             }
         }
     }

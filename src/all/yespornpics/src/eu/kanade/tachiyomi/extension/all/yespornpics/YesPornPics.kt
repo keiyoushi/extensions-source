@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.all.yespornpics
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -24,9 +24,9 @@ abstract class YesPornPics : KeiSource() {
     // The site has a single gallery list
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int) = getGalleryList(listUrl(null, page))
+    override suspend fun getPopularMangaList(page: Int) = getGalleryList(listUrl(null, page))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // The search form redirects to /sex/<query, each run of other characters turned into "-">/, the list of a model, paysite or tag
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -48,7 +48,7 @@ abstract class YesPornPics : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = image.attrOrNull("alt")!!.removePrefix("yes! ").removeSuffix(" porn pics")
-                thumbnail_url = image.absUrl("src")
+                thumbnailUrl = image.absUrl("src")
             }
         }
         return MangasPage(mangas, select("div.pag a").any { it.ownText() == "Next" })
@@ -68,7 +68,7 @@ abstract class YesPornPics : KeiSource() {
         return MangasPage(listOf(manga), false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -79,7 +79,7 @@ abstract class YesPornPics : KeiSource() {
             url = manga.url
             name = "Gallery"
         }
-        return SMangaUpdate(document.toSManga(manga.url, manga.thumbnail_url), listOf(chapter))
+        return SMangaUpdate(document.toSManga(manga.url, manga.thumbnailUrl), listOf(chapter))
     }
 
     private fun Document.toSManga(url: String, thumbnailUrl: String?): SManga {
@@ -92,9 +92,9 @@ abstract class YesPornPics : KeiSource() {
             artist = tags?.selectFirst("h4 a")?.text()?.removeSuffix(" porn pics")
             genre = tags?.select("h6 a")?.joinToString { it.text() }?.ifEmpty { null }
             description = MarkdownDescription.Builder().info("${photos.size} photos").build()
-            thumbnail_url = thumbnailUrl ?: photos.firstOrNull()?.selectFirst("img")?.absUrl("src")
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            this.thumbnailUrl = thumbnailUrl ?: photos.firstOrNull()?.selectFirst("img")?.absUrl("src")
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
     }
 

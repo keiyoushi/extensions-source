@@ -1,14 +1,14 @@
 package eu.kanade.tachiyomi.multisrc.mangaworld
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
@@ -33,12 +33,12 @@ abstract class MangaWorld : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(CookieRedirectInterceptor(network.client))
 
-    override suspend fun getPopularManga(page: Int) = parseMangasPage(client.get("$baseUrl/archive?sort=most_read&page=$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int) = parseMangasPage(client.get("$baseUrl/archive?sort=most_read&page=$page", Fetch.DOCUMENT).asJsoup())
 
-    override suspend fun getLatestUpdates(page: Int) = parseMangasPage(client.get("$baseUrl/?page=$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int) = parseMangasPage(client.get("$baseUrl/?page=$page", Fetch.DOCUMENT).asJsoup())
 
     protected open fun searchMangaFromElement(element: Element): SManga = SManga.create().apply {
-        thumbnail_url = element.selectFirst(".card-cover img")?.attr("abs:src")
+        thumbnailUrl = element.selectFirst(".card-cover img")?.attr("abs:src")
         element.selectFirst(".card-title a")!!.let {
             setUrlWithoutDomain(it.attr("abs:href").removeSuffix("/"))
             title = it.attr("title").ifBlank { it.text() }
@@ -97,7 +97,7 @@ abstract class MangaWorld : KeiSource() {
     }
 
     // details and chapters come from the same page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -116,7 +116,7 @@ abstract class MangaWorld : KeiSource() {
             title = infoElement.selectFirst("h1.manga-title")?.text() ?: ""
             author = infoElement.selectFirst(".manga-facts a[href*='author=']")?.text()
             artist = infoElement.selectFirst(".manga-facts a[href*='artist=']")?.text() ?: ""
-            thumbnail_url = document.selectFirst(".manga-cover img")?.attr("abs:src")
+            thumbnailUrl = document.selectFirst(".manga-cover img")?.attr("abs:src")
 
             description = buildString {
                 infoElement.selectFirst("a[href*='year=']")?.let {
@@ -142,11 +142,11 @@ abstract class MangaWorld : KeiSource() {
     }
 
     protected fun parseStatus(status: String?) = when (status?.lowercase()) {
-        "in corso" -> SManga.ONGOING
-        "finito" -> SManga.COMPLETED
-        "in pausa" -> SManga.ON_HIATUS
-        "cancellato" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        "in corso" -> SManga.Status.ONGOING
+        "finito" -> SManga.Status.COMPLETED
+        "in pausa" -> SManga.Status.ON_HIATUS
+        "cancellato" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     protected open fun chapterListParse(document: Document): List<SChapter> = document.select(".volume-list .ch-row").map { element ->
@@ -154,8 +154,8 @@ abstract class MangaWorld : KeiSource() {
             val urlElement = element.selectFirst("a.ch") ?: throw Exception("Url not found")
             setUrlWithoutDomain(fixChapterUrl(urlElement.attr("abs:href")))
             name = element.selectFirst(".ch-name")?.text() ?: ""
-            date_upload = parseChapterDate(element.select(".ch-date").last()?.text())
-            parseChapterNumber(name)?.let { chapter_number = it }
+            dateUpload = parseChapterDate(element.select(".ch-date").last()?.text())
+            parseChapterNumber(name)?.let { chapterNumber = it }
         }
     }
 

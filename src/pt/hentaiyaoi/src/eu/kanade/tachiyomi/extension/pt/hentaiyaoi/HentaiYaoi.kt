@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.pt.hentaiyaoi
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -27,9 +27,9 @@ abstract class HentaiYaoi : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = mangaListParse(client.get(listUrl("", page), Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = mangaListParse(client.get(listUrl("", page), Fetch.DOCUMENT).asJsoup())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = if (query.isNotBlank()) {
@@ -55,7 +55,7 @@ abstract class HentaiYaoi : KeiSource() {
                 SManga.create().apply {
                     setUrlWithoutDomain(anchor.absUrl("href"))
                     title = anchor.selectFirst(".thumb-titulo")!!.text()
-                    thumbnail_url = anchor.selectFirst("img")?.absUrl("src")
+                    thumbnailUrl = anchor.selectFirst("img")?.absUrl("src")
                 }
             }
         return MangasPage(mangas, document.selectFirst("ul.paginacao li.next") != null)
@@ -68,7 +68,7 @@ abstract class HentaiYaoi : KeiSource() {
         return mangaDetailsParse(document).apply { setUrlWithoutDomain(document.location()) }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -83,7 +83,7 @@ abstract class HentaiYaoi : KeiSource() {
                 SChapter.create().apply {
                     url = manga.url
                     name = "Capítulo único"
-                    date_upload = Instant.tryParse(document.selectFirst("meta[property=article:published_time]")?.attr("content"))
+                    dateUpload = Instant.tryParse(document.selectFirst("meta[property=article:published_time]")?.attr("content"))
                 },
             )
         }
@@ -92,7 +92,7 @@ abstract class HentaiYaoi : KeiSource() {
 
     private fun mangaDetailsParse(document: Document) = SManga.create().apply {
         title = document.selectFirst("h1.post-titulo")!!.text()
-        thumbnail_url = document.selectFirst(".post-capa img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".post-capa img")?.absUrl("src")
         genre = (document.postItem("Categorias") + document.postItem("Tags")).joinToString().ifEmpty { null }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".post-texto > p"))
@@ -100,8 +100,8 @@ abstract class HentaiYaoi : KeiSource() {
             .field("Cor", document.postItem("Cor"))
             .field("Tradutor", document.postItem("Tradutor"))
             .build()
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     private fun Document.postItem(label: String): List<String> = select("ul.post-itens > li")

@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.id.bacami
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -30,7 +30,7 @@ abstract class Bacami : KeiSource() {
     private val chapterRegex = Regex("""(?:Chapter|Ch\.)\s+([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
 
     // ============================== Popular ===============================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
             addPathSegments("custom-search/orderby/score")
             if (page > 1) {
@@ -41,7 +41,7 @@ abstract class Bacami : KeiSource() {
     }
 
     // =============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
             addPathSegments("custom-search/orderby/latest")
             if (page > 1) {
@@ -106,13 +106,13 @@ abstract class Bacami : KeiSource() {
         val manga = SManga.create().apply {
             setUrlWithoutDomain(mangaPath)
         }
-        getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga.apply {
+        getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga().apply {
             initialized = true
         }
     }.getOrNull()
 
     // ======================= Details and Chapters ==========================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -134,7 +134,7 @@ abstract class Bacami : KeiSource() {
         val content = document.selectFirst("#komik > section.manga-content") ?: return@apply
 
         title = content.selectFirst("header > h1")?.text()?.removeSuffix("Bahasa Indonesia")?.trim().orEmpty()
-        thumbnail_url = content.selectFirst("figure .image-wrap img")?.imgAttr()
+        thumbnailUrl = content.selectFirst("figure .image-wrap img")?.imgAttr()
         author = content.selectFirst(".info-item:contains(Author) .info-value")?.text()
             ?.ifEmpty { content.selectFirst("div > div > div:nth-child(3) > span.info-value")?.text() }
         genre = content.select("nav > span > a").joinToString { it.text() }
@@ -150,10 +150,10 @@ abstract class Bacami : KeiSource() {
         initialized = true
     }
 
-    private fun parseStatus(document: Document): Int = when {
-        document.selectFirst(".hot-tag, .project-tag") != null -> SManga.ONGOING
-        document.selectFirst(".tamat-tag") != null -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(document: Document): SManga.Status = when {
+        document.selectFirst(".hot-tag, .project-tag") != null -> SManga.Status.ONGOING
+        document.selectFirst(".tamat-tag") != null -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun parseChapters(document: Document): List<SChapter> = document.select("ol.chapter-list > li").map { element ->
@@ -163,9 +163,9 @@ abstract class Bacami : KeiSource() {
             name = rawName.substringAfter("–").substringAfter("-").trim().ifEmpty { rawName }
             setUrlWithoutDomain(link.absUrl("href"))
             chapterRegex.find(name)?.let {
-                chapter_number = it.groupValues[1].toFloatOrNull() ?: -1f
+                chapterNumber = it.groupValues[1].toFloatOrNull() ?: -1f
             }
-            date_upload = dateFormat.tryParseDate(element.select("span.ch-date").text(), ZoneId.of("Asia/Jakarta"))
+            dateUpload = dateFormat.tryParseDate(element.select("span.ch-date").text(), ZoneId.of("Asia/Jakarta"))
         }
     }
 
@@ -207,7 +207,7 @@ abstract class Bacami : KeiSource() {
     private fun searchMangaFromElement(element: Element): SManga = SManga.create().apply {
         title = element.selectFirst("div.genre-info > a")!!.text()
         setUrlWithoutDomain(element.selectFirst("div.genre-cover > a")!!.absUrl("href"))
-        thumbnail_url = element.selectFirst("div.genre-cover > a > img")?.imgAttr()
+        thumbnailUrl = element.selectFirst("div.genre-cover > a > img")?.imgAttr()
     }
 
     private fun Element.imgAttr(): String = absUrl("data-src").ifEmpty { absUrl("src") }

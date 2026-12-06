@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.pt.superhq
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -33,9 +33,9 @@ abstract class SuperHQ : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getListing(listingUrl(page, "", null))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getListing(listingUrl(page, "", null))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = getListing(listingUrl(page, query.trim(), filters.firstInstanceOrNull<CategoryFilter>()?.selected))
 
@@ -58,7 +58,7 @@ abstract class SuperHQ : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = article.selectFirst(".entry-featured-media img")?.coverUrl()
+                thumbnailUrl = article.selectFirst(".entry-featured-media img")?.coverUrl()
             }
         }
         return MangasPage(mangas, document.selectFirst(".wp-pagenavi a.larger") != null)
@@ -67,10 +67,10 @@ abstract class SuperHQ : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host.removePrefix("www.") || !url.encodedPath.endsWith(".html")) return null
         val manga = SManga.create().apply { this.url = url.encodedPath }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -86,7 +86,7 @@ abstract class SuperHQ : KeiSource() {
                 SChapter.create().apply {
                     url = manga.url
                     name = "Capítulo"
-                    date_upload = Instant.tryParse(document.selectFirst("meta[property=article:published_time]")?.attr("content"))
+                    dateUpload = Instant.tryParse(document.selectFirst("meta[property=article:published_time]")?.attr("content"))
                 },
             )
         }
@@ -96,7 +96,7 @@ abstract class SuperHQ : KeiSource() {
     private fun parseDetails(document: Document) = SManga.create().apply {
         title = document.selectFirst(".page-title h1")!!.text()
         // Posts from 2016 have no og:image, only a small cover at the top
-        thumbnail_url = document.selectFirst("meta[property=og:image]")?.absUrl("content")
+        thumbnailUrl = document.selectFirst("meta[property=og:image]")?.absUrl("content")
             ?: document.selectFirst(".entry.single img")?.imageUrl()
         genre = (document.select("ul.cats a") + document.select(".page-title ul.tags a"))
             .map { it.text() }
@@ -106,8 +106,8 @@ abstract class SuperHQ : KeiSource() {
         description = MarkdownDescription.Builder()
             .description(document.summary())
             .build()
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     // "RESUMO:" heads the summary, either in the same paragraph or alone before it

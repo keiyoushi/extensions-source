@@ -3,7 +3,7 @@ package eu.kanade.tachiyomi.extension.all.mangaball
 import android.content.SharedPreferences
 import androidx.preference.MultiSelectListPreference
 import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 
 // The selectable names are collected from the chapter lists the user opens, because the site
 // exposes no public endpoint for the internal groups that upload its chapters.

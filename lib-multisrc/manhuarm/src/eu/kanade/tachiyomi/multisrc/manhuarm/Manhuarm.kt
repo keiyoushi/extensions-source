@@ -13,10 +13,6 @@ import eu.kanade.tachiyomi.multisrc.manhuarm.translator.bing.BingTranslator
 import eu.kanade.tachiyomi.multisrc.manhuarm.translator.google.GoogleTranslator
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.lib.i18n.Intl.Companion.createDefaultMessageFileName
 import keiyoushi.network.Fetch
@@ -25,7 +21,11 @@ import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
@@ -116,9 +116,9 @@ abstract class Manhuarm :
         customUserAgent.takeIf(String::isNotEmpty)?.let { set("User-Agent", it) }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = archive(page, "trending")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = archive(page, "trending")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = archive(page, "latest")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = archive(page, "latest")
 
     private suspend fun archive(page: Int, sort: String): MangasPage {
         val path = if (page == 1) "/manga/" else "/manga/page/$page/"
@@ -151,11 +151,11 @@ abstract class Manhuarm :
         SManga.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             title = element.selectFirst(".mrm-r-item__title")?.text() ?: link.attr("title")
-            thumbnail_url = element.selectFirst(".mrm-r-item__art img")?.imageUrl()
+            thumbnailUrl = element.selectFirst(".mrm-r-item__art img")?.imageUrl()
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -174,16 +174,16 @@ abstract class Manhuarm :
             SChapter.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 name = link.text()
-                date_upload = parseChapterDate(element.selectFirst(".chapter-release-date")?.text())
+                dateUpload = parseChapterDate(element.selectFirst(".chapter-release-date")?.text())
             }
-        }.filter { language.target == language.origin || it.date_upload > TRANSLATION_AVAILABILITY }
+        }.filter { language.target == language.origin || it.dateUpload > TRANSLATION_AVAILABILITY }
 
         return SMangaUpdate(details, chapterList)
     }
 
     private fun Document.parseDetails() = SManga.create().apply {
         title = selectFirst("h1.mrm-hero__title")!!.text()
-        thumbnail_url = selectFirst(".mrm-hero__cover img")?.imageUrl()
+        thumbnailUrl = selectFirst(".mrm-hero__cover img")?.imageUrl()
         author = select(".author-content a").eachText().joinToString().ifEmpty { null }
         artist = select(".artist-content a").eachText().joinToString().ifEmpty { null }
         genre = buildList {
@@ -196,11 +196,11 @@ abstract class Manhuarm :
             .altTitles(selectFirst("#mrm-hero-alt-text")?.text()?.split(ALT_TITLE_SEPARATOR).orEmpty())
             .build()
         status = when (summaryContent("Status")?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "canceled" -> SManga.CANCELLED
-            "on hold" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "canceled" -> SManga.Status.CANCELLED
+            "on hold" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

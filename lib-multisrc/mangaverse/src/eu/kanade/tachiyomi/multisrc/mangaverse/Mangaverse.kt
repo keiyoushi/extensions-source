@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.multisrc.mangaverse
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -36,7 +36,7 @@ abstract class Mangaverse : KeiSource() {
     private var gridNonce: String? = null
 
     // The home page's series grid, then the theme's "load more", one page each
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         if (page == 1) {
             val document = client.get(langUrl, Fetch.DOCUMENT).asJsoup()
             gridNonce = document.nonce()
@@ -48,10 +48,10 @@ abstract class Mangaverse : KeiSource() {
         return MangasPage(series, more.hasMore)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        if (query.isBlank()) return getPopularManga(page)
+        if (query.isBlank()) return getPopularMangaList(page)
         val url = langUrl.newBuilder()
             .addQueryParameter("s", query.trim())
             .addQueryParameter("lang", siteLang)
@@ -65,7 +65,7 @@ abstract class Mangaverse : KeiSource() {
     private fun Element.toSManga() = SManga.create().apply {
         setUrlWithoutDomain(absUrl("href"))
         title = selectFirst(".series-card-title")!!.text()
-        thumbnail_url = selectFirst(".series-card-thumb")?.attr("style")
+        thumbnailUrl = selectFirst(".series-card-thumb")?.attr("style")
             ?.let { COVER_REGEX.find(it)?.groupValues?.get(1) }
             ?.toOriginalSize()
     }
@@ -76,10 +76,10 @@ abstract class Mangaverse : KeiSource() {
         if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host.removePrefix("www.") || segments.size != 3 || segments[0] != siteLang) return null
         val series = if (segments[1] == "manga") segments[2] else "${segments[1]}.html"
         val manga = SManga.create().apply { this.url = "/$siteLang/manga/$series" }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -91,7 +91,7 @@ abstract class Mangaverse : KeiSource() {
             url = manga.url
             title = document.selectFirst("h1.series-title")!!.text()
             description = MarkdownDescription.Builder().description(document.selectFirst(".series-description")).build()
-            thumbnail_url = document.selectFirst(".series-header-thumbnail img")?.absUrl("src")?.toOriginalSize()
+            thumbnailUrl = document.selectFirst(".series-header-thumbnail img")?.absUrl("src")?.toOriginalSize()
         }
         if (!fetchChapters) return SMangaUpdate(details, chapters)
 
@@ -113,7 +113,7 @@ abstract class Mangaverse : KeiSource() {
         setUrlWithoutDomain(absUrl("href"))
         name = selectFirst(".chapter-title")!!.text()
         // Names start with the series title, which can hold numbers of its own
-        chapter_number = NUMBER_REGEX.find(name.substringAfterLast(", "))?.value?.toFloat() ?: -1f
+        chapterNumber = NUMBER_REGEX.find(name.substringAfterLast(", "))?.value?.toFloat() ?: -1f
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()

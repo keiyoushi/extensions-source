@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.vi.khotruyen
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.Serializable
@@ -47,7 +47,7 @@ class StoryDto(
 
         return SManga.create().apply {
             title = this@StoryDto.title
-            thumbnail_url = this@StoryDto.cover?.let { assetBaseUrl + it }
+            thumbnailUrl = this@StoryDto.cover?.let { assetBaseUrl + it }
             author = authors ?: this@StoryDto.author?.takeIf(String::isNotBlank)
             artist = artists
             genre = storyGenres.joinToString { it.name }.takeIf { it.isNotEmpty() }
@@ -103,8 +103,8 @@ class ChapterDto(
     fun toSChapter(storySlug: String): SChapter = SChapter.create().apply {
         name = this@ChapterDto.title
         url = "/$MANGA_PATH/$storySlug/chuong/${this@ChapterDto.slug}"
-        date_upload = this@ChapterDto.updatedAt?.let { chapterDateFormat.tryParseDateTime(it, chapterZone) } ?: 0L
-        this@ChapterDto.num?.let { chapter_number = it.toFloat() }
+        dateUpload = this@ChapterDto.updatedAt?.let { chapterDateFormat.tryParseDateTime(it, chapterZone) } ?: 0L
+        this@ChapterDto.num?.let { chapterNumber = it.toFloat() }
     }
 
     fun toPages(assetBaseUrl: String): List<Page> = pages.orEmpty()
@@ -141,10 +141,10 @@ class FilterData(
 internal const val MANGA_PATH = "truyen"
 internal const val GENRE_MEMO = "genre"
 
-private fun String?.toStatus(): Int = when (this) {
-    "Đang phát hành" -> SManga.ONGOING
-    "Hoàn thành" -> SManga.COMPLETED
-    else -> SManga.UNKNOWN
+private fun String?.toStatus(): SManga.Status = when (this) {
+    "Đang phát hành" -> SManga.Status.ONGOING
+    "Hoàn thành" -> SManga.Status.COMPLETED
+    else -> SManga.Status.UNKNOWN
 }
 
 private val chapterDateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")

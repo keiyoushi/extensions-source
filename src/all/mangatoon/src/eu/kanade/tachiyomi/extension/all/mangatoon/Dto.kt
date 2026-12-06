@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.mangatoon
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -25,8 +25,8 @@ class DetailDto(
             .description(contentDescription)
             .build()
         genre = tags.joinToString { it.name }.ifEmpty { null }
-        status = if (isEnd) SManga.COMPLETED else SManga.ONGOING
-        thumbnail_url = imageUrl?.replace("http://", "https://")
+        status = if (isEnd) SManga.Status.COMPLETED else SManga.Status.ONGOING
+        thumbnailUrl = imageUrl?.replace("http://", "https://")
     }
 }
 
@@ -47,8 +47,8 @@ class EpisodeDto(
     fun toSChapter(urlLang: String, contentId: String) = SChapter.create().apply {
         url = "/$urlLang/watch/$contentId/$id"
         name = title
-        chapter_number = weight
-        date_upload = openAt * 1000
+        chapterNumber = weight
+        dateUpload = openAt * 1000
     }
 }
 

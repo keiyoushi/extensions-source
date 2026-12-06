@@ -5,16 +5,16 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -32,11 +32,11 @@ abstract class Tailspace :
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 5, period = 1.seconds)
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getBrowsePage(page) {
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getBrowsePage(page) {
         addQueryParameter("sort", "trending")
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getBrowsePage(page) {}
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getBrowsePage(page) {}
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = getBrowsePage(page) {
         if (query.isNotBlank()) addQueryParameter("search", query.trim())
@@ -78,14 +78,14 @@ abstract class Tailspace :
         return SManga.create().apply {
             this.url = comic.slug
             title = if (coalesceSeries()) comic.name.seriesTitle() else comic.name
-            thumbnail_url = thumbnailUrl(comic.id, comic.thumbnailVersion)
+            thumbnailUrl = thumbnailUrl(comic.id, comic.thumbnailVersion)
         }
     }
 
     override fun getMangaUrl(manga: SManga): String = comicUrl(manga.url).toString()
 
     // Details and chapters come from the same comic pages, so both are always returned
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -98,7 +98,7 @@ abstract class Tailspace :
 
         manga.apply {
             title = if (coalesce) first.name.seriesTitle() else first.name
-            thumbnail_url = thumbnailUrl(first.id, first.thumbnailVersion)
+            thumbnailUrl = thumbnailUrl(first.id, first.thumbnailVersion)
             author = first.artists
             artist = first.artists
             description = series.firstNotNullOfOrNull { it.description?.takeIf(String::isNotBlank) }?.let(::parseDescription)
@@ -110,8 +110,8 @@ abstract class Tailspace :
             SChapter.create().apply {
                 url = c.slug
                 name = if (series.size == 1) "Chapter" else c.name
-                chapter_number = (i + 1).toFloat()
-                date_upload = c.published ?: 0L
+                chapterNumber = (i + 1).toFloat()
+                dateUpload = c.published ?: 0L
             }
         }.reversed()
 

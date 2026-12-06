@@ -7,17 +7,17 @@ import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.int
 import keiyoushi.utils.parseAs
@@ -85,7 +85,7 @@ abstract class Iken :
         FilterList(SortFilter("", sortFilterKey, sortOptions, sortOptions[1].second))
     }
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", popularFilter)
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", popularFilter)
 
     // ============================== Latest ===============================
 
@@ -94,7 +94,7 @@ abstract class Iken :
         FilterList(SortFilter("", sortFilterKey, sortOptions))
     }
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", latestFilter)
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", latestFilter)
 
     // ============================== Search ===============================
 
@@ -279,7 +279,7 @@ abstract class Iken :
         get() = preferences.getBoolean(USE_CHAPTERS_API_PREF_KEY, false)
         set(value) = preferences.edit().putBoolean(USE_CHAPTERS_API_PREF_KEY, value).apply()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -326,7 +326,7 @@ abstract class Iken :
             // Switch to chapters endpoint if mismatch detected
             if (!useChaptersApi && details.totalChapterCount?.let { it > details.post.chapters.size } ?: false) {
                 useChaptersApi = true
-                fetchMangaUpdate(updatedManga, chapters, fetchDetails, fetchChapters)
+                getMangaUpdate(updatedManga, chapters, fetchDetails, fetchChapters)
             } else {
                 val updatedChapters = details.post.chapters.getVisible(slug)
                 SMangaUpdate(updatedManga, updatedChapters)
@@ -338,7 +338,7 @@ abstract class Iken :
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val id = manga.url.substringAfterLast("#")
         val response = client.get("$apiUrl/api/recommendations?postId=$id&limit=25", Fetch.XHR)
 

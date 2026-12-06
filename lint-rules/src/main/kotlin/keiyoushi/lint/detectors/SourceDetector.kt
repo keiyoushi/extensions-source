@@ -6,16 +6,19 @@ import com.android.tools.lint.detector.api.Detector
 import com.android.tools.lint.detector.api.JavaContext
 import com.android.tools.lint.detector.api.LintFix
 import com.android.tools.lint.detector.api.SourceCodeScanner
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.util.InheritanceUtil
 import keiyoushi.lint.BuildScript
 import keiyoushi.lint.HTTP_SOURCE
 import keiyoushi.lint.KEI_SOURCE
-import keiyoushi.lint.SCHAPTER
-import keiyoushi.lint.SMANGA
+import keiyoushi.lint.SCHAPTER_FQNS
+import keiyoushi.lint.SMANGA_FQNS
 import keiyoushi.lint.issue
 import keiyoushi.lint.loc
+import keiyoushi.lint.modelConstructorArguments
+import keiyoushi.lint.modelField
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtIfExpression
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
@@ -33,7 +36,6 @@ import org.jetbrains.uast.UThisExpression
 import org.jetbrains.uast.UastBinaryOperator
 import org.jetbrains.uast.getParentOfType
 import org.jetbrains.uast.toUElement
-import org.jetbrains.uast.tryResolve
 import org.jetbrains.uast.visitor.AbstractUastVisitor
 
 class SourceDetector :
@@ -75,7 +77,7 @@ class SourceDetector :
                         IMPOSSIBLE_FLAGS,
                         node,
                         context.loc(node),
-                        "`fetchMangaUpdate` is never called with both flags false",
+                        "`getMangaUpdate` is never called with both flags false",
                     )
                 }
             }
@@ -83,7 +85,7 @@ class SourceDetector :
 
         override fun visitIfExpression(node: UIfExpression) {
             val method = node.getParentOfType<UMethod>(true) ?: return
-            if (method.name != "fetchMangaUpdate") return
+            if (method.name != "getMangaUpdate") return
             val ifPsi = node.sourcePsi as? KtIfExpression ?: return
             val condition = ifPsi.condition?.text ?: return
             if (condition.trim() != "fetchChapters") return
@@ -173,23 +175,33 @@ class SourceDetector :
     }
 
     private fun checkMandatoryField(context: JavaContext, node: UBinaryExpression) {
-        val target = node.leftOperand.tryResolve() as? PsiMember ?: return
-        val owner = target.containingClass?.qualifiedName ?: return
-        val field = target.name?.removePrefix("set")?.replaceFirstChar { it.lowercase() } ?: return
-        val mandatory = when (owner) {
-            SMANGA -> field == "title" || field == "url"
-            SCHAPTER -> field == "name" || field == "url"
+        val (owner, field) = node.leftOperand.modelField() ?: return
+        checkMandatoryValue(context, owner, field, node.rightOperand.sourcePsi?.text ?: return, node.sourcePsi ?: return)
+    }
+
+    /** [text], stored in [field] of [owner] by an assignment or a constructor argument; reported on [node]. */
+    private fun checkMandatoryValue(context: JavaContext, owner: String, field: String, text: String, node: PsiElement) {
+        val mandatory = when {
+            owner in SMANGA_FQNS -> field == "title" || field == "url"
+            owner in SCHAPTER_FQNS -> field == "name" || field == "url"
             else -> false
         }
-        if (!mandatory) return
-        val value = node.rightOperand.sourcePsi?.text ?: return
-        if (EMPTY_FALLBACK.containsMatchIn(value)) {
+        if (mandatory && EMPTY_FALLBACK.containsMatchIn(text)) {
             context.report(
                 MANDATORY_FALLBACK,
                 node,
-                context.loc(node),
+                context.getLocation(node),
                 "`$field` is mandatory: fail (`!!`, throw, or skip the entry) instead of falling back to a placeholder",
             )
+        }
+    }
+
+    override fun getApplicableConstructorTypes(): List<String> = (SMANGA_FQNS + SCHAPTER_FQNS).toList()
+
+    override fun visitConstructor(context: JavaContext, node: UCallExpression, constructor: PsiMethod) {
+        val owner = constructor.containingClass?.qualifiedName ?: return
+        modelConstructorArguments(node, constructor).forEach { (field, value) ->
+            checkMandatoryValue(context, owner, field, value.text, value)
         }
     }
 
@@ -227,8 +239,8 @@ class SourceDetector :
 
         val IMPOSSIBLE_FLAGS = issue<SourceDetector>(
             "KeiImpossibleFlags",
-            "Guard for both `fetchMangaUpdate` flags being false",
-            "The app never calls `fetchMangaUpdate` with both `fetchDetails` and `fetchChapters` false.",
+            "Guard for both `getMangaUpdate` flags being false",
+            "The app never calls `getMangaUpdate` with both `fetchDetails` and `fetchChapters` false.",
         )
 
         val EMPTY_CHAPTERS = issue<SourceDetector>(

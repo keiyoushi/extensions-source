@@ -1,17 +1,17 @@
 package eu.kanade.tachiyomi.extension.id.voratoon
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.parseAs
@@ -38,14 +38,14 @@ abstract class VoraToon : KeiSource() {
     private val rscHeaders: Headers
         get() = headers.newBuilder().set("RSC", "1").build()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseSeriesList(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseSeriesList(
         "$baseUrl/browse".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .addQueryParameter("sort", "popular")
             .build(),
     )
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseSeriesList(
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseSeriesList(
         "$baseUrl/browse".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .addQueryParameter("sort", "new")
@@ -76,7 +76,7 @@ abstract class VoraToon : KeiSource() {
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -105,7 +105,7 @@ abstract class VoraToon : KeiSource() {
             emptyList(),
             fetchDetails = true,
             fetchChapters = false,
-        ).manga
+        ).manga()
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

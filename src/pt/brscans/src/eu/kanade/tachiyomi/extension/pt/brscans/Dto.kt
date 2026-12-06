@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.pt.brscans
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -32,11 +32,11 @@ class ManhwaDto(
             .field("Título original", originalTitle?.takeUnless { it.equals(title, ignoreCase = true) })
             .build()
         status = when (this@ManhwaDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
-        thumbnail_url = thumbnail?.original
+        thumbnailUrl = thumbnail?.original
     }
 }
 
@@ -50,7 +50,7 @@ class ChapterDto(
         url = "$mangaUrl/chapter/$id?variant=${variant.key}"
         name = title
         scanlator = variant.label
-        date_upload = Instant.tryParse(createdAt)
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

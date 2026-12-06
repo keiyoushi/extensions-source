@@ -3,17 +3,17 @@ package eu.kanade.tachiyomi.extension.en.dcuniverseinfinite
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.aesDecryptWithPrependedIv
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -102,11 +102,11 @@ abstract class DCUniverseInfinite : KeiSource() {
 
     // Popular
 
-    override suspend fun getPopularManga(page: Int): MangasPage = search(page, null, SORT_RECENTLY_UPDATED, FilterList(), trendingOnly = true)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = search(page, null, SORT_RECENTLY_UPDATED, FilterList(), trendingOnly = true)
 
     // Latest
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = search(page, null, SORT_RECENTLY_UPDATED, FilterList())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = search(page, null, SORT_RECENTLY_UPDATED, FilterList())
 
     // Search
 
@@ -166,12 +166,12 @@ abstract class DCUniverseInfinite : KeiSource() {
         memo = slugMemo(slug)
         title = this@toSManga.title.orEmpty()
         description = this@toSManga.description
-        thumbnail_url = baseAssetUrl?.let { "$it/box.jpg?w=600&auto=format,compress" }
+        thumbnailUrl = baseAssetUrl?.let { "$it/box.jpg?w=600&auto=format,compress" }
     }
 
     // Details & chapters
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -215,7 +215,7 @@ abstract class DCUniverseInfinite : KeiSource() {
         memo = slugMemo(slug)
         title = this@toSManga.title
         description = this@toSManga.description
-        thumbnail_url = baseAssetUrl?.let { "$it/box.jpg?w=600&auto=format,compress" }
+        thumbnailUrl = baseAssetUrl?.let { "$it/box.jpg?w=600&auto=format,compress" }
         genre = tags.orEmpty()
             .filter { it.categories.orEmpty().none { c -> c.equals("Data Driven", true) } }
             .map { it.name }
@@ -224,7 +224,7 @@ abstract class DCUniverseInfinite : KeiSource() {
             .joinToString()
         author = books.creatorNames { it.authors }
         artist = books.creatorNames { it.pencillers }
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
     }
 
     private fun List<SeriesBookDto>.toSChapters(type: String, seriesTitle: String): List<SChapter> {
@@ -232,10 +232,10 @@ abstract class DCUniverseInfinite : KeiSource() {
         if (type != "issue") return chapters.reversed()
         // The API doesn't return issues in number order, so sort the numbered run by number. Specials
         // (annuals, one-shots) have their own #1, so they go after the last issue released before them.
-        val (numbered, specials) = chapters.partition { it.chapter_number >= 0 }
-        val ordered = numbered.sortedBy { it.chapter_number }.toMutableList()
-        specials.sortedBy { it.date_upload }.forEach { special ->
-            ordered.add(ordered.indexOfLast { it.date_upload <= special.date_upload } + 1, special)
+        val (numbered, specials) = chapters.partition { it.chapterNumber >= 0 }
+        val ordered = numbered.sortedBy { it.chapterNumber }.toMutableList()
+        specials.sortedBy { it.dateUpload }.forEach { special ->
+            ordered.add(ordered.indexOfLast { it.dateUpload <= special.dateUpload } + 1, special)
         }
         return ordered.reversed()
     }
@@ -248,13 +248,13 @@ abstract class DCUniverseInfinite : KeiSource() {
         // and collected editions get -2: unknown, and the app shouldn't parse one from the name ("2025" in
         // "2025 Annual #1" showed as a 2011-chapter gap).
         val isMainIssue = type == "issue" && title?.removePrefix(seriesTitle)?.trimStart()?.startsWith("#") != false
-        chapter_number = issueNumber?.takeIf { isMainIssue }?.let { ISSUE_NUMBER_REGEX.find(it)?.value?.toFloat() } ?: -2f
+        chapterNumber = issueNumber?.takeIf { isMainIssue }?.let { ISSUE_NUMBER_REGEX.find(it)?.value?.toFloat() } ?: -2f
         val typeLabel = BOOK_TYPE_LABELS[type] ?: type.replaceFirstChar { it.uppercase() }
         // The app shows an ULTRA badge for books exclusive to a plan; the book stays listed for Ultra subscribers.
         scanlator = if (exclusiveToPlans.isNullOrEmpty()) typeLabel else "$typeLabel · Ultra"
         // The print date is what the website shows; publish_date is when the book went up on the service and jumps on re-uploads.
         // Calendar dates: parsing them in the device's zone keeps them from showing a day early.
-        date_upload = dateFormat.tryParseDate((printRelease ?: publishDate ?: releaseDate)?.take(10))
+        dateUpload = dateFormat.tryParseDate((printRelease ?: publishDate ?: releaseDate)?.take(10))
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/comics/series/${manga.memo.slug()}/${manga.url}"

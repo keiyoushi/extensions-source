@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.flamecomics
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
@@ -60,7 +60,7 @@ class SeriesDto(
     private fun toSManga(id: Int) = SManga.create().apply {
         url = "/series/$id"
         title = this@SeriesDto.title
-        thumbnail_url = imagesUrl(id).apply {
+        thumbnailUrl = imagesUrl(id).apply {
             addPathSegment(cover)
             addQueryParameter(lastEdit.toString(), null)
             fragment(THUMBNAIL_FRAGMENT)
@@ -88,11 +88,11 @@ class SeriesDto(
         author = this@SeriesDto.author?.joinToString()
         artist = this@SeriesDto.artist?.joinToString()
         status = when (this@SeriesDto.status.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "dropped" -> SManga.CANCELLED
-            "hiatus" -> SManga.ON_HIATUS
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "dropped" -> SManga.Status.CANCELLED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -107,8 +107,8 @@ class ChapterDto(
 ) {
     fun toSChapter() = SChapter.create().apply {
         url = "/series/$seriesId/$token"
-        chapter_number = chapter.toFloat()
-        date_upload = releaseDate * 1000
+        chapterNumber = chapter.toFloat()
+        dateUpload = releaseDate * 1000
         name = buildString {
             append("Chapter ${chapter.toString().removeSuffix(".0")}")
             if (!this@ChapterDto.title.isNullOrBlank()) {

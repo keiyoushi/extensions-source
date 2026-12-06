@@ -5,17 +5,17 @@ import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.array
 import keiyoushi.utils.getObject
 import keiyoushi.utils.getPreferencesLazy
@@ -135,7 +135,7 @@ abstract class NoyAcg :
 
     // Popular
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val type = pref.getString(POPULAR_MANGAS_PREF, "day")!!
         val body = FormBody.Builder().addEncoded("type", type).addEncoded("page", page.toString())
         val response = client.post("$baseUrl/api/readLeaderboard", Fetch.XHR, body.build())
@@ -144,7 +144,7 @@ abstract class NoyAcg :
 
     // Updates
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val body = FormBody.Builder().addEncoded("page", page.toString()).addEncoded("sort", "new")
         val response = client.post("$baseUrl/api/b1/booklist", Fetch.XHR, body.build())
         return mangaPageParse(response, page)
@@ -172,7 +172,7 @@ abstract class NoyAcg :
         comic.book.toSManga(imgBaseUrl)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -189,8 +189,8 @@ abstract class NoyAcg :
                 SChapter.create().apply {
                     url = mangaId
                     name = "單章節（${comic.book.len}P）"
-                    date_upload = comic.book.time * 1000
-                    chapter_number = 0F
+                    dateUpload = comic.book.time * 1000
+                    chapterNumber = 0F
                     memo = buildJsonObject { put("size", comic.book.len) }
                 },
             )
@@ -200,8 +200,8 @@ abstract class NoyAcg :
                     SChapter.create().apply {
                         url = "$mangaId/${it.id}"
                         name = "${it.name}（${it.count}P）"
-                        date_upload = it.createdAt * 1000
-                        // chapter_number = it.sort.toFloat()
+                        dateUpload = it.createdAt * 1000
+                        // chapterNumber = it.sort.toFloat()
                         scanlator = category.key
                         memo = buildJsonObject { put("size", it.count) }
                     }
@@ -214,7 +214,7 @@ abstract class NoyAcg :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val comic = client.get("$baseUrl/api/v4/book/${manga.url}?comment=false", Fetch.XHR).parseManga()
         return comic.recommend.map { it.toSManga(imgBaseUrl) }
     }

@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.es.homocdrs
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -33,7 +33,7 @@ internal class SeriesDto(
         title = Parser.unescapeEntities(this@SeriesDto.title, false).trim()
         author = this@SeriesDto.author.split(" / ").map(String::trim).filter(String::isNotEmpty).distinct().joinToString().ifEmpty { null }
         artist = this@SeriesDto.artist.takeIf(String::isNotBlank)
-        thumbnail_url = coverUrl.takeIf(String::isNotBlank)?.toMediaUrl(imageOrigin)
+        thumbnailUrl = coverUrl.takeIf(String::isNotBlank)?.toMediaUrl(imageOrigin)
         genre = (listOfNotNull(type.takeIf(String::isNotBlank)?.replaceFirstChar(Char::titlecase)) + genres)
             .distinct().joinToString()
         description = MarkdownDescription.Builder()
@@ -44,11 +44,11 @@ internal class SeriesDto(
             .field("Advertencia", warningText.takeIf(String::isNotBlank))
             .build()
         status = when (this@SeriesDto.status) {
-            "Finalizado" -> SManga.COMPLETED
-            "Próximamente" -> SManga.UNKNOWN
-            else -> SManga.ONGOING
+            "Finalizado" -> SManga.Status.COMPLETED
+            "Próximamente" -> SManga.Status.UNKNOWN
+            else -> SManga.Status.ONGOING
         }
-        if (type == "oneshot") update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        if (type == "oneshot") updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 }
 
@@ -71,8 +71,8 @@ internal class ChapterDto(
             if (volume != null) append("Vol. $volume · ")
             append(title.ifBlank { "Capítulo $displayNumber" })
         }
-        chapter_number = number.toFloat()
-        date_upload = date
+        chapterNumber = number.toFloat()
+        dateUpload = date
     }
 }
 

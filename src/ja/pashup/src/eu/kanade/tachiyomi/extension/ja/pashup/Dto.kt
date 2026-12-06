@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.pashup
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -32,11 +32,11 @@ class Content(
     fun toSManga(): SManga = SManga.create().apply {
         url = seriesId
         title = name
-        thumbnail_url = images?.series
+        thumbnailUrl = images?.series
         author = writers?.joinToString { "${it.roleName}: ${it.name}" }
         description = explain?.let { Jsoup.parseBodyFragment(it).text() }
         genre = tags?.joinToString()
-        tags?.let { status = if (it.contains("完結")) SManga.COMPLETED else SManga.ONGOING }
+        tags?.let { status = if (it.contains("完結")) SManga.Status.COMPLETED else SManga.Status.ONGOING }
     }
 }
 
@@ -72,7 +72,7 @@ class Product(
     fun toSChapter(seriesId: String): SChapter = SChapter.create().apply {
         url = id
         name = if (isLocked) "🔒 ${this@Product.name}" else this@Product.name
-        date_upload = dateFormat.tryParseDate(startDate)
+        dateUpload = dateFormat.tryParseDate(startDate)
         memo = buildJsonObject {
             put("seriesId", seriesId)
             if (!isLocked) put("viewerUrl", downloadUrl)

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.zh.hanime1
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -20,14 +20,14 @@ import org.jsoup.nodes.Element
 abstract class Hanime1 : KeiSource() {
     private val comicHomepage get() = "$baseUrl/comics"
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(comicHomepage, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("h3:containsOwn(發燒漫畫) ~ div.comic-rows-videos-div")
             .map { comicDivToManga(it) }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$comicHomepage?page=$page", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("h3:containsOwn(最新上傳) ~ div.comic-rows-videos-div")
             .map { comicDivToManga(it) }
@@ -52,7 +52,7 @@ abstract class Hanime1 : KeiSource() {
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -66,7 +66,7 @@ abstract class Hanime1 : KeiSource() {
         val updatedManga = SManga.create().apply {
             url = manga.url
             title = brief?.select(".title.comics-metadata-top-row")?.first()?.text() ?: manga.title
-            thumbnail_url =
+            thumbnailUrl =
                 brief?.parent()?.select("div.col-md-4 img")?.attr("data-srcset")?.extraSrc()
             author = selectInfo("作者：", brief) ?: selectInfo("社團：", brief)
             genre = selectInfo("分類：", brief)
@@ -130,7 +130,7 @@ abstract class Hanime1 : KeiSource() {
     private fun comicDivToManga(element: Element) = SManga.create().apply {
         setUrlWithoutDomain(element.select("a").attr("abs:href"))
         title = element.select("div.comic-rows-videos-title").text()
-        thumbnail_url = element.select("img").attr("data-srcset").extraSrc()
+        thumbnailUrl = element.select("img").attr("data-srcset").extraSrc()
     }
 
     private fun String.extraSrc(): String = split(",").first()

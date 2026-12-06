@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.fr.lesporoiniens
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -120,7 +120,7 @@ fun SeriesData.toSManga(): SManga = SManga.create().apply {
     title = this@toSManga.title
     artist = this@toSManga.artist
     author = this@toSManga.author
-    thumbnail_url = this@toSManga.cover
+    thumbnailUrl = this@toSManga.cover
     url = this@toSManga.mangaUrl
 }
 
@@ -145,9 +145,9 @@ fun SeriesData.toDetailedSManga(): SManga = toSManga().apply {
 
     genre = this@toDetailedSManga.tags?.joinToString().orEmpty()
     status = when (this@toDetailedSManga.releaseStatus) {
-        "En cours" -> SManga.ONGOING
-        "Finis", "Fini" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        "En cours" -> SManga.Status.ONGOING
+        "Finis", "Fini" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 }
 

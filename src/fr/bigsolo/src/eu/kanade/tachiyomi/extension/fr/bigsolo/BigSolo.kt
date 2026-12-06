@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.fr.bigsolo
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -19,13 +19,13 @@ abstract class BigSolo : KeiSource() {
     override val supportsLatest = true
 
     // Popular
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val series = client.get("$baseUrl/data/series", Fetch.XHR).parseAs<SeriesResponse>()
         return MangasPage(series.reco.map { it.toDetailedSManga() }, false)
     }
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val allSeries = fetchAllSeries()
         return MangasPage(allSeries.map { it.toDetailedSManga() }, false)
     }
@@ -61,7 +61,7 @@ abstract class BigSolo : KeiSource() {
     }
 
     // Details & Chapters
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -105,13 +105,13 @@ abstract class BigSolo : KeiSource() {
             val chapter = SChapter.create().apply {
                 name = baseName
                 setUrlWithoutDomain("$baseUrl/${serie.slug}/$chapterNumber")
-                chapter_number = chapterNumber.toFloatOrNull() ?: -1f
+                this.chapterNumber = chapterNumber.toFloatOrNull() ?: -1f
                 scanlator = chapterData.teams.joinToString(" & ")
-                date_upload = chapterData.timestamp * 1000L
+                dateUpload = chapterData.timestamp * 1000L
             }
             chapterList.add(chapter)
         }
 
-        return chapterList.sortedByDescending { it.chapter_number }
+        return chapterList.sortedByDescending { it.chapterNumber }
     }
 }

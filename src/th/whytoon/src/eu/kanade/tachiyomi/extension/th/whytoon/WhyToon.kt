@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.th.whytoon
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
@@ -25,9 +25,9 @@ import org.jsoup.nodes.Document
 @Source
 abstract class WhyToon : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int) = search(SearchQuery(sort = "popularity", page = page, limit = PAGE_SIZE))
+    override suspend fun getPopularMangaList(page: Int) = search(SearchQuery(sort = "popularity", page = page, limit = PAGE_SIZE))
 
-    override suspend fun getLatestUpdates(page: Int) = search(SearchQuery(sort = "recent", page = page, limit = PAGE_SIZE))
+    override suspend fun getLatestMangaList(page: Int) = search(SearchQuery(sort = "recent", page = page, limit = PAGE_SIZE))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val q = query.trim().ifEmpty { null }
@@ -52,7 +52,7 @@ abstract class WhyToon : KeiSource() {
         return MangasPage(result.data.map { it.toSManga() }, result.hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -66,13 +66,13 @@ abstract class WhyToon : KeiSource() {
     private fun Document.toSManga(path: String) = SManga.create().apply {
         url = path
         title = selectFirst("h1")!!.text()
-        thumbnail_url = selectFirst("img[src*=/_ndcovers/]")?.absUrl("src")
+        thumbnailUrl = selectFirst("img[src*=/_ndcovers/]")?.absUrl("src")
             ?.let { "$CDN_URL/content/${it.substringAfter("/content/").substringBefore('?')}" }
         genre = select("h1 + div a[href^=/browse/]").joinToString { it.text() }.ifEmpty { null }
         status = when (infoValue("สถานะ:")) {
-            "กำลังดำเนินการ" -> SManga.ONGOING
-            "จบแล้ว" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "กำลังดำเนินการ" -> SManga.Status.ONGOING
+            "จบแล้ว" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         val rating = infoValue("คะแนน")?.let { RATING_REGEX.matchEntire(it) }?.groupValues?.takeIf { it[2] != "0" }
         description = MarkdownDescription.Builder()
@@ -105,7 +105,7 @@ abstract class WhyToon : KeiSource() {
         val path = url.sitePath() ?: return null
         if (path.size < 2 || path[0] != "content") return null
         val manga = SManga.create().apply { this.url = "/content/${path[1]}" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     private fun HttpUrl.sitePath() = pathSegments.filter(String::isNotEmpty)

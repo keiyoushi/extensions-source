@@ -6,12 +6,12 @@ import eu.kanade.tachiyomi.multisrc.mccms.MCCMSWeb
 import eu.kanade.tachiyomi.multisrc.mccms.pcHeaders
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -48,7 +48,7 @@ abstract class Qimanwu : MCCMSWeb() {
         val link = element.selectFirst(".title a")!!
         setUrlWithoutDomain(link.absUrl("href"))
         title = link.text()
-        thumbnail_url = element.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("img")?.absUrl("src")
         author = element.selectFirst(".line:has(.logo_1) > span:last-child")?.text()?.toAuthor()
         genre = element.select(".line:has(.logo_2) a").joinToString { it.text() }.ifEmpty { null }
     }
@@ -71,7 +71,7 @@ abstract class Qimanwu : MCCMSWeb() {
             else -> return null
         }
         val manga = SManga.create().apply { this.url = path }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun fetchMangaPage(manga: SManga): Document {
@@ -92,13 +92,13 @@ abstract class Qimanwu : MCCMSWeb() {
         }
         setUrlWithoutDomain(document.location())
         title = info.selectFirst("p.title")!!.ownText()
-        thumbnail_url = info.selectFirst(".cover img")?.absUrl("src")
+        thumbnailUrl = info.selectFirst(".cover img")?.absUrl("src")
         author = fields["作者"]?.ownText()?.substringAfter('：')?.toAuthor()
         genre = fields["类别"]?.select("a")?.joinToString { it.text() }?.ifEmpty { null }
         status = when (fields["状态"]?.ownText()?.substringAfter('：')) {
-            "连载", "连载中" -> SManga.ONGOING
-            "完结", "已完结" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载", "连载中" -> SManga.Status.ONGOING
+            "完结", "已完结" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(info.selectFirst("p.content")?.textOrNull())
@@ -114,13 +114,13 @@ abstract class Qimanwu : MCCMSWeb() {
         }.asReversed()
         // The site dates only the series' last update
         val updated = document.selectFirst("#chapterList .topBar .fr")?.text()?.substringAfter('：')
-        chapters.firstOrNull()?.date_upload = DATE_FORMAT.tryParseDate(updated, TIME_ZONE)
+        chapters.firstOrNull()?.dateUpload = DATE_FORMAT.tryParseDate(updated, TIME_ZONE)
         return chapters
     }
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = fetchMangaPage(manga)
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = fetchMangaPage(manga)
         .select(".otherMore .item").map(::simpleMangaFromElement)
         .filter { it.url != manga.url }
 

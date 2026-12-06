@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.creativecomic
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -23,7 +23,7 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnail_url = image1
+        thumbnailUrl = image1
     }
 }
 
@@ -42,11 +42,11 @@ class DetailsDto(
 ) {
     fun toSManga() = SManga.create().apply {
         title = name
-        thumbnail_url = image1
+        thumbnailUrl = image1
         author = this@DetailsDto.author.joinToString { it.name }
         description = this@DetailsDto.description
         genre = "${type.name}, ${tags.joinToString{ it.name }}"
-        status = if (completed == 1) SManga.COMPLETED else SManga.ONGOING
+        status = if (completed == 1) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }
 
@@ -78,7 +78,7 @@ class ChapterDto(
         // Prepend lock emoji to name if locked
         val isReadable = isFree == 1 || isBuy == 1 || isRent == 1 || salesPlan == 0
         name = (if (isReadable) "" else "\uD83D\uDD12") + "$volName ${this@ChapterDto.name}"
-        date_upload = dateFormat.tryParseDateTime(onlineAt)
+        dateUpload = dateFormat.tryParseDateTime(onlineAt)
     }
 }
 

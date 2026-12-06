@@ -5,17 +5,17 @@ import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.textinterceptor.TextInterceptor
 import keiyoushi.lib.textinterceptor.TextInterceptorHelper
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -161,10 +161,10 @@ abstract class Xkcd :
     private fun getChapterToKey(): (SChapter) -> String = when (getOrganizationMethod()) {
         OrganizationMethod.SINGLE -> { _ -> "SINGLE" }
         OrganizationMethod.BY_YEAR -> { chapter ->
-            yearFormat.format(Instant.ofEpochMilli(chapter.date_upload).atZone(ZoneId.systemDefault()))
+            yearFormat.format(Instant.ofEpochMilli(chapter.dateUpload).atZone(ZoneId.systemDefault()))
         }
         OrganizationMethod.BY_YEAR_MONTH -> { chapter ->
-            yearMonthFormat.format(Instant.ofEpochMilli(chapter.date_upload).atZone(ZoneId.systemDefault()))
+            yearMonthFormat.format(Instant.ofEpochMilli(chapter.dateUpload).atZone(ZoneId.systemDefault()))
         }
     }
 
@@ -237,8 +237,8 @@ abstract class Xkcd :
                 artist = creator
                 author = creator
                 description = synopsis
-                status = SManga.ONGOING
-                thumbnail_url = if (firstChapter != null && getOrganizationMethod() != OrganizationMethod.SINGLE) {
+                status = SManga.Status.ONGOING
+                thumbnailUrl = if (firstChapter != null && getOrganizationMethod() != OrganizationMethod.SINGLE) {
                     fetchThumbnailUrlForChapter(firstChapter)
                 } else {
                     defaultFallbackThumbnail
@@ -252,11 +252,11 @@ abstract class Xkcd :
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = makeGroupedManga(page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = makeGroupedManga(page)
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // ============================== Search ===============================
 
@@ -264,7 +264,7 @@ abstract class Xkcd :
 
     // ============================== Details ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -287,8 +287,8 @@ abstract class Xkcd :
                 SChapter.create().apply {
                     url = "/$comicNumber"
                     name = chapterTitleFormatter(comicNumber, strip.title)
-                    chapter_number = comicNumber.toFloat()
-                    date_upload = if (englishDates.containsKey(comicNumber)) {
+                    chapterNumber = comicNumber.toFloat()
+                    dateUpload = if (englishDates.containsKey(comicNumber)) {
                         englishDates[comicNumber]!!.timestamp()
                     } else {
                         0L
@@ -321,8 +321,8 @@ abstract class Xkcd :
                     SChapter.create().apply {
                         setUrlWithoutDomain(element.absUrl("href"))
                         name = chapterTitleFormatter(comicNumber, title)
-                        chapter_number = comicNumber.toFloat()
-                        date_upload = datePart.timestamp()
+                        chapterNumber = comicNumber.toFloat()
+                        dateUpload = datePart.timestamp()
                     }
                 }
                 "fr" -> {
@@ -330,8 +330,8 @@ abstract class Xkcd :
                         setUrlWithoutDomain(element.absUrl("href"))
                         val comicNumber = url.substringAfter('=').toIntOrNull()
                         name = chapterTitleFormatter(comicNumber ?: 0, element.text())
-                        chapter_number = comicNumber?.toFloat() ?: 0f
-                        date_upload = if (comicNumber != null && englishDates.containsKey(comicNumber)) {
+                        chapterNumber = comicNumber?.toFloat() ?: 0f
+                        dateUpload = if (comicNumber != null && englishDates.containsKey(comicNumber)) {
                             englishDates[comicNumber]!!.timestamp()
                         } else {
                             0L
@@ -344,8 +344,8 @@ abstract class Xkcd :
                         val comicNumber = url.removeSurrounding("/").toIntOrNull()
                         val title = element.child(0).attr("alt")
                         name = chapterTitleFormatter(comicNumber ?: 0, title)
-                        chapter_number = comicNumber?.toFloat() ?: 0f
-                        date_upload = if (comicNumber != null && englishDates.containsKey(comicNumber)) {
+                        chapterNumber = comicNumber?.toFloat() ?: 0f
+                        dateUpload = if (comicNumber != null && englishDates.containsKey(comicNumber)) {
                             englishDates[comicNumber]!!.timestamp()
                         } else {
                             0L
@@ -357,8 +357,8 @@ abstract class Xkcd :
                         setUrlWithoutDomain(element.absUrl("href"))
                         val comicNumber = url.removeSurrounding("/").toIntOrNull() ?: 0
                         name = chapterTitleFormatter(comicNumber, element.text())
-                        chapter_number = comicNumber.toFloat()
-                        date_upload = element.attr("title").timestamp()
+                        chapterNumber = comicNumber.toFloat()
+                        dateUpload = element.attr("title").timestamp()
                     }
                 }
             }

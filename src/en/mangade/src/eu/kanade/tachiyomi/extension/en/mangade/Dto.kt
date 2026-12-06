@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.en.mangade
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -39,15 +39,15 @@ class MangaDto(
 ) {
     fun toSManga() = SManga.create().apply {
         title = name
-        thumbnail_url = image
+        thumbnailUrl = image
         url = "/$slug?mid=$id"
         description = this@MangaDto.description
         genre = genreNames?.replace(",", ", ")
         status = when (this@MangaDto.status) {
-            "Ongoing", "Releasing" -> SManga.ONGOING
-            "Completed" -> SManga.COMPLETED
-            "On Hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "Ongoing", "Releasing" -> SManga.Status.ONGOING
+            "Completed" -> SManga.Status.COMPLETED
+            "On Hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -65,9 +65,9 @@ class ChapterDto(
 ) {
     fun toSChapter(mangaId: String, mangaSlug: String?, dateFormat: DateTimeFormatter) = SChapter.create().apply {
         name = this@ChapterDto.name
-        chapter_number = this@ChapterDto.chapterNumber?.toFloatOrNull() ?: -1f
+        chapterNumber = this@ChapterDto.chapterNumber?.toFloatOrNull() ?: -1f
         url = "/$mangaSlug/$slug?cid=$id&mid=$mangaId"
-        date_upload = dateFormat.tryParseDateTime(publishedDate)
+        dateUpload = dateFormat.tryParseDateTime(publishedDate)
     }
 
     fun toPageList(): List<Page> = chapterImages.mapIndexed { index, pageDto ->

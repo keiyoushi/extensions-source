@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.fodfuji
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -27,7 +27,7 @@ class TitleResponse(
     fun toSManga() = SManga.create().apply {
         url = bookId
         title = bookName
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
         memo = buildJsonObject {
             put("episodeId", episodeId)
         }
@@ -78,7 +78,7 @@ class BookDetail(
     fun toSManga() = SManga.create().apply {
         url = bookId
         title = bookName
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
         author = authors?.joinToString { it.name }
         description = buildString {
             bookReviewLong?.let { append(Jsoup.parseBodyFragment(it).text()) }
@@ -135,8 +135,8 @@ class BookSery(
         val preview = if (isSample == true && isLocked) "(Preview) " else ""
         url = episodeId
         name = lock + preview + bookName
-        date_upload = dateFormat.tryParseDateTime(episodePriceStart)
-        chapter_number = episodeCount?.toFloat() ?: -1f
+        dateUpload = dateFormat.tryParseDateTime(episodePriceStart)
+        chapterNumber = episodeCount?.toFloat() ?: -1f
         memo = buildJsonObject {
             put("bookId", bookId)
         }

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.mangako
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.Serializable
@@ -35,7 +35,7 @@ class TitleCardDto(
     fun toSManga() = SManga.create().apply {
         url = "/title/$dataId"
         title = this@TitleCardDto.title
-        thumbnail_url = photo
+        thumbnailUrl = photo
     }
 }
 
@@ -49,7 +49,7 @@ class TitleRefDto(
     fun toSManga() = SManga.create().apply {
         url = "/title/$titleDataId"
         title = this@TitleRefDto.title
-        thumbnail_url = photo
+        thumbnailUrl = photo
     }
 }
 
@@ -84,13 +84,13 @@ class InfoTitleDto(
     fun toSManga(url: String) = SManga.create().apply {
         this.url = url
         title = this@InfoTitleDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
         author = this@InfoTitleDto.author?.takeUnless { it == NONE }
         genre = (listOfNotNull(type) + genres).joinToString().ifEmpty { null }
         status = when (this@InfoTitleDto.status?.lowercase()) {
-            "en emisión" -> SManga.ONGOING
-            "terminado" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "en emisión" -> SManga.Status.ONGOING
+            "terminado" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(puntuation?.replace(',', '.')?.toDoubleOrNull()?.takeIf { votes > 0 }, votes = votes)
@@ -141,7 +141,7 @@ class ChapterDto(
             append(chapter)
             title?.takeUnless { it == NONE }?.let { append(": ", it) }
         }
-        date_upload = DATE_FORMAT.tryParseDateTime(publication, DATE_ZONE)
+        dateUpload = DATE_FORMAT.tryParseDateTime(publication, DATE_ZONE)
         scanlator = scans.joinToString { it.scan }.ifEmpty { null }
     }
 }

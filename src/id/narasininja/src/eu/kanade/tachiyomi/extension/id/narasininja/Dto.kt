@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.id.narasininja
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -19,7 +19,7 @@ class MangaDto(
     fun toSManga(baseUrl: String): SManga = SManga.create().apply {
         this.title = this@MangaDto.title
         url = "/komik/$slug"
-        thumbnail_url = "$baseUrl/storage/comic/image-bg/$slug.jpg"
+        thumbnailUrl = "$baseUrl/storage/comic/image-bg/$slug.jpg"
         detail?.let {
             description = it.description
             status = it.status.toStatus()
@@ -50,11 +50,11 @@ private val STATUS_COMPLETED = Regex("completed|finished|tamat", RegexOption.IGN
 private val STATUS_HIATUS = Regex("hiatus|on.hold", RegexOption.IGNORE_CASE)
 private val STATUS_CANCELLED = Regex("cancelled|canceled|dropped", RegexOption.IGNORE_CASE)
 
-internal fun String?.toStatus(): Int = when {
-    this == null -> SManga.UNKNOWN
-    STATUS_ONGOING.containsMatchIn(this) -> SManga.ONGOING
-    STATUS_COMPLETED.containsMatchIn(this) -> SManga.COMPLETED
-    STATUS_HIATUS.containsMatchIn(this) -> SManga.ON_HIATUS
-    STATUS_CANCELLED.containsMatchIn(this) -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+internal fun String?.toStatus(): SManga.Status = when {
+    this == null -> SManga.Status.UNKNOWN
+    STATUS_ONGOING.containsMatchIn(this) -> SManga.Status.ONGOING
+    STATUS_COMPLETED.containsMatchIn(this) -> SManga.Status.COMPLETED
+    STATUS_HIATUS.containsMatchIn(this) -> SManga.Status.ON_HIATUS
+    STATUS_CANCELLED.containsMatchIn(this) -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }

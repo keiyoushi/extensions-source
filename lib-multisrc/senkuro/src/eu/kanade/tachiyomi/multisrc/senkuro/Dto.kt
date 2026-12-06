@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.multisrc.senkuro
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import java.util.Locale
 
@@ -24,7 +24,7 @@ class TachiyomiSearchMangaDto(
             ?: titles?.find { it.lang == "EN" }?.content
             ?: titles?.firstOrNull()?.content ?: ""
         url = "$id,,$slug"
-        thumbnail_url = cover?.original?.url
+        thumbnailUrl = cover?.original?.url
     }
 }
 
@@ -67,7 +67,7 @@ class TachiyomiMangaDto(
             ?: titles?.find { it.lang == "EN" }?.content
             ?: titles?.firstOrNull()?.content ?: ""
         url = "$id,,$slug"
-        thumbnail_url = cover?.original?.url
+        thumbnailUrl = cover?.original?.url
 
         author = mainStaff?.filter { "STORY" in it.roles || "STORY_AND_ART" in it.roles || "ORIGINAL_CREATOR" in it.roles }?.joinToString { it.person.name }
         artist = mainStaff?.filter { "ART" in it.roles || "STORY_AND_ART" in it.roles }?.joinToString { it.person.name }
@@ -154,12 +154,12 @@ class TachiyomiSearchFiltersResponseDto(val mangaTachiyomiSearchFilters: Tachiyo
 @Serializable
 class TachiyomiSearchFiltersDto(val labels: List<LabelDto>)
 
-private fun parseStatus(status: String?): Int = when (status) {
-    "FINISHED" -> SManga.COMPLETED
-    "ONGOING", "ANNOUNCE" -> SManga.ONGOING
-    "HIATUS" -> SManga.ON_HIATUS
-    "CANCELLED" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+private fun parseStatus(status: String?): SManga.Status = when (status) {
+    "FINISHED" -> SManga.Status.COMPLETED
+    "ONGOING", "ANNOUNCE" -> SManga.Status.ONGOING
+    "HIATUS" -> SManga.Status.ON_HIATUS
+    "CANCELLED" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }
 
 private fun getTypeName(slug: String?) = when (slug) {

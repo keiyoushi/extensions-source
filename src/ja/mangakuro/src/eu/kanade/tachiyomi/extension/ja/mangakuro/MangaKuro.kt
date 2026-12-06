@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ja.mangakuro
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl
@@ -26,11 +26,11 @@ abstract class MangaKuro : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaListPage("all-manga", page, "sort", "views")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaListPage("all-manga", page, "sort", "views")
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaListPage("all-manga", page, "sort", "latest-updated")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaListPage("all-manga", page, "sort", "latest-updated")
 
     // =============================== Search ===============================
 
@@ -61,7 +61,7 @@ abstract class MangaKuro : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(anchor.absUrl("href"))
                 title = anchor.text()
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
             }
         }
         val hasNextPage = document.selectFirst("a[title='Last Page']") != null
@@ -71,7 +71,7 @@ abstract class MangaKuro : KeiSource() {
 
     // =========================== Manga Details ============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -92,16 +92,16 @@ abstract class MangaKuro : KeiSource() {
         status = parseStatus(document.selectFirst("div:has(.lnr-leaf) + .info_value")?.text())
         genre = document.select("div.detail_listInfo a.genres-el").joinedTexts()
         description = document.selectFirst(".detail_reviewContent")?.text()
-        thumbnail_url = document.selectFirst(".detail_avatar img")?.absUrl("src") ?: thumbnail_url
+        thumbnailUrl = document.selectFirst(".detail_avatar img")?.absUrl("src") ?: thumbnailUrl
     }
 
-    private fun parseStatus(status: String?): Int = when {
-        status == null -> SManga.UNKNOWN
-        status.contains("進行中") -> SManga.ONGOING
-        status.contains("完了") -> SManga.COMPLETED
-        status.contains("保留") -> SManga.ON_HIATUS
-        status.contains("キャンセル") -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when {
+        status == null -> SManga.Status.UNKNOWN
+        status.contains("進行中") -> SManga.Status.ONGOING
+        status.contains("完了") -> SManga.Status.COMPLETED
+        status.contains("保留") -> SManga.Status.ON_HIATUS
+        status.contains("キャンセル") -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     // ============================== Chapters ==============================
@@ -113,7 +113,7 @@ abstract class MangaKuro : KeiSource() {
             setUrlWithoutDomain(anchor.absUrl("href"))
             name = anchor.text().removePrefix("#").trim()
 
-            date_upload = parseDate(element.selectFirst("p.chapter_info:nth-of-type(2)")?.text())
+            dateUpload = parseDate(element.selectFirst("p.chapter_info:nth-of-type(2)")?.text())
         }
     }
 

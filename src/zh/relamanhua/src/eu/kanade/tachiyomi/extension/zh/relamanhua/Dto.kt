@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.zh.relamanhua
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
@@ -53,16 +53,16 @@ class ComicDto(
     fun toSManga() = SManga.create().apply {
         url = pathWord
         title = name
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 
     fun toSMangaDetails() = toSManga().apply {
         author = this@ComicDto.author.joinToString { it.name }.ifEmpty { null }
         genre = (theme + females + males).joinToString { it.name }.ifEmpty { null }
         status = when (this@ComicDto.status?.value) {
-            0 -> SManga.ONGOING
-            1 -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            0 -> SManga.Status.ONGOING
+            1 -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .info(region?.display, restrict?.display)
@@ -105,7 +105,7 @@ class ChapterDto(
     fun toSChapter(group: GroupDto) = SChapter.create().apply {
         url = "$comicPathWord/$uuid"
         name = if (group.pathWord == "default") this@ChapterDto.name else "${group.name}：${this@ChapterDto.name}"
-        date_upload = DateTimeFormatter.ISO_LOCAL_DATE.tryParseDate(datetimeCreated, CHINA)
+        dateUpload = DateTimeFormatter.ISO_LOCAL_DATE.tryParseDate(datetimeCreated, CHINA)
     }
 }
 

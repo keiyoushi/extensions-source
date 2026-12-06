@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.characterdesignreferences
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.parser.Parser
@@ -14,7 +14,7 @@ class SearchItem(private val title: String, val itemUrl: String, private val ima
         url = itemUrl
         title = this@SearchItem.title.unescapeTitle()
         // Search image urls end in a slash the listing urls don't have
-        thumbnail_url = imageUrl?.removeSuffix("/")?.let(::coverUrl)
+        thumbnailUrl = imageUrl?.removeSuffix("/")?.let(::coverUrl)
     }
 }
 

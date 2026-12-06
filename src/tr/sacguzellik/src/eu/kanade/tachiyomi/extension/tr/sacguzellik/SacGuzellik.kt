@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.tr.sacguzellik
 
 import eu.kanade.tachiyomi.multisrc.madara.Madara
-import eu.kanade.tachiyomi.source.model.Page
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.Page
 import keiyoushi.utils.MarkdownDescription
 import org.jsoup.nodes.Document
 import java.time.format.DateTimeFormatter

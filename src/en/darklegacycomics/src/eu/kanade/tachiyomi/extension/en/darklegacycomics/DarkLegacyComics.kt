@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.darklegacycomics
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import java.time.format.DateTimeFormatter
@@ -20,21 +20,21 @@ abstract class DarkLegacyComics : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(
         listOf(
             SManga.create().apply {
                 url = "/archive"
                 title = "Dark Legacy Comics"
-                thumbnail_url = THUMB_URL
-                status = SManga.ONGOING
+                thumbnailUrl = THUMB_URL
+                status = SManga.Status.ONGOING
                 author = AUTHOR_NAME
                 artist = AUTHOR_NAME
             },
             SManga.create().apply {
                 url = "/specials/1.php"
                 title = "Dark Legacy Comics Specials"
-                thumbnail_url = THUMB_URL
-                status = SManga.COMPLETED
+                thumbnailUrl = THUMB_URL
+                status = SManga.Status.COMPLETED
                 author = AUTHOR_NAME
                 artist = AUTHOR_NAME
             },
@@ -42,11 +42,11 @@ abstract class DarkLegacyComics : KeiSource() {
         false,
     )
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getPopularManga(page)
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getPopularMangaList(page)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -64,25 +64,25 @@ abstract class DarkLegacyComics : KeiSource() {
                 SChapter.create().apply {
                     url = "/$index"
                     name = "#$index: $title"
-                    chapter_number = index.toFloat()
+                    chapterNumber = index.toFloat()
                     // Not actually scanlators but whatever
                     scanlator = characters.replace(" ", ", ")
                     // One of the dates is missing the year
-                    date_upload = when (date) {
+                    dateUpload = when (date) {
                         "Sep 20" -> 1442696400000L
 
                         // Sep 20, 2015
                         else -> dateFormat.tryParseDate(date)
                     }
                 }
-            }.distinctBy { it.url }.sortedByDescending { it.chapter_number }
+            }.distinctBy { it.url }.sortedByDescending { it.chapterNumber }
         } else {
             specials.map {
                 SChapter.create().apply {
                     name = it.value
                     url = "/specials/${it.key}"
-                    chapter_number = it.key.toFloat()
-                    date_upload = SPECIALS_DATE
+                    chapterNumber = it.key.toFloat()
+                    dateUpload = SPECIALS_DATE
                 }
             }.asReversed()
         }
