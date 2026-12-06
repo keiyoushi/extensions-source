@@ -1,6 +1,12 @@
 package eu.kanade.tachiyomi.extension.en.likemangas
 
 import eu.kanade.tachiyomi.source.model.SManga
+import io.mockk.Runs
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.slot
 import kotlinx.serialization.json.Json
 import org.jsoup.Jsoup
 import org.junit.Assert.assertEquals
@@ -26,6 +32,37 @@ class LikeMangasTest {
         assertEquals("/comic/urahara-dreaming-online", urlWithoutDomain("$baseUrl/comic/urahara-dreaming-online", baseUrl))
         assertEquals("/comic/urahara-dreaming-online", urlWithoutDomain("/comic/urahara-dreaming-online", baseUrl))
         assertEquals("/comic/urahara-dreaming-online/ch-6", urlWithoutDomain("$baseUrl/comic/urahara-dreaming-online/ch-6", baseUrl))
+    }
+
+    @Test
+    fun `parseFilteredManga stores relative comic URLs when document base URI is full request URL`() {
+        val document = Jsoup.parse(
+            """
+            <div class="card-body"><div class="row">
+              <div class="card">
+                <a href="$baseUrl/comic/urahara-dreaming-online"><img class="card-img-top" src="/cover.jpg"></a>
+                <p class="card-text title-manga"><a href="$baseUrl/comic/urahara-dreaming-online">Urahara Dreaming</a></p>
+              </div>
+            </div></div>
+            """.trimIndent(),
+            "$baseUrl/hot?page=1",
+        )
+        val anchor = document.selectFirst(".title-manga a")!!
+        assertEquals("$baseUrl/comic/urahara-dreaming-online", anchor.absUrl("href"))
+        assertEquals("$baseUrl/hot?page=1", document.baseUri())
+
+        val manga = mockk<SManga>(relaxed = true)
+        val urlSlot = slot<String>()
+        every { manga.url = capture(urlSlot) } just Runs
+        every { manga.url } answers { urlSlot.captured }
+        mockkObject(SManga.Companion)
+        every { SManga.create() } returns manga
+
+        val page = parseFilteredManga(document)
+
+        assertEquals(1, page.mangas.size)
+        assertEquals("/comic/urahara-dreaming-online", page.mangas[0].url)
+        assertEquals("/comic/urahara-dreaming-online", urlSlot.captured)
     }
 
     @Test
