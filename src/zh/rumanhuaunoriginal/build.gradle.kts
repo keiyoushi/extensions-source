@@ -8,7 +8,6 @@ keiyoushi {
     name = "Rumanhua (unoriginal)"
     versionCode = 1
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     source {
         name = "如漫画 (unoriginal)"

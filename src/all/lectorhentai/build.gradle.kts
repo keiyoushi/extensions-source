@@ -8,7 +8,6 @@ keiyoushi {
     name = "Lector Hentai"
     versionCode = 0
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
     theme = "mangathemesia"
 
     listOf("es", "en", "pt-BR", "fr", "ru").forEach {

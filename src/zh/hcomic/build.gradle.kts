@@ -8,7 +8,6 @@ keiyoushi {
     name = "H-Comic"
     versionCode = 3
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         lang = "zh"

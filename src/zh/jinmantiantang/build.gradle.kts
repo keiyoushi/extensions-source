@@ -8,7 +8,6 @@ keiyoushi {
     name = "Jinman Tiantang"
     versionCode = 66
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         name = "禁漫天堂"

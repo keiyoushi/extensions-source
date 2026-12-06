@@ -9,7 +9,6 @@ keiyoushi {
     theme = "uzaymanga"
     versionCode = 1
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     source {
         baseUrl = "https://mangakulesi.com"

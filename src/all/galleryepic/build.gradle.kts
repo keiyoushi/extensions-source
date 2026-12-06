@@ -8,7 +8,6 @@ keiyoushi {
     name = "Gallery Epic"
     versionCode = 1
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     listOf("en", "zh").forEach {
         source {

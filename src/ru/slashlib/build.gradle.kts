@@ -9,7 +9,6 @@ keiyoushi {
     pkgName = "ru.yaoilib"
     versionCode = 1
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "libgroup"
 
     source {

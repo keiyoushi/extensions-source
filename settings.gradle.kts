@@ -38,6 +38,7 @@ loadAllIndividualExtensions()
  * ===================================== COMMON CONFIGURATION ======================================
  */
 include(":core")
+include(":stub")
 include(":compiler")
 include(":lint-rules")
 

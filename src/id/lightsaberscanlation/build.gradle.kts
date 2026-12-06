@@ -9,7 +9,6 @@ keiyoushi {
     theme = "zeistmanga"
     versionCode = 0
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         baseUrl = "https://lsscanlation.blogspot.com"

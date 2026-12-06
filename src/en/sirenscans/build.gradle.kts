@@ -8,7 +8,6 @@ keiyoushi {
     name = "Siren Scans"
     versionCode = 4
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
     theme = "keyoapp"
 
     source {

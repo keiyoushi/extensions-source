@@ -8,7 +8,6 @@ keiyoushi {
     name = "LectorTmo.online (unoriginal)"
     versionCode = 1
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "es"

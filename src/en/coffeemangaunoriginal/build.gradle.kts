@@ -9,7 +9,6 @@ keiyoushi {
     theme = "imperiomanhwa"
     versionCode = 56
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         baseUrl = "https://coffeemanga.net"
