@@ -1,7 +1,5 @@
 package eu.kanade.tachiyomi.extension.fr.japscan
 
-import android.content.ComponentName
-import android.content.Intent
 import android.util.Base64
 import android.webkit.WebResourceResponse
 import androidx.preference.ListPreference
@@ -19,6 +17,7 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
@@ -30,7 +29,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -274,7 +272,7 @@ abstract class Japscan :
             sweepPageCache(applicationContext.cacheDir)
             lastCapture?.join()
 
-            solveCaptcha(chapterUrl, isReader)
+            solveCaptcha(chapterUrl)
 
             // The reader picks the long strip or single pages once it has loaded, whatever the
             // series type, and both need different hooks: manhwa/manhua are first tried as long
@@ -297,44 +295,32 @@ abstract class Japscan :
         CAPTCHA_REGEX.containsMatchIn(it.body.string())
     }
 
-    private suspend fun solveCaptcha(chapterUrl: String, isReader: Boolean) {
+    private suspend fun solveCaptcha(chapterUrl: String) {
         if (!captchaPresent(chapterUrl)) return
 
         // Cold sessions usually get past the captcha after loading the homepage once in a WebView
         warmupWebViewSession()
         if (!captchaPresent(chapterUrl)) return
 
-        val context = applicationContext
         try {
-            val intent = Intent().apply {
-                component = ComponentName(context, "eu.kanade.tachiyomi.ui.webview.WebViewActivity")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                putExtra("url_key", chapterUrl)
-                putExtra("source_key", id)
-                putExtra("title_key", "Résolvez le captcha, fermez la Webview et réouvrez le chapitre.")
-            }
-            context.startActivity(intent)
-        } catch (_: Exception) {
-            // Suwayomi etc.
-            throw Exception("Résolvez le captcha de ce chapitre depuis la WebView et réouvrez le chapitre.")
-        }
-        repeat(CAPTCHA_MAX_POLLS) {
-            delay(CAPTCHA_POLL_INTERVAL)
-            if (!captchaPresent(chapterUrl)) {
-                val closeIntent = Intent().apply {
-                    val targetClass = if (isReader) {
-                        "eu.kanade.tachiyomi.ui.reader.ReaderActivity"
-                    } else {
-                        "eu.kanade.tachiyomi.ui.main.MainActivity"
+            runWebView<Unit> {
+                userAgent = headers["User-Agent"]!!
+                // The captcha's script reloads the page once it is solved
+                onPageFinished {
+                    evaluateJs("!!(window.__captcha && window.__captcha.needed)") { needed ->
+                        if (needed != "true") {
+                            resolve(Unit)
+                        } else if (!showToUser()) {
+                            reject(Exception(SOLVE_CAPTCHA))
+                        }
                     }
-                    component = ComponentName(context, targetClass)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 }
-                context.startActivity(closeIntent)
-                return
+                loadUrl(chapterUrl)
             }
+        } catch (_: WebViewTimeoutException) {
+            throw Exception(SOLVE_CAPTCHA)
         }
-        throw Exception("Résolvez le captcha, fermez la Webview et réouvrez le chapitre.")
+        if (captchaPresent(chapterUrl)) throw Exception(SOLVE_CAPTCHA)
     }
 
     private suspend fun warmupWebViewSession() {
@@ -577,8 +563,7 @@ abstract class Japscan :
         private const val CACHE_HOST = "japscan-cache.local"
         private const val CACHE_FILE_PREFIX = "japscan-"
         private val IDLE_TIMEOUT = 45.seconds
-        private val CAPTCHA_POLL_INTERVAL = 5.seconds
-        private const val CAPTCHA_MAX_POLLS = 15
+        private const val SOLVE_CAPTCHA = "Résolvez le captcha de ce chapitre depuis la WebView et réouvrez le chapitre."
 
         // Under ~1280px wide the long-strip reader lazy-loads tiles on scroll, which a detached
         // WebView can't trigger; above it every tile host is created upfront.
