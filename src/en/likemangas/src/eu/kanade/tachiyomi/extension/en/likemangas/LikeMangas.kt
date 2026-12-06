@@ -1,14 +1,14 @@
 package eu.kanade.tachiyomi.extension.en.likemangas
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import keiyoushi.source.model.MangasPage
-import keiyoushi.source.model.Page
-import keiyoushi.source.model.SChapter
-import keiyoushi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -71,7 +71,7 @@ abstract class LikeMangas : KeiSource() {
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
         val mangaUrl = "/comic/$slug"
 
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             manga = SManga.create().apply {
                 this.url = mangaUrl
                 title = slug

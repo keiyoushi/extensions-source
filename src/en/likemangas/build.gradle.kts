@@ -18,7 +18,3 @@ keiyoushi {
         path("/comic/..*")
     }
 }
-
-dependencies {
-    implementation(libs.bundles.common)
-}
