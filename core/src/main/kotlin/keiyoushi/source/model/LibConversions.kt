@@ -6,10 +6,9 @@ import eu.kanade.tachiyomi.source.model.SChapter as LibSChapter
 import eu.kanade.tachiyomi.source.model.SManga as LibSManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy as LibUpdateStrategy
 
-/** The app's models leave url, title and name unset (lateinit) until a source sets them; an empty value here stays unset there. */
 internal fun SManga.toLib(): LibSManga = LibSManga.create().also {
-    if (url.isNotEmpty()) it.url = url
-    if (title.isNotEmpty()) it.title = title
+    it.url = url
+    it.title = title
     it.thumbnail_url = thumbnailUrl
     it.artist = artist
     it.author = author
@@ -36,8 +35,8 @@ internal fun LibSManga.toCore(): SManga = SManga(
 )
 
 internal fun SChapter.toLib(): LibSChapter = LibSChapter.create().also {
-    if (url.isNotEmpty()) it.url = url
-    if (name.isNotEmpty()) it.name = name
+    it.url = url
+    it.name = name
     it.chapter_number = chapterNumber
     it.scanlator = scanlator
     it.date_upload = dateUpload
