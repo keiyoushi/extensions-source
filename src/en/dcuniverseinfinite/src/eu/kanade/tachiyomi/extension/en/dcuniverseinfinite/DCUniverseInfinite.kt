@@ -236,6 +236,8 @@ abstract class DCUniverseInfinite : KeiSource() {
             .filter { it.categories.orEmpty().none { c -> c.equals("Data Driven", true) } }
             .map { it.name }
             .plus(ageRating?.takeIf { it.isNotBlank() })
+            // DC GO! comics are tagged "Vertical"; "Long Strip" lets apps pick the long-strip reader for them.
+            .plus("Long Strip".takeIf { tags.orEmpty().any { it.name == "Vertical" } })
             .filterNotNull()
             .joinToString()
         author = books.creatorNames { it.authors }
