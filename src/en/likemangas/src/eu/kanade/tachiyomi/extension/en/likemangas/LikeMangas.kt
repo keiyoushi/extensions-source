@@ -17,6 +17,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.jsoup.nodes.Document
 
 @Source
@@ -155,9 +156,22 @@ abstract class LikeMangas : KeiSource() {
 
 // =============================== Parsing ===============================
 
-internal fun urlWithoutDomain(url: String, baseUrl: String): String = url
-    .removePrefix(baseUrl.trimEnd('/'))
-    .ifEmpty { "/" }
+internal fun urlWithoutDomain(url: String, baseUrl: String): String {
+    val trimmed = url.trim()
+    val httpUrl = trimmed.toHttpUrlOrNull()
+        ?: baseUrl.toHttpUrlOrNull()?.resolve(trimmed)
+        ?: return trimmed.ifEmpty { "/" }
+
+    return buildString {
+        append(httpUrl.encodedPath.ifEmpty { "/" })
+        httpUrl.encodedQuery?.let {
+            append('?').append(it)
+        }
+        httpUrl.encodedFragment?.let {
+            append('#').append(it)
+        }
+    }
+}
 
 internal fun parseFilteredManga(document: Document): MangasPage {
     val mangas = document.select("div.card:has(.title-manga)").mapNotNull { element ->

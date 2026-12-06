@@ -23,6 +23,7 @@ keiyoushi {
 dependencies {
     testImplementation(libs.bundles.common)
     testImplementation(libs.junit)
+    testImplementation("io.mockk:mockk:1.13.13")
 }
 
 // Unit tests, not built in CI: ./gradlew :src:en:likemangas:testDebugUnitTest
