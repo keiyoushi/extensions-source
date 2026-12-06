@@ -333,12 +333,18 @@ internal fun paginatedDriver(interfaceName: String) = $$"""
                                     for (var i = 0; i < total; i++) {
                                         var u = await waitForPage(shown);
                                         if (i < total - 1) nav(nextBtn, 'ArrowRight');
-                                        if (!u) {
-                                            console.log('[japscan] page ' + (i + 1) + ' not shown');
-                                            continue;
+                                        if (u) shown = u;
+                                        if (u && await saveBlobUrl(u)) {
+                                            saved++;
+                                            // The page list goes to Kotlin with the first page in: the others are read as they are saved
+                                            if (saved === 1) {
+                                                try { window.$${interfaceName}_pageCount.postMessage(String(total)); } catch(e) {}
+                                            }
+                                        } else {
+                                            console.log('[japscan] page ' + (i + 1) + ' not saved');
+                                            // An empty message keeps the next pages at their index
+                                            try { window.$${interfaceName}_savePage.postMessage(''); } catch(e) {}
                                         }
-                                        shown = u;
-                                        if (await saveBlobUrl(u)) saved++;
                                     }
 
                                     console.log('[japscan] done, ' + saved + ' / ' + total + ' pages saved');

@@ -25,10 +25,17 @@ import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.tryParseDate
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.CacheControl
+import okhttp3.Call
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -41,11 +48,16 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.IOException
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -63,7 +75,9 @@ abstract class Japscan :
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor { chain ->
         val request = chain.request()
         if (request.url.host != CACHE_HOST) return@addInterceptor chain.proceed(request)
-        val bytes = File("/" + request.url.pathSegments.joinToString("/")).takeIf(File::exists)?.readBytes()
+        val file = File("/" + request.url.pathSegments.joinToString("/"))
+        awaitCapturedPage(file, chain.call())
+        val bytes = file.takeIf(File::exists)?.readBytes()
         Response.Builder()
             .request(request)
             .protocol(Protocol.HTTP_1_1)
@@ -243,12 +257,22 @@ abstract class Japscan :
 
     private val pageListMutex = Mutex()
 
+    // A paginated capture goes on after getPageList has returned, while the reader already waits
+    // for the first pages. Captures still run one at a time.
+    private val captureScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var lastCapture: Job? = null
+
+    // Captures still running, by session tag, with the number of pages saved or skipped so far
+    private val runningCaptures = ConcurrentHashMap<String, AtomicInteger>()
+
     override suspend fun getPageList(chapter: SChapter): List<Page> {
+        // Must be read before the first suspension point, while the caller's frames are on the
+        // stack: the lock below suspends while another chapter is being loaded.
+        val isReader = Exception().stackTrace.any { it.className.contains("reader") }
         pageListMutex.withLock {
-            // Must be read before the first suspension point, while the caller's frames are on the stack.
-            val isReader = Exception().stackTrace.any { it.className.contains("reader") }
             val chapterUrl = baseUrl + chapter.url
             sweepPageCache(applicationContext.cacheDir)
+            lastCapture?.join()
 
             solveCaptcha(chapterUrl, isReader)
 
@@ -260,8 +284,8 @@ abstract class Japscan :
             val isWebtoon = urlSegment == "manhwa" || urlSegment == "manhua"
 
             val document = client.get(chapterUrl, Fetch.DOCUMENT).body.string()
-            val cachedPages = runReaderWebView(chapterUrl, document, isWebtoon, urlSegment)
-                ?: runReaderWebView(chapterUrl, document, !isWebtoon, urlSegment)
+            val cachedPages = capturePages(chapterUrl, document, isWebtoon, urlSegment, isReader)
+                ?: capturePages(chapterUrl, document, !isWebtoon, urlSegment, isReader)
             if (cachedPages.isNullOrEmpty()) {
                 throw Exception("Erreur lors de la récupération des pages")
             }
@@ -327,15 +351,63 @@ abstract class Japscan :
         }
     }
 
+    // Paths of the chapter's pages, or null when the reader mounted the other mode. For the reader,
+    // a paginated chapter is listed once its first page is saved, before the others. A download
+    // still gets the pages actually saved, at the end, so that a missing page doesn't fail it.
+    private suspend fun capturePages(
+        chapterUrl: String,
+        document: String,
+        isWebtoon: Boolean,
+        urlSegment: String,
+        listEarly: Boolean,
+    ): List<String>? {
+        val sessionTag = "$CACHE_FILE_PREFIX${Clock.System.now().toEpochMilliseconds()}"
+        val handled = AtomicInteger()
+        val listed = CompletableDeferred<List<String>?>()
+        runningCaptures[sessionTag] = handled
+        val capture = captureScope.launch {
+            try {
+                val pages = runReaderWebView(chapterUrl, document, isWebtoon, urlSegment, sessionTag, handled) { count ->
+                    if (listEarly) listed.complete(List(count) { pageFile(sessionTag, it).absolutePath })
+                }
+                listed.complete(pages)
+            } finally {
+                runningCaptures.remove(sessionTag)
+                listed.complete(emptyList())
+            }
+        }
+        lastCapture = capture
+        return try {
+            listed.await()
+        } catch (e: CancellationException) {
+            capture.cancel()
+            throw e
+        }
+    }
+
+    // A page of a running capture may not be saved yet: wait for it, unless it was skipped
+    private fun awaitCapturedPage(file: File, call: Call) {
+        val index = file.name.substringAfterLast('-').substringBefore('.').toIntOrNull() ?: return
+        val sessionTag = file.name.substringBeforeLast('-')
+        while (!file.exists()) {
+            val handled = runningCaptures[sessionTag] ?: return
+            if (index < handled.get()) return
+            if (call.isCanceled()) throw IOException("Canceled")
+            Thread.sleep(100)
+        }
+    }
+
     // Null when the reader mounted the other mode
     private suspend fun runReaderWebView(
         chapterUrl: String,
         document: String,
         isWebtoon: Boolean,
         urlSegment: String,
+        sessionTag: String,
+        handled: AtomicInteger,
+        onPageCount: (Int) -> Unit,
     ): List<String>? {
         val interfaceName = randomString()
-        val sessionTag = "$CACHE_FILE_PREFIX${System.currentTimeMillis()}"
         val savedPaths = mutableListOf<String>()
         var done = false
         var otherMode = false
@@ -357,9 +429,19 @@ abstract class Japscan :
                 }
 
                 val origins = setOf(baseUrl)
+                // An empty message stands for a page the reader didn't show
+                var pageIndex = 0
                 webMessageBridge("${interfaceName}_savePage", origins) { dataUri ->
-                    lastPage.set(TimeSource.Monotonic.markNow())
-                    saver.execute { savePage(dataUri, sessionTag, savedPaths.size)?.let(savedPaths::add) }
+                    val index = pageIndex++
+                    if (dataUri.isNotEmpty()) lastPage.set(TimeSource.Monotonic.markNow())
+                    saver.execute {
+                        if (dataUri.isNotEmpty()) savePage(dataUri, sessionTag, index)?.let(savedPaths::add)
+                        handled.set(index + 1)
+                    }
+                }
+
+                webMessageBridge("${interfaceName}_pageCount", origins) { count ->
+                    count.toIntOrNull()?.let(onPageCount)
                 }
 
                 // Volumes run to 200 pages, past the 3 minutes a chapter fits in: from then on,
@@ -407,17 +489,22 @@ abstract class Japscan :
         return pages.takeIf { done } ?: emptyList()
     }
 
+    private fun pageFile(sessionTag: String, index: Int) = File(applicationContext.cacheDir, "$sessionTag-$index.bin")
+
     private fun savePage(
         dataUri: String,
         sessionTag: String,
-        size: Int,
+        index: Int,
     ): String? {
         val commaIdx = dataUri.indexOf(',')
         if (commaIdx <= 0) return null
         return runCatching {
             val bytes = Base64.decode(dataUri.substring(commaIdx + 1), Base64.DEFAULT)
-            val file = File(applicationContext.cacheDir, "$sessionTag-$size.bin")
-            file.writeBytes(bytes)
+            // Written aside, then renamed: the interceptor may be waiting for this file
+            val file = pageFile(sessionTag, index)
+            val part = File(file.path + ".part")
+            part.writeBytes(bytes)
+            check(part.renameTo(file))
             file.absolutePath
         }.getOrNull()
     }
