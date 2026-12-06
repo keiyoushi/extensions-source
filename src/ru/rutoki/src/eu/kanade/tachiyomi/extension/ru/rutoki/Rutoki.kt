@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ru.rutoki
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
@@ -23,14 +23,14 @@ import kotlin.time.Duration.Companion.seconds
 @Source
 abstract class Rutoki : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         if (page > 1) return MangasPage(emptyList(), hasNextPage = false)
 
         val document = client.get("$baseUrl/", Fetch.DOCUMENT).asJsoup()
         return MangasPage(RutokiParsers.parsePopular(document), hasNextPage = false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         if (page > 1) return MangasPage(emptyList(), hasNextPage = false)
 
         val document = client.get("$baseUrl/", Fetch.DOCUMENT).asJsoup()
@@ -39,7 +39,7 @@ abstract class Rutoki : KeiSource() {
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (page > 1) return MangasPage(emptyList(), hasNextPage = false)
-        if (query.isBlank()) return getPopularManga(page)
+        if (query.isBlank()) return getPopularMangaList(page)
 
         val results = runWebView<List<SearchResultDto>>(timeout = SEARCH_TIMEOUT) {
             userAgent = headers["User-Agent"].orEmpty()
@@ -67,10 +67,10 @@ abstract class Rutoki : KeiSource() {
             this.url = "/manga/$mangaSlug"
         }
 
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -107,7 +107,7 @@ abstract class Rutoki : KeiSource() {
     private fun SearchResultDto.toSManga() = SManga.create().apply {
         setUrlWithoutDomain(this@toSManga.url)
         title = this@toSManga.title
-        thumbnail_url = this@toSManga.src?.takeIf { it.isNotBlank() }
+        thumbnailUrl = this@toSManga.src?.takeIf { it.isNotBlank() }
     }
 
     private fun searchScript(query: String): String {

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ru.rutoki
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDate
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
@@ -38,8 +38,8 @@ internal object RutokiParsers {
             .filter { it.isNotBlank() }
             .takeIf { it.isNotEmpty() }
             ?.joinToString()
-        thumbnail_url = document.selectFirst("#c-c-mm-i-l-image img")?.absUrl("src")
-        status = SManga.UNKNOWN
+        thumbnailUrl = document.selectFirst("#c-c-mm-i-l-image img")?.absUrl("src")
+        status = SManga.Status.UNKNOWN
     }
 
     fun parseChapterList(document: Document): List<SChapter> = document.select("#c-c-mm-c-panel-our .c-c-mm-c-l-l-line:not(.c-c-mm-c-l-l-header) a")
@@ -53,7 +53,7 @@ internal object RutokiParsers {
         return SManga.create().apply {
             url = mangaUrl.toHttpUrl().encodedPath
             this.title = mangaTitle
-            thumbnail_url = image?.absUrl("src")?.takeIf { it.isNotBlank() }
+            thumbnailUrl = image?.absUrl("src")?.takeIf { it.isNotBlank() }
         }
     }
 
@@ -67,8 +67,8 @@ internal object RutokiParsers {
         return SChapter.create().apply {
             url = href.toHttpUrl().encodedPath
             name = nameText
-            chapter_number = nameText.toFloatOrNull() ?: -1f
-            date_upload = CHAPTER_DATE_FORMAT.tryParseDate(dateText, ZoneId.systemDefault())
+            chapterNumber = nameText.toFloatOrNull() ?: -1f
+            dateUpload = CHAPTER_DATE_FORMAT.tryParseDate(dateText, ZoneId.systemDefault())
         }
     }
 
