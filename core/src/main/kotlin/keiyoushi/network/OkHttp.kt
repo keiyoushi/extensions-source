@@ -350,13 +350,9 @@ suspend fun OkHttpClient.head(
     ensureSuccess: Boolean = true,
 ): Response = head(url, source.headers, cacheControl, ensureSuccess)
 
+// Based on okhttp-coroutines' Call.executeAsync
 private suspend fun Call.await(callStack: Array<StackTraceElement>): Response = suspendCancellableCoroutine { continuation ->
-    continuation.invokeOnCancellation {
-        try {
-            cancel()
-        } catch (_: Throwable) {
-        }
-    }
+    continuation.invokeOnCancellation { cancel() }
 
     enqueue(
         object : Callback {
