@@ -18,12 +18,14 @@ abstract class AllPornComic : MadaraNoAjax() {
     override val mangaSubString = "porncomic"
     override val supportsPostId = false
 
-    override val archiveUrlSelector = ".mdr-cg-title a, .post-title a"
+    override val archiveUrlSelector = ".mdr-cg-title a, .mdr-sr-title a, .post-title a"
     override val mangaDetailsSelectorThumbnail = ".mdr-ci-cover img"
     override val mangaDetailsSelectorStatus = ".mdr-ci-pill[class*=status-]"
     override val mangaDetailsSelectorGenre = ".mdr-ci-details dt:contains(Genre) + dd a"
     override val mangaDetailsSelectorArtist = ".mdr-ci-details dt:contains(Artist) + dd a"
     override val chapterNameSelector = ".mdr-ct-name"
+
+    override fun searchCardSelector() = ".mdr-sr-card"
 
     // A query only reaches here with a genre; the genre archive drops relevance order, the search form keeps it
     override fun archiveUrlBuilder(page: Int, order: String, path: String, query: String): HttpUrl.Builder {
