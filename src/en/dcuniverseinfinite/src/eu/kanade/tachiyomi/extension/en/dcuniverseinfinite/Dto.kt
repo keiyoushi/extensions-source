@@ -80,10 +80,12 @@ class SeriesBookDto(
     val slug: String? = null,
     val title: String? = null,
     @SerialName("issue_number") val issueNumber: String? = null,
+    @SerialName("print_release") val printRelease: String? = null,
     @SerialName("publish_date") val publishDate: String? = null,
     @SerialName("release_date") val releaseDate: String? = null,
     val authors: List<CreatorDto>,
     val pencillers: List<CreatorDto>,
+    @SerialName("exclusive_to_plans") val exclusiveToPlans: List<String>? = null,
 )
 
 @Serializable
@@ -100,7 +102,7 @@ class RightsDto(
 @Serializable
 class RightsInfoDto(
     @SerialName("can_read") val canRead: Boolean,
-    @SerialName("hd_available") val hdAvailable: Boolean,
+    @SerialName("hd_available") val hdAvailable: Boolean? = null,
 )
 
 @Serializable

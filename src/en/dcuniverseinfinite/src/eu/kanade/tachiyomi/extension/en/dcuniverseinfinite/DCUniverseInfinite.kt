@@ -38,7 +38,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
 import java.time.Year
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 @Source
@@ -189,7 +188,8 @@ abstract class DCUniverseInfinite : KeiSource() {
             types.firstOrNull()?.let { mapOf(it to fetchBooksPage(seriesUuid, it, 1).values) }.orEmpty()
         }
         val details = series.toSManga(booksByType.values.flatten())
-        val chapterList = if (fetchChapters) booksByType.flatMap { (type, books) -> books.toSChapters(type) } else chapters
+        // Collected editions go above the issues; at the bottom the reader treats them as the oldest books, so Resume opened them first.
+        val chapterList = if (fetchChapters) types.reversed().flatMap { booksByType.getValue(it).toSChapters(it, series.title) } else chapters
         return SMangaUpdate(details, chapterList)
     }
 
@@ -227,21 +227,34 @@ abstract class DCUniverseInfinite : KeiSource() {
         status = SManga.UNKNOWN
     }
 
-    private fun List<SeriesBookDto>.toSChapters(type: String): List<SChapter> {
-        val chapters = map { it.toSChapter(type) }
-        // The API doesn't return issues in number order, so sort them for the reader's chapter order.
-        val sorted = if (type == "issue") chapters.sortedBy { it.chapter_number } else chapters
-        return sorted.reversed()
+    private fun List<SeriesBookDto>.toSChapters(type: String, seriesTitle: String): List<SChapter> {
+        val chapters = map { it.toSChapter(type, seriesTitle) }
+        if (type != "issue") return chapters.reversed()
+        // The API doesn't return issues in number order, so sort the numbered run by number. Specials
+        // (annuals, one-shots) have their own #1, so they go after the last issue released before them.
+        val (numbered, specials) = chapters.partition { it.chapter_number >= 0 }
+        val ordered = numbered.sortedBy { it.chapter_number }.toMutableList()
+        specials.sortedBy { it.date_upload }.forEach { special ->
+            ordered.add(ordered.indexOfLast { it.date_upload <= special.date_upload } + 1, special)
+        }
+        return ordered.reversed()
     }
 
-    private fun SeriesBookDto.toSChapter(type: String): SChapter = SChapter.create().apply {
+    private fun SeriesBookDto.toSChapter(type: String, seriesTitle: String): SChapter = SChapter.create().apply {
         url = uuid
         memo = slugMemo(slug)
         name = title ?: issueNumber?.let { "Issue #$it" } ?: "Issue"
-        // Collected editions and issues without a numeric issue number (e.g. annuals) get -1, which marks the number as unknown.
-        chapter_number = issueNumber?.takeIf { type == "issue" }?.let { ISSUE_NUMBER_REGEX.find(it)?.value?.toFloat() } ?: -1f
-        scanlator = BOOK_TYPE_LABELS[type] ?: type.replaceFirstChar { it.uppercase() }
-        date_upload = dateFormat.tryParseDate((publishDate ?: releaseDate)?.take(10), ZoneOffset.UTC)
+        // Main-run issues are titled "<series> #5"; specials ("<series> 2025 Annual #1", "<series>: Ark M #1")
+        // and collected editions get -2: unknown, and the app shouldn't parse one from the name ("2025" in
+        // "2025 Annual #1" showed as a 2011-chapter gap).
+        val isMainIssue = type == "issue" && title?.removePrefix(seriesTitle)?.trimStart()?.startsWith("#") != false
+        chapter_number = issueNumber?.takeIf { isMainIssue }?.let { ISSUE_NUMBER_REGEX.find(it)?.value?.toFloat() } ?: -2f
+        val typeLabel = BOOK_TYPE_LABELS[type] ?: type.replaceFirstChar { it.uppercase() }
+        // The app shows an ULTRA badge for books exclusive to a plan; the book stays listed for Ultra subscribers.
+        scanlator = if (exclusiveToPlans.isNullOrEmpty()) typeLabel else "$typeLabel · Ultra"
+        // The print date is what the website shows; publish_date is when the book went up on the service and jumps on re-uploads.
+        // Calendar dates: parsing them in the device's zone keeps them from showing a day early.
+        date_upload = dateFormat.tryParseDate((printRelease ?: publishDate ?: releaseDate)?.take(10))
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/comics/series/${manga.memo.slug()}/${manga.url}"
@@ -266,7 +279,7 @@ abstract class DCUniverseInfinite : KeiSource() {
         val pageHeaders = headersBuilder().set("x-auth-jwt", jwt).build()
 
         // Ask for the HD page list when the issue has one; fall back to SD.
-        val hd = if (rights.rights.hdAvailable) fetchDownload(1, "HD", pageHeaders, ensureSuccess = false) else null
+        val hd = if (rights.rights.hdAvailable == true) fetchDownload(1, "HD", pageHeaders, ensureSuccess = false) else null
         if (hd != null && !hd.isSuccessful) hd.close()
         val hdPage = hd?.takeIf { it.isSuccessful }
         val quality = if (hdPage != null) "HD" else "SD"
