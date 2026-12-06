@@ -75,7 +75,7 @@ class SourceDetector :
                         IMPOSSIBLE_FLAGS,
                         node,
                         context.loc(node),
-                        "`fetchMangaUpdate` is never called with both flags false",
+                        "`getMangaUpdate` is never called with both flags false",
                     )
                 }
             }
@@ -83,7 +83,7 @@ class SourceDetector :
 
         override fun visitIfExpression(node: UIfExpression) {
             val method = node.getParentOfType<UMethod>(true) ?: return
-            if (method.name != "fetchMangaUpdate") return
+            if (method.name != "getMangaUpdate") return
             val ifPsi = node.sourcePsi as? KtIfExpression ?: return
             val condition = ifPsi.condition?.text ?: return
             if (condition.trim() != "fetchChapters") return
@@ -227,8 +227,8 @@ class SourceDetector :
 
         val IMPOSSIBLE_FLAGS = issue<SourceDetector>(
             "KeiImpossibleFlags",
-            "Guard for both `fetchMangaUpdate` flags being false",
-            "The app never calls `fetchMangaUpdate` with both `fetchDetails` and `fetchChapters` false.",
+            "Guard for both `getMangaUpdate` flags being false",
+            "The app never calls `getMangaUpdate` with both `fetchDetails` and `fetchChapters` false.",
         )
 
         val EMPTY_CHAPTERS = issue<SourceDetector>(

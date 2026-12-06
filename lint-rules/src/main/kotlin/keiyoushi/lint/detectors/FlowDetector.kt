@@ -230,7 +230,7 @@ class FlowDetector :
             "Request per entry in a listing",
             """
             Popular, latest and search pages should cost one request. Don't fetch covers, page counts or details for \
-            each entry; `fetchMangaUpdate` fills them when the entry is opened.
+            each entry; `getMangaUpdate` fills them when the entry is opened.
             """,
         )
 

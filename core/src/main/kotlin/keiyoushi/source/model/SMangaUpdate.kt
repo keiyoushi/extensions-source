@@ -1,7 +1,7 @@
 package keiyoushi.source.model
 
 /**
- * Updated details and chapters of a manga, returned by [KeiSource.fetchMangaUpdate].
+ * Updated details and chapters of a manga, returned by [KeiSource.getMangaUpdate].
  *
  * Mirrors the callback-based `SMangaUpdate` of extensions-lib 1.7. [KeiSource] runs [manga] and [chapters]
  * concurrently.

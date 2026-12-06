@@ -747,7 +747,7 @@ class DetectorsTest {
             SourceDetector.IMPOSSIBLE_FLAGS,
             """
             package test.pkg
-            fun fetchMangaUpdate(fetchDetails: Boolean, fetchChapters: Boolean): Int {
+            fun getMangaUpdate(fetchDetails: Boolean, fetchChapters: Boolean): Int {
                 if (!fetchDetails && !fetchChapters) return 0
                 return 1
             }
@@ -757,7 +757,7 @@ class DetectorsTest {
             SourceDetector.EMPTY_CHAPTERS,
             """
             package test.pkg
-            fun fetchMangaUpdate(fetchChapters: Boolean, chapters: List<String>): List<String> {
+            fun getMangaUpdate(fetchChapters: Boolean, chapters: List<String>): List<String> {
                 val a = if (fetchChapters) listOf("x") else emptyList()
                 val b = if (fetchChapters) listOf("x") else chapters
                 return a + b

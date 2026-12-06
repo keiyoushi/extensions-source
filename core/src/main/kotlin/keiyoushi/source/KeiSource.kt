@@ -421,7 +421,7 @@ abstract class KeiSource : HttpSource() {
      * @param fetchDetails Whether to include updated manga details.
      * @param fetchChapters Whether to include available chapters.
      */
-    abstract suspend fun fetchMangaUpdate(
+    abstract suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -442,7 +442,7 @@ abstract class KeiSource : HttpSource() {
         check(updatesInFlight.putIfAbsent(key, true) == null) { "getMangaUpdate must not be called concurrently for same manga" }
 
         try {
-            val update = fetchMangaUpdate(manga.toCore(), chapters.map { it.toCore() }, fetchDetails, fetchChapters)
+            val update = getMangaUpdate(manga.toCore(), chapters.map { it.toCore() }, fetchDetails, fetchChapters)
 
             return coroutineScope {
                 val details = async { update.manga() }
@@ -453,32 +453,6 @@ abstract class KeiSource : HttpSource() {
                     chapters = chapterList.await().map { it.toLib() },
                 )
             }
-        } finally {
-            updatesInFlight.remove(key)
-        }
-    }
-
-    /**
-     * Core-typed entry point of the update flow for a source's own internal callers, such as a
-     * [getMangaByUrl] resolving a manga itself. Mirrors the lib-typed override above: the same
-     * guard against updating the same manga concurrently and the same contract that the returned
-     * manga is initialized. The differences: no lib conversions, and the chapters callback is
-     * passed through uninvoked rather than run concurrently, since these callers resolve details only.
-     */
-    final suspend fun getMangaUpdate(
-        manga: SManga,
-        chapters: List<SChapter>,
-        fetchDetails: Boolean,
-        fetchChapters: Boolean,
-    ): SMangaUpdate {
-        check(fetchDetails || fetchChapters) { "getMangaUpdate called with nothing to fetch (fetchDetails=false, fetchChapters=false)" }
-
-        val key = manga.url
-        check(updatesInFlight.putIfAbsent(key, true) == null) { "getMangaUpdate must not be called concurrently for same manga" }
-
-        try {
-            val update = fetchMangaUpdate(manga, chapters, fetchDetails, fetchChapters)
-            return SMangaUpdate(update.manga().apply { initialized = true }, update.chapters)
         } finally {
             updatesInFlight.remove(key)
         }
@@ -512,9 +486,9 @@ abstract class KeiSource : HttpSource() {
      * @param manga The reference manga.
      * @return A list of related [SManga].
      */
-    open suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = emptyList()
+    open suspend fun getRelatedMangaList(manga: SManga): List<SManga> = emptyList()
 
-    final override suspend fun fetchRelatedMangaList(manga: LibSManga): List<LibSManga> = fetchRelatedMangaList(manga.toCore()).map { it.toLib() }
+    final override suspend fun fetchRelatedMangaList(manga: LibSManga): List<LibSManga> = getRelatedMangaList(manga.toCore()).map { it.toLib() }
 
     /**
      * Returns the absolute web URL for the provided manga.
