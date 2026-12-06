@@ -328,6 +328,7 @@ abstract class Japscan :
             val response = client.get(baseUrl, Fetch.DOCUMENT)
 
             runWebView<Unit>(timeout = 8.seconds) {
+                userAgent = headers["User-Agent"]!!
                 var finished = false
                 onPageFinished { finished = true }
                 // Settle window that lets Cloudflare's beacon commit cf_clearance before teardown
