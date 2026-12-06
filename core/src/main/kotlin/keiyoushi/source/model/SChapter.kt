@@ -14,6 +14,11 @@ class SChapter {
     var dateUpload: Long = 0
     var memo: JsonObject = JsonObject(emptyMap())
 
+    /** Stores [url] without its scheme and domain, so it survives a domain change. */
+    fun setUrlWithoutDomain(url: String) {
+        this.url = urlWithoutDomain(url)
+    }
+
     companion object {
         fun create() = SChapter()
     }

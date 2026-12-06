@@ -53,8 +53,6 @@ import okio.sink
 import okio.source
 import java.io.File
 import java.io.IOException
-import java.net.URI
-import java.net.URISyntaxException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -553,26 +551,5 @@ abstract class KeiSource : HttpSource() {
         val request = getImageRequest(page.toCore())
         val image = request.kind == null && request.method == "GET"
         return if (image) request.newBuilder().fetch(imageFetch).build() else request
-    }
-
-    /** Sets [SChapter.url] to [url] without its scheme and domain, so it survives a domain change. */
-    fun SChapter.setUrlWithoutDomain(url: String) {
-        this.url = urlWithoutDomain(url)
-    }
-
-    /** Sets [SManga.url] to [url] without its scheme and domain, so it survives a domain change. */
-    fun SManga.setUrlWithoutDomain(url: String) {
-        this.url = urlWithoutDomain(url)
-    }
-
-    private fun urlWithoutDomain(orig: String): String = try {
-        val uri = URI(orig.replace(" ", "%20"))
-        buildString {
-            append(uri.path)
-            uri.query?.let { append('?').append(it) }
-            uri.fragment?.let { append('#').append(it) }
-        }
-    } catch (_: URISyntaxException) {
-        orig
     }
 }

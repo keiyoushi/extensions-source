@@ -2,6 +2,8 @@ package keiyoushi.source.model
 
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import kotlinx.serialization.json.JsonObject
+import java.net.URI
+import java.net.URISyntaxException
 
 /**
  * A manga as sources build it. [KeiSource][keiyoushi.source.KeiSource] hands it to the app as the lib's `SManga`.
@@ -20,6 +22,11 @@ class SManga {
     var memo: JsonObject = JsonObject(emptyMap())
     var initialized: Boolean = false
 
+    /** Stores [url] without its scheme and domain, so it survives a domain change. */
+    fun setUrlWithoutDomain(url: String) {
+        this.url = urlWithoutDomain(url)
+    }
+
     companion object {
         const val UNKNOWN = 0
         const val ONGOING = 1
@@ -31,4 +38,15 @@ class SManga {
 
         fun create() = SManga()
     }
+}
+
+internal fun urlWithoutDomain(orig: String): String = try {
+    val uri = URI(orig.replace(" ", "%20"))
+    buildString {
+        append(uri.path)
+        uri.query?.let { append('?').append(it) }
+        uri.fragment?.let { append('#').append(it) }
+    }
+} catch (_: URISyntaxException) {
+    orig
 }
