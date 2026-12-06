@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.zh.bookwalkertw
 
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDate
 import keiyoushi.utils.tryParseDateTime

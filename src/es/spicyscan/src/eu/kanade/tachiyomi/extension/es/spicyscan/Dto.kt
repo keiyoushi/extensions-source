@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.extension.es.spicyscan
 
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName

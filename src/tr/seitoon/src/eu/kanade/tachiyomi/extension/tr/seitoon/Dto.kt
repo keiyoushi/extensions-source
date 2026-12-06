@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.tr.seitoon
 
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.escapeMarkdown
 import keiyoushi.utils.tryParse

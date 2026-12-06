@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.galleryepic
 
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.Serializable
 

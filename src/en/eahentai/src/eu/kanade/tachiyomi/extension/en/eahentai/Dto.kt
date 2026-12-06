@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.eahentai
 
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
