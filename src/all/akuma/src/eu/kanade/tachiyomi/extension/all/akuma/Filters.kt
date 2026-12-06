@@ -20,7 +20,7 @@ fun getFilters(): FilterList = FilterList(
 )
 
 internal class TextFilter(name: String, val tag: String) : Filter.Text(name)
-internal class OptionFilter(val value: List<Pair<String, String>> = options) : Filter.Select<String>("Options", options.map { it.first }.toTypedArray()) {
+internal class OptionFilter : Filter.Select<String>("Options", options.map { it.first }.toTypedArray()) {
     fun getValue() = options[state].second
 }
 

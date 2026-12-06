@@ -3,12 +3,11 @@ package eu.kanade.tachiyomi.extension.all.akuma
 import android.content.SharedPreferences
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
-import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
-import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
@@ -19,21 +18,25 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.getPreferencesLazy
-import keiyoushi.utils.tryParseDate
+import keiyoushi.utils.parseAs
+import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
+import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.Interceptor
 import okhttp3.OkHttpClient
-import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.jsoup.nodes.Document
-import java.io.IOException
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Akuma :
@@ -42,7 +45,6 @@ abstract class Akuma :
 
     private val akumaLang: String
         get() = when (lang) {
-            "all" -> "all"
             "en" -> "english"
             "id" -> "indonesian"
             "jv" -> "javanese"
@@ -80,67 +82,13 @@ abstract class Akuma :
 
     private val ddosGuardIntercept = DDosGuardInterceptor(network.client)
 
-    private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ENGLISH)
+    private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT)
 
     override fun OkHttpClient.Builder.configureClient() = apply {
         addInterceptor(ddosGuardIntercept)
-        addInterceptor(::tokenInterceptor)
+        // The site refuses searches less than 2 seconds apart
+        rateLimit(1, 2.seconds) { it.queryParameter("q") != null }
         rateLimit(2)
-    }
-
-    private fun tokenInterceptor(chain: Interceptor.Chain): Response {
-        val request = chain.request()
-
-        if (request.method == "POST" && request.header("X-CSRF-TOKEN") == null) {
-            val modifiedRequest = request.newBuilder()
-                .addHeader("X-Requested-With", "XMLHttpRequest")
-
-            val token = getToken()
-            val response = chain.proceed(
-                modifiedRequest
-                    .addHeader("X-CSRF-TOKEN", token)
-                    .build(),
-            )
-
-            if (!response.isSuccessful && response.code == 419) {
-                response.close()
-                storedToken = null // reset the token
-                val newToken = getToken()
-                return chain.proceed(
-                    modifiedRequest
-                        .addHeader("X-CSRF-TOKEN", newToken)
-                        .build(),
-                )
-            }
-
-            return response
-        }
-
-        return chain.proceed(request)
-    }
-
-    private fun getToken(): String {
-        if (storedToken.isNullOrEmpty()) {
-            val request = Request.Builder()
-                .url(baseUrl)
-                .headers(headers)
-                .cacheControl(DEFAULT_CACHE_CONTROL)
-                .fetch(Fetch.DOCUMENT)
-                .build()
-            val response = client.newCall(request).execute()
-
-            val document = response.asJsoup()
-            val token = document.select("head meta[name*=csrf-token]")
-                .attr("content")
-
-            if (token.isEmpty()) {
-                throw IOException("Unable to find CSRF token")
-            }
-
-            storedToken = token
-        }
-
-        return storedToken!!
     }
 
     private val preferences: SharedPreferences by getPreferencesLazy()
@@ -148,7 +96,11 @@ abstract class Akuma :
     private val displayFullTitle: Boolean get() = preferences.getBoolean(PREF_TITLE, false)
 
     private val shortenTitleRegex = Regex("""(\[[^]]*]|[({][^)}]*[)}])""")
-    private fun String.shortenTitle() = this.replace(shortenTitleRegex, "").trim()
+
+    private fun displayTitle(fullTitle: String): String {
+        val title = fullTitle.replace("\"", "")
+        return if (displayFullTitle) title else title.replace(shortenTitleRegex, "").trim().ifEmpty { title }
+    }
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         SwitchPreferenceCompat(screen.context).apply {
@@ -160,33 +112,23 @@ abstract class Akuma :
 
     override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
-    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.host != baseUrl.toHttpUrl().host) return null
-        val id = url.pathSegments.getOrNull(1) ?: return null
-        return getMangaUpdate(
-            SManga.create().apply {
-                this.url = "/g/$id"
-            },
-            emptyList(),
-            true,
-            false,
-        ).manga()
-    }
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val finalQuery: MutableList<String> = mutableListOf(query)
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
 
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
+        val finalQuery = mutableListOf<String>()
+
+        if (query.isNotBlank()) {
+            finalQuery.add(query.trim())
+        }
         if (lang != "all") {
             finalQuery.add("language:$akumaLang$")
         }
         filters.forEach { filter ->
             when (filter) {
                 is TextFilter -> {
-                    if (filter.state.isNotEmpty()) {
-                        finalQuery.addAll(
-                            filter.state.split(",").filter { it.isNotBlank() }.map {
-                                (if (it.trim().startsWith("-")) "-" else "") + "${filter.tag}:\"${it.trim().replace("-", "")}\""
-                            },
-                        )
+                    filter.state.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach {
+                        val exclude = if (it.startsWith("-")) "-" else ""
+                        finalQuery.add("$exclude${filter.tag}:\"${it.removePrefix("-").trim()}\"")
                     }
                 }
 
@@ -215,14 +157,37 @@ abstract class Akuma :
             }
 
             setQueryParameter("q", finalQuery.joinToString(" "))
+        }.build()
+
+        val response = try {
+            searchRequest(url)
+        } catch (e: HttpException) {
+            if (e.code != 419) throw e
+            storedToken = null
+            searchRequest(url)
         }
 
+        return parseSearch(response)
+    }
+
+    // The site's view switch, which answers with the listing in thumbnail view
+    private suspend fun searchRequest(url: HttpUrl): Response {
         val payload = FormBody.Builder()
             .add("view", "3")
             .build()
 
-        return parseSearch(client.post(url.build(), Fetch.DOCUMENT, payload))
+        return client.post(url, ajaxHeaders(getToken()), Fetch.XHR, payload)
     }
+
+    private suspend fun getToken(): String = storedToken
+        ?: client.get(baseUrl, Fetch.DOCUMENT).asJsoup().csrfToken().also { storedToken = it }
+
+    private fun Document.csrfToken(): String = selectFirst("head meta[name=csrf-token]")!!.attr("content")
+
+    private fun ajaxHeaders(token: String): Headers = headersBuilder()
+        .set("X-CSRF-TOKEN", token)
+        .set("X-Requested-With", "XMLHttpRequest")
+        .build()
 
     private fun parseSearch(response: Response): MangasPage {
         val document = response.asJsoup()
@@ -234,20 +199,27 @@ abstract class Akuma :
         }
 
         val mangas = document.select(".post-loop li").map { element ->
-            SManga.create().apply {
-                setUrlWithoutDomain(element.select("a").attr("href"))
-                title = element.select(".overlay-title").text().replace("\"", "").let {
-                    if (displayFullTitle) it else it.shortenTitle()
-                }
-                thumbnailUrl = element.select("img").attr("abs:src")
-            }
+            SManga(
+                url = element.selectFirst("a[href*=/g/]")!!.absUrl("href").toHttpUrl().encodedPath,
+                title = displayTitle(element.selectFirst(".overlay-title")!!.text()),
+                thumbnailUrl = element.selectFirst("img")?.attrOrNull("abs:src"),
+            )
         }
 
-        val nextUrl = document.select(".page-item a[rel*=next]").first()?.attr("href")
+        val nextUrl = document.selectFirst(".page-item a[rel=next]")?.absUrl("href")
 
         nextHash = nextUrl?.toHttpUrl()?.queryParameter("cursor")
 
         return MangasPage(mangas, !nextHash.isNullOrEmpty())
+    }
+
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "g") return null
+        val id = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
+        val mangaUrl = "/g/$id"
+        return mangaDetailsParse(client.get(baseUrl.toHttpUrl().resolve(mangaUrl)!!, Fetch.DOCUMENT).asJsoup(), mangaUrl).apply {
+            initialized = true
+        }
     }
 
     override suspend fun getMangaUpdate(
@@ -256,85 +228,68 @@ abstract class Akuma :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val doc = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return SMangaUpdate(
-            manga = mangaDetailsParse(doc),
-            chapters = chapterListParse(doc),
+            manga = mangaDetailsParse(document, manga.url),
+            chapters = chapterListParse(document, manga.url),
         )
     }
 
-    private fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
-        setUrlWithoutDomain(document.location())
-        title = document.select(".entry-title").text().replace("\"", "").let {
-            if (displayFullTitle) it else it.shortenTitle()
-        }
-        thumbnailUrl = document.select(".img-thumbnail").attr("abs:src")
+    private fun mangaDetailsParse(document: Document, url: String): SManga {
+        val fullTitle = document.selectFirst(".entry-title")!!.text()
+        val males = document.select(".male~.value").map { "${it.text()} ♂" }
+        val females = document.select(".female~.value").map { "${it.text()} ♀" }
+        val others = document.select(".other~.value").map { "${it.text()} ◊" }
 
-        author = document.select(".group~.value").eachText().joinToString()
-        artist = document.select(".artist~.value").eachText().joinToString()
-
-        val characters = document.select(".character~.value").eachText()
-        val parodies = document.select(".parody~.value").eachText()
-        val males = document.select(".male~.value")
-            .map { "${it.text()} ♂" }
-        val females = document.select(".female~.value")
-            .map { "${it.text()} ♀" }
-        val others = document.select(".other~.value")
-            .map { "${it.text()} ◊" }
-
-        genre = (males + females + others).joinToString()
-        description = buildString {
-            append(
-                "Full English and Japanese title: \n",
-                document.select(".entry-title").text(),
-                "\n",
-                document.select(".entry-title+span").text(),
-                "\n\n",
-            )
-
-            append("Language: ", document.select(".language~.value").eachText().joinToString(), "\n")
-            append("Pages: ", document.select(".pages .value").text(), "\n")
-            append("Upload Date: ", document.select(".date .value>time").text().replace(" ", ", ") + " UTC", "\n")
-            append("Categories: ", document.selectFirst(".info-list .value")?.text() ?: "Unknown", "\n\n")
-
-            parodies.takeIf { it.isNotEmpty() }?.let { append("Parodies: ", parodies.joinToString(), "\n") }
-            characters.takeIf { it.isNotEmpty() }?.let { append("Characters: ", characters.joinToString(), "\n") }
-        }
-        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
-        status = SManga.Status.UNKNOWN
+        return SManga(
+            url = url,
+            title = displayTitle(fullTitle),
+            thumbnailUrl = document.selectFirst(".img-thumbnail")?.attrOrNull("abs:src"),
+            author = document.select(".group~.value").eachText().joinToString().ifEmpty { null },
+            artist = document.select(".artist~.value").eachText().joinToString().ifEmpty { null },
+            genre = (males + females + others).joinToString().ifEmpty { null },
+            description = MarkdownDescription.Builder()
+                .altTitles(listOfNotNull(fullTitle, document.selectFirst(".entry-title + span")?.text()), label = "Full titles")
+                .field("Language", document.select(".language~.value").eachText())
+                .field("Pages", document.selectFirst(".pages .value")?.text())
+                .field("Upload Date", document.selectFirst(".date .value > time")?.text()?.let { "$it UTC" })
+                .field("Category", document.selectFirst(".info-list .value")?.text())
+                .field("Parodies", document.select(".parody~.value").eachText())
+                .field("Characters", document.select(".character~.value").eachText())
+                .build(),
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
+        )
     }
 
-    private fun chapterListParse(document: Document): List<SChapter> = listOf(
-        SChapter.create().apply {
-            setUrlWithoutDomain("${document.location()}/1")
-            name = "Chapter"
-            dateUpload = dateFormat.tryParseDate(document.select(".date .value>time").text())
-        },
+    private fun chapterListParse(document: Document, mangaUrl: String): List<SChapter> = listOf(
+        SChapter(
+            url = "$mangaUrl/1",
+            name = "Chapter",
+            chapterNumber = 1f,
+            dateUpload = dateFormat.tryParseDateTime(document.selectFirst(".date .value > time")?.attr("datetime"), ZoneOffset.UTC),
+        ),
     )
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        val totalPages = document.select(".nav-select option").last()
-            ?.attr("value")?.toIntOrNull() ?: return emptyList()
+        val chapterUrl = getChapterUrl(chapter)
+        val document = client.get(chapterUrl, Fetch.DOCUMENT).asJsoup()
+        val script = document.selectFirst("script:containsData(img_prt)")!!.data()
+        val readerUrl = readerUrlRegex.find(script)!!.groupValues[1]
+        val imageBase = imageBaseRegex.find(script)!!.groupValues[1]
 
-        val url = document.location().substringBeforeLast("/")
+        // img_lst holds only the first pages; rdr_ajx answers with every file name
+        val images = client.post(readerUrl, ajaxHeaders(document.csrfToken()), Fetch.XHR.from(chapterUrl), EMPTY_BODY)
+            .parseAs<List<String>>()
 
-        return (1..totalPages).map { i ->
-            if (i == 1) {
-                Page(i, imageUrl = document.select(".entry-content img").attr("abs:src"))
-            } else {
-                Page(i, url = "$url/$i")
-            }
-        }
+        return images.mapIndexed { index, name -> Page(index, imageUrl = "$imageBase/$name") }
     }
-
-    override suspend fun getImageUrl(page: Page): String = client.get(page.url, Fetch.DOCUMENT).asJsoup().select(".entry-content img").attr("abs:src")
 
     override fun getFilterList(data: JsonElement?): FilterList = getFilters()
 
-    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
-
     companion object {
         private const val PREF_TITLE = "pref_title"
+        private val EMPTY_BODY = ByteArray(0).toRequestBody()
+        private val readerUrlRegex = Regex("""\brdr_ajx\s*=\s*"([^"]+)"""")
+        private val imageBaseRegex = Regex("""\bimg_prt\s*=\s*"([^"]+)"""")
     }
 }
