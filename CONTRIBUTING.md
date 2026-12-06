@@ -729,11 +729,11 @@ class MyDto(
     private val title: String, // No @SerialName needed if JSON key is "title"
     @SerialName("_count") private val count: Int, // Needed for invalid Kotlin identifiers
 ) {
-    fun toSManga() = SManga.create().apply {
-        url = mangaId.toString()
-        thumbnailUrl = coverImg
-        this.title = title
-    }
+    fun toSManga() = SManga(
+        url = mangaId.toString(),
+        title = title,
+        thumbnailUrl = coverImg,
+    )
 }
 ```
 
@@ -1707,13 +1707,13 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
   import kotlinx.serialization.json.put
 
   // Setting memo when building SManga or SChapter:
-  val manga = SManga.create().apply {
-      url = "/manga/$slug"
-      title = titleText
+  val manga = SManga(
+      url = "/manga/$slug",
+      title = titleText,
       memo = buildJsonObject {
           put("internal_id", id)
-      }
-  }
+      },
+  )
 
   // Reading memo back in getMangaUpdate, getChapterList, or getPageList:
   val internalId = manga.memo["internal_id"]?.stringOrNull
@@ -1813,10 +1813,10 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
     if (url.host != baseUrl.toHttpUrl().host) return null
     val id = url.pathSegments.getOrNull(1) ?: return null
-    return SManga.create().apply {
-        this.url = "/manga/$id"
-        title = ...
-    }
+    return SManga(
+        url = "/manga/$id",
+        title = ...,
+    )
 }
 ```
 

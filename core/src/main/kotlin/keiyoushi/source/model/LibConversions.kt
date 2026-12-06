@@ -21,19 +21,19 @@ internal fun SManga.toLib(): LibSManga = LibSManga.create().also {
     it.initialized = initialized
 }
 
-internal fun LibSManga.toCore(): SManga = SManga().also {
-    it.url = url
-    it.title = title
-    it.thumbnailUrl = thumbnail_url
-    it.artist = artist
-    it.author = author
-    it.status = status.toCoreStatus()
-    it.description = description
-    it.genre = genre
-    it.updateStrategy = update_strategy.toCore()
-    it.memo = memo
-    it.initialized = initialized
-}
+internal fun LibSManga.toCore(): SManga = SManga(
+    url = url,
+    title = title,
+    thumbnailUrl = thumbnail_url,
+    artist = artist,
+    author = author,
+    status = status.toCoreStatus(),
+    description = description,
+    genre = genre,
+    updateStrategy = update_strategy.toCore(),
+    memo = memo,
+    initialized = initialized,
+)
 
 internal fun SChapter.toLib(): LibSChapter = LibSChapter.create().also {
     if (url.isNotEmpty()) it.url = url
@@ -44,14 +44,14 @@ internal fun SChapter.toLib(): LibSChapter = LibSChapter.create().also {
     it.memo = memo
 }
 
-internal fun LibSChapter.toCore(): SChapter = SChapter().also {
-    it.url = url
-    it.name = name
-    it.chapterNumber = chapter_number
-    it.scanlator = scanlator
-    it.dateUpload = date_upload
-    it.memo = memo
-}
+internal fun LibSChapter.toCore(): SChapter = SChapter(
+    url = url,
+    name = name,
+    chapterNumber = chapter_number,
+    scanlator = scanlator,
+    dateUpload = date_upload,
+    memo = memo,
+)
 
 internal fun Page.toLib(): LibPage = LibPage(index, url, imageUrl, null)
 
