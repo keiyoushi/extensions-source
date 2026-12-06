@@ -78,7 +78,9 @@ abstract class BlitzToons : KeiSource() {
             .addQueryParameter("_", System.currentTimeMillis().toString())
             .build()
         val document = client.get(readerUrl, Fetch.DOCUMENT).asJsoup()
+        val readerElement = document.selectFirst("[data-reader]")
         val pageToken = document.selectFirst("[data-block][data-pt]")!!.attr("data-pt")
+        val csrfToken = readerElement?.attr("data-csrf")
         val key = readerKey(document.selectFirst("script[src*=/reader.js]")!!.absUrl("src"), chapterUrl)
         val url = "$baseUrl/api/paginas".toHttpUrl().newBuilder().apply {
             chapterUrl.toHttpUrl().pathSegments.drop(1).forEach(::addPathSegment)
@@ -88,8 +90,10 @@ abstract class BlitzToons : KeiSource() {
         val apiHeaders = headers.newBuilder()
             .set("Accept", "application/json")
             .set("X-BT-P", signature)
+            .apply { csrfToken?.let { set("X-CSRF-Token", it) } }
             .build()
-        return client.get(url, apiHeaders, Fetch.XHR.from(chapterUrl)).parseAs<PagesDto>().paginas
+        // Use readerUrl as Referer since the browser makes the API call from the reader page context
+        return client.get(url, apiHeaders, Fetch.XHR.from(readerUrl)).parseAs<PagesDto>().paginas
             .mapIndexed { index, imageUrl -> Page(index, imageUrl = imageUrl) }
     }
 
