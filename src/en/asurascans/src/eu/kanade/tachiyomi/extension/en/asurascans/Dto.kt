@@ -224,6 +224,22 @@ class PageDto(
 )
 
 @Serializable
+class RefreshRequestDto(
+    @SerialName("refresh_token") val refreshToken: String,
+)
+
+@Serializable
+class RefreshTokenDto(
+    val data: RefreshDataDto,
+)
+
+@Serializable
+class RefreshDataDto(
+    @SerialName("access_token") val accessToken: String,
+    @SerialName("refresh_token") val refreshToken: String? = null,
+)
+
+@Serializable
 class PageData(
     val tiles: List<Int>,
     val tileCols: Int,
