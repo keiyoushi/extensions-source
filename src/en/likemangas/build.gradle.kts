@@ -23,8 +23,3 @@ keiyoushi {
 dependencies {
     implementation(libs.bundles.common)
 }
-
-// The @Source processor only applies to the main source set.
-tasks.matching { it.name.startsWith("ksp") }.configureEach {
-    enabled = false
-}
