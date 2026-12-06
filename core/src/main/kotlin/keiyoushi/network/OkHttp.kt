@@ -198,7 +198,7 @@ suspend fun OkHttpClient.call(
     ensureSuccess: Boolean = true,
 ): Response {
     // OkHttp fails on its own dispatcher thread, so the caller's stack is captured up front to keep the trace useful
-    val callStack = Exception().stackTrace.run { copyOfRange(1, size) }
+    val callStack = Exception().stackTrace
     val response = newCall(request).await(callStack)
     if (ensureSuccess && !response.isSuccessful) {
         response.close()
