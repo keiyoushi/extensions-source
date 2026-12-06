@@ -6,14 +6,16 @@ import com.android.tools.lint.detector.api.JavaContext
 import com.android.tools.lint.detector.api.LintFix
 import com.android.tools.lint.detector.api.Severity
 import com.android.tools.lint.detector.api.SourceCodeScanner
-import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
+import com.intellij.psi.util.PsiTreeUtil
 import keiyoushi.lint.SMANGA_FQNS
 import keiyoushi.lint.argument
 import keiyoushi.lint.asCall
 import keiyoushi.lint.inClass
 import keiyoushi.lint.issue
 import keiyoushi.lint.loc
+import keiyoushi.lint.modelConstructorArguments
+import keiyoushi.lint.modelField
 import keiyoushi.lint.stringValue
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
@@ -31,7 +33,6 @@ import org.jetbrains.uast.UThrowExpression
 import org.jetbrains.uast.UVariable
 import org.jetbrains.uast.UastBinaryOperator
 import org.jetbrains.uast.getParentOfType
-import org.jetbrains.uast.tryResolve
 
 class KotlinIdiomDetector :
     Detector(),
@@ -239,14 +240,20 @@ class KotlinIdiomDetector :
         }
     }
 
-    /** Inside a `description = ...` assignment, or a declaration named after the description. */
+    /** Inside a `description = ...` assignment or constructor argument, or a declaration named after the description. */
     private fun UElement.inDescription(): Boolean {
+        val psi = sourcePsi ?: return false
         var element: UElement? = uastParent
         while (element != null) {
             when (element) {
                 is UBinaryExpression -> if (element.operator == UastBinaryOperator.ASSIGN) {
-                    val target = element.leftOperand.tryResolve() as? PsiMember
-                    if (target?.containingClass?.qualifiedName in SMANGA_FQNS && target?.name in DESCRIPTION_MEMBERS) return true
+                    val (owner, field) = element.leftOperand.modelField() ?: (null to null)
+                    if (owner in SMANGA_FQNS && field == "description") return true
+                }
+                is UCallExpression -> {
+                    val constructor = element.resolve()?.takeIf { it.isConstructor }
+                    val description = constructor?.let { modelConstructorArguments(element, it)["description"] }
+                    if (description != null && PsiTreeUtil.isAncestor(description, psi, false)) return true
                 }
                 is UVariable -> if (element.name?.contains("desc", ignoreCase = true) == true) return true
                 is UMethod -> return element.name.contains("desc", ignoreCase = true)
@@ -334,7 +341,6 @@ class KotlinIdiomDetector :
     companion object {
         // A list item: the bullet starts a line, unlike a `" • "` separator
         private val BULLET_ITEM = Regex("""(^|\n)• """)
-        private val DESCRIPTION_MEMBERS = setOf("description", "setDescription", "getDescription")
         private val RESULT_FALLBACKS = setOf("getOrNull", "getOrDefault", "getOrElse")
         private val HEX_FORMAT = Regex("%0?2[xX]")
         private val HTTP_MESSAGE = Regex("""^"HTTP (error )?\$\{?[\w.]*code""", RegexOption.IGNORE_CASE)

@@ -147,18 +147,20 @@ object Stubs {
         """
         package keiyoushi.source.model
 
-        interface SManga {
-            var url: String
-            var title: String
-            var initialized: Boolean
-            var thumbnailUrl: String?
-            var description: String?
+        class SManga(
+            var url: String,
+            var title: String,
+            var thumbnailUrl: String? = null,
+            var description: String? = null,
+            var initialized: Boolean = false,
+        ) {
             companion object { fun create(): SManga = TODO() }
         }
-        interface SChapter {
-            var url: String
-            var name: String
-            var chapterNumber: Float
+        class SChapter(
+            var url: String,
+            var name: String,
+            var chapterNumber: Float = -1f,
+        ) {
             companion object { fun create(): SChapter = TODO() }
         }
         class Page(val index: Int, val url: String = "", var imageUrl: String? = null)

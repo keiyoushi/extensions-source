@@ -611,8 +611,10 @@ class DetectorsTest {
             fun g(l: List<String>): String { val altTitlesDesc = l.joinToString("\n• "); return altTitlesDesc }
             fun h(l: List<String>) = l.joinToString(" • ")
             fun header(l: List<String>) = l.map { "• ${'$'}it" }
+            fun ctor(l: List<String>) = SManga("/m", "t", description = l.joinToString("\n") { "• ${'$'}it" })
+            fun ctorOther(l: List<String>) = SManga("/m", l.joinToString { "• ${'$'}it" })
             """,
-        ).count(2)
+        ).count(3)
     }
 
     @Test
@@ -736,9 +738,12 @@ class DetectorsTest {
                     name = n ?: "Unknown"
                     url = n!!
                 }
+                SManga(url = t.orEmpty(), title = t ?: "", thumbnailUrl = t ?: "")
+                SChapter(n!!, n ?: "")
+                SChapter(name = n!!, url = n!!)
             }
             """,
-        ).count(3)
+        ).count(6)
     }
 
     @Test
@@ -919,9 +924,12 @@ class DetectorsTest {
                 SManga.create().apply { url = "${'$'}baseUrl/manga/${'$'}slug" }
                 SManga.create().apply { url = e.absUrl("href") }
                 SManga.create().apply { url = "/manga/${'$'}slug" }
+                SManga(url = e.absUrl("href"), title = slug)
+                SManga("${'$'}baseUrl/manga/${'$'}slug", slug)
+                SManga("/manga/${'$'}slug", title = slug)
             }
             """,
-        ).count(2)
+        ).count(4)
         check(
             ContentDetector.URL_FRAGMENT,
             """
@@ -930,9 +938,11 @@ class DetectorsTest {
             fun f(slug: String, id: Int) {
                 SChapter.create().apply { url = "/read/${'$'}slug#${'$'}id" }
                 SChapter.create().apply { url = "#/viewer/${'$'}id" }
+                SChapter(url = "/read/${'$'}slug#${'$'}id", name = slug)
+                SChapter("#/viewer/${'$'}id", slug)
             }
             """,
-        ).count(1)
+        ).count(2)
     }
 
     @Test
@@ -988,8 +998,9 @@ class DetectorsTest {
             package test.pkg
             import keiyoushi.source.model.*
             fun f(text: String, mangaTitle: String) = SChapter.create().apply { name = text.removePrefix(mangaTitle).trim() }
+            fun g(text: String, mangaTitle: String) = SChapter("/c", text.removePrefix(mangaTitle).trim())
             """,
-        ).count(1)
+        ).count(2)
     }
 
     @Test
