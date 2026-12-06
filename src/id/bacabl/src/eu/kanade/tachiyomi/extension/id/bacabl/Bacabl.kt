@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.id.bacabl
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
@@ -26,7 +26,7 @@ import java.time.format.DateTimeFormatter
 @Source
 abstract class Bacabl : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
             addPathSegment("hot")
             addQueryParameter("page", page.toString())
@@ -34,7 +34,7 @@ abstract class Bacabl : KeiSource() {
         return mangaListPage(client.get(url, Fetch.DOCUMENT).asJsoup())
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
             addQueryParameter("page", page.toString())
         }.build()
@@ -69,12 +69,12 @@ abstract class Bacabl : KeiSource() {
         val slug = url.pathSegments.getOrNull(1)?.takeIf(String::isNotEmpty) ?: return null
 
         val manga = SManga.create().apply { this.url = slug }
-        getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga.apply {
+        getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga().apply {
             initialized = true
         }
     }.getOrNull()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -87,7 +87,7 @@ abstract class Bacabl : KeiSource() {
             manga = SManga.create().apply {
                 url = manga.url
                 title = details.title.ifEmpty { manga.title }
-                thumbnail_url = details.thumbnailUrl
+                thumbnailUrl = details.thumbnailUrl
                 description = details.description
                 genre = details.genre
                 status = details.status
@@ -97,9 +97,9 @@ abstract class Bacabl : KeiSource() {
                 SChapter.create().apply {
                     name = chapter.name
                     url = chapter.url
-                    chapter_number = chapter.number
+                    chapterNumber = chapter.number
                     if (index == 0 && lastUpdated != 0L) {
-                        date_upload = lastUpdated
+                        dateUpload = lastUpdated
                     }
                 }
             },
@@ -123,7 +123,7 @@ abstract class Bacabl : KeiSource() {
             SManga.create().apply {
                 url = item.slug
                 title = item.title
-                thumbnail_url = item.thumbnailUrl
+                thumbnailUrl = item.thumbnailUrl
             }
         }
         return MangasPage(mangas, hasNextPage)
@@ -137,7 +137,7 @@ internal class MangaDetailsData(
     val thumbnailUrl: String?,
     val description: String?,
     val genre: String?,
-    val status: Int,
+    val status: SManga.Status,
 )
 
 internal class ChapterItem(val name: String, val url: String, val number: Float)
@@ -178,9 +178,9 @@ internal fun parseMangaDetails(document: Document): MangaDetailsData {
         description = document.selectFirst("div.work-break")?.text(),
         genre = genre,
         status = when (tableRowValue(document, "Status")?.text()?.lowercase()) {
-            "completed" -> SManga.COMPLETED
-            "ongoing" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "completed" -> SManga.Status.COMPLETED
+            "ongoing" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         },
     )
 }
