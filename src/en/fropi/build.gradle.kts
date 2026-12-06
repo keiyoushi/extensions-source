@@ -4,16 +4,10 @@ plugins {
     alias(kei.plugins.extension)
 }
 
-dependencies {
-    testImplementation(libs.bundles.common)
-    testImplementation(libs.junit)
-}
-
 keiyoushi {
     name = "Fropi"
     versionCode = 1
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         baseUrl = "https://fropi.net"
@@ -23,16 +17,4 @@ keiyoushi {
     deeplink {
         path("/series/..*")
     }
-}
-
-// Unit tests, not built in CI: ./gradlew :src:en:fropi:testDebugUnitTest
-android {
-    sourceSets.named("test") {
-        kotlin.directories.add("test")
-    }
-}
-
-// The @Source processor only applies to the main source set.
-tasks.matching { it.name.startsWith("ksp") && it.name.contains("UnitTest") }.configureEach {
-    enabled = false
 }

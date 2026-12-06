@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.fropi
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import java.time.Instant
 
@@ -25,7 +25,7 @@ class SeriesDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = slug
         title = this@SeriesDto.title
-        thumbnail_url = cover?.url
+        thumbnailUrl = cover?.url
         description = this@SeriesDto.description
         genre = genres.joinToString()
         author = authors.joinToString().ifBlank { artists.joinToString() }
@@ -61,7 +61,7 @@ class ChapterDto(
             if (season > 1) append(" (Season $season)")
             if (!title.isNullOrBlank()) append(": $title")
         }
-        date_upload = publishedAt?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrDefault(0L) } ?: 0L
+        dateUpload = publishedAt?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrDefault(0L) } ?: 0L
     }
 }
 
@@ -87,10 +87,10 @@ class GenresDto(
     val items: List<String> = emptyList(),
 )
 
-private fun parseStatus(status: String?): Int = when (status?.lowercase()) {
-    "ongoing" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    "hiatus" -> SManga.ON_HIATUS
-    "cancelled" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase()) {
+    "ongoing" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    "hiatus" -> SManga.Status.ON_HIATUS
+    "cancelled" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }
