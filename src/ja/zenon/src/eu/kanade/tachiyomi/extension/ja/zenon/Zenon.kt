@@ -6,6 +6,8 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class Zenon : GigaViewer() {
+    override val publisher = "ゼノン編集部"
+
     override val seriesListIds = listOf(
         "12207421983695504181",
         "12207421983695504182",
