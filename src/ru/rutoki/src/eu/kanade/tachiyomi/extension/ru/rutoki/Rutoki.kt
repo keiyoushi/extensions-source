@@ -1,0 +1,176 @@
+package eu.kanade.tachiyomi.extension.ru.rutoki
+
+import eu.kanade.tachiyomi.source.model.FilterList
+import eu.kanade.tachiyomi.source.model.MangasPage
+import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.source.model.SChapter
+import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.annotation.Source
+import keiyoushi.network.Fetch
+import keiyoushi.network.get
+import keiyoushi.source.KeiSource
+import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.asJsoup
+import keiyoushi.utils.parseAs
+import keiyoushi.utils.runWebView
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+@Source
+abstract class Rutoki : KeiSource() {
+
+    override suspend fun getPopularManga(page: Int): MangasPage {
+        if (page > 1) return MangasPage(emptyList(), hasNextPage = false)
+
+        val document = client.get("$baseUrl/", Fetch.DOCUMENT).asJsoup()
+        return MangasPage(RutokiParsers.parsePopular(document), hasNextPage = false)
+    }
+
+    override suspend fun getLatestUpdates(page: Int): MangasPage {
+        if (page > 1) return MangasPage(emptyList(), hasNextPage = false)
+
+        val document = client.get("$baseUrl/", Fetch.DOCUMENT).asJsoup()
+        return MangasPage(RutokiParsers.parseLatest(document), hasNextPage = false)
+    }
+
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
+        if (page > 1) return MangasPage(emptyList(), hasNextPage = false)
+        if (query.isBlank()) return getPopularManga(page)
+
+        val results = runWebView<List<SearchResultDto>>(timeout = SEARCH_TIMEOUT) {
+            userAgent = headers["User-Agent"].orEmpty()
+            poll(POLL_INTERVAL) {
+                evaluateJs(searchScript(query)) { output ->
+                    val list = output.toJsonListOrNull<SearchResultDto>()
+                    if (list != null) resolve(list)
+                }
+            }
+            loadUrl("$baseUrl/")
+        }
+
+        return MangasPage(
+            results.map { it.toSManga() },
+            hasNextPage = false,
+        )
+    }
+
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != baseUrl.toHttpUrl().host) return null
+        if (url.pathSegments.getOrNull(0) != "manga") return null
+
+        val mangaSlug = url.pathSegments.getOrNull(1)?.removeChapterSuffix() ?: return null
+        val manga = SManga.create().apply {
+            this.url = "/manga/$mangaSlug"
+        }
+
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+    }
+
+    override suspend fun fetchMangaUpdate(
+        manga: SManga,
+        chapters: List<SChapter>,
+        fetchDetails: Boolean,
+        fetchChapters: Boolean,
+    ): SMangaUpdate {
+        val document = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
+        val updatedManga = RutokiParsers.parseMangaDetails(document, manga.url)
+        val updatedChapters = RutokiParsers.parseChapterList(document)
+
+        return SMangaUpdate(
+            manga = if (fetchDetails) updatedManga else manga,
+            chapters = if (fetchChapters) updatedChapters else chapters,
+        )
+    }
+
+    override suspend fun getPageList(chapter: SChapter): List<Page> {
+        val chapterUrl = "$baseUrl${chapter.url}"
+        val imageUrls = runWebView<List<String>>(timeout = PAGES_TIMEOUT) {
+            userAgent = headers["User-Agent"].orEmpty()
+            poll(POLL_INTERVAL) {
+                evaluateJs(PAGE_LIST_SCRIPT) { output ->
+                    val list = output.toJsonListOrNull<String>()
+                    if (!list.isNullOrEmpty()) resolve(list)
+                }
+            }
+            loadUrl(chapterUrl)
+        }
+
+        return imageUrls.distinct().mapIndexed { index, imageUrl ->
+            Page(index, imageUrl = imageUrl)
+        }
+    }
+
+    private fun SearchResultDto.toSManga() = SManga.create().apply {
+        setUrlWithoutDomain(url)
+        title = title
+        thumbnail_url = src?.takeIf { it.isNotBlank() }
+    }
+
+    private fun searchScript(query: String): String {
+        val escapedQuery = JsonPrimitive(query).toString()
+        return """
+            (() => {
+              const input = document.querySelector('#sp-m-l-c-l-input');
+              const results = document.querySelector('#sp-m-l-c-results');
+              if (!input || !results) return null;
+              if (input.dataset.rutokiQuerySet !== '1') {
+                input.value = $escapedQuery;
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.dataset.rutokiQuerySet = '1';
+              }
+              const anchors = Array.from(results.querySelectorAll('a'));
+              if (anchors.length > 0) {
+                return anchors.map((a) => ({
+                  url: a.href,
+                  src: a.querySelector('img') ? a.querySelector('img').src : null,
+                  title: (a.querySelector('span') && a.querySelector('span').textContent) || a.getAttribute('title') || ''
+                })).filter((a) => a.url && a.title);
+              }
+              if (results.classList.contains('nothing-found')) return [];
+              return null;
+            })()
+        """.trimIndent()
+    }
+
+    private inline fun <reified T> String?.toJsonListOrNull(): List<T>? {
+        val raw = this?.trim().takeIf { !it.isNullOrBlank() && it != "null" && it != "undefined" } ?: return null
+        return runCatching { raw.parseAs<List<T>>() }.getOrNull()
+    }
+
+    companion object {
+        private val SEARCH_TIMEOUT = 15.seconds
+        private val PAGES_TIMEOUT = 30.seconds
+        private val POLL_INTERVAL = 500.milliseconds
+
+        private val PAGE_LIST_SCRIPT = """
+            (() => {
+              const pages = Array.from(document.querySelectorAll('#pages > .page > img.page-image'));
+              const images = pages
+                .map((img) => img.currentSrc || img.src)
+                .filter((src) => src && (src.startsWith('http://') || src.startsWith('https://')));
+              const bottom = document.querySelector('#pixel-last');
+              const scrollHeight = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
+              if (window.scrollY + window.innerHeight < scrollHeight - 8) {
+                window.scrollTo(0, scrollHeight);
+                return null;
+              }
+              if (bottom && bottom.getBoundingClientRect().top > window.innerHeight) {
+                window.scrollTo(0, scrollHeight);
+                return null;
+              }
+              return images.length > 0 ? Array.from(new Set(images)) : null;
+            })()
+        """.trimIndent()
+    }
+}
+
+@Serializable
+class SearchResultDto(
+    val url: String,
+    val src: String? = null,
+    val title: String,
+)
