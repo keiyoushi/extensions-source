@@ -2,20 +2,20 @@ package eu.kanade.tachiyomi.extension.en.mangamtl
 
 import eu.kanade.tachiyomi.multisrc.manhuarm.Manhuarm
 import eu.kanade.tachiyomi.multisrc.manhuarm.getFilters
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import kotlinx.serialization.json.JsonElement
 
 @Source
 abstract class MangaMtl : Manhuarm() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = archive(page, "trending")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = archive(page, "trending")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = archive(page, "latest")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = archive(page, "latest")
 
     // The archive keeps the stock Madara cards and sort parameter
     private suspend fun archive(page: Int, sort: String): MangasPage {
@@ -26,7 +26,7 @@ abstract class MangaMtl : Manhuarm() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = element.selectFirst(".manga-thumb img")?.imageUrl()
+                thumbnailUrl = element.selectFirst(".manga-thumb img")?.imageUrl()
             }
         }
         return MangasPage(mangas, document.selectFirst("link[rel=next]") != null)

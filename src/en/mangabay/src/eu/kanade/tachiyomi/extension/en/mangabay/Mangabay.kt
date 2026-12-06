@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.en.mangabay
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
@@ -73,15 +73,15 @@ abstract class Mangabay : KeiSource() {
         set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8")
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.POPULAR_STATE)))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.POPULAR_STATE)))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.LATEST_STATE)))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.LATEST_STATE)))
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host && url.host != LEGACY_HOST) return null
         if (!MANGA_PATH_REGEX.matches(url.encodedPath)) return null
         val manga = SManga.create().apply { setUrlWithoutDomain(url.encodedPath) }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -148,7 +148,7 @@ abstract class Mangabay : KeiSource() {
                     img.absUrl("data-src").ifEmpty { img.absUrl("data-adult-src") }.ifEmpty { null }
                 }
                 val hdUrl = hdPosterUrl(url)
-                thumbnail_url = when {
+                thumbnailUrl = when {
                     hdUrl == null -> miniUrl
                     miniUrl == null -> hdUrl
                     else -> "$hdUrl#$FALLBACK_PREFIX$miniUrl"
@@ -160,7 +160,7 @@ abstract class Mangabay : KeiSource() {
         return MangasPage(entries, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -175,7 +175,7 @@ abstract class Mangabay : KeiSource() {
 
     private fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst("article.page header.page__header h1")!!.text()
-        thumbnail_url = document.selectFirst("div.page__poster img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("div.page__poster img")?.absUrl("src")
 
         val altTitles = document.selectFirst("header.page__header > .page__alt")
             ?.text()
@@ -218,11 +218,11 @@ abstract class Mangabay : KeiSource() {
         genre = (listOfNotNull(type) + tagGenres).joinToString()
 
         status = when (document.infoValue("Status")?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed", "finished" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled", "canceled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed", "finished" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled", "canceled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -230,13 +230,13 @@ abstract class Mangabay : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return document.select("section.sect--hot > .sect__content > a.poster").map { element ->
             SManga.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
                 title = element.selectFirst(".poster__title")!!.text()
-                thumbnail_url = element.selectFirst("img")?.absUrl("data-src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("data-src")
             }
         }
     }

@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.ar.mangadar
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -33,7 +33,7 @@ abstract class MangaDar : KeiSource() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/manga/page/$page/".toHttpUrl()
         val response = client.get(url, Fetch.DOCUMENT)
         return parseMangaListPage(response)
@@ -41,7 +41,7 @@ abstract class MangaDar : KeiSource() {
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val urlBuilder = "$baseUrl/manga/".toHttpUrl().newBuilder()
             .addQueryParameter("sort", "new")
         if (page > 1) {
@@ -99,7 +99,7 @@ abstract class MangaDar : KeiSource() {
         return parseMangaDetails(response)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -150,7 +150,7 @@ abstract class MangaDar : KeiSource() {
             val slug = item.url.toHttpUrl().pathSegments.last { it.isNotEmpty() }
             SManga.create().apply {
                 title = item.title
-                thumbnail_url = item.cover
+                thumbnailUrl = item.cover
                 url = slug
             }
         }
@@ -174,7 +174,7 @@ abstract class MangaDar : KeiSource() {
             SManga.create().apply {
                 url = slug
                 this.title = title
-                thumbnail_url = thumbnail
+                thumbnailUrl = thumbnail
             }
         }.distinctBy { it.url }
         val hasNextPage = doc.select("a.next, a[rel=next]").isNotEmpty()
@@ -192,9 +192,9 @@ abstract class MangaDar : KeiSource() {
             .ifBlank { doc.select("p.text-neutral-400").text() }
         val statusText = doc.text()
         status = when {
-            statusText.contains("مستمر") -> SManga.ONGOING
-            statusText.contains("مكتمل") -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            statusText.contains("مستمر") -> SManga.Status.ONGOING
+            statusText.contains("مكتمل") -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         genre = doc.select("a[href*=/genre/]")
             .distinctBy { it.text() }
@@ -211,7 +211,7 @@ abstract class MangaDar : KeiSource() {
                 }
             }
         }
-        thumbnail_url = doc.select("meta[property=og:image]").attr("content")
+        thumbnailUrl = doc.select("meta[property=og:image]").attr("content")
     }
 
     private fun parseChaptersFromDoc(doc: Document): List<SChapter> {
@@ -247,8 +247,8 @@ abstract class MangaDar : KeiSource() {
             SChapter.create().apply {
                 this.url = chapterUrl.removePrefix(baseUrl)
                 this.name = "الفصل $chapterNumber"
-                chapter_number = chapterNumber.toFloatOrNull() ?: 0f
-                date_upload = timestamp * 1000
+                this.chapterNumber = chapterNumber.toFloatOrNull() ?: 0f
+                dateUpload = timestamp * 1000
             }
         }
     }

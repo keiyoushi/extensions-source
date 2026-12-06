@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.futapo
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -52,9 +52,9 @@ abstract class Futapo : KeiSource() {
     // The site's search page is never served from Cloudflare's cache, so WebView shows the bot check when it's on
     override fun getHomeUrl() = "$baseUrl/?s="
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchEntries("pages", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchEntries("pages", page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val tagId = filters.firstInstanceOrNull<TagFilter>()?.id
@@ -81,7 +81,7 @@ abstract class Futapo : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(entry.link)
                 title = Parser.unescapeEntities(entry.title.rendered, false)
-                thumbnail_url = entry.cover
+                thumbnailUrl = entry.cover
             }
         }
         return MangasPage(mangas, hasNextPage)
@@ -110,7 +110,7 @@ abstract class Futapo : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(result.url)
                 title = Parser.unescapeEntities(result.title, false)
-                thumbnail_url = covers[result.id]
+                thumbnailUrl = covers[result.id]
             }
         }
         return MangasPage(mangas, hasNextPage)
@@ -141,11 +141,11 @@ abstract class Futapo : KeiSource() {
         return SManga.create().apply {
             setUrlWithoutDomain(document.selectFirst("link[rel=canonical]")!!.absUrl("href"))
             title = document.selectFirst("h1.entry-title")!!.text()
-            thumbnail_url = document.selectFirst(PAGE_SELECTOR)?.absUrl("href")
+            thumbnailUrl = document.selectFirst(PAGE_SELECTOR)?.absUrl("href")
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -179,27 +179,27 @@ abstract class Futapo : KeiSource() {
                 document.select(".entry-content > p:not(:has(img))").forEach(::description)
             }.build()
             // Some older entries have no featured image; their first page stands in, as on the site's album pages
-            (entry.cover ?: document.selectFirst(PAGE_SELECTOR)?.absUrl("href"))?.let { thumbnail_url = it }
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            (entry.cover ?: document.selectFirst(PAGE_SELECTOR)?.absUrl("href"))?.let { thumbnailUrl = it }
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {
             url = manga.url
             name = "Chapter"
-            date_upload = DateTimeFormatter.ISO_LOCAL_DATE_TIME.tryParseDateTime(entry.dateGmt, ZoneOffset.UTC)
+            dateUpload = DateTimeFormatter.ISO_LOCAL_DATE_TIME.tryParseDateTime(entry.dateGmt, ZoneOffset.UTC)
         }
         return SMangaUpdate(manga, listOf(chapter))
     }
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select(".yarpp-related a.yarpp-thumbnail")
         .map { link ->
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.selectFirst(".yarpp-thumbnail-title")!!.text()
-                thumbnail_url = link.selectFirst("noscript > img")?.absUrl("src")
+                thumbnailUrl = link.selectFirst("noscript > img")?.absUrl("src")
             }
         }
 

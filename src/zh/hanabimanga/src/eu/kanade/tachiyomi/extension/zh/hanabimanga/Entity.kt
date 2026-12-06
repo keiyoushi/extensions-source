@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.hanabimanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -37,7 +37,7 @@ class Comic(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = this@Comic.title!!
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         author = authors?.joinToString("，")
         description = summary?.trimIndent()
         genre = buildList {
@@ -46,9 +46,9 @@ class Comic(
             region()?.let(::add)
         }.joinToString()
         status = when (isFinished) {
-            true -> SManga.COMPLETED
-            false -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            true -> SManga.Status.COMPLETED
+            false -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
         memo = buildJsonObject { categories?.let { put("category_id", categories.id) } }
         initialized = tags != null
@@ -70,8 +70,8 @@ class Chapter(
     fun toSChapter(cid: String) = SChapter.create().apply {
         url = id.toString()
         name = title
-        // chapter_number = idx.toFloat()
-        date_upload = Instant.tryParse(updatedAt)
+        // chapterNumber = idx.toFloat()
+        dateUpload = Instant.tryParse(updatedAt)
         scanlator = when (category) {
             "normal" -> "连载"
             "special" -> "特典番外"

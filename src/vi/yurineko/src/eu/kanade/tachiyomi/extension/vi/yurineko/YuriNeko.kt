@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.extension.vi.yurineko
 
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getLocalStorage
@@ -100,7 +100,7 @@ abstract class YuriNeko : KeiSource() {
     }
 
     // ============================== Popular ===============================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$apiUrl/mangas".toHttpUrl().newBuilder()
             .addQueryParameter("limit", popularLimit.toString())
             .addQueryParameter("sort", "views")
@@ -113,7 +113,7 @@ abstract class YuriNeko : KeiSource() {
     }
 
     // ============================== Latest ================================
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$apiUrl/mangas".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .addQueryParameter("limit", latestLimit.toString())
@@ -273,7 +273,7 @@ abstract class YuriNeko : KeiSource() {
             genre = genres.takeIf(String::isNotEmpty)
             status = parseStatus(details.status)
             description = details.description?.let(::htmlToText)
-            thumbnail_url = cdnImageUrl(details.thumbnailUrl)
+            thumbnailUrl = cdnImageUrl(details.thumbnailUrl)
             memo = existingMemo.withMangaId(mangaId)
         }
     }
@@ -285,7 +285,7 @@ abstract class YuriNeko : KeiSource() {
         return fetchMangaDetails(mangaId, "/manga/$mangaId")
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -316,14 +316,14 @@ abstract class YuriNeko : KeiSource() {
     private fun mangaFromDto(manga: MangaDto): SManga = SManga.create().apply {
         setUrlWithoutDomain("/manga/${manga.id}")
         title = manga.title
-        thumbnail_url = cdnImageUrl(manga.thumbnailUrl)
+        thumbnailUrl = cdnImageUrl(manga.thumbnailUrl)
         memo = memo.withMangaId(manga.id)
     }
 
-    private fun parseStatus(status: String?): Int = when (status) {
-        "ONGOING" -> SManga.ONGOING
-        "COMPLETED" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when (status) {
+        "ONGOING" -> SManga.Status.ONGOING
+        "COMPLETED" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun htmlToText(html: String): String = Jsoup.parseBodyFragment(html, baseUrl).text()
@@ -333,8 +333,8 @@ abstract class YuriNeko : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain("/manga/$mangaId/${chapter.id}")
             name = chapterName(chapter)
-            date_upload = parseChapterDate(chapter.publishedAt ?: chapter.createdAt)
-            chapter.chapterNumber?.toDoubleOrNull()?.let { chapter_number = it.toFloat() }
+            dateUpload = parseChapterDate(chapter.publishedAt ?: chapter.createdAt)
+            chapter.chapterNumber?.toDoubleOrNull()?.let { chapterNumber = it.toFloat() }
         }
     }
 
@@ -521,7 +521,7 @@ abstract class YuriNeko : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val mangaId = manga.memo["mangaId"]?.stringOrNull
             ?: "$baseUrl${manga.url}".toHttpUrl().mangaIdOrNull()
             ?: throw IllegalArgumentException("Không tìm thấy manga id từ URL: ${manga.url}")

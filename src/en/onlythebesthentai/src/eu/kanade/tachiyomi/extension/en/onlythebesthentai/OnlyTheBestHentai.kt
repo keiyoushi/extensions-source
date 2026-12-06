@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.en.onlythebesthentai
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -43,11 +43,11 @@ abstract class OnlyTheBestHentai : KeiSource() {
 
     // ============================= Popular / Latest ===========================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList("$baseUrl/${if (page > 1) "page/$page/" else ""}")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList("$baseUrl/${if (page > 1) "page/$page/" else ""}")
 
     override val supportsLatest = false
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     private suspend fun parseMangaList(url: String): MangasPage {
         val doc = client.get(url, Fetch.DOCUMENT).asJsoup()
@@ -59,7 +59,7 @@ abstract class OnlyTheBestHentai : KeiSource() {
         val a = el.selectFirst(".blog-entry-title a, .entry-title a")!!
         setUrlWithoutDomain(a.absUrl("href"))
         title = a.text().replace(TITLE_CLEANUP_REGEX, "").trim()
-        thumbnail_url = el.selectFirst(".nv-post-thumbnail-wrap img")?.attr("abs:src")
+        thumbnailUrl = el.selectFirst(".nv-post-thumbnail-wrap img")?.attr("abs:src")
     }
 
     // =============================== Search ==================================
@@ -82,7 +82,7 @@ abstract class OnlyTheBestHentai : KeiSource() {
 
     // ======================== Manga Details / Chapters ========================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -92,7 +92,7 @@ abstract class OnlyTheBestHentai : KeiSource() {
 
         val details = SManga.create().apply {
             title = doc.selectFirst("h1.manga-title")!!.text()
-            thumbnail_url = doc.selectFirst(".manga-box .manga-img img")?.attr("abs:src")
+            thumbnailUrl = doc.selectFirst(".manga-box .manga-img img")?.attr("abs:src")
             genre = doc.select(
                 ".manga-tags-container:has(.manga-tags-label:containsOwn(Tags)) .tag-button",
             ).joinToString { el: Element -> el.text() }
@@ -100,7 +100,7 @@ abstract class OnlyTheBestHentai : KeiSource() {
                 ".manga-tags-container:has(.manga-tags-label:containsOwn(Artist)) .tag-button",
             ).joinToString { el: Element -> el.text() }
             description = buildDescription(doc)
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
         }
 
         val pageCount = doc.select(".manga-tags-container").firstNotNullOfOrNull { container: Element ->
@@ -113,8 +113,8 @@ abstract class OnlyTheBestHentai : KeiSource() {
         val chapter = SChapter.create().apply {
             setUrlWithoutDomain(doc.location())
             name = if (pageCount != null) "Chapter [$pageCount pages]" else "Chapter"
-            chapter_number = 1f
-            date_upload = Instant.tryParse(doc.selectFirst("meta[property=article:published_time]")?.attr("content"))
+            chapterNumber = 1f
+            dateUpload = Instant.tryParse(doc.selectFirst("meta[property=article:published_time]")?.attr("content"))
         }
 
         return SMangaUpdate(details, listOf(chapter))

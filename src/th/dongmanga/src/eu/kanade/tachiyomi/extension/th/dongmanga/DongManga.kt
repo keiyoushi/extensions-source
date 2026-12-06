@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.th.dongmanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -35,9 +35,9 @@ abstract class DongManga : KeiSource() {
 
     override val supportsFilterFetching = true
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchSeries().sortedByDescending { it.views }.toMangasPage()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchSeries().sortedByDescending { it.views }.toMangasPage()
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchSeries().sortedByDescending { it.lastThreadId }.toMangasPage()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchSeries().sortedByDescending { it.lastThreadId }.toMangasPage()
 
     // Like the site's own catalogue page, which filters the full index in the browser
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -67,7 +67,7 @@ abstract class DongManga : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/forum-${manga.url}-1.html"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -110,12 +110,12 @@ abstract class DongManga : KeiSource() {
         val header = selectFirst("section.dz8-sh")!!
         url = fid
         title = header.selectFirst("h1")!!.text()
-        thumbnail_url = header.selectFirst(".dz8-sh-cov img")?.absUrl("src")
+        thumbnailUrl = header.selectFirst(".dz8-sh-cov img")?.absUrl("src")
         genre = header.selectFirst(".dz8-shchip-genre")?.text()?.substringAfter(' ')
         status = when (header.selectFirst(".dz8-sh-tags .dz8-stamp")?.text()) {
-            "กำลังออก" -> SManga.ONGOING
-            "จบแล้ว" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "กำลังออก" -> SManga.Status.ONGOING
+            "จบแล้ว" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         val altTitles = header.selectFirst(".dz8-sh-alt")?.text()?.substringAfter(": ")
             ?.split(ALT_TITLE_SEPARATOR)?.map { it.trim() }?.filter { it.isNotEmpty() && it != title }
@@ -134,8 +134,8 @@ abstract class DongManga : KeiSource() {
                 SChapter.create().apply {
                     url = entry[1].long.toString()
                     name = entry[2].string
-                    chapter_number = entry[0].string.toFloatOrNull() ?: -1f
-                    date_upload = entry[5].long * 1000
+                    chapterNumber = entry[0].string.toFloatOrNull() ?: -1f
+                    dateUpload = entry[5].long * 1000
                     scanlator = translator
                 }
             }

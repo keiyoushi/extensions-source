@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.mlbblore
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -31,7 +31,7 @@ class AlbumEntry(
         url = id.toString()
         title = this@AlbumEntry.title
         author = heroName.trim()
-        thumbnail_url = thumb.toAbsoluteUrl()
+        thumbnailUrl = thumb.toAbsoluteUrl()
     }
 
     fun isComic() = type == TYPE_COMIC
@@ -49,15 +49,15 @@ class AlbumDetail(
     fun toSManga() = SManga.create().apply {
         title = this@AlbumDetail.title
         author = heroName.trim()
-        thumbnail_url = thumb.toAbsoluteUrl()
+        thumbnailUrl = thumb.toAbsoluteUrl()
         description = shareContent
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         initialized = true
     }
 
     fun toSChapter() = SChapter.create().apply {
         name = "Chapter 1"
-        chapter_number = 1f
+        chapterNumber = 1f
         url = id.toString()
     }
 

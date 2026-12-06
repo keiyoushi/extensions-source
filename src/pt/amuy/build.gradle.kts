@@ -8,7 +8,6 @@ keiyoushi {
     name = "Amuy"
     versionCode = 3
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "madara"
 
     source {

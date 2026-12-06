@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.es.ritto
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
@@ -31,8 +31,8 @@ class ChapterRowDto(
             name = listOfNotNull(etiqueta, titulo).joinToString(" - ")
                 .let { if (version.bloqueo != null) "🔒 $it" else it }
             scanlator = (listOf(version.scan) + version.colaboradores).joinToString()
-            chapter_number = numero
-            date_upload = version.publicado.toEpochMilliseconds()
+            chapterNumber = numero
+            dateUpload = version.publicado.toEpochMilliseconds()
         }
     }
 }

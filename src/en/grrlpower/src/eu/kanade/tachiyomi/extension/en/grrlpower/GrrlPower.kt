@@ -4,17 +4,17 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.textinterceptor.TextInterceptor
 import keiyoushi.lib.textinterceptor.TextInterceptorHelper
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.tryParseDate
@@ -39,7 +39,7 @@ abstract class GrrlPower :
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(
         listOf(
             SManga.create().apply {
                 artist = comicAuthor
@@ -47,8 +47,8 @@ abstract class GrrlPower :
                 description = "Grrl Power is a comic about a crazy nerdette that becomes a superheroine. Humor, action, cheesecake, beefcake, 'explosions, and maybe some drama. Possibly ninjas."
                 genre = "superhero, humor, action"
                 initialized = true
-                status = SManga.ONGOING
-                thumbnail_url = "https://static.tvtropes.org/pmwiki/pub/images/rsz_grrl_power.png"
+                status = SManga.Status.ONGOING
+                thumbnailUrl = "https://static.tvtropes.org/pmwiki/pub/images/rsz_grrl_power.png"
                 title = "Grrl Power"
                 url = "/archive"
             },
@@ -58,7 +58,7 @@ abstract class GrrlPower :
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // ============================== Search ===============================
 
@@ -66,7 +66,7 @@ abstract class GrrlPower :
 
     // ============================= Chapters ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -82,10 +82,10 @@ abstract class GrrlPower :
                     SChapter.create().apply {
                         name = link.text()
                         setUrlWithoutDomain(link.absUrl("href"))
-                        date_upload = dateFormat.tryParseDate(dateStr)
+                        dateUpload = dateFormat.tryParseDate(dateStr)
                     }
                 }
-        }.sortedByDescending { it.date_upload }
+        }.sortedByDescending { it.dateUpload }
 
         return SMangaUpdate(manga, chapterList)
     }

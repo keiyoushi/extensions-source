@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.all.sankakucomplex
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.escapeMarkdown
 import keiyoushi.utils.tryParseDateTime
@@ -32,7 +32,7 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         url = "/series/$id"
         title = name
-        thumbnail_url = sampleUrl ?: firstPool?.sampleUrl
+        thumbnailUrl = sampleUrl ?: firstPool?.sampleUrl
     }
 }
 
@@ -64,11 +64,11 @@ class SeriesDetailsDto(
 
         return manga.apply {
             title = name
-            thumbnail_url = thumbnail_url ?: coverPool?.coverPost?.previewUrl
+            thumbnailUrl = thumbnailUrl ?: coverPool?.coverPost?.previewUrl
             author = tags.namesOf(TAG_ARTIST)
             artist = author
             genre = tags.genres()
-            status = if (isCompleted) SManga.COMPLETED else SManga.ONGOING
+            status = if (isCompleted) SManga.Status.COMPLETED else SManga.Status.ONGOING
             description = MarkdownDescription.Builder()
                 .info(count, tags.namesOf(TAG_LANGUAGE))
                 .markdown(text?.dtextToMarkdown())
@@ -104,8 +104,8 @@ class SeriesPoolDto(
     fun toSChapter() = SChapter.create().apply {
         url = "/books/$id"
         name = (nameEn ?: this@SeriesPoolDto.name)?.replace('_', ' ') ?: "Book $sequence"
-        chapter_number = sequence.toFloat()
-        date_upload = createdAt.toLong() * 1000
+        chapterNumber = sequence.toFloat()
+        dateUpload = createdAt.toLong() * 1000
     }
 }
 
@@ -140,8 +140,8 @@ class PoolDto(
         SManga.create().apply {
             url = "/books/$id"
             title = it
-            thumbnail_url = sampleUrl
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            thumbnailUrl = sampleUrl
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
     }
 
@@ -151,11 +151,11 @@ class PoolDto(
 
         return manga.apply {
             title = name!!
-            thumbnail_url = sampleUrl ?: thumbnail_url
+            thumbnailUrl = sampleUrl ?: thumbnailUrl
             author = tags.namesOf(TAG_ARTIST)
             artist = author
             genre = tags.genres()
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             description = MarkdownDescription.Builder()
                 .info(
                     if (posts.size < postCount) "${posts.size} of $postCount pages" else "$postCount pages",
@@ -174,7 +174,7 @@ class PoolDto(
     fun toSChapter() = SChapter.create().apply {
         url = "/books/$id"
         name = "Book"
-        date_upload = DATE_FORMAT.tryParseDateTime(createdAt, API_ZONE)
+        dateUpload = DATE_FORMAT.tryParseDateTime(createdAt, API_ZONE)
     }
 }
 

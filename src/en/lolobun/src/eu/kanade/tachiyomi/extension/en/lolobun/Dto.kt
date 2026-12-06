@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.lolobun
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -33,7 +33,7 @@ class SearchItemDto(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = this@SearchItemDto.title
-        thumbnail_url = cover?.let { if (it.startsWith("http")) it else "$COVER_URL/$it" }
+        thumbnailUrl = cover?.let { if (it.startsWith("http")) it else "$COVER_URL/$it" }
     }
 }
 

@@ -1,18 +1,18 @@
 package eu.kanade.tachiyomi.extension.all.naisho
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -39,7 +39,7 @@ abstract class Naisho : KeiSource() {
     private val livewireHeaders get() = headers.newBuilder().set("X-Livewire", "1").build()
 
     // The site's ranking, which it loads into the page afterwards
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/trending"
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         val snapshot = document.selectFirst("[wire:name=pages::trending]")!!.attr("wire:snapshot")
@@ -57,10 +57,10 @@ abstract class Naisho : KeiSource() {
         val link = selectFirst("a[title]")!!
         setUrlWithoutDomain(link.absUrl("href"))
         title = link.attr("title")
-        thumbnail_url = selectFirst("img")?.absUrl("src")
+        thumbnailUrl = selectFirst("img")?.absUrl("src")
     }
 
-    override suspend fun getLatestUpdates(page: Int) = getGrid("$baseUrl/g".toHttpUrl(), page)
+    override suspend fun getLatestMangaList(page: Int) = getGrid("$baseUrl/g".toHttpUrl(), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val text = query.trim()
@@ -88,11 +88,11 @@ abstract class Naisho : KeiSource() {
         val segments = url.pathSegments.filter(String::isNotEmpty)
         return when {
             segments == listOf("g") -> getGrid(url, page)
-            segments.isEmpty() || segments == listOf("home") -> getLatestUpdates(page)
-            segments == listOf("trending") -> getPopularManga(page)
+            segments.isEmpty() || segments == listOf("home") -> getLatestMangaList(page)
+            segments == listOf("trending") -> getPopularMangaList(page)
             segments.size >= 2 && segments[0] == "g" -> {
                 val manga = SManga.create().apply { this.url = "/g/${segments[1]}" }
-                MangasPage(listOf(getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga), false)
+                MangasPage(listOf(getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()), false)
             }
             else -> MangasPage(emptyList(), false)
         }
@@ -141,7 +141,7 @@ abstract class Naisho : KeiSource() {
         return client.post(update, livewireHeaders, Fetch.XHR.from(page), body).parseAs<UpdateResultDto>().components.single()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -155,7 +155,7 @@ abstract class Naisho : KeiSource() {
         val details = SManga.create().apply {
             url = manga.url
             title = galleryTitle
-            thumbnail_url = article.selectFirst("section img")?.absUrl("src")
+            thumbnailUrl = article.selectFirst("section img")?.absUrl("src")
             val artists = tags["Artist"].orEmpty()
             author = tags["Group"].orEmpty().ifEmpty { artists }.joinToString().ifEmpty { null }
             artist = artists.joinToString().ifEmpty { null }
@@ -169,13 +169,13 @@ abstract class Naisho : KeiSource() {
                 .field("Pages", article.selectFirst("section span:containsOwn(Pages) + span")?.text())
                 .altTitles(listOfNotNull(article.selectFirst("header span")?.text()).filter { it != galleryTitle })
                 .build()
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {
             url = "${manga.url}/1"
             name = "Gallery"
-            date_upload = DATE_FORMAT.tryParseDateTime(article.selectFirst("time")?.attr("datetime"), ZoneOffset.UTC)
+            dateUpload = DATE_FORMAT.tryParseDateTime(article.selectFirst("time")?.attr("datetime"), ZoneOffset.UTC)
         }
         return SMangaUpdate(details, listOf(chapter))
     }

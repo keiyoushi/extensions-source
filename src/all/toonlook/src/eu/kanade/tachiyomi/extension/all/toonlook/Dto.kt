@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.toonlook
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -39,8 +39,8 @@ internal class RelatedMangaDto(
     fun toSManga() = SManga.create().apply {
         this.url = this@RelatedMangaDto.url
         this.title = this@RelatedMangaDto.title
-        thumbnail_url = this@RelatedMangaDto.thumbnailUrl
+        thumbnailUrl = this@RelatedMangaDto.thumbnailUrl
     }
 }
 
-internal fun SManga.toRelatedMangaDto() = RelatedMangaDto(url, title, thumbnail_url)
+internal fun SManga.toRelatedMangaDto() = RelatedMangaDto(url, title, thumbnailUrl)

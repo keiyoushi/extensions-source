@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.zh.bookwalkertw
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDate
 import keiyoushi.utils.tryParseDateTime
@@ -43,7 +43,7 @@ class Product(
     fun toSManga(url: String) = SManga.create().apply {
         this.url = url
         title = if (isSeries) seriesName!! else productName
-        thumbnail_url = bigImage
+        thumbnailUrl = bigImage
         author = listOfNotNull(info?.author, info?.originalAuthor, info?.screenwriter)
             .filter(String::isNotBlank).joinToString().ifEmpty { null }
         artist = listOfNotNull(info?.mangaArtist, info?.illustrator)
@@ -62,13 +62,13 @@ class Product(
             .field("出版社", publisher?.text)
             .build()
         if (!isSeries) {
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
     }
 
     fun toSChapter(id: Int) = bookChapter(id, productName, null, isOwned, isPreview).apply {
-        date_upload = SELL_DATE_FORMAT.tryParseDate(info?.sellDateStart, TAIPEI)
+        dateUpload = SELL_DATE_FORMAT.tryParseDate(info?.sellDateStart, TAIPEI)
     }
 }
 
@@ -130,8 +130,8 @@ class Episode(
     @SerialName("is_owned") private val isOwned: Boolean,
 ) {
     fun toSChapter() = bookChapter(id, name, seriesName, isOwned, isPreview == 1).apply {
-        episode?.toFloatOrNull()?.let { chapter_number = it }
-        date_upload = DATE_TIME_FORMAT.tryParseDateTime(sellDate, TAIPEI)
+        episode?.toFloatOrNull()?.let { chapterNumber = it }
+        dateUpload = DATE_TIME_FORMAT.tryParseDateTime(sellDate, TAIPEI)
     }
 }
 

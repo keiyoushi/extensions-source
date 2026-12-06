@@ -4,10 +4,6 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.clipstudioreader.ClipStudioReaderInterceptor
 import keiyoushi.lib.clipstudioreader.fetchPages
@@ -15,7 +11,11 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.head
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -34,9 +34,9 @@ abstract class SugoComics :
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(ClipStudioReaderInterceptor())
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get("$baseUrl/products/list.php?mode=week_series_ranking&group_id=1", Fetch.DOCUMENT).toMangasPage()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get("$baseUrl/products/list.php?mode=week_series_ranking&group_id=1", Fetch.DOCUMENT).toMangasPage()
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/products/list.php".toHttpUrl().newBuilder().apply {
@@ -55,14 +55,14 @@ abstract class SugoComics :
             SManga.create().apply {
                 url = it.selectFirst("input[name=product_id]")!!.attr("value")
                 title = it.selectFirst(".top-book-title")!!.text().removeSuffix(" (無料)")
-                thumbnail_url = it.selectFirst("img.book_cover")?.absUrl("src")
+                thumbnailUrl = it.selectFirst("img.book_cover")?.absUrl("src")
             }
         }
         val hasNextPage = document.selectFirst("ul.result-pager li.active + li") != null
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -86,7 +86,7 @@ abstract class SugoComics :
                 firstPage.selectFirst("p.product_details-area-text")?.textOrNull(),
             ).joinToString("\n\n").ifEmpty { null }
             genre = listOfNotNull(info["カテゴリー"], info["ジャンル"]).joinToString().ifEmpty { null }
-            thumbnail_url = firstPage.selectFirst("img.product_details-main-content-img")?.absUrl("src")
+            thumbnailUrl = firstPage.selectFirst("img.product_details-main-content-img")?.absUrl("src")
         }
 
         if (!fetchChapters) return SMangaUpdate(details, chapters)
@@ -119,7 +119,7 @@ abstract class SugoComics :
         if (url.host != baseUrl.toHttpUrl().host || url.encodedPath != "/products/detail.php") return null
         val productId = url.queryParameter("product_id")?.toIntOrNull() ?: return null
         val manga = SManga.create().apply { this.url = productId.toString() }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/products/detail.php?product_id=${manga.url}"

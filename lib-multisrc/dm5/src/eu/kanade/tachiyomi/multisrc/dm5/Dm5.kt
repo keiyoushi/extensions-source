@@ -7,17 +7,17 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.unpacker.Unpacker
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
@@ -49,9 +49,9 @@ abstract class Dm5 :
         get("User-Agent")?.let { set("User-Agent", it.toDesktopUserAgent()) }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList("$baseUrl/manhua-list-p$page/")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("$baseUrl/manhua-list-p$page/")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList("$baseUrl/manhua-list-s2-p$page/")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList("$baseUrl/manhua-list-s2-p$page/")
 
     private suspend fun getMangaList(url: String): MangasPage {
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
@@ -62,7 +62,7 @@ abstract class Dm5 :
 
     private fun popularMangaFromElement(element: Element): SManga = SManga.create().apply {
         title = element.selectFirst("h2.title > a")!!.text()
-        thumbnail_url = element.selectFirst("p.mh-cover")?.attr("style")
+        thumbnailUrl = element.selectFirst("p.mh-cover")?.attr("style")
             ?.substringAfter("url(")?.substringBefore(")")
         setUrlWithoutDomain(element.selectFirst("h2.title > a")!!.absUrl("href"))
     }
@@ -79,7 +79,7 @@ abstract class Dm5 :
             SManga.create().apply {
                 title = it.selectFirst(".title > a")!!.text()
                 setUrlWithoutDomain(it.selectFirst(".title > a")!!.absUrl("href"))
-                thumbnail_url = it.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = it.selectFirst("img")?.absUrl("src")
                     ?: it.selectFirst("p.mh-cover")?.attr("style")
                         ?.substringAfter("url(")?.substringBefore(")")
             }
@@ -105,7 +105,7 @@ abstract class Dm5 :
 
     private fun HttpUrl.siteName() = topPrivateDomain()?.substringBefore('.')
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -119,7 +119,7 @@ abstract class Dm5 :
     private fun SManga.parseDetails(document: Document) {
         val details = document.selectFirst(DETAILS_SELECTOR)!!
         title = details.selectFirst("p.title")!!.ownText()
-        thumbnail_url = details.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = details.selectFirst("img")?.absUrl("src")
         author = details.selectFirst("p.subtitle > a")?.text()
         artist = author
         genre = details.select("p.tip a").eachText().joinToString().ifEmpty { null }
@@ -132,9 +132,9 @@ abstract class Dm5 :
             )
             .build()
         status = when (details.selectFirst("p.tip > span > span")?.text()) {
-            "连载中" -> SManga.ONGOING
-            "已完结" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载中" -> SManga.Status.ONGOING
+            "已完结" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -153,7 +153,7 @@ abstract class Dm5 :
                     it.selectFirst(".detail-lock, .view-lock")?.let { name = "\uD83D\uDD12 $name" }
                     scanlator = titles.getOrNull(i)
                     it.selectFirst("p.tip")?.let { date ->
-                        date_upload = dateFormat.tryParseDate(date.text(), zone)
+                        dateUpload = dateFormat.tryParseDate(date.text(), zone)
                     }
                 }
             }

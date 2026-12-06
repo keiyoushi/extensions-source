@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.es.lectorxd
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -220,7 +220,7 @@ abstract class LectorXd : KeiSource() {
     // POPULARES
     // ========================================================================
 
-    override suspend fun getPopularManga(
+    override suspend fun getPopularMangaList(
         page: Int,
     ): MangasPage {
         val url = catalogUrl(
@@ -242,7 +242,7 @@ abstract class LectorXd : KeiSource() {
     // ÚLTIMAS ACTUALIZACIONES
     // ========================================================================
 
-    override suspend fun getLatestUpdates(
+    override suspend fun getLatestMangaList(
         page: Int,
     ): MangasPage {
         val url = catalogUrl(
@@ -311,7 +311,7 @@ abstract class LectorXd : KeiSource() {
                     SManga.create().apply {
                         this.title = it
                         this.url = url
-                        thumbnail_url = card
+                        thumbnailUrl = card
                             .selectFirst(
                                 "img[src], img[data-src], img[data-lazy-src]",
                             )
@@ -357,7 +357,7 @@ abstract class LectorXd : KeiSource() {
     // DETALLES Y CAPÍTULOS
     // ========================================================================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -455,7 +455,7 @@ abstract class LectorXd : KeiSource() {
         return SManga.create().apply {
             this.title = title
             this.url = original.url
-            thumbnail_url = cover?.imageUrl() ?: original.thumbnail_url
+            thumbnailUrl = cover?.imageUrl() ?: original.thumbnailUrl
             this.description = description.ifBlank { original.description }
             genre = parseGenres(document).ifBlank { original.genre }
             status = parseStatus(document)
@@ -580,7 +580,7 @@ abstract class LectorXd : KeiSource() {
 
     private fun parseStatus(
         document: Document,
-    ): Int {
+    ): SManga.Status {
         val text = document
             .selectFirst("h1")
             ?.parent()
@@ -591,16 +591,16 @@ abstract class LectorXd : KeiSource() {
 
         return when {
             "completado" in text -> {
-                SManga.COMPLETED
+                SManga.Status.COMPLETED
             }
 
             "en emisión" in text ||
                 "en emision" in text -> {
-                SManga.ONGOING
+                SManga.Status.ONGOING
             }
 
             else -> {
-                SManga.UNKNOWN
+                SManga.Status.UNKNOWN
             }
         }
     }

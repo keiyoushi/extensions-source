@@ -8,7 +8,6 @@ keiyoushi {
     name = "Niadd"
     versionCode = 7
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     val subdomains = mapOf(
         "pt-BR" to "br",

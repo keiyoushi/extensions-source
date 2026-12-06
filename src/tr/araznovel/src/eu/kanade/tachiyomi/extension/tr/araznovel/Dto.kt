@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.tr.araznovel
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -27,7 +27,7 @@ class SerieDto(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = Parser.unescapeEntities(this@SerieDto.title, false)
-        thumbnail_url = thumbnail?.replace(THUMB_SIZE_REGEX, "")
+        thumbnailUrl = thumbnail?.replace(THUMB_SIZE_REGEX, "")
         memo = buildJsonObject { put("slug", this@SerieDto.url.trimEnd('/').substringAfterLast('/')) }
     }
 }
@@ -50,7 +50,7 @@ class SerieDetailsDto(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = Parser.unescapeEntities(this@SerieDetailsDto.title, false)
-        thumbnail_url = cover
+        thumbnailUrl = cover
         author = authors.joinToString { it.name }.ifEmpty { null }
         artist = artists.joinToString { it.name }.ifEmpty { null }
         genre = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + genres.map { it.name }).joinToString()
@@ -62,11 +62,11 @@ class SerieDetailsDto(
             }
         }
         status = when (this@SerieDetailsDto.status) {
-            "on-going" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "on-hold" -> SManga.ON_HIATUS
-            "canceled", "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "on-going" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "on-hold" -> SManga.Status.ON_HIATUS
+            "canceled", "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         memo = buildJsonObject { put("slug", slug) }
     }
@@ -85,7 +85,7 @@ class ChapterDto(
     fun toSChapter(seriesSlug: String) = SChapter.create().apply {
         url = id.toString()
         name = Parser.unescapeEntities(this@ChapterDto.name, false)
-        date_upload = DATE_FORMAT.tryParseDateTime(date, ZoneOffset.UTC)
+        dateUpload = DATE_FORMAT.tryParseDateTime(date, ZoneOffset.UTC)
         memo = buildJsonObject {
             put("series", seriesSlug)
             put("slug", slug)

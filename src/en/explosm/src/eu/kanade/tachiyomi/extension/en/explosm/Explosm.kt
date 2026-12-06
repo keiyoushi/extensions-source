@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.explosm
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDateTime
@@ -34,14 +34,14 @@ abstract class Explosm : KeiSource() {
 
     // Popular
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val eachYearAsAManga = getArchiveAllYears().keys
             .map { year ->
                 SManga.create().apply {
                     initialized = true
                     title = "C&H $year"
                     url = year
-                    thumbnail_url = "https://vhx.imgix.net/vitalyuncensored/assets/13ea3806-5ebf-4987-bcf1-82af2b689f77/S2E4_Still1.jpg"
+                    thumbnailUrl = "https://vhx.imgix.net/vitalyuncensored/assets/13ea3806-5ebf-4987-bcf1-82af2b689f77/S2E4_Still1.jpg"
                     author = "Explosm.net"
                 }
             }
@@ -52,7 +52,7 @@ abstract class Explosm : KeiSource() {
 
     // Latest
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // Search
 
@@ -66,7 +66,7 @@ abstract class Explosm : KeiSource() {
 
     private val date = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -89,9 +89,9 @@ abstract class Explosm : KeiSource() {
                             else -> "https://files.explosm.net/comics/${comic.file}"
                         }
                         url = "/comics/${comic.slug}#$imageUrl"
-                        date_upload = date.tryParseDateTime(comic.publishAt)
+                        dateUpload = date.tryParseDateTime(comic.publishAt)
                         scanlator = comic.authorName
-                        chapter_number = chapterCount // so no "missing chapters" warning in app
+                        chapterNumber = chapterCount // so no "missing chapters" warning in app
                     }
                 }
             }

@@ -6,15 +6,15 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -34,10 +34,10 @@ abstract class DGManga :
     private val preferences by getPreferencesLazy()
 
     // ============================== Popular ===============================
-    override suspend fun getPopularManga(page: Int): MangasPage = makeCatalogRequest(page, "popular")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = makeCatalogRequest(page, "popular")
 
     // =============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = makeCatalogRequest(page, "updated")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = makeCatalogRequest(page, "updated")
 
     // =============================== Search ===============================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -88,7 +88,7 @@ abstract class DGManga :
             val tmpManga = SManga.create().apply {
                 this.url = url.pathSegments[1]
             }
-            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
         return null
     }
@@ -97,7 +97,7 @@ abstract class DGManga :
     // WebView url
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/title/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -142,7 +142,7 @@ abstract class DGManga :
     // =========================== Related Manga (Komikku) ============================
     override val supportsRelatedMangas: Boolean = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = "$apiUrl/titles/${manga.url}/similar"
         val data = client.get(url, Fetch.XHR).parseAs<List<SearchResponseTitlesDto>>()
         val ignoredGenres = ignoreGenres()

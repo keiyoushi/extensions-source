@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.mangamee
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -33,7 +33,7 @@ class MangaTitle(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnail_url = largeImage?.src
+        thumbnailUrl = largeImage?.src
     }
 }
 
@@ -67,7 +67,7 @@ class DetailResponse(
                 append("\n\nAlternative Title: ${titles.kanaName}")
             }
         }
-        thumbnail_url = titles.thumbnail
+        thumbnailUrl = titles.thumbnail
         genre = tags?.joinToString { it.name }
     }
 }

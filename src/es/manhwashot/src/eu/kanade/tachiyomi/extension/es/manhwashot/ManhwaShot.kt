@@ -4,15 +4,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
@@ -32,20 +32,20 @@ abstract class ManhwaShot :
 
     private val preferences by getPreferencesLazy()
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/ranking/", Fetch.DOCUMENT).asJsoup()
         // The page holds the week, month and all time rankings, in this order
         val mangas = document.select("div[role=tabpanel]").last()!!.select("a.trx-row").map { row ->
             SManga.create().apply {
                 setUrlWithoutDomain(row.absUrl("href"))
                 title = row.selectFirst(".trx-row-name")!!.text()
-                thumbnail_url = row.selectFirst("img")?.absUrl("src")?.toFullSizeCover()
+                thumbnailUrl = row.selectFirst("img")?.absUrl("src")?.toFullSizeCover()
             }
         }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int) = getMangaList("$baseUrl/ultimas-actualizaciones/".toHttpUrl(), page)
+    override suspend fun getLatestMangaList(page: Int) = getMangaList("$baseUrl/ultimas-actualizaciones/".toHttpUrl(), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val type = filters.firstInstanceOrNull<TypeFilter>()?.selected
@@ -76,10 +76,10 @@ abstract class ManhwaShot :
         val slug = url.pathSegments.getOrNull(1)
         if (!url.isSite() || url.pathSegments[0] != "manga" || slug.isNullOrEmpty()) return null
         val manga = SManga.create().apply { this.url = "/manga/$slug/" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -93,14 +93,14 @@ abstract class ManhwaShot :
     private fun Document.toSManga(path: String) = SManga.create().apply {
         url = path
         title = selectFirst("h1.series-title")!!.text()
-        thumbnail_url = selectFirst(".series-cover img")?.absUrl("src")?.toFullSizeCover()
+        thumbnailUrl = selectFirst(".series-cover img")?.absUrl("src")?.toFullSizeCover()
         genre = select(".series-genres a.genre-tag").joinToString { it.text() }.ifEmpty { null }
         status = when (selectFirst(".series-badges a[href*=estado=]")?.absUrl("href")?.toHttpUrl()?.queryParameter("estado")) {
-            "on-going" -> SManga.ONGOING
-            "end" -> SManga.COMPLETED
-            "on-hold" -> SManga.ON_HIATUS
-            "canceled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "on-going" -> SManga.Status.ONGOING
+            "end" -> SManga.Status.COMPLETED
+            "on-hold" -> SManga.Status.ON_HIATUS
+            "canceled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         val votes = selectFirst(".rate-meta")?.ownText()?.filter(Char::isDigit)?.toIntOrNull() ?: 0
         description = MarkdownDescription.Builder()
@@ -131,8 +131,8 @@ abstract class ManhwaShot :
                     "pago" -> "🔒 $title (VIP de pago)"
                     else -> "🔒 $title"
                 }
-                chapter_number = number.toFloatOrNull() ?: -1f
-                date_upload = data.dateOf(number)
+                chapterNumber = number.toFloatOrNull() ?: -1f
+                dateUpload = data.dateOf(number)
             }
         }
     }
@@ -180,7 +180,7 @@ abstract class ManhwaShot :
                 // A card is either the link itself or holds it in its title
                 setUrlWithoutDomain((card.selectFirst("a.s-card-title") ?: card).absUrl("href"))
                 title = card.selectFirst(".s-card-title")!!.text()
-                thumbnail_url = card.selectFirst("img")?.absUrl("src")?.toFullSizeCover()
+                thumbnailUrl = card.selectFirst("img")?.absUrl("src")?.toFullSizeCover()
             }
         }
         return MangasPage(mangas, document.selectFirst(".pager a.pager-btn:contains(Siguiente)") != null)

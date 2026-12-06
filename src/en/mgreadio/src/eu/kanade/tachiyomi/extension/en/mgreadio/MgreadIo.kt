@@ -3,11 +3,11 @@ package eu.kanade.tachiyomi.extension.en.mgreadio
 import eu.kanade.tachiyomi.multisrc.initmanga.InitManga
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -31,9 +31,9 @@ abstract class MgreadIo : InitManga() {
 
     override val siteZone: ZoneId = ZoneOffset.ofHours(7)
 
-    override suspend fun getPopularManga(page: Int): MangasPage = super.getPopularManga(page).withoutAnime()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = super.getPopularMangaList(page).withoutAnime()
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = super.getLatestUpdates(page).withoutAnime()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = super.getLatestMangaList(page).withoutAnime()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) return super.getSearchMangaList(page, query, filters).withoutAnime()
@@ -50,14 +50,14 @@ abstract class MgreadIo : InitManga() {
                 val link = card.selectFirst("h2 a")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = card.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = card.selectFirst("img")?.absUrl("src")
             }
         }
         val hasNextPage = document.selectFirst("ul.uk-pagination li:not(.uk-disabled) a:has([uk-pagination-next])") != null
         return MangasPage(mangas, hasNextPage).withoutAnime()
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = super.fetchRelatedMangaList(manga).filterNot { it.isAnime() }
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = super.getRelatedMangaList(manga).filterNot { it.isAnime() }
 
     override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/advanced-filter/", Fetch.DOCUMENT).asJsoup()
         .select("input[name='genre[]'][data-genre-name][value]:not([value=anime])")

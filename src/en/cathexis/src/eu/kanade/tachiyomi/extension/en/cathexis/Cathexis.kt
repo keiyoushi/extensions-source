@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.cathexis
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl
@@ -23,9 +23,9 @@ abstract class Cathexis : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(fetchComics().map { it.manga }, false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(fetchComics().map { it.manga }, false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val mangas = fetchComics()
@@ -47,7 +47,7 @@ abstract class Cathexis : KeiSource() {
         return sexTherapy.takeIf { path in chapterPaths }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -62,10 +62,10 @@ abstract class Cathexis : KeiSource() {
             author = AUTHOR
             artist = AUTHOR
             if (chapterLinks.isEmpty()) {
-                update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+                updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             } else if (chapterLinks.size < chapterButtons.size) {
                 // Upcoming chapters are buttons without a link
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
             }
         }
         val chapterList = if (chapterLinks.isEmpty()) {
@@ -100,7 +100,7 @@ abstract class Cathexis : KeiSource() {
         val sexTherapy = SManga.create().apply {
             url = SEX_THERAPY_PATH
             title = titles.getValue(SEX_THERAPY_PATH.removePrefix("/"))
-            thumbnail_url = SEX_THERAPY_COVER
+            thumbnailUrl = SEX_THERAPY_COVER
         }
         val fanComics = document.select(".wixui-repeater__item:has(a.wixui-button[href])").mapNotNull { item ->
             val link = item.selectFirst("a.wixui-button")!!
@@ -109,8 +109,8 @@ abstract class Cathexis : KeiSource() {
             val manga = SManga.create().apply {
                 url = path
                 this.title = title
-                thumbnail_url = item.selectFirst("img")?.mediaUrl()
-                update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+                thumbnailUrl = item.selectFirst("img")?.mediaUrl()
+                updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             }
             Comic(manga, listOf(title, link.text()))
         }

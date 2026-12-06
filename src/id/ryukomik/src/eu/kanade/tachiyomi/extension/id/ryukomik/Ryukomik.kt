@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.id.ryukomik
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -34,7 +34,7 @@ abstract class Ryukomik : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2)
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$apiUrl/komiku/list".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .build()
@@ -45,7 +45,7 @@ abstract class Ryukomik : KeiSource() {
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = parseCoverCards(document)
         return MangasPage(mangas, false)
@@ -64,7 +64,7 @@ abstract class Ryukomik : KeiSource() {
 
             SManga.create().apply {
                 this.title = title
-                thumbnail_url = img?.attr("abs:src")
+                thumbnailUrl = img?.attr("abs:src")
                 setUrlWithoutDomain(href)
             }
         }
@@ -140,7 +140,7 @@ abstract class Ryukomik : KeiSource() {
         mangaDetailsParse(client.get(url, Fetch.DOCUMENT).asJsoup())
     }.getOrNull()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -153,7 +153,7 @@ abstract class Ryukomik : KeiSource() {
     private fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
         setUrlWithoutDomain(document.location())
         title = document.selectFirst("h1")!!.text().trim()
-        thumbnail_url = document.selectFirst("div.rk-shell img[alt=Poster], div.rk-shell div.flex-shrink-0 img")?.attr("abs:src")
+        thumbnailUrl = document.selectFirst("div.rk-shell img[alt=Poster], div.rk-shell div.flex-shrink-0 img")?.attr("abs:src")
         author = document.selectFirst("div.rk-shell span.text-white\\/60.truncate")?.text()?.trim()?.takeUnless { it == "-" }
 
         genre = buildList {
@@ -179,7 +179,7 @@ abstract class Ryukomik : KeiSource() {
                 ?: el.text().trim()
             val dateStr = el.selectFirst("span.text-\\[11px\\] > span:first-child")?.text()
             if (!dateStr.isNullOrBlank()) {
-                date_upload = parseDate(dateStr)
+                dateUpload = parseDate(dateStr)
             }
         }
     }
@@ -244,12 +244,12 @@ abstract class Ryukomik : KeiSource() {
         }
     }
 
-    private fun parseStatus(statusStr: String?): Int = when (statusStr?.trim()?.lowercase(Locale.ROOT)) {
-        "ongoing", "berjalan" -> SManga.ONGOING
-        "completed", "tamat", "complete" -> SManga.COMPLETED
-        "hiatus" -> SManga.ON_HIATUS
-        "dropped" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(statusStr: String?): SManga.Status = when (statusStr?.trim()?.lowercase(Locale.ROOT)) {
+        "ongoing", "berjalan" -> SManga.Status.ONGOING
+        "completed", "tamat", "complete" -> SManga.Status.COMPLETED
+        "hiatus" -> SManga.Status.ON_HIATUS
+        "dropped" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     override fun getFilterList(data: JsonElement?) = FilterList(

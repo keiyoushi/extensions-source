@@ -1,14 +1,14 @@
 package eu.kanade.tachiyomi.multisrc.loneseal
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -38,7 +38,7 @@ abstract class LoneSeal : KeiSource() {
 
     protected fun OkHttpClient.Builder.addUnscrambleInterceptor() = addInterceptor(UnscrambleInterceptor())
 
-    override suspend fun getPopularManga(page: Int) = client.get(
+    override suspend fun getPopularMangaList(page: Int) = client.get(
         searchUrl(page) {
             addQueryParameter("sort", "views")
             addQueryParameter("order", "desc")
@@ -46,7 +46,7 @@ abstract class LoneSeal : KeiSource() {
         Fetch.XHR,
     ).parseAs<SearchResponseDto>().toMangasPage(page, mangaUrlPrefix)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$apiUrl/comic/home-sections".toHttpUrl().newBuilder()
             .addQueryParameter("sections", "latest_comic_updates")
             .addQueryParameter("updateLimit", "240") // Default: 12, 35. Max: 35, 100, 720.
@@ -89,7 +89,7 @@ abstract class LoneSeal : KeiSource() {
             .apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -105,7 +105,7 @@ abstract class LoneSeal : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val slug = mangaSlug(manga.url)
         val detail = client.get("$apiUrl/series/comic/$slug", Fetch.XHR).parseAs<SeriesDetailDto>()
         val keywords = detail.synopsis?.relatedKeywords().orEmpty()

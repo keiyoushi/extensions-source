@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.nuxscans
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -64,7 +64,7 @@ abstract class NuxScans : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList(baseUrl)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList(baseUrl)
 
     private suspend fun parseMangaList(url: String): MangasPage {
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
@@ -76,7 +76,7 @@ abstract class NuxScans : KeiSource() {
                 setUrlWithoutDomain(a.attr("href"))
 
                 val img = element.selectFirst(".post-thumb")
-                thumbnail_url = img?.attr("abs:data-src")?.ifEmpty { img.attr("abs:src") }
+                thumbnailUrl = img?.attr("abs:data-src")?.ifEmpty { img.attr("abs:src") }
             }
         }
 
@@ -87,7 +87,7 @@ abstract class NuxScans : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // =============================== Search ===============================
 
@@ -95,7 +95,7 @@ abstract class NuxScans : KeiSource() {
 
     // =========================== Manga Details ============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -106,7 +106,7 @@ abstract class NuxScans : KeiSource() {
         manga.apply {
             title = document.selectFirst("h1.post-title")?.text() ?: title
             description = document.selectFirst(".post-details h3:contains(Synopsis) + p")?.text()
-            thumbnail_url = document.selectFirst(".post-thumbnail img")?.attr("abs:src")
+            thumbnailUrl = document.selectFirst(".post-thumbnail img")?.attr("abs:src")
 
             author = document.selectFirst(".post-details p:contains(Author:)")
                 ?.text()
@@ -114,12 +114,12 @@ abstract class NuxScans : KeiSource() {
 
             status = document.selectFirst(".post-details p:contains(Status:)")?.text()?.let {
                 when {
-                    it.contains("Ongoing", ignoreCase = true) -> SManga.ONGOING
-                    it.contains("Completed", ignoreCase = true) -> SManga.COMPLETED
-                    it.contains("Dropped", ignoreCase = true) -> SManga.CANCELLED
-                    else -> SManga.UNKNOWN
+                    it.contains("Ongoing", ignoreCase = true) -> SManga.Status.ONGOING
+                    it.contains("Completed", ignoreCase = true) -> SManga.Status.COMPLETED
+                    it.contains("Dropped", ignoreCase = true) -> SManga.Status.CANCELLED
+                    else -> SManga.Status.UNKNOWN
                 }
-            } ?: SManga.UNKNOWN
+            } ?: SManga.Status.UNKNOWN
 
             genre = document.select(".post-tab-genre .post-genre a").joinToString(", ") { it.text() }
         }

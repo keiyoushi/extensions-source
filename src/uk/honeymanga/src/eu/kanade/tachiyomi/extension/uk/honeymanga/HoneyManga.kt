@@ -7,17 +7,17 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.boolean
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -49,10 +49,10 @@ abstract class HoneyManga :
     }
 
     // ============================== Popular ===============================
-    override suspend fun getPopularManga(page: Int): MangasPage = makeCatalogRequest(page, "likes")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = makeCatalogRequest(page, "likes")
 
     // =============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = makeCatalogRequest(page, "lastUpdated")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = makeCatalogRequest(page, "lastUpdated")
 
     // =============================== Search ===============================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -146,7 +146,7 @@ abstract class HoneyManga :
                 this.url = url.pathSegments[1]
             }
 
-            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
 
         return null
@@ -159,7 +159,7 @@ abstract class HoneyManga :
         "$baseUrl/book/${manga.url}"
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

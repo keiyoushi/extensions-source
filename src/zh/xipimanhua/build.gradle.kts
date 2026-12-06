@@ -8,7 +8,6 @@ keiyoushi {
     name = "Xipi Manhua"
     versionCode = 3
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         name = "嬉皮漫畫"

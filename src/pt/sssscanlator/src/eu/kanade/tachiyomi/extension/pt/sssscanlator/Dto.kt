@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.pt.sssscanlator
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
@@ -27,7 +27,7 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         url = "/obra/$slug"
         title = this@SeriesDto.title
-        thumbnail_url = cover?.takeIf(String::isNotBlank)
+        thumbnailUrl = cover?.takeIf(String::isNotBlank)
     }
 }
 
@@ -46,17 +46,17 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = "/obra/$slug"
         title = this@MangaDto.title
-        thumbnail_url = cover?.takeIf(String::isNotBlank)
+        thumbnailUrl = cover?.takeIf(String::isNotBlank)
         description = this@MangaDto.description?.takeIf(String::isNotBlank)
         author = this@MangaDto.author?.takeIf(String::isNotBlank)
         artist = this@MangaDto.artist?.takeIf(String::isNotBlank)
         genre = genres.joinToString()
         status = when (this@MangaDto.status?.uppercase()) {
-            "ONGOING" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            "HIATUS" -> SManga.ON_HIATUS
-            "CANCELED", "CANCELLED" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ONGOING" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            "CANCELED", "CANCELLED" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -75,8 +75,8 @@ class ChapterDto(
         val label = number.toString().removeSuffix(".0")
         url = id
         name = title?.takeIf(String::isNotBlank) ?: "Capítulo $label"
-        chapter_number = number.toFloat()
-        date_upload = Instant.tryParse(releaseAt).takeIf { it != 0L } ?: DATE_FORMAT.tryParseDate(releaseDate)
+        chapterNumber = number.toFloat()
+        dateUpload = Instant.tryParse(releaseAt).takeIf { it != 0L } ?: DATE_FORMAT.tryParseDate(releaseDate)
         memo = buildJsonObject {
             put("slug", mangaSlug)
             put("number", label)

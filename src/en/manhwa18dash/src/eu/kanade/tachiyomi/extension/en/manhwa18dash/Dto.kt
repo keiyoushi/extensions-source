@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.manhwa18dash
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
@@ -29,7 +29,7 @@ class SeriesDto(
     fun toSManga(cdnUrl: HttpUrl) = SManga.create().apply {
         url = "/manga/$slug"
         title = this@SeriesDto.title
-        thumbnail_url = cdnUrl.resolve(cover)?.toString()
+        thumbnailUrl = cdnUrl.resolve(cover)?.toString()
     }
 }
 

@@ -4,15 +4,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
@@ -37,9 +37,9 @@ abstract class Piccoma :
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(ImageInterceptor())
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getRanking("K/P/0")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getRanking("K/P/0")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val requestUrl = "$baseUrl/web/weekday/product/list".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .build()
@@ -49,7 +49,7 @@ abstract class Piccoma :
             SManga.create().apply {
                 url = it.absUrl("href").toHttpUrl().pathSegments.last()
                 title = it.selectFirst(".PCOM-prdList_title span")!!.text()
-                thumbnail_url = it.selectFirst("img")?.absUrl("src")?.toCoverUrl()
+                thumbnailUrl = it.selectFirst("img")?.absUrl("src")?.toCoverUrl()
             }
         }
         val hasNextPage = document.selectFirst("#js_nextPage") != null
@@ -83,14 +83,14 @@ abstract class Piccoma :
             SManga.create().apply {
                 url = it.absUrl("href").toHttpUrl().pathSegments.last()
                 title = it.selectFirst(".PCM-rankingProduct_title p")!!.text()
-                thumbnail_url = it.selectFirst("img.js_lazy")?.absUrl("data-original")?.toCoverUrl()
+                thumbnailUrl = it.selectFirst("img.js_lazy")?.absUrl("data-original")?.toCoverUrl()
             }
         }
 
         return MangasPage(mangas, false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -106,11 +106,11 @@ abstract class Piccoma :
                 author = document.select("ul.PCM-productAuthor li a").joinToString { it.text() }
                 genre = document.select("ul.PCM-productGenre li a, .PCM-productDesc_tagList li a").joinToString { it.text() }
                 description = document.selectFirst("div.PCM-productDesc > p")?.text()
-                thumbnail_url = document.selectFirst("img.PCM-productThum_img")?.absUrl("src")?.toCoverUrl()
+                thumbnailUrl = document.selectFirst("img.PCM-productThum_img")?.absUrl("src")?.toCoverUrl()
                 status = when {
-                    statusText?.contains("連載中") == true -> SManga.ONGOING
-                    statusText?.contains("完結") == true -> SManga.COMPLETED
-                    else -> SManga.UNKNOWN
+                    statusText?.contains("連載中") == true -> SManga.Status.ONGOING
+                    statusText?.contains("完結") == true -> SManga.Status.COMPLETED
+                    else -> SManga.Status.UNKNOWN
                 }
             }
         }

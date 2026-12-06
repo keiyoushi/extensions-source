@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.allanime
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -47,7 +47,7 @@ class SearchManga(
         memo = buildJsonObject {
             put("slug", name.titleToSlug())
         }
-        thumbnail_url = thumbnail?.parseThumbnailUrl()
+        thumbnailUrl = thumbnail?.parseThumbnailUrl()
     }
 }
 
@@ -81,7 +81,7 @@ class Manga(
             put("slug", name.titleToSlug())
             relatedMangas?.also { put("relatedMangas", it.toJsonElement()) }
         }
-        thumbnail_url = thumbnail?.parseThumbnailUrl()
+        thumbnailUrl = thumbnail?.parseThumbnailUrl()
         description = buildString {
             this@Manga.description?.let { append(Jsoup.parseBodyFragment(it).wholeText()) }
             append("\n\n")
@@ -141,7 +141,7 @@ class ChapterData(
             put("mangaId", mangaId)
             mangaSlug?.let { put("mangaSlug", it) }
         }
-        date_upload = uploadDates?.sub?.let { Instant.parseOrNull(it)?.toEpochMilliseconds() } ?: 0L
+        dateUpload = uploadDates?.sub?.let { Instant.parseOrNull(it)?.toEpochMilliseconds() } ?: 0L
     }
 }
 

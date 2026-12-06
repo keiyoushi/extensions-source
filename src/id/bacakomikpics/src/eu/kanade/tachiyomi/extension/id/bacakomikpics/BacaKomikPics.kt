@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.id.bacakomikpics
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -32,19 +32,19 @@ abstract class BacaKomikPics : KeiSource() {
     private val chapterDataRegex = Regex("""chapterData\s*=\s*(\[.*?]);""", RegexOption.DOT_MATCHES_ALL)
     private val chapterNumberRegex = Regex("""\d+(?:\.\d+)?""")
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/komik-populer/", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".grid a.card").map { card ->
             SManga.create().apply {
                 setUrlWithoutDomain(card.absUrl("href"))
                 title = card.selectFirst(".card-title")!!.text()
-                thumbnail_url = card.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = card.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = seriesList(page, null, "modified", "desc", null)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = seriesList(page, null, "modified", "desc", null)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstanceOrNull<SortFilter>()
@@ -88,7 +88,7 @@ abstract class BacaKomikPics : KeiSource() {
         return parseDetails(client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup(), manga).apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -102,13 +102,13 @@ abstract class BacaKomikPics : KeiSource() {
         val info = document.selectFirst(".series-info")!!
         val synopsis = info.selectFirst(".sinopsis p")
         title = info.selectFirst("h1")!!.text()
-        thumbnail_url = document.selectFirst(".series-thumb img.thumb")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".series-thumb img.thumb")?.absUrl("src")
         genre = info.select("a.genre-link").joinToString { it.text() }.ifEmpty { null }
         author = synopsis?.field("Author")
         status = when (synopsis?.field("Status")?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(synopsis?.field("Sinopsis"))
@@ -133,7 +133,7 @@ abstract class BacaKomikPics : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(chapter.url)
                 name = chapter.title
-                chapter_number = chapterNumberRegex.find(chapter.title)?.value?.toFloatOrNull() ?: -1f
+                chapterNumber = chapterNumberRegex.find(chapter.title)?.value?.toFloatOrNull() ?: -1f
             }
         }.reversed()
     }

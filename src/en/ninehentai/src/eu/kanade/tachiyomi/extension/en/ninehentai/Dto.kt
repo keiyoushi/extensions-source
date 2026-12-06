@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.ninehentai
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -13,7 +13,7 @@ class Manga(
     fun toSManga(thumbnail: String) = SManga.create().apply {
         url = "/g/$id"
         this.title = this@Manga.title
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
     }
 }
 

@@ -8,7 +8,6 @@ keiyoushi {
     name = "SpoilerPlus"
     versionCode = 0
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "ja"

@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.multisrc.hentaicosplayxxx
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -29,7 +29,7 @@ abstract class HentaiCosplayXxx : KeiSource() {
 
     private val dateCache = ConcurrentHashMap<String, String>()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseListing(client.get("$baseUrl/ranking/page/$page/", Fetch.DOCUMENT))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseListing(client.get("$baseUrl/ranking/page/$page/", Fetch.DOCUMENT))
 
     private fun parseListing(response: Response): MangasPage {
         val document = response.asJsoup()
@@ -46,7 +46,7 @@ abstract class HentaiCosplayXxx : KeiSource() {
             .map { element ->
                 SManga.create().apply {
                     setUrlWithoutDomain(element.absUrl("href"))
-                    thumbnail_url = element.selectFirst("img")
+                    thumbnailUrl = element.selectFirst("img")
                         ?.absUrl("src")
                         ?.replace("http://", "https://")
                     title = element.selectFirst("span:not(.posted)")!!.text()
@@ -64,7 +64,7 @@ abstract class HentaiCosplayXxx : KeiSource() {
             .map { element ->
                 SManga.create().apply {
                     setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
-                    thumbnail_url = element.selectFirst("img")
+                    thumbnailUrl = element.selectFirst("img")
                         ?.absUrl("src")
                         ?.replace("http://", "https://")
                     title = element.select(".image-list-item-title").text()
@@ -77,7 +77,7 @@ abstract class HentaiCosplayXxx : KeiSource() {
         return MangasPage(entries, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseListing(client.get("$baseUrl/search/page/$page/", Fetch.DOCUMENT))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseListing(client.get("$baseUrl/search/page/$page/", Fetch.DOCUMENT))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = if (query.isNotEmpty()) {
@@ -134,11 +134,11 @@ abstract class HentaiCosplayXxx : KeiSource() {
             this.url = "/image/$slug/"
             // The page title ends with the site's name
             title = document.selectFirst("meta[property=og:title]")!!.attr("content").substringBeforeLast(" - ")
-            thumbnail_url = document.selectFirst("meta[property=og:image]")?.attr("content")
+            thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -149,8 +149,8 @@ abstract class HentaiCosplayXxx : KeiSource() {
 
             manga.apply {
                 genre = document.select("#detail_tag a[href*=/tag/]").eachText().joinToString()
-                update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
-                status = SManga.COMPLETED
+                updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+                status = SManga.Status.COMPLETED
             }
         }
 
@@ -158,7 +158,7 @@ abstract class HentaiCosplayXxx : KeiSource() {
             SChapter.create().apply {
                 name = "Gallery"
                 url = manga.url.replace("/image/", "/story/")
-                date_upload = dateFormat.tryParseDate(dateCache[manga.url])
+                dateUpload = dateFormat.tryParseDate(dateCache[manga.url])
             }.let(::listOf)
         } else {
             chapters

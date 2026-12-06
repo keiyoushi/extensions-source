@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.aurora
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import kotlinx.coroutines.async
@@ -31,7 +31,7 @@ abstract class Aurora : KeiSource() {
      *
      * @return List of all Chapters as separate mangas
      */
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val chapterOverviewDoc = client.get("$baseUrl/archive/", Fetch.DOCUMENT).asJsoup()
         val chapterBlockElements = chapterOverviewDoc.select(".wp-block-image:has(a)")
         val mangasFromChapters = chapterBlockElements
@@ -50,11 +50,11 @@ abstract class Aurora : KeiSource() {
                     // this will mark every chapter except the last one as completed
                     status =
                         if (chapterIndex >= chapterBlockElements.size - 1) {
-                            SManga.UNKNOWN
+                            SManga.Status.UNKNOWN
                         } else {
-                            SManga.COMPLETED
+                            SManga.Status.COMPLETED
                         }
-                    thumbnail_url = chapterThumbnail
+                    thumbnailUrl = chapterThumbnail
                     initialized = true
                 }
             }
@@ -70,7 +70,7 @@ abstract class Aurora : KeiSource() {
     Find Red’s general ramblings on Twitter, alongside her cohost Blue, at OSPYouTube.
     """.trimIndent()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -103,8 +103,8 @@ abstract class Aurora : KeiSource() {
                 SChapter.create().apply {
                     setUrlWithoutDomain(chapterUrl)
                     name = title
-                    chapter_number = chapterNo
-                    date_upload = date
+                    chapterNumber = chapterNo
+                    dateUpload = date
                 }
             }
         }
@@ -117,6 +117,6 @@ abstract class Aurora : KeiSource() {
         Page(idx, imageUrl = page.attr("src"))
     }
 
-    override suspend fun getLatestUpdates(page: Int) = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = throw UnsupportedOperationException()
 }

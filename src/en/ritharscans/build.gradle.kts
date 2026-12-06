@@ -8,7 +8,6 @@ keiyoushi {
     name = "RitharScans"
     versionCode = 7
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
     theme = "keyoapp"
 
     source {

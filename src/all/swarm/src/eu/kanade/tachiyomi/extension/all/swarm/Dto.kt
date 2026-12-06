@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.swarm
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
@@ -31,7 +31,7 @@ class MangaDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = slug
         title = this@MangaDto.title
-        thumbnail_url = coverUrl(baseUrl, covers?.firstOrNull() ?: cover)
+        thumbnailUrl = coverUrl(baseUrl, covers?.firstOrNull() ?: cover)
     }
 }
 
@@ -50,7 +50,7 @@ class LatestMangaDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = slug
         title = this@LatestMangaDto.title
-        thumbnail_url = coverUrl(baseUrl, cover)
+        thumbnailUrl = coverUrl(baseUrl, cover)
     }
 }
 
@@ -86,7 +86,7 @@ class ComicDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = slug
         title = this@ComicDto.title
-        thumbnail_url = coverUrl(baseUrl, covers?.firstOrNull() ?: cover)
+        thumbnailUrl = coverUrl(baseUrl, covers?.firstOrNull() ?: cover)
         author = authors?.takeIf { it.isNotEmpty() }?.joinToString() ?: this@ComicDto.author?.takeIf { it.isNotBlank() }
         artist = artists?.takeIf { it.isNotEmpty() }?.joinToString() ?: this@ComicDto.artist?.takeIf { it.isNotBlank() }
         val typeName = type?.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }
@@ -99,11 +99,11 @@ class ComicDto(
             .joinToString()
             .ifEmpty { null }
         status = when (this@ComicDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled", "discontinued" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled", "discontinued" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(this@ComicDto.description)
@@ -169,7 +169,7 @@ class ChapterDto(
         name = "Chapter $number"
         scanlator = uploader
         // "0001-01-01" marks an unknown date
-        date_upload = DATE_FORMAT.tryParseDate(publishedDate).coerceAtLeast(0L)
+        dateUpload = DATE_FORMAT.tryParseDate(publishedDate).coerceAtLeast(0L)
         memo = buildJsonObject {
             put("slug", slug)
             put("number", number)

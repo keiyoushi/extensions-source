@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.en.hentaipill
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.tryParseDateTime
@@ -25,9 +25,9 @@ import java.time.format.DateTimeFormatter
 @Source
 abstract class HentaiPill : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList("popular", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("popular", page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList("language/english", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList("language/english", page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -59,7 +59,7 @@ abstract class HentaiPill : KeiSource() {
                 val link = element.selectFirst("a[href*=/gallery/]")!!
                 url = link.absUrl("href").toHttpUrl().pathSegments[1]
                 title = link.selectFirst("span")!!.text()
-                thumbnail_url = link.selectFirst("img.lazy")?.absUrl("data-src")
+                thumbnailUrl = link.selectFirst("img.lazy")?.absUrl("data-src")
             }
         }
         val hasNextPage = document.selectFirst("ul.pagination a[rel=next]") != null
@@ -72,10 +72,10 @@ abstract class HentaiPill : KeiSource() {
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
 
         val manga = SManga.create().apply { this.url = slug }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -86,7 +86,7 @@ abstract class HentaiPill : KeiSource() {
         val details = SManga.create().apply {
             url = manga.url
             title = document.selectFirst("div.reading-page-header h1")!!.text()
-            thumbnail_url = document.selectFirst("button.js-button-favorite")?.absUrl("data-cover")
+            thumbnailUrl = document.selectFirst("button.js-button-favorite")?.absUrl("data-cover")
             artist = document.tableRow("Artists")
             author = artist
             genre = document.tableRow("Tags")
@@ -94,14 +94,14 @@ abstract class HentaiPill : KeiSource() {
                 document.tableRow("Parodies")?.let { appendLine("Parodies: $it") }
                 document.tableRow("Characters")?.let { appendLine("Characters: $it") }
             }.trim().ifEmpty { null }
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
 
         val chapter = SChapter.create().apply {
             url = manga.url
             name = "Chapter"
-            date_upload = dateFormat.tryParseDateTime(document.selectFirst("div.reading-page-header-data span")?.ownText())
+            dateUpload = dateFormat.tryParseDateTime(document.selectFirst("div.reading-page-header-data span")?.ownText())
         }
 
         return SMangaUpdate(details, listOf(chapter))

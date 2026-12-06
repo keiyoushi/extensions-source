@@ -8,7 +8,6 @@ keiyoushi {
     name = "Panomic"
     versionCode = 11
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "koi"
 
     source {

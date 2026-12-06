@@ -3,10 +3,10 @@ package eu.kanade.tachiyomi.extension.en.comicasura
 import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesia
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
@@ -46,7 +46,7 @@ abstract class ComicAsura : MangaThemesia() {
     override fun searchMangaSelector() = ".grid > a[href*=manga], .flex-wrap.flex a[href*=manga]"
 
     override fun searchMangaFromElement(element: Element) = SManga.create().apply {
-        thumbnail_url = element.select("img").imgAttr()
+        thumbnailUrl = element.select("img").imgAttr()
         title = element.select("img").attr("title")
         setUrlWithoutDomain(element.absUrl("href"))
     }
@@ -66,7 +66,7 @@ abstract class ComicAsura : MangaThemesia() {
         val urlElements = element.select("a")
         setUrlWithoutDomain(urlElements.attr("href"))
         name = element.select(".text-sm.text-white").text()
-        date_upload = element.selectFirst(""".text-xs.text-\[\#A2A2A2\]:not(:has(span))""")?.text()
+        dateUpload = element.selectFirst(""".text-xs.text-\[\#A2A2A2\]:not(:has(span))""")?.text()
             ?.replace(DATE_SUFFIX_REGEX, "")
             .parseChapterDate()
     }

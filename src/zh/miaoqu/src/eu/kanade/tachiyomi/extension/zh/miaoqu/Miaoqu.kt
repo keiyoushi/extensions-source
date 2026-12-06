@@ -6,13 +6,13 @@ import eu.kanade.tachiyomi.multisrc.mccms.mobileUrl
 import eu.kanade.tachiyomi.multisrc.mccms.pcHeaders
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.Serializable
@@ -28,7 +28,7 @@ abstract class Miaoqu : MCCMSWeb() {
         val entries = document.selectFirst("#mangawrap")!!.children().map { element ->
             SManga.create().apply {
                 val img = element.child(0)
-                thumbnail_url = img.attr("style").substringBetween("background: url(", ')')
+                thumbnailUrl = img.attr("style").substringBetween("background: url(", ')')
                 url = img.attr("href")
                 title = element.selectFirst(".manga-name")!!.text()
                 author = element.selectFirst(".manga-author")?.text()
@@ -56,7 +56,7 @@ abstract class Miaoqu : MCCMSWeb() {
 
         val infobox = document.selectFirst(".infobox")!!
         title = infobox.selectFirst(".title")!!.text()
-        thumbnail_url = infobox.selectFirst("img")!!.attr("src")
+        thumbnailUrl = infobox.selectFirst("img")!!.attr("src")
 
         for (element in infobox.select(".tage")) {
             val text = element.text()

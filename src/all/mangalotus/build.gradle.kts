@@ -8,7 +8,6 @@ keiyoushi {
     name = "Manga Lotus (unoriginal)"
     versionCode = 1
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     listOf("all", "en", "ja", "zh", "ko").forEach { language ->
         source {

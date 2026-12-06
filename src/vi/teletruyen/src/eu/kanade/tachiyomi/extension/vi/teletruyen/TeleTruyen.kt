@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.vi.teletruyen
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -35,11 +35,11 @@ abstract class TeleTruyen : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/danh-sach/xem-nhieu?page=$page", Fetch.DOCUMENT))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/danh-sach/xem-nhieu?page=$page", Fetch.DOCUMENT))
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/danh-sach/truyen-moi-cap-nhat?page=$page", Fetch.DOCUMENT))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList(client.get("$baseUrl/danh-sach/truyen-moi-cap-nhat?page=$page", Fetch.DOCUMENT))
 
     // =============================== Search ===============================
 
@@ -89,10 +89,10 @@ abstract class TeleTruyen : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val slug = url.pathSegments.firstOrNull()?.takeIf { it !in supportedPaths } ?: return null
         val manga = SManga.create().apply { setUrlWithoutDomain("/$slug") }
-        return fetchMangaUpdate(manga, emptyList(), true, true).manga()
+        return getMangaUpdate(manga, emptyList(), true, true).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -111,17 +111,17 @@ abstract class TeleTruyen : KeiSource() {
         author = document.selectFirst("a[href*='/tac-gia/']")?.text()
         status = document.selectFirst(".comic-intro-text strong:matchesOwn(^Tình trạng:) + span")?.text()?.let {
             if (it.contains("Đang tiến hành")) {
-                SManga.ONGOING
+                SManga.Status.ONGOING
             } else if (it.contains("Đã hoàn thành")) {
-                SManga.COMPLETED
+                SManga.Status.COMPLETED
             } else {
-                SManga.UNKNOWN
+                SManga.Status.UNKNOWN
             }
-        } ?: SManga.UNKNOWN
+        } ?: SManga.Status.UNKNOWN
         genre = document.select(".comic-info a[href*='/the-loai/']")
             .distinctBy { it.attr("href") }
             .joinToString { it.text() }
-        thumbnail_url = document.selectFirst(".comic-info")?.parent()
+        thumbnailUrl = document.selectFirst(".comic-info")?.parent()
             ?.selectFirst(".col-sm-4 > img")
             ?.let { it.absUrl("data-src").ifBlank { it.absUrl("src") } }
         description = document.selectFirst("div.hide-long-text")?.apply {
@@ -135,7 +135,7 @@ abstract class TeleTruyen : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             name = chapterName
-            date_upload = dateFormat.tryParseDate(row.selectFirst("td.hidden-xs.hidden-sm")?.text(), dateZone)
+            dateUpload = dateFormat.tryParseDate(row.selectFirst("td.hidden-xs.hidden-sm")?.text(), dateZone)
         }
     }
 
@@ -154,7 +154,7 @@ abstract class TeleTruyen : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
         val heading = document.select("h3.blue-title")
             .firstOrNull { it.text().equals("Truyện liên quan", ignoreCase = true) }
@@ -164,7 +164,7 @@ abstract class TeleTruyen : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = card.selectFirst("img")?.let { it.absUrl("data-src").ifBlank { it.absUrl("src") } }
+                thumbnailUrl = card.selectFirst("img")?.let { it.absUrl("data-src").ifBlank { it.absUrl("src") } }
             }
         }.orEmpty()
     }
@@ -178,7 +178,7 @@ abstract class TeleTruyen : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = card.selectFirst("img")?.let { it.absUrl("data-src").ifBlank { it.absUrl("src") } }
+                thumbnailUrl = card.selectFirst("img")?.let { it.absUrl("data-src").ifBlank { it.absUrl("src") } }
             }
         }
         val currentPage = response.request.url.queryParameter("page")?.toIntOrNull() ?: 1

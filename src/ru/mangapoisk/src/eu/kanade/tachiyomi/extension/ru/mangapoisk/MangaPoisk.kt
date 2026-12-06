@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ru.mangapoisk
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -24,10 +24,10 @@ import java.util.Locale
 @Source
 abstract class MangaPoisk : KeiSource() {
     // ============================== Popular ===============================
-    override suspend fun getPopularManga(page: Int): MangasPage = makeCatalogRequest(page, "popular")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = makeCatalogRequest(page, "popular")
 
     // ============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = makeCatalogRequest(page, "-last_chapter_at")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = makeCatalogRequest(page, "-last_chapter_at")
 
     // ============================== Search ===============================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -97,7 +97,7 @@ abstract class MangaPoisk : KeiSource() {
             }.substringBefore("/")
 
             SManga.create().apply {
-                thumbnail_url = element.selectFirst("a > img")?.imgAttr() ?: ""
+                thumbnailUrl = element.selectFirst("a > img")?.imgAttr() ?: ""
                 setUrlWithoutDomain(urlElement.attr("href"))
                 title = titleParsed
             }
@@ -112,13 +112,13 @@ abstract class MangaPoisk : KeiSource() {
             val tmpManga = SManga.create().apply {
                 this.url = url.encodedPath
             }
-            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
         return null
     }
 
     // =========================== Manga Details ============================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -139,7 +139,7 @@ abstract class MangaPoisk : KeiSource() {
                         genre = infoElement.select("span:contains(Жанр:) a").joinToString { it.text() }
                         description = infoElement.select(".manga-description").text()
                         status = parseStatus(infoElement.selectFirst("span:contains(Статус:)")?.text() ?: "")
-                        thumbnail_url = infoElement.selectFirst("img.w-full")?.attr("abs:src")
+                        thumbnailUrl = infoElement.selectFirst("img.w-full")?.attr("abs:src")
                     }
                 } else {
                     manga
@@ -181,8 +181,8 @@ abstract class MangaPoisk : KeiSource() {
         return SChapter.create().apply {
             setUrlWithoutDomain(urlElement.attr("href"))
             name = urlElement.text()
-            chapter_number = chapterRegex.find(title)?.groupValues?.get(1)?.toFloat() ?: -1F
-            date_upload = element.selectFirst("span.chapter-date")?.text()?.let { parseDate(it) } ?: 0L
+            chapterNumber = chapterRegex.find(title)?.groupValues?.get(1)?.toFloat() ?: -1F
+            dateUpload = element.selectFirst("span.chapter-date")?.text()?.let { parseDate(it) } ?: 0L
         }
     }
 
@@ -210,10 +210,10 @@ abstract class MangaPoisk : KeiSource() {
         else -> absUrl("src")
     }
 
-    private fun parseStatus(status: String): Int = when {
-        status.contains("Завершена") -> SManga.COMPLETED
-        status.contains("Выпускается") -> SManga.ONGOING
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String): SManga.Status = when {
+        status.contains("Завершена") -> SManga.Status.COMPLETED
+        status.contains("Выпускается") -> SManga.Status.ONGOING
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun parseDate(dateStr: String): Long {

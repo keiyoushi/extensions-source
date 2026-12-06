@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.th.bullymanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.parseAs
@@ -27,13 +27,13 @@ abstract class BullyManga : KeiSource() {
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3)
 
     // ========================= Popular =========================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/", Fetch.DOCUMENT).asJsoup()
         return MangasPage(parsePopular(document), hasNextPage = false)
     }
 
     // ========================= Latest =========================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = client.get("$baseUrl/genres/all/$page", Fetch.DOCUMENT).asJsoup().parseMangaList()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = client.get("$baseUrl/genres/all/$page", Fetch.DOCUMENT).asJsoup().parseMangaList()
 
     // ========================= Search =========================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -70,7 +70,7 @@ abstract class BullyManga : KeiSource() {
     }
 
     // ========================= Details =========================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -103,7 +103,7 @@ abstract class BullyManga : KeiSource() {
         SManga.create().apply {
             url = path
             this.title = title
-            thumbnail_url = card.selectFirst("img.hit-img")?.absUrl("data-src")
+            thumbnailUrl = card.selectFirst("img.hit-img")?.absUrl("data-src")
         }
     }
 
@@ -115,7 +115,7 @@ abstract class BullyManga : KeiSource() {
             SManga.create().apply {
                 url = path
                 title = link.text()
-                thumbnail_url = card.selectFirst("img.mc-img")?.absUrl("data-src")
+                thumbnailUrl = card.selectFirst("img.mc-img")?.absUrl("data-src")
             }
         }
 
@@ -127,12 +127,12 @@ abstract class BullyManga : KeiSource() {
 
         title = dto?.name ?: title
         description = dto?.description
-        thumbnail_url = selectFirst("img.sh-cover")?.absUrl("src") ?: dto?.image
+        thumbnailUrl = selectFirst("img.sh-cover")?.absUrl("src") ?: dto?.image
         genre = select(".sh-genre").joinToString { it.text() }
         status = when (selectFirst(".sh-badge-status")?.text()?.trim()?.lowercase()) {
-            "completed" -> SManga.COMPLETED
-            "on going", "ongoing" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "completed" -> SManga.Status.COMPLETED
+            "on going", "ongoing" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -142,9 +142,9 @@ abstract class BullyManga : KeiSource() {
         SChapter.create().apply {
             url = path
             name = element.selectFirst(".sh-ep-label")?.text() ?: "ตอนที่ ${element.attr("data-title")}"
-            chapter_number = element.attr("data-title").toFloatOrNull() ?: -1f
+            chapterNumber = element.attr("data-title").toFloatOrNull() ?: -1f
         }
-    }.sortedByDescending { it.chapter_number }
+    }.sortedByDescending { it.chapterNumber }
 
     companion object {
         private val CHAPTER_PATH_REGEX = Regex("""^(/.+)-ep\d+$""")

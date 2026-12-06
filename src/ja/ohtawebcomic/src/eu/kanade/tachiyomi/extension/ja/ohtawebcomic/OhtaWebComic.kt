@@ -1,17 +1,17 @@
 package eu.kanade.tachiyomi.extension.ja.ohtawebcomic
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.speedbinb.SpeedBinbInterceptor
 import keiyoushi.lib.speedbinb.fetchPages
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Element
@@ -22,18 +22,18 @@ abstract class OhtaWebComic : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(SpeedBinbInterceptor())
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mangas = client.get("$baseUrl/list/", Fetch.DOCUMENT).asJsoup().select(".bnrList ul li a").map {
             SManga.create().apply {
                 setUrlWithoutDomain(it.absUrl("href"))
                 title = it.selectFirst(".title")!!.text()
-                thumbnail_url = it.selectFirst(".pic img")?.absUrl("src")
+                thumbnailUrl = it.selectFirst(".pic img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val mangas = client.get("$baseUrl/list/", Fetch.DOCUMENT).asJsoup().select(".bnrList ul li a")
@@ -42,13 +42,13 @@ abstract class OhtaWebComic : KeiSource() {
                 SManga.create().apply {
                     setUrlWithoutDomain(it.absUrl("href"))
                     title = it.selectFirst(".title")!!.text()
-                    thumbnail_url = it.selectFirst(".pic img")?.absUrl("src")
+                    thumbnailUrl = it.selectFirst(".pic img")?.absUrl("src")
                 }
             }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -58,7 +58,7 @@ abstract class OhtaWebComic : KeiSource() {
         val details = SManga.create().apply {
             title = document.selectFirst("[itemprop=name]")!!.text()
             author = document.selectFirst("[itemprop=author]")?.text()
-            thumbnail_url = document.selectFirst(".contentHeader")
+            thumbnailUrl = document.selectFirst(".contentHeader")
                 ?.attr("style")
                 ?.substringAfter("background-image:url(")
                 ?.substringBefore(");")

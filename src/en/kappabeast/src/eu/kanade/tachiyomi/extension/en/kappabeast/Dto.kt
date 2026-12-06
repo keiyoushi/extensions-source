@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.kappabeast
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -31,15 +31,15 @@ class Data(
     fun toSManga(cdnUrl: String) = SManga.create().apply {
         url = "$slug#$documentId"
         title = this@Data.title
-        thumbnail_url = media?.firstOrNull()?.coverImage?.url?.let { cdnUrl + it }
+        thumbnailUrl = media?.firstOrNull()?.coverImage?.url?.let { cdnUrl + it }
         description = this@Data.description
         author = this@Data.author
         artist = this@Data.artist
         genre = category?.joinToString { it.name }
         status = when (mangaStatus) {
-            "Ongoing" -> SManga.ONGOING
-            "Completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "Ongoing" -> SManga.Status.ONGOING
+            "Completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -95,7 +95,7 @@ class ChapterData(
             append("Chapter $chapterNum")
             if (!title.isNullOrBlank() && title != "Chapter $chapterNum") append(" - $title")
         }
-        chapter_number = number
-        date_upload = Instant.tryParse(createdAt)
+        chapterNumber = number
+        dateUpload = Instant.tryParse(createdAt)
     }
 }

@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.ar.mangaar
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -33,7 +33,7 @@ class MangaDto(
     fun toSManga(baseUrl: HttpUrl) = SManga.create().apply {
         url = id.toString()
         title = this@MangaDto.title
-        thumbnail_url = coverUrl?.let { baseUrl.resolve(it)?.toString() }
+        thumbnailUrl = coverUrl?.let { baseUrl.resolve(it)?.toString() }
     }
 }
 
@@ -49,7 +49,7 @@ class RecentChapterDto(
     fun toSManga(baseUrl: HttpUrl) = SManga.create().apply {
         url = mangaId.toString()
         title = mangaTitle
-        thumbnail_url = coverUrl?.let { baseUrl.resolve(it)?.toString() }
+        thumbnailUrl = coverUrl?.let { baseUrl.resolve(it)?.toString() }
     }
 }
 
@@ -70,7 +70,7 @@ class MangaDetailsDto(
     fun toSManga(baseUrl: HttpUrl) = SManga.create().apply {
         url = id.toString()
         title = this@MangaDetailsDto.title
-        thumbnail_url = coverUrl?.let { baseUrl.resolve(it)?.toString() }
+        thumbnailUrl = coverUrl?.let { baseUrl.resolve(it)?.toString() }
         author = this@MangaDetailsDto.author?.takeIf { it.isNotBlank() }
         artist = this@MangaDetailsDto.artist?.takeIf { it.isNotBlank() }
         genre = (listOfNotNull(TYPE_LABELS[type]) + genre.orEmpty().split(',').map { it.trim() })
@@ -79,11 +79,11 @@ class MangaDetailsDto(
             .joinToString()
             .ifEmpty { null }
         status = when (this@MangaDetailsDto.status) {
-            "مستمر" -> SManga.ONGOING
-            "مكتمل" -> SManga.COMPLETED
-            "متوقف" -> SManga.ON_HIATUS
-            "ملغي" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "مستمر" -> SManga.Status.ONGOING
+            "مكتمل" -> SManga.Status.COMPLETED
+            "متوقف" -> SManga.Status.ON_HIATUS
+            "ملغي" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .info(year?.toString())
@@ -112,8 +112,8 @@ class ChapterDto(
         val subtitle = title?.takeUnless { it.isBlank() || it == "الفصل $number" }
         url = id.toString()
         name = if (subtitle == null) "الفصل $number" else "الفصل $number - $subtitle"
-        chapter_number = episodeNumber
-        date_upload = Instant.tryParse(publishDate)
+        chapterNumber = episodeNumber
+        dateUpload = Instant.tryParse(publishDate)
         // The site's own Arabic translations, Arabic chapters from MangaDex, and English ones from MangaDex
         scanlator = when (badgeType) {
             "translated" -> "مترجم"

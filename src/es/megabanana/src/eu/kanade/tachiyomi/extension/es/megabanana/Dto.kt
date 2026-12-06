@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.megabanana
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.toMarkdown
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -24,7 +24,7 @@ class CatalogItemDto(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = this@CatalogItemDto.title
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
     }
 }
 
@@ -44,9 +44,9 @@ class PostDto(
             .joinToString("\n\n")
             .ifEmpty { null }
         genre = embedded.terms.flatten().map { Parser.unescapeEntities(it.name, false) }.distinct().joinToString().ifEmpty { null }
-        thumbnail_url = embedded.featuredMedia?.firstOrNull()?.sourceUrl
+        thumbnailUrl = embedded.featuredMedia?.firstOrNull()?.sourceUrl
         // The site marks a finished comic's last chapter "(Fin)"
-        if (reader.chapters.lastOrNull()?.title?.lowercase()?.contains("(fin)") == true) status = SManga.COMPLETED
+        if (reader.chapters.lastOrNull()?.title?.lowercase()?.contains("(fin)") == true) status = SManga.Status.COMPLETED
     }
 }
 

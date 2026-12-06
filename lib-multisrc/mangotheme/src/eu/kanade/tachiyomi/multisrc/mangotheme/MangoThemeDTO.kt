@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.mangotheme
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
@@ -80,7 +80,7 @@ class MangoThemeMangaDto(
             mangaId = id ?: error("Missing manga id"),
             mangaSlug = slug ?: fallbackSlug,
         )
-        thumbnail_url = (coverImage ?: bannerImage).toAbsoluteUrl(cdnUrl)
+        thumbnailUrl = (coverImage ?: bannerImage).toAbsoluteUrl(cdnUrl)
         description = this@MangoThemeMangaDto.description?.takeIf { it.isNotBlank() }
         genre = tags.map { it.name.trim() }
             .takeIf { it.isNotEmpty() }
@@ -122,13 +122,13 @@ class MangoThemeChapterDto(
     fun toSChapter(mangaSlug: String? = null): SChapter = SChapter.create().apply {
         val formattedNumber = number.formatChapterNumber()
         name = "Capitulo $formattedNumber"
-        chapter_number = number.toFloatOrNull() ?: -1f
+        chapterNumber = number.toFloatOrNull() ?: -1f
         url = buildInternalChapterUrl(
             mangaId = mangaId,
             chapterNumber = formattedNumber,
             mangaSlug = mangaSlug,
         )
-        date_upload = parseApiDate(createdAt ?: updatedAt)
+        dateUpload = parseApiDate(createdAt ?: updatedAt)
     }
 }
 
@@ -226,17 +226,17 @@ private fun String?.toStoredSlug(): String? = this
     ?.substringAfterLast('/')
     ?.takeIf { it.isNotEmpty() }
 
-private fun parseStatus(statusName: String?, statusId: Int?): Int = when (statusName?.trim()) {
-    "Ativo", "Em Andamento" -> SManga.ONGOING
-    "Conclu\u00eddo" -> SManga.COMPLETED
-    "Hiato", "Pausado" -> SManga.ON_HIATUS
-    "Cancelado" -> SManga.CANCELLED
+private fun parseStatus(statusName: String?, statusId: Int?): SManga.Status = when (statusName?.trim()) {
+    "Ativo", "Em Andamento" -> SManga.Status.ONGOING
+    "Conclu\u00eddo" -> SManga.Status.COMPLETED
+    "Hiato", "Pausado" -> SManga.Status.ON_HIATUS
+    "Cancelado" -> SManga.Status.CANCELLED
     else -> when (statusId) {
-        1, 6 -> SManga.ONGOING
-        2, 5 -> SManga.ON_HIATUS
-        3 -> SManga.COMPLETED
-        4 -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        1, 6 -> SManga.Status.ONGOING
+        2, 5 -> SManga.Status.ON_HIATUS
+        3 -> SManga.Status.COMPLETED
+        4 -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 }
 

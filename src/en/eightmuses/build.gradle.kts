@@ -8,7 +8,6 @@ keiyoushi {
     name = "8Muses"
     versionCode = 0
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
     theme = "eromuse"
 
     source {

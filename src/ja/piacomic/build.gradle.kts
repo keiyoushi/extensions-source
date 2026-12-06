@@ -8,7 +8,6 @@ keiyoushi {
     name = "PiaComic"
     versionCode = 0
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "comiciviewer"
 
     source {

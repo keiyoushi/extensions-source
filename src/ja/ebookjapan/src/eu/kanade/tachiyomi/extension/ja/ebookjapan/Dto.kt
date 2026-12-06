@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.ebookjapan
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -30,7 +30,7 @@ class UnificationTitle(
     fun toSManga() = SManga.create().apply {
         url = unificationTitleId
         title = unificationTitleName
-        thumbnail_url = unificationTitleImage?.firstNotNullOfOrNull { it.url }
+        thumbnailUrl = unificationTitleImage?.firstNotNullOfOrNull { it.url }
     }
 }
 
@@ -56,7 +56,7 @@ class LatestItem(
     fun toSManga() = SManga.create().apply {
         url = this@LatestItem.title.titleId
         title = this@LatestItem.title.name
-        thumbnail_url = goods?.imageFileName?.toThumbnail()
+        thumbnailUrl = goods?.imageFileName?.toThumbnail()
     }
 }
 
@@ -86,7 +86,7 @@ class SearchTitle(
     fun toSManga() = SManga.create().apply {
         url = titleId
         title = name
-        thumbnail_url = lastPublication?.goods?.imageFileName?.toThumbnail()
+        thumbnailUrl = lastPublication?.goods?.imageFileName?.toThumbnail()
     }
 }
 
@@ -121,8 +121,8 @@ class DetailTitle(
             publisher?.let { append("\n\nPublisher: ", it.name) }
         }
         genre = editorTags?.joinToString { it.name }
-        status = if (isComplete == true) SManga.COMPLETED else SManga.ONGOING
-        thumbnail_url = lastPublication?.goods?.imageFileName?.toThumbnail()
+        status = if (isComplete == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
+        thumbnailUrl = lastPublication?.goods?.imageFileName?.toThumbnail()
     }
 }
 
@@ -153,8 +153,8 @@ class SerialStoryDetail(
             publisher?.let { append("\n\nPublisher: ", it.name) }
         }
         genre = editorTags?.joinToString { it.name }
-        status = if (storiesSummary.isCompleteSerialStory) SManga.COMPLETED else SManga.ONGOING
-        thumbnail_url = cover
+        status = if (storiesSummary.isCompleteSerialStory) SManga.Status.COMPLETED else SManga.Status.ONGOING
+        thumbnailUrl = cover
     }
 }
 
@@ -204,8 +204,8 @@ class Story(
         val goods = sellGoods ?: freeTypeGoods!!
         url = goods.bookCd
         name = (if (isLocked) "🔒 " else "") + this@Story.name
-        date_upload = dateFormat.tryParseDateTime(goods.saleStartDatetime)
-        chapter_number = volumeSortNo?.toFloat() ?: -1f
+        dateUpload = dateFormat.tryParseDateTime(goods.saleStartDatetime)
+        chapterNumber = volumeSortNo?.toFloat() ?: -1f
         memo = buildJsonObject {
             put(MEMO_TYPE, if (isPurchased == true) TYPE_PURCHASED else TYPE_STORY)
             put(MEMO_SSID, serialStory.serialStoryId)
@@ -243,8 +243,8 @@ class Publication(
             trial != null -> "🔒 (Preview) "
             else -> "🔒 "
         } + this@Publication.name
-        date_upload = dateFormat.tryParseDateTime(saleDate)
-        chapter_number = volumeSortNo?.toFloat() ?: -1f
+        dateUpload = dateFormat.tryParseDateTime(saleDate)
+        chapterNumber = volumeSortNo?.toFloat() ?: -1f
         memo = buildJsonObject {
             put(
                 MEMO_TYPE,

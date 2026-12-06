@@ -3,13 +3,13 @@ package eu.kanade.tachiyomi.extension.en.toonilyme
 import eu.kanade.tachiyomi.multisrc.mangak.MangaKSource
 import eu.kanade.tachiyomi.multisrc.mangak.TagFilter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 
 @Source
@@ -28,13 +28,13 @@ abstract class ToonTop : MangaKSource() {
         return super.getSearchMangaList(page, query, effectiveFilters)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val update = super.fetchMangaUpdate(manga, chapters, fetchDetails, fetchChapters)
+        val update = super.getMangaUpdate(manga, chapters, fetchDetails, fetchChapters)
         if (!fetchDetails) return update
 
         // The theme reads the details from the page's embedded JSON, rating line included.

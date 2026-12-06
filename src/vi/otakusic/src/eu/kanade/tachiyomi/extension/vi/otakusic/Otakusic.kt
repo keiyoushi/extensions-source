@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.vi.otakusic
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -43,7 +43,7 @@ abstract class Otakusic : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = searchUrl(page)
             .addQueryParameter("sort", "views")
             .build()
@@ -52,7 +52,7 @@ abstract class Otakusic : KeiSource() {
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = searchUrl(page)
             .addQueryParameter("sort", "updated")
             .build()
@@ -103,7 +103,7 @@ abstract class Otakusic : KeiSource() {
         return SManga.create().apply {
             setUrlWithoutDomain(element.absUrl("href"))
             this.title = title
-            thumbnail_url = image.absUrl("src")
+            thumbnailUrl = image.absUrl("src")
         }
     }
 
@@ -121,12 +121,12 @@ abstract class Otakusic : KeiSource() {
         val manga = SManga.create().apply {
             setUrlWithoutDomain("/chi-tiet/$slug")
         }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga().apply {
+        return getMangaUpdate(manga, emptyList(), true, false).manga().apply {
             initialized = true
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -152,11 +152,11 @@ abstract class Otakusic : KeiSource() {
             .joinToString { it.text() }
             .ifEmpty { null }
         description = document.selectFirst("#description")?.text()
-        thumbnail_url = document.selectFirst("img[alt]")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("img[alt]")?.absUrl("src")
         status = when {
-            document.selectFirst("a[href*='status=ongoing']") != null -> SManga.ONGOING
-            document.selectFirst("a[href*='status=completed']") != null -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            document.selectFirst("a[href*='status=ongoing']") != null -> SManga.Status.ONGOING
+            document.selectFirst("a[href*='status=completed']") != null -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -173,7 +173,7 @@ abstract class Otakusic : KeiSource() {
                 SChapter.create().apply {
                     setUrlWithoutDomain("$chapterUrlPrefix$slug/${dto.chapterOriginalSlug}/${dto.chapterSlug}")
                     name = "Chương ${dto.chapterName.content}"
-                    date_upload = parseDate(dto.publicAt ?: dto.updatedAt)
+                    dateUpload = parseDate(dto.publicAt ?: dto.updatedAt)
                 }
             }
     }
@@ -243,7 +243,7 @@ abstract class Otakusic : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val heading = document.select("h2")
             .firstOrNull { it.text().equals("Có thể bạn sẽ thích", ignoreCase = true) }

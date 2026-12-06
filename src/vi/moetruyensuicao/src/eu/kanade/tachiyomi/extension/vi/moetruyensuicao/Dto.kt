@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.vi.moetruyensuicao
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
@@ -35,7 +35,7 @@ class MangaItem(
     fun toSManga(): SManga = SManga.create().apply {
         url = id.toString()
         this.title = this@MangaItem.title
-        thumbnail_url = coverUrl ?: cover
+        thumbnailUrl = coverUrl ?: cover
         author = this@MangaItem.author
         description = this@MangaItem.description
         genre = this@MangaItem.genres?.joinToString { it.name }
@@ -71,8 +71,8 @@ class ChapterItem(
             ?: numberText
             ?: title
             ?: throw IllegalArgumentException("Chapter name missing")
-        chapter_number = number?.toFloat() ?: 0F
-        date_upload = date?.let { Instant.parseOrNull(it)?.toEpochMilliseconds() } ?: 0L
+        chapterNumber = number?.toFloat() ?: 0F
+        dateUpload = date?.let { Instant.parseOrNull(it)?.toEpochMilliseconds() } ?: 0L
         scanlator = groupName
     }
 }
@@ -121,10 +121,10 @@ class ImgxGrant(
     val decodeKey: String? = null,
 )
 
-private fun parseStatus(status: String?): Int = when (status) {
-    "ongoing" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    "hiatus" -> SManga.ON_HIATUS
-    "cancelled" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+private fun parseStatus(status: String?): SManga.Status = when (status) {
+    "ongoing" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    "hiatus" -> SManga.Status.ON_HIATUS
+    "cancelled" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }

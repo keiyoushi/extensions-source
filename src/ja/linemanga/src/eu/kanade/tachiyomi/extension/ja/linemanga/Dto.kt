@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.ja.linemanga
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -38,7 +38,7 @@ class Item(
     fun toSManga(): SManga = SManga.create().apply {
         url = id
         title = name
-        thumbnail_url = thumbnail?.toThumbnail()
+        thumbnailUrl = thumbnail?.toThumbnail()
     }
 }
 
@@ -74,7 +74,7 @@ class Product(
 ) {
     fun toSManga(): SManga = SManga.create().apply {
         title = seriesName ?: name
-        thumbnail_url = thumbnail?.toThumbnail()
+        thumbnailUrl = thumbnail?.toThumbnail()
         author = authors?.joinToString { it.name }
         description = buildString {
             if (!caption.isNullOrBlank()) {
@@ -95,9 +95,9 @@ class Product(
         }
         genre = genreName
         status = when (conclusion) {
-            true -> SManga.COMPLETED
-            false -> SManga.ONGOING
-            null -> SManga.UNKNOWN
+            true -> SManga.Status.COMPLETED
+            false -> SManga.Status.ONGOING
+            null -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -131,8 +131,8 @@ class Rows(
         url = id
         name = lock + chapterName
         // The site counts volumes from zero.
-        chapter_number = volume + 1f
-        date_upload = dateFormat.tryParseDate(permitStart, JST)
+        chapterNumber = volume + 1f
+        dateUpload = dateFormat.tryParseDate(permitStart, JST)
     }
 }
 

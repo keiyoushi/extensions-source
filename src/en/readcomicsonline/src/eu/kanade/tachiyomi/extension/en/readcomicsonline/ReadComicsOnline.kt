@@ -3,13 +3,13 @@ package eu.kanade.tachiyomi.extension.en.readcomicsonline
 import eu.kanade.tachiyomi.multisrc.mmrcms.MMRCMS
 import eu.kanade.tachiyomi.multisrc.mmrcms.UriFilter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -40,7 +40,7 @@ abstract class ReadComicsOnline : MMRCMS() {
 
         setUrlWithoutDomain(anchor.absUrl("href"))
         title = anchor.text()
-        thumbnail_url = guessCover(url, element.selectFirst("img")?.attr("src"))
+        thumbnailUrl = guessCover(url, element.selectFirst("img")?.attr("src"))
     }
 
     override fun popularMangaNextPageSelector(): String? = "nav a[rel=next]"
@@ -57,7 +57,7 @@ abstract class ReadComicsOnline : MMRCMS() {
             SManga.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
                 title = element.selectFirst("p")!!.text()
-                thumbnail_url = element.selectFirst("img")!!.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")!!.absUrl("src")
             }
         }
         val hasNextPage = resDoc.selectFirst("span a[rel=next]") != null
@@ -73,15 +73,15 @@ abstract class ReadComicsOnline : MMRCMS() {
 
     override fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst("h1.text-2xl")?.text() ?: ""
-        thumbnail_url = guessCover(document.location(), document.selectFirst("img.w-full.rounded-xl")?.imgAttr())
+        thumbnailUrl = guessCover(document.location(), document.selectFirst("img.w-full.rounded-xl")?.imgAttr())
         description = document.selectFirst("div:has(> div > h3:contains(Synopsis)) > div > p")?.text()
 
         document.selectFirst("div.flex.flex-wrap.gap-2 span.rounded-full")?.let {
             status = when (it.text().lowercase()) {
-                in detailStatusComplete -> SManga.COMPLETED
-                in detailStatusOngoing -> SManga.ONGOING
-                in detailStatusDropped -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                in detailStatusComplete -> SManga.Status.COMPLETED
+                in detailStatusOngoing -> SManga.Status.ONGOING
+                in detailStatusDropped -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
         }
         genre = document.select("dl div:contains(Genres:) a").joinToString { it.text() }
@@ -96,7 +96,7 @@ abstract class ReadComicsOnline : MMRCMS() {
         val chapterName = element.selectFirst(".text-brand-400")?.text() ?: element.text()
         name = cleanChapterName(mangaTitle, chapterName)
 
-        date_upload = dateFormat.tryParseDate(element.selectFirst(".text-slate-500")?.text())
+        dateUpload = dateFormat.tryParseDate(element.selectFirst(".text-slate-500")?.text())
     }
     override fun pageListParse(document: Document): List<Page> = document.select("#reader-all img").mapIndexed { i, img ->
         Page(i, imageUrl = img.imgAttr())

@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.extension.en.topmanga
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.MirrorPreferences
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -64,9 +64,9 @@ abstract class Topmanga : KeiSource() {
         return emptyList()
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getList("sort=popular", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getList("sort=popular", page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getList("sort=latest", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getList("sort=latest", page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -94,7 +94,7 @@ abstract class Topmanga : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -106,7 +106,7 @@ abstract class Topmanga : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = getSeries(manga.url).similar.map { it.toSManga() }
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = getSeries(manga.url).similar.map { it.toSManga() }
 
     private suspend fun getSeries(slug: String): SeriesDto = client.get("$apiUrl/series/$slug", Fetch.XHR).parseAs<SeriesDto>()
 

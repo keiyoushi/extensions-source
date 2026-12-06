@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.dynasty
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -58,7 +58,7 @@ class MangaEntry(
     fun toSManga() = SManga.create().apply {
         url = this@MangaEntry.url
         title = this@MangaEntry.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 
     override fun equals(other: Any?): Boolean = other is MangaEntry && this.url == other.url

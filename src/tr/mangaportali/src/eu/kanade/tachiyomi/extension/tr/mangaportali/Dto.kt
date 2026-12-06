@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.tr.mangaportali
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -30,16 +30,16 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@SeriesDto.title
-        thumbnail_url = coverImageUrl
+        thumbnailUrl = coverImageUrl
         description = this@SeriesDto.description?.trim()?.ifBlank { null }
         genre = (genres.map { it.genre.name } + tags.map { it.tag.name })
             .distinct()
             .joinToString()
             .ifBlank { null }
         status = when (this@SeriesDto.status) {
-            "ONGOING", "CURRENT" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ONGOING", "CURRENT" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -69,8 +69,8 @@ class ChapterDto(
             put("slug", slug)
         }
         name = title
-        chapter_number = number
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = number
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

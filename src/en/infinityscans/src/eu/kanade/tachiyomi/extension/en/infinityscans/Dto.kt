@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.infinityscans
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -34,7 +34,7 @@ class SearchEntryDto(
 ) {
     fun toSManga(cdnHost: String) = SManga.create().apply {
         title = name
-        thumbnail_url = "https://$cdnHost/$cover"
+        thumbnailUrl = "https://$cdnHost/$cover"
         // comic/mangaId/manga-slug
         url = uri.substringAfter("/")
     }
@@ -102,8 +102,8 @@ class ChapterEntryDto(
         name = title
 
         // Things like prologues mess up the sequence number
-        chapter_number = title.substringAfter("hapter ").toFloatOrNull() ?: sequence.toFloat()
-        date_upload = Instant.parseOrNull(uploaded)?.toEpochMilliseconds() ?: 0L
+        chapterNumber = title.substringAfter("hapter ").toFloatOrNull() ?: sequence.toFloat()
+        dateUpload = Instant.parseOrNull(uploaded)?.toEpochMilliseconds() ?: 0L
         url = "$mangaPath/chapter/$id"
         scanlator = groups?.joinToString { it.name }
     }

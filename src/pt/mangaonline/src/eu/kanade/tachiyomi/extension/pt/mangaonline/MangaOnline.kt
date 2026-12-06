@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.pt.mangaonline
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl
@@ -28,9 +28,9 @@ abstract class MangaOnline : KeiSource() {
     // WordPress builds the pages on each request, the images are static files
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3, 1.seconds) { !it.encodedPath.startsWith("/wp-content/") }
 
-    override suspend fun getPopularManga(page: Int) = getCatalog(page, "popular")
+    override suspend fun getPopularMangaList(page: Int) = getCatalog(page, "popular")
 
-    override suspend fun getLatestUpdates(page: Int) = getCatalog(page, "recentes")
+    override suspend fun getLatestMangaList(page: Int) = getCatalog(page, "recentes")
 
     private suspend fun getCatalog(page: Int, order: String): MangasPage {
         val url = listUrl(page, "manga").addQueryParameter("ordem", order).build()
@@ -48,7 +48,7 @@ abstract class MangaOnline : KeiSource() {
                 setUrlWithoutDomain(card.selectFirst("a[href*=/manga/]")!!.absUrl("href"))
                 title = card.selectFirst("h3")!!.text()
                 // Lists show resized covers, the file without the size suffix is the original
-                thumbnail_url = card.selectFirst("img")?.absUrl("src")?.replace(COVER_SIZE_REGEX, "")
+                thumbnailUrl = card.selectFirst("img")?.absUrl("src")?.replace(COVER_SIZE_REGEX, "")
             }
         }
         return MangasPage(mangas, selectFirst("a.next.page-numbers") != null)
@@ -73,11 +73,11 @@ abstract class MangaOnline : KeiSource() {
 
     private suspend fun getManga(path: String): SManga {
         val manga = SManga.create().apply { url = path }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // Details and chapters come from the same page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -87,18 +87,18 @@ abstract class MangaOnline : KeiSource() {
         val details = SManga.create().apply {
             url = manga.url
             title = document.selectFirst("h1.manga-title")!!.ownText()
-            thumbnail_url = document.selectFirst("img.manga-cover-image")?.absUrl("src")
+            thumbnailUrl = document.selectFirst("img.manga-cover-image")?.absUrl("src")
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst(".synopsis-content"))
                 .build()
             // The imported series also carry numeric terms among their genres
             genre = document.select(".manga-tag").map { it.text() }.filterNot { it.all(Char::isDigit) }.joinToString().ifEmpty { null }
             status = when (document.selectFirst(".manga-meta-item:has(.meta-label:contains(Status)) .meta-value")?.text()?.lowercase()) {
-                "em andamento" -> SManga.ONGOING
-                "completo" -> SManga.COMPLETED
-                "hiato" -> SManga.ON_HIATUS
-                "cancelado" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "em andamento" -> SManga.Status.ONGOING
+                "completo" -> SManga.Status.COMPLETED
+                "hiato" -> SManga.Status.ON_HIATUS
+                "cancelado" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
         }
 
@@ -110,7 +110,7 @@ abstract class MangaOnline : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 name = link.text()
-                date_upload = parseDate(item.selectFirst(".chapter-date")?.text(), days[link.absUrl("href")])
+                dateUpload = parseDate(item.selectFirst(".chapter-date")?.text(), days[link.absUrl("href")])
             }
         }
         return SMangaUpdate(details, chapterList)

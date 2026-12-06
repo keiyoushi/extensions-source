@@ -1,14 +1,14 @@
 package eu.kanade.tachiyomi.extension.ar.eshadow
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -24,11 +24,11 @@ abstract class Eshadow : KeiSource() {
     }.build()
         .let { client.get(it, Fetch.XHR).parseAs<MangaList>().toMangasPage() }
 
-    override suspend fun getPopularManga(page: Int) = getMangas(page)
+    override suspend fun getPopularMangaList(page: Int) = getMangas(page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getMangas(page, query)
 
-    override suspend fun getLatestUpdates(page: Int) = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
 
     override fun getMangaUrl(manga: SManga): String {
         val slug = manga.memo["slug"]!!.string
@@ -37,7 +37,7 @@ abstract class Eshadow : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/read/${chapter.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -48,7 +48,7 @@ abstract class Eshadow : KeiSource() {
 
         val updatedChapters = mangaDto.chapters.map {
             it.toSChapter()
-        }.sortedByDescending { it.chapter_number }
+        }.sortedByDescending { it.chapterNumber }
 
         return SMangaUpdate(mangaDto.toSManga(), updatedChapters)
     }

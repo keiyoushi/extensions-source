@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.multisrc.loneseal
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
@@ -37,7 +37,7 @@ class MangaDto(
     fun toSManga(mangaUrlPrefix: String) = SManga.create().apply {
         url = "$mangaUrlPrefix$slug"
         title = this@MangaDto.title.trim()
-        thumbnail_url = posterImageUrl
+        thumbnailUrl = posterImageUrl
     }
 }
 
@@ -70,7 +70,7 @@ class SeriesDetailDto(
     fun toSManga(mangaUrlPrefix: String) = SManga.create().apply {
         url = "$mangaUrlPrefix$slug"
         title = this@SeriesDetailDto.title.trim()
-        thumbnail_url = posterImageUrl
+        thumbnailUrl = posterImageUrl
         author = authorName
         artist = artistName
         description = MarkdownDescription.Builder()
@@ -104,8 +104,8 @@ class ChapterDto(
             append("Chapter ${number.toString().removeSuffix(".0")}")
             if (includeChapterTitle && title != null && !bareChapterLabelRegex.matches(title)) append(" - $title")
         }
-        chapter_number = number
-        date_upload = Instant.tryParse(createdAt)
+        chapterNumber = number
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 
@@ -147,17 +147,17 @@ class LatestComicUpdateDto(
     fun toSManga(mangaUrlPrefix: String) = SManga.create().apply {
         url = "$mangaUrlPrefix$seriesSlug"
         title = seriesTitle.trim()
-        thumbnail_url = posterImageUrl
+        thumbnailUrl = posterImageUrl
     }
 }
 
 private val bareChapterLabelRegex = """ch\w*\.?\s*[\d.]+""".toRegex(RegexOption.IGNORE_CASE)
 
 private fun String?.parseStatus() = when (this?.lowercase()) {
-    "ongoing" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    "hiatus" -> SManga.ON_HIATUS
-    else -> SManga.UNKNOWN
+    "ongoing" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    "hiatus" -> SManga.Status.ON_HIATUS
+    else -> SManga.Status.UNKNOWN
 }
 
 // Some sites send the list as a JSON-encoded string

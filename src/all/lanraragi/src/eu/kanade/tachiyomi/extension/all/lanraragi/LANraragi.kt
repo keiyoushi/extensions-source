@@ -10,17 +10,17 @@ import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.UnmeteredSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.call
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -87,9 +87,9 @@ class LANraragi(
         }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val filters = mutableListOf<Filter<*>>()
         val prefNewOnly = preferences.getBoolean(NEW_ONLY_KEY, NEW_ONLY_DEFAULT)
 
@@ -186,7 +186,7 @@ class LANraragi(
                     url = "/api/search/random?count=1&$randQuery"
                     title = "Random"
                     description = "Refresh for a random archive."
-                    thumbnail_url = getThumbnailUri("0".repeat(40))
+                    thumbnailUrl = getThumbnailUri("0".repeat(40))
                 },
             )
         }
@@ -209,14 +209,14 @@ class LANraragi(
         if (isRandom && preferences.getBoolean(REDUPE_KEY, REDUPE_DEFAULT)) url += "&ts" + System.currentTimeMillis()
         title = archive.title
         description = if (archive.summary.isNullOrBlank()) archive.title else archive.summary
-        thumbnail_url = getThumbnailUri(archive.arcid)
+        thumbnailUrl = getThumbnailUri(archive.arcid)
         genre = archive.tags?.replace(",", ", ")
         artist = artistName
         author = authorName
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -257,7 +257,7 @@ class LANraragi(
     }
 
     override fun getMangaUrl(manga: SManga): String {
-        val defaultUrl = "$baseUrl/reader?id=${getIDFromURL(manga.thumbnail_url!!)}"
+        val defaultUrl = "$baseUrl/reader?id=${getIDFromURL(manga.thumbnailUrl!!)}"
         val namespace = preferences.getString(URL_TAG_PREFIX_KEY, URL_TAG_PREFIX_DEFAULT)
 
         if (namespace.isNullOrEmpty()) {
@@ -306,9 +306,9 @@ class LANraragi(
                     chapters.add(
                         SChapter.create().apply {
                             url = "$baseFiles#$lastStart-$nextPage"
-                            chapter_number = baseChapter + "0.${i + 1}".toFloat()
-                            name = "$chapter_number - ${entry.name}"
-                            date_upload = date
+                            chapterNumber = baseChapter + "0.${i + 1}".toFloat()
+                            name = "$chapterNumber - ${entry.name}"
+                            dateUpload = date
                         },
                     )
 
@@ -318,9 +318,9 @@ class LANraragi(
                 chapters.add(
                     SChapter.create().apply {
                         url = baseFiles
-                        chapter_number = baseChapter
-                        name = if (archives.size == 1) "Chapter" else "${chapter_number.toInt()} - ${arc.title}"
-                        date_upload = date
+                        chapterNumber = baseChapter
+                        name = if (archives.size == 1) "Chapter" else "${chapterNumber.toInt()} - ${arc.title}"
+                        dateUpload = date
                     },
                 )
             }
@@ -344,7 +344,7 @@ class LANraragi(
                 newUrl = newUrl.replaceFirst(subPath, "")
             }
             val uri = Uri.parse("${baseUrl}${newUrl.trimStart('.')}")
-            Page(index, uri.toString(), uri.toString(), uri)
+            Page(index, uri.toString(), uri.toString())
         }
     }
 

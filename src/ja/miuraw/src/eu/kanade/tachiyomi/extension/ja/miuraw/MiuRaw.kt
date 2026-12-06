@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ja.miuraw
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
@@ -17,12 +17,12 @@ import java.util.Calendar
 
 @Source
 abstract class MiuRaw : KeiSource() {
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/manga/page/$page/?orderby=views", Fetch.DOCUMENT).asJsoup()
         return parseMangasPage(document)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/manga/page/$page/?orderby=date", Fetch.DOCUMENT).asJsoup()
         return parseMangasPage(document)
     }
@@ -47,7 +47,7 @@ abstract class MiuRaw : KeiSource() {
             SManga.create().apply {
                 title = element.selectFirst(".manga-card-title")!!.text().replace(TITLE_SUFFIX, "")
                 setUrlWithoutDomain(element.selectFirst("a.manga-card-thumb")!!.absUrl("href"))
-                thumbnail_url = element.selectFirst(".manga-card-thumb img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst(".manga-card-thumb img")?.absUrl("src")
             }
         }
 
@@ -55,7 +55,7 @@ abstract class MiuRaw : KeiSource() {
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -71,14 +71,14 @@ abstract class MiuRaw : KeiSource() {
         status = parseStatus(document.selectFirst(".md-meta-row:has(.fa-rss) .md-meta-val")?.text())
         genre = document.select(".md-tag").joinToString { it.text() }
         description = document.selectFirst(".md-desc-content")?.text()
-        thumbnail_url = document.selectFirst(".md-cover img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst(".md-cover img")?.absUrl("src")
     }
 
     private fun parseStatus(status: String?) = when {
-        status == null -> SManga.UNKNOWN
-        status.contains("連載中") -> SManga.ONGOING
-        status.contains("完結") -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        status == null -> SManga.Status.UNKNOWN
+        status.contains("連載中") -> SManga.Status.ONGOING
+        status.contains("完結") -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun parseChapters(document: Document): List<SChapter> = document.select(".md-chapter-row").map { element ->
@@ -86,7 +86,7 @@ abstract class MiuRaw : KeiSource() {
             val link = element.selectFirst(".md-chapter-name a")!!
             name = link.ownText()
             setUrlWithoutDomain(link.absUrl("href"))
-            date_upload = parseRelativeDate(element.selectFirst(".md-chapter-time")?.text())
+            dateUpload = parseRelativeDate(element.selectFirst(".md-chapter-time")?.text())
         }
     }
 

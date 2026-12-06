@@ -5,17 +5,17 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
@@ -51,9 +51,9 @@ abstract class Mangainua :
         rateLimit(5)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = makeSearchRequest("pop", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = makeSearchRequest("pop", page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = makeSearchRequest("new", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = makeSearchRequest("new", page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = makeSearchRequest("pop", page, filters, query)
 
@@ -108,12 +108,12 @@ abstract class Mangainua :
             val tmpManga = SManga.create().apply {
                 this.url = url.encodedPath
             }
-            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
         return null
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -135,13 +135,13 @@ abstract class Mangainua :
                         )
                         description(document.selectFirst(".mt-desc")?.text())
                     }.build()
-                    thumbnail_url = document.selectFirst(".mt-cover img")?.imgAttr()
+                    thumbnailUrl = document.selectFirst(".mt-cover img")?.imgAttr()
                     status = when (document.selectFirst(".mt-status a")?.text()) {
-                        "Триває" -> SManga.ONGOING
-                        "Заморожено" -> SManga.ON_HIATUS
-                        "Покинуто" -> SManga.CANCELLED
-                        "Закінчений" -> SManga.COMPLETED
-                        else -> SManga.UNKNOWN
+                        "Триває" -> SManga.Status.ONGOING
+                        "Заморожено" -> SManga.Status.ON_HIATUS
+                        "Покинуто" -> SManga.Status.CANCELLED
+                        "Закінчений" -> SManga.Status.COMPLETED
+                        else -> SManga.Status.UNKNOWN
                     }
                     genre = buildList {
                         add(document.selectFirst(".mt-tag--type")?.text())
@@ -182,7 +182,7 @@ abstract class Mangainua :
 
     override val supportsRelatedMangas: Boolean = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = "$baseUrl/engine/ajax/controller.php?mod=mgsimilar&id=${manga.memo["id"]!!.string}"
         val data = client.get(url, Fetch.XHR).parseAs<SearchWrapper>()
         return data.items.mapNotNull { it.toSManga(baseUrl) }

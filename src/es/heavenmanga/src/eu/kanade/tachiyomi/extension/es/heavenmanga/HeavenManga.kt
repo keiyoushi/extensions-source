@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.es.heavenmanga
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDateTime
@@ -22,7 +22,7 @@ import java.time.format.DateTimeFormatter
 @Source
 abstract class HeavenManga : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/top?orderby=views&pages=$page", Fetch.DOCUMENT).asJsoup()
         return parseMangaGrid(document)
     }
@@ -32,14 +32,14 @@ abstract class HeavenManga : KeiSource() {
             SManga.create().apply {
                 title = element.select("div.manga-name").text()
                 setUrlWithoutDomain(element.select("a").attr("abs:href"))
-                thumbnail_url = element.select("img").attr("abs:src")
+                thumbnailUrl = element.select("img").attr("abs:src")
             }
         }
         val hasNextPage = document.selectFirst("ul.pagination a[rel=next]") != null
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = if (page == 1) baseUrl else "$baseUrl?pages=$page"
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
 
@@ -51,7 +51,7 @@ abstract class HeavenManga : KeiSource() {
                         val mangaUrl = attr("abs:href").substringBeforeLast("/")
                         setUrlWithoutDomain(mangaUrl)
                         title = selectFirst(".captitle")?.text() ?: text()
-                        thumbnail_url = mangaUrl.replace("/manga/", "/uploads/manga/") + "/cover/cover_250x350.jpg"
+                        thumbnailUrl = mangaUrl.replace("/manga/", "/uploads/manga/") + "/cover/cover_250x350.jpg"
                     }
                 }
             }
@@ -118,14 +118,14 @@ abstract class HeavenManga : KeiSource() {
                     title = it.text()
                     setUrlWithoutDomain(it.attr("abs:href"))
                 }
-                thumbnail_url = element.select("img").attr("abs:data-src")
+                thumbnailUrl = element.select("img").attr("abs:data-src")
             }
         }
         val hasNextPage = document.selectFirst("ul.pagination a[rel=next]") != null
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -141,7 +141,7 @@ abstract class HeavenManga : KeiSource() {
             title = manga.title
             document.select("div.tab-summary").let { info ->
                 genre = info.select("div.genres-content a").joinToString { it.text() }
-                thumbnail_url = info.select("div.summary_image img").attr("abs:data-src")
+                thumbnailUrl = info.select("div.summary_image img").attr("abs:data-src")
             }
             description = document.select("div.description-summary p").text()
         }
@@ -173,7 +173,7 @@ abstract class HeavenManga : KeiSource() {
                 SChapter.create().apply {
                     name = "Capítulo: ${it.slug}"
                     setUrlWithoutDomain("$chapterBaseUrl/${it.slug}#${it.id}")
-                    date_upload = dateFormat.tryParseDateTime(it.createdAt)
+                    dateUpload = dateFormat.tryParseDateTime(it.createdAt)
                 }
             }
     }

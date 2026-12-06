@@ -1,17 +1,17 @@
 package eu.kanade.tachiyomi.multisrc.oyst
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getTurnstileToken
@@ -53,9 +53,9 @@ abstract class Oyst : KeiSource() {
         .addInterceptor { passAnubis(it) }
         .rateLimit(permits = 3, period = 1.seconds)
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getCatalogue("", SortFilter(SORT_POPULAR), OriginFilter())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getCatalogue("", SortFilter(SORT_POPULAR), OriginFilter())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getCatalogue("", SortFilter(SORT_UPDATED), OriginFilter())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getCatalogue("", SortFilter(SORT_UPDATED), OriginFilter())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = getCatalogue(
         query,
@@ -79,10 +79,10 @@ abstract class Oyst : KeiSource() {
     private fun Element.toSManga() = SManga.create().apply {
         setUrlWithoutDomain(absUrl("href"))
         title = attr("data-title")
-        thumbnail_url = selectFirst("img")?.absUrl("src")
+        thumbnailUrl = selectFirst("img")?.absUrl("src")
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -115,17 +115,17 @@ abstract class Oyst : KeiSource() {
         }
         url = mangaUrl
         title = selectFirst(".projet-title")!!.text()
-        thumbnail_url = selectFirst(".projet-cover-img")?.absUrl("src")
+        thumbnailUrl = selectFirst(".projet-cover-img")?.absUrl("src")
         author = info["Auteur(e)"]
         artist = info["Artiste"]
         description = selectFirst(".projet-synopsis-text")?.text()
         genre = select(".projet-tag").joinToString { it.text() }
         status = when (info["Statut"]?.lowercase()) {
-            "en cours" -> SManga.ONGOING
-            "terminé", "one-shot" -> SManga.COMPLETED
-            "en pause" -> SManga.ON_HIATUS
-            "abandonné" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "en cours" -> SManga.Status.ONGOING
+            "terminé", "one-shot" -> SManga.Status.COMPLETED
+            "en pause" -> SManga.Status.ON_HIATUS
+            "abandonné" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -140,8 +140,8 @@ abstract class Oyst : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(link)
                 name = item.selectFirst(".projet-chap-num")!!.text()
-                chapter_number = item.attr("data-num").toFloatOrNull() ?: -1f
-                date_upload = item.attr("data-ts").toLongOrNull()?.times(1000) ?: 0L
+                chapterNumber = item.attr("data-num").toFloatOrNull() ?: -1f
+                dateUpload = item.attr("data-ts").toLongOrNull()?.times(1000) ?: 0L
             }
         }
     }

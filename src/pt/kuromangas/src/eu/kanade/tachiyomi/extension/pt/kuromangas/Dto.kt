@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.pt.kuromangas
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -56,7 +56,7 @@ class MangaDto(
     fun toSManga(cdnUrl: String) = SManga.create().apply {
         url = "/manga/$id"
         title = this@MangaDto.title
-        thumbnail_url = coverImage?.let { buildThumbnailUrl(cdnUrl, it) }
+        thumbnailUrl = coverImage?.let { buildThumbnailUrl(cdnUrl, it) }
         description = buildString {
             this@MangaDto.description?.let { append(it) }
             alternativeTitles?.takeIf { it.isNotEmpty() }?.let {
@@ -68,11 +68,11 @@ class MangaDto(
         artist = this@MangaDto.artist
         genre = genres?.joinToString()
         status = when (this@MangaDto.status?.lowercase()) {
-            "ongoing", "em andamento" -> SManga.ONGOING
-            "completed", "completo" -> SManga.COMPLETED
-            "hiatus", "em hiato" -> SManga.ON_HIATUS
-            "cancelled", "cancelado" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing", "em andamento" -> SManga.Status.ONGOING
+            "completed", "completo" -> SManga.Status.COMPLETED
+            "hiatus", "em hiato" -> SManga.Status.ON_HIATUS
+            "cancelled", "cancelado" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -98,14 +98,14 @@ class ChapterDto(
     fun toSChapter(mangaId: Int) = SChapter.create().apply {
         url = "/chapter/$mangaId/$id"
         name = buildString {
-            chapterNumber?.toFloatOrNull()?.let { append("Capítulo ${it.toString().removeSuffix(".0")}") }
+            this@ChapterDto.chapterNumber?.toFloatOrNull()?.let { append("Capítulo ${it.toString().removeSuffix(".0")}") }
             this@ChapterDto.title?.takeIf { it.isNotBlank() }?.let {
                 if (isNotEmpty()) append(" - ")
                 append(it)
             }
         }.ifBlank { "Capítulo ${this@ChapterDto.id}" }
-        chapter_number = this@ChapterDto.chapterNumber?.toFloatOrNull() ?: 0f
-        date_upload = Instant.tryParse(uploadDate)
+        chapterNumber = this@ChapterDto.chapterNumber?.toFloatOrNull() ?: 0f
+        dateUpload = Instant.tryParse(uploadDate)
     }
 }
 
@@ -125,7 +125,7 @@ class LatestMangaDto(
     fun toSManga(cdnUrl: String) = SManga.create().apply {
         url = "/manga/$mangaId"
         title = mangaTitle
-        thumbnail_url = mangaCover?.let { buildThumbnailUrl(cdnUrl, it) }
+        thumbnailUrl = mangaCover?.let { buildThumbnailUrl(cdnUrl, it) }
         genre = mangaGenres?.joinToString()
     }
 }

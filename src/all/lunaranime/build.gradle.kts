@@ -8,7 +8,6 @@ keiyoushi {
     name = "Lunar Manga"
     versionCode = 16
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     val languages = listOf(
         "all",

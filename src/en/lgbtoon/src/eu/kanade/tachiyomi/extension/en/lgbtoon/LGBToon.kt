@@ -4,15 +4,15 @@ import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -30,9 +30,9 @@ abstract class LGBToon :
 
     private val subgenre get() = preferences.getString(SUBGENRE_PREF, "")!!.ifEmpty { null }
 
-    override suspend fun getPopularManga(page: Int) = getTitles(titlesUrl(page, "views_7d:desc").addSubgenre(subgenre).build())
+    override suspend fun getPopularMangaList(page: Int) = getTitles(titlesUrl(page, "views_7d:desc").addSubgenre(subgenre).build())
 
-    override suspend fun getLatestUpdates(page: Int) = getTitles(titlesUrl(page, LATEST).addSubgenre(subgenre).build())
+    override suspend fun getLatestMangaList(page: Int) = getTitles(titlesUrl(page, LATEST).addSubgenre(subgenre).build())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = titlesUrl(page, filters.firstInstanceOrNull<SortFilter>()?.value ?: LATEST).apply {
@@ -52,10 +52,10 @@ abstract class LGBToon :
         if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "title") return null
         val series = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
         val manga = SManga.create().apply { this.url = "/title/$series" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.zipcomic
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.textOrNull
@@ -30,14 +30,14 @@ abstract class ZipComic : KeiSource() {
     // No ranking on the site: Popular is its list of ongoing series by last update, which the home page starts
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList("$baseUrl/status/ongoing?p=$page".toHttpUrl())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("$baseUrl/status/ongoing?p=$page".toHttpUrl())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val params = filters.filterIsInstance<QueryFilter>().mapNotNull { filter -> filter.value?.let { filter.param to it } }
         // A search without keyword or filter shows the home page
-        if (query.isBlank() && params.isEmpty()) return getPopularManga(page)
+        if (query.isBlank() && params.isEmpty()) return getPopularMangaList(page)
         val url = "$baseUrl/search".toHttpUrl().newBuilder().apply {
             if (query.isNotBlank()) addQueryParameter("kwd", query.trim())
             params.forEach { (name, value) -> addQueryParameter(name, value) }
@@ -70,7 +70,7 @@ abstract class ZipComic : KeiSource() {
         return document.toSManga(pageUrl.encodedPath).apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -97,21 +97,21 @@ abstract class ZipComic : KeiSource() {
         val link = selectFirst("h3 > a")!!
         setUrlWithoutDomain(link.absUrl("href"))
         title = link.text()
-        thumbnail_url = selectFirst("img")?.absUrl("src")
+        thumbnailUrl = selectFirst("img")?.absUrl("src")
     }
 
     private fun Document.toSManga(mangaUrl: String) = SManga.create().apply {
         val info = selectFirst(".block-content .col-md-9:has(> h1)")!!
         url = mangaUrl
         title = info.selectFirst("h1")!!.text()
-        thumbnail_url = selectFirst(".block-content .col-md-3 > img")?.absUrl("src")
+        thumbnailUrl = selectFirst(".block-content .col-md-3 > img")?.absUrl("src")
         author = info.links("Author:")
         artist = info.links("Artis:")
         genre = info.links("Genre:")
         status = when (info.field("Status:")?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(info.selectFirst("> div.push-10-t:not(:has(strong))"))
@@ -133,7 +133,7 @@ abstract class ZipComic : KeiSource() {
             val link = row.selectFirst("td > a")!!
             setUrlWithoutDomain(link.absUrl("href"))
             name = link.text()
-            date_upload = parseRelativeDate(row.selectFirst("td:last-child")?.text())
+            dateUpload = parseRelativeDate(row.selectFirst("td:last-child")?.text())
         }
     }.reversed()
 

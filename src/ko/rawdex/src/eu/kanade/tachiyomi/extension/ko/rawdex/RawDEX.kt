@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ko.rawdex
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
@@ -20,9 +20,9 @@ import org.jsoup.nodes.Element
 @Source
 abstract class RawDEX : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchBrowsePage("$baseUrl/manga/page/$page/?m_orderby=views")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchBrowsePage("$baseUrl/manga/page/$page/?m_orderby=views")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchBrowsePage("$baseUrl/manga/page/$page/?m_orderby=latest")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchBrowsePage("$baseUrl/manga/page/$page/?m_orderby=latest")
 
     // The site ignores m_orderby=popular, views is its de facto most-read ordering.
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -51,11 +51,11 @@ abstract class RawDEX : KeiSource() {
         return SManga.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             this.title = title
-            thumbnail_url = element.selectFirst(".rdx-library-card__cover img")?.attr("abs:src")
+            thumbnailUrl = element.selectFirst(".rdx-library-card__cover img")?.attr("abs:src")
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -68,11 +68,11 @@ abstract class RawDEX : KeiSource() {
     private fun parseMangaDetails(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst(".rdx-manga-heading h1")?.text()
             ?: error("Failed to parse title")
-        thumbnail_url = document.selectFirst("img.rdx-manga-cover")?.attr("abs:src")
+        thumbnailUrl = document.selectFirst("img.rdx-manga-cover")?.attr("abs:src")
         status = when (document.selectFirst(".rdx-manga-status")?.text()?.lowercase()) {
-            "on-going" -> SManga.ONGOING
-            "end" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "on-going" -> SManga.Status.ONGOING
+            "end" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
         document.select("dl.rdx-manga-meta div").forEach { element ->
@@ -115,10 +115,10 @@ abstract class RawDEX : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(element.absUrl("href"))
             this.name = name
-            date_upload = element.selectFirst(".rdx-chapter-row__date")?.text()
+            dateUpload = element.selectFirst(".rdx-chapter-row__date")?.text()
                 ?.let(::parseRelativeDate)
                 ?: 0L
-            chapter_number = CHAPTER_NUMBER_REGEX.find(name)
+            chapterNumber = CHAPTER_NUMBER_REGEX.find(name)
                 ?.groupValues
                 ?.get(1)
                 ?.toFloatOrNull()

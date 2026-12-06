@@ -1,17 +1,17 @@
 package eu.kanade.tachiyomi.extension.es.orckumangas
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
@@ -38,15 +38,15 @@ abstract class OrckuMangas : KeiSource() {
         rateLimit(3, 1.seconds)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter()))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter()))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("#latestGrid div.reveal a[href*=ficha?id=]").map { element ->
             SManga.create().apply {
                 title = element.selectFirst("span.line-clamp-2")!!.text()
                 setUrlWithoutDomain(element.attr("abs:href"))
-                thumbnail_url = element.selectFirst("img")?.attr("abs:src")
+                thumbnailUrl = element.selectFirst("img")?.attr("abs:src")
             }
         }.distinctBy { it.url }
         return MangasPage(mangas, false)
@@ -56,7 +56,7 @@ abstract class OrckuMangas : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.encodedPath != "/ficha") return null
         val id = url.queryParameter("id")?.toIntOrNull() ?: return null
         val manga = SManga.create().apply { this.url = "/ficha?id=$id" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -78,7 +78,7 @@ abstract class OrckuMangas : KeiSource() {
             SManga.create().apply {
                 title = element.selectFirst("span.truncate")!!.text()
                 setUrlWithoutDomain(element.attr("abs:href"))
-                thumbnail_url = element.selectFirst("img")?.attr("abs:src")
+                thumbnailUrl = element.selectFirst("img")?.attr("abs:src")
             }
         }
         val hasNextPage = document.selectFirst("a[rel=next]") != null
@@ -87,7 +87,7 @@ abstract class OrckuMangas : KeiSource() {
 
     override val supportRelatedMangasBySearch = true
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -101,7 +101,7 @@ abstract class OrckuMangas : KeiSource() {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return manga.apply {
             title = document.selectFirst("main#contenido h1")!!.text()
-            thumbnail_url = document.selectFirst("section[data-ficha] img")?.attr("abs:src")
+            thumbnailUrl = document.selectFirst("section[data-ficha] img")?.attr("abs:src")
             val info = document.selectFirst("#panel-info dl")
             author = info?.selectFirst("div:has(dt:containsOwn(Autor)) dd")?.textOrNull()
             artist = info?.selectFirst("div:has(dt:containsOwn(Artista)) dd")?.textOrNull()
@@ -145,7 +145,7 @@ abstract class OrckuMangas : KeiSource() {
             setUrlWithoutDomain(it.attr("abs:href"))
             val info = it.selectFirst("span.text-ink-dim")?.text()
             scanlator = info?.substringBefore(" · ")
-            date_upload = info?.substringAfter(" · ").parseDate()
+            dateUpload = info?.substringAfter(" · ").parseDate()
         }
     }
 
@@ -173,12 +173,12 @@ abstract class OrckuMangas : KeiSource() {
         },
     )
 
-    private fun String?.parseStatus(): Int = when (this?.lowercase()) {
-        "en emisión", "ongoing" -> SManga.ONGOING
-        "finalizado", "completed" -> SManga.COMPLETED
-        "en pausa", "hiatus" -> SManga.ON_HIATUS
-        "cancelado", "cancelled" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun String?.parseStatus(): SManga.Status = when (this?.lowercase()) {
+        "en emisión", "ongoing" -> SManga.Status.ONGOING
+        "finalizado", "completed" -> SManga.Status.COMPLETED
+        "en pausa", "hiatus" -> SManga.Status.ON_HIATUS
+        "cancelado", "cancelled" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     private val nonDigitRegex = Regex("""\D""")

@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.ar.kawiimanga
 
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getTurnstileToken
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
@@ -34,9 +34,9 @@ abstract class KawiiManga : KeiSource() {
     private var tokenExpiry: Instant? = null
     private val tokenMutex = Mutex()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = browse(page, "views")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = browse(page, "views")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = browse(page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = browse(page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = ownUrl("search").addQueryParameter("q", query).build()
@@ -52,7 +52,7 @@ abstract class KawiiManga : KeiSource() {
         return fetchSeries(slug).toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.multisrc.mccms
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -67,12 +67,12 @@ abstract class MCCMSWeb : KeiSource() {
         val titleElement = element.selectFirst(Evaluator.Class("comic__title"))!!.child(0)
         url = titleElement.attr("href").removePathPrefix()
         title = titleElement.ownText()
-        thumbnail_url = element.selectFirst(Evaluator.Tag("img"))?.attrOrNull("data-original")
+        thumbnailUrl = element.selectFirst(Evaluator.Tag("img"))?.attrOrNull("data-original")
     }
 
-    override suspend fun getPopularManga(page: Int) = parseListing(client.get("$baseUrl/category/order/hits/page/$page", pcHeaders, Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int) = parseListing(client.get("$baseUrl/category/order/hits/page/$page", pcHeaders, Fetch.DOCUMENT).asJsoup())
 
-    override suspend fun getLatestUpdates(page: Int) = parseListing(client.get("$baseUrl/category/order/addtime/page/$page", pcHeaders, Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int) = parseListing(client.get("$baseUrl/category/order/addtime/page/$page", pcHeaders, Fetch.DOCUMENT).asJsoup())
 
     protected open val searchHeaders: Headers get() = pcHeaders
 
@@ -119,7 +119,7 @@ abstract class MCCMSWeb : KeiSource() {
     override fun getMangaUrl(manga: SManga) = baseUrl.mobileUrl() + manga.url
 
     // details and chapters come from the same page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -135,7 +135,7 @@ abstract class MCCMSWeb : KeiSource() {
     protected open fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
         val element = document.selectFirst(Evaluator.Class("de-info__box"))!!
         title = element.selectFirst(Evaluator.Class("comic-title"))!!.ownText()
-        thumbnail_url = element.selectFirst(Evaluator.Tag("img"))?.attrOrNull("src")
+        thumbnailUrl = element.selectFirst(Evaluator.Tag("img"))?.attrOrNull("src")
         author = element.selectFirst(Evaluator.Class("name"))?.textOrNull()
         genre = element.selectFirst(Evaluator.Class("comic-status"))?.select(Evaluator.Tag("a"))?.joinToString { it.ownText() }?.ifEmpty { null }
         description = MarkdownDescription.Builder().description(element.selectFirst(Evaluator.Class("intro-total"))).build()

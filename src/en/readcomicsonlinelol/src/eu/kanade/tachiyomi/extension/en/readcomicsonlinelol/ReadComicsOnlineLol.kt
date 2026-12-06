@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.readcomicsonlinelol
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
@@ -29,9 +29,9 @@ import kotlin.time.Duration.Companion.days
 abstract class ReadComicsOnlineLol : KeiSource() {
 
     // The catalogue page holds every comic at once, most viewed first
-    override suspend fun getPopularManga(page: Int) = MangasPage(getCatalogue().map { it.toSManga() }, false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(getCatalogue().map { it.toSManga() }, false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/api/comics/browse".toHttpUrl().newBuilder()
             .addQueryParameter("tab", "latest")
             .addQueryParameter("offset", ((page - 1) * LATEST_LIMIT).toString())
@@ -66,7 +66,7 @@ abstract class ReadComicsOnlineLol : KeiSource() {
                 SManga.create().apply {
                     setUrlWithoutDomain(card.absUrl("href"))
                     title = cover.attr("alt").removeSuffix(COVER_ALT)
-                    thumbnail_url = cover.absUrl("src").replace("/covers-sm/", "/covers/")
+                    thumbnailUrl = cover.absUrl("src").replace("/covers-sm/", "/covers/")
                 }
             }
             .distinctBy { it.url }
@@ -82,14 +82,14 @@ abstract class ReadComicsOnlineLol : KeiSource() {
             val status = async { getStatus(manga.url) }
             // A missing comic answers 200 with an empty page
             val series = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup().series() ?: return@coroutineScope null
-            series.toSManga(status.await() ?: SManga.UNKNOWN).apply {
+            series.toSManga(status.await() ?: SManga.Status.UNKNOWN).apply {
                 this.url = manga.url
                 initialized = true
             }
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

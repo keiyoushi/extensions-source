@@ -8,7 +8,6 @@ keiyoushi {
     name = "Manwa"
     versionCode = 3
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         name = "漫蛙"

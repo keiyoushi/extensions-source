@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.zh.manhuaren
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -45,12 +45,12 @@ class MangaDto(
 ) {
     fun toSManga() = SManga.create().apply {
         title = mangaName
-        thumbnail_url = mangaCoverimageUrl
+        thumbnailUrl = mangaCoverimageUrl
         author = mangaAuthor.orEmpty()
         status = when (mangaIsOver) {
-            1 -> SManga.COMPLETED
-            0 -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            1 -> SManga.Status.COMPLETED
+            0 -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
         url = "/v1/manga/getDetail?mangaId=$mangaId"
     }
@@ -81,13 +81,13 @@ class MangaDetailDto(
         }
 
         manga.title = mangaName
-        manga.thumbnail_url = thumbnail
+        manga.thumbnailUrl = thumbnail
         manga.author = mangaAuthors.joinToString()
         manga.genre = mangaTheme.replace(" ", ", ")
         manga.status = when (mangaIsOver) {
-            1 -> SManga.COMPLETED
-            0 -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            1 -> SManga.Status.COMPLETED
+            0 -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
         manga.description = mangaIntro
     }
@@ -112,8 +112,8 @@ class ChapterDto(
         name = (if (isMustPay == 1) "(锁) " else "") +
             (if (type == "mangaEpisode") "[番外] " else "") + sectionName +
             (if (sectionTitle.isEmpty()) "" else ": $sectionTitle")
-        date_upload = chapterDateFormat.tryParseDate(releaseTime)
-        chapter_number = sectionSort.toFloat()
+        dateUpload = chapterDateFormat.tryParseDate(releaseTime)
+        chapterNumber = sectionSort.toFloat()
         url = "/v1/manga/getRead?mangaSectionId=$sectionId"
     }
 }

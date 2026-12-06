@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ko.pandatoons
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -28,9 +28,9 @@ import java.util.Locale
 @Source
 abstract class PandaToons : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getBrowse(page, listOf("sort" to "popular"))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getBrowse(page, listOf("sort" to "popular"))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getBrowse(page, listOf("sort" to "updated"))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getBrowse(page, listOf("sort" to "updated"))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -72,7 +72,7 @@ abstract class PandaToons : KeiSource() {
         SManga.create().apply {
             setUrlWithoutDomain(card.absUrl("href"))
             title = card.selectFirst(".title")!!.text()
-            thumbnail_url = card.selectFirst("img.cover")?.absUrl("src")
+            thumbnailUrl = card.selectFirst("img.cover")?.absUrl("src")
         }
     }
 
@@ -85,10 +85,10 @@ abstract class PandaToons : KeiSource() {
             else -> null
         } ?: return null
         val manga = SManga.create().apply { this.url = path }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -103,16 +103,16 @@ abstract class PandaToons : KeiSource() {
 
     private fun parseDetails(manga: SManga, detail: Element): SManga = manga.apply {
         title = detail.selectFirst("h1")!!.text()
-        thumbnail_url = detail.selectFirst(".detail-cover img")?.absUrl("src")
+        thumbnailUrl = detail.selectFirst(".detail-cover img")?.absUrl("src")
         author = detail.people("작가")
         artist = detail.people("그림")
         genre = detail.select(".genre-tags .tag").joinToString { it.text() }.ifEmpty { null }
         status = when (detail.fact("상태")?.text()) {
-            "연재중" -> SManga.ONGOING
-            "완결" -> SManga.COMPLETED
-            "휴재" -> SManga.ON_HIATUS
-            "중단" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "연재중" -> SManga.Status.ONGOING
+            "완결" -> SManga.Status.COMPLETED
+            "휴재" -> SManga.Status.ON_HIATUS
+            "중단" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .info(detail.fact("유형")?.text(), detail.fact("등급")?.text())
@@ -130,7 +130,7 @@ abstract class PandaToons : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(row.absUrl("href"))
             name = row.selectFirst(".chapter-name")!!.text()
-            date_upload = dateFormat.tryParseDate(row.selectFirst(".when")?.text(), KOREA_ZONE)
+            dateUpload = dateFormat.tryParseDate(row.selectFirst(".when")?.text(), KOREA_ZONE)
         }
     }.reversed()
 

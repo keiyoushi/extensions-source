@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.uk.honeymanga
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -40,7 +40,7 @@ class ResponseData(
 
         return SManga.create().apply {
             title = this@ResponseData.title
-            thumbnail_url = "$imageUrl/$posterId"
+            thumbnailUrl = "$imageUrl/$posterId"
             url = id // old format: "$baseUrl/book/$id"
         }
     }
@@ -62,7 +62,7 @@ class CompleteMangaDto(
 ) {
     fun toSManga(imageUrl: String): SManga = SManga.create().apply {
         title = this@CompleteMangaDto.title
-        thumbnail_url = "$imageUrl/$posterId"
+        thumbnailUrl = "$imageUrl/$posterId"
         url = id // old format: "$baseUrl/book/$id"
         description = this@CompleteMangaDto.description
         genre = buildList {
@@ -73,11 +73,11 @@ class CompleteMangaDto(
         artist = artists?.joinToString()
         author = authors?.joinToString()
         status = when (titleStatus.orEmpty()) {
-            "Онґоїнґ" -> SManga.ONGOING
-            "Завершено" -> SManga.COMPLETED
-            "Покинуто" -> SManga.CANCELLED
-            "Призупинено" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "Онґоїнґ" -> SManga.Status.ONGOING
+            "Завершено" -> SManga.Status.COMPLETED
+            "Покинуто" -> SManga.Status.CANCELLED
+            "Призупинено" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -109,12 +109,12 @@ class ChapterResponseList(
         return SChapter.create().apply {
             url = id // old format: "$baseUrl/read/$id/$mangaId"
             name = "${prefix}Том $volume - Розділ $chapterNum$suffix$titleCheck"
-            chapter_number = if (subChapterNum == 0) {
+            chapterNumber = if (subChapterNum == 0) {
                 chapterNum.toFloat()
             } else {
                 chapterNum.toFloat() + (subChapterNum.toFloat() / 10f)
             }
-            date_upload = Instant.parseOrNull(lastUpdated)?.toEpochMilliseconds() ?: 0L
+            dateUpload = Instant.parseOrNull(lastUpdated)?.toEpochMilliseconds() ?: 0L
             memo = buildJsonObject {
                 put("locked", isMonetized)
                 put("mangaId", mangaId)

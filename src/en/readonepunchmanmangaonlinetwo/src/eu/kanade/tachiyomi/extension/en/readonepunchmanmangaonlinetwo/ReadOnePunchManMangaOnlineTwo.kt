@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.en.readonepunchmanmangaonlinetwo
 
 import eu.kanade.tachiyomi.multisrc.mangacatalog.MangaCatalog
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDate
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -27,7 +27,7 @@ abstract class ReadOnePunchManMangaOnlineTwo : MangaCatalog() {
     override fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
         description = document.select("div.card-body > p").text()
         title = document.select("h2 > span").text().substringAfter("Manga: ").trim()
-        thumbnail_url = document.select(".card-img-right").attr("abs:src")
+        thumbnailUrl = document.select(".card-img-right").attr("abs:src")
     }
 
     override fun chapterListSelector(): String = "tbody > tr"
@@ -35,7 +35,7 @@ abstract class ReadOnePunchManMangaOnlineTwo : MangaCatalog() {
     override fun chapterFromElement(element: Element): SChapter = SChapter.create().apply {
         name = element.select("td:first-child").text()
         url = element.select("a").attr("abs:href")
-        date_upload = dateFormat.tryParseDate(element.select("td:nth-child(2)").text())
+        dateUpload = dateFormat.tryParseDate(element.select("td:nth-child(2)").text())
     }
 }
 

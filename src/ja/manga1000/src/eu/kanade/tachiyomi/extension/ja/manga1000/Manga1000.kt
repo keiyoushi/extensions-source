@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.ja.manga1000
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -24,7 +24,7 @@ abstract class Manga1000 : KeiSource() {
     override val supportsLatest = false
 
     // ============================== Popular / Homepage ===============================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val urlBuilder = baseUrl.toHttpUrl().newBuilder()
         if (page > 1) {
             urlBuilder.addPathSegment("page")
@@ -42,7 +42,7 @@ abstract class Manga1000 : KeiSource() {
             SManga.create().apply {
                 title = a.text()
                 setUrlWithoutDomain(a.attr("abs:href"))
-                thumbnail_url = element.selectFirst(".featured-thumb img")?.run {
+                thumbnailUrl = element.selectFirst(".featured-thumb img")?.run {
                     attr("abs:data-src").ifEmpty { attr("abs:src") }
                 }
             }
@@ -53,7 +53,7 @@ abstract class Manga1000 : KeiSource() {
     }
 
     // =============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // =============================== Search & Filters =====================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -92,7 +92,7 @@ abstract class Manga1000 : KeiSource() {
     )
 
     // =========================== Manga Details ============================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -106,7 +106,7 @@ abstract class Manga1000 : KeiSource() {
     private fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst("h1.entry-title")?.text()?.substringBefore(" - ")!!
 
-        thumbnail_url = document.selectFirst(".entry-content img")?.run {
+        thumbnailUrl = document.selectFirst(".entry-content img")?.run {
             attr("abs:data-src").ifEmpty { attr("abs:src") }
         }
 

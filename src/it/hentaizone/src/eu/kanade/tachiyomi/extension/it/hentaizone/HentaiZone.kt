@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.extension.it.hentaizone
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -46,9 +46,9 @@ abstract class HentaiZone : KeiSource() {
 
     override fun getHomeUrl(): String = "$baseUrl/hentai-manga/"
 
-    override suspend fun getPopularManga(page: Int): MangasPage = popularListing(page, Query())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = popularListing(page, Query())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = apiListing(page, Query(sort = SortMode.DATE))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = apiListing(page, Query(sort = SortMode.DATE))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstanceOrNull<SortFilter>()
@@ -186,7 +186,7 @@ abstract class HentaiZone : KeiSource() {
         return query.excludedTags.none { "tag-${it.slug}" in classes }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -208,7 +208,7 @@ abstract class HentaiZone : KeiSource() {
         if (fetchDetails) {
             manga.apply {
                 title = post.plainTitle
-                post.thumbnail?.let { thumbnail_url = it }
+                post.thumbnail?.let { thumbnailUrl = it }
                 genre = post.terms
                     .filter { it.slug !in HIDDEN_GENRES }
                     .joinToString { it.plainName }
@@ -216,21 +216,21 @@ abstract class HentaiZone : KeiSource() {
                     post.contentText.takeIf { it.length >= MIN_DESCRIPTION },
                     PREMIUM_DESCRIPTION.takeIf { premium },
                 ).joinToString("\n\n").ifEmpty { null }
-                status = SManga.COMPLETED
+                status = SManga.Status.COMPLETED
             }
         }
         if (page == null) return SMangaUpdate(manga, chapters)
 
         val series = seriesChapters(page, post)
         // A series gets new chapters; a one-shot never changes.
-        manga.update_strategy = if (series.isEmpty()) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
+        manga.updateStrategy = if (series.isEmpty()) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
         val newChapters = series.ifEmpty {
             listOf(
                 SChapter.create().apply {
                     url = "/${post.slug}/"
                     name = if (premium) "Capitolo unico (Premium)" else "Capitolo unico"
-                    chapter_number = 1f
-                    date_upload = post.uploadDate
+                    chapterNumber = 1f
+                    dateUpload = post.uploadDate
                 },
             )
         }
@@ -252,8 +252,8 @@ abstract class HentaiZone : KeiSource() {
             SChapter.create().apply {
                 url = "/$chapterSlug/"
                 name = link.text()
-                chapter_number = CHAPTER_NUMBER.find(name)?.groupValues?.get(1)?.toFloatOrNull() ?: -1f
-                if (chapterSlug == post.slug) date_upload = post.uploadDate
+                chapterNumber = CHAPTER_NUMBER.find(name)?.groupValues?.get(1)?.toFloatOrNull() ?: -1f
+                if (chapterSlug == post.slug) dateUpload = post.uploadDate
             }
         }.distinctBy { it.url }.asReversed()
     }
@@ -355,7 +355,7 @@ abstract class HentaiZone : KeiSource() {
         fun toSManga() = SManga.create().apply {
             url = "/$slug/"
             title = this@Card.title
-            thumbnail_url = thumbnail
+            thumbnailUrl = thumbnail
         }
     }
 

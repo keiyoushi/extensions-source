@@ -1,17 +1,17 @@
 package eu.kanade.tachiyomi.extension.vi.seikowo
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.get
@@ -43,7 +43,7 @@ abstract class Seikowo : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         if (page > 1) return MangasPage(emptyList(), false)
 
         val url = "$baseUrl/".toHttpUrl().newBuilder()
@@ -69,7 +69,7 @@ abstract class Seikowo : KeiSource() {
                 SManga.create().apply {
                     this.url = relativeUrl
                     this.title = title
-                    thumbnail_url = thumbnail
+                    thumbnailUrl = thumbnail
                 }
             }
             .take(10)
@@ -92,7 +92,7 @@ abstract class Seikowo : KeiSource() {
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val startIndex = ((page - 1) * 30) + 1
         val url = feedUrlBuilder()
             .addQueryParameter("max-results", "30")
@@ -253,10 +253,10 @@ abstract class Seikowo : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || !url.encodedPath.endsWith(".html")) return null
 
         val manga = SManga.create().apply { this.url = url.encodedPath }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga()
+        return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -274,7 +274,7 @@ abstract class Seikowo : KeiSource() {
             author = metadata.author?.let(::decodeHtmlEntities)
             artist = metadata.artist?.let(::decodeHtmlEntities)
             description = metadata.description?.let(::decodeHtmlEntities)
-            thumbnail_url = metadata.coverImage
+            thumbnailUrl = metadata.coverImage
             status = parseStatus(metadata.status)
             genre = metadata.tags?.joinToString()?.let(::decodeHtmlEntities)
             memo = buildJsonObject { put("postId", JsonPrimitive(postId)) }
@@ -310,8 +310,8 @@ abstract class Seikowo : KeiSource() {
                     } else {
                         "Chương $chapterNumberText - $chapterTitle"
                     }.removeSuffix(" - None")
-                    chapter_number = item.number.toFloat()
-                    date_upload = parseDate(item.updatedAt)
+                    chapterNumber = item.number.toFloat()
+                    dateUpload = parseDate(item.updatedAt)
                     url = chapterReaderUrl(sourcePath, seriesId, chapterNumberText)
                 }
             }
@@ -348,11 +348,11 @@ abstract class Seikowo : KeiSource() {
 
     private fun parseDate(date: String?): Long = date?.let(Instant::parseOrNull)?.toEpochMilliseconds() ?: 0L
 
-    private fun parseStatus(status: String?): Int = when {
-        status == null -> SManga.UNKNOWN
-        "complete" in status.lowercase(Locale.ROOT) -> SManga.COMPLETED
-        "ongoing" in status.lowercase(Locale.ROOT) -> SManga.ONGOING
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when {
+        status == null -> SManga.Status.UNKNOWN
+        "complete" in status.lowercase(Locale.ROOT) -> SManga.Status.COMPLETED
+        "ongoing" in status.lowercase(Locale.ROOT) -> SManga.Status.ONGOING
+        else -> SManga.Status.UNKNOWN
     }
 
     private suspend fun fetchFeedEntry(postId: String): FeedEntryDto {

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.vomic
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -52,7 +52,7 @@ class Manga(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnail_url = cover
+        thumbnailUrl = cover
         author = this@Manga.author
 
         genre = buildList {
@@ -62,9 +62,9 @@ class Manga(
         }.distinct().joinToString()
 
         status = when (process) {
-            "连载中" -> SManga.ONGOING
-            "已完结" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载中" -> SManga.Status.ONGOING
+            "已完结" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = buildString {
             append(" 👁️ ${"%,d".format(views)} - ❤️ ${"%,d".format(likes)}")
@@ -105,7 +105,7 @@ class Chapter(
     fun toSChapter(): SChapter = SChapter.create().apply {
         url = "$mangaId/$id"
         name = this@Chapter.name
-        date_upload = dateFormat.tryParseDateTime(createdAt ?: updatedAt)
+        dateUpload = dateFormat.tryParseDateTime(createdAt ?: updatedAt)
         scanlator = groupName
     }
 }

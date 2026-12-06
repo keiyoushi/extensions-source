@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.uk.zenko
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 // ============================= Utilities ==============================
@@ -10,13 +10,13 @@ private fun getSelectedLanguage(isEng: String, engName: String?, name: String): 
     else -> name
 }
 
-private fun String.toStatus(): Int {
+private fun String.toStatus(): SManga.Status {
     val status = this.lowercase()
     return when (status) {
-        "ongoing" -> SManga.ONGOING
-        "finished" -> SManga.COMPLETED
-        "paused" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+        "ongoing" -> SManga.Status.ONGOING
+        "finished" -> SManga.Status.COMPLETED
+        "paused" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 }
 
@@ -45,7 +45,7 @@ class SearchDetailsResponse(
     fun toSManga(lang: String, imgUrl: String) = SManga.create().apply {
         url = "/titles/$id"
         title = getSelectedLanguage(lang, engName, name)
-        thumbnail_url = "$imgUrl/$coverImg"
+        thumbnailUrl = "$imgUrl/$coverImg"
     }
 }
 
@@ -70,7 +70,7 @@ class MangaDetailsResponse(
     fun toSManga(lang: String, imgUrl: String) = SManga.create().apply {
         url = "/titles/$id"
         title = getSelectedLanguage(lang, engName, name)
-        thumbnail_url = "$imgUrl/$coverImg"
+        thumbnailUrl = "$imgUrl/$coverImg"
         description = buildString {
             append(this@MangaDetailsResponse.description)
             append("\n")
@@ -106,9 +106,9 @@ class ChapterResponseItem(
     fun toSChapter() = SChapter.create().apply {
         url = "/titles/$titleId/$id"
         name = StringProcessor.format(this@ChapterResponseItem.name)
-        date_upload = createdAt?.secToMs() ?: 0L
+        dateUpload = createdAt?.secToMs() ?: 0L
         scanlator = publisher?.name
-        chapter_number = StringProcessor.number(this@ChapterResponseItem.name)
+        chapterNumber = StringProcessor.number(this@ChapterResponseItem.name)
     }
 }
 

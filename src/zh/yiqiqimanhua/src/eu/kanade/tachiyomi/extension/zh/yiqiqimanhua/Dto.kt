@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.zh.yiqiqimanhua
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -25,15 +25,15 @@ class Post(
     fun toSManga(manga: SManga, baseUrl: String) = manga.apply {
         title = Parser.unescapeEntities(postTitle.rendered, false)
         genre = categories.mapNotNull { id -> CATEGORIES.find { it.id == id }?.name }.joinToString().ifEmpty { null }
-        thumbnail_url = imageUrls(baseUrl).firstOrNull()
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        thumbnailUrl = imageUrls(baseUrl).firstOrNull()
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     fun toSChapter(id: String) = SChapter.create().apply {
         url = id
         name = "Ch. 1"
-        date_upload = DateTimeFormatter.ISO_LOCAL_DATE_TIME.tryParseDateTime(dateGmt, ZoneOffset.UTC)
+        dateUpload = DateTimeFormatter.ISO_LOCAL_DATE_TIME.tryParseDateTime(dateGmt, ZoneOffset.UTC)
     }
 
     fun imageUrls(baseUrl: String) = Jsoup.parseBodyFragment(content.rendered, baseUrl).select("img[src]")

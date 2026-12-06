@@ -4,15 +4,15 @@ import android.util.Base64
 import app.cash.quickjs.QuickJs
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.parseAs
@@ -32,12 +32,12 @@ abstract class TencentComics : KeiSource() {
 
     override fun Headers.Builder.configureHeaders(): Headers.Builder = set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36")
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parsePopularMangaPage(client.get("$desktopUrl/Comic/all/search/hot/page/$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parsePopularMangaPage(client.get("$desktopUrl/Comic/all/search/hot/page/$page", Fetch.DOCUMENT).asJsoup())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parsePopularMangaPage(client.get("$desktopUrl/Comic/all/search/time/page/$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parsePopularMangaPage(client.get("$desktopUrl/Comic/all/search/time/page/$page", Fetch.DOCUMENT).asJsoup())
 
     // desktop version of the site has more info
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -57,16 +57,16 @@ abstract class TencentComics : KeiSource() {
     private fun Element.isLockedChapter(): Boolean = selectFirst(".ui-icon-pay") != null
 
     private fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
-        thumbnail_url = document.select("div.works-cover.ui-left > a > img").attr("src")
+        thumbnailUrl = document.select("div.works-cover.ui-left > a > img").attr("src")
         title = document.select(".works-intro-title > strong").text()
         description = document.select("p.works-intro-short").text()
         author = document.select("p.works-intro-digi > span > em").text()
         status = when (document.select("label.works-intro-status").text()) {
-            "连载中" -> SManga.ONGOING
-            "已完结" -> SManga.COMPLETED
-            "連載中" -> SManga.ONGOING
-            "已完結" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载中" -> SManga.Status.ONGOING
+            "已完结" -> SManga.Status.COMPLETED
+            "連載中" -> SManga.Status.ONGOING
+            "已完結" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -157,7 +157,7 @@ abstract class TencentComics : KeiSource() {
     private fun parsePopularMangaElement(element: Element): SManga = SManga.create().apply {
         url = "/comic/index/" + element.select("div > a").attr("href").substringAfter("/Comic/comicInfo/")
         title = element.select("div > a").attr("title").trim()
-        thumbnail_url = element.select("div > a > img").attr("data-original")
+        thumbnailUrl = element.select("div > a > img").attr("data-original")
         author = element.select("div > p.ret-works-author").text()
         description = element.select("div > p.ret-works-decs").text()
     }
@@ -165,7 +165,7 @@ abstract class TencentComics : KeiSource() {
     private fun parseSearchMangaElement(element: Element): SManga = SManga.create().apply {
         url = element.attr("href")
         title = element.select("div > strong").text()
-        thumbnail_url = element.select("div > img").attr("src")
+        thumbnailUrl = element.select("div > img").attr("src")
         description = element.select("div > small.comic-desc").text()
         genre = element.select("div > small.comic-tag").text().replace(" ", ", ")
     }

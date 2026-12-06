@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.id.omicaso
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -30,7 +30,7 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@MangaDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }
 

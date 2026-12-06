@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.jinmantiantang
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -44,7 +44,7 @@ class AlbumItemDto(
         title = Parser.unescapeEntities(name, false)
         author = this@AlbumItemDto.author?.takeIf { it.isNotBlank() }
         genre = listOfNotNull(category?.title, categorySub?.title).distinct().joinToString().ifEmpty { null }
-        thumbnail_url = coverUrl(coverHost, id)
+        thumbnailUrl = coverUrl(coverHost, id)
     }
 }
 
@@ -73,9 +73,9 @@ class AlbumDto(
         author = this@AlbumDto.author.joinToString().ifEmpty { null }
         genre = tags.filterNot { it in ONGOING || it == COMPLETED }.joinToString().ifEmpty { null }
         status = when {
-            tags.any { it in ONGOING } -> SManga.ONGOING
-            COMPLETED in tags -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            tags.any { it in ONGOING } -> SManga.Status.ONGOING
+            COMPLETED in tags -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = buildString {
             this@AlbumDto.description?.trim()?.takeIf { it.isNotEmpty() }?.let(::append)
@@ -86,7 +86,7 @@ class AlbumDto(
                 values.forEach { append("\n- ").append(it) }
             }
         }.ifEmpty { null }
-        thumbnail_url = coverUrl(coverHost, id.toString())
+        thumbnailUrl = coverUrl(coverHost, id.toString())
     }
 
     // Albums without series are a single chapter read by the album id, stored with the site's trailing slash
@@ -97,7 +97,7 @@ class AlbumDto(
                 SChapter.create().apply {
                     url = "${chapterPath(id.toString())}/"
                     name = "单章节"
-                    date_upload = updated
+                    dateUpload = updated
                 },
             )
         }
@@ -105,7 +105,7 @@ class AlbumDto(
             SChapter.create().apply {
                 url = chapterPath(chapter.id)
                 name = chapter.displayName(index + 1)
-                if (index == series.lastIndex) date_upload = updated
+                if (index == series.lastIndex) dateUpload = updated
             }
         }.asReversed()
     }
@@ -137,7 +137,7 @@ class RelatedDto(
         url = albumPath(id)
         title = Parser.unescapeEntities(name, false)
         author = this@RelatedDto.author?.takeIf { it.isNotBlank() }
-        thumbnail_url = coverUrl(coverHost, id)
+        thumbnailUrl = coverUrl(coverHost, id)
     }
 }
 

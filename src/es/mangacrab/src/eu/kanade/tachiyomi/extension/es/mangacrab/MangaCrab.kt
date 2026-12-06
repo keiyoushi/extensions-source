@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.es.mangacrab
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -60,12 +60,12 @@ abstract class MangaCrab : KeiSource() {
         )
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangasPage(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangasPage(
         page = page,
         feed = "discover",
     )
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangasPage(
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangasPage(
         page = page,
         feed = "updated",
     )
@@ -128,7 +128,7 @@ abstract class MangaCrab : KeiSource() {
         OriginFilter(),
     )
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -275,7 +275,7 @@ abstract class MangaCrab : KeiSource() {
     private fun MangaCrabMangaDto.asSManga(): SManga = SManga.create().apply {
         title = this@asSManga.title
         setUrlWithoutDomain(this@asSManga.permalink)
-        thumbnail_url = this@asSManga.cover
+        thumbnailUrl = this@asSManga.cover
 
         description = this@asSManga.description
             .replace("\r\n", "\n")
@@ -285,11 +285,11 @@ abstract class MangaCrab : KeiSource() {
             .joinToString(", ") { it.name }
 
         status = when (this@asSManga.status?.raw) {
-            "on-going", "en curso" -> SManga.ONGOING
-            "end", "finalizado" -> SManga.COMPLETED
-            "canceled" -> SManga.CANCELLED
-            "on-hold", "hiato" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "on-going", "en curso" -> SManga.Status.ONGOING
+            "end", "finalizado" -> SManga.Status.COMPLETED
+            "canceled" -> SManga.Status.CANCELLED
+            "on-hold", "hiato" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -306,7 +306,7 @@ abstract class MangaCrab : KeiSource() {
                 "mangaId" to JsonPrimitive(mangaId),
             ),
         )
-        date_upload = Instant
+        dateUpload = Instant
             .parseOrNull("${date.replace(" ", "T")}Z")
             ?.toEpochMilliseconds()
             ?: 0L

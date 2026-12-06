@@ -2,14 +2,14 @@ package eu.kanade.tachiyomi.multisrc.hwalumi
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -25,12 +25,12 @@ import java.time.temporal.ChronoUnit
 
 abstract class Hwalumi : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/all-series?sort=popular&lang=id&page=$page", Fetch.DOCUMENT).asJsoup()
         return parseMangaList(document, page)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/all-series?sort=latest&lang=id&page=$page", Fetch.DOCUMENT).asJsoup()
         return parseMangaList(document, page)
     }
@@ -64,7 +64,7 @@ abstract class Hwalumi : KeiSource() {
 
             SManga.create().apply {
                 this.title = title
-                thumbnail_url = img.attr("abs:src")
+                thumbnailUrl = img.attr("abs:src")
                 url = mangaSlug(element.attr("abs:href"))
             }
         }.distinctBy { it.url }
@@ -76,7 +76,7 @@ abstract class Hwalumi : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() !in listOf("comic", "komik")) return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             SManga.create().apply { this.url = slug },
             emptyList(),
             fetchDetails = true,
@@ -90,7 +90,7 @@ abstract class Hwalumi : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = mangaUrl(manga.url)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -103,7 +103,7 @@ abstract class Hwalumi : KeiSource() {
     private fun parseMangaDetails(manga: SManga, document: Document): SManga = SManga.create().apply {
         url = manga.url
         title = document.selectFirst("h1")?.text()?.trim() ?: manga.title
-        thumbnail_url = document.selectFirst("aside img[src*=\"/cover\"]")?.attr("abs:src") ?: manga.thumbnail_url
+        thumbnailUrl = document.selectFirst("aside img[src*=\"/cover\"]")?.attr("abs:src") ?: manga.thumbnailUrl
         description = run {
             val encoded = document.selectFirst("div[data-sr]")?.attr("data-sr")?.takeIf { it.isNotBlank() }
             encoded?.let(::decodeBase64) ?: document.selectFirst("p.text-sm")?.text()?.trim()?.takeIf { it.isNotBlank() }
@@ -116,10 +116,10 @@ abstract class Hwalumi : KeiSource() {
             .distinct()
             .joinToString(", ")
         status = when (document.selectFirst("div:has(> div:containsOwn(Status)) > div:last-child")?.text()?.trim()?.lowercase()) {
-            "completed", "tamat" -> SManga.COMPLETED
-            "ongoing", "berjalan" -> SManga.ONGOING
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "completed", "tamat" -> SManga.Status.COMPLETED
+            "ongoing", "berjalan" -> SManga.Status.ONGOING
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -127,9 +127,9 @@ abstract class Hwalumi : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(element.attr("abs:href"))
             name = element.selectFirst("span.text-sm, span[class*=\"font-semibold\"]")?.text()?.trim() ?: element.text().trim()
-            chapter_number = element.attr("data-chapter").trim().toFloatOrNull() ?: -1f
+            chapterNumber = element.attr("data-chapter").trim().toFloatOrNull() ?: -1f
             val dateStr = element.selectFirst("span.tabular-nums, span[class*=\"tabular-nums\"]")?.text()?.trim()
-            date_upload = parseRelativeDate(dateStr)
+            dateUpload = parseRelativeDate(dateStr)
         }
     }
 

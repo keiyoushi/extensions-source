@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.es.spnmanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
@@ -23,9 +23,9 @@ import java.time.format.DateTimeFormatter
 @Source
 abstract class SpnManga : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int) = getBrowsePage(page) { addQueryParameter("sort", "popular") }
+    override suspend fun getPopularMangaList(page: Int) = getBrowsePage(page) { addQueryParameter("sort", "popular") }
 
-    override suspend fun getLatestUpdates(page: Int) = getBrowsePage(page) { addQueryParameter("sort", "latest") }
+    override suspend fun getLatestMangaList(page: Int) = getBrowsePage(page) { addQueryParameter("sort", "latest") }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getBrowsePage(page) {
         if (query.isNotBlank()) addQueryParameter("q", query.trim())
@@ -43,7 +43,7 @@ abstract class SpnManga : KeiSource() {
                 val poster = item.selectFirst("a.poster")!!
                 setUrlWithoutDomain(poster.absUrl("href"))
                 title = item.selectFirst(".grid-item__name")!!.text()
-                thumbnail_url = poster.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = poster.selectFirst("img")?.absUrl("src")
             }
         }
         val hasNextPage = document.selectFirst("nav.pagination a[aria-label='Next page'][href]") != null
@@ -58,7 +58,7 @@ abstract class SpnManga : KeiSource() {
         return mangaDetailsParse(client.get(baseUrl + path, Fetch.DOCUMENT).asJsoup()).apply { this.url = path }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -69,7 +69,7 @@ abstract class SpnManga : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(row.absUrl("href"))
                 name = row.selectFirst(".chapter-row__name")!!.text()
-                date_upload = DateTimeFormatter.ISO_LOCAL_DATE.tryParseDate(row.selectFirst("time")?.attr("datetime"))
+                dateUpload = DateTimeFormatter.ISO_LOCAL_DATE.tryParseDate(row.selectFirst("time")?.attr("datetime"))
             }
         }
         return SMangaUpdate(mangaDetailsParse(document), chapterList)
@@ -78,18 +78,18 @@ abstract class SpnManga : KeiSource() {
     private fun mangaDetailsParse(document: Document) = SManga.create().apply {
         val detail = document.selectFirst("section.detail")!!
         title = detail.selectFirst("h1.detail__title")!!.text()
-        thumbnail_url = detail.selectFirst(".detail__cover img")?.absUrl("src")
+        thumbnailUrl = detail.selectFirst(".detail__cover img")?.absUrl("src")
         author = detail.metaValue("Story")
         artist = detail.metaValue("Art")
         // The type (Manga, Manhwa...) comes first in "Manga · Shōnen", or "Manhua ·" without a demographic
         val type = detail.selectFirst(".eyebrow")?.text()?.substringBefore("·")?.trim()
         genre = (listOfNotNull(type) + detail.select(".chips a.chip").map { it.text() }).joinToString().ifEmpty { null }
         status = when (detail.selectFirst(".detail__facts [data-status]")?.attr("data-status")) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "paused" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "paused" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(detail.selectFirst(".detail__syn")?.text())

@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.pt.xxxyaoi
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -54,9 +54,9 @@ abstract class XXXYaoi : KeiSource() {
 
     override fun getHomeUrl() = "$baseUrl/biblioteca/"
 
-    override suspend fun getPopularManga(page: Int) = libraryPage(page)
+    override suspend fun getPopularMangaList(page: Int) = libraryPage(page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = sitePages.document(pageUrl(page), "loaded.js")
         val mangas = document.select(".page-item-detail").mapNotNull { card ->
             val link = card.selectFirst("h3 a[href]") ?: return@mapNotNull null
@@ -64,7 +64,7 @@ abstract class XXXYaoi : KeiSource() {
             SManga.create().apply {
                 url = path
                 title = link.textOrNull() ?: return@mapNotNull null
-                thumbnail_url = card.selectFirst("img")?.cover()
+                thumbnailUrl = card.selectFirst("img")?.cover()
             }
         }
         return MangasPage(mangas, document.selectFirst("a[href=\"${pageUrl(page + 1)}\"]") != null)
@@ -98,7 +98,7 @@ abstract class XXXYaoi : KeiSource() {
             SManga.create().apply {
                 this.url = path
                 title = image.attrOrNull("alt")!!
-                thumbnail_url = image.cover()
+                thumbnailUrl = image.cover()
                 this.status = link.selectFirst("[class*=status]")?.text().toStatus()
             }
         }.distinctBy { it.url }
@@ -106,7 +106,7 @@ abstract class XXXYaoi : KeiSource() {
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
+    override suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
         val document = seriesDocument(getMangaUrl(manga))
         return SMangaUpdate(parseDetails(document).apply { url = manga.url }, parseChapters(document))
     }
@@ -125,7 +125,7 @@ abstract class XXXYaoi : KeiSource() {
         author = document.select("a[href*=/author/]").eachText().joinToString().ifBlank { null }
         artist = document.select("a[href*=/artist/]").eachText().joinToString().ifBlank { null }
         status = document.property("STATUS").toStatus()
-        thumbnail_url = document.selectFirst(".xyaoi-cover-img")?.cover()
+        thumbnailUrl = document.selectFirst(".xyaoi-cover-img")?.cover()
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".xyaoi-synopsis-text"))
             .field("Lançamento", document.property("LANÇAMENTO"))
@@ -150,7 +150,7 @@ abstract class XXXYaoi : KeiSource() {
             SChapter.create().apply {
                 url = slug
                 name = link.selectFirst("header > *")!!.text()
-                date_upload = parseDate(link.selectFirst("time")?.text())
+                dateUpload = parseDate(link.selectFirst("time")?.text())
                 scanlator = scan
                 memo = buildJsonObject { put("mangaPath", mangaPath) }
             }
@@ -191,14 +191,14 @@ abstract class XXXYaoi : KeiSource() {
             .build()
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = seriesDocument(getMangaUrl(manga))
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = seriesDocument(getMangaUrl(manga))
         .select("a.xyaoi-scan-work-item")
         .mapNotNull { link ->
             val path = link.absUrl("href").toHttpUrl().encodedPath.takeIf(SERIES_PATH::matches) ?: return@mapNotNull null
             SManga.create().apply {
                 url = path
                 title = link.attrOrNull("title") ?: return@mapNotNull null
-                thumbnail_url = link.selectFirst("img")?.cover()
+                thumbnailUrl = link.selectFirst("img")?.cover()
             }
         }
 
@@ -226,13 +226,13 @@ abstract class XXXYaoi : KeiSource() {
 
     private fun Element.cover() = absUrl("src").ifEmpty { null }?.replace(RESIZED_REGEX, "")
 
-    private fun String?.toStatus(): Int {
-        val status = this?.lowercase() ?: return SManga.UNKNOWN
+    private fun String?.toStatus(): SManga.Status {
+        val status = this?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            "andamento" in status -> SManga.ONGOING
-            "conclu" in status -> SManga.COMPLETED
-            "hiatus" in status -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "andamento" in status -> SManga.Status.ONGOING
+            "conclu" in status -> SManga.Status.COMPLETED
+            "hiatus" in status -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

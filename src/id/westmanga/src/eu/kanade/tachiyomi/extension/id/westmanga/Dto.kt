@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.id.westmanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -37,7 +37,7 @@ class BrowseManga(
         // old urls compatibility
         url = "/manga/$slug/"
         title = this@BrowseManga.title
-        thumbnail_url = this@BrowseManga.cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
+        thumbnailUrl = this@BrowseManga.cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
     }
 }
 
@@ -59,13 +59,13 @@ class Manga(
         // old urls compatibility
         url = "/manga/$slug/"
         title = this@Manga.title
-        thumbnail_url = this@Manga.cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
+        thumbnailUrl = this@Manga.cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         author = this@Manga.author
         status = when (this@Manga.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         genre = buildList {
             when (this@Manga.country) {
@@ -101,7 +101,7 @@ class Chapter(
         // old urls compatibility
         url = "/$slug/"
         name = "Chapter $number"
-        date_upload = updatedAt.time * 1000
+        dateUpload = updatedAt.time * 1000
     }
 }
 

@@ -4,16 +4,16 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.cryptoJsDecrypt
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.obj
@@ -185,7 +185,7 @@ abstract class YuriGarden :
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         loadAuthToken()
         val requestUrl = "$apiUrl/comics/rank/trending".toHttpUrl().newBuilder()
             .addQueryParameter("viewType", "view")
@@ -199,7 +199,7 @@ abstract class YuriGarden :
             SManga.create().apply {
                 url = "/comic/${comic.id}"
                 title = comic.title
-                thumbnail_url = comic.image.takeIf(String::isNotBlank)?.toThumbnailUrl()
+                thumbnailUrl = comic.image.takeIf(String::isNotBlank)?.toThumbnailUrl()
             }
         }
 
@@ -210,7 +210,7 @@ abstract class YuriGarden :
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         loadAuthToken()
         val requestUrl = "$apiUrl/comics".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
@@ -225,7 +225,7 @@ abstract class YuriGarden :
             SManga.create().apply {
                 url = "/comic/${comic.id}"
                 title = comic.title
-                thumbnail_url = comic.thumbnail?.toThumbnailUrl()
+                thumbnailUrl = comic.thumbnail?.toThumbnailUrl()
             }
         }
 
@@ -286,7 +286,7 @@ abstract class YuriGarden :
             SManga.create().apply {
                 url = "/comic/${comic.id}"
                 title = comic.title
-                thumbnail_url = comic.thumbnail?.toThumbnailUrl()
+                thumbnailUrl = comic.thumbnail?.toThumbnailUrl()
             }
         }
         return MangasPage(mangaList, result.totalPages > page)
@@ -303,13 +303,13 @@ abstract class YuriGarden :
         description = this@toSManga.description
         genre = genres.joinToString()
         status = when (this@toSManga.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "canceled", "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "canceled", "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
-        thumbnail_url = thumbnail?.toThumbnailUrl()
+        thumbnailUrl = thumbnail?.toThumbnailUrl()
         initialized = true
     }
 
@@ -322,7 +322,7 @@ abstract class YuriGarden :
             .toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -374,8 +374,8 @@ abstract class YuriGarden :
                     }
                     if (chapter.name.isNotEmpty()) append(": ${chapter.name}")
                 }
-                date_upload = chapter.publishedAt
-                chapter_number = chapter.order.toFloat()
+                dateUpload = chapter.publishedAt
+                chapterNumber = chapter.order.toFloat()
                 scanlator = chapter.team?.name ?: "Unknown"
             }
         }
@@ -509,7 +509,7 @@ abstract class YuriGarden :
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         loadAuthToken()
         val result = authenticatedGet("$apiUrl/comics/related/${mangaId(manga)}")
             .parseAs<List<Comic>>()
@@ -518,7 +518,7 @@ abstract class YuriGarden :
             SManga.create().apply {
                 url = "/comic/${comic.id}"
                 title = comic.title
-                thumbnail_url = comic.thumbnail?.toThumbnailUrl()
+                thumbnailUrl = comic.thumbnail?.toThumbnailUrl()
             }
         }
     }

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.es.omniscientscan
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -33,9 +33,9 @@ abstract class OmniscientScan : KeiSource() {
 
     override val supportsFilterFetching = true
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getLibrary("", FilterList(SortFilter(SORT_VISITS)))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getLibrary("", FilterList(SortFilter(SORT_VISITS)))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getLibrary("", FilterList(SortFilter(SORT_RECENT)))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getLibrary("", FilterList(SortFilter(SORT_RECENT)))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = getLibrary(query, filters)
 
@@ -51,10 +51,10 @@ abstract class OmniscientScan : KeiSource() {
         val segments = url.pathSegments
         if (!url.isSiteUrl() || segments.size < 2 || segments[0] != "obra" || segments[1].isEmpty()) return null
         val manga = SManga.create().apply { this.url = "/obra/${segments[1]}" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -99,21 +99,21 @@ abstract class OmniscientScan : KeiSource() {
         val link = selectFirst(".lbx-info h3 a")!!
         setUrlWithoutDomain(link.absUrl("href"))
         title = link.text()
-        thumbnail_url = selectFirst(".lbx-cover img")?.absUrl("src")
+        thumbnailUrl = selectFirst(".lbx-cover img")?.absUrl("src")
     }
 
     private fun Document.toSManga(mangaUrl: String) = SManga.create().apply {
         url = mangaUrl
         title = selectFirst("h1.fx-title")!!.text()
-        thumbnail_url = selectFirst(".fx-cover img.cover")?.absUrl("src")
+        thumbnailUrl = selectFirst(".fx-cover img.cover")?.absUrl("src")
         genre = detail("Género")?.split(",")?.mapNotNull { it.trim().ifEmpty { null } }?.joinToString()?.ifEmpty { null }
         status = selectFirst(".fx-dl div:has(dt:containsOwn(Estado)) .ok")?.let {
             when {
-                it.hasClass("end") -> SManga.COMPLETED
-                it.hasClass("pause") -> SManga.ON_HIATUS
-                else -> SManga.ONGOING
+                it.hasClass("end") -> SManga.Status.COMPLETED
+                it.hasClass("pause") -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.ONGOING
             }
-        } ?: SManga.UNKNOWN
+        } ?: SManga.Status.UNKNOWN
         description = MarkdownDescription.Builder()
             .rating(selectFirst(".fx-stats [data-rt-score]")?.text()?.toDoubleOrNull(), max = 5, votes = selectFirst(".fx-stats [data-rt-votes]")?.text()?.toIntOrNull())
             .info(detail("Tipo"), detail("Publicado"))
@@ -131,8 +131,8 @@ abstract class OmniscientScan : KeiSource() {
             val locked = element.hasClass("is-locked")
             val chapterName = element.selectFirst(".chapter-copy strong")!!.text()
             name = if (locked) "🔒 $chapterName" else chapterName
-            chapter_number = element.attr("data-number").toFloatOrNull() ?: -1f
-            date_upload = DATE_FORMAT.tryParseDate(element.selectFirst(".chapter-date")?.attr("title"))
+            chapterNumber = element.attr("data-number").toFloatOrNull() ?: -1f
+            dateUpload = DATE_FORMAT.tryParseDate(element.selectFirst(".chapter-date")?.attr("title"))
             scanlator = element.selectFirst(".chapter-by")?.text()?.removePrefix("◈")?.trim()?.ifEmpty { null }
             if (locked) memo = buildJsonObject { put("locked", true) }
         }

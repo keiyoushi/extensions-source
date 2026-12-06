@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.catharsis
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.stringOrNull
 import kotlinx.serialization.SerialName
@@ -50,7 +50,7 @@ class MangaDto(
         author = autor ?: authorEn
         artist = artista ?: artistEn
         // The API sends the asset id, series pages its path
-        thumbnail_url = portadaUrl?.let { baseUrl.toHttpUrl().resolve(if (it.startsWith("/")) it else "/assets/$it")?.toString() }
+        thumbnailUrl = portadaUrl?.let { baseUrl.toHttpUrl().resolve(if (it.startsWith("/")) it else "/assets/$it")?.toString() }
         genre = buildList {
             (tipo ?: defaultType)?.let { add(typeName(it)) }
             addAll(generos.map { it.genre.nombre })
@@ -64,11 +64,11 @@ class MangaDto(
             .altTitles(listOfNotNull(nombreAlt1, nombreAlt2, alternativeNames) + altTitles.orEmpty(), "Nombres alternativos")
             .build()
         status = when (estado?.lowercase()) {
-            "curso", "ongoing" -> SManga.ONGOING
-            "pausado" -> SManga.ON_HIATUS
-            "terminado" -> SManga.COMPLETED
-            "abandonado" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "curso", "ongoing" -> SManga.Status.ONGOING
+            "pausado" -> SManga.Status.ON_HIATUS
+            "terminado" -> SManga.Status.COMPLETED
+            "abandonado" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -125,8 +125,8 @@ class ChapterDto(
         val num = numero.toString().removeSuffix(".0")
         url = "$mangaUrl/$num"
         name = titulo?.takeIf(String::isNotBlank) ?: "Capítulo $num"
-        chapter_number = numero.toFloat()
-        date_upload = dateUpload
+        chapterNumber = numero.toFloat()
+        this.dateUpload = dateUpload
         this.scanlator = scanlator
     }
 }

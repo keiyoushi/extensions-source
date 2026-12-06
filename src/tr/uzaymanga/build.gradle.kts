@@ -8,7 +8,6 @@ keiyoushi {
     name = "Uzay Manga"
     versionCode = 42
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
     theme = "uzaymanga"
 
     source {

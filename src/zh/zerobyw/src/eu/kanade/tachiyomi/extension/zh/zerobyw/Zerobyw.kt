@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.zh.zerobyw
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
@@ -30,7 +30,7 @@ abstract class Zerobyw : KeiSource() {
     // Popular
     // Website does not provide popular manga, this is actually latest manga
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = browseUrlBuilder()
             .addQueryParameter("page", page.toString())
             .build()
@@ -49,12 +49,12 @@ abstract class Zerobyw : KeiSource() {
     private fun parseMangaFromCard(element: Element): SManga = SManga.create().apply {
         title = getTitle(element.selectFirst("h3")!!.text())
         setUrlWithoutDomain(element.absUrl("href"))
-        thumbnail_url = element.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("img")?.absUrl("src")
     }
 
     // Latest
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // Search
 
@@ -75,7 +75,7 @@ abstract class Zerobyw : KeiSource() {
 
     // Details & Chapters
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -87,14 +87,14 @@ abstract class Zerobyw : KeiSource() {
             .eachText()
         val details = SManga.create().apply {
             title = getTitle(document.selectFirst("main h1")!!.text())
-            thumbnail_url = document.selectFirst("main img.object-contain")?.absUrl("src")
+            thumbnailUrl = document.selectFirst("main img.object-contain")?.absUrl("src")
             author = labs.firstOrNull()?.removePrefix("作者: ")
             genre = labs.joinToString()
             description = document.selectFirst("p[x-ref=summaryText]")?.html()?.replace("<br>", "")
             status = when {
-                labs.any { it == "连载中" } -> SManga.ONGOING
-                labs.any { it == "已完结" } -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                labs.any { it == "连载中" } -> SManga.Status.ONGOING
+                labs.any { it == "已完结" } -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
         }
         val chapterList = document.select("div.grid a[href*=/view/index.php]").map { element: Element ->

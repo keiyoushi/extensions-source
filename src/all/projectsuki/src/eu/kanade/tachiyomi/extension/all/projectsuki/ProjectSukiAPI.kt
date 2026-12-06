@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.all.projectsuki
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
 import keiyoushi.network.Fetch
 import keiyoushi.network.post
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
 import kotlinx.serialization.SerialName

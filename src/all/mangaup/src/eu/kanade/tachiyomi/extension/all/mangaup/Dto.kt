@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.mangaup
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -41,7 +41,7 @@ class MangaTitle(
     fun toSManga(imgUrl: String) = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnail_url = imgUrl + thumbnail
+        thumbnailUrl = imgUrl + thumbnail
     }
 }
 
@@ -68,8 +68,8 @@ class MangaDetailResponse(
             warning?.takeIf { it.isNotEmpty() }?.let { append("\n\n$it") }
         }
         genre = tags?.joinToString { it.name }
-        thumbnail_url = imgUrl + thumbnail
-        status = if (chapters.any { it.isFinal == true }) SManga.COMPLETED else SManga.ONGOING
+        thumbnailUrl = imgUrl + thumbnail
+        status = if (chapters.any { it.isFinal == true }) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }
 
@@ -94,7 +94,7 @@ class MangaChapter(
             title += " [Final]"
         }
         name = if (price != null) "🔒 $title" else title
-        date_upload = dateFormat.tryParseDate(dateStr)
+        dateUpload = dateFormat.tryParseDate(dateStr)
         memo = buildJsonObject {
             put("titleId", mangaId)
         }

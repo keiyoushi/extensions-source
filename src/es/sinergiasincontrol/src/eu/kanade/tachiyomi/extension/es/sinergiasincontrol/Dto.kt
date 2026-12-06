@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.es.sinergiasincontrol
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -31,8 +31,8 @@ class PostDto(
         url = link.first { it.rel == "alternate" }.href.toHttpUrl().encodedPath
         // The blog shows only the date of its few untitled posts
         name = title.t.trim().ifEmpty { published.t.substringBefore("T") }
-        date_upload = Instant.tryParse(published.t)
-        chapter_number = number.toFloat()
+        dateUpload = Instant.tryParse(published.t)
+        chapterNumber = number.toFloat()
     }
 }
 

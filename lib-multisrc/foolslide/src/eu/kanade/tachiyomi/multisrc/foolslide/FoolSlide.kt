@@ -4,15 +4,15 @@ import androidx.preference.CheckBoxPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -39,7 +39,7 @@ abstract class FoolSlide :
 
     protected open val urlModifier = ""
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl$urlModifier/directory/$page/", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(popularMangaSelector()).map { popularMangaFromElement(it) }
         val hasNextPage = popularMangaNextPageSelector().let { selector -> document.select(selector).first() != null }
@@ -54,13 +54,13 @@ abstract class FoolSlide :
             title = it.text()
         }
         element.select("img").first()?.let {
-            thumbnail_url = it.absUrl("src").replace("/thumb_", "/")
+            thumbnailUrl = it.absUrl("src").replace("/thumb_", "/")
         }
     }
 
     open fun popularMangaNextPageSelector() = "div.next"
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl$urlModifier/latest/$page/", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(latestUpdatesSelector()).map { latestUpdatesFromElement(it) }
         val hasNextPage = latestUpdatesNextPageSelector()?.let { selector -> document.select(selector).first() != null } ?: false
@@ -97,7 +97,7 @@ abstract class FoolSlide :
 
     open fun searchMangaNextPageSelector() = "a:has(span.next)"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -139,7 +139,7 @@ abstract class FoolSlide :
                 }
             }
         }
-        thumbnail_url = getDetailsThumbnail(document)
+        thumbnailUrl = getDetailsThumbnail(document)
     }
 
     protected val preferences by getPreferencesLazy()
@@ -181,7 +181,7 @@ abstract class FoolSlide :
         val dateElement = element.select(chapterDateSelector).first()!!
         setUrlWithoutDomain(urlElement.attr("href"))
         name = urlElement.text()
-        date_upload = parseChapterDate(dateElement.text().substringAfter(", ")) ?: 0
+        dateUpload = parseChapterDate(dateElement.text().substringAfter(", ")) ?: 0
     }
 
     protected open fun parseChapterDate(date: String): Long? {

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.es.ritto
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
@@ -25,9 +25,9 @@ import org.jsoup.nodes.Document
 @Source
 abstract class Ritto : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int) = getCatalog(page) { addQueryParameter("orden", "vistas") }
+    override suspend fun getPopularMangaList(page: Int) = getCatalog(page) { addQueryParameter("orden", "vistas") }
 
-    override suspend fun getLatestUpdates(page: Int) = getCatalog(page) { addQueryParameter("orden", "reciente") }
+    override suspend fun getLatestMangaList(page: Int) = getCatalog(page) { addQueryParameter("orden", "reciente") }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getCatalog(page) {
         if (query.isNotBlank()) addQueryParameter("busqueda", query.trim())
@@ -51,7 +51,7 @@ abstract class Ritto : KeiSource() {
                 val link = card.selectFirst("a.ot__titulo")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = card.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = card.selectFirst("img")?.absUrl("src")
             }
         }
 
@@ -84,7 +84,7 @@ abstract class Ritto : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -101,16 +101,16 @@ abstract class Ritto : KeiSource() {
     private fun Document.toSMangaDetails() = SManga.create().apply {
         val info = info()
         title = selectFirst("h1.obra-head__titulo")!!.text()
-        thumbnail_url = selectFirst(".obra-head__cover img")?.absUrl("src")
+        thumbnailUrl = selectFirst(".obra-head__cover img")?.absUrl("src")
         author = info["Autor"]
         artist = info["Arte"]
         genre = (listOfNotNull(info["Tipo"]) + select(".obra-head__generos a").map { it.text() }).joinToString().ifEmpty { null }
         status = when (info["Estado"]) {
-            "En emisión" -> SManga.ONGOING
-            "Finalizado" -> SManga.COMPLETED
-            "Pausado" -> SManga.ON_HIATUS
-            "Cancelado" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "En emisión" -> SManga.Status.ONGOING
+            "Finalizado" -> SManga.Status.COMPLETED
+            "Pausado" -> SManga.Status.ON_HIATUS
+            "Cancelado" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(definitions(".obra-metricas")["Nota media"]?.replace(',', '.')?.toDouble())
@@ -124,14 +124,14 @@ abstract class Ritto : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asDocument()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asDocument()
         .select("ul.similares a.cover-card__link")
         .filterNot { it.selectFirst(".cover-card__badge")?.text() == NOVEL }
         .map { link ->
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.selectFirst(".cover-card__title")!!.text()
-                thumbnail_url = link.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = link.selectFirst("img")?.absUrl("src")
             }
         }
 

@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.en.kotokotek
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonString
@@ -30,9 +30,9 @@ abstract class Kotokotek : KeiSource() {
 
     // The author stopped posting on the site in 2024, so its public comics are a fixed list. Each Wix page
     // weighs about 1 MB, and the menu that links them only exists in the mobile layout.
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(COMICS.map { it.toSManga() }, false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(COMICS.map { it.toSManga() }, false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val mangas = COMICS.filter { it.title.contains(query, ignoreCase = true) }.map { it.toSManga() }
@@ -45,7 +45,7 @@ abstract class Kotokotek : KeiSource() {
         return COMICS.find { it.slug == slug }?.toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -67,12 +67,12 @@ abstract class Kotokotek : KeiSource() {
 
     private fun mangaDetailsParse(document: Document) = SManga.create().apply {
         title = document.selectFirst("main h1")!!.text().removeSuffix(" episodes")
-        thumbnail_url = document.selectFirst("main [data-image-info]")?.attr("data-image-info")
+        thumbnailUrl = document.selectFirst("main [data-image-info]")?.attr("data-image-info")
             ?.let { IMAGE_URI_REGEX.find(it)?.groupValues?.get(1) }
             ?.let { "$MEDIA_URL/$it" }
         author = "Kotokot"
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     // The episode pages only render their first images, the rest comes from Wix's dynamic pages router
@@ -122,7 +122,7 @@ abstract class Kotokotek : KeiSource() {
         fun toSManga() = SManga.create().apply {
             url = "$SITE_PATH/$slug"
             title = this@Comic.title
-            thumbnail_url = "$MEDIA_URL/$cover"
+            thumbnailUrl = "$MEDIA_URL/$cover"
         }
     }
 

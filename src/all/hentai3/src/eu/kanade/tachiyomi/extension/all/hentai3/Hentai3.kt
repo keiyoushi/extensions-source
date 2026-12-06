@@ -5,16 +5,16 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -100,7 +100,7 @@ abstract class Hentai3 :
     private val prefs by getPreferencesLazy()
 
     // Popular + Latest
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = when {
             searchLang.isEmpty() -> "$baseUrl/search?q=pages%3A>0&sort=$defaultPopularSort&page=$page"
             page == 1 -> "$baseUrl/language/$searchLang?sort=$defaultPopularSort"
@@ -110,7 +110,7 @@ abstract class Hentai3 :
         return parseMangasPage(doc)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = if (searchLang.isNotEmpty()) {
             "$baseUrl/language/$searchLang/$page"
         } else {
@@ -135,7 +135,7 @@ abstract class Hentai3 :
         return SManga.create().apply {
             this.title = title.shortenTitle()
             setUrlWithoutDomain(element.absUrl("href"))
-            thumbnail_url = element.selectFirst(".cover img")?.getImage()
+            thumbnailUrl = element.selectFirst(".cover img")?.getImage()
         }
     }
 
@@ -270,9 +270,9 @@ abstract class Hentai3 :
             }.build()
             genre = getTags(document)
 
-            thumbnail_url = document.selectFirst("#main-info img")?.getImage()
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            thumbnailUrl = document.selectFirst("#main-info img")?.getImage()
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
     }
 
@@ -280,11 +280,11 @@ abstract class Hentai3 :
         SChapter.create().apply {
             name = "Chapter"
             setUrlWithoutDomain(chapterUrl)
-            date_upload = getTime(document)
+            dateUpload = getTime(document)
         },
     )
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -308,7 +308,7 @@ abstract class Hentai3 :
         "#similar-content a.cover"
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select(relatedMangaListSelector()).mapNotNull(::popularMangaFromElement)
 
     // Pages

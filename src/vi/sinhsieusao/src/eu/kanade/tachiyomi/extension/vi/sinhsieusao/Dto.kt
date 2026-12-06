@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.vi.sinhsieusao
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -51,12 +51,12 @@ class WorkDto(
         title = name
         author = authorName
         description = this@WorkDto.description
-        thumbnail_url = this@WorkDto.coverUrl
+        thumbnailUrl = this@WorkDto.coverUrl
         genre = tags?.joinToString { it.name }.orEmpty()
         status = when {
-            this@WorkDto.status == "completed" -> SManga.COMPLETED
-            metadata?.chaptersCount != null || metadata?.photosCount != null -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            this@WorkDto.status == "completed" -> SManga.Status.COMPLETED
+            metadata?.chaptersCount != null || metadata?.photosCount != null -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
         memo = toMemo()
     }
@@ -109,9 +109,9 @@ class ChapterDto(
 
     fun toSChapter(workId: Int) = SChapter.create().apply {
         url = "/works/$workId/chapters/$id"
-        chapter_number = number.toFloatOrNull() ?: -1f
+        chapterNumber = number.toFloatOrNull() ?: -1f
         this.name = displayName
-        date_upload = Instant.tryParse(createdAt)
+        dateUpload = Instant.tryParse(createdAt)
         memo = buildJsonObject {
             put("chapterId", id)
         }
@@ -172,8 +172,8 @@ class AlbumResponse(
     fun toSChapter(workId: Int) = SChapter.create().apply {
         url = "/works/$workId"
         name = "Oneshot"
-        chapter_number = 1f
-        date_upload = Instant.tryParse(updatedAt) ?: Instant.tryParse(createdAt)
+        chapterNumber = 1f
+        dateUpload = Instant.tryParse(updatedAt) ?: Instant.tryParse(createdAt)
         memo = buildJsonObject {
             put("albumId", id)
         }

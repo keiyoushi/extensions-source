@@ -8,7 +8,6 @@ keiyoushi {
     name = "WebNovel"
     versionCode = 15
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     source {
         lang = "en"

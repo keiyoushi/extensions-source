@@ -9,17 +9,17 @@ import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getLocalStorage
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.getTurnstileToken
@@ -79,9 +79,9 @@ abstract class SchaleNetwork :
         )
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getBooks(page, sort = "8")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getBooks(page, sort = "8")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getBooks(page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getBooks(page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$apiUrl/books".toHttpUrl().newBuilder().apply {
@@ -189,7 +189,7 @@ abstract class SchaleNetwork :
         return FilterList(filters)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -291,7 +291,7 @@ abstract class SchaleNetwork :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = runCatching {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = runCatching {
         val token = clearance ?: return emptyList() // no need to load webview for related
         val data = client.post("$apiUrl/books/detail/${manga.url}?crt=$token", Fetch.XHR, RequestBody.EMPTY)
             .parseAs<MangaData>()

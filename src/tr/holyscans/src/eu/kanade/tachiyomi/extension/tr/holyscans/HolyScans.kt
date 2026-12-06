@@ -6,16 +6,16 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -46,7 +46,7 @@ abstract class HolyScans :
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val form = FormBody.Builder()
             .add("action", "filter_manga_archive")
             .add("paged", page.toString())
@@ -59,7 +59,7 @@ abstract class HolyScans :
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // ============================== Search ===============================
 
@@ -76,7 +76,7 @@ abstract class HolyScans :
                 SManga.create().apply {
                     setUrlWithoutDomain(element.absUrl("href"))
                     title = element.select("span").text()
-                    thumbnail_url = element.select("img").attr("abs:src")
+                    thumbnailUrl = element.select("img").attr("abs:src")
                 }
             }
             return MangasPage(mangas, false)
@@ -111,7 +111,7 @@ abstract class HolyScans :
                     setUrlWithoutDomain(imageBox.attr("abs:data-href"))
                     title = imageBox.selectFirst("img")!!.attr("alt")
                 }
-                thumbnail_url = element.selectFirst(".mc-image-box img")?.attr("abs:src")
+                thumbnailUrl = element.selectFirst(".mc-image-box img")?.attr("abs:src")
             }
         }
         return MangasPage(mangas, dto.hasNext)
@@ -119,7 +119,7 @@ abstract class HolyScans :
 
     // ============================== Details ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -130,14 +130,14 @@ abstract class HolyScans :
         manga.apply {
             title = document.selectFirst("h1.hs-title")?.text() ?: throw Exception("Manga başlığı bulunamadı")
             // the cover <img> is a locked placeholder for guests, og:image always has the real cover
-            thumbnail_url = document.selectFirst("meta[property=og:image]")?.attr("content")
+            thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
             author = document.selectFirst(".hs-info-row:contains(Yazar) .val")?.text()
             artist = document.selectFirst(".hs-info-row:contains(Çizer) .val")?.text()
             genre = document.select(".hs-genres a").joinToString { it.text() }
             status = when (document.selectFirst(".hs-info-row:contains(Durum) .hs-pill")?.text()?.lowercase()) {
-                "devam ediyor" -> SManga.ONGOING
-                "tamamlandı", "final" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "devam ediyor" -> SManga.Status.ONGOING
+                "tamamlandı", "final" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             description = document.selectFirst(".hs-summary-content")?.text()
         }
@@ -147,7 +147,7 @@ abstract class HolyScans :
                 setUrlWithoutDomain(element.absUrl("href"))
                 val chapterName = element.selectFirst(".ch-title")?.ownText() ?: throw Exception("Bölüm adı bulunamadı")
                 name = if (element.hasClass("ch-locked")) "🔒 $chapterName" else chapterName
-                date_upload = parseRelativeDate(element.selectFirst(".ch-date")?.text() ?: "")
+                dateUpload = parseRelativeDate(element.selectFirst(".ch-date")?.text() ?: "")
             }
         }
 

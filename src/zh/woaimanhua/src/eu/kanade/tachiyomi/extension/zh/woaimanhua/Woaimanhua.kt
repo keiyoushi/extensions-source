@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.zh.woaimanhua
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -26,12 +26,12 @@ import java.time.format.DateTimeFormatter
 abstract class Woaimanhua : KeiSource() {
 
     // The ranking is a single page; its second list ranks by popularity
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mangas = client.get("$baseUrl/rank", Fetch.DOCUMENT).asJsoup().select("#rankList_2 > a").map { it.toSManga() }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getBookList(page, "全部", "-1", LATEST)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getBookList(page, "全部", "-1", LATEST)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -61,7 +61,7 @@ abstract class Woaimanhua : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(item.selectFirst("p.manga-list-2-title a")!!.absUrl("href"))
                 title = item.selectFirst("p.manga-list-2-title")!!.text()
-                thumbnail_url = item.selectFirst("img")?.absUrl("data-original")
+                thumbnailUrl = item.selectFirst("img")?.absUrl("data-original")
             }
         }
         return MangasPage(mangas, document.selectFirst("a.paginate-btn[title=下一页]") != null)
@@ -71,7 +71,7 @@ abstract class Woaimanhua : KeiSource() {
     private fun Element.toSManga() = SManga.create().apply {
         setUrlWithoutDomain(absUrl("href"))
         title = attr("title")
-        thumbnail_url = selectFirst("img")?.absUrl("data-original")
+        thumbnailUrl = selectFirst("img")?.absUrl("data-original")
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -84,10 +84,10 @@ abstract class Woaimanhua : KeiSource() {
             else -> null
         } ?: return null
         val manga = SManga.create().apply { this.url = bookPath }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -100,13 +100,13 @@ abstract class Woaimanhua : KeiSource() {
     private fun Document.toSManga(path: String) = SManga.create().apply {
         url = path
         title = selectFirst("p.detail-main-info-title")!!.text()
-        thumbnail_url = selectFirst("div.detail-main-cover img")?.absUrl("src")
+        thumbnailUrl = selectFirst("div.detail-main-cover img")?.absUrl("src")
         author = info("作者")
         genre = (listOfNotNull(info("地区")) + select("p.detail-main-info-class a").map { it.text() }).joinToString().ifEmpty { null }
         status = when (selectFirst("span.detail-list-title-1")?.text()) {
-            "连载中" -> SManga.ONGOING
-            "已完结" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载中" -> SManga.Status.ONGOING
+            "已完结" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(selectFirst("p.detail-desc")?.text())
@@ -126,7 +126,7 @@ abstract class Woaimanhua : KeiSource() {
                 setUrlWithoutDomain(link.absUrl("href"))
                 // Paid chapters carry a lock icon and send guests to the login page
                 name = if (item.selectFirst("img.detail-list-3-info-right") != null) "🔒 ${link.text()}" else link.text()
-                if (index == 0) date_upload = updated
+                if (index == 0) dateUpload = updated
             }
         }
     }

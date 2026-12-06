@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.vi.truyenhentai18
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -35,7 +35,7 @@ abstract class TruyenHentai18 : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaPage(client.get(buildPagedUrl("/xem-nhieu-nhat", page), Fetch.DOCUMENT))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaPage(client.get(buildPagedUrl("/xem-nhieu-nhat", page), Fetch.DOCUMENT))
 
     private fun parseMangaPage(response: Response): MangasPage {
         val document = response.asJsoup()
@@ -44,7 +44,7 @@ abstract class TruyenHentai18 : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = element.selectFirst("h2")!!.text()
-                thumbnail_url = element.selectFirst("img")?.let(::imageUrl)
+                thumbnailUrl = element.selectFirst("img")?.let(::imageUrl)
             }
         }
 
@@ -59,7 +59,7 @@ abstract class TruyenHentai18 : KeiSource() {
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaPage(client.get(buildPagedUrl("/moi-cap-nhat", page), Fetch.DOCUMENT))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaPage(client.get(buildPagedUrl("/moi-cap-nhat", page), Fetch.DOCUMENT))
 
     // ============================== Search ================================
 
@@ -94,12 +94,12 @@ abstract class TruyenHentai18 : KeiSource() {
         }
 
         val manga = SManga.create().apply { setUrlWithoutDomain(mangaPath) }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = true).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = true).manga()
     }
 
     // ============================== Details ===============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -115,7 +115,7 @@ abstract class TruyenHentai18 : KeiSource() {
     private fun parseMangaDetails(document: Document, manga: SManga): SManga = SManga.create().apply {
         setUrlWithoutDomain(manga.url)
         title = document.selectFirst("h1")!!.text()
-        thumbnail_url = document.selectFirst("img.manga-cover")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("img.manga-cover")?.absUrl("src")
             ?: document.selectFirst(".card img.img-fluid")?.absUrl("src")
         genre = document.select("a.badge.bg-primary")
             .map(Element::text)
@@ -128,9 +128,9 @@ abstract class TruyenHentai18 : KeiSource() {
             when {
                 "trạng thái:" in normalizedText -> {
                     status = when {
-                        "hoàn thành" in normalizedText -> SManga.COMPLETED
-                        "đang tiến hành" in normalizedText -> SManga.ONGOING
-                        else -> SManga.UNKNOWN
+                        "hoàn thành" in normalizedText -> SManga.Status.COMPLETED
+                        "đang tiến hành" in normalizedText -> SManga.Status.ONGOING
+                        else -> SManga.Status.UNKNOWN
                     }
                 }
                 "tác giả:" in normalizedText -> author = text.substringAfter(":").trim()
@@ -148,7 +148,7 @@ abstract class TruyenHentai18 : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             name = link.text()
-            date_upload = parseRelativeDate(element.selectFirst("div.chapter-date")?.text())
+            dateUpload = parseRelativeDate(element.selectFirst("div.chapter-date")?.text())
         }
     }
 

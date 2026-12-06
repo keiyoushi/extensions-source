@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.ganma
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -139,7 +139,7 @@ class MangaItemDto(
     fun toSManga() = SManga.create().apply {
         url = alias
         title = this@MangaItemDto.title
-        thumbnail_url = todaysJacketImageUrl ?: rectangleWithLogoImageUrl
+        thumbnailUrl = todaysJacketImageUrl ?: rectangleWithLogoImageUrl
     }
 }
 
@@ -164,8 +164,8 @@ class Details(
         author = authorName
         description = this@Details.description
         genre = magazineTags?.joinToString { it.name }
-        status = if (isFinished == true) SManga.COMPLETED else SManga.ONGOING
-        thumbnail_url = squareWithLogoImageUrl ?: rectangleWithLogoImageUrl
+        status = if (isFinished == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
+        thumbnailUrl = squareWithLogoImageUrl ?: rectangleWithLogoImageUrl
     }
 }
 
@@ -216,7 +216,7 @@ class Chapters(
         val chapterName = if (!subtitle.isNullOrEmpty()) "$title $subtitle" else title
         url = storyId
         name = lock + chapterName
-        date_upload = contentsRelease
+        dateUpload = contentsRelease
         memo = buildJsonObject {
             put("alias", alias)
             put("desktop", storyContents.typename == "StoryContents")

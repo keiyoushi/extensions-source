@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.comichubfree
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.tryParseDate
@@ -23,7 +23,7 @@ import java.util.Locale
 abstract class ComicHubFree : KeiSource() {
     private val dateFormat = DateTimeFormatter.ofPattern("d-MMM-yyyy", Locale.ENGLISH)
 
-    override suspend fun getPopularManga(page: Int) = parsePopular(
+    override suspend fun getPopularMangaList(page: Int) = parsePopular(
         client.get("$baseUrl/popular-comic?page=$page", Fetch.DOCUMENT).asJsoup(),
     )
 
@@ -32,7 +32,7 @@ abstract class ComicHubFree : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
                 title = element.selectFirst("h3")!!.text()
-                thumbnail_url = element.selectFirst("img")?.imageAttr()
+                thumbnailUrl = element.selectFirst("img")?.imageAttr()
             }
         }
 
@@ -41,7 +41,7 @@ abstract class ComicHubFree : KeiSource() {
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int) = parsePopular(
+    override suspend fun getLatestMangaList(page: Int) = parsePopular(
         client.get("$baseUrl/new-comic?page=$page", Fetch.DOCUMENT).asJsoup(),
     )
 
@@ -53,7 +53,7 @@ abstract class ComicHubFree : KeiSource() {
         return parsePopular(client.get(url, Fetch.DOCUMENT).asJsoup())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -76,7 +76,7 @@ abstract class ComicHubFree : KeiSource() {
 
         return SManga.create().apply {
             description = seriesDescriptionElement?.text()
-            thumbnail_url = image?.imageAttr()
+            thumbnailUrl = image?.imageAttr()
             author = authorElement?.textOrNull()
             genre = genreElements?.takeIf { it.isNotEmpty() }?.joinToString { it.text() }
             status = parseStatus(statusElement?.text().orEmpty())
@@ -96,7 +96,7 @@ abstract class ComicHubFree : KeiSource() {
                 SChapter.create().apply {
                     setUrlWithoutDomain(urlElement.attr("abs:href"))
                     name = urlElement.text()
-                    date_upload = dateFormat.tryParseDate(dateElement.text())
+                    dateUpload = dateFormat.tryParseDate(dateElement.text())
                 }
             }
 
@@ -115,10 +115,10 @@ abstract class ComicHubFree : KeiSource() {
             Page(index, imageUrl = element.imageAttr())
         }.distinctBy { it.imageUrl }
 
-    private fun parseStatus(status: String): Int = when (status) {
-        "Ongoing" -> SManga.ONGOING
-        "Completed" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String): SManga.Status = when (status) {
+        "Ongoing" -> SManga.Status.ONGOING
+        "Completed" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun Element.imageAttr(): String = when {

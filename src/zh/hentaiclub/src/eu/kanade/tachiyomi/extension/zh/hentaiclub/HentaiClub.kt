@@ -1,17 +1,17 @@
 package eu.kanade.tachiyomi.extension.zh.hentaiclub
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -26,14 +26,14 @@ abstract class HentaiClub : KeiSource() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = if (page == 1) "$baseUrl/" else "$baseUrl/page/$page/"
         return parseMangaList(url)
     }
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // ============================== Search ===============================
 
@@ -63,12 +63,12 @@ abstract class HentaiClub : KeiSource() {
             return parseMangaList("$baseUrl/sort/$sortValue.html")
         }
 
-        return getPopularManga(page)
+        return getPopularMangaList(page)
     }
 
     // ============================== Details ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -93,7 +93,7 @@ abstract class HentaiClub : KeiSource() {
             title = document.title().substringBefore(" - 绅士会所")
 
             val firstImage = contentEl?.selectFirst("img.post-item-img[data-original]")
-            thumbnail_url = firstImage?.absUrl("data-original")
+            thumbnailUrl = firstImage?.absUrl("data-original")
 
             val tagLinks = contentEl?.select("a[href*=/tag/]") ?: emptyList()
             author = tagLinks.firstOrNull()?.text()
@@ -103,10 +103,10 @@ abstract class HentaiClub : KeiSource() {
             description = viewsMatch?.let { "浏览量：${it.groupValues[1]}次" }
 
             status = when {
-                encodedPath.contains("/r18/") -> SManga.COMPLETED
-                else -> SManga.ONGOING
+                encodedPath.contains("/r18/") -> SManga.Status.COMPLETED
+                else -> SManga.Status.ONGOING
             }
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
 
         return SMangaUpdate(updatedManga, chapterList)
@@ -140,7 +140,7 @@ abstract class HentaiClub : KeiSource() {
                 title = element.selectFirst(".item-link-text")!!.text()
 
                 val img = element.selectFirst("img.item-img")
-                thumbnail_url = img?.absUrl("data-original")?.ifEmpty { img.absUrl("src") }
+                thumbnailUrl = img?.absUrl("data-original")?.ifEmpty { img.absUrl("src") }
             }
         }
 

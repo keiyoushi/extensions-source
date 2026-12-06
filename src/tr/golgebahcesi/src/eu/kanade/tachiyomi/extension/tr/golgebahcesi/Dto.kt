@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.tr.golgebahcesi
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -19,7 +19,7 @@ class SeriesDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = slug
         title = this@SeriesDto.title
-        thumbnail_url = coverImage ?: cover
+        thumbnailUrl = coverImage ?: cover
         author = this@SeriesDto.author?.takeIf { it.isNotBlank() }
         artist = this@SeriesDto.artist?.takeIf { it.isNotBlank() }
         status = parseStatus(this@SeriesDto.status)
@@ -27,11 +27,11 @@ class SeriesDto(
         description = this@SeriesDto.description
     }
 
-    private fun parseStatus(status: String?): Int = when (status) {
-        "ONGOING" -> SManga.ONGOING
-        "COMPLETED" -> SManga.COMPLETED
-        "HIATUS" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when (status) {
+        "ONGOING" -> SManga.Status.ONGOING
+        "COMPLETED" -> SManga.Status.COMPLETED
+        "HIATUS" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun buildGenre(genres: List<String>, type: String?): String {

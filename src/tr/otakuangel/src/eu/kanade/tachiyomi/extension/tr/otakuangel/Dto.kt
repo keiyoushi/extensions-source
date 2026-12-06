@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.tr.otakuangel
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
@@ -130,18 +130,18 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = uploadId.content
         title = this@MangaDto.title
-        thumbnail_url = coverUrl?.let { "$CDN_URL/$it" }
+        thumbnailUrl = coverUrl?.let { "$CDN_URL/$it" }
     }
 
     fun toSMangaDetails() = toSManga().apply {
         author = writerIllustrator?.ifBlank { null }
         genre = categories.joinToString().ifEmpty { null }
         status = when (uploadstatus) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)
@@ -167,9 +167,9 @@ class ChapterDto(
                 // The reader opens the first version unless the URL names another one
                 url = if (index == 0) path else "$path?version=${version.id}"
                 name = if (chapterTitle.isNullOrBlank()) "Bölüm $number" else "Bölüm $number: $chapterTitle"
-                chapter_number = chapterNumber.float
+                chapterNumber = this@ChapterDto.chapterNumber.float
                 scanlator = version.user?.username
-                date_upload = Instant.tryParse(createdAt)
+                dateUpload = Instant.tryParse(createdAt)
             }
         }
     }

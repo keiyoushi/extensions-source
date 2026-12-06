@@ -3,16 +3,16 @@ package eu.kanade.tachiyomi.extension.zh.hanabimanga
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.getLong
 import keiyoushi.utils.getPreferencesLazy
@@ -157,7 +157,7 @@ abstract class HanabiManga :
 
     // Popular
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val order = pref.getString(PREF_POPULAR_MANGA, "popularity_daily.desc.nullslast")!!
         val url = "$baseUrl/rest/v1/comics".toHttpUrl().newBuilder().addPaginationParameters(page, order).build()
         val comics = client.get(url, Fetch.XHR).parseAs<List<Comic>>()
@@ -166,7 +166,7 @@ abstract class HanabiManga :
 
     // Update
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/rest/v1/comics".toHttpUrl().newBuilder().addPaginationParameters(page, "updated_at.desc.nullslast").build()
         val comics = client.get(url, Fetch.XHR).parseAs<List<Comic>>()
         return MangasPage(comics.map(Comic::toSManga), comics.size == PAGE_SIZE)
@@ -198,7 +198,7 @@ abstract class HanabiManga :
 
     override fun getChapterUrl(chapter: SChapter) = "${getHomeUrl()}/comic/${chapter.memo["cid"]!!.int}/chapter-${chapter.memo["idx"]!!.int}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -221,7 +221,7 @@ abstract class HanabiManga :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val body = buildJsonObject {
             put("p_limit", 9)
             put("p_category_id", manga.memo["category_id"]!!.int)

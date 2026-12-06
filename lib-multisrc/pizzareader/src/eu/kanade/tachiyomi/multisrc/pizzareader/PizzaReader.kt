@@ -1,14 +1,14 @@
 package eu.kanade.tachiyomi.multisrc.pizzareader
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import kotlin.time.Instant
@@ -19,7 +19,7 @@ abstract class PizzaReader : KeiSource() {
 
     open val apiUrl get() = "$baseUrl$apiPath"
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val result = client.get("$apiUrl/comics", Fetch.XHR)
             .parseAs<PizzaResultsDto>()
         val comicList = result.comics.map(::popularMangaFromObject)
@@ -28,11 +28,11 @@ abstract class PizzaReader : KeiSource() {
 
     protected open fun popularMangaFromObject(comic: PizzaComicDto): SManga = SManga.create().apply {
         title = comic.title
-        thumbnail_url = comic.thumbnail
+        thumbnailUrl = comic.thumbnail
         url = comic.url
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val result = client.get("$apiUrl/comics", Fetch.XHR)
             .parseAs<PizzaResultsDto>()
         val comicList = result.comics
@@ -53,7 +53,7 @@ abstract class PizzaReader : KeiSource() {
         return MangasPage(comicList, hasNextPage = false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -69,8 +69,8 @@ abstract class PizzaReader : KeiSource() {
             artist = comic.artist
             description = comic.description
             genre = comic.genres.joinToString(", ") { it.name }
-            status = comic.status?.toStatus() ?: SManga.UNKNOWN
-            thumbnail_url = comic.thumbnail
+            status = comic.status?.toStatus() ?: SManga.Status.UNKNOWN
+            thumbnailUrl = comic.thumbnail
         }
 
         val sChapters = comic.chapters.map(::chapterFromObject)
@@ -80,9 +80,9 @@ abstract class PizzaReader : KeiSource() {
 
     protected open fun chapterFromObject(chapter: PizzaChapterDto): SChapter = SChapter.create().apply {
         name = chapter.fullTitle
-        chapter_number = (chapter.chapter ?: -1).toFloat() +
+        chapterNumber = (chapter.chapter ?: -1).toFloat() +
             ("0." + (chapter.subchapter?.toString() ?: "0")).toFloat()
-        date_upload = chapter.publishedOn.toDate()
+        dateUpload = chapter.publishedOn.toDate()
         scanlator = chapter.teams.filterNotNull()
             .joinToString(" & ") { it.name }
         url = chapter.url
@@ -96,14 +96,14 @@ abstract class PizzaReader : KeiSource() {
 
     protected open fun String.toDate(): Long = Instant.parseOrNull(this)?.toEpochMilliseconds() ?: 0L
 
-    protected open fun String.toStatus(): Int = when (take(7)) {
-        "In cors" -> SManga.ONGOING
-        "On goin" -> SManga.ONGOING
-        "Complet" -> SManga.COMPLETED
-        "Conclus" -> SManga.COMPLETED
-        "Conclud" -> SManga.COMPLETED
-        "Licenzi" -> SManga.LICENSED
-        "License" -> SManga.LICENSED
-        else -> SManga.UNKNOWN
+    protected open fun String.toStatus(): SManga.Status = when (take(7)) {
+        "In cors" -> SManga.Status.ONGOING
+        "On goin" -> SManga.Status.ONGOING
+        "Complet" -> SManga.Status.COMPLETED
+        "Conclus" -> SManga.Status.COMPLETED
+        "Conclud" -> SManga.Status.COMPLETED
+        "Licenzi" -> SManga.Status.LICENSED
+        "License" -> SManga.Status.LICENSED
+        else -> SManga.Status.UNKNOWN
     }
 }

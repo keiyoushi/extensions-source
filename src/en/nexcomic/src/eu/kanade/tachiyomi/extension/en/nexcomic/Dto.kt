@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.nexcomic
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -42,16 +42,16 @@ class SeriesDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = slug
         title = this@SeriesDto.title
-        thumbnail_url = avatar?.let { baseUrl + it.url }
+        thumbnailUrl = avatar?.let { baseUrl + it.url }
         author = authors.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
         genre = (listOfNotNull(type) + genres + tags).distinct().joinToString()
         status = when (this@SeriesDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled", "dropped" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled", "dropped" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = buildString {
             this@SeriesDto.description?.let { append(it) }
@@ -79,11 +79,11 @@ class ChapterDto(
     fun toSChapter() = SChapter.create().apply {
         url = "$seriesSlug/${id.substringAfter(':')}"
         name = buildString {
-            append("Chapter ", chapterNumber.toString().removeSuffix(".0"))
+            append("Chapter ", this@ChapterDto.chapterNumber.toString().removeSuffix(".0"))
             title?.takeIf { it.isNotBlank() }?.let { append(" - ", it) }
         }
-        chapter_number = chapterNumber
-        date_upload = publishedAt ?: 0L
+        chapterNumber = this@ChapterDto.chapterNumber
+        dateUpload = publishedAt ?: 0L
     }
 }
 

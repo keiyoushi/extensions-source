@@ -4,16 +4,16 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -34,24 +34,24 @@ abstract class Lolobun :
     // The homepage section is the site's only comic listing
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".section-item:has(a.name[href^=/c/])").map { element ->
             val link = element.selectFirst("a.name")!!
             SManga.create().apply {
                 url = link.attr("href").substringAfterLast('/')
                 title = link.text()
-                thumbnail_url = element.selectFirst("img.cover")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img.cover")?.absUrl("src")
             }
         }.distinctBy { it.url }
 
         return MangasPage(mangas, hasNextPage = false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        if (query.isBlank()) return getPopularManga(page)
+        if (query.isBlank()) return getPopularMangaList(page)
 
         val url = "$baseUrl/ajax/Common.ashx".toHttpUrl().newBuilder()
             .addQueryParameter("op", "searchWorks")
@@ -76,7 +76,7 @@ abstract class Lolobun :
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/c/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -92,15 +92,15 @@ abstract class Lolobun :
 
     private fun Document.toSManga() = SManga.create().apply {
         title = selectFirst(".header-item-info .name")!!.text()
-        thumbnail_url = selectFirst("img.header-item-cover")?.absUrl("src")
+        thumbnailUrl = selectFirst("img.header-item-cover")?.absUrl("src")
         description = selectFirst("#comic-desc")?.wholeText()?.trim()
 
         // "Ongoing · Magic"
         val info = selectFirst(".header-item-info .info")?.text().orEmpty().split("·").map { it.trim() }
         status = when (info.first().lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         genre = info.drop(1).joinToString().ifEmpty { null }
     }
@@ -133,8 +133,8 @@ abstract class Lolobun :
             SChapter.create().apply {
                 url = link.attr("href").substringAfter("/c/")
                 name = if (locked) "🔒 $title" else title
-                chapter_number = chapterNumber
-                if (index == items.lastIndex) date_upload = latestDate
+                this.chapterNumber = chapterNumber
+                if (index == items.lastIndex) dateUpload = latestDate
             }
         }.asReversed()
     }

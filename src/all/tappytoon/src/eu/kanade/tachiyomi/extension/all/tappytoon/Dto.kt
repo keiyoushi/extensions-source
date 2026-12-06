@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.tappytoon
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -35,7 +35,7 @@ class Comic(
             .description(matureLoginMessage.takeUnless { ageRating.canUserRead })
             .description(longDescription)
             .build()
-        thumbnail_url = posterThumbnailUrl
+        thumbnailUrl = posterThumbnailUrl
         author = authors.joinToString().ifEmpty { null }
         artist = author
         genre = buildList {
@@ -44,9 +44,9 @@ class Comic(
             if (isSuperHighQualitySupported) add("HD")
         }.joinToString()
         status = when {
-            isCompleted -> SManga.COMPLETED
-            !isHiatus -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            isCompleted -> SManga.Status.COMPLETED
+            !isHiatus -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.pt.saikaiscan
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -47,14 +47,14 @@ class Story(
         artist = artists.joinToString { it.name }
         genre = genres.joinToString { it.name }
         status = when (this@Story.status?.name) {
-            "Concluído" -> SManga.COMPLETED
-            "Em Andamento" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "Concluído" -> SManga.Status.COMPLETED
+            "Em Andamento" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
         description = Jsoup.parseBodyFragment(synopsis)
             .select("p")
             .joinToString("\n\n") { it.text() }
-        thumbnail_url = "$storageUrl/$image"
+        thumbnailUrl = "$storageUrl/$image"
         url = "/comics/$slug"
     }
 }
@@ -89,8 +89,8 @@ class Release(
     fun toSChapter(storySlug: String): SChapter = SChapter.create().apply {
         name = "Capítulo $chapter" +
             (if (this@Release.title.isNullOrEmpty().not()) " - ${this@Release.title}" else "")
-        chapter_number = chapter.toFloatOrNull() ?: -1f
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = chapter.toFloatOrNull() ?: -1f
+        dateUpload = Instant.tryParse(publishedAt)
         scanlator = "Saikai Scan"
         url = "/ler/comics/$storySlug/$id/$slug"
     }

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.drecomics
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -36,7 +36,7 @@ class Item(
     fun toSManga() = SManga.create().apply {
         url = code
         title = name
-        thumbnail_url = thumbnail?.cdnUrl
+        thumbnailUrl = thumbnail?.cdnUrl
     }
 }
 
@@ -86,11 +86,11 @@ class DetailsResponse(
         }
         genre = genres?.joinToString { it.name }
         status = when (this@DetailsResponse.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
-        thumbnail_url = thumbnail?.cdnUrl
+        thumbnailUrl = thumbnail?.cdnUrl
     }
 }
 
@@ -134,8 +134,8 @@ class ChapterItem(
         val preview = if (isPreview) "🔒 (Preview) " else ""
         url = code
         name = lock + preview + this@ChapterItem.name
-        chapter_number = episodeNumber?.toFloat() ?: -1f
-        date_upload = Instant.tryParse(publishAt)
+        chapterNumber = episodeNumber?.toFloat() ?: -1f
+        dateUpload = Instant.tryParse(publishAt)
         memo = buildJsonObject {
             put("seriesCode", seriesCode)
             put("type", type)

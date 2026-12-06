@@ -4,10 +4,6 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.speedbinb.SpeedBinbInterceptor
 import keiyoushi.lib.speedbinb.fetchPages
@@ -15,7 +11,11 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.boolean
 import keiyoushi.utils.firstInstance
@@ -47,9 +47,9 @@ abstract class MangaPlaza :
         addCookie("mp_over18_agreement" to "ON")
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 1 }))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 1 }))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 2 }))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 2 }))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/searchresult".toHttpUrl().newBuilder().apply {
@@ -69,14 +69,14 @@ abstract class MangaPlaza :
                 val link = it.selectFirst(".titleName a")!!
                 url = link.absUrl("href").toHttpUrl().pathSegments[1]
                 title = link.text()
-                thumbnail_url = it.selectFirst("figure img")?.absUrl("src")
+                thumbnailUrl = it.selectFirst("figure img")?.absUrl("src")
             }
         }
         val hasNextPage = document.selectFirst(".pager li.selected + li a") != null
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -92,11 +92,11 @@ abstract class MangaPlaza :
                 genre = document.select(".titleInfo .infoList a[href*=genre]").joinToString { it.text() }
                 val label = document.selectFirst(".detailTopBlock .number")?.textOrNull()?.lowercase().orEmpty()
                 status = when {
-                    label.startsWith("ongoing") -> SManga.ONGOING
-                    label.startsWith("complete") -> SManga.COMPLETED
-                    else -> SManga.UNKNOWN
+                    label.startsWith("ongoing") -> SManga.Status.ONGOING
+                    label.startsWith("complete") -> SManga.Status.COMPLETED
+                    else -> SManga.Status.UNKNOWN
                 }
-                thumbnail_url = document.selectFirst(".detailBlock .thumBlock img")?.absUrl("src")
+                thumbnailUrl = document.selectFirst(".detailBlock .thumBlock img")?.absUrl("src")
             }
         }
 

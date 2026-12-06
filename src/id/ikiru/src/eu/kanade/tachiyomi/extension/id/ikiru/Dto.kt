@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.id.ikiru
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -38,7 +38,7 @@ class IkiruSeriesItemDto(
     fun toSManga(): SManga = SManga.create().apply {
         this.title = this@IkiruSeriesItemDto.title
         this.url = slug
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
     }
 }
 
@@ -62,17 +62,17 @@ class IkiruSeriesDetailDto(
         return SManga.create().apply {
             this.title = this@IkiruSeriesDetailDto.title
             this.url = slug
-            thumbnail_url = coverUrl
+            thumbnailUrl = coverUrl
             description = MarkdownDescription.Builder()
                 .description(synopsis?.let { Jsoup.parseBodyFragment(it, baseUrl).body() })
                 .altTitles(altTitles)
                 .build()
             this.status = when (this@IkiruSeriesDetailDto.status?.lowercase()) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                "hiatus" -> SManga.ON_HIATUS
-                "cancelled" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "hiatus" -> SManga.Status.ON_HIATUS
+                "cancelled" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
             this.author = this@IkiruSeriesDetailDto.author
             this.artist = this@IkiruSeriesDetailDto.artist
@@ -95,11 +95,11 @@ class IkiruChapterItemDto(
 ) {
     // the key keeps the old site's path so existing library chapters stay matched
     fun toSChapter(mangaSlug: String): SChapter = SChapter.create().apply {
-        val number = chapterNumber.toString().removeSuffix(".0")
+        val number = this@IkiruChapterItemDto.chapterNumber.toString().removeSuffix(".0")
         this.url = "/manga/$mangaSlug/chapter-$number"
         this.name = cleanChapterName(number)
-        this.chapter_number = chapterNumber
-        this.date_upload = Instant.tryParse(publishedAt)
+        this.chapterNumber = this@IkiruChapterItemDto.chapterNumber
+        this.dateUpload = Instant.tryParse(publishedAt)
     }
 
     private fun cleanChapterName(number: String): String {

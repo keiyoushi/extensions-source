@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.ja.dokiraw
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -27,7 +27,7 @@ abstract class Dokiraw : KeiSource() {
 
     // =============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/hot".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .build()
@@ -43,7 +43,7 @@ abstract class Dokiraw : KeiSource() {
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/search/manga".toHttpUrl().newBuilder()
             .addQueryParameter("status", "-1")
             .addQueryParameter("sort", "15")
@@ -92,7 +92,7 @@ abstract class Dokiraw : KeiSource() {
         val manga = SManga.create().apply {
             this.url = "/manga/$slug"
         }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     private fun mangaFromElement(element: Element): SManga = SManga.create().apply {
@@ -102,7 +102,7 @@ abstract class Dokiraw : KeiSource() {
         title = element.selectFirst("h3")?.text().orEmpty()
 
         val thumbnail = element.selectFirst("img")
-        thumbnail_url = thumbnail?.absUrl("data-original")
+        thumbnailUrl = thumbnail?.absUrl("data-original")
             ?.ifEmpty { thumbnail.absUrl("src") }
     }
 
@@ -115,7 +115,7 @@ abstract class Dokiraw : KeiSource() {
 
     // ====================== Manga Details & Chapters ======================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -134,13 +134,13 @@ abstract class Dokiraw : KeiSource() {
         genre = document.select("tr:contains(ジャンル) a[href*=genre]").eachText().joinToString()
 
         status = when {
-            document.selectFirst("div:contains(連載中)") != null -> SManga.ONGOING
-            document.selectFirst("div:contains(完結)") != null -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            document.selectFirst("div:contains(連載中)") != null -> SManga.Status.ONGOING
+            document.selectFirst("div:contains(完結)") != null -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
-        thumbnail_url = document.selectFirst("img[src*=cover]")?.absUrl("src")
-            ?: manga.thumbnail_url
+        thumbnailUrl = document.selectFirst("img[src*=cover]")?.absUrl("src")
+            ?: manga.thumbnailUrl
 
         initialized = true
     }
@@ -152,12 +152,12 @@ abstract class Dokiraw : KeiSource() {
         val nameAndDate = container.select("span")
 
         name = nameAndDate.first()!!.text()
-        chapter_number = chapterRegex.find(name)?.groupValues?.get(1)?.toFloatOrNull() ?: -1f
+        chapterNumber = chapterRegex.find(name)?.groupValues?.get(1)?.toFloatOrNull() ?: -1f
 
         setUrlWithoutDomain(element.absUrl("href"))
 
         val dateText = nameAndDate.getOrNull(1)?.text()
-        date_upload = parseDate(dateText)
+        dateUpload = parseDate(dateText)
     }
 
     // =============================== Pages ================================

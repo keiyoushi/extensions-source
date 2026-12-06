@@ -5,9 +5,9 @@ import eu.kanade.tachiyomi.multisrc.ezmanhwa.EZManhwaSortFilter
 import eu.kanade.tachiyomi.multisrc.ezmanhwa.EZManhwaStatusFilter
 import eu.kanade.tachiyomi.multisrc.ezmanhwa.EZManhwaTypeFilter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.SChapter
 import keiyoushi.annotation.Source
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.SChapter
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl

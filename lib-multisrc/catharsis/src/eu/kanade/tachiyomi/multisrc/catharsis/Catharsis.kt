@@ -2,9 +2,6 @@ package eu.kanade.tachiyomi.multisrc.catharsis
 
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.cronet.cronet
 import keiyoushi.lib.cronet.isCronet
 import keiyoushi.lib.webviewpatch.ensureRequestedWithStripped
@@ -12,7 +9,10 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
@@ -56,9 +56,9 @@ abstract class Catharsis : KeiSource() {
         .rateLimit(3, 1.seconds) { it.host == baseUrl.toHttpUrl().host && it.pathSegments.first() != "assets" && !it.encodedPath.startsWith("/lector/p/") }
         .cronet()
 
-    override suspend fun getPopularManga(page: Int) = searchMangas(page, "", "-n_visitas", null, null, null, emptyList())
+    override suspend fun getPopularMangaList(page: Int) = searchMangas(page, "", "-n_visitas", null, null, null, emptyList())
 
-    override suspend fun getLatestUpdates(page: Int) = searchMangas(page, "", "-fecha_ultimo_capitulo", null, null, null, emptyList())
+    override suspend fun getLatestMangaList(page: Int) = searchMangas(page, "", "-fecha_ultimo_capitulo", null, null, null, emptyList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val genres = filters.firstInstanceOrNull<GenreFilter>()?.state.orEmpty().filter { it.state }.map { it.id }
@@ -100,7 +100,7 @@ abstract class Catharsis : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/$mangaPath/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

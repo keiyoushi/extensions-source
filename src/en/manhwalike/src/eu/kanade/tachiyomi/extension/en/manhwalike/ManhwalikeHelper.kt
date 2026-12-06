@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.manhwalike
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDate
 import okhttp3.FormBody
 import okhttp3.Headers
@@ -25,11 +25,11 @@ object ManhwalikeHelper {
         .add("keyword", this.toString())
         .build()
 
-    fun String?.toStatus(): Int = when {
-        this == null -> SManga.UNKNOWN
-        this.contains("Ongoing", true) -> SManga.ONGOING
-        this.contains("Finish", true) -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    fun String?.toStatus(): SManga.Status = when {
+        this == null -> SManga.Status.UNKNOWN
+        this.contains("Ongoing", true) -> SManga.Status.ONGOING
+        this.contains("Finish", true) -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     fun String?.toDate(): Long = dateFormat.tryParseDate(this, dateZone)

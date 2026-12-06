@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.manwame
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -22,13 +22,13 @@ class ComicDto(
     fun toSManga() = SManga.create().apply {
         url = this@ComicDto.url
         title = name
-        thumbnail_url = image.ifEmpty { null }
+        thumbnailUrl = image.ifEmpty { null }
         author = this@ComicDto.author.takeIf { it.isNotEmpty() && it != "未知" }
         genre = themes.joinToString { it.name }.ifEmpty { null }
         status = when (state) {
-            1 -> SManga.ONGOING
-            2 -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            1 -> SManga.Status.ONGOING
+            2 -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

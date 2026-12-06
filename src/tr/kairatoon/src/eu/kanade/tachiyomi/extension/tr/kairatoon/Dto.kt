@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.tr.kairatoon
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -35,15 +35,15 @@ class WebtoonDto(
     fun toSManga(baseUrl: HttpUrl) = SManga.create().apply {
         url = "/webtoon/$slug"
         title = this@WebtoonDto.title
-        thumbnail_url = coverImagePath?.let { baseUrl.resolve(it)?.toString() }
+        thumbnailUrl = coverImagePath?.let { baseUrl.resolve(it)?.toString() }
         author = this@WebtoonDto.author?.takeIf(String::isNotBlank)
         artist = this@WebtoonDto.artist?.takeIf(String::isNotBlank)
         genre = (listOf(type.replaceFirstChar(Char::uppercase)) + genres + tags).distinct().joinToString()
         status = when (this@WebtoonDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus", "season_end" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus", "season_end" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(ratingAvg?.takeIf { ratingCount > 0 }, max = 5, votes = ratingCount)
@@ -67,8 +67,8 @@ class ChapterDto(
         // The site's chapter links: /bolum-15, or /bolum-15.5
         url = "$mangaUrl/bolum-${number.toString().removeSuffix(".0")}"
         name = if (isPremiumActive) "🔒 $title" else title
-        chapter_number = number
-        date_upload = Instant.tryParse(createdAt)
+        chapterNumber = number
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

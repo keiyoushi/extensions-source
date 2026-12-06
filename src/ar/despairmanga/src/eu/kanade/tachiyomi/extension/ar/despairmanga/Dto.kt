@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ar.despairmanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -25,7 +25,7 @@ class WorkDto(
         val mainTitle = titleAr?.takeIf { it.isNotBlank() } ?: titleEn!!
         url = slug
         title = mainTitle
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         author = authorOrStudio?.takeIf { it.isNotBlank() }
         genre = genres?.joinToString()
         description = buildString {
@@ -36,9 +36,9 @@ class WorkDto(
             }
         }
         status = when (this@WorkDto.status) {
-            "مستمر" -> SManga.ONGOING
-            "مكتمل" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "مستمر" -> SManga.Status.ONGOING
+            "مكتمل" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         memo = buildJsonObject { put(DespairManga.WORK_ID, id) }
     }
@@ -53,12 +53,12 @@ class ChapterDto(
     @SerialName("created_at") private val createdAt: String? = null,
 ) {
     fun toSChapter(slug: String) = SChapter.create().apply {
-        val number = chapterNumber.toString().removeSuffix(".0")
+        val number = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
         val chapterName = title?.takeIf { it.isNotBlank() } ?: "الفصل $number"
         url = "/series/$slug/main/ch/$number"
         name = if (isFree == false) "🔒 $chapterName" else chapterName
-        chapter_number = chapterNumber.toFloat()
-        date_upload = Instant.tryParse(createdAt)
+        chapterNumber = this@ChapterDto.chapterNumber.toFloat()
+        dateUpload = Instant.tryParse(createdAt)
         memo = buildJsonObject { put(DespairManga.CHAPTER_ID, id) }
     }
 }

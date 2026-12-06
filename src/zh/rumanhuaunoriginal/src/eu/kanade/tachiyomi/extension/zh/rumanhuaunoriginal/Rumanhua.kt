@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.zh.rumanhuaunoriginal
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
@@ -31,9 +31,9 @@ import java.time.format.DateTimeFormatter
 @Source
 abstract class Rumanhua : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getList("custom/top", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getList("custom/top", page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getList("custom/update", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getList("custom/update", page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -56,7 +56,7 @@ abstract class Rumanhua : KeiSource() {
                 setUrlWithoutDomain(item.selectFirst("a")!!.absUrl("href"))
                 title = item.selectFirst(".title")!!.text()
                 author = item.selectFirst(".bottom")?.ownText()?.ifEmpty { null }
-                thumbnail_url = item.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = item.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, document.selectFirst("a[href$=/page/${page + 1}]") != null)
@@ -71,10 +71,10 @@ abstract class Rumanhua : KeiSource() {
             else -> return null
         }
         val manga = SManga.create().apply { this.url = mangaPath }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -86,7 +86,7 @@ abstract class Rumanhua : KeiSource() {
         val details = SManga.create().apply {
             url = manga.url
             title = info.selectFirst(".title")!!.text()
-            thumbnail_url = document.selectFirst(".detailTop img.cover")?.absUrl("src")
+            thumbnailUrl = document.selectFirst(".detailTop img.cover")?.absUrl("src")
             author = fields["作者"]?.ifEmpty { null }
             genre = fields["类型"]?.split(" ")?.filter { it.isNotEmpty() }?.joinToString()?.ifEmpty { null }
             description = MarkdownDescription.Builder()
@@ -100,7 +100,7 @@ abstract class Rumanhua : KeiSource() {
                 name = link.text()
             }
         }.reversed()
-        chapterList.firstOrNull()?.date_upload = DATE_FORMAT.tryParseDate(
+        chapterList.firstOrNull()?.dateUpload = DATE_FORMAT.tryParseDate(
             document.selectFirst("#chapter .top span")?.text()?.substringAfter("："),
             ZoneId.of("Asia/Shanghai"),
         )

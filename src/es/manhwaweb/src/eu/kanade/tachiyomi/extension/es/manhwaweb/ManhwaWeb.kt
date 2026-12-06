@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.es.manhwaweb
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -21,7 +21,7 @@ abstract class ManhwaWeb : KeiSource() {
 
     private val apiUrl = "https://api.manhwaweb.com"
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val result = client.get("$apiUrl/manhwa/nuevos", Fetch.XHR).parseAs<PayloadPopularDto>()
         val mangas = (result.data.weekly + result.data.total)
             .distinctBy { it.slug }
@@ -31,7 +31,7 @@ abstract class ManhwaWeb : KeiSource() {
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val result = client.get("$apiUrl/latest/new-manhwa", Fetch.XHR).parseAs<PayloadLatestDto>()
         val mangas = (result.data.esp + result.data.raw18 + result.data.esp18)
             .distinctBy { it.slug }
@@ -90,7 +90,7 @@ abstract class ManhwaWeb : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -106,7 +106,7 @@ abstract class ManhwaWeb : KeiSource() {
 
     private fun parseChapterList(comic: ComicDetailsDto) = comic.chapters
         .flatMap { chapter -> chapter.versions.mapNotNull { it.toSChapter(chapter.number, comic.id, comic.slug) } }
-        .sortedByDescending { it.chapter_number }
+        .sortedByDescending { it.chapterNumber }
 
     private fun ChapterVersionDto.toSChapter(number: Float, id: String, realId: String): SChapter? {
         // Unreleased chapters have no date
@@ -114,8 +114,8 @@ abstract class ManhwaWeb : KeiSource() {
 
         return SChapter.create().apply {
             name = "Capítulo ${number.toString().removeSuffix(".0")}"
-            chapter_number = number
-            date_upload = date
+            chapterNumber = number
+            dateUpload = date
             setUrlWithoutDomain(link.replace(id, realId))
             scanlator = if (joint.isEmpty()) {
                 "ManhwaWeb Bot"

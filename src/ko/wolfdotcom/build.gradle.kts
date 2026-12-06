@@ -8,7 +8,6 @@ keiyoushi {
     name = "Wolf.com"
     versionCode = 2
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         name = "늑대닷컴 - 웹툰"

@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.zh.iqiyi
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -25,7 +25,7 @@ class PopularComicDto(
     fun toSManga() = SManga.create().apply {
         url = "/detail_$comicId.html"
         title = this@PopularComicDto.title
-        thumbnail_url = pic
+        thumbnailUrl = pic
     }
 }
 
@@ -53,7 +53,7 @@ class SearchComicDto(
     fun toSManga() = SManga.create().apply {
         url = "/detail_$id.html"
         title = this@SearchComicDto.title
-        thumbnail_url = imageUrl
+        thumbnailUrl = imageUrl
     }
 }
 
@@ -71,15 +71,15 @@ class ComicDetailDto(
     fun toSManga() = SManga.create().apply {
         url = "/detail_$comicId.html"
         title = this@ComicDetailDto.title
-        thumbnail_url = pic
+        thumbnailUrl = pic
         author = authorsName
         artist = authorsName
         genre = comicTags.filter { it.isNotBlank() }.joinToString()
         description = brief
         status = when (serializeStatus) {
-            1 -> SManga.ONGOING
-            2 -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            1 -> SManga.Status.ONGOING
+            2 -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         initialized = true
     }
@@ -98,7 +98,7 @@ class EpisodeDto(
     fun toSChapter() = SChapter.create().apply {
         url = "/reader/${comicId}_$episodeId.html"
         name = "$episodeOrder $episodeTitle"
-        date_upload = firstOnlineTime
+        dateUpload = firstOnlineTime
     }
 }
 

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.fr.scanhentaimenu
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -33,7 +33,7 @@ class MangaItem(
     fun toSManga(baseUrl: String): SManga = SManga.create().apply {
         url = slug
         title = this@MangaItem.title.trim()
-        thumbnail_url = getCoverUrl(baseUrl, coverPath)
+        thumbnailUrl = getCoverUrl(baseUrl, coverPath)
     }
 }
 
@@ -72,12 +72,12 @@ class MangaDetail(
             .joinToString()
             .ifBlank { null }
         status = when (this@MangaDetail.status?.uppercase()) {
-            "ONGOING" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            "HIATUS" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ONGOING" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
-        thumbnail_url = getCoverUrl(baseUrl, coverPath)
+        thumbnailUrl = getCoverUrl(baseUrl, coverPath)
     }
 }
 
@@ -97,7 +97,7 @@ class ChapterItem(
 ) {
     fun toSChapter(): SChapter = SChapter.create().apply {
         url = id
-        val numberStr = chapterNumber?.let {
+        val numberStr = this@ChapterItem.chapterNumber?.let {
             if (it % 1.0 == 0.0) it.toInt().toString() else it.toString()
         }
         val defaultName = if (numberStr != null) "Chapitre $numberStr" else "Chapitre"
@@ -108,8 +108,8 @@ class ChapterItem(
             }
             else -> title.trim()
         }
-        chapter_number = chapterNumber?.toFloat() ?: -1f
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = this@ChapterItem.chapterNumber?.toFloat() ?: -1f
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

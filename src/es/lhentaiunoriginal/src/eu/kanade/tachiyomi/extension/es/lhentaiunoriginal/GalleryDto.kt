@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.lhentaiunoriginal
 
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -23,12 +23,12 @@ class GalleryDto(
         title = this@GalleryDto.title
         author = this@GalleryDto.author?.takeUnless { it == UNKNOWN_AUTHOR }
         genre = genres.joinToString().ifEmpty { null }
-        status = if (this@GalleryDto.status == "Completed") SManga.COMPLETED else SManga.UNKNOWN
-        thumbnail_url = coverUrl?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
+        status = if (this@GalleryDto.status == "Completed") SManga.Status.COMPLETED else SManga.Status.UNKNOWN
+        thumbnailUrl = coverUrl?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         description = MarkdownDescription.Builder()
             .info(info)
             .field("Páginas", pages.toString())
             .build()
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 }

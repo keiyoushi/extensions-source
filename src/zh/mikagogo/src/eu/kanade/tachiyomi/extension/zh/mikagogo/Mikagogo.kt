@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.extension.zh.mikagogo
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -35,9 +35,9 @@ import java.util.Locale
 @Source
 abstract class Mikagogo : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getPostList(page, "0", "views")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getPostList(page, "0", "views")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getPostList(page, "0", "date")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getPostList(page, "0", "date")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val category = filters.firstInstance<CategoryFilter>().selected
@@ -74,7 +74,7 @@ abstract class Mikagogo : KeiSource() {
         SManga.create().apply {
             url = item.selectFirst("a")!!.absUrl("href").toHttpUrl().pathSegments[0]
             this.title = title
-            thumbnail_url = item.selectFirst("img.cardImage")?.absUrl("data-original")
+            thumbnailUrl = item.selectFirst("img.cardImage")?.absUrl("data-original")
         }
     }
 
@@ -82,10 +82,10 @@ abstract class Mikagogo : KeiSource() {
         if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host) return null
         val id = url.pathSegments[0].takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return null
         val manga = SManga.create().apply { this.url = id }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -99,14 +99,14 @@ abstract class Mikagogo : KeiSource() {
             description = MarkdownDescription.Builder()
                 .description(content.clone().apply { select(NOT_DESCRIPTION).remove() })
                 .build()
-            thumbnail_url = content.selectFirst("img")?.absUrl("src")
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            thumbnailUrl = content.selectFirst("img")?.absUrl("src")
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {
             url = manga.url
             name = "Gallery"
-            date_upload = DATE_FORMAT.tryParseDateTime(document.selectFirst(".kz-post-meta > span:matchesOwn(^\\d{4}-)")?.text(), ZONE)
+            dateUpload = DATE_FORMAT.tryParseDateTime(document.selectFirst(".kz-post-meta > span:matchesOwn(^\\d{4}-)")?.text(), ZONE)
         }
         return SMangaUpdate(manga, listOf(chapter))
     }

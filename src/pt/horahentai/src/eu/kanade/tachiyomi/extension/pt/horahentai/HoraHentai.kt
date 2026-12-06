@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.extension.pt.horahentai
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -31,9 +31,9 @@ abstract class HoraHentai : KeiSource() {
         rateLimit(2) { !it.encodedPath.startsWith("/wp-content/uploads/") }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchListing("$baseUrl/popular/", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchListing("$baseUrl/popular/", page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchListing("$baseUrl/", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchListing("$baseUrl/", page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -50,7 +50,7 @@ abstract class HoraHentai : KeiSource() {
         return when {
             tag.isNotEmpty() -> fetchListing("$baseUrl/tag/$tag/", page)
             category.isNotEmpty() -> fetchListing("$baseUrl/category/$category/", page)
-            else -> getLatestUpdates(page)
+            else -> getLatestMangaList(page)
         }
     }
 
@@ -63,7 +63,7 @@ abstract class HoraHentai : KeiSource() {
             SManga.create().apply {
                 url = element.absUrl("href").toHttpUrl().encodedPath
                 title = element.attr("title")
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
             }
         }
 
@@ -79,12 +79,12 @@ abstract class HoraHentai : KeiSource() {
 
         val manga = SManga.create().apply { this.url = "/$slug/" }
 
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false)
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false)
             .manga()
             .apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -100,13 +100,13 @@ abstract class HoraHentai : KeiSource() {
         val updatedManga = SManga.create().apply {
             url = manga.url
             title = document.selectFirst("h1.post-titulo")!!.text()
-            thumbnail_url = document.selectFirst(".post-capa img")?.absUrl("src")
+            thumbnailUrl = document.selectFirst(".post-capa img")?.absUrl("src")
             description = document.selectFirst("h1.post-titulo + .form-group")?.text()
             genre = document.select("ul.post-itens a[href*=/category/] .postTagNome, ul.post-itens a[href*=/tag/] .postTagNome")
                 .joinToString { it.text() }
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             // Galleries are a series that can still receive chapters, unlike a single post.
-            update_strategy = if (galleries.isEmpty()) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
+            updateStrategy = if (galleries.isEmpty()) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
         }
 
         val chapters = when {
@@ -114,8 +114,8 @@ abstract class HoraHentai : KeiSource() {
                 SChapter.create().apply {
                     url = manga.url
                     name = "Capítulo"
-                    chapter_number = 1F
-                    date_upload = date
+                    chapterNumber = 1F
+                    dateUpload = date
                 },
             )
             else -> galleries.mapNotNull { it.toSChapter(manga.url, date) }.reversed()
@@ -137,8 +137,8 @@ abstract class HoraHentai : KeiSource() {
                 chapterTitle.isEmpty() -> label
                 else -> "$label: $chapterTitle"
             }
-            chapter_number = CHAPTER_NUMBER_REGEX.find(label)?.groupValues?.get(1)?.toFloatOrNull() ?: -1F
-            date_upload = date
+            chapterNumber = CHAPTER_NUMBER_REGEX.find(label)?.groupValues?.get(1)?.toFloatOrNull() ?: -1F
+            dateUpload = date
         }
     }
 

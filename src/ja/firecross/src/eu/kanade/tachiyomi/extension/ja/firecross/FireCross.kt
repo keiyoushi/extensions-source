@@ -5,10 +5,6 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.clipstudioreader.ClipStudioReaderInterceptor
 import keiyoushi.lib.clipstudioreader.fetchPages
@@ -16,7 +12,11 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
@@ -53,21 +53,21 @@ abstract class FireCross :
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(ClipStudioReaderInterceptor())
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/ebook/comics?sort=1&page=$page", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("ul.seriesList li.seriesList_item").map {
             SManga.create().apply {
                 val list = it.selectFirst("a.seriesList_itemTitle")!!
                 setUrlWithoutDomain(list.absUrl("href"))
                 title = list.text()
-                thumbnail_url = it.selectFirst("img.series-list-img")?.absUrl("src")
+                thumbnailUrl = it.selectFirst("img.series-list-img")?.absUrl("src")
             }
         }
         val hasNextPage = document.selectFirst("a.pagination-btn--next") != null
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/search".toHttpUrl().newBuilder().apply {
@@ -82,7 +82,7 @@ abstract class FireCross :
         val mangas = document.select("ul.seriesList#search-result li.seriesList_item").map {
             SManga.create().apply {
                 title = it.selectFirst("a.seriesList_itemTitle")!!.text()
-                thumbnail_url = it.selectFirst("img.series-list-img")?.absUrl("src")
+                thumbnailUrl = it.selectFirst("img.series-list-img")?.absUrl("src")
                 setUrlWithoutDomain(it.selectFirst("a.btn-search-result[href*=/ebook/series/]")!!.absUrl("href"))
             }
         }
@@ -96,7 +96,7 @@ abstract class FireCross :
         return parseDetails(client.get(url, Fetch.DOCUMENT).asJsoup()).apply { this.url = url.encodedPath }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -128,7 +128,7 @@ abstract class FireCross :
                 SChapter.create().apply {
                     url = element.attr("data-id")
                     name = if (isLocked) "🔒 $title" else title
-                    date_upload = dateFormat.tryParseDate(releaseDate)
+                    dateUpload = dateFormat.tryParseDate(releaseDate)
                     memo = buildJsonObject {
                         if (isLocked) put("locked", true) else put("token", token)
                     }
@@ -147,7 +147,7 @@ abstract class FireCross :
         author = document.select("ul.ebook-series-author li").joinToString { it.text() }
         description = document.selectFirst("p.ebook-series-synopsis")?.textOrNull()
         genre = document.select("div.book-genre a").joinToString { it.text() }
-        thumbnail_url = document.selectFirst("img.ebook-series-img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("img.ebook-series-img")?.absUrl("src")
     }
 
     override fun getChapterUrl(chapter: SChapter): String = runBlocking { fetchReaderUrl(chapter) }

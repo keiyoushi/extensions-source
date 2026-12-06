@@ -4,15 +4,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -33,13 +33,13 @@ abstract class Comivex :
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get("$baseUrl/explore/?sort_by=Views&results=$page&ajax=1", Fetch.DOCUMENT).exploreParse()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get("$baseUrl/explore/?sort_by=Views&results=$page&ajax=1", Fetch.DOCUMENT).exploreParse()
 
     // =============================== Latest ===============================
     // /latest/ orders by chapter publication; /explore/?sort_by=Updated
     // orders by metadata mtime and surfaces stale series.
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val mangas = client.get("$baseUrl/latest/", Fetch.DOCUMENT).asJsoup().select("article.u-card")
             .mapNotNull(::parseLatestCard)
             .distinctBy { it.url }
@@ -52,7 +52,7 @@ abstract class Comivex :
         return SManga.create().apply {
             setUrlWithoutDomain(link.attr("abs:href"))
             title = name
-            thumbnail_url = card.selectFirst("img.u-card__img")?.attr("abs:src")
+            thumbnailUrl = card.selectFirst("img.u-card__img")?.attr("abs:src")
         }
     }
 
@@ -97,7 +97,7 @@ abstract class Comivex :
             SManga.create().apply {
                 setUrlWithoutDomain(url)
                 title = name
-                thumbnail_url = card.selectFirst("img")?.attr("abs:src")
+                thumbnailUrl = card.selectFirst("img")?.attr("abs:src")
             }
         }
         return MangasPage(mangas, mangas.isNotEmpty())
@@ -105,7 +105,7 @@ abstract class Comivex :
 
     // =========================== Manga Details ============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -118,7 +118,7 @@ abstract class Comivex :
             author = document.selectFirst(".md-author span")?.text()
             description = document.selectFirst("#synopsis")?.text()
             genre = document.select(".md-genres a.md-genre-pill").joinToString(", ") { it.text() }
-            thumbnail_url = document.selectFirst(".md-cover-wrap img.md-cover")?.attr("abs:src")
+            thumbnailUrl = document.selectFirst(".md-cover-wrap img.md-cover")?.attr("abs:src")
             status = parseStatus(document.selectFirst(".md-status")?.text())
         }
 
@@ -126,20 +126,20 @@ abstract class Comivex :
             SChapter.create().apply {
                 setUrlWithoutDomain(element.selectFirst("a.ch-link")!!.attr("abs:href"))
                 name = element.selectFirst(".ch-num")?.text() ?: ""
-                date_upload = parseRelativeDate(element.selectFirst(".ch-date")?.text() ?: "")
+                dateUpload = parseRelativeDate(element.selectFirst(".ch-date")?.text() ?: "")
             }
         }
 
         return SMangaUpdate(details, chapterList)
     }
 
-    private fun parseStatus(status: String?): Int {
-        val lower = status?.lowercase() ?: return SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status {
+        val lower = status?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            "ongoing" in lower -> SManga.ONGOING
-            "completed" in lower -> SManga.COMPLETED
-            "hiatus" in lower -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" in lower -> SManga.Status.ONGOING
+            "completed" in lower -> SManga.Status.COMPLETED
+            "hiatus" in lower -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

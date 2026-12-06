@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.id.komikucom
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
 import kotlinx.coroutines.async
@@ -32,7 +32,7 @@ abstract class KomikuCom : KeiSource() {
 
     // ------------------------- Browse (Popular) -------------------------
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseComicListResponse(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseComicListResponse(
         client.get(
             "$apiUrl/comics".toHttpUrl().newBuilder()
                 .addQueryParameter("sort", "popular")
@@ -44,7 +44,7 @@ abstract class KomikuCom : KeiSource() {
 
     // ------------------------- Latest -------------------------
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseComicListResponse(
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseComicListResponse(
         client.get(
             "$apiUrl/comics".toHttpUrl().newBuilder()
                 .addQueryParameter("sort", "update")
@@ -104,7 +104,7 @@ abstract class KomikuCom : KeiSource() {
 
     // ------------------------- Detail + Chapters -------------------------
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

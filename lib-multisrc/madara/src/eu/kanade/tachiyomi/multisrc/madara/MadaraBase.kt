@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.multisrc.madara
 
 import android.util.Base64
 import eu.kanade.tachiyomi.network.HttpException
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getStringOrNull
@@ -166,7 +166,7 @@ abstract class MadaraBase : KeiSource() {
         ?: manga.url.takeIf { !it.all(Char::isDigit) }?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         ?: postUrl(mangaId(manga) ?: manga.url).toString()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -232,8 +232,8 @@ abstract class MadaraBase : KeiSource() {
             .apply { descriptionParagraphs(document).forEach(::markdown) }
             .altTitles(listOfNotNull(alternative), intl["alt_names_heading"].removeSuffix(":"))
             .build()
-        thumbnail_url = document.selectFirst(mangaDetailsSelectorThumbnail)?.let { processThumbnail(imageFromElement(it)) }
-        status = document.select(mangaDetailsSelectorStatus).lastOrNull()?.text()?.toStatus() ?: SManga.UNKNOWN
+        thumbnailUrl = document.selectFirst(mangaDetailsSelectorThumbnail)?.let { processThumbnail(imageFromElement(it)) }
+        status = document.select(mangaDetailsSelectorStatus).lastOrNull()?.text()?.toStatus() ?: SManga.Status.UNKNOWN
         val genres = document.select(mangaDetailsSelectorGenre).mapNotNull { element ->
             val href = element.attr("abs:href").takeIf(String::isNotBlank) ?: return@mapNotNull null
             val path = href.toHttpUrl().encodedPath
@@ -339,7 +339,7 @@ abstract class MadaraBase : KeiSource() {
         return SManga.create().apply {
             url = id.takeIf { it.isNotEmpty() && supportsPostId } ?: mangaPath
             title = archiveTitleSelector?.let { element.selectFirst(it)?.text() } ?: link.text()
-            thumbnail_url = element.selectFirst("img")?.let { processThumbnail(imageFromElement(it), true) }
+            thumbnailUrl = element.selectFirst("img")?.let { processThumbnail(imageFromElement(it), true) }
             memo = mangaMemo(mangaPath, emptyList())
         }
     }
@@ -362,7 +362,7 @@ abstract class MadaraBase : KeiSource() {
         return SChapter.create().apply {
             this.url = slug
             name = chapterNameSelector?.let { element.selectFirst(it)?.text() } ?: link.text()
-            date_upload = parseChapterDate(
+            dateUpload = parseChapterDate(
                 element.selectFirst("img:not(.thumb)")?.attr("alt")?.takeIf(String::isNotBlank)
                     ?: element.selectFirst("span a")?.attr("title")?.takeIf(String::isNotBlank)
                     ?: element.selectFirst(chapterDateSelector)?.text(),
@@ -508,14 +508,14 @@ abstract class MadaraBase : KeiSource() {
             ?: images.maxOfOrNull { it.first() }
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val id = mangaId(manga) ?: return emptyList()
         val genres = relatedGenres(manga)
         if (genres.isEmpty()) return emptyList()
-        return fetchRelatedMangaList(id, genres)
+        return getRelatedMangaList(id, genres)
     }
 
-    protected abstract suspend fun fetchRelatedMangaList(id: String, genres: List<GenreRoute>): List<SManga>
+    protected abstract suspend fun getRelatedMangaList(id: String, genres: List<GenreRoute>): List<SManga>
 
     protected fun memoGenres(manga: SManga): List<GenreRoute> = manga.memo["genres"].genreRoutes()
 
@@ -570,12 +570,12 @@ abstract class MadaraBase : KeiSource() {
         "abandonné", "заброшено", "annulé",
     )
 
-    protected fun String.toStatus(): Int = when {
-        completedStatus.any { contains(it, true) } -> SManga.COMPLETED
-        ongoingStatus.any { contains(it, true) } -> SManga.ONGOING
-        hiatusStatus.any { contains(it, true) } -> SManga.ON_HIATUS
-        cancelledStatus.any { contains(it, true) } -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    protected fun String.toStatus(): SManga.Status = when {
+        completedStatus.any { contains(it, true) } -> SManga.Status.COMPLETED
+        ongoingStatus.any { contains(it, true) } -> SManga.Status.ONGOING
+        hiatusStatus.any { contains(it, true) } -> SManga.Status.ON_HIATUS
+        cancelledStatus.any { contains(it, true) } -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     protected open val chapterDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH)

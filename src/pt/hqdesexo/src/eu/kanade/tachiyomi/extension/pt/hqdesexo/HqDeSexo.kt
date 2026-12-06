@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.extension.pt.hqdesexo
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -34,9 +34,9 @@ abstract class HqDeSexo : KeiSource() {
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == host }
 
     // The site's ranking is a single page with its 10 most viewed comics
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchList("$baseUrl/topviews/")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchList("$baseUrl/topviews/")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchList(if (page == 1) "$baseUrl/" else "$baseUrl/$page/")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchList(if (page == 1) "$baseUrl/" else "$baseUrl/$page/")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val category = filters.firstInstanceOrNull<CategoryFilter>()?.selected
@@ -48,7 +48,7 @@ abstract class HqDeSexo : KeiSource() {
                     .build()
                     .toString()
             category != null -> if (page == 1) "$baseUrl/categoria/$category/" else "$baseUrl/categoria/$category/$page/"
-            else -> return getLatestUpdates(page)
+            else -> return getLatestMangaList(page)
         }
 
         return fetchList(url)
@@ -62,7 +62,7 @@ abstract class HqDeSexo : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = card.selectFirst(".img img")?.absUrl("src")
+                thumbnailUrl = card.selectFirst(".img img")?.absUrl("src")
             }
         }
 
@@ -75,12 +75,12 @@ abstract class HqDeSexo : KeiSource() {
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         return document.toSManga().apply {
             this.url = url.encodedPath
-            thumbnail_url = document.selectFirst(PAGE_SELECTOR)?.absUrl("src")
+            thumbnailUrl = document.selectFirst(PAGE_SELECTOR)?.absUrl("src")
             initialized = true
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -97,7 +97,7 @@ abstract class HqDeSexo : KeiSource() {
             SChapter.create().apply {
                 url = manga.url
                 name = if (isPreview) "Prévia" else "Capítulo Único"
-                date_upload = DATE_FORMAT.tryParseDate(document.selectFirst(".datapost")?.text())
+                dateUpload = DATE_FORMAT.tryParseDate(document.selectFirst(".datapost")?.text())
             }.let(::listOf)
         }
 
@@ -120,7 +120,7 @@ abstract class HqDeSexo : KeiSource() {
             .distinctBy { it.lowercase() }
             .joinToString()
             .ifEmpty { null }
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()

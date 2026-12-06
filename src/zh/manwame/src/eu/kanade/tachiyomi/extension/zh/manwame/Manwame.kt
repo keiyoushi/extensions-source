@@ -3,16 +3,16 @@ package eu.kanade.tachiyomi.extension.zh.manwame
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
@@ -44,9 +44,9 @@ abstract class Manwame : KeiSource() {
         rateLimit(2) { it.host == host }
     }
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", FilterList(OrderFilter()))
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList(OrderFilter()))
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", FilterList(OrderFilter(1)))
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", FilterList(OrderFilter(1)))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val order = filters.firstInstance<OrderFilter>().value
@@ -81,10 +81,10 @@ abstract class Manwame : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "book") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
         val manga = SManga.create().apply { this.url = "/book/$slug" }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga().apply { this.url = manga.url }
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga().apply { this.url = manga.url }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -97,15 +97,15 @@ abstract class Manwame : KeiSource() {
     private fun mangaDetailsParse(document: Document) = SManga.create().apply {
         val profile = document.selectFirst(".comic-profile")!!
         title = profile.selectFirst("h1")!!.text()
-        thumbnail_url = profile.selectFirst(".profile-cover img")?.absUrl("src")
+        thumbnailUrl = profile.selectFirst(".profile-cover img")?.absUrl("src")
         author = profile.info("作者")?.takeIf { it != "未知" }
         genre = (listOfNotNull(profile.info("地区")) + document.select(".tag-strip a").map { it.text() })
             .joinToString().ifEmpty { null }
         status = when (profile.info("状态")) {
-            "连载中" -> SManga.ONGOING
-            "已完结" -> SManga.COMPLETED
-            "已下架" -> SManga.LICENSED
-            else -> SManga.UNKNOWN
+            "连载中" -> SManga.Status.ONGOING
+            "已完结" -> SManga.Status.COMPLETED
+            "已下架" -> SManga.Status.LICENSED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".intro-text"))
@@ -118,7 +118,7 @@ abstract class Manwame : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
                 name = element.text()
-                if (index == 0) date_upload = updated
+                if (index == 0) dateUpload = updated
             }
         }
     }
@@ -156,7 +156,7 @@ abstract class Manwame : KeiSource() {
         val link = selectFirst("h3 a")!!
         setUrlWithoutDomain(link.absUrl("href"))
         title = link.text()
-        thumbnail_url = selectFirst("img")?.absUrl("src")
+        thumbnailUrl = selectFirst("img")?.absUrl("src")
     }
 
     companion object {

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.shadowmanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -39,12 +39,12 @@ class Series(
     fun toSManga() = SManga.create().apply {
         title = this@Series.title
         url = id.toString()
-        thumbnail_url = this@Series.thumbnailUrl
+        thumbnailUrl = this@Series.thumbnailUrl
     }
 
     fun toSMangaDetails() = SManga.create().apply {
         title = this@Series.title
-        thumbnail_url = this@Series.thumbnailUrl
+        thumbnailUrl = this@Series.thumbnailUrl
         description = this@Series.description
         author = this@Series.author
         genre = genres?.split(",")?.joinToString { it.trim() }
@@ -53,11 +53,11 @@ class Series(
 
     fun getGenreList(): List<String> = genres.orEmpty().split(",").map { it.trim() }
 
-    private fun String?.parseStatus(): Int = when (this?.lowercase()) {
-        "en curso" -> SManga.ONGOING
-        "completado" -> SManga.COMPLETED
-        "pausada" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+    private fun String?.parseStatus(): SManga.Status = when (this?.lowercase()) {
+        "en curso" -> SManga.Status.ONGOING
+        "completado" -> SManga.Status.COMPLETED
+        "pausada" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 }
 
@@ -71,13 +71,13 @@ class Chapter(
     fun toSChapter(mangaId: Int) = SChapter.create().apply {
         name = buildString {
             append("Cap. ")
-            append(chapterNumber.toString().removeSuffix(".0"))
+            append(this@Chapter.chapterNumber.toString().removeSuffix(".0"))
             title?.let {
                 append(" - $it")
             }
         }
         url = "$mangaId/$id"
-        date_upload = Instant.tryParse(uploadDate)
+        dateUpload = Instant.tryParse(uploadDate)
     }
 }
 
@@ -114,7 +114,7 @@ class AdultSeriesItem(
     fun toSManga() = SManga.create().apply {
         title = this@AdultSeriesItem.title
         url = if ((externo || id == 0) && smId != null) "ext/$smId" else id.toString()
-        thumbnail_url = this@AdultSeriesItem.thumbnailUrl
+        thumbnailUrl = this@AdultSeriesItem.thumbnailUrl
     }
 
     fun getGenreList(): List<String> = genres.orEmpty().split(",").map { it.trim() }
@@ -133,10 +133,10 @@ class OneshotDetails(
 ) {
     fun toSMangaDetails() = SManga.create().apply {
         title = this@OneshotDetails.title
-        thumbnail_url = this@OneshotDetails.thumbnailUrl
+        thumbnailUrl = this@OneshotDetails.thumbnailUrl
         description = this@OneshotDetails.description
         author = this@OneshotDetails.author
         genre = genres?.split(",")?.joinToString { it.trim() }
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
     }
 }

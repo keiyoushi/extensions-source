@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.pt.karikari
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -17,7 +17,7 @@ class WorkDto(
     fun toSManga() = SManga.create().apply {
         url = "/obra/$slug"
         title = titulo
-        thumbnail_url = capaVerticalPath
+        thumbnailUrl = capaVerticalPath
     }
 }
 
@@ -62,7 +62,7 @@ class WorkDetailsDto(
     fun toSManga() = SManga.create().apply {
         url = "/obra/$slug"
         title = titulo
-        thumbnail_url = capaVerticalPath
+        thumbnailUrl = capaVerticalPath
         author = usuarios?.nome
         description = MarkdownDescription.Builder()
             .description(descricao)
@@ -70,11 +70,11 @@ class WorkDetailsDto(
             .build()
         genre = listOfNotNull(generoPrincipal?.nome, generoSecundario?.nome).joinToString().ifEmpty { null }
         status = when (this@WorkDetailsDto.status) {
-            "Em produção" -> SManga.ONGOING
-            "Finalizado" -> SManga.COMPLETED
-            "Hiato" -> SManga.ON_HIATUS
-            "Cancelado" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "Em produção" -> SManga.Status.ONGOING
+            "Finalizado" -> SManga.Status.COMPLETED
+            "Hiato" -> SManga.Status.ON_HIATUS
+            "Cancelado" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -107,8 +107,8 @@ class ChapterDto(
     fun toSChapter(number: Int, locked: Boolean) = SChapter.create().apply {
         url = "/ler/$slug"
         name = (if (locked) "🔒 " else "") + listOfNotNull("Capítulo $number", titulo?.takeIf { it.isNotBlank() }).joinToString(": ")
-        chapter_number = number.toFloat()
-        date_upload = Instant.tryParse(dataDeLancamento ?: createdAt)
+        chapterNumber = number.toFloat()
+        dateUpload = Instant.tryParse(dataDeLancamento ?: createdAt)
     }
 }
 

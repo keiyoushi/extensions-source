@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.th.mangathnet
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
@@ -48,7 +48,7 @@ class LibraryEntryDto(
     fun toSManga() = SManga.create().apply {
         url = "/$contentType/$slug"
         title = this@LibraryEntryDto.title
-        thumbnail_url = coverUrl?.let { CDN_URL + it.removePrefix("/api/assets") }
+        thumbnailUrl = coverUrl?.let { CDN_URL + it.removePrefix("/api/assets") }
     }
 }
 
@@ -63,17 +63,17 @@ class SeriesDto(
     fun toSManga(path: String, info: JsonLdSeriesDto, artist: String?) = SManga.create().apply {
         url = path
         title = info.name!!
-        thumbnail_url = info.image?.replace(RESIZED_IMAGE_REGEX, "$1")
+        thumbnailUrl = info.image?.replace(RESIZED_IMAGE_REGEX, "$1")
         author = info.author?.name
         this.artist = artist
         genre = (listOf(path.split('/')[1].replaceFirstChar { it.uppercase() }) + tags)
             .distinctBy { it.lowercase() }
             .joinToString()
         status = when (info.creativeWorkStatus) {
-            "ongoing" -> SManga.ONGOING
-            "complete" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "complete" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(synopsis)
@@ -95,10 +95,10 @@ class ChapterDto(
 ) {
     fun toSChapter(locked: Boolean) = SChapter.create().apply {
         url = "/chapter/$id"
-        val label = title?.takeIf { it.isNotEmpty() } ?: "Chapter ${chapterNumber.toString().removeSuffix(".0")}"
+        val label = title?.takeIf { it.isNotEmpty() } ?: "Chapter ${this@ChapterDto.chapterNumber.toString().removeSuffix(".0")}"
         name = if (locked) "🔒 $label" else label
-        chapter_number = chapterNumber
-        date_upload = DATE_FORMAT.tryParseDateTime(publishedAt, ZoneOffset.UTC)
+        chapterNumber = this@ChapterDto.chapterNumber
+        dateUpload = DATE_FORMAT.tryParseDateTime(publishedAt, ZoneOffset.UTC)
     }
 }
 

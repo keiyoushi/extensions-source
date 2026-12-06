@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.fsicomics
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -57,6 +57,6 @@ fun WPPostDto.toSManga(): SManga {
     return SManga.create().apply {
         title = renderedTitle
         url = link.toHttpUrl().encodedPath
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
     }
 }

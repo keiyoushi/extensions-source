@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.es.animebbg
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -27,10 +27,10 @@ import kotlin.time.Instant
 @Source
 abstract class AnimeBbg : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
     // The catalogue's own order: recently updated first
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/obras/".toHttpUrl().newBuilder()
             .addQueryParameter("order", "updated")
             .addQueryParameter("page", page.toString())
@@ -66,11 +66,11 @@ abstract class AnimeBbg : KeiSource() {
         val segments = url.pathSegments.filter { it.isNotEmpty() }
         if (!isSiteUrl(url) || segments.size < 2 || segments[0] != "obras" || !WORK_SEGMENT.matches(segments[1])) return null
         val manga = SManga.create().apply { this.url = "/obras/${segments[1]}/" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // The work page has the details and the first 100 chapters; the other chapters come 100 at a time
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -105,7 +105,7 @@ abstract class AnimeBbg : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = link.closest(".abbgBib-row, .search-comic")?.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = link.closest(".abbgBib-row, .search-comic")?.selectFirst("img")?.absUrl("src")
             }
         }
         // The pager has no next link on the last page, and pages past it show the last page again
@@ -126,11 +126,11 @@ abstract class AnimeBbg : KeiSource() {
                 select(".abbgFicha-chips a").map { it.text() }
             ).filter { it.isNotBlank() }.distinct().joinToString().ifEmpty { null }
         status = when (selectFirst(".abbgFicha-badges .abbgChip--status")?.classNames()?.firstOrNull { it.startsWith("is-") }) {
-            "is-ongoing" -> SManga.ONGOING
-            "is-completed" -> SManga.COMPLETED
-            "is-hiatus" -> SManga.ON_HIATUS
-            "is-cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "is-ongoing" -> SManga.Status.ONGOING
+            "is-completed" -> SManga.Status.COMPLETED
+            "is-hiatus" -> SManga.Status.ON_HIATUS
+            "is-cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         val rating = select(".abbgStats-item").firstOrNull { it.selectFirst(".abbgStats-lbl")?.text() == "Valoración" }
             ?.selectFirst(".abbgStats-num")?.text()?.replace(',', '.')?.toDoubleOrNull()?.takeIf { it > 0 }
@@ -139,7 +139,7 @@ abstract class AnimeBbg : KeiSource() {
             .description(selectFirst(".abbgFicha-synopsis .bbWrapper"))
             .altTitles(select(".abbgFicha-heroSub span").map { it.text() })
             .build()
-        thumbnail_url = selectFirst(".abbgFicha-cover img")?.absUrl("src")
+        thumbnailUrl = selectFirst(".abbgFicha-cover img")?.absUrl("src")
     }
 
     private fun Element.toSChapter() = SChapter.create().apply {
@@ -148,8 +148,8 @@ abstract class AnimeBbg : KeiSource() {
         val number = selectFirst(".abbgChRow-num")!!.ownText()
         val chapterTitle = selectFirst(".abbgChRow-title")?.ownText()?.ifBlank { null }
         name = if (chapterTitle != null) "$number: $chapterTitle" else number
-        chapter_number = CHAPTER_NUMBER.find(number)?.value?.toFloatOrNull() ?: -1f
-        date_upload = Instant.tryParse(selectFirst("time.abbgChRow-time")?.attr("datetime"))
+        chapterNumber = CHAPTER_NUMBER.find(number)?.value?.toFloatOrNull() ?: -1f
+        dateUpload = Instant.tryParse(selectFirst("time.abbgChRow-time")?.attr("datetime"))
         scanlator = selectFirst(".abbgChRow-secondary a[href*=/grupos/]")?.textOrNull()
     }
 

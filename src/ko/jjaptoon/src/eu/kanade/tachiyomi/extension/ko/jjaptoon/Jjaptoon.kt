@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ko.jjaptoon
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.textOrNull
@@ -32,9 +32,9 @@ abstract class Jjaptoon : KeiSource() {
         client.get(baseUrl, Fetch.DOCUMENT).use { it.request.url.toString() },
     )
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(popular = true)))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(popular = true)))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -63,7 +63,7 @@ abstract class Jjaptoon : KeiSource() {
     private fun mangaFromCard(card: Element) = SManga.create().apply {
         url = card.attr("href").substringAfterLast('/')
         title = card.selectFirst("h2, h3")!!.text()
-        thumbnail_url = card.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = card.selectFirst("img")?.absUrl("src")
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -76,12 +76,12 @@ abstract class Jjaptoon : KeiSource() {
             else -> return null
         }
         val manga = SManga.create().apply { this.url = seriesId }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/comics/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -101,17 +101,17 @@ abstract class Jjaptoon : KeiSource() {
         url = id
         title = heading.text()
         author = header.selectFirst("p:contains(작가) span")?.textOrNull()
-        thumbnail_url = document.selectFirst("img[src*=/covers/]")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("img[src*=/covers/]")?.absUrl("src")
         description = MarkdownDescription.Builder()
             .info(facts?.selectFirst("span")?.text(), facts?.selectFirst("span:contains(출처) strong")?.text())
             .description(document.selectFirst("h2:containsOwn(작품 소개) + p"))
             .build()
         genre = badges.drop(1).filterNot { it in DAYS }.joinToString().ifEmpty { null }
         status = when (badges.firstOrNull()) {
-            "연재" -> SManga.ONGOING
-            "완결" -> SManga.COMPLETED
-            "휴재" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "연재" -> SManga.Status.ONGOING
+            "완결" -> SManga.Status.COMPLETED
+            "휴재" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -120,7 +120,7 @@ abstract class Jjaptoon : KeiSource() {
         SChapter.create().apply {
             url = link.attr("data-chapter-list-id")
             name = lines.first()!!.text()
-            date_upload = dateFormat.tryParseDateTime(lines.getOrNull(1)?.text(), KOREA_ZONE)
+            dateUpload = dateFormat.tryParseDateTime(lines.getOrNull(1)?.text(), KOREA_ZONE)
         }
     }
 

@@ -4,15 +4,15 @@ import eu.kanade.tachiyomi.extension.all.mangadraft.dto.MangaDraftPageDTO
 import eu.kanade.tachiyomi.extension.all.mangadraft.dto.MangaDraftProjectDto
 import eu.kanade.tachiyomi.extension.all.mangadraft.dto.PagesByCategory
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.parseAs
@@ -29,7 +29,7 @@ import java.util.Locale
 abstract class MangaDraft : KeiSource() {
 
     // Popular
-    override suspend fun getPopularManga(page: Int): MangasPage = catalogParse(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = catalogParse(
         client.get(
             baseUrl.toHttpUrl().newBuilder().apply {
                 addPathSegment("api")
@@ -53,7 +53,7 @@ abstract class MangaDraft : KeiSource() {
                 SManga.create().apply {
                     setUrlWithoutDomain(it.url)
                     title = it.name
-                    thumbnail_url = it.avatar
+                    thumbnailUrl = it.avatar
                     description = it.description
                     genre = it.genres
                 }
@@ -64,7 +64,7 @@ abstract class MangaDraft : KeiSource() {
     }
 
     // latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage = catalogParse(
+    override suspend fun getLatestMangaList(page: Int): MangasPage = catalogParse(
         client.get(
             baseUrl.toHttpUrl().newBuilder().apply {
                 addPathSegment("api")
@@ -126,7 +126,7 @@ abstract class MangaDraft : KeiSource() {
 
     protected val regexWindowProject = Regex("""window\.project\s*=\s*(\{.*?\})\s*;""", RegexOption.DOT_MATCHES_ALL)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -163,10 +163,10 @@ abstract class MangaDraft : KeiSource() {
     }
 
     fun parseStatus(status: Int?) = when (status) {
-        0 -> SManga.ONGOING
-        1 -> SManga.COMPLETED
-        2 -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+        0 -> SManga.Status.ONGOING
+        1 -> SManga.Status.COMPLETED
+        2 -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     fun chapterListSelector() = "div.mt-7 div a:not(:has(img))"
@@ -188,15 +188,15 @@ abstract class MangaDraft : KeiSource() {
     }
 
     private fun chapterFromElement(element: Element, index: Int): SChapter = SChapter.create().apply {
-        chapter_number = index.toFloat()
-        name = "$chapter_number. ${element.selectFirst(".group-hover\\:text-secondary")?.text() ?: ""}"
+        chapterNumber = index.toFloat()
+        name = "$chapterNumber. ${element.selectFirst(".group-hover\\:text-secondary")?.text() ?: ""}"
 
         url = "${element.absUrl("href")}"
 
         val dateText = element.selectFirst("div>span")?.text()
         if (!dateText.isNullOrBlank()) {
             name = name.substringBefore(dateText)
-            date_upload = dateFormat.tryParseDate(dateText)
+            dateUpload = dateFormat.tryParseDate(dateText)
         }
     }
 

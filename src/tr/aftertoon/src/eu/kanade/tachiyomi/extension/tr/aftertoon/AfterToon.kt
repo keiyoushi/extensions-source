@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.tr.aftertoon
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.extractNextJsRsc
 import keiyoushi.utils.firstInstanceOrNull
@@ -34,12 +34,12 @@ abstract class AfterToon : KeiSource() {
         get() = headersBuilder().set("RSC", "1").build()
 
     // The home page ranks the series by views
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val series = getRsc("/").extractNextJs<List<PopularSeriesDto>>()!!
         return MangasPage(series.sortedByDescending { it.viewCount }.map { it.toSManga() }, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = MangasPage(getCatalog().allSeries.map { it.toSManga() }, false)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = MangasPage(getCatalog().allSeries.map { it.toSManga() }, false)
 
     // The catalogue holds every series on one page, and the site searches, filters and sorts it in the browser
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -76,11 +76,11 @@ abstract class AfterToon : KeiSource() {
         val slug = url.pathSegments.getOrNull(1)
         if (!url.isSite() || url.pathSegments[0] != "manga" || slug.isNullOrEmpty()) return null
         val manga = SManga.create().apply { this.url = "/manga/$slug" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // The series page has the details and the chapters, but only the catalogue has the status
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -120,11 +120,11 @@ abstract class AfterToon : KeiSource() {
     private fun HttpUrl.isSite() = host.removePrefix("www.") == baseUrl.toHttpUrl().host
 
     private fun String?.toStatus() = when (this) {
-        "ongoing" -> SManga.ONGOING
-        "completed" -> SManga.COMPLETED
-        "hiatus" -> SManga.ON_HIATUS
-        "cancelled" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        "ongoing" -> SManga.Status.ONGOING
+        "completed" -> SManga.Status.COMPLETED
+        "hiatus" -> SManga.Status.ON_HIATUS
+        "cancelled" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     companion object {

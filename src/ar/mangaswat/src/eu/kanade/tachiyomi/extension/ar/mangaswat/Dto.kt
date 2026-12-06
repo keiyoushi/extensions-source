@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ar.mangaswat
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -24,7 +24,7 @@ class MangaDto(
 ) {
     fun toSManga(): SManga = SManga.create().apply {
         title = this@MangaDto.title
-        thumbnail_url = poster.medium.toAppHost()
+        thumbnailUrl = poster.medium.toAppHost()
         url = (id ?: serieId)!!.toString()
     }
 }
@@ -45,7 +45,7 @@ class MangaDetailsDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = id.toString()
         title = this@MangaDetailsDto.title
-        thumbnail_url = poster.medium.toAppHost()
+        thumbnailUrl = poster.medium.toAppHost()
         description = MarkdownDescription.Builder()
             .description(story)
             .altTitles(alternative?.split("|").orEmpty())
@@ -54,10 +54,10 @@ class MangaDetailsDto(
         author = this@MangaDetailsDto.author?.name
         artist = this@MangaDetailsDto.artist?.name
         status = when (this@MangaDetailsDto.status?.id) {
-            79 -> SManga.ONGOING
-            80 -> SManga.COMPLETED
-            81 -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            79 -> SManga.Status.ONGOING
+            80 -> SManga.Status.COMPLETED
+            81 -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -104,7 +104,7 @@ class ChapterDto(
     fun toSChapter(): SChapter = SChapter.create().apply {
         name = chapter
         url = "/chapters/$id/$slug/"
-        date_upload = Instant.tryParse(createdAt)
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

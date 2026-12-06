@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.extension.ru.mangahub
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
@@ -37,10 +37,10 @@ abstract class Mangahub : KeiSource() {
     }
 
     // ============================== Popular ===============================
-    override suspend fun getPopularManga(page: Int): MangasPage = makeCatalogRequest("rating", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = makeCatalogRequest("rating", page)
 
     // ============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = makeCatalogRequest("update", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = makeCatalogRequest("update", page)
 
     // ============================== Search ===============================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = makeCatalogRequest("rating", page, query, filters)
@@ -86,7 +86,7 @@ abstract class Mangahub : KeiSource() {
             val mangas = document.select("div.item-grid").map { element ->
                 val aTag = element.selectFirst("a.fw-medium")!!
                 SManga.create().apply {
-                    thumbnail_url = element.selectFirst("img.item-grid-image")?.attr("abs:src")
+                    thumbnailUrl = element.selectFirst("img.item-grid-image")?.attr("abs:src")
                     title = aTag.text()
                     setUrlWithoutDomain(aTag.absUrl("href"))
                 }
@@ -102,13 +102,13 @@ abstract class Mangahub : KeiSource() {
             val tmpManga = SManga.create().apply {
                 this.url = "/title/${url.pathSegments[1]}"
             }
-            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
         return null
     }
 
     // ============================== Manga ======================================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -153,17 +153,17 @@ abstract class Mangahub : KeiSource() {
 
         val statusElement = document.selectFirst(".attr-name:contains(Томов) + .attr-value")?.text()
         status = when {
-            statusElement?.contains("продолжается") == true -> SManga.ONGOING
-            statusElement?.contains("приостановлен") == true -> SManga.ON_HIATUS
+            statusElement?.contains("продолжается") == true -> SManga.Status.ONGOING
+            statusElement?.contains("приостановлен") == true -> SManga.Status.ON_HIATUS
             statusElement?.contains("завершен") == true || statusElement?.contains("выпуск прекращён") == true ->
                 if (document.selectFirst(".attr-name:contains(Перевод) + .attr-value")?.text()?.contains("Завершен") == true) {
-                    SManga.COMPLETED
+                    SManga.Status.COMPLETED
                 } else {
-                    SManga.PUBLISHING_FINISHED
+                    SManga.Status.PUBLISHING_FINISHED
                 }
-            else -> SManga.UNKNOWN
+            else -> SManga.Status.UNKNOWN
         }
-        thumbnail_url = document.selectFirst("img.cover-detail")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("img.cover-detail")?.absUrl("src")
 
         val translators = document.getAttrValues("Переводчик")
         if (!translators.isNullOrBlank()) {
@@ -188,9 +188,9 @@ abstract class Mangahub : KeiSource() {
         val urlElement = element.selectFirst("div.align-items-center > a")!!
         SChapter.create().apply {
             name = urlElement.text()
-            date_upload = dateFormat.tryParseDate(element.selectFirst("div.text-muted")?.text())
+            dateUpload = dateFormat.tryParseDate(element.selectFirst("div.text-muted")?.text())
             setUrlWithoutDomain(urlElement.absUrl("href"))
-            chapter_number = chapterNumberRegex.find(name)?.groupValues[1]?.toFloatOrNull() ?: -1f
+            chapterNumber = chapterNumberRegex.find(name)?.groupValues[1]?.toFloatOrNull() ?: -1f
             if (!translators.isNullOrBlank()) scanlator = translators
         }
     }

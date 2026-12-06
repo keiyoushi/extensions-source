@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.rule34comic
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -27,9 +27,9 @@ import kotlin.time.Duration.Companion.seconds
 @Source
 abstract class Rule34Comic : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int) = getAlbumList(siteUrl(), HOME_BLOCK, "album_viewed", page)
+    override suspend fun getPopularMangaList(page: Int) = getAlbumList(siteUrl(), HOME_BLOCK, "album_viewed", page)
 
-    override suspend fun getLatestUpdates(page: Int) = getAlbumList(siteUrl(), HOME_BLOCK, "post_date", page)
+    override suspend fun getLatestMangaList(page: Int) = getAlbumList(siteUrl(), HOME_BLOCK, "post_date", page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstance<SortFilter>().value
@@ -65,7 +65,7 @@ abstract class Rule34Comic : KeiSource() {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.selectFirst(".thumb_title")!!.text()
                 // Past the first few cards, the image waits in data-original behind a blank placeholder
-                thumbnail_url = link.selectFirst("img")?.let { it.attrOrNull("abs:data-original") ?: it.absUrl("src") }
+                thumbnailUrl = link.selectFirst("img")?.let { it.attrOrNull("abs:data-original") ?: it.absUrl("src") }
             }
         }
         // The pager's last item is its jump form, which follows the current page even on the last one
@@ -90,10 +90,10 @@ abstract class Rule34Comic : KeiSource() {
         val segments = url.pathSegments.filter { it.isNotEmpty() }
         if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host || segments.size != 3 || segments[0] != "comic") return null
         val manga = SManga.create().apply { this.url = "/comic/${segments[1]}/${segments[2]}/" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -114,14 +114,14 @@ abstract class Rule34Comic : KeiSource() {
                 .info(rows["Pages"]?.text()?.let { "$it pages" })
                 .field("Categories", rows["Categories"]?.select("a")?.map { it.ownText() }.orEmpty())
                 .build()
-            thumbnail_url = document.selectFirst("img.thumb:not(.lazy-load)")?.absUrl("src") ?: manga.thumbnail_url
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            thumbnailUrl = document.selectFirst("img.thumb:not(.lazy-load)")?.absUrl("src") ?: manga.thumbnailUrl
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {
             url = manga.url
             name = "Chapter"
-            date_upload = rows["Uploaded"]?.selectFirst(".meta_plain")?.text()?.let(::parseRelativeDate) ?: 0L
+            dateUpload = rows["Uploaded"]?.selectFirst(".meta_plain")?.text()?.let(::parseRelativeDate) ?: 0L
         }
         return SMangaUpdate(details, listOf(chapter))
     }

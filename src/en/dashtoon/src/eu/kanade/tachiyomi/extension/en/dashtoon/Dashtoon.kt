@@ -5,16 +5,16 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.booleanOrNull
@@ -50,9 +50,9 @@ abstract class Dashtoon :
 
     private var cachedTokenExpiry = 0L
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(fetchCatalogue(), false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(fetchCatalogue(), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // The site has no search, so its catalogue is filtered by title
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = MangasPage(fetchCatalogue().filter { it.title.contains(query.trim(), ignoreCase = true) }, false)
@@ -65,7 +65,7 @@ abstract class Dashtoon :
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = image.attr("alt")
-                thumbnail_url = image.absUrl("src").withoutResizing()
+                thumbnailUrl = image.absUrl("src").withoutResizing()
             }
         }
 
@@ -80,7 +80,7 @@ abstract class Dashtoon :
         return fetchDetails("/comics/read/${segments[2]}")
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -91,7 +91,7 @@ abstract class Dashtoon :
         SMangaUpdate(
             details?.await()?.apply {
                 url = manga.url
-                thumbnail_url = manga.thumbnail_url ?: thumbnail_url
+                thumbnailUrl = manga.thumbnailUrl ?: thumbnailUrl
             } ?: manga,
             episodes?.await() ?: chapters,
         )
@@ -112,7 +112,7 @@ abstract class Dashtoon :
                 .distinct()
                 .joinToString()
                 .ifEmpty { null }
-            thumbnail_url = show.metadata.firstOrNull { it.type == "BANNER_THUMBNAIL_V2" }?.value
+            thumbnailUrl = show.metadata.firstOrNull { it.type == "BANNER_THUMBNAIL_V2" }?.value
             initialized = true
         }
     }
@@ -129,12 +129,12 @@ abstract class Dashtoon :
                 SChapter.create().apply {
                     url = "/comics/read/$showId/episodes/${episode.id}"
                     name = if (locked) "🔒 ${episode.name}" else episode.name
-                    chapter_number = episode.sequence
-                    date_upload = episode.releaseDate ?: 0L
+                    chapterNumber = episode.sequence
+                    dateUpload = episode.releaseDate ?: 0L
                     if (locked) memo = buildJsonObject { put(LOCKED, true) }
                 }
             }
-            .sortedByDescending { it.chapter_number }
+            .sortedByDescending { it.chapterNumber }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

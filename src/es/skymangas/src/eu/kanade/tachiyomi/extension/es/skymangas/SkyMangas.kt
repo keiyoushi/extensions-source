@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.es.skymangas
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.toJsonElement
@@ -42,9 +42,9 @@ abstract class SkyMangas : KeiSource() {
             it.host == API_ROOT.host && it.encodedPath.startsWith("/api/v1/") && !it.encodedPath.startsWith("/api/v1/images/")
         }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(), AvailabilityFilter()))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(), AvailabilityFilter()))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.UPDATED), AvailabilityFilter()))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.UPDATED), AvailabilityFilter()))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = apiUrl("manhuas", "search").apply {
@@ -77,7 +77,7 @@ abstract class SkyMangas : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manhua/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -91,7 +91,7 @@ abstract class SkyMangas : KeiSource() {
         SMangaUpdate(details.await()?.toSManga() ?: manga, chapterList.await())
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = apiUrl("manhuas", manga.url, "similar").addQueryParameter("limit", "8").build()
         return client.get(url, Fetch.XHR).parseAs<ApiResponse<List<MangaItem>>>().data.map { it.toSManga() }
     }

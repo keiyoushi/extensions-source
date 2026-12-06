@@ -5,9 +5,6 @@ import re
 from pathlib import Path
 from urllib.parse import urlparse
 
-LIB_VERSION = "1.6"
-
-
 def ascii_validator(value: str) -> str:
     value = value.strip()
     try:
@@ -43,7 +40,6 @@ def validate_args(args: argparse.Namespace, parser: argparse.ArgumentParser):
     args.path = path
 
     # Validate multisrc theme if provided
-    args.lib_version = LIB_VERSION
     if args.multisrc:
         multisrc_dir = path / "lib-multisrc"
         if not multisrc_dir.exists() or not multisrc_dir.is_dir():
@@ -55,14 +51,6 @@ def validate_args(args: argparse.Namespace, parser: argparse.ArgumentParser):
                 f"invalid multisrc theme: '{multisrc_theme}' (not found in '{multisrc_dir}')"
             )
         args.multisrc = multisrc_theme
-
-        # Extensions must use the same libVersion as their theme
-        theme_lib = re.search(
-            r'libVersion = "([^"]+)"',
-            (multisrc_dir / multisrc_theme / "build.gradle.kts").read_text(),
-        )
-        if theme_lib:
-            args.lib_version = theme_lib.group(1)
 
 
 def get_ext_classname(extname: str) -> str:
@@ -85,8 +73,7 @@ def write_gradle_file(args: argparse.Namespace, ext_dir: Path) -> None:
         else:
             f.write("\tversionCode = 1\n")
 
-        f.write(f"\tcontentWarning = ContentWarning.{args.content_warning}\n")
-        f.write(f'\tlibVersion = "{args.lib_version}"\n\n')
+        f.write(f"\tcontentWarning = ContentWarning.{args.content_warning}\n\n")
 
         f.write("\tsource {\n")
         if args.source_name:
@@ -142,7 +129,7 @@ def write_keisource_source(f, classname: str) -> None:
 
     f.write("\toverride suspend fun getMangaByUrl(url: HttpUrl): SManga? = null\n\n")
 
-    f.write("\toverride suspend fun fetchMangaUpdate(\n")
+    f.write("\toverride suspend fun getMangaUpdate(\n")
     f.write("\t\tmanga: SManga,\n")
     f.write("\t\tchapters: List<SChapter>,\n")
     f.write("\t\tfetchDetails: Boolean,\n")

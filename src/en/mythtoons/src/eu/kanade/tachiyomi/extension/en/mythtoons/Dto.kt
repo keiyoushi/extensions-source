@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.mythtoons
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import keiyoushi.utils.tryParseDateTime
@@ -31,7 +31,7 @@ class MangaDto(
     fun toSManga(baseUrl: HttpUrl) = SManga.create().apply {
         url = "/manga/$id"
         title = this@MangaDto.title.trim()
-        thumbnail_url = cover?.let { baseUrl.resolve(it)?.toString() }
+        thumbnailUrl = cover?.let { baseUrl.resolve(it)?.toString() }
     }
 }
 
@@ -62,15 +62,15 @@ class DetailsDto(
     fun toSManga(baseUrl: HttpUrl) = SManga.create().apply {
         url = "/manga/$id"
         title = this@DetailsDto.title.trim()
-        thumbnail_url = cover?.let { baseUrl.resolve(it)?.toString() }
+        thumbnailUrl = cover?.let { baseUrl.resolve(it)?.toString() }
         author = this@DetailsDto.author?.takeUnless { it.isBlank() || it == "N/A" }
         artist = this@DetailsDto.artist?.takeUnless { it.isBlank() || it == "N/A" }
         genre = genres.joinToString().ifEmpty { null }
         status = when (this@DetailsDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(this@DetailsDto.description)
@@ -93,8 +93,8 @@ class ChapterDto(
         url = "/read/$id"
         // Sold for the site's coins
         name = if (isLocked) "🔒 $title" else title
-        chapter_number = number
-        date_upload = Instant.tryParse(addedAt).takeIf { it != 0L } ?: OLD_DATE_FORMAT.tryParseDateTime(addedAt, ZoneOffset.UTC)
+        chapterNumber = number
+        dateUpload = Instant.tryParse(addedAt).takeIf { it != 0L } ?: OLD_DATE_FORMAT.tryParseDateTime(addedAt, ZoneOffset.UTC)
     }
 }
 

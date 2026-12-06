@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.multisrc.kemono
 
 import eu.kanade.tachiyomi.multisrc.kemono.KemonoCreatorDto.Companion.serviceName
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.tryParse
@@ -47,7 +47,7 @@ class KemonoCreatorDto(
         url = "/$service/user/$id"
         title = name
         author = service.serviceName()
-        thumbnail_url = "$iconUrl/icons/$service/$id"
+        thumbnailUrl = "$iconUrl/icons/$service/$id"
         description = Kemono.PROMPT
     }
 
@@ -214,15 +214,15 @@ class KemonoPostDto(
             .distinct()
             .takeIf { it.isNotEmpty() }
             ?.joinToString()
-        thumbnail_url = images.firstOrNull()?.thumbnailUrl(imgUrl)
+        thumbnailUrl = images.firstOrNull()?.thumbnailUrl(imgUrl)
             ?: "$iconUrl/icons/$service/$user"
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     fun toSChapter(datePref: String) = SChapter.create().apply {
         val postDate = parseDate(datePref)
         url = postPath
-        date_upload = postDate
+        dateUpload = postDate
         name = displayTitle(postDate)
     }
 }

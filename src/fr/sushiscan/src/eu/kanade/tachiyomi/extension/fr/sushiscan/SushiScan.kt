@@ -21,8 +21,8 @@ abstract class SushiScan : MangaThemesia() {
     override val seriesAuthorSelector = ".infotable tr:contains(Auteur) td:last-child"
     override val seriesStatusSelector = ".infotable tr:contains(Statut) td:last-child"
 
-    override suspend fun getPopularManga(page: Int) = searchMangaParse(client.get("$baseUrl/catalogue/?page=$page&order=popular", Fetch.DOCUMENT).asJsoup())
-    override suspend fun getLatestUpdates(page: Int) = searchMangaParse(client.get("$baseUrl/catalogue/?page=$page&order=update", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int) = searchMangaParse(client.get("$baseUrl/catalogue/?page=$page&order=popular", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int) = searchMangaParse(client.get("$baseUrl/catalogue/?page=$page&order=update", Fetch.DOCUMENT).asJsoup())
 
     override fun searchMangaUrl(page: Int, query: String) = "$baseUrl/page/$page".toHttpUrl().newBuilder()
         .addQueryParameter("s", query)

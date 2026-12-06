@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.amebamanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -25,7 +25,7 @@ class TitleResponse(
     fun toSManga() = SManga.create().apply {
         url = titleId.toString()
         title = titleName
-        thumbnail_url = imageUrl ?: maxBook?.imageUrl
+        thumbnailUrl = imageUrl ?: maxBook?.imageUrl
     }
 }
 
@@ -48,7 +48,7 @@ class DetailsResponse(
 ) {
     fun toSManga() = SManga.create().apply {
         title = name
-        thumbnail_url = imageUrl
+        thumbnailUrl = imageUrl
         author = authors?.joinToString { it.name }
         description = buildString {
             this@DetailsResponse.description?.let { append(it) }
@@ -63,7 +63,7 @@ class DetailsResponse(
             categories?.mapTo(this) { it.name }
             metaList?.mapTo(this) { it.label }
         }.joinToString()
-        status = if (completeFlg == true) SManga.COMPLETED else SManga.ONGOING
+        status = if (completeFlg == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }
 
@@ -109,8 +109,8 @@ class Book(
         val lock = if (isLockedFor(ownedIds)) "🔒 " else ""
         url = id.toString()
         name = lock + contentsName
-        date_upload = Instant.tryParse(startDatetime)
-        chapter_number = vol?.toFloat() ?: -1f
+        dateUpload = Instant.tryParse(startDatetime)
+        chapterNumber = vol?.toFloat() ?: -1f
     }
 }
 

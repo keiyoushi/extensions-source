@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.theduckwebcomics
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -17,7 +17,7 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class TheDuckWebcomics : KeiSource() {
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/search/?page=$page", Fetch.DOCUMENT).asJsoup()
         return parseMangaList(document)
     }
@@ -31,7 +31,7 @@ abstract class TheDuckWebcomics : KeiSource() {
 
                 genre = element.selectFirst(".size10")?.text()?.substringBefore(",")
                 description = element.selectFirst(".comicdescparagraphs")?.text()
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
                 author = element.selectFirst(".size18")?.text()
                 artist = author
             }
@@ -40,7 +40,7 @@ abstract class TheDuckWebcomics : KeiSource() {
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/search/?page=$page&last_update=today", Fetch.DOCUMENT).asJsoup()
         return parseMangaList(document)
     }
@@ -58,7 +58,7 @@ abstract class TheDuckWebcomics : KeiSource() {
     }
 
     // The details are only available in search
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -72,7 +72,7 @@ abstract class TheDuckWebcomics : KeiSource() {
             document.selectFirst(".yellow-box > .paranomargin")?.text()?.let(::error)
             document.chapters().mapIndexed { idx, pages ->
                 SChapter.create().apply {
-                    chapter_number = idx + 1f
+                    chapterNumber = idx + 1f
                     name = pages.first().title
                     url = "${manga.url}${pages.first().id}/"
                 }

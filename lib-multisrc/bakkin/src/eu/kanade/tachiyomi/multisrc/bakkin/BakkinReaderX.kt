@@ -6,14 +6,14 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.AppInfo
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import okhttp3.Headers
@@ -37,9 +37,9 @@ abstract class BakkinReaderX :
 
     override fun Headers.Builder.configureHeaders(): Headers.Builder = set("User-Agent", userAgent)
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val matches = fetchAllSeries().filter { series ->
@@ -64,7 +64,7 @@ abstract class BakkinReaderX :
             ?.toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -76,7 +76,7 @@ abstract class BakkinReaderX :
             SChapter.create().apply {
                 url = chapter.dir
                 name = chapter.toString()
-                chapter_number = chapter.number
+                chapterNumber = chapter.number
             }
         }.reversed()
 
@@ -127,12 +127,12 @@ abstract class BakkinReaderX :
     private fun Series.toSManga() = SManga.create().apply {
         url = dir
         title = this@toSManga.toString()
-        thumbnail_url = baseUrl + cover
+        thumbnailUrl = baseUrl + cover
         author = this@toSManga.author
         status = when (this@toSManga.status) {
-            "Ongoing" -> SManga.ONGOING
-            "Completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "Ongoing" -> SManga.Status.ONGOING
+            "Completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
