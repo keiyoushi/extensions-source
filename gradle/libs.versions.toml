@@ -56,8 +56,6 @@ keiyoushi-runtime-api-webviewpatch = { module = "com.github.keiyoushi.runtime:ap
 
 # Core unit tests only, to check the WebView glue against it (kept current by Renovate); the app doesn't ship it
 androidx-webkit = { module = "androidx.webkit:webkit", version = "1.18.0" }
-# Provided by the app; must match its version
-androidx-preference = { module = "androidx.preference:preference", version = "1.2.1" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "android-gradle" }

@@ -10,7 +10,6 @@ android {
 }
 
 dependencies {
-    api(libs.androidx.preference)
     compileOnly(libs.okhttp.core)
     compileOnly(libs.kotlin.json)
 }
