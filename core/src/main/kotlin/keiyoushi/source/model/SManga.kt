@@ -1,8 +1,6 @@
 package keiyoushi.source.model
 
 import kotlinx.serialization.json.JsonObject
-import java.net.URI
-import java.net.URISyntaxException
 
 /**
  * A manga as sources build it. [KeiSource][keiyoushi.source.KeiSource] hands it to the app as the lib's `SManga`.
@@ -39,15 +37,4 @@ class SManga {
     companion object {
         fun create() = SManga()
     }
-}
-
-internal fun urlWithoutDomain(orig: String): String = try {
-    val uri = URI(orig.replace(" ", "%20"))
-    buildString {
-        append(uri.path)
-        uri.query?.let { append('?').append(it) }
-        uri.fragment?.let { append('#').append(it) }
-    }
-} catch (_: URISyntaxException) {
-    orig
 }
