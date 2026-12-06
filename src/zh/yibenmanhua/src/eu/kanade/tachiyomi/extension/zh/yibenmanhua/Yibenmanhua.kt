@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.zh.yibenmanhua
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.md5
@@ -28,9 +28,9 @@ private const val BASE_URL = "https://yibenmanhua.com"
 @Source
 abstract class Yibenmanhua : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getList(page, 0, 0, 0, 0)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getList(page, 0, 0, 0, 0)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getList(page, 0, 0, 0, 3)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getList(page, 0, 0, 0, 3)
 
     override suspend fun getSearchMangaList(
         page: Int,
@@ -55,7 +55,7 @@ abstract class Yibenmanhua : KeiSource() {
         return getMangaDetails(SManga.create().apply { this.url = path[1] })
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -122,13 +122,13 @@ abstract class Yibenmanhua : KeiSource() {
         val genreText = doc.selectFirst(".tag")?.textOrNull()?.let { it.replace(" / ", ", ") }
         val statusText = doc.selectFirst(".solo")?.textOrNull()
         val status = if (statusText?.contains("已完结") == true) {
-            SManga.COMPLETED
+            SManga.Status.COMPLETED
         } else {
-            SManga.ONGOING
+            SManga.Status.ONGOING
         }
         return manga.apply {
             this.title = title
-            this.thumbnail_url = cover
+            this.thumbnailUrl = cover
             this.author = authorText ?: ""
             this.description = descriptionText
             this.genre = genreText ?: ""
@@ -145,7 +145,7 @@ abstract class Yibenmanhua : KeiSource() {
             SChapter.create().apply {
                 name = chapter.title
                 url = chapter.chapterId
-                date_upload = 0
+                dateUpload = 0
                 memo = buildJsonObject {
                     put("cartoon_id", manga.url)
                 }
@@ -157,7 +157,7 @@ abstract class Yibenmanhua : KeiSource() {
 private fun CartoonListDto.CartoonListData.Cartoon.toSManga(): SManga = SManga.create().apply {
     url = vid
     title = title
-    thumbnail_url = pcVCover
+    thumbnailUrl = pcVCover
 }
 
 private fun SearchDto.SearchData.SearchResult.toSManga(): SManga = SManga.create().apply {
