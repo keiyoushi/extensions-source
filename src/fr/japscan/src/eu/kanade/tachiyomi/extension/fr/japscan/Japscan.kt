@@ -252,13 +252,17 @@ abstract class Japscan :
 
             solveCaptcha(chapterUrl, isReader)
 
-            // manhwa/manhua use the long-strip reader, everything else the paginated one. The DOM
-            // can't tell them apart before the reader JS mounts, and both need different hooks.
+            // The reader picks the long strip or single pages once it has loaded, whatever the
+            // series type, and both need different hooks: manhwa/manhua are first tried as long
+            // strips, and the chapter is loaded again in the other mode when the reader disagrees.
+            // The same document is reused, as a new request often brings the captcha back.
             val urlSegment = chapter.url.trimStart('/').substringBefore('/').lowercase()
             val isWebtoon = urlSegment == "manhwa" || urlSegment == "manhua"
 
-            val cachedPages = runReaderWebView(chapterUrl, isWebtoon, urlSegment)
-            if (cachedPages.isEmpty()) {
+            val document = client.get(chapterUrl, Fetch.DOCUMENT).body.string()
+            val cachedPages = runReaderWebView(chapterUrl, document, isWebtoon, urlSegment)
+                ?: runReaderWebView(chapterUrl, document, !isWebtoon, urlSegment)
+            if (cachedPages.isNullOrEmpty()) {
                 throw Exception("Erreur lors de la récupération des pages")
             }
             return cachedPages.mapIndexed { i, path -> Page(i, imageUrl = "https://$CACHE_HOST$path") }
@@ -323,17 +327,19 @@ abstract class Japscan :
         }
     }
 
+    // Null when the reader mounted the other mode
     private suspend fun runReaderWebView(
         chapterUrl: String,
+        document: String,
         isWebtoon: Boolean,
         urlSegment: String,
-    ): List<String> {
+    ): List<String>? {
         val interfaceName = randomString()
         val sessionTag = "$CACHE_FILE_PREFIX${System.currentTimeMillis()}"
         val savedPaths = mutableListOf<String>()
         var done = false
+        var otherMode = false
 
-        val response = client.get(chapterUrl, Fetch.DOCUMENT)
         // Pages are saved off the main thread, in order, and passDone queues behind them
         val saver = Executors.newSingleThreadExecutor()
         val started = TimeSource.Monotonic.markNow()
@@ -364,9 +370,10 @@ abstract class Japscan :
                     }
                 }
 
-                webMessageBridge("${interfaceName}_passDone", origins) {
+                webMessageBridge("${interfaceName}_passDone", origins) { message ->
                     saver.execute {
                         done = true
+                        otherMode = message == "mismatch"
                         resolve(savedPaths)
                     }
                 }
@@ -392,10 +399,11 @@ abstract class Japscan :
                     evaluateJs(if (isWebtoon) webtoonDriver(interfaceName, urlSegment) else paginatedDriver(interfaceName))
                 }
 
-                loadData(chapterUrl, response.body.string())
+                loadData(chapterUrl, document)
             }
         }.getOrElse { emptyList() }
         saver.shutdown()
+        if (otherMode) return null
         return pages.takeIf { done } ?: emptyList()
     }
 
