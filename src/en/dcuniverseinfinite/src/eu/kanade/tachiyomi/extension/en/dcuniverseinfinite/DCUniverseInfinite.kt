@@ -120,11 +120,17 @@ abstract class DCUniverseInfinite : KeiSource() {
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        // /comics/series/<slug>/<uuid> or /comics/book/<slug>/<uuid>/...; an issue link opens its series.
         val segments = url.pathSegments
-        val index = segments.indexOf("series")
-        if (index == -1 || segments.getOrNull(index - 1) != "comics") return null
-        val uuid = segments.getOrNull(index + 2) ?: return null
-        return fetchSeries(uuid).toSManga(emptyList())
+        val index = segments.indexOf("comics")
+        if (index == -1) return null
+        val uuid = segments.getOrNull(index + 3) ?: return null
+        val seriesUuid = when (segments.getOrNull(index + 1)) {
+            "series" -> uuid
+            "book" -> client.get("$apiUrl/comics/1/book/$uuid/?trans=en", headers, Fetch.XHR).parseAs<BookDto>().seriesUuid
+            else -> return null
+        }
+        return fetchSeries(seriesUuid).toSManga(emptyList())
     }
 
     private suspend fun search(

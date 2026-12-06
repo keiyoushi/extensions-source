@@ -18,5 +18,6 @@ keiyoushi {
     deeplink {
         host("www.dcuniverseinfinite.com")
         path("/comics/series/..*")
+        path("/comics/book/..*")
     }
 }

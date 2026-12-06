@@ -90,6 +90,11 @@ class SeriesBookDto(
 )
 
 @Serializable
+class BookDto(
+    @SerialName("series_uuid") val seriesUuid: String,
+)
+
+@Serializable
 class ClaimsDto(
     val data: ClaimsDataDto,
 )
