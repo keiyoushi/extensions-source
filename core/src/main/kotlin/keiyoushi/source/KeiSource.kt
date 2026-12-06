@@ -249,7 +249,7 @@ abstract class KeiSource : HttpSource() {
      * @param url The [HttpUrl] of the manga.
      * @return The [SManga] details if resolved successfully, or null.
      */
-    protected open suspend fun getMangaByUrl(url: HttpUrl): SManga? = throw Exception("getMangaByUrl not implemented")
+    protected open suspend fun getMangaByUrl(url: HttpUrl): SManga? = throw UnsupportedOperationException("getMangaByUrl not implemented")
 
     /**
      * Fetches a page of manga list from given url.
