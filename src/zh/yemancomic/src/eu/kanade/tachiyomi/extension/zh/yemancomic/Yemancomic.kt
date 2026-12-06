@@ -1,17 +1,17 @@
 package eu.kanade.tachiyomi.extension.zh.yemancomic
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import okhttp3.FormBody
@@ -28,7 +28,7 @@ abstract class Yemancomic : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2)
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addPathSegments("comiclists/9")
             .addPathSegment(CATEGORY_ALL)
@@ -38,7 +38,7 @@ abstract class Yemancomic : KeiSource() {
         return comiclist(url)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addPathSegment("update")
             .addPathSegment("$page.html")
@@ -47,7 +47,7 @@ abstract class Yemancomic : KeiSource() {
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        if (query.isBlank()) return getPopularManga(page)
+        if (query.isBlank()) return getPopularMangaList(page)
         if (page > 1) return MangasPage(emptyList(), false)
         val body = FormBody.Builder().add("key", query).build()
         val result = client.post("$baseUrl/api/front/index/search", headers, Fetch.XHR, body).parseAs<SearchResponse>()
@@ -60,7 +60,7 @@ abstract class Yemancomic : KeiSource() {
         return MangasPage(mangas, mangas.isNotEmpty())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -86,7 +86,7 @@ abstract class Yemancomic : KeiSource() {
             emptyList(),
             fetchDetails = true,
             fetchChapters = false,
-        ).manga
+        ).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/book/${manga.url}"
@@ -101,7 +101,7 @@ abstract class Yemancomic : KeiSource() {
 private fun MangaCard.toSManga() = SManga.create().apply {
     url = id
     title = this@toSManga.title
-    thumbnail_url = thumbnailUrl
+    thumbnailUrl = this@toSManga.thumbnailUrl
 }
 
 private fun MangaDetails.toSManga() = SManga.create().apply {
@@ -110,7 +110,7 @@ private fun MangaDetails.toSManga() = SManga.create().apply {
     status = this@toSManga.status
     genre = this@toSManga.genre
     description = this@toSManga.description
-    thumbnail_url = thumbnailUrl
+    thumbnailUrl = this@toSManga.thumbnailUrl
 }
 
 private fun ChapterData.toSChapter(mangaId: String) = SChapter.create().apply {

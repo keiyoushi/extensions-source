@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.yemancomic
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.textOrNull
 import okhttp3.HttpUrl
@@ -33,7 +33,7 @@ class MangaCard(
 class MangaDetails(
     val id: String,
     val title: String,
-    val status: Int,
+    val status: SManga.Status,
     val genre: String?,
     val description: String?,
     val thumbnailUrl: String?,
@@ -78,12 +78,12 @@ fun Document.parseMangaDetails(mangaId: String): MangaDetails {
     )
 }
 
-fun parseStatus(status: String): Int {
+fun parseStatus(status: String): SManga.Status {
     val value = status.lowercase().trim()
     return when {
-        value.contains("完结") || value.contains("完結") || value.contains("完本") -> SManga.COMPLETED
-        value.contains("连载") || value.contains("連載") -> SManga.ONGOING
-        else -> SManga.UNKNOWN
+        value.contains("完结") || value.contains("完結") || value.contains("完本") -> SManga.Status.COMPLETED
+        value.contains("连载") || value.contains("連載") -> SManga.Status.ONGOING
+        else -> SManga.Status.UNKNOWN
     }
 }
 
