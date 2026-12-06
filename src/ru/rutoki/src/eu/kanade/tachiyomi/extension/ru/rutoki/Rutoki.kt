@@ -105,9 +105,9 @@ abstract class Rutoki : KeiSource() {
     }
 
     private fun SearchResultDto.toSManga() = SManga.create().apply {
-        setUrlWithoutDomain(url)
-        title = title
-        thumbnail_url = src?.takeIf { it.isNotBlank() }
+        setUrlWithoutDomain(this@toSManga.url)
+        title = this@toSManga.title
+        thumbnail_url = this@toSManga.src?.takeIf { it.isNotBlank() }
     }
 
     private fun searchScript(query: String): String {
