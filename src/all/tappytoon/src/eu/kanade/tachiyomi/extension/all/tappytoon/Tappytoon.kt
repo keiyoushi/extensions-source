@@ -80,7 +80,12 @@ abstract class Tappytoon :
     private suspend fun apiHeaders(): Headers = apiHeadersLock.withLock {
         apiHeaders?.takeIf { tokenState() == apiHeadersTokenState }?.let { return it }
 
-        val axiosHeaders = client.get("$baseUrl/comics/discover", Fetch.DOCUMENT).asJsoup().extractNextJs<AxiosHeaders>()!!
+        // Add cache-busting parameter to avoid stale Next.js server-side rendered headers
+        val discoverUrl = baseUrl.toHttpUrl().newBuilder()
+            .addPathSegments("comics/discover")
+            .addQueryParameter("_", System.currentTimeMillis().toString())
+            .build()
+        val axiosHeaders = client.get(discoverUrl, Fetch.DOCUMENT).asJsoup().extractNextJs<AxiosHeaders>()!!
         headers.newBuilder()
             .set("Authorization", axiosHeaders.authorization)
             .set("X-Device-Uuid", axiosHeaders.deviceUuid)
@@ -91,8 +96,14 @@ abstract class Tappytoon :
             }
     }
 
-    // The site's token state cookie, replaced by a login in WebView
-    private fun tokenState() = client.cookieJar.loadForRequest(baseUrl.toHttpUrl()).firstOrNull { it.name == "__TST__" }?.value
+    // The site's token state cookie, replaced by a login in WebView.
+    // Check both the base URL (www.tappytoon.com) and API URL (api-global.tappytoon.com) domains
+    // since the cookie may be set on the shared .tappytoon.com domain.
+    private fun tokenState(): String? {
+        val baseCookies = client.cookieJar.loadForRequest(baseUrl.toHttpUrl())
+        val apiCookies = client.cookieJar.loadForRequest(apiUrl)
+        return (baseCookies + apiCookies).firstOrNull { it.name == "__TST__" }?.value
+    }
 
     private suspend fun apiGet(url: HttpUrl, isRetry: Boolean = false): Response {
         val res = client.get(url, apiHeaders(), Fetch.XHR, ensureSuccess = isRetry)
@@ -160,6 +171,10 @@ abstract class Tappytoon :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
+        // Invalidate apiHeaders cache to pick up any WebView login cookie changes
+        // before fetching the chapter list, so purchased/unlocked chapters are reflected.
+        apiHeadersLock.withLock { apiHeaders = null }
+
         val comicUrl = apiUrl.newBuilder()
             .addPathSegment("comics")
             .addPathSegment(manga.id)
