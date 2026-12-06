@@ -139,10 +139,10 @@ abstract class MangaDemon : KeiSource() {
     }
 
     private fun parseStatus(status: String?) = when {
-        status == null -> SManga.UNKNOWN
-        status.contains("Ongoing", ignoreCase = true) -> SManga.ONGOING
-        status.contains("Completed", ignoreCase = true) -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        status == null -> SManga.Status.UNKNOWN
+        status.contains("Ongoing", ignoreCase = true) -> SManga.Status.ONGOING
+        status.contains("Completed", ignoreCase = true) -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

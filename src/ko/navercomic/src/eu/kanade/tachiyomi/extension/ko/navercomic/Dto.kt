@@ -66,9 +66,9 @@ class Manga(
         url = "/$mType/list?titleId=$titleId"
         author = communityArtists.joinToString { it.name }
         status = when {
-            rest -> SManga.ON_HIATUS
-            finished -> SManga.COMPLETED
-            else -> SManga.ONGOING
+            rest -> SManga.Status.ON_HIATUS
+            finished -> SManga.Status.COMPLETED
+            else -> SManga.Status.ONGOING
         }
     }
 }

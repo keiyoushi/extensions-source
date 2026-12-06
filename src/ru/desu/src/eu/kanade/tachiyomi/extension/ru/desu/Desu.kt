@@ -97,17 +97,17 @@ abstract class Desu :
                 totalVotes + ")\n" + altName + description
             manga.genre = ("$category, $rawAgeStop, $genresStr").split(", ").filter { it.isNotEmpty() }.joinToString { it.trim() }
             manga.status = when (trans_status) {
-                "continued" -> SManga.ONGOING
+                "continued" -> SManga.Status.ONGOING
 
-                "completed" -> SManga.COMPLETED
+                "completed" -> SManga.Status.COMPLETED
 
                 else -> when (status) {
-                    "ongoing" -> SManga.ONGOING
+                    "ongoing" -> SManga.Status.ONGOING
 
-                    "released" -> SManga.COMPLETED
+                    "released" -> SManga.Status.COMPLETED
 
-                    //  "copyright" -> SManga.LICENSED  Hides available chapters!
-                    else -> SManga.UNKNOWN
+                    //  "copyright" -> SManga.Status.LICENSED  Hides available chapters!
+                    else -> SManga.Status.UNKNOWN
                 }
             }
             manga.author = authorsStr

@@ -41,7 +41,7 @@ class MangaDto(
         url = id
         title = this@MangaDto.title
         thumbnailUrl = coverUrl?.let { coverUrl(baseUrl, it) }
-        status = STATUSES[this@MangaDto.status] ?: SManga.UNKNOWN
+        status = STATUSES[this@MangaDto.status] ?: SManga.Status.UNKNOWN
         // The site shows the metadata provider's fields when the title's own record lacks them
         val tagNames = tags.map { it.name }.ifEmpty { metadata?.genres?.map { it.name }.orEmpty() }
         val extraTags = comickTags.ifEmpty { metadata?.tags?.map { it.name }.orEmpty() }
@@ -75,10 +75,10 @@ class MangaDto(
 
     companion object {
         private val STATUSES = mapOf(
-            "ongoing" to SManga.ONGOING,
-            "completed" to SManga.COMPLETED,
-            "hiatus" to SManga.ON_HIATUS,
-            "cancelled" to SManga.CANCELLED,
+            "ongoing" to SManga.Status.ONGOING,
+            "completed" to SManga.Status.COMPLETED,
+            "hiatus" to SManga.Status.ON_HIATUS,
+            "cancelled" to SManga.Status.CANCELLED,
         )
 
         // Covers on the site's own host come from its resizing proxy (256 px by default)

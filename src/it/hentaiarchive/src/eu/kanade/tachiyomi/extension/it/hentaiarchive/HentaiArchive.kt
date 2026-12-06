@@ -88,7 +88,7 @@ abstract class HentaiArchive : KeiSource() {
 
             SManga.create().apply {
                 url = manga.url
-                status = SManga.COMPLETED
+                status = SManga.Status.COMPLETED
                 updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
                 with(document.selectFirst("div.main-content")!!) {
                     title = selectFirst("h1")!!.text()

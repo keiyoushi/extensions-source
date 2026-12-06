@@ -34,9 +34,9 @@ class SeriesDto(
         author = authors.joinToString().ifEmpty { null }
         genre = tags.joinToString().ifEmpty { null }
         status = when (this@SeriesDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(descriptions.localized(lang))
@@ -67,7 +67,7 @@ class ComicDto(
         thumbnailUrl = cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         author = authors.joinToString().ifEmpty { null }
         genre = tags.joinToString().ifEmpty { null }
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

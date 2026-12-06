@@ -100,7 +100,7 @@ abstract class HentaiDad : KeiSource() {
             .info(header.selectFirst(".post-exclusive")?.text(), header.selectFirst(".post-meta span:matchesOwn(images?$)")?.text())
             .description(document.selectFirst(".post-description > div"))
             .build()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

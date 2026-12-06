@@ -44,12 +44,12 @@ class SeriesDto(
         url = "$baseUrl/api/v1/series/$id"
         thumbnailUrl = "$url/thumbnail"
         status = when {
-            metadata.status == "ENDED" && metadata.totalBookCount != null && booksCount < metadata.totalBookCount -> SManga.PUBLISHING_FINISHED
-            metadata.status == "ENDED" -> SManga.COMPLETED
-            metadata.status == "ONGOING" -> SManga.ONGOING
-            metadata.status == "ABANDONED" -> SManga.CANCELLED
-            metadata.status == "HIATUS" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            metadata.status == "ENDED" && metadata.totalBookCount != null && booksCount < metadata.totalBookCount -> SManga.Status.PUBLISHING_FINISHED
+            metadata.status == "ENDED" -> SManga.Status.COMPLETED
+            metadata.status == "ONGOING" -> SManga.Status.ONGOING
+            metadata.status == "ABANDONED" -> SManga.Status.CANCELLED
+            metadata.status == "HIATUS" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         genre = (metadata.genres + metadata.tags + booksMetadata.tags).sorted().distinct().joinToString()
         description = metadata.summary.ifBlank { booksMetadata.summary }
@@ -139,7 +139,7 @@ class BookDto(
         title = metadata.title
         url = "$baseUrl/api/v1/books/$id"
         thumbnailUrl = "$url/thumbnail"
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
         genre = metadata.tags.distinct().joinToString()
         description = metadata.summary
         author = metadata.authors.joinToString { it.name }
@@ -213,7 +213,7 @@ class ReadListDto(
         description = summary
         url = "$baseUrl/api/v1/readlists/$id"
         thumbnailUrl = "$url/thumbnail"
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
     }
 }
 

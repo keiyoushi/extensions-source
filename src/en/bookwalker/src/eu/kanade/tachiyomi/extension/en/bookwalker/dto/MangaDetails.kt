@@ -24,10 +24,10 @@ class MangaDetailsResponseDto(
     val isMature: Boolean
         get() = _isMature == 1
 
-    val status: Int
+    val status: SManga.Status
         get() = when (_status) {
-            2 -> SManga.COMPLETED
-            else -> SManga.ONGOING
+            2 -> SManga.Status.COMPLETED
+            else -> SManga.Status.ONGOING
         }
 
     val chapterTypes: List<ChapterType>

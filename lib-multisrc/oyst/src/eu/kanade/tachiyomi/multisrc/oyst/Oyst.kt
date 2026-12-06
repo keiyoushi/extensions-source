@@ -121,11 +121,11 @@ abstract class Oyst : KeiSource() {
         description = selectFirst(".projet-synopsis-text")?.text()
         genre = select(".projet-tag").joinToString { it.text() }
         status = when (info["Statut"]?.lowercase()) {
-            "en cours" -> SManga.ONGOING
-            "terminé", "one-shot" -> SManga.COMPLETED
-            "en pause" -> SManga.ON_HIATUS
-            "abandonné" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "en cours" -> SManga.Status.ONGOING
+            "terminé", "one-shot" -> SManga.Status.COMPLETED
+            "en pause" -> SManga.Status.ON_HIATUS
+            "abandonné" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

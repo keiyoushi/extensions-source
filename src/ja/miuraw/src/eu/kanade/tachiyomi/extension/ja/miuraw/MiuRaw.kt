@@ -75,10 +75,10 @@ abstract class MiuRaw : KeiSource() {
     }
 
     private fun parseStatus(status: String?) = when {
-        status == null -> SManga.UNKNOWN
-        status.contains("連載中") -> SManga.ONGOING
-        status.contains("完結") -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        status == null -> SManga.Status.UNKNOWN
+        status.contains("連載中") -> SManga.Status.ONGOING
+        status.contains("完結") -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun parseChapters(document: Document): List<SChapter> = document.select(".md-chapter-row").map { element ->

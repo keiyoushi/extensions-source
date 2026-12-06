@@ -85,7 +85,7 @@ abstract class Kiutaku : KeiSource() {
     }
 
     private fun mangaDetailsParse(document: Document, manga: SManga) = manga.apply {
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         title = document.selectFirst("div.article-header")!!.text()
         genre = document.selectFirst("div.article-tags")

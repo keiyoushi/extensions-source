@@ -99,7 +99,7 @@ abstract class TheLibraryOfOhara : KeiSource() {
             this.title = title
             thumbnailUrl = chooseChapterThumbnail(document, title)
             description = ""
-            status = SManga.ONGOING
+            status = SManga.Status.ONGOING
         }
 
         return SMangaUpdate(

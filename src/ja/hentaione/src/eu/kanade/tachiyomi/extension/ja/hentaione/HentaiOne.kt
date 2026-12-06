@@ -107,7 +107,7 @@ abstract class HentaiOne : KeiSource() {
                 .field("キャラクター", names("characters"))
                 .build()
             thumbnailUrl = info.selectFirst("img")?.absUrl("src")
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {

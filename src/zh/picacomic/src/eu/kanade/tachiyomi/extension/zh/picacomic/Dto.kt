@@ -68,7 +68,7 @@ class PicaSearchComic(
         genre = genres.distinct().takeIf { it.isNotEmpty() }?.joinToString()
         thumbnailUrl = thumb.url
         url = "$apiUrl/comics/$id"
-        status = if (finished) SManga.COMPLETED else SManga.ONGOING
+        status = if (finished) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }
 

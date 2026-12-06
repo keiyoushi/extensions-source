@@ -112,9 +112,9 @@ abstract class TheManga : KeiSource() {
         thumbnailUrl = document.selectFirst(".hero-cover img")?.absUrl("src")
 
         status = when (document.selectFirst(".hero-status-badge")?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
         val genres = document.select(".meta-pill-row .meta-pill")

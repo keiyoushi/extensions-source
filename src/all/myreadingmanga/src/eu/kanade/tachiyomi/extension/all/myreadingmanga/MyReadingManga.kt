@@ -171,9 +171,9 @@ abstract class MyReadingManga : KeiSource() {
         val extendedDescription = document.select(".entry-content p:not(p:containsOwn(|)):not(.chapter-class + p)").joinToString("\n") { it.text() }
         description = listOfNotNull(basicDescription, scanlatedBy, extendedDescription).joinToString("\n").trim()
         status = when (document.selectFirst("a[href*=status]")?.text()) {
-            "Ongoing" -> SManga.ONGOING
-            "Completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "Ongoing" -> SManga.Status.ONGOING
+            "Completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
         if (needCover) {

@@ -101,7 +101,7 @@ abstract class FairiesVsTentacles :
         author = "Eldrik"
         artist = author
         description = "A silly comic about sexy fairies and naughty tentacles by eldrik aethervial."
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         thumbnailUrl = "$baseUrl/fvt/wp-content/uploads/page-00.jpg"
     }
 
@@ -111,7 +111,7 @@ abstract class FairiesVsTentacles :
         author = "Eldrik"
         artist = author
         description = "Readers' questions to the characters of Fairies vs Tentacles."
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         thumbnailUrl = "$baseUrl/fvt/wp-content/uploads/question-1.jpg"
     }
 

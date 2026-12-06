@@ -150,11 +150,11 @@ abstract class MultiChan : KeiSource() {
         return pageUrls.mapIndexed { i, url -> Page(i, imageUrl = url) }
     }
 
-    private fun parseStatus(text: String?): Int = when {
-        text == null -> SManga.UNKNOWN
-        text.contains("перевод завершен") -> SManga.COMPLETED
-        text.contains("перевод продолжается") -> SManga.ONGOING
-        else -> SManga.UNKNOWN
+    private fun parseStatus(text: String?): SManga.Status = when {
+        text == null -> SManga.Status.UNKNOWN
+        text.contains("перевод завершен") -> SManga.Status.COMPLETED
+        text.contains("перевод продолжается") -> SManga.Status.ONGOING
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun Element.cleanText(): String? = text().replace("\uFEFF", "").trim().ifEmpty { null }

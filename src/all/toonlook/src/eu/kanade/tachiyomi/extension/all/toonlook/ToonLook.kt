@@ -150,11 +150,11 @@ abstract class ToonLook : KeiSource() {
         artist = document.select("div.items-start a[rel=tag][href*='/artist/'] > span:first-child").joinToString { it.text() }.ifEmpty { null }
 
         status = when (document.selectFirst(".manga-status[data-status]")?.attr("data-status")?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "dropped" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "dropped" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
 
         val relatedMangas = document.select("#relatedMangaSection .manga-item")

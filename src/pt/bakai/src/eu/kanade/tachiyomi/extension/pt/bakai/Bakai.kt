@@ -121,7 +121,7 @@ abstract class Bakai : KeiSource() {
             description = document.selectFirst("article:not(.ipsEntry) div[data-role=commentContent]")?.text()?.takeIf { it != "-" }
 
             // Site behaves mainly as a gallery
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
 

@@ -73,11 +73,11 @@ abstract class MangaKoma : Liliana() {
         author = document.selectFirst("li.author p.col-xs-8")?.text()?.takeUnless { it.isEmpty() || it == "未詳" }
         genre = document.select("li.kind p.col-xs-8 a").joinToString { it.text() }.ifEmpty { null }
         status = when (document.selectFirst("li.status p.col-xs-8")?.text()) {
-            "進行中" -> SManga.ONGOING
-            "完了" -> SManga.COMPLETED
-            "保留" -> SManga.ON_HIATUS
-            "キャンセル" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "進行中" -> SManga.Status.ONGOING
+            "完了" -> SManga.Status.COMPLETED
+            "保留" -> SManga.Status.ON_HIATUS
+            "キャンセル" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("div.detail-content > p"))

@@ -166,9 +166,9 @@ abstract class VinaHentai : KeiSource() {
 
         status = document.body().text().let { bodyText ->
             when {
-                bodyText.contains("Đang tiến hành") -> SManga.ONGOING
-                bodyText.contains("Đã hoàn thành") -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                bodyText.contains("Đang tiến hành") -> SManga.Status.ONGOING
+                bodyText.contains("Đã hoàn thành") -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
         }
     }

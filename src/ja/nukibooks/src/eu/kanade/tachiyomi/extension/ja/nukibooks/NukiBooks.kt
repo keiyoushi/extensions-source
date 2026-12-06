@@ -92,7 +92,7 @@ abstract class NukiBooks : KeiSource() {
                 .apply { tags.filterKeys { it !in DETAIL_ROWS }.forEach { (label, names) -> field(label, names) } }
                 .build()
             thumbnailUrl = manga.thumbnailUrl ?: pages.firstOrNull()?.absUrl("src")
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {

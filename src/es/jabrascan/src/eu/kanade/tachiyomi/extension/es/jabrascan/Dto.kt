@@ -42,10 +42,10 @@ class WorkDto(
             .altTitles(altNames)
             .build()
         status = when (this@WorkDto.status?.lowercase()) {
-            "activo" -> SManga.ONGOING
-            "finalizado" -> SManga.COMPLETED
-            "pausado" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "activo" -> SManga.Status.ONGOING
+            "finalizado" -> SManga.Status.COMPLETED
+            "pausado" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

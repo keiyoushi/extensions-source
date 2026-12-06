@@ -90,11 +90,11 @@ abstract class ManhuaTop : KeiSource() {
         genre = (document.metadata("Type") + document.select(".genre-chips a, .tags-chips a").eachText())
             .distinctBy(String::lowercase).joinToString().ifEmpty { null }
         status = when (document.selectFirst(".detail-stats .status-badge")?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "on hold" -> SManga.ON_HIATUS
-            "canceled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "on hold" -> SManga.Status.ON_HIATUS
+            "canceled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         val info = listOfNotNull(
             document.selectFirst(".detail-stats .card-rating")?.textOrNull()?.let { "★ $it" },

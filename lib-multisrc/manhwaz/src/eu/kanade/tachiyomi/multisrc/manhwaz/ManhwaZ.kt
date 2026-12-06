@@ -158,9 +158,9 @@ abstract class ManhwaZ : KeiSource() {
         description = document.selectFirst("div.summary__content")?.text()
         genre = document.select("div.genres-content a[rel=tag]").joinToString { it.text() }
         status = when {
-            ongoingStatusList.any { statusText.contains(it, ignoreCase = true) } -> SManga.ONGOING
-            completedStatusList.any { statusText.contains(it, ignoreCase = true) } -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            ongoingStatusList.any { statusText.contains(it, ignoreCase = true) } -> SManga.Status.ONGOING
+            completedStatusList.any { statusText.contains(it, ignoreCase = true) } -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         thumbnailUrl = document.selectFirst("div.summary_image img")?.imgAttr()
     }

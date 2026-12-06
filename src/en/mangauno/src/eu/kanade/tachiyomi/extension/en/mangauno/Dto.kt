@@ -92,11 +92,11 @@ class MangaDetailsDto(
         genre = (listOfNotNull(typeName) + parsedGenres + parsedTags).filter { it.isNotEmpty() }.joinToString()
 
         this.status = when (this@MangaDetailsDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

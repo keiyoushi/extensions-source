@@ -244,12 +244,12 @@ abstract class Ryukomik : KeiSource() {
         }
     }
 
-    private fun parseStatus(statusStr: String?): Int = when (statusStr?.trim()?.lowercase(Locale.ROOT)) {
-        "ongoing", "berjalan" -> SManga.ONGOING
-        "completed", "tamat", "complete" -> SManga.COMPLETED
-        "hiatus" -> SManga.ON_HIATUS
-        "dropped" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(statusStr: String?): SManga.Status = when (statusStr?.trim()?.lowercase(Locale.ROOT)) {
+        "ongoing", "berjalan" -> SManga.Status.ONGOING
+        "completed", "tamat", "complete" -> SManga.Status.COMPLETED
+        "hiatus" -> SManga.Status.ON_HIATUS
+        "dropped" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     override fun getFilterList(data: JsonElement?) = FilterList(

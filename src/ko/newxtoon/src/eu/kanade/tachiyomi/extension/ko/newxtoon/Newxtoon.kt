@@ -93,10 +93,10 @@ abstract class Newxtoon : KeiSource() {
             description = info.selectFirst("[data-comic-description]")?.wholeText()?.trim()
             genre = info.select("a[href*=/comics?category=]").joinToString { it.text() }.ifEmpty { null }
             status = when {
-                info.selectFirst("strong:containsOwn(완결)") != null -> SManga.COMPLETED
-                info.selectFirst("strong:containsOwn(연재중)") != null -> SManga.ONGOING
-                info.selectFirst("strong:containsOwn(휴재)") != null -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                info.selectFirst("strong:containsOwn(완결)") != null -> SManga.Status.COMPLETED
+                info.selectFirst("strong:containsOwn(연재중)") != null -> SManga.Status.ONGOING
+                info.selectFirst("strong:containsOwn(휴재)") != null -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
         }
     }

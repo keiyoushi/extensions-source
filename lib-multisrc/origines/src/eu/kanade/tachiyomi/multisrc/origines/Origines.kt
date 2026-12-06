@@ -204,11 +204,11 @@ abstract class Origines : KeiSource() {
             .filter(String::isNotBlank)
             .joinToString()
         status = when (infos["statut"]?.lowercase(Locale.FRENCH)) {
-            "en cours" -> SManga.ONGOING
-            "terminé" -> SManga.COMPLETED
-            "en pause" -> SManga.ON_HIATUS
-            "abandonné", "annulé" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "en cours" -> SManga.Status.ONGOING
+            "terminé" -> SManga.Status.COMPLETED
+            "en pause" -> SManga.Status.ON_HIATUS
+            "abandonné", "annulé" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

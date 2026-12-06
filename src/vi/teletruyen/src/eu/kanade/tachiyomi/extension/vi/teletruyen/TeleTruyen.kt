@@ -111,13 +111,13 @@ abstract class TeleTruyen : KeiSource() {
         author = document.selectFirst("a[href*='/tac-gia/']")?.text()
         status = document.selectFirst(".comic-intro-text strong:matchesOwn(^Tình trạng:) + span")?.text()?.let {
             if (it.contains("Đang tiến hành")) {
-                SManga.ONGOING
+                SManga.Status.ONGOING
             } else if (it.contains("Đã hoàn thành")) {
-                SManga.COMPLETED
+                SManga.Status.COMPLETED
             } else {
-                SManga.UNKNOWN
+                SManga.Status.UNKNOWN
             }
-        } ?: SManga.UNKNOWN
+        } ?: SManga.Status.UNKNOWN
         genre = document.select(".comic-info a[href*='/the-loai/']")
             .distinctBy { it.attr("href") }
             .joinToString { it.text() }

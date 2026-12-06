@@ -183,14 +183,14 @@ abstract class MangaShi : KeiSource() {
         ).text()
     }
 
-    private fun parseStatus(raw: String?): Int {
-        val txt = raw?.lowercase() ?: return SManga.UNKNOWN
+    private fun parseStatus(raw: String?): SManga.Status {
+        val txt = raw?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            txt.contains("онгоинг") || txt.contains("выпускается") || txt.contains("продолжается") -> SManga.ONGOING
-            txt.contains("завершен") || txt.contains("завершён") || txt.contains("завершена") -> SManga.COMPLETED
-            txt.contains("заморож") || txt.contains("приостановл") || txt.contains("хиатус") -> SManga.ON_HIATUS
-            txt.contains("заброш") -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            txt.contains("онгоинг") || txt.contains("выпускается") || txt.contains("продолжается") -> SManga.Status.ONGOING
+            txt.contains("завершен") || txt.contains("завершён") || txt.contains("завершена") -> SManga.Status.COMPLETED
+            txt.contains("заморож") || txt.contains("приостановл") || txt.contains("хиатус") -> SManga.Status.ON_HIATUS
+            txt.contains("заброш") -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

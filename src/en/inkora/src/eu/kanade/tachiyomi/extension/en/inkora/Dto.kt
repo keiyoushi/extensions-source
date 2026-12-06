@@ -64,11 +64,11 @@ class InfoDto(
             .joinToString()
             .ifEmpty { null }
         status = when (this@InfoDto.status) {
-            "releasing", "ongoing" -> SManga.ONGOING
-            "finished", "completed" -> SManga.COMPLETED
-            "on_hiatus", "hiatus" -> SManga.ON_HIATUS
-            "discontinued", "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "releasing", "ongoing" -> SManga.Status.ONGOING
+            "finished", "completed" -> SManga.Status.COMPLETED
+            "on_hiatus", "hiatus" -> SManga.Status.ON_HIATUS
+            "discontinued", "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(rating, votes = ratingCount)

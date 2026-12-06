@@ -107,11 +107,11 @@ abstract class CrunchyScanSt : KeiSource() {
         // The type comes with a flag emoji, e.g. "🇰🇷 Manhwa".
         genre = (listOfNotNull(info["Type"]?.substringAfter(' ')) + series?.genres.orEmpty()).joinToString()
         status = when (info["Statut"]) {
-            "En Cours" -> SManga.ONGOING
-            "Terminé" -> SManga.COMPLETED
-            "En Pause" -> SManga.ON_HIATUS
-            "Abandonné" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "En Cours" -> SManga.Status.ONGOING
+            "Terminé" -> SManga.Status.COMPLETED
+            "En Pause" -> SManga.Status.ON_HIATUS
+            "Abandonné" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

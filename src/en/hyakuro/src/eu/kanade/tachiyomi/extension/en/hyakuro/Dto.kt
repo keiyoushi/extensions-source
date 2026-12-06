@@ -45,10 +45,10 @@ class MangaAttributes(
         author = this@MangaAttributes.author
         artist = this@MangaAttributes.artist
         status = when (this@MangaAttributes.status) {
-            "Ongoing" -> SManga.ONGOING
-            "Completed" -> SManga.COMPLETED
-            "Dropped" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "Ongoing" -> SManga.Status.ONGOING
+            "Completed" -> SManga.Status.COMPLETED
+            "Dropped" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
 
         description = synopsis

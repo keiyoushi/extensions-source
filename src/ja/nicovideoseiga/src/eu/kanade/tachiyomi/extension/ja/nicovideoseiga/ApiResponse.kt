@@ -97,9 +97,9 @@ class Manga(
         url = id.toString()
 
         status = when (meta.serialStatus) {
-            "serial" -> SManga.ONGOING
-            "concluded" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "serial" -> SManga.Status.ONGOING
+            "concluded" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         initialized = true
     }

@@ -94,11 +94,11 @@ abstract class LuminareTranslations : KeiSource() {
             artist = info["Artist"]
             genre = info["Genre"]
             status = when (info["Status"]?.lowercase()) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                "hiatus" -> SManga.ON_HIATUS
-                "dropped" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "hiatus" -> SManga.Status.ON_HIATUS
+                "dropped" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
         }
 

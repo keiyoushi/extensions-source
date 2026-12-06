@@ -24,7 +24,7 @@ abstract class OOTS : KeiSource() {
             title = "The Order Of The Stick"
             artist = "Rich Burlew"
             author = "Rich Burlew"
-            status = SManga.ONGOING
+            status = SManga.Status.ONGOING
             url = "/comics/oots.html"
             description = "Having fun with games."
             thumbnailUrl = "https://i.giantitp.com/redesign/Icon_Comics_OOTS.gif"

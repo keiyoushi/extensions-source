@@ -110,7 +110,7 @@ abstract class HDPornComics : KeiSource() {
         genre = document.select("a[href*='/tag/'][rel=tag]").eachText().joinToString()
         thumbnailUrl = document.selectFirst("figure[itemprop=associatedMedia] img")?.absUrl("src")
         val ongoing = title.lowercase().let { "ongoing" in it || "updated" in it }
-        status = if (ongoing) SManga.ONGOING else SManga.COMPLETED
+        status = if (ongoing) SManga.Status.ONGOING else SManga.Status.COMPLETED
         updateStrategy = if (ongoing) UpdateStrategy.ALWAYS_UPDATE else UpdateStrategy.ONLY_FETCH_ONCE
     }
 

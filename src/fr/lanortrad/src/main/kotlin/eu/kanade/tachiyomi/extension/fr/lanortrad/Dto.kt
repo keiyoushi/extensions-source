@@ -27,10 +27,10 @@ class Dto(
         description = this@Dto.description
         genre = this@Dto.genres.filterNot { it == "Collaboration" }.joinToString()
         status = when (this@Dto.status.lowercase()) {
-            "en cours" -> SManga.ONGOING
-            "terminé" -> SManga.COMPLETED
-            "en pause" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "en cours" -> SManga.Status.ONGOING
+            "terminé" -> SManga.Status.COMPLETED
+            "en pause" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

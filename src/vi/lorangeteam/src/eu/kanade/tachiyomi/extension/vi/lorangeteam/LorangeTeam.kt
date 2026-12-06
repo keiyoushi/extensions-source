@@ -123,10 +123,10 @@ abstract class LorangeTeam : KeiSource() {
             .joinToString()
             .ifEmpty { null }
         status = when (selectFirst("span:containsOwn(Trạng thái) + span")?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(selectFirst("section:has(h2:contains(Nội dung)) > p"))

@@ -120,7 +120,7 @@ abstract class HentaiIta : KeiSource() {
                 .filter { it.slug !in HIDDEN_GENRES }
                 .joinToString { it.plainName }
             description = synopsis(post.contentText)
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
 

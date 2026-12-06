@@ -65,7 +65,7 @@ abstract class ScanR : KeiSource() {
             if (query.isBlank() || serie.title.contains(query, ignoreCase = true)) {
                 val details = serie.toDetailedSManga()
                 if ((((serie.os && types.contains("os")) || (!serie.os && types.contains("series")) || types.contains("all"))) &&
-                    ((((details.status == SManga.ONGOING) && status.contains("ongoing")) || (((details.status == SManga.COMPLETED) && status.contains("completed"))) || status.contains("all"))) &&
+                    ((((details.status == SManga.Status.ONGOING) && status.contains("ongoing")) || (((details.status == SManga.Status.COMPLETED) && status.contains("completed"))) || status.contains("all"))) &&
                     ((serie.konami && adult.contains("18")) || (!serie.konami && adult.contains("normal")) || adult.contains("all"))
                 ) {
                     mangaList.add(details)

@@ -85,10 +85,10 @@ class BookDto(
         author = relations.publishers("AUTHOR")
         artist = relations.publishers("ARTIST")
         status = when (this@BookDto.status) {
-            "ONGOING" -> SManga.ONGOING
-            "DONE" -> SManga.COMPLETED
-            "FROZEN" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ONGOING" -> SManga.Status.ONGOING
+            "DONE" -> SManga.Status.COMPLETED
+            "FROZEN" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         genre = buildList {
             formats.mapNotNullTo(this) { FORMATS[it] }

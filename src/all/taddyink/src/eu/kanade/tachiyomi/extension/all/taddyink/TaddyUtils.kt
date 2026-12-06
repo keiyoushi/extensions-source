@@ -27,7 +27,7 @@ object TaddyUtils {
             creators?.takeIf { it.isNotBlank() }?.let { author = it }
             description = sssDescription
             this.thumbnailUrl = thumbnailUrl
-            status = SManga.ONGOING
+            status = SManga.Status.ONGOING
             genre = genres
         }
     }

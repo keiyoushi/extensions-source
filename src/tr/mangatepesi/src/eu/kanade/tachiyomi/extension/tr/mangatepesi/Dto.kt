@@ -32,11 +32,11 @@ class MangaDto(
         genre = (listOfNotNull(mangaType) + mangaCategories.orEmpty().split(","))
             .map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString().ifEmpty { null }
         status = when (mangaStatus?.trim()) {
-            "Devam Ediyor", "Güncel" -> SManga.ONGOING
-            "Tamamlandı" -> SManga.COMPLETED
-            "Bırakıldı" -> SManga.CANCELLED
-            "Sezon Finali" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "Devam Ediyor", "Güncel" -> SManga.Status.ONGOING
+            "Tamamlandı" -> SManga.Status.COMPLETED
+            "Bırakıldı" -> SManga.Status.CANCELLED
+            "Sezon Finali" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)

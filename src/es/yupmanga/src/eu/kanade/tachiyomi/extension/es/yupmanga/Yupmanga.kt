@@ -117,12 +117,12 @@ abstract class Yupmanga : KeiSource() {
         }
     }
 
-    private fun Element?.parseStatus(): Int = when (this?.text()?.lowercase()) {
-        "activo" -> SManga.ONGOING
-        "finalizado" -> SManga.COMPLETED
-        "abandonado" -> SManga.CANCELLED
-        "pausado" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+    private fun Element?.parseStatus(): SManga.Status = when (this?.text()?.lowercase()) {
+        "activo" -> SManga.Status.ONGOING
+        "finalizado" -> SManga.Status.COMPLETED
+        "abandonado" -> SManga.Status.CANCELLED
+        "pausado" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     private suspend fun fetchChapterList(mangaId: String): List<SChapter> {

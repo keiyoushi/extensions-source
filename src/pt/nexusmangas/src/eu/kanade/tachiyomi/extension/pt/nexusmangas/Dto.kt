@@ -45,11 +45,11 @@ class WorkDto(
             workGenres.mapNotNullTo(this) { it.genres?.name }
         }.map(::humanize).distinct().joinToString()
         status = when (this@WorkDto.status) {
-            "RELEASING" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            "HIATUS" -> SManga.ON_HIATUS
-            "CANCELLED" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "RELEASING" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            "CANCELLED" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

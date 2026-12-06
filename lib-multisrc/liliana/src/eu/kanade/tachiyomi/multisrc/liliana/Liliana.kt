@@ -192,12 +192,12 @@ abstract class Liliana : KeiSource() {
         status = document.selectFirst("div.y6x11p i.fas.fa-rss + span.dt").parseStatus()
     }
 
-    private fun Element?.parseStatus(): Int = when (this?.text()?.lowercase()) {
-        "ongoing", "đang tiến hành", "進行中" -> SManga.ONGOING
-        "completed", "hoàn thành", "完了" -> SManga.COMPLETED
-        "on-hold", "tạm ngưng", "保留" -> SManga.ON_HIATUS
-        "canceled", "đã huỷ", "キャンセル" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun Element?.parseStatus(): SManga.Status = when (this?.text()?.lowercase()) {
+        "ongoing", "đang tiến hành", "進行中" -> SManga.Status.ONGOING
+        "completed", "hoàn thành", "完了" -> SManga.Status.COMPLETED
+        "on-hold", "tạm ngưng", "保留" -> SManga.Status.ON_HIATUS
+        "canceled", "đã huỷ", "キャンセル" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     // ============================== Chapters ==============================

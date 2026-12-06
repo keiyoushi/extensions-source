@@ -91,7 +91,7 @@ class ProductDto(
             if (options.orEmpty().split('#').any { it in DLsite.AI_OPTIONS }) add("AI Generated")
         }.joinToString().ifEmpty { null }
         description = description(null, workUrl)
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         memo = buildJsonObject { put("site", siteId) }
     }

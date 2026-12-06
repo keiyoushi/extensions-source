@@ -195,7 +195,7 @@ abstract class FsiComics : KeiSource() {
                 .joinToString("\n\n") { it.text() }
                 .ifBlank { null }
             genre = document.select("a[rel=tag]").joinToString { it.text() }
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
 

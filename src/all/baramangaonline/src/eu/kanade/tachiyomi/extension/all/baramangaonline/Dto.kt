@@ -47,7 +47,7 @@ class PostDetailsDto(
             .field("Language", languages.map { it.name() })
             .build()
         thumbnailUrl = yoastHead?.cover()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

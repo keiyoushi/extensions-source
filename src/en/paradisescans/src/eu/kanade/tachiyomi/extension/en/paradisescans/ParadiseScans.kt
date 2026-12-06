@@ -126,11 +126,11 @@ abstract class ParadiseScans :
             artist = series.artist ?: series.author
             genre = series.genres.joinToString()
             status = when (series.status?.lowercase()) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                "hiatus" -> SManga.ON_HIATUS
-                "cancelled" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "hiatus" -> SManga.Status.ON_HIATUS
+                "cancelled" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
         }
     }

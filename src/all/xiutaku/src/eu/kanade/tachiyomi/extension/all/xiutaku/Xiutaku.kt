@@ -82,7 +82,7 @@ abstract class Xiutaku : KeiSource() {
         description = document.selectFirst(".article-info:not(:has(small))")?.text()
         genre = document.selectFirst(".article-tags")
             ?.select(".tags > .tag")?.joinToString { it.text().removePrefix("#") }
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         initialized = true
     }
 

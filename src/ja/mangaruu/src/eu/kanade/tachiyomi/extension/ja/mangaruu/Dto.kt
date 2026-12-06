@@ -96,9 +96,9 @@ class MangaDetailsDto(
         title = name
         author = this@MangaDetailsDto.author?.takeUnless { it == "更新中" }
         status = when (type) {
-            "incomplete" -> SManga.ONGOING
-            "complete" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "incomplete" -> SManga.Status.ONGOING
+            "complete" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         genre = genres.takeIf { it.isNotEmpty() }?.joinToString { it.name }
         thumbnailUrl = image?.let { "$THUMBNAIL_URL/$it" }

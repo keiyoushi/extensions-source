@@ -36,11 +36,11 @@ class MangaDto(
         artist = this@MangaDto.artist
         genre = genres.joinToString()
         status = when (this@MangaDto.status) {
-            "مستمر" -> SManga.ONGOING
-            "مكتمل" -> SManga.COMPLETED
-            "متروك", "متروكة" -> SManga.CANCELLED
-            "معلق" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "مستمر" -> SManga.Status.ONGOING
+            "مكتمل" -> SManga.Status.COMPLETED
+            "متروك", "متروكة" -> SManga.Status.CANCELLED
+            "معلق" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         initialized = true
     }

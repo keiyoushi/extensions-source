@@ -95,7 +95,7 @@ abstract class EveriaClubCom : KeiSource() {
                 genre = document.select("div.end span:contains(Tags:) ~ a > p.tags").joinToString {
                     it.ownText()
                 }
-                status = SManga.COMPLETED
+                status = SManga.Status.COMPLETED
             }
         }
 

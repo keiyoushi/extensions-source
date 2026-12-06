@@ -132,11 +132,11 @@ abstract class PlotTwistNoFansub : KeiSource() {
             ?.firstOrNull { it.startsWith("mn-st-") } ?: ""
 
         status = when {
-            statusClass == "mn-st-emit" || statusPill.contains("en emisión", true) || statusPill.contains("en curso", true) -> SManga.ONGOING
-            statusClass == "mn-st-comp" || statusPill.contains("finalizado", true) || statusPill.contains("completado", true) -> SManga.COMPLETED
-            statusClass == "mn-st-cancel" || statusPill.contains("cancelado", true) -> SManga.CANCELLED
-            statusClass == "mn-st-pause" || statusPill.contains("en espera", true) -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            statusClass == "mn-st-emit" || statusPill.contains("en emisión", true) || statusPill.contains("en curso", true) -> SManga.Status.ONGOING
+            statusClass == "mn-st-comp" || statusPill.contains("finalizado", true) || statusPill.contains("completado", true) -> SManga.Status.COMPLETED
+            statusClass == "mn-st-cancel" || statusPill.contains("cancelado", true) -> SManga.Status.CANCELLED
+            statusClass == "mn-st-pause" || statusPill.contains("en espera", true) -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

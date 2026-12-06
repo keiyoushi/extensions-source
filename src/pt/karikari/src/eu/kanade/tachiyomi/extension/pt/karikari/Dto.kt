@@ -70,11 +70,11 @@ class WorkDetailsDto(
             .build()
         genre = listOfNotNull(generoPrincipal?.nome, generoSecundario?.nome).joinToString().ifEmpty { null }
         status = when (this@WorkDetailsDto.status) {
-            "Em produção" -> SManga.ONGOING
-            "Finalizado" -> SManga.COMPLETED
-            "Hiato" -> SManga.ON_HIATUS
-            "Cancelado" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "Em produção" -> SManga.Status.ONGOING
+            "Finalizado" -> SManga.Status.COMPLETED
+            "Hiato" -> SManga.Status.ON_HIATUS
+            "Cancelado" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

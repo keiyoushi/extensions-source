@@ -114,7 +114,7 @@ abstract class MeoSua : KeiSource() {
             ?.parent()
             ?.text()
             ?.let(::parseStatus)
-            ?: SManga.UNKNOWN
+            ?: SManga.Status.UNKNOWN
         genre = document.select(".tab-story a[href*=\"/the-loai/\"]")
             .joinToString { it.text() }
             .ifEmpty { null }
@@ -222,12 +222,12 @@ abstract class MeoSua : KeiSource() {
         }.getOrDefault(0L)
     }
 
-    private fun parseStatus(statusText: String): Int {
+    private fun parseStatus(statusText: String): SManga.Status {
         val normalizedStatus = statusText.lowercase()
         return when {
-            "trọn bộ" in normalizedStatus -> SManga.COMPLETED
-            "đang tiến hành" in normalizedStatus -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "trọn bộ" in normalizedStatus -> SManga.Status.COMPLETED
+            "đang tiến hành" in normalizedStatus -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 

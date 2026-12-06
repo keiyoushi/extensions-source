@@ -164,9 +164,9 @@ abstract class BookWalkerTaiwan : KeiSource() {
         artist = listOfNotNull(credits["漫畫"], credits["插畫"]).joinToString().ifEmpty { null }
         genre = select(".tagKeywordBox a.tagKeyword").joinToString { it.text() }.ifEmpty { null }
         status = when (selectFirst(".bookTags span")?.text()) {
-            "連載中" -> SManga.ONGOING
-            "已完結" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "連載中" -> SManga.Status.ONGOING
+            "已完結" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(selectFirst(".bookIntroConBox .bookIntroCon"))

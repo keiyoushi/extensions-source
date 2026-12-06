@@ -60,11 +60,11 @@ class MangaDetailDto(
         artist = metadata?.artist?.joinToString { it.name }
         genre = metadata?.genre?.joinToString { it.name }
         status = when (this@MangaDetailDto.status) {
-            "ONGOING" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            "HIATUS" -> SManga.ON_HIATUS
-            "CANCELLED" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ONGOING" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            "CANCELLED" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(metadata?.score?.takeIf { it > 0 })

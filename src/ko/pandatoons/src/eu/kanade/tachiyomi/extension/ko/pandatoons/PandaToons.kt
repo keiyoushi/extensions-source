@@ -108,11 +108,11 @@ abstract class PandaToons : KeiSource() {
         artist = detail.people("그림")
         genre = detail.select(".genre-tags .tag").joinToString { it.text() }.ifEmpty { null }
         status = when (detail.fact("상태")?.text()) {
-            "연재중" -> SManga.ONGOING
-            "완결" -> SManga.COMPLETED
-            "휴재" -> SManga.ON_HIATUS
-            "중단" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "연재중" -> SManga.Status.ONGOING
+            "완결" -> SManga.Status.COMPLETED
+            "휴재" -> SManga.Status.ON_HIATUS
+            "중단" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .info(detail.fact("유형")?.text(), detail.fact("등급")?.text())

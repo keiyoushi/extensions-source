@@ -86,9 +86,9 @@ abstract class ZeurelScan : KeiSource() {
     }
 
     private fun parseStatus(status: String) = when {
-        status.contains("In Corso", true) -> SManga.ONGOING
-        status.contains("Completa", true) -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        status.contains("In Corso", true) -> SManga.Status.ONGOING
+        status.contains("Completa", true) -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     // Chapters

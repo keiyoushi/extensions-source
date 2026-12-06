@@ -40,10 +40,10 @@ class WebtoonDto(
         artist = this@WebtoonDto.artist?.takeIf(String::isNotBlank)
         genre = (listOf(type.replaceFirstChar(Char::uppercase)) + genres + tags).distinct().joinToString()
         status = when (this@WebtoonDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus", "season_end" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus", "season_end" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(ratingAvg?.takeIf { ratingCount > 0 }, max = 5, votes = ratingCount)

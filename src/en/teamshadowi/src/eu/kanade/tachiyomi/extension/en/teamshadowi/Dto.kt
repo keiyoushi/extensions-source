@@ -29,9 +29,9 @@ class Series(
         url = "/series/${this@Series.slug}"
         thumbnailUrl = this@Series.thumbnailUrl
         status = when (this@Series.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = this@Series.description
         genre = this@Series.genres?.joinToString()

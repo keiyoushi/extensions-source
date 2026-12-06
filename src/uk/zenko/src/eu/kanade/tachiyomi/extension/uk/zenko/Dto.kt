@@ -10,13 +10,13 @@ private fun getSelectedLanguage(isEng: String, engName: String?, name: String): 
     else -> name
 }
 
-private fun String.toStatus(): Int {
+private fun String.toStatus(): SManga.Status {
     val status = this.lowercase()
     return when (status) {
-        "ongoing" -> SManga.ONGOING
-        "finished" -> SManga.COMPLETED
-        "paused" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+        "ongoing" -> SManga.Status.ONGOING
+        "finished" -> SManga.Status.COMPLETED
+        "paused" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 }
 

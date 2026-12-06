@@ -127,10 +127,10 @@ private fun imageUrlFor(coverPath: String, imageUrl: String): String {
 
 private fun htmlToText(html: String): String = Jsoup.parseBodyFragment(html).wholeText().trim()
 
-private fun parseStatus(status: String?): Int = when (status?.lowercase()) {
-    "ongoing" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    "hiatus" -> SManga.ON_HIATUS
-    "cancelled", "dropped" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase()) {
+    "ongoing" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    "hiatus" -> SManga.Status.ON_HIATUS
+    "cancelled", "dropped" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }

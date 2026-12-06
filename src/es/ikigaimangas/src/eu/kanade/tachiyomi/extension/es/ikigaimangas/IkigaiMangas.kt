@@ -221,12 +221,12 @@ abstract class IkigaiMangas : KeiSource() {
         )
     }
 
-    private fun parseStatus(status: String?): Int = when (status?.lowercase()) {
-        "cancelada" -> SManga.CANCELLED
-        "completa" -> SManga.COMPLETED
-        "en curso" -> SManga.ONGOING
-        "hiatus" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase()) {
+        "cancelada" -> SManga.Status.CANCELLED
+        "completa" -> SManga.Status.COMPLETED
+        "en curso" -> SManga.Status.ONGOING
+        "hiatus" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun Element.seriesSlug() = absUrl("href").toHttpUrl().pathSegments[1]

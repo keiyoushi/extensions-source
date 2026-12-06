@@ -62,10 +62,10 @@ abstract class Mahouirexnohentaikarte : KeiSource() {
         author = document.infoValue("Author")
         genre = document.select("h1 ~ ul li").joinToString { it.text() }
         status = when (document.infoValue("Status")?.lowercase()) {
-            "on going", "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "on going", "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = buildString {
             document.selectFirst(".synopsis")?.text()?.let { append(it) }

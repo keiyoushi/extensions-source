@@ -255,12 +255,12 @@ abstract class MangoLibreria : KeiSource() {
         return emptyList()
     }
 
-    private fun parseStatus(text: String?): Int = when {
-        text == null -> SManga.UNKNOWN
-        "ONGOING" in text.uppercase() -> SManga.ONGOING
-        "COMPLETED" in text.uppercase() || "FINALIZADO" in text.uppercase() -> SManga.COMPLETED
-        "HIATUS" in text.uppercase() || "PAUSA" in text.uppercase() -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+    private fun parseStatus(text: String?): SManga.Status = when {
+        text == null -> SManga.Status.UNKNOWN
+        "ONGOING" in text.uppercase() -> SManga.Status.ONGOING
+        "COMPLETED" in text.uppercase() || "FINALIZADO" in text.uppercase() -> SManga.Status.COMPLETED
+        "HIATUS" in text.uppercase() || "PAUSA" in text.uppercase() -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     companion object {

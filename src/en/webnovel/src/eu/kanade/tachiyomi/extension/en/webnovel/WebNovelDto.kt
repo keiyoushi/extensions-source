@@ -99,10 +99,10 @@ data class ComicDetailInfo(
         }
         it.genre = genre
         it.status = when (status) {
-            ONGOING -> SManga.ONGOING
-            COMPLETED -> SManga.COMPLETED
-            ON_HIATUS -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            ONGOING -> SManga.Status.ONGOING
+            COMPLETED -> SManga.Status.COMPLETED
+            ON_HIATUS -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         it.thumbnailUrl = coverUrl(id, coverUpdatedAt)
     }

@@ -131,11 +131,11 @@ abstract class HeyToon : KeiSource() {
             thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
             status = with(document.select(".badgeArea span").eachText()) {
                 if (contains("Up")) {
-                    SManga.ONGOING
+                    SManga.Status.ONGOING
                 } else if (contains("Completed")) {
-                    SManga.COMPLETED
+                    SManga.Status.COMPLETED
                 } else {
-                    SManga.UNKNOWN
+                    SManga.Status.UNKNOWN
                 }
             }
         }

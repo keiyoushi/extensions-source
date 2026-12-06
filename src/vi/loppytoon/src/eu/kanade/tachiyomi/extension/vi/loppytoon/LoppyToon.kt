@@ -177,11 +177,11 @@ abstract class LoppyToon : KeiSource() {
         status = document.selectFirst(".info-row:has(.info-label:contains(Tình trạng)) .info-value, span.meta-label:contains(Tình trạng) + *")
             ?.text()?.lowercase()?.let { statusText ->
                 when {
-                    "ongoing" in statusText || "dang-tien-hanh" in statusText -> SManga.ONGOING
-                    "completed" in statusText || "hoan-thanh" in statusText -> SManga.COMPLETED
-                    else -> SManga.UNKNOWN
+                    "ongoing" in statusText || "dang-tien-hanh" in statusText -> SManga.Status.ONGOING
+                    "completed" in statusText || "hoan-thanh" in statusText -> SManga.Status.COMPLETED
+                    else -> SManga.Status.UNKNOWN
                 }
-            } ?: SManga.UNKNOWN
+            } ?: SManga.Status.UNKNOWN
     }
 
     private suspend fun fetchChapterList(document: Document, manga: SManga): List<SChapter> {

@@ -119,9 +119,9 @@ abstract class BlackoutComics : KeiSource() {
             ?.joinToString { it.text() }
         val statusText = document.selectFirst(".status-pill")?.text()?.lowercase().orEmpty()
         status = when {
-            "lançamento" in statusText -> SManga.ONGOING
-            "completo" in statusText -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "lançamento" in statusText -> SManga.Status.ONGOING
+            "completo" in statusText -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

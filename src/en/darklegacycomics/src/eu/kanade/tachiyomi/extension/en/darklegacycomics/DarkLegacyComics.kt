@@ -26,7 +26,7 @@ abstract class DarkLegacyComics : KeiSource() {
                 url = "/archive"
                 title = "Dark Legacy Comics"
                 thumbnailUrl = THUMB_URL
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
                 author = AUTHOR_NAME
                 artist = AUTHOR_NAME
             },
@@ -34,7 +34,7 @@ abstract class DarkLegacyComics : KeiSource() {
                 url = "/specials/1.php"
                 title = "Dark Legacy Comics Specials"
                 thumbnailUrl = THUMB_URL
-                status = SManga.COMPLETED
+                status = SManga.Status.COMPLETED
                 author = AUTHOR_NAME
                 artist = AUTHOR_NAME
             },

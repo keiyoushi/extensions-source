@@ -281,11 +281,11 @@ abstract class ProjectSuki :
             author = data.details[DataExtractor.BookDetail.Author]?.detailData
             artist = data.details[DataExtractor.BookDetail.Artist]?.detailData
             status = when (data.details[DataExtractor.BookDetail.Status]?.detailData?.lowercase(Locale.US)) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                "hiatus" -> SManga.ON_HIATUS
-                "cancelled" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "hiatus" -> SManga.Status.ON_HIATUS
+                "cancelled" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
 
             description = buildString {
@@ -319,7 +319,7 @@ abstract class ProjectSuki :
             }
 
             updateStrategy = when (status) {
-                SManga.CANCELLED, SManga.COMPLETED, SManga.PUBLISHING_FINISHED -> UpdateStrategy.ONLY_FETCH_ONCE
+                SManga.Status.CANCELLED, SManga.Status.COMPLETED, SManga.Status.PUBLISHING_FINISHED -> UpdateStrategy.ONLY_FETCH_ONCE
                 else -> UpdateStrategy.ALWAYS_UPDATE
             }
 

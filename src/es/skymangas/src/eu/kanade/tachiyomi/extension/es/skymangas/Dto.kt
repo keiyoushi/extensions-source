@@ -142,11 +142,11 @@ class FilterData(
 fun imageUrl(path: String): String = API_ROOT.resolve(path)!!.toString()
 
 private fun parseStatus(statusId: Int) = when (statusId) {
-    1 -> SManga.ONGOING
-    2 -> SManga.COMPLETED
-    3 -> SManga.ON_HIATUS
-    4 -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+    1 -> SManga.Status.ONGOING
+    2 -> SManga.Status.COMPLETED
+    3 -> SManga.Status.ON_HIATUS
+    4 -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }
 
 private val DEMOGRAPHICS = mapOf(

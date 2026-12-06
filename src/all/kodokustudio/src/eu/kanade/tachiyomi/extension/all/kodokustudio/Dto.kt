@@ -19,7 +19,7 @@ class SeriesDto(
         title = "${this@SeriesDto.title} [${languageCode.uppercase()}]"
         thumbnailUrl = coverUrl
         description = this@SeriesDto.description
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
     }
 }
 

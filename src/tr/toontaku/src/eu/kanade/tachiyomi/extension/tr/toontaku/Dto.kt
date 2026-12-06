@@ -67,11 +67,11 @@ class SeriesDetailsDto(
             }
         }.ifBlank { null }
         status = when (this@SeriesDetailsDto.status) {
-            "DEVAM_EDIYOR" -> SManga.ONGOING
-            "TAMAMLANDI", "SONLANDI" -> SManga.COMPLETED
-            "DURAKLADI" -> SManga.ON_HIATUS
-            "BIRAKILDI" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "DEVAM_EDIYOR" -> SManga.Status.ONGOING
+            "TAMAMLANDI", "SONLANDI" -> SManga.Status.COMPLETED
+            "DURAKLADI" -> SManga.Status.ON_HIATUS
+            "BIRAKILDI" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

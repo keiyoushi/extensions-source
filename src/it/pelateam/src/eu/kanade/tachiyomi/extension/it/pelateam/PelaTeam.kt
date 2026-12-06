@@ -72,9 +72,9 @@ abstract class PelaTeam : KeiSource() {
         author = info?.value("Storia")
         artist = info?.value("Disegni")
         status = when (info?.value("Stato")) {
-            "In corso" -> SManga.ONGOING
-            "Concluso" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "In corso" -> SManga.Status.ONGOING
+            "Concluso" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(card.selectFirst(".riqtesto:not(:has(b))"))

@@ -126,7 +126,7 @@ abstract class V2ph : KeiSource() {
             intro?.let(::append)
         }.trim()
 
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

@@ -154,9 +154,9 @@ abstract class ScanManga : KeiSource() {
 
         val statutText = document.selectFirst("div.titres_souspart:has(div:containsOwn(Statut))")?.ownText()?.lowercase().orEmpty()
         status = when {
-            "en cours" in statutText -> SManga.ONGOING
-            "terminé" in statutText -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "en cours" in statutText -> SManga.Status.ONGOING
+            "terminé" in statutText -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
         thumbnailUrl = document.selectFirst("meta[itemprop=image]")?.absUrl("content")

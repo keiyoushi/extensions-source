@@ -410,18 +410,18 @@ abstract class Dynasty :
                 .build()
             genre = tags.joinToString()
             status = when {
-                publishingStatus.contains("Ongoing") -> SManga.ONGOING
+                publishingStatus.contains("Ongoing") -> SManga.Status.ONGOING
 
-                publishingStatus.contains("Completed") -> SManga.COMPLETED
+                publishingStatus.contains("Completed") -> SManga.Status.COMPLETED
 
-                publishingStatus.contains("On Hiatus") -> SManga.ON_HIATUS
+                publishingStatus.contains("On Hiatus") -> SManga.Status.ON_HIATUS
 
-                publishingStatus.contains("Licensed") -> SManga.LICENSED
+                publishingStatus.contains("Licensed") -> SManga.Status.LICENSED
 
                 listOf("Dropped", "Cancelled", "Not Updated", "Abandoned", "Removed")
-                    .any { publishingStatus.contains(it) } -> SManga.CANCELLED
+                    .any { publishingStatus.contains(it) } -> SManga.Status.CANCELLED
 
-                else -> SManga.UNKNOWN
+                else -> SManga.Status.UNKNOWN
             }
             thumbnailUrl = resolveThumbnail(data)
             memo = buildJsonObject {
@@ -478,7 +478,7 @@ abstract class Dynasty :
                 .build()
             genre = tags.joinToString()
             thumbnailUrl = buildCoverUrl(data.pages.first().url)
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             memo = buildJsonObject {
                 put("authors", authors.map { it.second }.toJsonElement())

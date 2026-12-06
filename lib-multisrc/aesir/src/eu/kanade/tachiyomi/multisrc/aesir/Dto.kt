@@ -57,11 +57,11 @@ class ComicDto(
             .joinToString()
             .ifEmpty { null }
         status = when (this@ComicDto.status) {
-            "ONGOING" -> SManga.ONGOING
-            "END" -> SManga.COMPLETED
-            "END_SEASON" -> SManga.ON_HIATUS
-            "DROP" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ONGOING" -> SManga.Status.ONGOING
+            "END" -> SManga.Status.COMPLETED
+            "END_SEASON" -> SManga.Status.ON_HIATUS
+            "DROP" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

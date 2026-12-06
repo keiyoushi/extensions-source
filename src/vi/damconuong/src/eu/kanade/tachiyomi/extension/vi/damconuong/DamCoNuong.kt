@@ -212,11 +212,11 @@ abstract class DamCoNuong : KeiSource() {
         genre = document.select(".md-rail-genres a.md-chip, .md-rail dt:contains(Thể loại) + dd a.md-chip")
             .joinToString { it.text().trim() }.ifEmpty { null }
         status = when {
-            document.selectFirst(".md-badge-done") != null -> SManga.COMPLETED
-            document.selectFirst(".md-badge")?.text()?.contains("hoàn thành", ignoreCase = true) == true -> SManga.COMPLETED
-            document.selectFirst(".md-badge-ongoing") != null -> SManga.ONGOING
-            document.selectFirst(".md-badge")?.text()?.contains("đang tiến hành", ignoreCase = true) == true -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            document.selectFirst(".md-badge-done") != null -> SManga.Status.COMPLETED
+            document.selectFirst(".md-badge")?.text()?.contains("hoàn thành", ignoreCase = true) == true -> SManga.Status.COMPLETED
+            document.selectFirst(".md-badge-ongoing") != null -> SManga.Status.ONGOING
+            document.selectFirst(".md-badge")?.text()?.contains("đang tiến hành", ignoreCase = true) == true -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 

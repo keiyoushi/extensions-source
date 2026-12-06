@@ -275,11 +275,11 @@ abstract class Nexusscanlation : KeiSource() {
             ?.joinToString()
 
         status = when (series.estado.lowercase(Locale.ROOT)) {
-            "en_emision" -> SManga.ONGOING
-            "finalizado" -> SManga.COMPLETED
-            "pausado" -> SManga.ON_HIATUS
-            "cancelado" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "en_emision" -> SManga.Status.ONGOING
+            "finalizado" -> SManga.Status.COMPLETED
+            "pausado" -> SManga.Status.ON_HIATUS
+            "cancelado" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
 
         val credits = series.autores.orEmpty().mapNotNull { credit ->

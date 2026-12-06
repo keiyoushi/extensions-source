@@ -110,7 +110,7 @@ abstract class FalcoScan : KeiSource() {
                 ?.let { COVER_REGEX.find(it)?.groupValues?.get(1) }
             author = document.infoValue("Autor")
             artist = document.infoValue("Artista")
-            status = document.infoValue("Status")?.parseStatus() ?: SManga.UNKNOWN
+            status = document.infoValue("Status")?.parseStatus() ?: SManga.Status.UNKNOWN
         }
 
         val chapterList = document.select("a.chapter-card").map { element ->
@@ -218,11 +218,11 @@ abstract class FalcoScan : KeiSource() {
     }
 
     private fun String.parseStatus() = when (this.lowercase()) {
-        "en emisión" -> SManga.ONGOING
-        "finalizado" -> SManga.COMPLETED
-        "cancelado" -> SManga.CANCELLED
-        "en espera" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+        "en emisión" -> SManga.Status.ONGOING
+        "finalizado" -> SManga.Status.COMPLETED
+        "cancelado" -> SManga.Status.CANCELLED
+        "en espera" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     @Serializable

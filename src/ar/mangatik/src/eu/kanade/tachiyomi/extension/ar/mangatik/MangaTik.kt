@@ -122,7 +122,7 @@ abstract class MangaTik : KeiSource() {
             author = data.author?.name?.takeUnless {
                 it.isEmpty() || it.equals("unknown", true) || it.equals("updating", true)
             }
-            status = doc.select("span.badge").firstNotNullOfOrNull { statusMap[it.text()] } ?: SManga.UNKNOWN
+            status = doc.select("span.badge").firstNotNullOfOrNull { statusMap[it.text()] } ?: SManga.Status.UNKNOWN
         }
 
         return SMangaUpdate(info, chapterList)
@@ -131,9 +131,9 @@ abstract class MangaTik : KeiSource() {
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ROOT)
 
     private val statusMap = mapOf(
-        "مستمر" to SManga.ONGOING,
-        "مكتمل" to SManga.COMPLETED,
-        "متوقف" to SManga.ON_HIATUS,
+        "مستمر" to SManga.Status.ONGOING,
+        "مكتمل" to SManga.Status.COMPLETED,
+        "متوقف" to SManga.Status.ON_HIATUS,
     )
 
     // ============================== Pages ==============================

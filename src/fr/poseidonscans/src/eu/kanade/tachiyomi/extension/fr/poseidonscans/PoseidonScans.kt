@@ -114,12 +114,12 @@ abstract class PoseidonScans :
         }
     }
 
-    private fun parseStatus(statusString: String?): Int = when (statusString?.trim()?.lowercase(Locale.FRENCH)) {
-        "en cours" -> SManga.ONGOING
-        "terminé" -> SManga.COMPLETED
-        "en pause", "hiatus" -> SManga.ON_HIATUS
-        "annulé", "abandonné" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(statusString: String?): SManga.Status = when (statusString?.trim()?.lowercase(Locale.FRENCH)) {
+        "en cours" -> SManga.Status.ONGOING
+        "terminé" -> SManga.Status.COMPLETED
+        "en pause", "hiatus" -> SManga.Status.ON_HIATUS
+        "annulé", "abandonné" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     // ============================== Chapters ==============================

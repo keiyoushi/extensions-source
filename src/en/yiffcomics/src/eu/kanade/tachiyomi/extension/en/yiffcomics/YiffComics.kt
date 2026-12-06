@@ -103,7 +103,7 @@ abstract class YiffComics : KeiSource() {
             description = MarkdownDescription.Builder()
                 .info("${reader.pageCount} pages")
                 .build()
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {

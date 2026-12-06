@@ -181,11 +181,11 @@ abstract class ZetTruyen : KeiSource() {
             ?.joinToString { it.text() }
     }
 
-    private fun parseStatus(status: String?): Int = when {
-        status == null -> SManga.UNKNOWN
-        status.contains("Đang tiến hành", ignoreCase = true) -> SManga.ONGOING
-        status.contains("Hoàn Thành", ignoreCase = true) -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when {
+        status == null -> SManga.Status.UNKNOWN
+        status.contains("Đang tiến hành", ignoreCase = true) -> SManga.Status.ONGOING
+        status.contains("Hoàn Thành", ignoreCase = true) -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     // ============================== Chapters ==============================

@@ -123,11 +123,11 @@ abstract class Manga168 : KeiSource() {
             description = series.description?.ifEmpty { null }
             genre = series.genres.filter { it.isNotBlank() }.joinToString().ifEmpty { null }
             status = when (series.status?.lowercase()) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                "hiatus" -> SManga.ON_HIATUS
-                "dropped", "cancelled" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "hiatus" -> SManga.Status.ON_HIATUS
+                "dropped", "cancelled" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
         }
 

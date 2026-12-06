@@ -286,7 +286,7 @@ abstract class ZeistManga : KeiSource() {
                 val infoText = element.ownText().trim().ifEmpty { element.selectFirst(mangaDetailsSelectorInfoTitle)?.text()?.trim() ?: "" }
                 val descText = element.select(mangaDetailsSelectorInfoDescription).text().trim()
                 when {
-                    status == SManga.UNKNOWN && statusSelectorList.any { infoText.contains(it) } -> {
+                    status == SManga.Status.UNKNOWN && statusSelectorList.any { infoText.contains(it) } -> {
                         status = parseStatus(descText)
                     }
 
@@ -528,12 +528,12 @@ abstract class ZeistManga : KeiSource() {
 
     protected open fun parseDate(dateStr: String?) = dateFormat.tryParseDate(dateStr).takeIf { it > 0 } ?: Instant.tryParse(dateStr)
 
-    protected open fun parseStatus(element: String): Int = when (element.lowercase().trim()) {
-        in statusOnGoingList -> SManga.ONGOING
-        in statusCompletedList -> SManga.COMPLETED
-        in statusHiatusList -> SManga.ON_HIATUS
-        in statusCancelledList -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    protected open fun parseStatus(element: String): SManga.Status = when (element.lowercase().trim()) {
+        in statusOnGoingList -> SManga.Status.ONGOING
+        in statusCompletedList -> SManga.Status.COMPLETED
+        in statusHiatusList -> SManga.Status.ON_HIATUS
+        in statusCancelledList -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun String.replaceLast(oldValue: String, newValue: String): String {

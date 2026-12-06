@@ -250,9 +250,9 @@ abstract class BiliManga :
         artist = document.selectFirst(".authorname")?.text()
         author = document.selectFirst(".illname")?.text() ?: artist
         status = when (main.lastOrNull()) {
-            "連載中" -> SManga.ONGOING
-            "已完結" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "連載中" -> SManga.Status.ONGOING
+            "已完結" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         genre = (document.select(".tag-small").map(Element::text) + extra).joinToString()
         initialized = true

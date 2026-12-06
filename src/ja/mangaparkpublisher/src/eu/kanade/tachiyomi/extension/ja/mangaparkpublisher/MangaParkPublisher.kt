@@ -96,10 +96,10 @@ abstract class MangaParkPublisher : KeiSource() {
             genre = titleInfo.select("div.titleCategory ul li a").joinToString { it.text() }
             val statusText = titleInfo.selectFirst("div.tag ul li a")?.text()
             status = when {
-                statusText?.contains("完結") == true -> SManga.COMPLETED
-                statusText?.contains("更新") == true -> SManga.ONGOING
-                statusText?.contains("休載中") == true -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                statusText?.contains("完結") == true -> SManga.Status.COMPLETED
+                statusText?.contains("更新") == true -> SManga.Status.ONGOING
+                statusText?.contains("休載中") == true -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
         }
 

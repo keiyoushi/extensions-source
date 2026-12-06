@@ -115,10 +115,10 @@ abstract class ComicHubFree : KeiSource() {
             Page(index, imageUrl = element.imageAttr())
         }.distinctBy { it.imageUrl }
 
-    private fun parseStatus(status: String): Int = when (status) {
-        "Ongoing" -> SManga.ONGOING
-        "Completed" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String): SManga.Status = when (status) {
+        "Ongoing" -> SManga.Status.ONGOING
+        "Completed" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun Element.imageAttr(): String = when {

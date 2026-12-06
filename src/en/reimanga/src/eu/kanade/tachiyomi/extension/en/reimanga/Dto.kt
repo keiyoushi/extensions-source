@@ -79,7 +79,7 @@ class MangaPage(
                 .description(aiDescription ?: this@MangaDetails.description)
                 .altTitles(altTitle?.split(",", ";", " / ").orEmpty(), label = "Alternative Titles")
                 .build()
-            status = if (completed == 1) SManga.COMPLETED else SManga.ONGOING
+            status = if (completed == 1) SManga.Status.COMPLETED else SManga.Status.ONGOING
             author = authors.joinToString { it.name.trim().removeSuffix(",").trim() }.ifEmpty { null }
             genre = buildList {
                 if (isAdult == 1) {

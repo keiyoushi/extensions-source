@@ -71,7 +71,7 @@ abstract class Kotokotek : KeiSource() {
             ?.let { IMAGE_URI_REGEX.find(it)?.groupValues?.get(1) }
             ?.let { "$MEDIA_URL/$it" }
         author = "Kotokot"
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

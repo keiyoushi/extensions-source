@@ -176,7 +176,7 @@ abstract class MangaToshokanZ : KeiSource() {
             artist = artists.joinToString { it.selectFirst("a")!!.text() }.ifEmpty { null }
             description = document.selectFirst(".wordbreak")?.text()
             genre = document.select("#tags li.tag a").joinToString { it.text() }
-            status = SManga.UNKNOWN
+            status = SManga.Status.UNKNOWN
         }
     }
 

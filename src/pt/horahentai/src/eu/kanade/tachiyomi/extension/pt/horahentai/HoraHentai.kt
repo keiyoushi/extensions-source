@@ -104,7 +104,7 @@ abstract class HoraHentai : KeiSource() {
             description = document.selectFirst("h1.post-titulo + .form-group")?.text()
             genre = document.select("ul.post-itens a[href*=/category/] .postTagNome, ul.post-itens a[href*=/tag/] .postTagNome")
                 .joinToString { it.text() }
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             // Galleries are a series that can still receive chapters, unlike a single post.
             updateStrategy = if (galleries.isEmpty()) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
         }

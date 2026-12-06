@@ -196,7 +196,7 @@ abstract class PepperCarrot :
             else -> key.replaceFirstChar { it.uppercase() }
         }
         author = AUTHOR
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         thumbnailUrl = "$baseUrl/0_sources/0ther/press/low-res/2015-10-12_logo_by-David-Revoy.jpg"
         initialized = true
     }
@@ -208,7 +208,7 @@ abstract class PepperCarrot :
         description = this@toSManga.run {
             "Language: $name\nTranslators: $translators"
         }
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         thumbnailUrl =
             "$baseUrl/0_sources/0ther/artworks/low-res/2016-02-24_vertical-cover_remake_by-David-Revoy.jpg"
         initialized = true
@@ -220,7 +220,7 @@ abstract class PepperCarrot :
         author = AUTHOR
         description =
             "A webcomic series featuring short stories set in the enchanting world of Pepper&Carrot. With its playful humor and whimsical tales, this collection of gag strips is perfect for audiences of all ages."
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         thumbnailUrl = "$baseUrl/0_sources/0ther/artworks/low-res/2018-11-22_vertical-cover-book-three_by-David-Revoy.jpg"
         initialized = true
     }

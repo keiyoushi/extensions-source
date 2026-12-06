@@ -183,7 +183,7 @@ abstract class PornPics :
                 ?: imgEl.attr("alt")
             thumbnailUrl = manga.thumbnailUrl ?: imgEl.absUrl("data-src")
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             author = infoEl?.select("div.gallery-info__item:nth-child(2) a")?.joinToString { it.text() }
             genre = infoEl?.select("div.gallery-info__item:not(:nth-child(2)) a")?.joinToString { it.text() }
             description = infoEl?.select(".info-rate, .info-views")?.eachText()?.joinToString(" ")

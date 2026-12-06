@@ -42,7 +42,7 @@ abstract class ClownCorps :
         title = name
         artist = CREATOR
         author = CREATOR
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         initialized = true
         // Image and description from: https://clowncorps.net/about/
         thumbnailUrl = "$baseUrl/wp-content/uploads/2022/11/clowns41.jpg"

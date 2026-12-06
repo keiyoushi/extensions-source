@@ -64,9 +64,9 @@ abstract class PornhwaMe : KeiSource() {
             author = document.info("Author")
             artist = document.info("Artist")
             status = when (document.info("Status")) {
-                "on-going" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "on-going" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             genre = (document.select("article a[href^=/genre/]").eachText() + listOfNotNull(document.info("Type")))
                 .distinct()

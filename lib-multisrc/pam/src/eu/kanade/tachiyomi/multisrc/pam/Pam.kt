@@ -152,11 +152,11 @@ abstract class Pam :
             artist = info.artist.joinToString().ifEmpty { null }
             genre = (serie.types + info.genres).distinct().joinToString().ifEmpty { null }
             status = when (info.status) {
-                "ongoing", "upcoming" -> SManga.ONGOING
-                "finished" -> SManga.COMPLETED
-                "dropped" -> SManga.CANCELLED
-                "onhold" -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                "ongoing", "upcoming" -> SManga.Status.ONGOING
+                "finished" -> SManga.Status.COMPLETED
+                "dropped" -> SManga.Status.CANCELLED
+                "onhold" -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
             description = MarkdownDescription.Builder().apply {
                 rating(serie.rating?.substringBefore("/")?.toFloatOrNull())

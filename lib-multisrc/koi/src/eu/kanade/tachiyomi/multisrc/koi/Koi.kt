@@ -199,12 +199,12 @@ abstract class Koi : KeiSource() {
             ?.removeSurrounding("\"")
     }
 
-    protected fun parseStatus(status: String?): Int {
-        val normalized = status?.lowercase() ?: return SManga.UNKNOWN
+    protected fun parseStatus(status: String?): SManga.Status {
+        val normalized = status?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            "đang tiến hành" in normalized -> SManga.ONGOING
-            "hoàn thành" in normalized || "trọn bộ" in normalized -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "đang tiến hành" in normalized -> SManga.Status.ONGOING
+            "hoàn thành" in normalized || "trọn bộ" in normalized -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

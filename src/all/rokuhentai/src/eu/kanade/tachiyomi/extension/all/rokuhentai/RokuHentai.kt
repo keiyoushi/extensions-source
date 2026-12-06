@@ -137,7 +137,7 @@ abstract class RokuHentai :
                     if (text[0] == "artist") author = text[1]
                     if (text[1].contains(' ')) "${text[0]}: \"${text[1]}\"" else it.text()
                 }
-                status = SManga.COMPLETED
+                status = SManga.Status.COMPLETED
                 updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             }
         }

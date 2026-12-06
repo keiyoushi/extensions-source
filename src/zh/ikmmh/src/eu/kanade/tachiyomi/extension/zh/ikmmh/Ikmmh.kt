@@ -154,9 +154,9 @@ abstract class Ikmmh : KeiSource() {
         author = authorMeta
         artist = authorMeta
         status = when (selectFirst("meta[property=og:cartoon:status]")?.attr("content")?.trim()) {
-            "完结" -> SManga.COMPLETED
-            "连载" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "完结" -> SManga.Status.COMPLETED
+            "连载" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 

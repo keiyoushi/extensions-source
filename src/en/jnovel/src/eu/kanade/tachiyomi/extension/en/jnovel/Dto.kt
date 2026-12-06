@@ -56,10 +56,10 @@ class SeriesDetails(
         description = this@SeriesDetails.description
         genre = tags?.joinToString()
         status = when (this@SeriesDetails.status) {
-            0 -> SManga.ONGOING
-            1 -> SManga.COMPLETED
-            2 -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            0 -> SManga.Status.ONGOING
+            1 -> SManga.Status.COMPLETED
+            2 -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
 
         author = creators?.filter { it.role == 1 }?.mapNotNull { it.name }?.takeIf { it.isNotEmpty() }?.joinToString()

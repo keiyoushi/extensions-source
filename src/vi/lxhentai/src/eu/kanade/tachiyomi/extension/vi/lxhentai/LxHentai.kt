@@ -176,12 +176,12 @@ abstract class LxHentai : KeiSource() {
     private fun Document.infoRow(label: String): Element? = select("div")
         .firstOrNull { row: Element -> row.selectFirst("> span.font-semibold")?.text() == label }
 
-    private fun parseStatus(rawStatus: String?): Int {
-        val status = rawStatus?.lowercase() ?: return SManga.UNKNOWN
+    private fun parseStatus(rawStatus: String?): SManga.Status {
+        val status = rawStatus?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            "đang tiến hành" in status -> SManga.ONGOING
-            "hoàn thành" in status || "completed" in status -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "đang tiến hành" in status -> SManga.Status.ONGOING
+            "hoàn thành" in status || "completed" in status -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

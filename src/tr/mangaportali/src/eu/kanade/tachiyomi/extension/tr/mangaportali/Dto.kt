@@ -37,9 +37,9 @@ class SeriesDto(
             .joinToString()
             .ifBlank { null }
         status = when (this@SeriesDto.status) {
-            "ONGOING", "CURRENT" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ONGOING", "CURRENT" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

@@ -34,7 +34,7 @@ abstract class RealLifeComics : KeiSource() {
         title = "$name ($year)"
         thumbnailUrl = "$baseUrl$LOGO"
         author = AUTHOR
-        status = if (year != currentYear) SManga.COMPLETED else SManga.ONGOING
+        status = if (year != currentYear) SManga.Status.COMPLETED else SManga.Status.ONGOING
         description = "$SUMMARY $year"
     }
 

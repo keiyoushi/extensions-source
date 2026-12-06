@@ -84,10 +84,10 @@ class MangaItem(
         author = mangaAuthor
 
         status = when {
-            this@MangaItem.status.lowercase() in listOf("ongoing", "publishing") -> SManga.ONGOING
-            isCompleted() -> SManga.COMPLETED
-            this@MangaItem.status.lowercase() == "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            this@MangaItem.status.lowercase() in listOf("ongoing", "publishing") -> SManga.Status.ONGOING
+            isCompleted() -> SManga.Status.COMPLETED
+            this@MangaItem.status.lowercase() == "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
 
         val finalDescription = buildString {

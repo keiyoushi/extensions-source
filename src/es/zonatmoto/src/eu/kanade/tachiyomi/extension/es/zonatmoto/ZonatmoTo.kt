@@ -233,13 +233,13 @@ abstract class ZonatmoTo : KeiSource() {
         }
     }
 
-    private fun parseStatus(status: List<Int>?): Int = when {
-        status == null -> SManga.UNKNOWN
-        status.contains(12) -> SManga.ONGOING
-        status.contains(19) -> SManga.COMPLETED
-        status.contains(174) -> SManga.ON_HIATUS
-        status.contains(198) -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: List<Int>?): SManga.Status = when {
+        status == null -> SManga.Status.UNKNOWN
+        status.contains(12) -> SManga.Status.ONGOING
+        status.contains(19) -> SManga.Status.COMPLETED
+        status.contains(174) -> SManga.Status.ON_HIATUS
+        status.contains(198) -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun ChapterItemDto.toSChapter(mangaSlug: String): SChapter = SChapter.create().apply {

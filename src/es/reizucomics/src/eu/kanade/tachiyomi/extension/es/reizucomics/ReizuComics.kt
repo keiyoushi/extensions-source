@@ -208,12 +208,12 @@ abstract class ReizuComics : KeiSource() {
         dateUpload = this@toSChapter.published_at?.let { Instant.tryParse(it) } ?: 0L
     }
 
-    private fun parseStatus(status: String?): Int = when (status) {
-        "completed" -> SManga.COMPLETED
-        "paused", "hiatus" -> SManga.ON_HIATUS
-        "ongoing" -> SManga.ONGOING
-        "cancelled" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when (status) {
+        "completed" -> SManga.Status.COMPLETED
+        "paused", "hiatus" -> SManga.Status.ON_HIATUS
+        "ongoing" -> SManga.Status.ONGOING
+        "cancelled" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun formatChapterNumber(number: Double?): String {

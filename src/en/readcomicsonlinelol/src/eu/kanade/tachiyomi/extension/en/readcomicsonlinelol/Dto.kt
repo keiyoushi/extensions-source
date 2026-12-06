@@ -45,9 +45,9 @@ class ComicDto(
     }
 
     fun mangaStatus() = when (status?.lowercase()) {
-        "ongoing" -> SManga.ONGOING
-        "completed" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        "ongoing" -> SManga.Status.ONGOING
+        "completed" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     // The site's search and catalogue filters, which it applies in the browser
@@ -87,14 +87,14 @@ class SeriesDto(
     private val publisher: PersonDto? = null,
     @SerialName("genre") private val genres: List<String> = emptyList(),
 ) {
-    fun toSManga(mangaStatus: Int) = SManga.create().apply {
+    fun toSManga(mangaStatus: SManga.Status) = SManga.create().apply {
         title = name
         thumbnailUrl = image
         author = writer?.name
         artist = illustrator?.name
         genre = genres.joinToString().ifEmpty { null }
         status = mangaStatus
-        if (status == SManga.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+        if (status == SManga.Status.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         description = MarkdownDescription.Builder()
             .description(this@SeriesDto.description)
             .field("Publisher", publisher?.name)

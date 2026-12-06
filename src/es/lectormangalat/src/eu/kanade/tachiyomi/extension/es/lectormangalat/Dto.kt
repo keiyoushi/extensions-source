@@ -63,9 +63,9 @@ class SeriesDto(
             }
         }
         status = when (estado?.lowercase()) {
-            "en emisión" -> SManga.ONGOING
-            "finalizado" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "en emisión" -> SManga.Status.ONGOING
+            "finalizado" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

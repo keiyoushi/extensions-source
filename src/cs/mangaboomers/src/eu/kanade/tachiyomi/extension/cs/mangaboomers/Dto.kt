@@ -64,11 +64,11 @@ class MangaInfoDto(
             .joinToString()
             .takeIf { it.isNotEmpty() }
         status = when (translateState?.trim()?.lowercase()) {
-            "překládá se" -> SManga.ONGOING
-            "dokončeno" -> SManga.COMPLETED
-            "hiatus", "pozastaveno" -> SManga.ON_HIATUS
-            "zrušeno" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "překládá se" -> SManga.Status.ONGOING
+            "dokončeno" -> SManga.Status.COMPLETED
+            "hiatus", "pozastaveno" -> SManga.Status.ON_HIATUS
+            "zrušeno" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = buildString {
             this@MangaInfoDto.description?.takeIf { it.isNotBlank() }?.let { html ->

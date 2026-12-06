@@ -196,11 +196,11 @@ abstract class Manhuarm :
             .altTitles(selectFirst("#mrm-hero-alt-text")?.text()?.split(ALT_TITLE_SEPARATOR).orEmpty())
             .build()
         status = when (summaryContent("Status")?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "canceled" -> SManga.CANCELLED
-            "on hold" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "canceled" -> SManga.Status.CANCELLED
+            "on hold" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

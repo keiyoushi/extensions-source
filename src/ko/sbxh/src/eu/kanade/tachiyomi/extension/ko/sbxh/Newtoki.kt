@@ -119,10 +119,10 @@ abstract class Newtoki : KeiSource() {
         description = document.selectFirst(".hero-v2-desc")?.wholeText()?.trim()
         genre = document.select(".hero-v2-tags a").joinToString { it.text().removePrefix("#").trim() }.ifEmpty { null }
         status = when (document.selectFirst(".pill-status")?.text()?.substringAfter("●")?.trim()) {
-            "연재중" -> SManga.ONGOING
-            "완결" -> SManga.COMPLETED
-            "휴재" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "연재중" -> SManga.Status.ONGOING
+            "완결" -> SManga.Status.COMPLETED
+            "휴재" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

@@ -44,11 +44,11 @@ class SeriesItem(
         description = data.synopsis
         genre = data.genres?.joinToString { it.data.name } ?: ""
         status = when (data.status?.lowercase()) {
-            "ongoing", "on going" -> SManga.ONGOING
-            "completed", "complete" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled", "canceled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing", "on going" -> SManga.Status.ONGOING
+            "completed", "complete" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled", "canceled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         initialized = true
     }

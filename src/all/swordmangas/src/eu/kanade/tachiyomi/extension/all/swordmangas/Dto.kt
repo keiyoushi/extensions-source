@@ -40,11 +40,11 @@ class SeriesDto(
         genre = (listOfNotNull(type) + genres).joinToString().ifEmpty { null }
         status = this@SeriesDto.status.orEmpty().lowercase().let {
             when {
-                "emisi" in it -> SManga.ONGOING
-                "final" in it || "complet" in it -> SManga.COMPLETED
-                "paus" in it -> SManga.ON_HIATUS
-                "cancel" in it -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "emisi" in it -> SManga.Status.ONGOING
+                "final" in it || "complet" in it -> SManga.Status.COMPLETED
+                "paus" in it -> SManga.Status.ON_HIATUS
+                "cancel" in it -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
         }
     }

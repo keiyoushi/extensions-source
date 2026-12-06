@@ -100,9 +100,9 @@ abstract class KomikAV : KeiSource() {
         val type = document.selectFirst("div.rounded-l-full")?.text()
         genre = (listOfNotNull(type) + document.select("a[href^=\"/tax/genre/\"]").map { it.text() }).joinToString()
         status = when (document.selectFirst("div.rounded-r-full")?.text()?.lowercase()) {
-            "on-going" -> SManga.ONGOING
-            "end" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "on-going" -> SManga.Status.ONGOING
+            "end" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         // The synopsis is plain text with newlines and a literal "&#x20;" the site fails to decode.
         description = MarkdownDescription.Builder()

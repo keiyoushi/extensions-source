@@ -44,7 +44,7 @@ class ComicData(
             .altTitles(listOfNotNull(Parser.unescapeEntities(englishTitle, false).takeIf { japaneseTitle != null }))
             .build()
         thumbnailUrl = cover
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

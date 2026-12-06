@@ -105,14 +105,14 @@ abstract class KillSixBillionDemons :
      * @param newestPage the home page, which shows the newest page
      * @return the status of the book (as Enum value of SManga because chapters are mangas)
      */
-    private fun getStatusForBook(bookTitle: String, newestPage: Document): Int {
+    private fun getStatusForBook(bookTitle: String, newestPage: Document): SManga.Status {
         val bookTitleWithoutBook = bookTitle.substringAfter(": ")
         val postTitle = newestPage.selectFirst(".post-title")?.text() ?: ""
         // title is "<book name> <page(s)>"
         return if (postTitle.contains(bookTitleWithoutBook, ignoreCase = true)) {
-            SManga.UNKNOWN
+            SManga.Status.UNKNOWN
         } else {
-            SManga.COMPLETED
+            SManga.Status.COMPLETED
         }
     }
 

@@ -36,7 +36,7 @@ class Content(
         author = writers?.joinToString { "${it.roleName}: ${it.name}" }
         description = explain?.let { Jsoup.parseBodyFragment(it).text() }
         genre = tags?.joinToString()
-        tags?.let { status = if (it.contains("完結")) SManga.COMPLETED else SManga.ONGOING }
+        tags?.let { status = if (it.contains("完結")) SManga.Status.COMPLETED else SManga.Status.ONGOING }
     }
 }
 

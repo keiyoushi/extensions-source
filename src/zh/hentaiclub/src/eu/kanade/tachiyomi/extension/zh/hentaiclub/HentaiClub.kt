@@ -103,8 +103,8 @@ abstract class HentaiClub : KeiSource() {
             description = viewsMatch?.let { "浏览量：${it.groupValues[1]}次" }
 
             status = when {
-                encodedPath.contains("/r18/") -> SManga.COMPLETED
-                else -> SManga.ONGOING
+                encodedPath.contains("/r18/") -> SManga.Status.COMPLETED
+                else -> SManga.Status.ONGOING
             }
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }

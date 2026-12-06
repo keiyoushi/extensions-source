@@ -163,10 +163,10 @@ abstract class MangaDraft : KeiSource() {
     }
 
     fun parseStatus(status: Int?) = when (status) {
-        0 -> SManga.ONGOING
-        1 -> SManga.COMPLETED
-        2 -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+        0 -> SManga.Status.ONGOING
+        1 -> SManga.Status.COMPLETED
+        2 -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     fun chapterListSelector() = "div.mt-7 div a:not(:has(img))"

@@ -48,11 +48,11 @@ class SeriesDto(
         artist = staff.filter { it.staff?.role == "Artist" }.joinToString { it.name }
         genre = categories.joinToString { it.name }
         status = when (translationStatus) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "dropped" -> SManga.CANCELLED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "dropped" -> SManga.Status.CANCELLED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

@@ -28,7 +28,7 @@ abstract class ElGoonishShive : KeiSource() {
                 title = name
                 artist = "Dan Shive"
                 author = artist
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
                 url = "/comic/archive"
                 description = "El Goonish Shive is a comic about a group of teenagers who face " +
                     "both real life and bizarre, supernatural situations. \n\n" +
@@ -42,7 +42,7 @@ abstract class ElGoonishShive : KeiSource() {
                 title = "$name: NewsPaper"
                 artist = "Dan Shive"
                 author = artist
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
                 url = "/egsnp/archive"
                 description = "El Goonish Shive is a comic about a group of teenagers who face " +
                     "both real life and bizarre, supernatural situations. \n\n" +
@@ -58,7 +58,7 @@ abstract class ElGoonishShive : KeiSource() {
                 title = "$name Sketchbook"
                 artist = "Dan Shive"
                 author = artist
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
                 url = "/sketchbook/archive"
                 description = "El Goonish Shive is a comic about a group of teenagers who face " +
                     "both real life and bizarre, supernatural situations. \n\n" +

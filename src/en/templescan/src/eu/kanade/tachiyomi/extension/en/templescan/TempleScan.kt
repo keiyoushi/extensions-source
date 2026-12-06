@@ -135,7 +135,7 @@ abstract class TempleScan :
             thumbnailUrl = series?.image
             author = (document.info("Author") ?: series?.author?.name)
                 ?.split('|')?.map(String::trim)?.filter(String::isNotEmpty)?.joinToString()?.ifEmpty { null }
-            status = stats.map { parseStatus(it.text()) }.firstOrNull { it != SManga.UNKNOWN } ?: SManga.UNKNOWN
+            status = stats.map { parseStatus(it.text()) }.firstOrNull { it != SManga.Status.UNKNOWN } ?: SManga.Status.UNKNOWN
             genre = buildList {
                 if (genres.any { it.equals("+18", ignoreCase = true) }) add("Adult")
                 addAll(genres.filterNot { it.equals("+18", ignoreCase = true) })

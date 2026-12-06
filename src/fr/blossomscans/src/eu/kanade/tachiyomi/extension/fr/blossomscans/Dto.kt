@@ -57,10 +57,10 @@ class SeriesDetailsDto(
         artist = this@SeriesDetailsDto.artist
         genre = genres.map { it.name }.joinToString().ifBlank { null }
         status = when (this@SeriesDetailsDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

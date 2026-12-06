@@ -80,10 +80,10 @@ abstract class MangasIn : MMRCMS() {
 
     override fun mangaDetailsParse(document: Document) = super.mangaDetailsParse(document).apply {
         status = when (document.selectFirst("div.manga-name span.label")?.text()?.lowercase()) {
-            in detailStatusComplete -> SManga.COMPLETED
-            in detailStatusOngoing -> SManga.ONGOING
-            in detailStatusDropped -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            in detailStatusComplete -> SManga.Status.COMPLETED
+            in detailStatusOngoing -> SManga.Status.ONGOING
+            in detailStatusDropped -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

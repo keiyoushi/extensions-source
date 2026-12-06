@@ -100,7 +100,7 @@ abstract class HentaiYaoi : KeiSource() {
             .field("Cor", document.postItem("Cor"))
             .field("Tradutor", document.postItem("Tradutor"))
             .build()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

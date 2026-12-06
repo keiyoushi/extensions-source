@@ -40,7 +40,7 @@ class Post(
                     .joinToString("\n\n") { it.toMarkdown() },
             )
             .build()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

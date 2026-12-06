@@ -124,9 +124,9 @@ abstract class HentaiTnT :
             description = detailsDocument.selectFirst("#synopsisText")?.text()
             genre = detailsDocument.select(".genre-item").joinToString { it.text() }
             status = when (detailsDocument.selectFirst("span:has(i[title=Status])")?.text()?.lowercase()) {
-                "completed" -> SManga.COMPLETED
-                "ongoing" -> SManga.ONGOING
-                else -> SManga.UNKNOWN
+                "completed" -> SManga.Status.COMPLETED
+                "ongoing" -> SManga.Status.ONGOING
+                else -> SManga.Status.UNKNOWN
             }
 
             val mangaId = detailsDocument.selectFirst("#post_manga_id")?.attr("value")

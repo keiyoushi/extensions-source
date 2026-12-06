@@ -102,8 +102,8 @@ abstract class RawBaka : KeiSource() {
         title = hero.selectFirst("h1.manga-title")!!.text()
         thumbnailUrl = hero.selectFirst(".cover img")?.coverUrl()
         status = when (hero.selectFirst(".status-pill")?.text()?.lowercase()) {
-            "ongoing", "on-going" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "ongoing", "on-going" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
         description = hero.select(".manga-summary p").map { paragraph ->
             paragraph.select("br").forEach { it.replaceWith(TextNode("\n")) }

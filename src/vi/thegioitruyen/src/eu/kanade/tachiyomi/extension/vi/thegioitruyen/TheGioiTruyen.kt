@@ -130,10 +130,10 @@ abstract class TheGioiTruyen : KeiSource() {
         }
     }
 
-    private fun parseStatus(text: String): Int = when (text.lowercase()) {
-        "đang phát hành" -> SManga.ONGOING
-        "hoàn thành" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(text: String): SManga.Status = when (text.lowercase()) {
+        "đang phát hành" -> SManga.Status.ONGOING
+        "hoàn thành" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     // =============================== Related ==============================

@@ -63,7 +63,7 @@ class SeriesDto(
     private val description: String? = null,
     private val genres: List<GenreDto>,
 ) {
-    fun toSManga(author: String?, status: Int) = SManga.create().apply {
+    fun toSManga(author: String?, status: SManga.Status) = SManga.create().apply {
         url = "/manga/$slug"
         title = this@SeriesDto.title
         thumbnailUrl = coverUrl

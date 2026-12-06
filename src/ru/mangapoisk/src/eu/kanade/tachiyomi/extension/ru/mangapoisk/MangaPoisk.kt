@@ -210,10 +210,10 @@ abstract class MangaPoisk : KeiSource() {
         else -> absUrl("src")
     }
 
-    private fun parseStatus(status: String): Int = when {
-        status.contains("Завершена") -> SManga.COMPLETED
-        status.contains("Выпускается") -> SManga.ONGOING
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String): SManga.Status = when {
+        status.contains("Завершена") -> SManga.Status.COMPLETED
+        status.contains("Выпускается") -> SManga.Status.ONGOING
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun parseDate(dateStr: String): Long {

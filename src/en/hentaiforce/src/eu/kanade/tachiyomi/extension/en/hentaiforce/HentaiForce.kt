@@ -127,7 +127,7 @@ abstract class HentaiForce : KeiSource() {
         artist = info.links("Artists").joinToString().ifEmpty { null }
         author = artist
         genre = (info.links("Category") + info.links("Tags")).distinct().joinToString().ifEmpty { null }
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         description = MarkdownDescription.Builder()
             .field("Parodies", info.links("Parodies"))

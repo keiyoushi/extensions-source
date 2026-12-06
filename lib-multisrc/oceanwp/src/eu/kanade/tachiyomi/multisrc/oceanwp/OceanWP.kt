@@ -114,7 +114,7 @@ abstract class OceanWP : KeiSource() {
         genre = content.select("li.meta-cat a, li.meta-category a").joinToString { it.text() }
         thumbnailUrl = content.selectFirst("div.thumbnail img")?.absUrl("src")
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
     }
 
     // Pages

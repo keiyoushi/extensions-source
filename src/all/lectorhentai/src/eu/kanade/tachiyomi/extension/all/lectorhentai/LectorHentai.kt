@@ -68,7 +68,7 @@ abstract class LectorHentai : MangaThemesia() {
             .info(document.selectFirst(".imptdt:contains(Tipo) a")?.text(), document.selectFirst(".imptdt:contains(Sección) a")?.text())
             .field("Revistas", document.select(".wd-full:has(b:contains(Revistas)) a").map { it.text() })
             .build()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

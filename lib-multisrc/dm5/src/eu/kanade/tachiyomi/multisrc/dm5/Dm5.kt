@@ -132,9 +132,9 @@ abstract class Dm5 :
             )
             .build()
         status = when (details.selectFirst("p.tip > span > span")?.text()) {
-            "连载中" -> SManga.ONGOING
-            "已完结" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载中" -> SManga.Status.ONGOING
+            "已完结" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

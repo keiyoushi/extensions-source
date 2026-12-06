@@ -104,11 +104,11 @@ abstract class ShiraiScans : KeiSource() {
 
         val statusText = document.selectFirst(".info-linha:contains(Status) span:last-child")?.text()
         status = when {
-            statusText == null -> SManga.UNKNOWN
-            statusText.contains("Lançamento", true) -> SManga.ONGOING
-            statusText.contains("Completo", true) -> SManga.COMPLETED
-            statusText.contains("Hiato", true) -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            statusText == null -> SManga.Status.UNKNOWN
+            statusText.contains("Lançamento", true) -> SManga.Status.ONGOING
+            statusText.contains("Completo", true) -> SManga.Status.COMPLETED
+            statusText.contains("Hiato", true) -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

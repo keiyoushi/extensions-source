@@ -46,7 +46,7 @@ class PostDto(
         genre = embedded.terms.flatten().map { Parser.unescapeEntities(it.name, false) }.distinct().joinToString().ifEmpty { null }
         thumbnailUrl = embedded.featuredMedia?.firstOrNull()?.sourceUrl
         // The site marks a finished comic's last chapter "(Fin)"
-        if (reader.chapters.lastOrNull()?.title?.lowercase()?.contains("(fin)") == true) status = SManga.COMPLETED
+        if (reader.chapters.lastOrNull()?.title?.lowercase()?.contains("(fin)") == true) status = SManga.Status.COMPLETED
     }
 }
 

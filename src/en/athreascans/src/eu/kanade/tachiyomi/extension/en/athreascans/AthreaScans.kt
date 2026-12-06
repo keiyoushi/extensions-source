@@ -14,8 +14,8 @@ abstract class AthreaScans : MangaThemesia() {
 
     override fun mangaDetailsParse(document: Document) = super.mangaDetailsParse(document).apply {
         // Completed, with chapters still behind coins
-        if (status == SManga.COMPLETED && document.selectFirst("#chapterlist [data-athlc-amount]") != null) {
-            status = SManga.PUBLISHING_FINISHED
+        if (status == SManga.Status.COMPLETED && document.selectFirst("#chapterlist [data-athlc-amount]") != null) {
+            status = SManga.Status.PUBLISHING_FINISHED
         }
     }
 

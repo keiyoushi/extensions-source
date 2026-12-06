@@ -68,7 +68,7 @@ class SeriesDetailsDto(
             author = tags.namesOf(TAG_ARTIST)
             artist = author
             genre = tags.genres()
-            status = if (isCompleted) SManga.COMPLETED else SManga.ONGOING
+            status = if (isCompleted) SManga.Status.COMPLETED else SManga.Status.ONGOING
             description = MarkdownDescription.Builder()
                 .info(count, tags.namesOf(TAG_LANGUAGE))
                 .markdown(text?.dtextToMarkdown())

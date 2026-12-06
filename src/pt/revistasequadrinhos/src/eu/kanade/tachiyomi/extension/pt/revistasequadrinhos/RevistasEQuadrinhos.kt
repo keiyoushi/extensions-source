@@ -123,7 +123,7 @@ abstract class RevistasEQuadrinhos : KeiSource() {
             thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
 
             // Site treats each post/comic as a single entity, usually completed once uploaded.
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
 

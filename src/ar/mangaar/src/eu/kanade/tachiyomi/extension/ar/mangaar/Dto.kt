@@ -79,11 +79,11 @@ class MangaDetailsDto(
             .joinToString()
             .ifEmpty { null }
         status = when (this@MangaDetailsDto.status) {
-            "مستمر" -> SManga.ONGOING
-            "مكتمل" -> SManga.COMPLETED
-            "متوقف" -> SManga.ON_HIATUS
-            "ملغي" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "مستمر" -> SManga.Status.ONGOING
+            "مكتمل" -> SManga.Status.COMPLETED
+            "متوقف" -> SManga.Status.ON_HIATUS
+            "ملغي" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .info(year?.toString())

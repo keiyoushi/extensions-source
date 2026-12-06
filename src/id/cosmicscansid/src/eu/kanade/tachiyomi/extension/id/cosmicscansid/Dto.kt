@@ -76,12 +76,12 @@ class MangaDetailDto(
     }
 }
 
-private fun String?.toStatus(): Int = when (this?.lowercase(Locale.ROOT)) {
-    "ongoing" -> SManga.ONGOING
-    "completed", "complete" -> SManga.COMPLETED
-    "hiatus", "on hiatus", "on-hold", "on hold" -> SManga.ON_HIATUS
-    "dropped" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+private fun String?.toStatus(): SManga.Status = when (this?.lowercase(Locale.ROOT)) {
+    "ongoing" -> SManga.Status.ONGOING
+    "completed", "complete" -> SManga.Status.COMPLETED
+    "hiatus", "on hiatus", "on-hold", "on hold" -> SManga.Status.ON_HIATUS
+    "dropped" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }
 
 @Serializable

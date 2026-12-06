@@ -137,10 +137,10 @@ abstract class MangaXiaoSi : KeiSource() {
     }
 
     private fun parseStatus(status: String?) = when {
-        status == null -> SManga.UNKNOWN
-        status.contains("连载") -> SManga.ONGOING
-        status.contains("完结") -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        status == null -> SManga.Status.UNKNOWN
+        status.contains("连载") -> SManga.Status.ONGOING
+        status.contains("完结") -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

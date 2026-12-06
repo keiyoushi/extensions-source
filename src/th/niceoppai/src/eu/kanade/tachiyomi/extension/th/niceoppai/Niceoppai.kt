@@ -99,9 +99,9 @@ abstract class Niceoppai : KeiSource() {
             author = info.fact("ผู้แต่ง")?.selectFirst("b a")?.text()
             artist = author
             status = when (info.fact("สถานะ")?.selectFirst("b")?.text()) {
-                "ยังไม่จบ" -> SManga.ONGOING
-                "จบแล้ว" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "ยังไม่จบ" -> SManga.Status.ONGOING
+                "จบแล้ว" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             genre = info.select("div.series__genres a.chip--genre").joinToString { it.text() }
             description = info.selectFirst("p.series__syn")?.text()

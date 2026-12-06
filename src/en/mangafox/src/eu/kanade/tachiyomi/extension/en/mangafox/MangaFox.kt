@@ -173,10 +173,10 @@ abstract class MangaFox : KeiSource() {
     }
 
     private fun parseStatus(status: String?) = when {
-        status == null -> SManga.UNKNOWN
-        status.contains("Ongoing") -> SManga.ONGOING
-        status.contains("Completed") -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        status == null -> SManga.Status.UNKNOWN
+        status.contains("Ongoing") -> SManga.Status.ONGOING
+        status.contains("Completed") -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     override fun getFilterList(data: JsonElement?): FilterList = FilterList(

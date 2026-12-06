@@ -127,10 +127,10 @@ abstract class HentaiReadio : KeiSource() {
     }
 
     private fun parseStatus(status: String?) = when (status?.trim()?.lowercase()) {
-        "complete", "completed" -> SManga.COMPLETED
-        "in process", "ongoing" -> SManga.ONGOING
-        "pause", "on hiatus" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+        "complete", "completed" -> SManga.Status.COMPLETED
+        "in process", "ongoing" -> SManga.Status.ONGOING
+        "pause", "on hiatus" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     // ============================== Chapters ==============================

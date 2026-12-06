@@ -14,7 +14,7 @@ class SeriesDto(
     private val author: AuthorDto? = null,
     private val alternateName: List<String> = emptyList(),
 ) {
-    fun toSManga(path: String, synopsis: Element?, schedule: String?, mangaStatus: Int) = SManga.create().apply {
+    fun toSManga(path: String, synopsis: Element?, schedule: String?, mangaStatus: SManga.Status) = SManga.create().apply {
         url = path
         title = name
         thumbnailUrl = image

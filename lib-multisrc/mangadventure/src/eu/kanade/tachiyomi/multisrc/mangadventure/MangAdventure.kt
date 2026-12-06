@@ -129,14 +129,14 @@ abstract class MangAdventure : KeiSource() {
         artist = series.artists?.joinToString()
         genre = series.categories?.joinToString()
         status = if (series.licensed == true) {
-            SManga.LICENSED
+            SManga.Status.LICENSED
         } else {
             when (series.status) {
-                "completed" -> SManga.COMPLETED
-                "ongoing" -> SManga.ONGOING
-                "hiatus" -> SManga.ON_HIATUS
-                "canceled" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "completed" -> SManga.Status.COMPLETED
+                "ongoing" -> SManga.Status.ONGOING
+                "hiatus" -> SManga.Status.ON_HIATUS
+                "canceled" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
         }
     }

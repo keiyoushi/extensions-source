@@ -84,7 +84,7 @@ abstract class NhentaiYaoi : MadaraNoAjax() {
         // Missing series redirect to the home page
         if (document.location() == "$baseUrl/") throw HttpException(404)
         return super.parseDetails(document, id, preserveUrl).apply {
-            if (status == SManga.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+            if (status == SManga.Status.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
     }
 

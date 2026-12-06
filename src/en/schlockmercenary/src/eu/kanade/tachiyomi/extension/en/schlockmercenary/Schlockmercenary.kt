@@ -33,7 +33,7 @@ abstract class Schlockmercenary : KeiSource() {
                 artist = "Howard Tayler"
                 author = "Howard Tayler"
                 // Schlock Mercenary finished as of July 2020
-                status = SManga.COMPLETED
+                status = SManga.Status.COMPLETED
                 description = element.selectFirst("p")?.text() ?: ""
                 thumbnailUrl = thumbUrl.substringBefore("?")
             }

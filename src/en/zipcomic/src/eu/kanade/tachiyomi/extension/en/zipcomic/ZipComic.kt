@@ -109,9 +109,9 @@ abstract class ZipComic : KeiSource() {
         artist = info.links("Artis:")
         genre = info.links("Genre:")
         status = when (info.field("Status:")?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(info.selectFirst("> div.push-10-t:not(:has(strong))"))

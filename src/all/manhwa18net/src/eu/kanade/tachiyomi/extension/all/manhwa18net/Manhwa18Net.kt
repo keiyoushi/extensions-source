@@ -129,9 +129,9 @@ abstract class Manhwa18Net : KeiSource() {
                 artist = author
 
                 status = when (mangaDto.statusId) {
-                    0 -> SManga.ONGOING
-                    1, 2 -> SManga.COMPLETED
-                    else -> SManga.UNKNOWN
+                    0 -> SManga.Status.ONGOING
+                    1, 2 -> SManga.Status.COMPLETED
+                    else -> SManga.Status.UNKNOWN
                 }
             }
         } ?: manga

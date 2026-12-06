@@ -19,7 +19,7 @@ abstract class VisionHaze : KeiSource() {
         title = "Vision Haze"
         thumbnailUrl = "$baseUrl/_assets/media/banners/banner0.png"
         author = "Yttrium"
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
         url = "/"
         initialized = true
     }

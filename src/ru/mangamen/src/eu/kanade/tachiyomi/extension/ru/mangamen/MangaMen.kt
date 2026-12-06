@@ -221,12 +221,12 @@ abstract class MangaMen : KeiSource() {
         }
     }
 
-    private fun parseStatus(raw: String?): Int = when (raw?.lowercase()) {
-        "онгоинг", "продолжается" -> SManga.ONGOING
-        "завершён", "завершен", "закончен" -> SManga.COMPLETED
-        "приостановлен", "заморожен" -> SManga.ON_HIATUS
-        "заброшен", "выпуск прекращён", "выпуск прекращен" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(raw: String?): SManga.Status = when (raw?.lowercase()) {
+        "онгоинг", "продолжается" -> SManga.Status.ONGOING
+        "завершён", "завершен", "закончен" -> SManga.Status.COMPLETED
+        "приостановлен", "заморожен" -> SManga.Status.ON_HIATUS
+        "заброшен", "выпуск прекращён", "выпуск прекращен" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     // =============================== Chapters ===============================

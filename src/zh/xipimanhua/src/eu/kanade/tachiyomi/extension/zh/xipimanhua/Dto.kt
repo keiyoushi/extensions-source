@@ -69,10 +69,10 @@ class MangaDto(
         author = authors.joinToString { it.name.trim() }.ifEmpty { null }
         genre = (categories + genres).joinToString { it.name.trim() }.ifEmpty { null }
         status = when (this@MangaDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         thumbnailUrl = cover?.let { COVER_URL + it }
     }

@@ -268,12 +268,12 @@ abstract class ZManga : KeiSource() {
 
     protected fun pagePathSegment(page: Int): String = if (page > 1) "page/$page/" else ""
 
-    private fun parseStatus(status: String?): Int {
-        val lowerCaseStatus = status?.lowercase() ?: return SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status {
+        val lowerCaseStatus = status?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            lowerCaseStatus.contains("ongoing") -> SManga.ONGOING
-            lowerCaseStatus.contains("completed") -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            lowerCaseStatus.contains("ongoing") -> SManga.Status.ONGOING
+            lowerCaseStatus.contains("completed") -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

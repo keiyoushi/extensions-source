@@ -100,7 +100,7 @@ abstract class OnlyTheBestHentai : KeiSource() {
                 ".manga-tags-container:has(.manga-tags-label:containsOwn(Artist)) .tag-button",
             ).joinToString { el: Element -> el.text() }
             description = buildDescription(doc)
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
         }
 
         val pageCount = doc.select(".manga-tags-container").firstNotNullOfOrNull { container: Element ->

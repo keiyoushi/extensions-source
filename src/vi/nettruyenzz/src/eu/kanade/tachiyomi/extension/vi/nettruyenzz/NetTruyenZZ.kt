@@ -110,9 +110,9 @@ abstract class NetTruyenZZ : KeiSource() {
         thumbnailUrl = document.selectFirst("img.cover-img")?.absUrl("src")
         genre = document.select(".genre-tags a.genre-tag").joinToString { it.text() }.ifEmpty { null }
         status = when (document.statValue("Tình trạng")?.lowercase()) {
-            "đang tiến hành" -> SManga.ONGOING
-            "đã hoàn thành" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "đang tiến hành" -> SManga.Status.ONGOING
+            "đã hoàn thành" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         // Series without a summary get the template of the site the data comes from
         val summary = document.selectFirst(".panel-text")?.takeUnless { SEO_SUMMARY in it.text() }

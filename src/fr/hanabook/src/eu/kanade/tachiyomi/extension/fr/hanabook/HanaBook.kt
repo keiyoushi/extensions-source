@@ -279,7 +279,7 @@ abstract class HanaBook :
                         author = ebook.auteur
                         description = buildDescription(ebook, dossier)
                         genre = (listOfNotNull(dossier?.categoryLabel) + ebook.genres).distinct().joinToString()
-                        status = SManga.UNKNOWN
+                        status = SManga.Status.UNKNOWN
                     }
                 } else {
                     manga

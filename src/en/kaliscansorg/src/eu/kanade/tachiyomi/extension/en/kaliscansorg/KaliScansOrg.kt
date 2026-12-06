@@ -121,10 +121,10 @@ abstract class KaliScansOrg : KeiSource() {
             .takeIf { it.isNotEmpty() }
             ?.joinToString { it.text().trimEnd(',', ' ') }
         status = when (info.selectFirst(".meta p:has(strong:contains(Status)) span")?.text()?.lowercase()) {
-            "ongoing", "publishing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing", "publishing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = buildString {
             val facts = buildList {

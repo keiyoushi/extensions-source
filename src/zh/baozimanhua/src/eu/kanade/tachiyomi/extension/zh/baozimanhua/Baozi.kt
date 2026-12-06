@@ -158,9 +158,9 @@ abstract class Baozi :
         // Status first, then region and genres
         val tags = document.select("div.tag-list > span.tag").map { it.text() }
         status = when (tags.firstOrNull()) {
-            "连载中", "連載中" -> SManga.ONGOING
-            "已完结", "已完結" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载中", "連載中" -> SManga.Status.ONGOING
+            "已完结", "已完結" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         genre = tags.drop(1).joinToString().ifEmpty { null }
     }

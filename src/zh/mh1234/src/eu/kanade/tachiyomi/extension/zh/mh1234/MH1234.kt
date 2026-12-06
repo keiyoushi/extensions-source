@@ -132,9 +132,9 @@ abstract class MH1234 : KeiSource() {
         author = info.getOrNull(0)?.text()?.removeSuffix(" 著")
         genre = info.getOrNull(1)?.ownText()?.split(" ")?.joinToString()
         status = when (info.getOrNull(1)?.selectFirst(".mint-tag")?.text()) {
-            "连载" -> SManga.ONGOING
-            "完结" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载" -> SManga.Status.ONGOING
+            "完结" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = document.selectFirst("#mintIntroPanel > div")?.text()
 

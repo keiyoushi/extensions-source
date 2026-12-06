@@ -77,9 +77,9 @@ abstract class MangaTaro : KeiSource() {
                     thumbnailUrl = it.thumbnail
                     description = it.description.unescapeHtml()
                     status = when (it.status) {
-                        "Ongoing" -> SManga.ONGOING
-                        "Completed" -> SManga.COMPLETED
-                        else -> SManga.UNKNOWN
+                        "Ongoing" -> SManga.Status.ONGOING
+                        "Completed" -> SManga.Status.COMPLETED
+                        else -> SManga.Status.UNKNOWN
                     }
                 }
             }
@@ -127,9 +127,9 @@ abstract class MangaTaro : KeiSource() {
         thumbnailUrl = manga.cover
         description = manga.description.unescapeHtml()
         status = when (manga.status) {
-            "Ongoing" -> SManga.ONGOING
-            "Completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "Ongoing" -> SManga.Status.ONGOING
+            "Completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -145,9 +145,9 @@ abstract class MangaTaro : KeiSource() {
             text == "ongoing" || text == "completed"
         }
         val status = when (statusElement?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
         if (document.select(".capitalize").any { it.text().contains("Novel") }) {
@@ -182,7 +182,7 @@ abstract class MangaTaro : KeiSource() {
         chapters = { if (fetchChapters) fetchChapterList(manga) else chapters },
     )
 
-    private suspend fun fetchMangaDetails(id: String, status: Int): SManga {
+    private suspend fun fetchMangaDetails(id: String, status: SManga.Status): SManga {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
             addPathSegments("wp-json/wp/v2/manga")
             addPathSegment(id)

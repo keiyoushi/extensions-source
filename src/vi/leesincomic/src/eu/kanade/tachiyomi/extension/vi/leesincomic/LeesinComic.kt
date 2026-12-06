@@ -201,9 +201,9 @@ abstract class LeesinComic : KeiSource() {
                     comic.summary?.takeIf { it.isNotBlank() }?.let { append(it) }
                 }.trim()
                 status = when {
-                    comic.isOngoing() -> SManga.ONGOING
-                    comic.isCompleted() -> SManga.COMPLETED
-                    else -> SManga.UNKNOWN
+                    comic.isOngoing() -> SManga.Status.ONGOING
+                    comic.isCompleted() -> SManga.Status.COMPLETED
+                    else -> SManga.Status.UNKNOWN
                 }
             },
             chapters = comic.chapters

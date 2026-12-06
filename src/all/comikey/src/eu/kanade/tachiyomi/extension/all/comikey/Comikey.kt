@@ -144,19 +144,19 @@ abstract class Comikey :
             status = when (data.updateStatus) {
                 // HACK: Comikey Brasil
                 0 -> when {
-                    data.updateText.startsWith("toda", true) -> SManga.ONGOING
-                    listOf("em pausa", "hiato").any { data.updateText.startsWith(it, true) } -> SManga.ON_HIATUS
-                    else -> SManga.UNKNOWN
+                    data.updateText.startsWith("toda", true) -> SManga.Status.ONGOING
+                    listOf("em pausa", "hiato").any { data.updateText.startsWith(it, true) } -> SManga.Status.ON_HIATUS
+                    else -> SManga.Status.UNKNOWN
                 }
 
-                1 -> SManga.COMPLETED
+                1 -> SManga.Status.COMPLETED
 
-                3 -> SManga.ON_HIATUS
+                3 -> SManga.Status.ON_HIATUS
 
-                in 4..14 -> SManga.ONGOING
+                in 4..14 -> SManga.Status.ONGOING
 
                 // daily, weekly, bi-weekly, monthly, every day of the week
-                else -> SManga.UNKNOWN
+                else -> SManga.Status.UNKNOWN
             }
             genre = buildList(data.tags.size + 1) {
                 addAll(data.tags.map { it.name })

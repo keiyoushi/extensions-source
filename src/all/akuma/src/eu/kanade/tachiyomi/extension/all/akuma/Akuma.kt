@@ -295,7 +295,7 @@ abstract class Akuma :
             characters.takeIf { it.isNotEmpty() }?.let { append("Characters: ", characters.joinToString(), "\n") }
         }
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
     }
 
     private fun chapterListParse(document: Document): List<SChapter> = listOf(

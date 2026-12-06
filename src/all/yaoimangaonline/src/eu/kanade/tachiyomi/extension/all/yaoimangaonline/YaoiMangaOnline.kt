@@ -115,10 +115,10 @@ abstract class YaoiMangaOnline : KeiSource() {
         author = document.select(".meta-category a[href*=/mangaka/]").joinToString { it.text() }.ifEmpty { null }
         val article = document.selectFirst("article.herald-single")!!
         status = when {
-            article.hasClass("category-ongoing") -> SManga.ONGOING
-            article.hasClass("category-completed") || COMPLETED_TAGS.any(article::hasClass) -> SManga.COMPLETED
-            article.hasClass("category-hiatus") -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            article.hasClass("category-ongoing") -> SManga.Status.ONGOING
+            article.hasClass("category-completed") || COMPLETED_TAGS.any(article::hasClass) -> SManga.Status.COMPLETED
+            article.hasClass("category-hiatus") -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

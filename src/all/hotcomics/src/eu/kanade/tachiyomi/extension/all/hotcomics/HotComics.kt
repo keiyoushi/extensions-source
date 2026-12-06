@@ -128,9 +128,9 @@ abstract class HotComics :
             ?.split("/")?.joinToString { it.trim() }
         val schedule = document.selectFirst("div.episode-contents header h2")?.text()
         status = when {
-            schedule == null -> SManga.UNKNOWN
-            "completed" in schedule || "abgeschlossen" in schedule -> SManga.COMPLETED
-            else -> SManga.ONGOING
+            schedule == null -> SManga.Status.UNKNOWN
+            "completed" in schedule || "abgeschlossen" in schedule -> SManga.Status.COMPLETED
+            else -> SManga.Status.ONGOING
         }
         description = MarkdownDescription.Builder()
             .info(schedule)

@@ -148,7 +148,7 @@ class MangaDetails(
             }
         }
         genre = info?.genres?.mapNotNull { it.genreName }?.joinToString()
-        status = if (update != null) SManga.ONGOING else SManga.UNKNOWN
+        status = if (update != null) SManga.Status.ONGOING else SManga.Status.UNKNOWN
         thumbnailUrl = thumbnail?.portrait
         memo = buildJsonObject {
             put("type", TYPE_TITLE)

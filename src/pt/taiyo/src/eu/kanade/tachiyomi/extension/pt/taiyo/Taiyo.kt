@@ -188,11 +188,11 @@ abstract class Taiyo : KeiSource() {
                 .joinToString { formatTagName(it.key) }
 
             status = when (media.status.orEmpty()) {
-                "FINISHED" -> SManga.COMPLETED
-                "RELEASING" -> SManga.ONGOING
-                "HIATUS" -> SManga.ON_HIATUS
-                "CANCELLED" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "FINISHED" -> SManga.Status.COMPLETED
+                "RELEASING" -> SManga.Status.ONGOING
+                "HIATUS" -> SManga.Status.ON_HIATUS
+                "CANCELLED" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
 
             val synopsisText = media.synopsis?.get("pt_br")?.takeIf { it.isNotBlank() }

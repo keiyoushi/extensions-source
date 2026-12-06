@@ -73,7 +73,7 @@ abstract class HentaiFC : KeiSource() {
                     ?.let { it.attr("data-src").ifEmpty { it.attr("src") } }
                     ?.ifEmpty { null }
             }
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
         }
 
         return SMangaUpdate(updatedManga, parseChapters(document, manga.url))

@@ -232,14 +232,14 @@ abstract class ComX :
         element.selectFirst("a")?.text() ?: element.ownText()
     }?.takeIf { it.isNotBlank() }
 
-    private fun parseStatus(status: String?): Int {
-        val lower = status?.lowercase() ?: return SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status {
+        val lower = status?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            "перевод продолжается" in lower -> SManga.PUBLISHING_FINISHED
-            "продолжается" in lower || " из " in lower || "онгоинг" in lower -> SManga.ONGOING
-            "заверш" in lower || "лимитка" in lower || "ван шот" in lower || "графический роман" in lower -> SManga.COMPLETED
-            "заморожен" in lower || "приостановлен" in lower -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "перевод продолжается" in lower -> SManga.Status.PUBLISHING_FINISHED
+            "продолжается" in lower || " из " in lower || "онгоинг" in lower -> SManga.Status.ONGOING
+            "заверш" in lower || "лимитка" in lower || "ван шот" in lower || "графический роман" in lower -> SManga.Status.COMPLETED
+            "заморожен" in lower || "приостановлен" in lower -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

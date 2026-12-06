@@ -41,7 +41,7 @@ abstract class LoadingArtist : KeiSource() {
                 thumbnailUrl = "$baseUrl/img/bg/logo-text_dark.png"
                 artist = "Loading Artist"
                 author = artist
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
             },
         ),
         false,

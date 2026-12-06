@@ -47,7 +47,7 @@ class ComicDto(
         author = this@ComicDto.author.joinToString().ifEmpty { null }
         genre = (listOfNotNull("Mature".takeIf { "MATURE" in labels }) + genres.orEmpty() + keywords.orEmpty())
             .distinct().joinToString().ifEmpty { null }
-        status = if (isCompleted) SManga.COMPLETED else SManga.ONGOING
+        status = if (isCompleted) SManga.Status.COMPLETED else SManga.Status.ONGOING
         description = MarkdownDescription.Builder()
             .rating(information.score)
             .info(

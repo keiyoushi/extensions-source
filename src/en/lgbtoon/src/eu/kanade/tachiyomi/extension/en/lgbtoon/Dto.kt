@@ -55,11 +55,11 @@ class TitleDto(
             .altTitles(altTitles)
             .build()
         status = when (this@TitleDto.status) {
-            "releasing" -> SManga.ONGOING
-            "finished" -> SManga.COMPLETED
-            "on_hiatus" -> SManga.ON_HIATUS
-            "discontinued" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "releasing" -> SManga.Status.ONGOING
+            "finished" -> SManga.Status.COMPLETED
+            "on_hiatus" -> SManga.Status.ON_HIATUS
+            "discontinued" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

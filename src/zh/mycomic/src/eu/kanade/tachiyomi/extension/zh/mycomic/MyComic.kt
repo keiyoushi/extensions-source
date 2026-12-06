@@ -148,9 +148,9 @@ abstract class MyComic :
             thumbnailUrl = detailElement.selectFirst("img.object-cover")?.imgAttr()
             status = detailElement.selectFirst("div[data-flux-badge]")?.text().let {
                 when (it) {
-                    "连载中", "連載中" -> SManga.ONGOING
-                    "已完结", "已完結" -> SManga.COMPLETED
-                    else -> SManga.UNKNOWN
+                    "连载中", "連載中" -> SManga.Status.ONGOING
+                    "已完结", "已完結" -> SManga.Status.COMPLETED
+                    else -> SManga.Status.UNKNOWN
                 }
             }
             detailElement.selectFirst("div[data-flux-badge] + div")?.let { element ->

@@ -34,11 +34,11 @@ class SeriesDto(
         description = this@SeriesDto.description
         genre = tags?.joinToString()
         status = when (this@SeriesDto.status?.lowercase()) {
-            "đang ra" -> SManga.ONGOING
-            "hoàn thành" -> SManga.COMPLETED
-            "tạm ngưng" -> SManga.ON_HIATUS
-            "drop", "đã drop" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "đang ra" -> SManga.Status.ONGOING
+            "hoàn thành" -> SManga.Status.COMPLETED
+            "tạm ngưng" -> SManga.Status.ON_HIATUS
+            "drop", "đã drop" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

@@ -44,7 +44,7 @@ class DetailsResponse(
         author = this@DetailsResponse.author
         description = body
         thumbnailUrl = image
-        status = if (serialType == "end" || serialType == "shot") SManga.COMPLETED else SManga.ONGOING
+        status = if (serialType == "end" || serialType == "shot") SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }
 

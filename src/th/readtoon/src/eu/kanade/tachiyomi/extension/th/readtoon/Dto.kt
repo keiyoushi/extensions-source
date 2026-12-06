@@ -98,9 +98,9 @@ class ContentPageDto(
         thumbnailUrl = this@ContentPageDto.thumbnailUrl?.let { cdnUrl(it) }
         genre = genres.joinToString { it.name }.ifEmpty { null }
         status = when (attribute("status")) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(this@ContentPageDto.description?.let { Jsoup.parseBodyFragment(it).body() })

@@ -112,10 +112,10 @@ abstract class PeachBL : KeiSource() {
         artist = details["الرسّام"]?.text()
         author = details["الكاتب"]?.text()
         status = when (details["الحالة"]?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "stopped" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "stopped" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         // The site joins the alternative names with spaces, so they can't be split into a list
         description = MarkdownDescription.Builder()

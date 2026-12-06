@@ -28,7 +28,7 @@ class Manga(
         thumbnailUrl = this@Manga.thumb
         artist = this@Manga.artist
         genre = this@Manga.tags.joinToString(", ") { it.name }
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         initialized = true
     }
 }

@@ -59,7 +59,7 @@ abstract class TheInterpretationOfShadows : KeiSource() {
         title = name
         author = AUTHOR
         artist = AUTHOR
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         description = DESCRIPTION
         thumbnailUrl = "$baseUrl/wp-content/uploads/2023/10/cropped-TIOS_Cover_Thumbnail-1.jpg"
     }

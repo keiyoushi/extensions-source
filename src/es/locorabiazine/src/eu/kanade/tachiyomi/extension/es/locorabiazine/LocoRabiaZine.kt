@@ -93,13 +93,13 @@ abstract class LocoRabiaZine : KeiSource() {
         val name = document.selectFirst("header.page-header h1.title")!!.text()
         title = name.withoutStatus()
         status = when (STATUS_REGEX.find(name)?.groupValues?.get(1)) {
-            null -> SManga.UNKNOWN
-            "COMPLETA" -> SManga.COMPLETED
-            "PAUSADA" -> SManga.ON_HIATUS
+            null -> SManga.Status.UNKNOWN
+            "COMPLETA" -> SManga.Status.COMPLETED
+            "PAUSADA" -> SManga.Status.ON_HIATUS
             // The day of the week the series comes out
-            else -> SManga.ONGOING
+            else -> SManga.Status.ONGOING
         }
-        updateStrategy = if (status == SManga.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
+        updateStrategy = if (status == SManga.Status.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
         val intro = document.selectFirst("#project-modules > .project-module")?.takeIf { it.hasClass("project-module-text") }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("header.page-header p.description"))

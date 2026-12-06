@@ -70,10 +70,10 @@ class SeriesDto(
             .distinctBy { it.lowercase() }
             .joinToString()
         status = when (info.creativeWorkStatus) {
-            "ongoing" -> SManga.ONGOING
-            "complete" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "complete" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(synopsis)

@@ -63,9 +63,9 @@ class MangaFull(
             genres?.map { it.name }?.let { addAll(it) }
         }.joinToString()
         status = when (this@MangaFull.status) {
-            "ongoing" -> SManga.ONGOING
-            "finished" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "finished" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

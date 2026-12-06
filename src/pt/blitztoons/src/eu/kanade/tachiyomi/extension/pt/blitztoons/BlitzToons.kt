@@ -124,10 +124,10 @@ abstract class BlitzToons : KeiSource() {
         thumbnailUrl = selectFirst("img.sbanner-cover")?.absUrl("src")
         genre = select(".sgenres span").mapNotNull { it.textOrNull() }.distinct().joinToString().ifEmpty { null }
         status = when (selectFirst(".smeta div:has(dt:containsOwn(Status)) dd")?.text()?.lowercase()) {
-            "em lançamento" -> SManga.ONGOING
-            "completo" -> SManga.COMPLETED
-            "hiato" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "em lançamento" -> SManga.Status.ONGOING
+            "completo" -> SManga.Status.COMPLETED
+            "hiato" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         val rating = selectFirst(".sstat:has(span:containsOwn(notas))")
         description = MarkdownDescription.Builder()

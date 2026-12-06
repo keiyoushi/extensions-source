@@ -25,7 +25,7 @@ class CategoryDto(
             // The site's descriptions end with the shortcode of its ad block
             .description(Jsoup.parseBodyFragment(this@CategoryDto.description.replace(SHORTCODE, "")).body())
             .build()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

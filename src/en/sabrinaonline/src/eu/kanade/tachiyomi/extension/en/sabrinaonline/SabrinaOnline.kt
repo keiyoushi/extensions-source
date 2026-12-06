@@ -23,7 +23,7 @@ abstract class SabrinaOnline : KeiSource() {
         thumbnailUrl = "https://dummyimage.com/768x994/000/ffffff.jpg&text=$title"
         artist = "Eric W. Schwartz"
         author = "Eric W. Schwartz"
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
         setUrlWithoutDomain("$baseUrl/archive.html")
     }
 

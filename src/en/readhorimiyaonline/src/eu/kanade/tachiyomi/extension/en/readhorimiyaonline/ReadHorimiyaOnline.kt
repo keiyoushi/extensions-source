@@ -90,10 +90,10 @@ abstract class ReadHorimiyaOnline : KeiSource() {
         author = metaValue(doc, "Author(s)")
         artist = metaValue(doc, "Artist(s)")
         status = when (metaValue(doc, "Status")?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

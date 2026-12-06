@@ -32,7 +32,7 @@ abstract class VinnieVeritas : KeiSource() {
         }
         manga.artist = "Vinnie Veritas"
         manga.author = "Vinnie Veritas"
-        manga.status = SManga.ONGOING
+        manga.status = SManga.Status.ONGOING
         manga.description = if (lang == "en") {
             """Almost 7 years ago I started working on a project where I would put everything I had drawn, characters, concepts and nonsense that came up while I was growing up .. it was so much I chose a city to put it all in. Like all people who draw, I abandoned many comics and concepts that I thought, sucked.. but I promised myself when I was around 19 years old that I would not abandon this one; because my ability to draw was less than today's, the first two volumes of CCC: The city of the opportunities are… umm, ugly. When I was around 21-22 years old I began to animate in flash, so I decided to animate the world embodied in the comic and continue with the comic this time drawn in flash, therefore Volume 3 has color.
 

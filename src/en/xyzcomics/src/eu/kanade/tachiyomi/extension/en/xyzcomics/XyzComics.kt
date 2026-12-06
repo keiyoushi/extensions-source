@@ -78,7 +78,7 @@ abstract class XyzComics : KeiSource() {
                 ?.attr("abs:href")
             val tags = doc.select("a.post-tag-button")
             manga.genre = tags.joinToString(", ") { it.text().trim() }.ifEmpty { "" }
-            manga.status = SManga.UNKNOWN
+            manga.status = SManga.Status.UNKNOWN
         }
 
         val chapter = SChapter.create().apply {

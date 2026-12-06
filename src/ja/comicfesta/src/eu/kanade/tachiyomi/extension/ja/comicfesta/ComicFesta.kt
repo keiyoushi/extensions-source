@@ -110,7 +110,7 @@ abstract class ComicFesta :
         genre = document.select("[class*='outlineTag'] a").joinToString { it.text() }
         thumbnailUrl = document.selectFirst("img[class*='thumbnail']")?.absUrl("src")
         val statusText = document.select("[class*='latest-package-num-display']").text()
-        status = if (statusText.contains("完結")) SManga.COMPLETED else SManga.ONGOING
+        status = if (statusText.contains("完結")) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/titles/${manga.url}"

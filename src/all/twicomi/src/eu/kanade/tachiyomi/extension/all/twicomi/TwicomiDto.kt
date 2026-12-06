@@ -38,7 +38,7 @@ class MangaListItem(
         author = "${tweetAuthor.name} (@${tweetAuthor.screenName})"
         description = tweet.tweetText
         genre = (tweet.hashTags + tweet.tags).joinToString()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         thumbnailUrl = tweet.attachImageUrls.firstOrNull()
         initialized = true

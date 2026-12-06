@@ -122,9 +122,9 @@ abstract class Jestful : KeiSource() {
         artist = metaValue(document, "Artist")
         genre = document.select(".genre-tag-pill").joinToString { it.text() }
         status = when (document.selectFirst(".badge-status")?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         thumbnailUrl = fullResCover(document.selectFirst(".manga-detail-poster img")?.absUrl("src"))
         description = MarkdownDescription.Builder()

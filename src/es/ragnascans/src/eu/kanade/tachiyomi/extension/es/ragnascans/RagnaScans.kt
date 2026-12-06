@@ -145,11 +145,11 @@ abstract class RagnaScans : KeiSource() {
             ?.selectFirst(".meta-value")?.text()?.lowercase()
 
         status = when (statusText) {
-            "emision", "en emisión", "en emision" -> SManga.ONGOING
-            "finalizado" -> SManga.COMPLETED
-            "hiatus", "pausado" -> SManga.ON_HIATUS
-            "cancelado" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "emision", "en emisión", "en emision" -> SManga.Status.ONGOING
+            "finalizado" -> SManga.Status.COMPLETED
+            "hiatus", "pausado" -> SManga.Status.ON_HIATUS
+            "cancelado" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
 
         // Memo slug to skip 301

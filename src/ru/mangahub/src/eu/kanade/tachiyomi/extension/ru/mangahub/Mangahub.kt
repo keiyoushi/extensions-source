@@ -153,15 +153,15 @@ abstract class Mangahub : KeiSource() {
 
         val statusElement = document.selectFirst(".attr-name:contains(Томов) + .attr-value")?.text()
         status = when {
-            statusElement?.contains("продолжается") == true -> SManga.ONGOING
-            statusElement?.contains("приостановлен") == true -> SManga.ON_HIATUS
+            statusElement?.contains("продолжается") == true -> SManga.Status.ONGOING
+            statusElement?.contains("приостановлен") == true -> SManga.Status.ON_HIATUS
             statusElement?.contains("завершен") == true || statusElement?.contains("выпуск прекращён") == true ->
                 if (document.selectFirst(".attr-name:contains(Перевод) + .attr-value")?.text()?.contains("Завершен") == true) {
-                    SManga.COMPLETED
+                    SManga.Status.COMPLETED
                 } else {
-                    SManga.PUBLISHING_FINISHED
+                    SManga.Status.PUBLISHING_FINISHED
                 }
-            else -> SManga.UNKNOWN
+            else -> SManga.Status.UNKNOWN
         }
         thumbnailUrl = document.selectFirst("img.cover-detail")?.absUrl("src")
 

@@ -138,9 +138,9 @@ abstract class MGKomik : KeiSource() {
         description = document.selectFirst("#sinopsisContainer p, .manga-description .sinopsis-wrapper p")?.text()
         genre = document.select(".genre-tag").joinToString { it.text().trim() }
         status = when {
-            document.selectFirst(".status-Ongoing, .status-ongoing") != null -> SManga.ONGOING
-            document.selectFirst(".status-Completed, .status-completed") != null -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            document.selectFirst(".status-Ongoing, .status-ongoing") != null -> SManga.Status.ONGOING
+            document.selectFirst(".status-Completed, .status-completed") != null -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         initialized = true
     }

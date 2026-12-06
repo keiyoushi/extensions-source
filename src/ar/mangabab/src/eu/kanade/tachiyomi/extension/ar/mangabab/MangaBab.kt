@@ -104,11 +104,11 @@ abstract class MangaBab : KeiSource() {
     }
 
     private fun String?.parseStatus() = when {
-        this == null -> SManga.UNKNOWN
-        contains("مستمر", ignoreCase = true) -> SManga.ONGOING
-        contains("مكتمل", ignoreCase = true) || contains("النهاية", ignoreCase = true) -> SManga.COMPLETED
-        contains("متوقف", ignoreCase = true) -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+        this == null -> SManga.Status.UNKNOWN
+        contains("مستمر", ignoreCase = true) -> SManga.Status.ONGOING
+        contains("مكتمل", ignoreCase = true) || contains("النهاية", ignoreCase = true) -> SManga.Status.COMPLETED
+        contains("متوقف", ignoreCase = true) -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     // ============================== Chapters ==============================

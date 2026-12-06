@@ -62,7 +62,7 @@ class Product(
             .field("出版社", publisher?.text)
             .build()
         if (!isSeries) {
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
     }

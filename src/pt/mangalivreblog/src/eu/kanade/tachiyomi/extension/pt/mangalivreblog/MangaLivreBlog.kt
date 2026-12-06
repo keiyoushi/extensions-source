@@ -157,11 +157,11 @@ abstract class MangaLivreBlog : KeiSource() {
     }
 
     private fun parseStatus(status: String) = when (status) {
-        "Em Lançamento", "Em Andamento" -> SManga.ONGOING
-        "Completo" -> SManga.COMPLETED
-        "Cancelado" -> SManga.CANCELLED
-        "Pausado", "Hiato" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+        "Em Lançamento", "Em Andamento" -> SManga.Status.ONGOING
+        "Completo" -> SManga.Status.COMPLETED
+        "Cancelado" -> SManga.Status.CANCELLED
+        "Pausado", "Hiato" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     // ============================== Pages ================================

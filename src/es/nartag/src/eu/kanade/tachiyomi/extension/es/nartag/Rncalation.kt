@@ -101,11 +101,11 @@ abstract class Rncalation : KeiSource() {
 
             val badges = document.select("span.inline-flex.items-center.rounded").map { it.text().lowercase() }
             status = when {
-                badges.any { it.contains("emisión") || it.contains("curso") || it.contains("ongoing") } -> SManga.ONGOING
-                badges.any { it.contains("completado") || it.contains("completed") } -> SManga.COMPLETED
-                badges.any { it.contains("pausa") || it.contains("hiatus") } -> SManga.ON_HIATUS
-                badges.any { it.contains("cancelado") || it.contains("cancelled") } -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                badges.any { it.contains("emisión") || it.contains("curso") || it.contains("ongoing") } -> SManga.Status.ONGOING
+                badges.any { it.contains("completado") || it.contains("completed") } -> SManga.Status.COMPLETED
+                badges.any { it.contains("pausa") || it.contains("hiatus") } -> SManga.Status.ON_HIATUS
+                badges.any { it.contains("cancelado") || it.contains("cancelled") } -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
 
             genre = document.select("span.inline-flex.items-center.rounded")

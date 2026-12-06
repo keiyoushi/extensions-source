@@ -37,7 +37,7 @@ abstract class DarkScience : KeiSource() {
         | Patreon: https://www.patreon.com/dresdencodak
         """.trimMargin()
         genre = "Science Fiction, Mystery, LGBT+"
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         initialized = true
     }
 

@@ -127,7 +127,7 @@ abstract class ComicsKingdom :
             title = mangaData.title.rendered
             author = mangaData.meta.ck_byline_on_app.substringAfter("By").trim()
             description = Jsoup.parse(mangaData.content.rendered).text()
-            status = SManga.UNKNOWN
+            status = SManga.Status.UNKNOWN
             thumbnailUrl = thumbnailUrlRegex.find(mangaData.yoast_head)?.groupValues?.get(1)
         }
 

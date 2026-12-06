@@ -123,12 +123,12 @@ abstract class Komiku : KeiSource() {
         thumbnailUrl = document.selectFirst("div.ims > img, img[itemprop=image]")?.absUrl("src")?.removeQuery()
     }
 
-    private fun parseStatus(status: String?): Int {
-        val s = status?.lowercase() ?: return SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status {
+        val s = status?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            "ongoing" in s || "on going" in s -> SManga.ONGOING
-            "end" in s || "completed" in s || "tamat" in s -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" in s || "on going" in s -> SManga.Status.ONGOING
+            "end" in s || "completed" in s || "tamat" in s -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

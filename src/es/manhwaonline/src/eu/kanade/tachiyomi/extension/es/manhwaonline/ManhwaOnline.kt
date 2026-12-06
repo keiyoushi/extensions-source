@@ -92,11 +92,11 @@ abstract class ManhwaOnline : KeiSource() {
         genre = (document.select(".hero-meta span[title=Tipo]").eachText() + document.select(".manga-genres a").eachText())
             .distinctBy(String::lowercase).joinToString().ifEmpty { null }
         status = when (document.selectFirst(".hero-status")?.ownText()?.substringBefore("·")?.trim()?.lowercase()) {
-            "en emisión" -> SManga.ONGOING
-            "completo" -> SManga.COMPLETED
-            "en pausa" -> SManga.ON_HIATUS
-            "cancelado" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "en emisión" -> SManga.Status.ONGOING
+            "completo" -> SManga.Status.COMPLETED
+            "en pausa" -> SManga.Status.ON_HIATUS
+            "cancelado" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".synopsis-body"))

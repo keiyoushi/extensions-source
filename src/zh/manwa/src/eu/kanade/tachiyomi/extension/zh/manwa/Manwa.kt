@@ -153,9 +153,9 @@ abstract class Manwa :
             author = document.select("p.detail-main-info-author > span.detail-main-info-value > a").textOrNull()
             artist = author
             status = when (document.select("p.detail-main-info-author:contains(更新状态) > span.detail-main-info-value").text()) {
-                "连载中" -> SManga.ONGOING
-                "已完结" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "连载中" -> SManga.Status.ONGOING
+                "已完结" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             genre = document.select("div.detail-main-info-class > a.info-tag").eachText().joinToString()
             description = MarkdownDescription.Builder()

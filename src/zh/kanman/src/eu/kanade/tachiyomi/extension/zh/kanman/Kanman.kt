@@ -126,9 +126,9 @@ abstract class Kanman : KeiSource() {
             author = meta("novel:author")?.ifBlank { null }
             genre = meta("novel:category")?.split(",")?.filter { it.isNotBlank() }?.joinToString()?.ifEmpty { null }
             status = when (meta("novel:status")) {
-                "连载" -> SManga.ONGOING
-                "完结" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "连载" -> SManga.Status.ONGOING
+                "完结" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             description = MarkdownDescription.Builder()
                 .description(intro?.selectFirst(".desc-box .content"))

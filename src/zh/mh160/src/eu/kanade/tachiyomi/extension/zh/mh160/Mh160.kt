@@ -127,9 +127,9 @@ abstract class Mh160 : KeiSource() {
         description = document.selectFirst("#workint")?.text()
             ?: document.selectFirst(".detailContent p")?.text()
         status = when (document.selectFirst("p.works-info-tc span:contains(状态) em")?.text()) {
-            "连载中" -> SManga.ONGOING
-            "已完结", "完结" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载中" -> SManga.Status.ONGOING
+            "已完结", "完结" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

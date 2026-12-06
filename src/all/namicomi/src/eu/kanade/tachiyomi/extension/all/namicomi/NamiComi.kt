@@ -151,11 +151,11 @@ abstract class NamiComi :
                 .distinct()
                 .joinToString()
             status = when (attr.publicationStatus) {
-                StatusDto.ONGOING -> SManga.ONGOING
-                StatusDto.CANCELLED -> SManga.CANCELLED
-                StatusDto.COMPLETED -> SManga.COMPLETED
-                StatusDto.HIATUS -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                StatusDto.ONGOING -> SManga.Status.ONGOING
+                StatusDto.CANCELLED -> SManga.Status.CANCELLED
+                StatusDto.COMPLETED -> SManga.Status.COMPLETED
+                StatusDto.HIATUS -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
             genre = buildList {
                 val genresMap = relationships

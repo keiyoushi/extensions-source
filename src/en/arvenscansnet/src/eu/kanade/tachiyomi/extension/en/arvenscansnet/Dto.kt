@@ -47,10 +47,10 @@ class WorkDto(
         thumbnailUrl = coverUrl?.let { apiUrl + it }
         author = this@WorkDto.author?.takeIf { it.isNotBlank() }
         status = when (this@WorkDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(this@WorkDto.description)

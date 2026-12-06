@@ -233,11 +233,11 @@ abstract class Comick :
             url = data.slug
             thumbnailUrl = data.thumbnail
             status = when (data.status) {
-                1 -> SManga.ONGOING
-                2 -> if (data.translationCompleted) SManga.COMPLETED else SManga.PUBLISHING_FINISHED
-                3 -> SManga.CANCELLED
-                4 -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                1 -> SManga.Status.ONGOING
+                2 -> if (data.translationCompleted) SManga.Status.COMPLETED else SManga.Status.PUBLISHING_FINISHED
+                3 -> SManga.Status.CANCELLED
+                4 -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
             author = data.authors.joinToString { it.name }
             artist = data.artists.joinToString { it.name }

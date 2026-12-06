@@ -80,9 +80,9 @@ abstract class SanyTeam : KeiSource() {
             .joinToString()
             .ifEmpty { null }
         status = when (document.info("Tình Trạng")?.lowercase()) {
-            "đang làm" -> SManga.ONGOING
-            "đã hoàn" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "đang làm" -> SManga.Status.ONGOING
+            "đã hoàn" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".infox .desc .entry-content"))

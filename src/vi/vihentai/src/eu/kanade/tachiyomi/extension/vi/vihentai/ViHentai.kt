@@ -186,11 +186,11 @@ abstract class ViHentai :
             ?.lowercase()
             ?.let { statusText ->
                 when {
-                    statusText.contains("đã hoàn thành") -> SManga.COMPLETED
-                    statusText.contains("đang tiến hành") -> SManga.ONGOING
-                    else -> SManga.UNKNOWN
+                    statusText.contains("đã hoàn thành") -> SManga.Status.COMPLETED
+                    statusText.contains("đang tiến hành") -> SManga.Status.ONGOING
+                    else -> SManga.Status.UNKNOWN
                 }
-            } ?: SManga.UNKNOWN
+            } ?: SManga.Status.UNKNOWN
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {

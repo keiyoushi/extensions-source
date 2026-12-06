@@ -125,9 +125,9 @@ class SeriesDetails(
         author = authorList?.joinToString { it.author.name }
         genre = genreTypes?.joinToString { GENRES[it] ?: it }
         status = when {
-            isSuspended -> SManga.ON_HIATUS
-            seriesStatusType == "COMPLETED" || seriesStatusType == "ONE_SHOT" -> SManga.COMPLETED
-            else -> SManga.ONGOING
+            isSuspended -> SManga.Status.ON_HIATUS
+            seriesStatusType == "COMPLETED" || seriesStatusType == "ONE_SHOT" -> SManga.Status.COMPLETED
+            else -> SManga.Status.ONGOING
         }
     }
 }

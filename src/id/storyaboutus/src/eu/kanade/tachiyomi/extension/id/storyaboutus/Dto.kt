@@ -20,10 +20,10 @@ class MangaDto(
         thumbnailUrl = cover
         description = summary.ifEmpty { null }
         status = when (this@MangaDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "end" -> SManga.COMPLETED
-            "end-season", "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "end" -> SManga.Status.COMPLETED
+            "end-season", "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

@@ -64,13 +64,13 @@ class ComicDetailsDto(
             .build()
         genre = comic.categories.joinToString { genreName(it) }.ifEmpty { null }
         status = when (this@ComicDetailsDto.status) {
-            "published" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "paused" -> SManga.ON_HIATUS
-            "canceled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "published" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "paused" -> SManga.Status.ON_HIATUS
+            "canceled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
-        updateStrategy = if (status == SManga.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
+        updateStrategy = if (status == SManga.Status.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
     }
 }
 

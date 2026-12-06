@@ -176,9 +176,9 @@ abstract class Manhastro :
         genre = generos.joinToString()
         thumbnailUrl = this@toSManga.thumbnailUrl
         status = when (this@toSManga.status) {
-            "on-going" -> SManga.ONGOING
-            "end" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "on-going" -> SManga.Status.ONGOING
+            "end" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

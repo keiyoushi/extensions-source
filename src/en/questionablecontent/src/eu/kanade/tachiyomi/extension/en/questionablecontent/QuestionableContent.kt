@@ -42,7 +42,7 @@ abstract class QuestionableContent :
         title = name
         artist = AUTHOR
         author = AUTHOR
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         url = "/archive.php"
         description = "An internet comic strip about romance and robots"
         thumbnailUrl = "https://i.ibb.co/ZVL9ncS/qc-teh.png"

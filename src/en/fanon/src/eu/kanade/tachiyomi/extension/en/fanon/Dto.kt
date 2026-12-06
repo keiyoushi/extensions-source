@@ -121,10 +121,10 @@ class FanficDto(
             .links(listOf("Adapted from" to adaptedFrom))
             .build()
         status = when (this@FanficDto.status) {
-            "ONGOING" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            "ON HIATUS" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ONGOING" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            "ON HIATUS" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

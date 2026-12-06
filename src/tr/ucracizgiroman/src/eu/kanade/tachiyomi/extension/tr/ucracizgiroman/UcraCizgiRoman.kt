@@ -131,12 +131,12 @@ abstract class UcraCizgiRoman : KeiSource() {
             .field("Seri", fields["SERİ"])
             .build()
         status = when (fields["DURUM"]?.lowercase(TURKISH)) {
-            "devam ediyor" -> SManga.ONGOING
-            "tamamlandı" -> SManga.COMPLETED
-            "teliflendi" -> SManga.LICENSED
-            else -> SManga.UNKNOWN
+            "devam ediyor" -> SManga.Status.ONGOING
+            "tamamlandı" -> SManga.Status.COMPLETED
+            "teliflendi" -> SManga.Status.LICENSED
+            else -> SManga.Status.UNKNOWN
         }
-        if (status == SManga.COMPLETED || selectFirst("div.issue") == null) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+        if (status == SManga.Status.COMPLETED || selectFirst("div.issue") == null) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     // A series post lists its issues, each with a link to the post that reads it; a single issue reads in its own post

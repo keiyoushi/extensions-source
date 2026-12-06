@@ -47,11 +47,11 @@ class SeriesDto(
         artist = artists.joinToString().ifEmpty { null }
         genre = (listOfNotNull(type) + genres + tags).distinct().joinToString()
         status = when (this@SeriesDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled", "dropped" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled", "dropped" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = buildString {
             this@SeriesDto.description?.let { append(it) }

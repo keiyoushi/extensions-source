@@ -57,11 +57,11 @@ class SeriesDto(
         }
         genre = genres.joinToString()
         status = when {
-            isFinished || this@SeriesDto.status == "FINISHED" -> SManga.COMPLETED
-            this@SeriesDto.status == "RELEASING" -> SManga.ONGOING
-            this@SeriesDto.status == "HIATUS" -> SManga.ON_HIATUS
-            this@SeriesDto.status == "CANCELLED" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            isFinished || this@SeriesDto.status == "FINISHED" -> SManga.Status.COMPLETED
+            this@SeriesDto.status == "RELEASING" -> SManga.Status.ONGOING
+            this@SeriesDto.status == "HIATUS" -> SManga.Status.ON_HIATUS
+            this@SeriesDto.status == "CANCELLED" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

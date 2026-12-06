@@ -43,7 +43,7 @@ class SeriesDto(
             .description(quote)
             .description(this@SeriesDto.description)
             .build()
-        status = if (isCompleted) SManga.COMPLETED else SManga.ONGOING
+        status = if (isCompleted) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 
     // Chapters past the published limit are announced but not out yet

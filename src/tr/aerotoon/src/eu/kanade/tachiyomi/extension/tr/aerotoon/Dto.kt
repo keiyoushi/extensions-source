@@ -49,11 +49,11 @@ class SeriesDto(
         artist = this@SeriesDto.artist?.trim()?.ifEmpty { null }
         genre = (listOfNotNull(TYPE_LABELS[type]) + genres).distinct().joinToString().ifEmpty { null }
         status = when (this@SeriesDto.status) {
-            "ongoing", "current" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing", "current" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         // Alternative names are one free text, and some of them contain commas
         description = MarkdownDescription.Builder()

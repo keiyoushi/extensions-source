@@ -222,11 +222,11 @@ abstract class ZonaTmoOrgUnoriginal : KeiSource() {
             .joinToString()
             .ifEmpty { null }
         status = when {
-            document.selectFirst(".zt-hd__state--publishing") != null -> SManga.ONGOING
-            document.selectFirst(".zt-hd__state--ended") != null -> SManga.COMPLETED
-            document.selectFirst(".zt-hd__state--hiatus") != null -> SManga.ON_HIATUS
-            document.selectFirst(".zt-hd__state--cancelled") != null -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            document.selectFirst(".zt-hd__state--publishing") != null -> SManga.Status.ONGOING
+            document.selectFirst(".zt-hd__state--ended") != null -> SManga.Status.COMPLETED
+            document.selectFirst(".zt-hd__state--hiatus") != null -> SManga.Status.ON_HIATUS
+            document.selectFirst(".zt-hd__state--cancelled") != null -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         val altTitles = document.selectFirst("p.zt-hd__alt")?.text()?.split("; ").orEmpty() +
             document.select("details.zt-hd__alts summary span, details.zt-hd__alts li").eachText()

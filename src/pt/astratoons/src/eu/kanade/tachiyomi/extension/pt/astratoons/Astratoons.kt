@@ -99,11 +99,11 @@ abstract class Astratoons : KeiSource() {
 
             val statusText = document.selectFirst("h3:contains(Informações) + div span.capitalize")?.text()
             status = when (statusText?.lowercase()) {
-                "em andamento", "em dia" -> SManga.ONGOING
-                "completo" -> SManga.COMPLETED
-                "hiato" -> SManga.ON_HIATUS
-                "cancelado", "dropado" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "em andamento", "em dia" -> SManga.Status.ONGOING
+                "completo" -> SManga.Status.COMPLETED
+                "hiato" -> SManga.Status.ON_HIATUS
+                "cancelado", "dropado" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
 
             memo = buildJsonObject {

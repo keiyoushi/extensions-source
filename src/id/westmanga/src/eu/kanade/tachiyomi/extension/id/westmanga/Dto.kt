@@ -62,10 +62,10 @@ class Manga(
         thumbnailUrl = this@Manga.cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         author = this@Manga.author
         status = when (this@Manga.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         genre = buildList {
             when (this@Manga.country) {

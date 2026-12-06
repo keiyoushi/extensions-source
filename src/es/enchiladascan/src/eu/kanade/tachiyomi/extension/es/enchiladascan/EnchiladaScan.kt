@@ -103,9 +103,9 @@ abstract class EnchiladaScan : KeiSource() {
 
     // ============================= Utilities =============================
 
-    private fun parseStatus(text: String?): Int = when (text?.lowercase()) {
-        "en publicación" -> SManga.ONGOING
-        "finalizado" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(text: String?): SManga.Status = when (text?.lowercase()) {
+        "en publicación" -> SManga.Status.ONGOING
+        "finalizado" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 }

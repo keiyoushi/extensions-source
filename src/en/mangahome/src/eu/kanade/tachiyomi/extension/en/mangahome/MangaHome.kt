@@ -122,12 +122,12 @@ abstract class MangaHome : KeiSource() {
         artist = info.select("p:has(span:containsOwn(Artist)) a").joinToString { it.text() }.ifEmpty { null }
         genre = middle.select("p:has(span:containsOwn(Genre)) a").joinToString { it.text() }.ifEmpty { null }
         status = if (document.selectFirst(LICENSED_SELECTOR) != null) {
-            SManga.LICENSED
+            SManga.Status.LICENSED
         } else {
             when (info.selectFirst("p:has(span:containsOwn(Status))")?.ownText()?.lowercase()) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
         }
         // "(Need 5 Votes)" until a series has enough votes for a rating

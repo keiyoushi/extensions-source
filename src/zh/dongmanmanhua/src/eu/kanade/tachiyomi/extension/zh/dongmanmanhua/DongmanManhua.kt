@@ -104,9 +104,9 @@ abstract class DongmanManhua : KeiSource() {
             description = infoElement?.selectFirst("p.summary")?.text()
             status = with(infoElement?.selectFirst("p.day_info")?.text().orEmpty()) {
                 when {
-                    contains("更新") -> SManga.ONGOING
-                    contains("完结") -> SManga.COMPLETED
-                    else -> SManga.UNKNOWN
+                    contains("更新") -> SManga.Status.ONGOING
+                    contains("完结") -> SManga.Status.COMPLETED
+                    else -> SManga.Status.UNKNOWN
                 }
             }
             thumbnailUrl = run {

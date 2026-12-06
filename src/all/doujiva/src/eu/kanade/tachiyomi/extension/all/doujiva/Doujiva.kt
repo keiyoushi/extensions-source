@@ -153,10 +153,10 @@ abstract class Doujiva : KeiSource() {
                 .joinToString()
                 .ifBlank { null }
             status = when (this@toSMangaOrNull.status?.uppercase()) {
-                "COMPLETED" -> SManga.COMPLETED
-                "ONGOING" -> SManga.ONGOING
-                "HIATUS", "ON_HIATUS" -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                "COMPLETED" -> SManga.Status.COMPLETED
+                "ONGOING" -> SManga.Status.ONGOING
+                "HIATUS", "ON_HIATUS" -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
         }
     }

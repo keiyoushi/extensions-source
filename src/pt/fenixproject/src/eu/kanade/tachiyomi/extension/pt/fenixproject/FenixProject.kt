@@ -107,14 +107,14 @@ abstract class FenixProject : KeiSource() {
         dt.text() to (dt.nextElementSibling()?.text() ?: "")
     }
 
-    private fun parseStatus(status: String?): Int {
+    private fun parseStatus(status: String?): SManga.Status {
         val value = status?.lowercase().orEmpty()
         return when {
-            "andamento" in value -> SManga.ONGOING
-            "conclu" in value -> SManga.COMPLETED
-            "hiato" in value -> SManga.ON_HIATUS
-            "cancel" in value -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "andamento" in value -> SManga.Status.ONGOING
+            "conclu" in value -> SManga.Status.COMPLETED
+            "hiato" in value -> SManga.Status.ON_HIATUS
+            "cancel" in value -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

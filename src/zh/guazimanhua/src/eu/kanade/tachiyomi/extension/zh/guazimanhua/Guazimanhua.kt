@@ -102,9 +102,9 @@ abstract class Guazimanhua : KeiSource() {
                 ?.let { author = it }
             val meta = document.selectFirst("p.mobile-comic-meta")?.text().orEmpty()
             status = when {
-                meta.contains("完结") -> SManga.COMPLETED
-                meta.contains("连载") -> SManga.ONGOING
-                else -> SManga.UNKNOWN
+                meta.contains("完结") -> SManga.Status.COMPLETED
+                meta.contains("连载") -> SManga.Status.ONGOING
+                else -> SManga.Status.UNKNOWN
             }
         }
         val chapterList = document.select("section.mobile-comic-all-chapters div.mobile-chapter-grid a").map { element ->

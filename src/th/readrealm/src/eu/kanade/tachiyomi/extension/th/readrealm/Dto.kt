@@ -33,7 +33,7 @@ class Book(
         title = subject
         thumbnailUrl = cover?.let { "${ReadRealm.IMAGE_URL}/${it.fileName}" }
         author = writer?.profileName
-        status = if (ended) SManga.COMPLETED else SManga.ONGOING
+        status = if (ended) SManga.Status.COMPLETED else SManga.Status.ONGOING
         genre = buildList {
             listOfNotNull(category?.main, category?.secondary)
                 .mapNotNullTo(this) { it.toIntOrNull()?.let(CATEGORIES::getOrNull)?.first }

@@ -237,7 +237,7 @@ abstract class Xkcd :
                 artist = creator
                 author = creator
                 description = synopsis
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
                 thumbnailUrl = if (firstChapter != null && getOrganizationMethod() != OrganizationMethod.SINGLE) {
                     fetchThumbnailUrlForChapter(firstChapter)
                 } else {

@@ -137,10 +137,10 @@ abstract class Ikuhentai : KeiSource() {
         }
     }
 
-    private fun parseStatus(element: String): Int = when {
-        element.lowercase().contains("ongoing") || element.lowercase().contains("emisión") || element.lowercase().contains("emision") -> SManga.ONGOING
-        element.lowercase().contains("completado") || element.lowercase().contains("finalizado") -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(element: String): SManga.Status = when {
+        element.lowercase().contains("ongoing") || element.lowercase().contains("emisión") || element.lowercase().contains("emision") -> SManga.Status.ONGOING
+        element.lowercase().contains("completado") || element.lowercase().contains("finalizado") -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     private suspend fun fetchChapterList(manga: SManga): List<SChapter> {

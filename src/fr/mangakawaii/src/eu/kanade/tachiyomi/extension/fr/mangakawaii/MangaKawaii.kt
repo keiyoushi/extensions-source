@@ -124,9 +124,9 @@ abstract class MangaKawaii : KeiSource() {
 
         val info = document.select("details p")
         status = when (info.firstOrNull()?.text()?.substringAfterLast("·")?.trim()?.lowercase(Locale.ROOT)) {
-            "en cours" -> SManga.ONGOING
-            "terminé" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "en cours" -> SManga.Status.ONGOING
+            "terminé" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
         val altNames = info.getOrNull(1)?.text().orEmpty()

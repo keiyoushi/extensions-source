@@ -71,9 +71,9 @@ class Work(
             .plus(tags.orEmpty().map { it.name })
             .joinToString()
         status = when (serializationStatus?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "finished" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "finished" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

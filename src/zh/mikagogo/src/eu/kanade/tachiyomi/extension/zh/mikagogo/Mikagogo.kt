@@ -100,7 +100,7 @@ abstract class Mikagogo : KeiSource() {
                 .description(content.clone().apply { select(NOT_DESCRIPTION).remove() })
                 .build()
             thumbnailUrl = content.selectFirst("img")?.absUrl("src")
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {

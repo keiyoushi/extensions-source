@@ -222,12 +222,12 @@ abstract class MangaTR : KeiSource() {
 
         val statusText = infoRow("Durum")?.lowercase(Locale.ROOT)
         status = when {
-            statusText == null -> SManga.UNKNOWN
-            statusText.contains("devam") -> SManga.ONGOING
-            statusText.contains("tamamlan") -> SManga.COMPLETED
-            statusText.contains("bırak") || statusText.contains("iptal") -> SManga.CANCELLED
-            statusText.contains("askı") -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            statusText == null -> SManga.Status.UNKNOWN
+            statusText.contains("devam") -> SManga.Status.ONGOING
+            statusText.contains("tamamlan") -> SManga.Status.COMPLETED
+            statusText.contains("bırak") || statusText.contains("iptal") -> SManga.Status.CANCELLED
+            statusText.contains("askı") -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

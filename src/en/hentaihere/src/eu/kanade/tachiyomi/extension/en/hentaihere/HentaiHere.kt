@@ -106,9 +106,9 @@ abstract class HentaiHere : KeiSource() {
             author = detail("Artist") ?: detail("Author")
             genre = document.select("ul[aria-label=Tags] a").joinToString { it.text() }
             status = when (detail("Status")?.lowercase()) {
-                "completed" -> SManga.COMPLETED
-                "ongoing" -> SManga.ONGOING
-                else -> SManga.UNKNOWN
+                "completed" -> SManga.Status.COMPLETED
+                "ongoing" -> SManga.Status.ONGOING
+                else -> SManga.Status.UNKNOWN
             }
             thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
         }

@@ -135,9 +135,9 @@ abstract class MiMiHentai : KeiSource() {
 
         val bodyText = document.body().text()
         status = when {
-            bodyText.contains("Đã hoàn thành") -> SManga.COMPLETED
-            bodyText.contains("Đang tiến hành") -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            bodyText.contains("Đã hoàn thành") -> SManga.Status.COMPLETED
+            bodyText.contains("Đang tiến hành") -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
 
         description = document.selectFirst("div.mt-4")?.ownText()

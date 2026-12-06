@@ -89,7 +89,7 @@ abstract class HentaiPaw : KeiSource() {
                 .field("Language", tags["Language"].orEmpty())
                 .field("Category", tags["Category"].orEmpty())
                 .build()
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {

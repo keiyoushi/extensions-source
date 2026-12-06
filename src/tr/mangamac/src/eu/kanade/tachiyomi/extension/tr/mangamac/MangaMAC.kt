@@ -119,13 +119,13 @@ abstract class MangaMAC : KeiSource() {
     private fun Document.metaItem(icon: String) = selectFirst(".manga-meta-item:has(i.$icon)")?.textOrNull()
 
     // Manga pages show the status in the site's interface language (English or Turkish), webtoon pages in Turkish.
-    private fun parseStatus(status: String?): Int {
-        val text = status?.lowercase() ?: return SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status {
+        val text = status?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            "ongoing" in text || "devam" in text -> SManga.ONGOING
-            "completed" in text || "tamamlan" in text -> SManga.COMPLETED
-            "hiatus" in text || text.startsWith("ara") -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" in text || "devam" in text -> SManga.Status.ONGOING
+            "completed" in text || "tamamlan" in text -> SManga.Status.COMPLETED
+            "hiatus" in text || text.startsWith("ara") -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

@@ -130,9 +130,9 @@ abstract class SinMH : KeiSource() {
         author = items.firstOrNull { it.selectFirst(".icon01") != null }?.text()
         val links = items.filter { it.selectFirst(".icon02") != null }.flatMap { it.select("a") }.map { it.text().removePrefix("#") }
         status = when {
-            "连载中" in links -> SManga.ONGOING
-            "已完结" in links -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载中" in links -> SManga.Status.ONGOING
+            "已完结" in links -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         genre = links.filter { it != "连载中" && it != "已完结" }.distinct().joinToString()
         description = (document.selectFirst("#full-des") ?: document.selectFirst("#simple-des"))?.text()?.removePrefix("介绍:")

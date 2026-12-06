@@ -244,18 +244,18 @@ abstract class Holotoon : KeiSource() {
         return titleElement?.parent()
     }
 
-    private fun parseStatus(root: Element): Int {
+    private fun parseStatus(root: Element): SManga.Status {
         val value = root.select("span")
             .asSequence()
             .map { it.text().trim().lowercase() }
             .firstOrNull { it in STATUS_VALUES }
 
         return when (value) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "dropped" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "dropped" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

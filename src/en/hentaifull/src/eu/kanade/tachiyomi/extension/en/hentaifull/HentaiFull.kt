@@ -106,11 +106,11 @@ abstract class HentaiFull : KeiSource() {
         author = info.links("Groups").ifEmpty { artists }.joinToString().ifEmpty { null }
         genre = (info.links("Category") + info.links("Tags")).distinct().joinToString().ifEmpty { null }
         status = when (info.selectFirst(".line:has(.line-text:containsOwn(Status:)) .line-content")?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
-        val oneShot = document.select("#chapter-list .citem").size == 1 && status == SManga.COMPLETED
+        val oneShot = document.select("#chapter-list .citem").size == 1 && status == SManga.Status.COMPLETED
         updateStrategy = if (oneShot) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".desc"), keepNewlines = true)

@@ -161,10 +161,10 @@ abstract class Klto9 : KeiSource() {
             ).joinToString("\n\n").ifEmpty { null }
             genre = document.select("a.cinema-genre-pill").joinToString { it.text() }.ifEmpty { null }
             status = when (document.selectFirst("span.poster-status-chip")?.text()?.lowercase()) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                "paused" -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "paused" -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
             thumbnailUrl = document.selectFirst("#btn-manga-bookmark")?.attrOrNull("abs:data-cover")
         }

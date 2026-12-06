@@ -109,10 +109,10 @@ class SMangaDto(
             tags?.map { it.name }?.let { addAll(it) }
         }.joinToString()
         status = when (translationStatus) {
-            "Inactive" -> SManga.CANCELLED
-            "Translated" -> SManga.COMPLETED
-            "Active" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "Inactive" -> SManga.Status.CANCELLED
+            "Translated" -> SManga.Status.COMPLETED
+            "Active" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
     fun makeSChapters(mangaSlug: String) = volumes.orEmpty().flatMap {

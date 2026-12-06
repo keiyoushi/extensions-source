@@ -23,7 +23,7 @@ abstract class IAmAnEvilGod : KeiSource() {
     private fun createManga() = SManga.create().apply {
         title = "I'm An Evil God"
         url = "/"
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
     }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(listOf(createManga()), false)
@@ -47,7 +47,7 @@ abstract class IAmAnEvilGod : KeiSource() {
         val details = SManga.create().apply {
             title = "I'm An Evil God"
             url = "/"
-            status = SManga.UNKNOWN
+            status = SManga.Status.UNKNOWN
             description = "Across the realms, the manliest and most handsome evil god in history! " +
                 "Xie Yan crosses over and falls into the vixen's lair..."
             thumbnailUrl = doc.selectFirst("meta[property=og:image]")?.attr("content")

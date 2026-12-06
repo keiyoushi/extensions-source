@@ -69,7 +69,7 @@ class MangaDetailResponse(
         }
         genre = tags?.joinToString { it.name }
         thumbnailUrl = imgUrl + thumbnail
-        status = if (chapters.any { it.isFinal == true }) SManga.COMPLETED else SManga.ONGOING
+        status = if (chapters.any { it.isFinal == true }) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }
 

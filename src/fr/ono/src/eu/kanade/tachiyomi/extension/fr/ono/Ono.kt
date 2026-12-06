@@ -243,12 +243,12 @@ abstract class Ono :
         return SMangaUpdate(updatedManga, chapterList)
     }
 
-    private fun parseStatus(status: String?): Int = when (status?.trim()?.uppercase()) {
-        "ONGOING" -> SManga.ONGOING
-        "FINISHED" -> SManga.COMPLETED
-        "HIATUS" -> SManga.ON_HIATUS
-        "UNPUBLISHED" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when (status?.trim()?.uppercase()) {
+        "ONGOING" -> SManga.Status.ONGOING
+        "FINISHED" -> SManga.Status.COMPLETED
+        "HIATUS" -> SManga.Status.ON_HIATUS
+        "UNPUBLISHED" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     // =============================== Pages ================================

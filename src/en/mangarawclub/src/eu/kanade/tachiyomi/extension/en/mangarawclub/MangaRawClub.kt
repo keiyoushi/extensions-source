@@ -187,9 +187,9 @@ abstract class MangaRawClub :
         }
 
         status = when {
-            document.selectFirst("div.header-stats strong.completed") != null -> SManga.COMPLETED
-            document.selectFirst("div.header-stats strong.ongoing") != null -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            document.selectFirst("div.header-stats strong.completed") != null -> SManga.Status.COMPLETED
+            document.selectFirst("div.header-stats strong.ongoing") != null -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
 
         thumbnailUrl = document.selectFirst(".cover img")?.let {

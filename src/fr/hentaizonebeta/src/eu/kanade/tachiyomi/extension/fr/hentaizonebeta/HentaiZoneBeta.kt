@@ -117,9 +117,9 @@ abstract class HentaiZoneBeta : KeiSource() {
         title = this@toSManga.title
         thumbnailUrl = thumbnail
         status = when (this@toSManga.status?.lowercase()) {
-            "end", "completed", "terminé" -> SManga.COMPLETED
-            "ongoing", "en cours" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "end", "completed", "terminé" -> SManga.Status.COMPLETED
+            "ongoing", "en cours" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -175,9 +175,9 @@ abstract class HentaiZoneBeta : KeiSource() {
         val allGenres = (genres.mapNotNull { it.name } + tags.mapNotNull { it.name }).distinct()
         genre = allGenres.joinToString(", ")
         status = when (this@toSManga.status?.lowercase()) {
-            "end", "completed", "terminé" -> SManga.COMPLETED
-            "ongoing", "en cours" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "end", "completed", "terminé" -> SManga.Status.COMPLETED
+            "ongoing", "en cours" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 

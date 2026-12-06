@@ -109,7 +109,7 @@ abstract class BookLive :
                 document.selectFirst("#product_field")?.select("a[href*=/g_ids/]")?.mapTo(this) { it.textOrNull() }
                 document.select("#product_tag_area .tags_list a").mapTo(this) { it.textOrNull() }
             }.joinToString()
-            status = if (document.select("ul.product_topic li").any { it.textOrNull() == "完結" }) SManga.COMPLETED else SManga.ONGOING
+            status = if (document.select("ul.product_topic li").any { it.textOrNull() == "完結" }) SManga.Status.COMPLETED else SManga.Status.ONGOING
             thumbnailUrl = document.selectFirst("#product_detail_area .product_image img")?.absUrl("src")?.toHttpUrl()?.resolve("X.jpg")?.toString()
         }
 

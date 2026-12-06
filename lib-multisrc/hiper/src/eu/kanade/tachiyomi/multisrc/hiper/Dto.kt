@@ -35,11 +35,11 @@ class MangaDto(
         author = authors?.joinToString()
         genre = ((genres ?: emptyList()) + listOfNotNull(type, contentRating)).joinToString()
         status = when (this@MangaDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         url = "/$mangaPath/$slug"
         memo = buildJsonObject {

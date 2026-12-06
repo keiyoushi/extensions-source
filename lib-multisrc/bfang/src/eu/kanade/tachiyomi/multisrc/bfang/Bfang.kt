@@ -182,11 +182,11 @@ abstract class Bfang : KeiSource() {
         )
     }
 
-    private fun parseStatus(status: String?): Int = when (status) {
-        "Còn tiếp" -> SManga.ONGOING
-        "Hoàn thành" -> SManga.COMPLETED
-        "Tạm dừng" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when (status) {
+        "Còn tiếp" -> SManga.Status.ONGOING
+        "Hoàn thành" -> SManga.Status.COMPLETED
+        "Tạm dừng" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     // ============================== Chapters ==============================

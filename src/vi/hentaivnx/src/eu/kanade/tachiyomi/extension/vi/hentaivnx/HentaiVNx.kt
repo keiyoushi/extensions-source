@@ -169,10 +169,10 @@ abstract class HentaiVNx : KeiSource() {
 
         val statusText = document.selectFirst("li.status .col-xs-8")?.text()?.lowercase()
         status = when {
-            statusText == null -> SManga.UNKNOWN
-            "đang tiến hành" in statusText -> SManga.ONGOING
-            "hoàn thành" in statusText -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            statusText == null -> SManga.Status.UNKNOWN
+            "đang tiến hành" in statusText -> SManga.Status.ONGOING
+            "hoàn thành" in statusText -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

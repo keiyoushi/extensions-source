@@ -219,10 +219,10 @@ abstract class HQNow : KeiSource() {
         .replace("\\s+".toRegex(), "-")
         .lowercase(Locale("pt", "BR"))
 
-    private fun String.toStatus(): Int = when (this) {
-        "Concluído" -> SManga.COMPLETED
-        "Em Andamento" -> SManga.ONGOING
-        else -> SManga.UNKNOWN
+    private fun String.toStatus(): SManga.Status = when (this) {
+        "Concluído" -> SManga.Status.COMPLETED
+        "Em Andamento" -> SManga.Status.ONGOING
+        else -> SManga.Status.UNKNOWN
     }
 
     companion object {

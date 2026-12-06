@@ -126,11 +126,11 @@ abstract class AnimeBbg : KeiSource() {
                 select(".abbgFicha-chips a").map { it.text() }
             ).filter { it.isNotBlank() }.distinct().joinToString().ifEmpty { null }
         status = when (selectFirst(".abbgFicha-badges .abbgChip--status")?.classNames()?.firstOrNull { it.startsWith("is-") }) {
-            "is-ongoing" -> SManga.ONGOING
-            "is-completed" -> SManga.COMPLETED
-            "is-hiatus" -> SManga.ON_HIATUS
-            "is-cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "is-ongoing" -> SManga.Status.ONGOING
+            "is-completed" -> SManga.Status.COMPLETED
+            "is-hiatus" -> SManga.Status.ON_HIATUS
+            "is-cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         val rating = select(".abbgStats-item").firstOrNull { it.selectFirst(".abbgStats-lbl")?.text() == "Valoración" }
             ?.selectFirst(".abbgStats-num")?.text()?.replace(',', '.')?.toDoubleOrNull()?.takeIf { it > 0 }

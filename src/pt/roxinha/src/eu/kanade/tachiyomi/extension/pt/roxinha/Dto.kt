@@ -51,9 +51,9 @@ class MangaDto(
         this.description = this@MangaDto.description
         genre = this@MangaDto.genres
         this.status = when (this@MangaDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

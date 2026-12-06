@@ -226,17 +226,17 @@ private fun String?.toStoredSlug(): String? = this
     ?.substringAfterLast('/')
     ?.takeIf { it.isNotEmpty() }
 
-private fun parseStatus(statusName: String?, statusId: Int?): Int = when (statusName?.trim()) {
-    "Ativo", "Em Andamento" -> SManga.ONGOING
-    "Conclu\u00eddo" -> SManga.COMPLETED
-    "Hiato", "Pausado" -> SManga.ON_HIATUS
-    "Cancelado" -> SManga.CANCELLED
+private fun parseStatus(statusName: String?, statusId: Int?): SManga.Status = when (statusName?.trim()) {
+    "Ativo", "Em Andamento" -> SManga.Status.ONGOING
+    "Conclu\u00eddo" -> SManga.Status.COMPLETED
+    "Hiato", "Pausado" -> SManga.Status.ON_HIATUS
+    "Cancelado" -> SManga.Status.CANCELLED
     else -> when (statusId) {
-        1, 6 -> SManga.ONGOING
-        2, 5 -> SManga.ON_HIATUS
-        3 -> SManga.COMPLETED
-        4 -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        1, 6 -> SManga.Status.ONGOING
+        2, 5 -> SManga.Status.ON_HIATUS
+        3 -> SManga.Status.COMPLETED
+        4 -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 }
 

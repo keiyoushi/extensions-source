@@ -26,11 +26,11 @@ class CardDto(
         title = this@CardDto.title
         thumbnailUrl = thumbnail
         status = when (this@CardDto.status) {
-            "on-going" -> SManga.ONGOING
-            "end" -> SManga.COMPLETED
-            "on-hold" -> SManga.ON_HIATUS
-            "canceled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "on-going" -> SManga.Status.ONGOING
+            "end" -> SManga.Status.COMPLETED
+            "on-hold" -> SManga.Status.ON_HIATUS
+            "canceled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

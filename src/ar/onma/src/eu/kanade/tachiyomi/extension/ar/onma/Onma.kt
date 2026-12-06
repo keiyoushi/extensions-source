@@ -23,10 +23,10 @@ abstract class Onma : MMRCMS() {
                 in detailGenre -> genre = element.select("div.text a").joinToString { it.text() }.ifEmpty { null }
 
                 in detailStatus -> status = when (element.selectFirst("div.text")?.text()) {
-                    in detailStatusComplete -> SManga.COMPLETED
-                    in detailStatusOngoing -> SManga.ONGOING
-                    in detailStatusDropped -> SManga.CANCELLED
-                    else -> SManga.UNKNOWN
+                    in detailStatusComplete -> SManga.Status.COMPLETED
+                    in detailStatusOngoing -> SManga.Status.ONGOING
+                    in detailStatusDropped -> SManga.Status.CANCELLED
+                    else -> SManga.Status.UNKNOWN
                 }
             }
         }

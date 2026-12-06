@@ -73,9 +73,9 @@ abstract class MonochromeCMS : KeiSource() {
         description = manga.description
         thumbnailUrl = apiUrl + manga.cover
         status = when (manga.status) {
-            "ongoing", "hiatus" -> SManga.ONGOING
-            "completed", "cancelled" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing", "hiatus" -> SManga.Status.ONGOING
+            "completed", "cancelled" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

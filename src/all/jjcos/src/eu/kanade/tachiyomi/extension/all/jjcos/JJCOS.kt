@@ -104,7 +104,7 @@ abstract class JJCOS : KeiSource() {
                 .joinToString(", ")
                 .takeIf { it.isNotEmpty() }
 
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
 
             url = postPath
         }

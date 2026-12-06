@@ -55,7 +55,7 @@ class EditionPageDto(
             .field("ISBN", edition.isbn)
             .field("Sortie", edition.releaseDate)
             .build()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

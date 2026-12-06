@@ -128,9 +128,9 @@ abstract class TruyenQQVN : KeiSource() {
         author = document.metaResult("Tác giả")?.text()?.takeIf { it.isNotEmpty() && it != "Đang cập nhật" }
         genre = document.select(".book-meta a[href*=/the-loai/]").joinToString { it.text() }
         status = when (document.selectFirst(".label-status")?.text()?.lowercase()) {
-            "đang ra" -> SManga.ONGOING
-            "hoàn thành" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "đang ra" -> SManga.Status.ONGOING
+            "hoàn thành" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

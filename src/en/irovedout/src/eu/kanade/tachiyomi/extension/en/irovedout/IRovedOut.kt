@@ -88,7 +88,7 @@ abstract class IRovedOut : KeiSource() {
             artist = authorName
             description = seriesDescription
             genre = seriesGenre
-            status = SManga.ONGOING
+            status = SManga.Status.ONGOING
             initialized = true
         }
         return MangasPage(listOf(manga), false)

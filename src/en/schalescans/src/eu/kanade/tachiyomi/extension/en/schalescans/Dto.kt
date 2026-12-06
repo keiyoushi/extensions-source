@@ -82,11 +82,11 @@ class SeriesDetailsDto(
         artist = authors?.filter { it.role == "artist" }?.joinToString { it.name }?.ifEmpty { null }
         genre = seriesGenres.joinToString { it.genres.name.toTitleCase() }
         status = when (this@SeriesDetailsDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed", "oneshot" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "dropped" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed", "oneshot" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "dropped" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = buildString {
             this@SeriesDetailsDto.description?.let { append(it.trim()) }

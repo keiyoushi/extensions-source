@@ -59,11 +59,11 @@ class WebtoonDto(
         author = this@WebtoonDto.author
         artist = this@WebtoonDto.artist
         status = when (this@WebtoonDto.status) {
-            "En cours" -> SManga.ONGOING
-            "Terminé" -> SManga.COMPLETED
-            "En pause" -> SManga.ON_HIATUS
-            "Licenciée" -> SManga.LICENSED
-            else -> SManga.UNKNOWN
+            "En cours" -> SManga.Status.ONGOING
+            "Terminé" -> SManga.Status.COMPLETED
+            "En pause" -> SManga.Status.ON_HIATUS
+            "Licenciée" -> SManga.Status.LICENSED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

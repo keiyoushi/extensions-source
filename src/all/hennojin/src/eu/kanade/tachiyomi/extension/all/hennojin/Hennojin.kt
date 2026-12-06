@@ -95,7 +95,7 @@ abstract class Hennojin : KeiSource() {
             ).joinToString { it.text() }
             artist = document.selectFirst(".tags-list a[href*=/artist/]")?.text()
             author = document.selectFirst(".tags-list a[href*=/group/]")?.text() ?: artist
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
         }
 
         if (!fetchChapters) {

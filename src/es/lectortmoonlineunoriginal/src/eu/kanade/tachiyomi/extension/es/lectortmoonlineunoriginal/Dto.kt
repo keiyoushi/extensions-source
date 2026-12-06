@@ -49,11 +49,11 @@ class MangaDto(
         genre = (listOfNotNull(type) + genres.map { it.name }).joinToString().ifEmpty { null }
         status = this@MangaDto.status.orEmpty().lowercase().let {
             when {
-                "curso" in it -> SManga.ONGOING
-                "finalizado" in it -> SManga.COMPLETED
-                "pausado" in it -> SManga.ON_HIATUS
-                "cancelado" in it -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "curso" in it -> SManga.Status.ONGOING
+                "finalizado" in it -> SManga.Status.COMPLETED
+                "pausado" in it -> SManga.Status.ON_HIATUS
+                "cancelado" in it -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
         }
     }

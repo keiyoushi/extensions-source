@@ -97,10 +97,10 @@ abstract class Susunova : KeiSource() {
         genre = document.select("div.mt-4.flex-wrap > span.rounded-full").joinToString { it.text() }.ifEmpty { null }
         val badges = heading.previousElementSibling()?.select("span").orEmpty().map { it.text().lowercase() }
         status = when {
-            "ongoing" in badges -> SManga.ONGOING
-            "completed" in badges -> SManga.COMPLETED
-            "hiatus" in badges -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" in badges -> SManga.Status.ONGOING
+            "completed" in badges -> SManga.Status.COMPLETED
+            "hiatus" in badges -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("p.whitespace-pre-line")?.text())

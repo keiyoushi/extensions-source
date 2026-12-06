@@ -89,8 +89,8 @@ abstract class HOMOcdrs : ZeistManga() {
                 .build()
             // The labels follow the translation, the Estado field the original work
             status = when {
-                labels.any { it in statusCompletedList } -> SManga.COMPLETED
-                labels.any { it in statusOnGoingList } -> SManga.ONGOING
+                labels.any { it in statusCompletedList } -> SManga.Status.COMPLETED
+                labels.any { it in statusOnGoingList } -> SManga.Status.ONGOING
                 else -> parseStatus(info["Estado"].orEmpty())
             }
             if ("one-shot" in labels) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

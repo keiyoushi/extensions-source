@@ -370,7 +370,7 @@ abstract class Madokami :
         val genres = document.select("div.genres a[itemprop=\"genre\"]").map { "Genres:${it.text()}" }
         val categories = document.select("div.genres[itemprop=\"keywords\"] a.tag-category").map { "Tags:${it.text()}" }
         genre = (genres + categories).joinToString()
-        status = if (document.select("span.scanstatus").text() == "Yes") SManga.COMPLETED else SManga.UNKNOWN
+        status = if (document.select("span.scanstatus").text() == "Yes") SManga.Status.COMPLETED else SManga.Status.UNKNOWN
         thumbnailUrl = document.select("div.manga-info img[itemprop=\"image\"]").attr("abs:src")
     }
 

@@ -187,10 +187,10 @@ abstract class GocTruyenTranhVui :
     }
 
     private fun parseStatus(status: String?) = when {
-        status == null -> SManga.UNKNOWN
-        status.contains("Đang thực hiện", ignoreCase = true) -> SManga.ONGOING
-        status.contains("Hoàn thành", ignoreCase = true) -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        status == null -> SManga.Status.UNKNOWN
+        status.contains("Đang thực hiện", ignoreCase = true) -> SManga.Status.ONGOING
+        status.contains("Hoàn thành", ignoreCase = true) -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/truyen/${manga.url.substringAfter(':')}"

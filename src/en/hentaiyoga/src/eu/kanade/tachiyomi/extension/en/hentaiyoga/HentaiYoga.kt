@@ -78,12 +78,12 @@ abstract class HentaiYoga : KeiSource() {
         artist = document.info("artist")
         genre = document.select("dl.manhwa-info dd.manhwa-genres a").eachText().joinToString().ifEmpty { null }
         status = when (document.info("Status")?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         // Manga galleries have a single "Oneshot" chapter
-        if (status == SManga.COMPLETED || (path.startsWith("/manga/") && chapterCount == 1)) {
+        if (status == SManga.Status.COMPLETED || (path.startsWith("/manga/") && chapterCount == 1)) {
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         description = MarkdownDescription.Builder()

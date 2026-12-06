@@ -47,11 +47,11 @@ class MediaDto(
             .altTitles(this@MediaDto.title.others)
             .build()
         status = when (this@MediaDto.status) {
-            "RELEASING" -> SManga.ONGOING
-            "FINISHED" -> SManga.COMPLETED
-            "HIATUS" -> SManga.ON_HIATUS
-            "CANCELLED" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "RELEASING" -> SManga.Status.ONGOING
+            "FINISHED" -> SManga.Status.COMPLETED
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            "CANCELLED" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

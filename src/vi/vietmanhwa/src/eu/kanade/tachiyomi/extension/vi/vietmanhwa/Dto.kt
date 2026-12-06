@@ -67,9 +67,9 @@ class MangaDetailsDto(
         author = authorNames.joinToString().ifEmpty { null }
         genre = genres.map { genreNames[it] ?: it }.joinToString().ifEmpty { null }
         status = when (userStatus) {
-            0 -> SManga.ONGOING
-            1 -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            0 -> SManga.Status.ONGOING
+            1 -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(this@MangaDetailsDto.description)

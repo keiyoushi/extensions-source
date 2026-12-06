@@ -38,9 +38,9 @@ class ContentDto(
 }
 
 private fun parseStatus(state: String?) = when (state) {
-    "scheduled" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    else -> SManga.UNKNOWN
+    "scheduled" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    else -> SManga.Status.UNKNOWN
 }
 
 private fun Long.grouped() = String.format(Locale.ROOT, "%,d", this)

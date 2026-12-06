@@ -32,9 +32,9 @@ class MangaDto(
         description = MarkdownDescription.Builder().description(Entities.unescape(content)).build()
         genre = tags.joinToString().ifEmpty { null }?.let(Entities::unescape)
         status = when (serialize) {
-            "连载", "连载中", "連載中", "En cours", "OnGoing" -> SManga.ONGOING
-            "完结", "已完结", "已完結", "Terminé", "Complete", "Complété" -> SManga.COMPLETED
-            else -> if (isUpdating(addtime)) SManga.ONGOING else SManga.UNKNOWN
+            "连载", "连载中", "連載中", "En cours", "OnGoing" -> SManga.Status.ONGOING
+            "完结", "已完结", "已完結", "Terminé", "Complete", "Complété" -> SManga.Status.COMPLETED
+            else -> if (isUpdating(addtime)) SManga.Status.ONGOING else SManga.Status.UNKNOWN
         }
         thumbnailUrl = "$pic#$id"
         initialized = true

@@ -98,7 +98,7 @@ abstract class KomikNextGOnline : KeiSource() {
         val details = SManga.create().apply {
             title = document.selectFirst("meta[property=\"og:title\"]")!!.attr("content").substringBefore(" - ")
             description = document.selectFirst("meta[property=\"og:description\"]")?.attr("content")
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             thumbnailUrl = document.selectFirst("meta[property=\"og:image\"]")?.attr("abs:content")
         }

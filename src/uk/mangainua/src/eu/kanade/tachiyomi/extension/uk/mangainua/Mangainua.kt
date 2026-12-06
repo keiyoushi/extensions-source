@@ -137,11 +137,11 @@ abstract class Mangainua :
                     }.build()
                     thumbnailUrl = document.selectFirst(".mt-cover img")?.imgAttr()
                     status = when (document.selectFirst(".mt-status a")?.text()) {
-                        "Триває" -> SManga.ONGOING
-                        "Заморожено" -> SManga.ON_HIATUS
-                        "Покинуто" -> SManga.CANCELLED
-                        "Закінчений" -> SManga.COMPLETED
-                        else -> SManga.UNKNOWN
+                        "Триває" -> SManga.Status.ONGOING
+                        "Заморожено" -> SManga.Status.ON_HIATUS
+                        "Покинуто" -> SManga.Status.CANCELLED
+                        "Закінчений" -> SManga.Status.COMPLETED
+                        else -> SManga.Status.UNKNOWN
                     }
                     genre = buildList {
                         add(document.selectFirst(".mt-tag--type")?.text())

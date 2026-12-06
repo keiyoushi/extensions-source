@@ -186,11 +186,11 @@ abstract class Shinigami : KeiSource() {
         }
     }
 
-    private fun Int.toStatus(): Int = when (this) {
-        1 -> SManga.ONGOING
-        2 -> SManga.COMPLETED
-        3 -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+    private fun Int.toStatus(): SManga.Status = when (this) {
+        1 -> SManga.Status.ONGOING
+        2 -> SManga.Status.COMPLETED
+        3 -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     private suspend fun fetchChapterList(manga: SManga): List<SChapter> {

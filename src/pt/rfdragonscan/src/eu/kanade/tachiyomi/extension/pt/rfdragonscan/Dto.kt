@@ -50,9 +50,9 @@ class MangaDetailsDto(
         description = synopsis
         thumbnailUrl = coverImage
         status = when (this@MangaDetailsDto.status) {
-            "ACTIVE", "UP_TO_DATE" -> SManga.ONGOING
-            "FINISHED" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ACTIVE", "UP_TO_DATE" -> SManga.Status.ONGOING
+            "FINISHED" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         author = authors?.joinToString { it.name ?: "" }?.takeIf { it.isNotBlank() }
         artist = artists?.joinToString { it.name ?: "" }?.takeIf { it.isNotBlank() }

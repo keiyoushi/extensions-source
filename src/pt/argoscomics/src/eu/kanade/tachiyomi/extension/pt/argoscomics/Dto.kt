@@ -45,10 +45,10 @@ open class MangaDto(
         this.thumbnailUrl = this@MangaDto.thumbnail
         this.url = "/${this@MangaDto.id}/${this@MangaDto.slug}"
         this.status = when (this@MangaDto.status.lowercase()) {
-            "active", "up_to_date" -> SManga.ONGOING
-            "hiatus" -> SManga.ON_HIATUS
-            "finished" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "active", "up_to_date" -> SManga.Status.ONGOING
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "finished" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -73,10 +73,10 @@ class MangaDetailsDto(
         this.title = this@MangaDetailsDto.title
         this.thumbnailUrl = this@MangaDetailsDto.thumbnail
         this.status = when (this@MangaDetailsDto.status.lowercase()) {
-            "active", "up_to_date", "coming_soon" -> SManga.ONGOING
-            "hiatus" -> SManga.ON_HIATUS
-            "finished" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "active", "up_to_date", "coming_soon" -> SManga.Status.ONGOING
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "finished" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         this.description = buildString {
             append(this@MangaDetailsDto.description)

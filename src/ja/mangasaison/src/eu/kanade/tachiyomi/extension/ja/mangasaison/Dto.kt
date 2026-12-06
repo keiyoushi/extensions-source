@@ -141,7 +141,7 @@ class BookTitle(
             }
         }
         genre = genres?.mapNotNull { it.genre?.name }?.joinToString()
-        status = if (hasLastVolume == true) SManga.COMPLETED else SManga.ONGOING
+        status = if (hasLastVolume == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = compressedTitleThumbnailPath
     }
 }

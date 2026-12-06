@@ -75,9 +75,9 @@ fun Serie.toDetailedSManga(): SManga = SManga.create().apply {
     author = this@toDetailedSManga.author
     genre = this@toDetailedSManga.tags.joinToString()
     status = when (this@toDetailedSManga.status) {
-        "En cours" -> SManga.ONGOING
-        "Finis", "Fini" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        "En cours" -> SManga.Status.ONGOING
+        "Finis", "Fini" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
     thumbnailUrl = this@toDetailedSManga.cover?.urlHq
     url = "/${this@toDetailedSManga.slug}"

@@ -67,9 +67,9 @@ abstract class Ranoa : KeiSource() {
         val details = work.toSManga().apply {
             description = document.selectFirst("meta[name=description]")?.attr("content")
             status = when (work.contenido.find("data-publication-status")?.content) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
         }
         val chapterList = work.contenido.volumes()

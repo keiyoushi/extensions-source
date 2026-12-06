@@ -458,7 +458,7 @@ class MangaDex(
         .joinToString()
         .ifEmpty { null }
 
-    private fun getPublicationStatus(attr: MangaAttributesDto, volumes: Map<String, AggregateVolumeDto>): Int {
+    private fun getPublicationStatus(attr: MangaAttributesDto, volumes: Map<String, AggregateVolumeDto>): SManga.Status {
         val hasLastChapter = volumes.values.any { volume -> volume.chapters.values.any { it.chapter == attr.lastChapter } }
         val isEnded = attr.status == "completed" || attr.status == "cancelled"
 
@@ -467,13 +467,13 @@ class MangaDex(
         val isOneShot = "0234a31e-a729-4e28-9d6a-3f87c4966b9e" in tagIds && "51d83883-4103-437c-b4b1-731cb73d786c" !in tagIds
 
         return when {
-            hasLastChapter && isEnded -> SManga.COMPLETED
-            isOneShot && volumes["none"]?.chapters?.get("none") != null -> SManga.COMPLETED
-            attr.status == "ongoing" -> SManga.ONGOING
-            attr.status == "cancelled" -> SManga.CANCELLED
-            attr.status == "completed" -> SManga.PUBLISHING_FINISHED
-            attr.status == "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            hasLastChapter && isEnded -> SManga.Status.COMPLETED
+            isOneShot && volumes["none"]?.chapters?.get("none") != null -> SManga.Status.COMPLETED
+            attr.status == "ongoing" -> SManga.Status.ONGOING
+            attr.status == "cancelled" -> SManga.Status.CANCELLED
+            attr.status == "completed" -> SManga.Status.PUBLISHING_FINISHED
+            attr.status == "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

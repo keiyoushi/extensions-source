@@ -139,11 +139,11 @@ abstract class YaoiMe :
 
         genre = select("a[href^=/genre/], a[href^=/tag/]").joinToString { it.text() }
         status = when (selectFirst("dt:containsOwn(Status) + dd")?.text()?.lowercase()) {
-            "completed" -> SManga.COMPLETED
-            "releasing" -> SManga.ONGOING
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "completed" -> SManga.Status.COMPLETED
+            "releasing" -> SManga.Status.ONGOING
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
 
         val altTitles = series.alternateName

@@ -124,7 +124,7 @@ abstract class NameeToon : KeiSource() {
                 ?.distinct()
                 ?.joinToString()
                 ?.ifEmpty { null }
-            status = entry?.status ?: SManga.UNKNOWN
+            status = entry?.status ?: SManga.Status.UNKNOWN
         }
     }
 

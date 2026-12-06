@@ -92,9 +92,9 @@ abstract class MangaPlaza :
                 genre = document.select(".titleInfo .infoList a[href*=genre]").joinToString { it.text() }
                 val label = document.selectFirst(".detailTopBlock .number")?.textOrNull()?.lowercase().orEmpty()
                 status = when {
-                    label.startsWith("ongoing") -> SManga.ONGOING
-                    label.startsWith("complete") -> SManga.COMPLETED
-                    else -> SManga.UNKNOWN
+                    label.startsWith("ongoing") -> SManga.Status.ONGOING
+                    label.startsWith("complete") -> SManga.Status.COMPLETED
+                    else -> SManga.Status.UNKNOWN
                 }
                 thumbnailUrl = document.selectFirst(".detailBlock .thumBlock img")?.absUrl("src")
             }

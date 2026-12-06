@@ -64,9 +64,9 @@ class Entry(
         author = authors.joinToString { it.name }.ifEmpty { null }
         genre = genres.joinToString { it.name }.ifEmpty { null }
         status = when (this@Entry.status) {
-            "on-going" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "on-going" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

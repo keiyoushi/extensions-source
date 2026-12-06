@@ -103,11 +103,11 @@ abstract class NinkoComics :
         // Badges above the title: type, status and release day
         val badges = document.selectFirst("h1")!!.previousElementSibling()?.children()?.map { it.text() }.orEmpty()
         val status = when {
-            "Ongoing" in badges -> SManga.ONGOING
-            "Completed" in badges -> SManga.COMPLETED
-            "Hiatus" in badges -> SManga.ON_HIATUS
-            "Dropped" in badges -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "Ongoing" in badges -> SManga.Status.ONGOING
+            "Completed" in badges -> SManga.Status.COMPLETED
+            "Hiatus" in badges -> SManga.Status.ON_HIATUS
+            "Dropped" in badges -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         val details = series.toSManga(
             manga.url,

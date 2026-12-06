@@ -142,11 +142,11 @@ abstract class MangaWorld : KeiSource() {
     }
 
     protected fun parseStatus(status: String?) = when (status?.lowercase()) {
-        "in corso" -> SManga.ONGOING
-        "finito" -> SManga.COMPLETED
-        "in pausa" -> SManga.ON_HIATUS
-        "cancellato" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        "in corso" -> SManga.Status.ONGOING
+        "finito" -> SManga.Status.COMPLETED
+        "in pausa" -> SManga.Status.ON_HIATUS
+        "cancellato" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     protected open fun chapterListParse(document: Document): List<SChapter> = document.select(".volume-list .ch-row").map { element ->

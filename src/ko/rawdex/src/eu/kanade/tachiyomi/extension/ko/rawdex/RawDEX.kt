@@ -70,9 +70,9 @@ abstract class RawDEX : KeiSource() {
             ?: error("Failed to parse title")
         thumbnailUrl = document.selectFirst("img.rdx-manga-cover")?.attr("abs:src")
         status = when (document.selectFirst(".rdx-manga-status")?.text()?.lowercase()) {
-            "on-going" -> SManga.ONGOING
-            "end" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "on-going" -> SManga.Status.ONGOING
+            "end" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
         document.select("dl.rdx-manga-meta div").forEach { element ->

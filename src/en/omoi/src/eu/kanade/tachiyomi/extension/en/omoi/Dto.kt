@@ -42,7 +42,7 @@ class DetailsDto(
             }
         }
         genre = tags?.joinToString { it }
-        status = if (isComplete == true) SManga.COMPLETED else SManga.ONGOING
+        status = if (isComplete == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }
 

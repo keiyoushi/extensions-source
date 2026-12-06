@@ -135,11 +135,11 @@ abstract class HangTruyenOnline : KeiSource() {
 
         status = document.selectFirst(".info-group .status p")?.text()?.lowercase().let { statusText ->
             when {
-                statusText == null -> SManga.UNKNOWN
-                "đang tiến hành" in statusText -> SManga.ONGOING
-                "hoàn thành" in statusText -> SManga.COMPLETED
-                "tạm ngưng" in statusText || "ngừng" in statusText -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                statusText == null -> SManga.Status.UNKNOWN
+                "đang tiến hành" in statusText -> SManga.Status.ONGOING
+                "hoàn thành" in statusText -> SManga.Status.COMPLETED
+                "tạm ngưng" in statusText || "ngừng" in statusText -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
         }
     }

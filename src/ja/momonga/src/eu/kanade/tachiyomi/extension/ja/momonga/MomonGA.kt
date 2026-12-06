@@ -96,7 +96,7 @@ abstract class MomonGA : KeiSource() {
             description = descriptionBuilder.build()
             title = document.selectFirst("#post-data > h1")!!.text()
             thumbnailUrl = document.selectFirst("#post-hentai img")?.absUrl("src")
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
 

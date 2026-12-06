@@ -154,10 +154,10 @@ class LatestComicUpdateDto(
 private val bareChapterLabelRegex = """ch\w*\.?\s*[\d.]+""".toRegex(RegexOption.IGNORE_CASE)
 
 private fun String?.parseStatus() = when (this?.lowercase()) {
-    "ongoing" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    "hiatus" -> SManga.ON_HIATUS
-    else -> SManga.UNKNOWN
+    "ongoing" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    "hiatus" -> SManga.Status.ON_HIATUS
+    else -> SManga.Status.UNKNOWN
 }
 
 // Some sites send the list as a JSON-encoded string

@@ -20,9 +20,9 @@ class MangaDto(
         author = authors?.joinToString()?.ifEmpty { null }
         genre = tags?.joinToString()?.ifEmpty { null }
         status = when (this@MangaDto.status) {
-            "连载中" -> SManga.ONGOING
-            "已完结" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载中" -> SManga.Status.ONGOING
+            "已完结" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

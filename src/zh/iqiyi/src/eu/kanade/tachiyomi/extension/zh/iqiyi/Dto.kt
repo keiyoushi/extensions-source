@@ -77,9 +77,9 @@ class ComicDetailDto(
         genre = comicTags.filter { it.isNotBlank() }.joinToString()
         description = brief
         status = when (serializeStatus) {
-            1 -> SManga.ONGOING
-            2 -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            1 -> SManga.Status.ONGOING
+            2 -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         initialized = true
     }

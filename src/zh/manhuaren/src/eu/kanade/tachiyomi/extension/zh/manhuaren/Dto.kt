@@ -48,9 +48,9 @@ class MangaDto(
         thumbnailUrl = mangaCoverimageUrl
         author = mangaAuthor.orEmpty()
         status = when (mangaIsOver) {
-            1 -> SManga.COMPLETED
-            0 -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            1 -> SManga.Status.COMPLETED
+            0 -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
         url = "/v1/manga/getDetail?mangaId=$mangaId"
     }
@@ -85,9 +85,9 @@ class MangaDetailDto(
         manga.author = mangaAuthors.joinToString()
         manga.genre = mangaTheme.replace(" ", ", ")
         manga.status = when (mangaIsOver) {
-            1 -> SManga.COMPLETED
-            0 -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            1 -> SManga.Status.COMPLETED
+            0 -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
         manga.description = mangaIntro
     }

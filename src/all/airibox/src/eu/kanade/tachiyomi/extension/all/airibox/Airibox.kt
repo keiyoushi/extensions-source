@@ -91,7 +91,7 @@ abstract class Airibox : KeiSource() {
             title = document.selectFirst("h1.wp-block-post-title")!!.text()
             description = MarkdownDescription.Builder().info("${images.size} photos").build()
             thumbnailUrl = images.firstOrNull()?.absUrl("src")
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {

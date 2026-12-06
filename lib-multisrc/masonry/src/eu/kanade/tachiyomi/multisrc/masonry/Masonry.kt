@@ -88,7 +88,7 @@ abstract class Masonry : KeiSource() {
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#content > p"))
             .build()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

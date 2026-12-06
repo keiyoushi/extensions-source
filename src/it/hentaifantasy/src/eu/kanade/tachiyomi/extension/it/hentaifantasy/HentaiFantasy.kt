@@ -122,7 +122,7 @@ abstract class HentaiFantasy : KeiSource() {
 
         manga.description = document.selectFirst("div.desc-text")?.text()
         manga.genre = genres.joinToString(", ")
-        manga.status = SManga.UNKNOWN
+        manga.status = SManga.Status.UNKNOWN
         manga.thumbnailUrl = document.selectFirst("section.comic-hero img")?.absUrl("src")
         return manga
     }

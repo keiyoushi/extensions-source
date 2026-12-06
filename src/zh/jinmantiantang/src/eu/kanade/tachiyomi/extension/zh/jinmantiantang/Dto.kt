@@ -73,9 +73,9 @@ class AlbumDto(
         author = this@AlbumDto.author.joinToString().ifEmpty { null }
         genre = tags.filterNot { it in ONGOING || it == COMPLETED }.joinToString().ifEmpty { null }
         status = when {
-            tags.any { it in ONGOING } -> SManga.ONGOING
-            COMPLETED in tags -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            tags.any { it in ONGOING } -> SManga.Status.ONGOING
+            COMPLETED in tags -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = buildString {
             this@AlbumDto.description?.trim()?.takeIf { it.isNotEmpty() }?.let(::append)

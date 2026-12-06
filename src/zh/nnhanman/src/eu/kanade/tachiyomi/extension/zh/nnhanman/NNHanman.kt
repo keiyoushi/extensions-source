@@ -127,9 +127,9 @@ abstract class NNHanman : KeiSource() {
         genre = document.select("p.txtItme a[href^=/comics/]").joinToString { it.text() }
         val statusText = document.selectFirst("span.date")?.text().orEmpty()
         status = when {
-            statusText.contains("连载中") -> SManga.ONGOING
-            statusText.contains("已完结") -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            statusText.contains("连载中") -> SManga.Status.ONGOING
+            statusText.contains("已完结") -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = document.selectFirst("p.txtDesc")?.text()
             ?.removePrefix("介绍:")?.trim()

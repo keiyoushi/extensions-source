@@ -94,11 +94,11 @@ abstract class MangaOnline : KeiSource() {
             // The imported series also carry numeric terms among their genres
             genre = document.select(".manga-tag").map { it.text() }.filterNot { it.all(Char::isDigit) }.joinToString().ifEmpty { null }
             status = when (document.selectFirst(".manga-meta-item:has(.meta-label:contains(Status)) .meta-value")?.text()?.lowercase()) {
-                "em andamento" -> SManga.ONGOING
-                "completo" -> SManga.COMPLETED
-                "hiato" -> SManga.ON_HIATUS
-                "cancelado" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "em andamento" -> SManga.Status.ONGOING
+                "completo" -> SManga.Status.COMPLETED
+                "hiato" -> SManga.Status.ON_HIATUS
+                "cancelado" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
         }
 

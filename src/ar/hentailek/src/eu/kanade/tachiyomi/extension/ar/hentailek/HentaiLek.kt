@@ -106,9 +106,9 @@ abstract class HentaiLek : KeiSource() {
         author = info("المؤلّف")
         artist = info("الرسّام")
         status = when (info("الحالة")) {
-            "مستمرّة" -> SManga.ONGOING
-            "مكتملة" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "مستمرّة" -> SManga.Status.ONGOING
+            "مكتملة" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         genre = (genres() + listOfNotNull(info("النوع"))).joinToString(", ")
         initialized = true

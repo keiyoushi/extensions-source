@@ -171,7 +171,7 @@ abstract class SpyFakku :
 
         val details = SManga.create().apply {
             title = if (showFullTitle) add.fullTitle else add.title
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             with(add) {
                 val groupedTags = tags?.groupBy { it.namespace }
                 url = mangaUrl
@@ -348,7 +348,7 @@ abstract class SpyFakku :
         artist = tags?.filter { it.namespace == "artist" }?.joinToString { it.name }
         genre = tags?.filter { it.namespace == "tag" }?.joinToString { it.name }
         thumbnailUrl = "$baseImageUrl/$hash/$thumbnail?type=cover"
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
     }
 
     private fun generateSeed(): String {

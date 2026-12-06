@@ -26,9 +26,9 @@ class ComicDto(
         author = this@ComicDto.author.takeIf { it.isNotEmpty() && it != "未知" }
         genre = themes.joinToString { it.name }.ifEmpty { null }
         status = when (state) {
-            1 -> SManga.ONGOING
-            2 -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            1 -> SManga.Status.ONGOING
+            2 -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

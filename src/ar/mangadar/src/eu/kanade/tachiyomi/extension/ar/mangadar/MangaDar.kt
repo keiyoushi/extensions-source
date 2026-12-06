@@ -192,9 +192,9 @@ abstract class MangaDar : KeiSource() {
             .ifBlank { doc.select("p.text-neutral-400").text() }
         val statusText = doc.text()
         status = when {
-            statusText.contains("مستمر") -> SManga.ONGOING
-            statusText.contains("مكتمل") -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            statusText.contains("مستمر") -> SManga.Status.ONGOING
+            statusText.contains("مكتمل") -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         genre = doc.select("a[href*=/genre/]")
             .distinctBy { it.text() }

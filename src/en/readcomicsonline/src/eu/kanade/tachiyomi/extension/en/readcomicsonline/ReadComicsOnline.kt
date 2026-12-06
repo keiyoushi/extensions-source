@@ -78,10 +78,10 @@ abstract class ReadComicsOnline : MMRCMS() {
 
         document.selectFirst("div.flex.flex-wrap.gap-2 span.rounded-full")?.let {
             status = when (it.text().lowercase()) {
-                in detailStatusComplete -> SManga.COMPLETED
-                in detailStatusOngoing -> SManga.ONGOING
-                in detailStatusDropped -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                in detailStatusComplete -> SManga.Status.COMPLETED
+                in detailStatusOngoing -> SManga.Status.ONGOING
+                in detailStatusDropped -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
         }
         genre = document.select("dl div:contains(Genres:) a").joinToString { it.text() }

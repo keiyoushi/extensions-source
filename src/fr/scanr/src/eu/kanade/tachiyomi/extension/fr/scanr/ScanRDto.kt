@@ -37,7 +37,7 @@ fun Serie.toDetailedSManga(): SManga = SManga.create().apply {
     description = this@toDetailedSManga.description
     artist = this@toDetailedSManga.artist
     author = this@toDetailedSManga.author
-    status = if (this@toDetailedSManga.os || this@toDetailedSManga.completed) SManga.COMPLETED else SManga.ONGOING
+    status = if (this@toDetailedSManga.os || this@toDetailedSManga.completed) SManga.Status.COMPLETED else SManga.Status.ONGOING
     thumbnailUrl = this@toDetailedSManga.cover
     url = "/${this@toDetailedSManga.slug}"
 }

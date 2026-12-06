@@ -35,9 +35,9 @@ class BookDto(
     }
 
     private fun parseStatus(status: String?) = when (status?.lowercase()) {
-        "completed", "complete", "oneshot" -> SManga.COMPLETED
-        "ongoing" -> SManga.ONGOING
-        else -> SManga.UNKNOWN
+        "completed", "complete", "oneshot" -> SManga.Status.COMPLETED
+        "ongoing" -> SManga.Status.ONGOING
+        else -> SManga.Status.UNKNOWN
     }
 }
 

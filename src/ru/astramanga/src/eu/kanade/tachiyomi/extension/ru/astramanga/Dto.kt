@@ -146,12 +146,12 @@ class PageDto(
     @SerialName("image_url") val imageUrl: String,
 )
 
-private fun parseStatus(status: String?): Int = when (status) {
-    "ongoing" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    "paused" -> SManga.ON_HIATUS
-    "frozen", "discontinued" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+private fun parseStatus(status: String?): SManga.Status = when (status) {
+    "ongoing" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    "paused" -> SManga.Status.ON_HIATUS
+    "frozen", "discontinued" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }
 
 private fun typeName(type: String): String = when (type) {

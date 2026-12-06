@@ -145,10 +145,10 @@ class FilterOptionDto(
     val slug: String,
 )
 
-private fun parseStatus(statusText: String?): Int = when (statusText?.trim()?.lowercase()) {
-    "ongoing", "đang ra" -> SManga.ONGOING
-    "completed", "hoàn thành", "full" -> SManga.COMPLETED
-    "hiatus", "tạm ngưng" -> SManga.ON_HIATUS
-    "cancelled", "dropped", "drop" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+private fun parseStatus(statusText: String?): SManga.Status = when (statusText?.trim()?.lowercase()) {
+    "ongoing", "đang ra" -> SManga.Status.ONGOING
+    "completed", "hoàn thành", "full" -> SManga.Status.COMPLETED
+    "hiatus", "tạm ngưng" -> SManga.Status.ON_HIATUS
+    "cancelled", "dropped", "drop" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }

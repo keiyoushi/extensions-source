@@ -85,11 +85,11 @@ abstract class SpnManga : KeiSource() {
         val type = detail.selectFirst(".eyebrow")?.text()?.substringBefore("·")?.trim()
         genre = (listOfNotNull(type) + detail.select(".chips a.chip").map { it.text() }).joinToString().ifEmpty { null }
         status = when (detail.selectFirst(".detail__facts [data-status]")?.attr("data-status")) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "paused" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "paused" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(detail.selectFirst(".detail__syn")?.text())

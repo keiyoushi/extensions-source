@@ -132,9 +132,9 @@ abstract class Submanhwa : KeiSource() {
             }
 
             status = when {
-                info?.selectFirst(".ongoing") != null -> SManga.ONGOING
-                info?.selectFirst(".ended") != null -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                info?.selectFirst(".ongoing") != null -> SManga.Status.ONGOING
+                info?.selectFirst(".ended") != null -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
 
             author = meta?.select("dt:contains(Autor(es)) + dd a")?.joinToString { it.text() }

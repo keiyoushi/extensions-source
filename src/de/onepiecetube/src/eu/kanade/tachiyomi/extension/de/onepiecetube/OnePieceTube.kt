@@ -85,8 +85,8 @@ abstract class OnePieceTube : KeiSource() {
                 .field("Erstausgabe", data.category.published?.trim())
                 .build()
             status = when (document.selectFirst("h6:containsOwn(Status) + p")?.text()) {
-                "laufend" -> SManga.ONGOING
-                else -> SManga.UNKNOWN
+                "laufend" -> SManga.Status.ONGOING
+                else -> SManga.Status.UNKNOWN
             }
             // First page of the oldest entry: the site has no covers
             thumbnailUrl = if (fetchDetails) entries.minByOrNull { it.number }?.let { fetchFirstPage(it.href) } else manga.thumbnailUrl

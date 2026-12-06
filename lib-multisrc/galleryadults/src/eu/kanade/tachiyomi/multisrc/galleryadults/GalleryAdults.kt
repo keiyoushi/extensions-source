@@ -485,7 +485,7 @@ abstract class GalleryAdults :
     protected open fun parseMangaDetails(document: Document): SManga = document.selectFirst(mangaDetailInfoSelector)!!.run {
         SManga.create().apply {
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             mangaTitle("h1")?.let { title = it }
             thumbnailUrl = getCover()
             genre = getInfo("Tags")

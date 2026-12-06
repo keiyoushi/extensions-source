@@ -164,7 +164,7 @@ abstract class Multporn : KeiSource() {
         genre = listOf("Tags", "Section", "Characters")
             .flatMap { infoMap.getValue(it) }.distinct().joinToString()
 
-        status = infoMap["Section"]?.firstOrNull { it == "Ongoings" }?.let { SManga.ONGOING } ?: SManga.COMPLETED
+        status = infoMap["Section"]?.firstOrNull { it == "Ongoings" }?.let { SManga.Status.ONGOING } ?: SManga.Status.COMPLETED
 
         val pageCount = document.select(".jb-image img").size
 

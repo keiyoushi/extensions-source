@@ -36,9 +36,9 @@ class WorkDto(
             }
         }
         status = when (this@WorkDto.status) {
-            "مستمر" -> SManga.ONGOING
-            "مكتمل" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "مستمر" -> SManga.Status.ONGOING
+            "مكتمل" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         memo = buildJsonObject { put(DespairManga.WORK_ID, id) }
     }

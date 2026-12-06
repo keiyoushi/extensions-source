@@ -232,12 +232,12 @@ abstract class Mangack : KeiSource() {
 
     // =============================== Helpers ===============================
 
-    private fun parseStatus(slug: String?): Int = when (slug?.lowercase(Locale.ROOT)) {
-        "ongoing", "publishing", "updating" -> SManga.ONGOING
-        "completed", "complete", "finished" -> SManga.COMPLETED
-        "hiatus", "on-hiatus", "on-hold" -> SManga.ON_HIATUS
-        "cancelled", "canceled", "dropped" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(slug: String?): SManga.Status = when (slug?.lowercase(Locale.ROOT)) {
+        "ongoing", "publishing", "updating" -> SManga.Status.ONGOING
+        "completed", "complete", "finished" -> SManga.Status.COMPLETED
+        "hiatus", "on-hiatus", "on-hold" -> SManga.Status.ON_HIATUS
+        "cancelled", "canceled", "dropped" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun String.humanizeSlug(): String = split('-')

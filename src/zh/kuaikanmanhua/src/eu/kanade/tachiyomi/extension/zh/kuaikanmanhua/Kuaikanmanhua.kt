@@ -125,10 +125,10 @@ abstract class Kuaikanmanhua : KeiSource() {
 
     // Details & Chapters
 
-    private fun parseUpdateStatus(status: String): Int = when (status) {
-        "连载中" -> SManga.ONGOING
-        "已完结" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseUpdateStatus(status: String): SManga.Status = when (status) {
+        "连载中" -> SManga.Status.ONGOING
+        "已完结" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     override suspend fun getMangaUpdate(

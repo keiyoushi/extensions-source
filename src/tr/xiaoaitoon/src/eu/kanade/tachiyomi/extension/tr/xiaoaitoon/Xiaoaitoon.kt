@@ -93,9 +93,9 @@ abstract class Xiaoaitoon : KeiSource() {
             ?.ifEmpty { null }
         genre = document.select(".series-genres a.genre-tag").joinToString { it.text().removePrefix("#") }.ifEmpty { null }
         status = when (document.selectFirst(".series-stats .st-item")?.text()) {
-            "Devam Ediyor" -> SManga.ONGOING
-            "Tamamlandı" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "Devam Ediyor" -> SManga.Status.ONGOING
+            "Tamamlandı" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".series-summary .summary-text"))

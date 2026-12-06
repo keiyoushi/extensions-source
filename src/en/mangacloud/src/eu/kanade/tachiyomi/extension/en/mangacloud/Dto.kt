@@ -168,11 +168,11 @@ class Manga(
                     }
             }.joinToString()
             status = when (this@Manga.status) {
-                "Ongoing" -> SManga.ONGOING
-                "Completed" -> SManga.COMPLETED
-                "Cancelled" -> SManga.CANCELLED
-                "Hiatus" -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                "Ongoing" -> SManga.Status.ONGOING
+                "Completed" -> SManga.Status.COMPLETED
+                "Cancelled" -> SManga.Status.CANCELLED
+                "Hiatus" -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
             thumbnailUrl = "$CDN_URL/$id/${cover.id}.${cover.format}"
             initialized = true

@@ -72,10 +72,10 @@ class MangaDetail(
             .joinToString()
             .ifBlank { null }
         status = when (this@MangaDetail.status?.uppercase()) {
-            "ONGOING" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            "HIATUS" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ONGOING" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         thumbnailUrl = getCoverUrl(baseUrl, coverPath)
     }

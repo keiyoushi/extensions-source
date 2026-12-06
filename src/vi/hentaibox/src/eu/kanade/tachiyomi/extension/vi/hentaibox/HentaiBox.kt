@@ -122,9 +122,9 @@ abstract class HentaiBox : KeiSource() {
         author = fact("Tác giả")?.takeUnless { it == UNKNOWN_AUTHOR }
         genre = select(".detail-head a.chip").joinToString { it.text() }.ifEmpty { null }
         status = when (selectFirst(".detail-head .pill")?.text()?.lowercase()) {
-            "đang tiến hành" -> SManga.ONGOING
-            "hoàn thành" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "đang tiến hành" -> SManga.Status.ONGOING
+            "hoàn thành" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(selectFirst(".detail-body .desc")?.text())

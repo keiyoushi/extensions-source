@@ -115,10 +115,10 @@ abstract class Alphapolis :
                 description = document.selectFirst(".manga-detail-outline .outline")?.text()
                 genre = document.select(".manga-detail-tags .official-manga-tags .official-manga-tag").joinToString { it.text() }
                 status = when (document.selectFirst(".wrap-content-status a[href*=complete]")?.text()) {
-                    "連載中" -> SManga.ONGOING
-                    "完結" -> SManga.COMPLETED
-                    "休載中" -> SManga.ON_HIATUS
-                    else -> SManga.UNKNOWN
+                    "連載中" -> SManga.Status.ONGOING
+                    "完結" -> SManga.Status.COMPLETED
+                    "休載中" -> SManga.Status.ON_HIATUS
+                    else -> SManga.Status.UNKNOWN
                 }
                 thumbnailUrl = document.selectFirst(".manga-bigbanner img")?.absUrl("src")
             }

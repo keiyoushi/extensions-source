@@ -23,10 +23,10 @@ class Series(
         genre = embedded.terms("webcomic_genre")
         description = meta.description()
         status = when (meta.status) {
-            "ongoing" -> SManga.ONGOING
-            "hiatus", "between_seasons" -> SManga.ON_HIATUS
-            "complete" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "hiatus", "between_seasons" -> SManga.Status.ON_HIATUS
+            "complete" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         thumbnailUrl = cover
         initialized = true

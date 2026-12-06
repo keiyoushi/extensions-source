@@ -76,9 +76,9 @@ class DetailsResponseDto(
         author = artistaData.joinToString { it.name }.ifEmpty { null }
 
         status = when (estadoKey) {
-            "FINALIZADO" -> SManga.COMPLETED
-            "EN_EMISION" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "FINALIZADO" -> SManga.Status.COMPLETED
+            "EN_EMISION" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 

@@ -146,7 +146,7 @@ abstract class Comicaso :
         author = fact("Author")
         artist = fact("Artist")
         val (statuses, types) = select(".detail-capsules span").map { it.text() }.partition { it.lowercase() in STATUSES }
-        status = STATUSES[statuses.firstOrNull()?.lowercase()] ?: SManga.UNKNOWN
+        status = STATUSES[statuses.firstOrNull()?.lowercase()] ?: SManga.Status.UNKNOWN
         genre = (types + select(".detail-genres a").map { it.text() })
             .joinToString()
             .ifEmpty { null }
@@ -226,9 +226,9 @@ abstract class Comicaso :
         private const val SCOPE_GENERAL = "general"
 
         private val STATUSES = mapOf(
-            "berjalan" to SManga.ONGOING,
-            "tamat" to SManga.COMPLETED,
-            "hiatus" to SManga.ON_HIATUS,
+            "berjalan" to SManga.Status.ONGOING,
+            "tamat" to SManga.Status.COMPLETED,
+            "hiatus" to SManga.Status.ON_HIATUS,
         )
     }
 }

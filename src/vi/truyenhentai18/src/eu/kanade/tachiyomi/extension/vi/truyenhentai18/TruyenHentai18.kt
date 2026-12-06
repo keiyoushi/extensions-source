@@ -128,9 +128,9 @@ abstract class TruyenHentai18 : KeiSource() {
             when {
                 "trạng thái:" in normalizedText -> {
                     status = when {
-                        "hoàn thành" in normalizedText -> SManga.COMPLETED
-                        "đang tiến hành" in normalizedText -> SManga.ONGOING
-                        else -> SManga.UNKNOWN
+                        "hoàn thành" in normalizedText -> SManga.Status.COMPLETED
+                        "đang tiến hành" in normalizedText -> SManga.Status.ONGOING
+                        else -> SManga.Status.UNKNOWN
                     }
                 }
                 "tác giả:" in normalizedText -> author = text.substringAfter(":").trim()

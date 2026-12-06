@@ -272,9 +272,9 @@ abstract class Webtoons :
             description = infoElement?.selectFirst("p.summary")?.text()
             status = with(infoElement?.selectFirst("p.day_info")?.text().orEmpty()) {
                 when {
-                    contains("UP") || contains("EVERY") || contains("NOUVEAU") -> SManga.ONGOING
-                    contains("END") || contains("COMPLETED") || contains("TERMINÉ") -> SManga.COMPLETED
-                    else -> SManga.UNKNOWN
+                    contains("UP") || contains("EVERY") || contains("NOUVEAU") -> SManga.Status.ONGOING
+                    contains("END") || contains("COMPLETED") || contains("TERMINÉ") -> SManga.Status.COMPLETED
+                    else -> SManga.Status.UNKNOWN
                 }
             }
             thumbnailUrl = run {

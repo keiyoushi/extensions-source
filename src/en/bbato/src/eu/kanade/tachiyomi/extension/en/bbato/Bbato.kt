@@ -150,12 +150,12 @@ abstract class Bbato : KeiSource() {
         },
     )
 
-    private fun String?.toStatus(): Int = when (this?.trim()?.lowercase(Locale.ENGLISH)) {
-        "ongoing", "releasing" -> SManga.ONGOING
-        "completed" -> SManga.COMPLETED
-        "on hiatus", "on_hiatus" -> SManga.ON_HIATUS
-        "discontinued", "cancelled" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun String?.toStatus(): SManga.Status = when (this?.trim()?.lowercase(Locale.ENGLISH)) {
+        "ongoing", "releasing" -> SManga.Status.ONGOING
+        "completed" -> SManga.Status.COMPLETED
+        "on hiatus", "on_hiatus" -> SManga.Status.ON_HIATUS
+        "discontinued", "cancelled" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     // =============================== Pages ===============================

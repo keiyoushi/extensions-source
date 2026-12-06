@@ -134,9 +134,9 @@ abstract class Dokiraw : KeiSource() {
         genre = document.select("tr:contains(ジャンル) a[href*=genre]").eachText().joinToString()
 
         status = when {
-            document.selectFirst("div:contains(連載中)") != null -> SManga.ONGOING
-            document.selectFirst("div:contains(完結)") != null -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            document.selectFirst("div:contains(連載中)") != null -> SManga.Status.ONGOING
+            document.selectFirst("div:contains(完結)") != null -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
         thumbnailUrl = document.selectFirst("img[src*=cover]")?.absUrl("src")

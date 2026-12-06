@@ -78,11 +78,11 @@ class ComicSeriesLd(
         author = this@ComicSeriesLd.author?.name?.trim()?.takeIf { it.isNotEmpty() }
         artist = illustrator?.name?.trim()?.takeIf { it.isNotEmpty() }
         status = when (statusLabel?.lowercase()) {
-            "en cours", "ongoing" -> SManga.ONGOING
-            "terminé", "termine", "completed" -> SManga.COMPLETED
-            "en pause", "hiatus", "on hiatus" -> SManga.ON_HIATUS
-            "annulé", "annule", "abandonné", "abandonne", "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "en cours", "ongoing" -> SManga.Status.ONGOING
+            "terminé", "termine", "completed" -> SManga.Status.COMPLETED
+            "en pause", "hiatus", "on hiatus" -> SManga.Status.ON_HIATUS
+            "annulé", "annule", "abandonné", "abandonne", "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         genre = (listOfNotNull(typeLabel.toTypeLabel()) + this@ComicSeriesLd.genre).joinToString()
     }

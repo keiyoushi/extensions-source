@@ -125,9 +125,9 @@ abstract class HattoriManga : KeiSource() {
 
             selectFirst(".anime-details-widget li:has(span:contains(Durum))")?.ownText()?.let {
                 status = when (it.lowercase()) {
-                    "devam ediyor" -> SManga.ONGOING
-                    "tamamlandı" -> SManga.COMPLETED
-                    else -> SManga.UNKNOWN
+                    "devam ediyor" -> SManga.Status.ONGOING
+                    "tamamlandı" -> SManga.Status.COMPLETED
+                    else -> SManga.Status.UNKNOWN
                 }
             }
 

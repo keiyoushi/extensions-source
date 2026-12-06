@@ -115,7 +115,7 @@ abstract class XAsiatAlbums : KeiSource() {
                     thumbnailUrl = link.selectFirst("img")?.let { img ->
                         img.attr("abs:data-original").ifBlank { img.attr("abs:src") }
                     }
-                    status = SManga.COMPLETED
+                    status = SManga.Status.COMPLETED
                     updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
                 }
             }
@@ -150,7 +150,7 @@ abstract class XAsiatAlbums : KeiSource() {
             thumbnailUrl = document.selectFirst("meta[property=og:image]")
                 ?.attr("content")
             genre = getTags(document).joinToString()
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
 

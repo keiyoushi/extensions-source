@@ -106,11 +106,11 @@ abstract class Ritto : KeiSource() {
         artist = info["Arte"]
         genre = (listOfNotNull(info["Tipo"]) + select(".obra-head__generos a").map { it.text() }).joinToString().ifEmpty { null }
         status = when (info["Estado"]) {
-            "En emisión" -> SManga.ONGOING
-            "Finalizado" -> SManga.COMPLETED
-            "Pausado" -> SManga.ON_HIATUS
-            "Cancelado" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "En emisión" -> SManga.Status.ONGOING
+            "Finalizado" -> SManga.Status.COMPLETED
+            "Pausado" -> SManga.Status.ON_HIATUS
+            "Cancelado" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(definitions(".obra-metricas")["Nota media"]?.replace(',', '.')?.toDouble())

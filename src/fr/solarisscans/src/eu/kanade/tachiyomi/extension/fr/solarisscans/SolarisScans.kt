@@ -160,14 +160,14 @@ abstract class SolarisScans :
         }.distinctBy { it.lowercase() }.joinToString().ifBlank { null }
     }
 
-    private fun String?.toStatus(): Int {
+    private fun String?.toStatus(): SManga.Status {
         val value = this?.lowercase().orEmpty()
         return when {
-            "en cours" in value -> SManga.ONGOING
-            "termin" in value || "achev" in value -> SManga.COMPLETED
-            "pause" in value -> SManga.ON_HIATUS
-            "abandon" in value || "annul" in value -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "en cours" in value -> SManga.Status.ONGOING
+            "termin" in value || "achev" in value -> SManga.Status.COMPLETED
+            "pause" in value -> SManga.Status.ON_HIATUS
+            "abandon" in value || "annul" in value -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

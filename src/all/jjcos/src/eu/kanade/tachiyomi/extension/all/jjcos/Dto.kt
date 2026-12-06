@@ -26,7 +26,7 @@ class PostDto(
         return SManga.create().apply {
             title = mangaTitle
             thumbnailUrl = feature
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             url = encodedPath
             initialized = true
         }

@@ -164,7 +164,7 @@ abstract class Mangahere : KeiSource() {
         // Get a chapter, check if the manga is licensed.
         val aChapterUrl = getChapterUrl(updatedChapters.first())
         val aChapterDocument = client.get(aChapterUrl, Fetch.DOCUMENT).asJsoup()
-        if (aChapterDocument.select("p.detail-block-content").hasText()) updatedManga.status = SManga.LICENSED
+        if (aChapterDocument.select("p.detail-block-content").hasText()) updatedManga.status = SManga.Status.LICENSED
 
         return SMangaUpdate(updatedManga, updatedChapters)
     }
@@ -178,9 +178,9 @@ abstract class Mangahere : KeiSource() {
 
         document.selectFirst("span.detail-info-right-title-tip")?.text()?.also { statusText ->
             when {
-                statusText.contains("ongoing", true) -> manga.status = SManga.ONGOING
-                statusText.contains("completed", true) -> manga.status = SManga.COMPLETED
-                else -> manga.status = SManga.UNKNOWN
+                statusText.contains("ongoing", true) -> manga.status = SManga.Status.ONGOING
+                statusText.contains("completed", true) -> manga.status = SManga.Status.COMPLETED
+                else -> manga.status = SManga.Status.UNKNOWN
             }
         }
 

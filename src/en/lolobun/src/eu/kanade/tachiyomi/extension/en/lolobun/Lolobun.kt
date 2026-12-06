@@ -98,9 +98,9 @@ abstract class Lolobun :
         // "Ongoing · Magic"
         val info = selectFirst(".header-item-info .info")?.text().orEmpty().split("·").map { it.trim() }
         status = when (info.first().lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         genre = info.drop(1).joinToString().ifEmpty { null }
     }

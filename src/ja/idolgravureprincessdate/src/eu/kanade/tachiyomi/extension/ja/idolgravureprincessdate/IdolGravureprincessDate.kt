@@ -37,7 +37,7 @@ abstract class IdolGravureprincessDate : KeiSource() {
                 title = entry.title.t
                 thumbnailUrl = content.selectFirst("img")?.absUrl("src")
                 genre = entry.category?.joinToString { it.term }
-                status = SManga.COMPLETED
+                status = SManga.Status.COMPLETED
                 updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
                 initialized = true
             }

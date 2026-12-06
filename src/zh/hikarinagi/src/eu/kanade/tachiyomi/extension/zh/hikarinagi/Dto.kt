@@ -58,9 +58,9 @@ class MangaItem(
         description = summary
         genre = tags?.joinToString()
         status = when (serialStatus) {
-            "SERIALIZING" -> SManga.ONGOING
-            "FINISHED" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "SERIALIZING" -> SManga.Status.ONGOING
+            "FINISHED" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         memo = buildJsonObject { put("updateAt", Instant.tryParse(latestChapterAt)) }
     }

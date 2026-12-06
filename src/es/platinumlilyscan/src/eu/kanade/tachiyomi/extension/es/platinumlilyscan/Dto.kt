@@ -37,10 +37,10 @@ class SeriesDto(
         this.artist = this@SeriesDto.artist
         this.genre = this@SeriesDto.genres?.mapNotNull { it.genre?.name }?.joinToString()
         this.status = when (this@SeriesDto.status) {
-            "ONGOING" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            "HIATUS" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ONGOING" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         this.initialized = true
     }

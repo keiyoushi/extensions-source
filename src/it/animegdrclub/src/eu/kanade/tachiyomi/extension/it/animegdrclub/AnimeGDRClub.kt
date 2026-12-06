@@ -123,10 +123,10 @@ abstract class AnimeGDRClub : KeiSource() {
             url = manga.url
             title = manga.title
             status = when {
-                infoElement.text().contains("In Corso") -> SManga.ONGOING
-                infoElement.text().contains("Concluso") -> SManga.COMPLETED
-                infoElement.text().contains("Interrotto") -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                infoElement.text().contains("In Corso") -> SManga.Status.ONGOING
+                infoElement.text().contains("Concluso") -> SManga.Status.COMPLETED
+                infoElement.text().contains("Interrotto") -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
             genre = infoElement.select("span.generi > a").joinToString(", ") {
                 it.text()

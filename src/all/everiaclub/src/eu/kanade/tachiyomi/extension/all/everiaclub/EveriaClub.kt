@@ -156,7 +156,7 @@ abstract class EveriaClub : KeiSource() {
             title = document.select(".entry-title").text()
             description = document.select(".entry-title").text()
             genre = document.select(".post-tags > a").joinToString { it.text() }
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
         }
 
         val chapter = SChapter.create().apply {

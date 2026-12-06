@@ -44,9 +44,9 @@ class Comic(
             if (isSuperHighQualitySupported) add("HD")
         }.joinToString()
         status = when {
-            isCompleted -> SManga.COMPLETED
-            !isHiatus -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            isCompleted -> SManga.Status.COMPLETED
+            !isHiatus -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

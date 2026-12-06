@@ -70,11 +70,11 @@ class SeriesDto(
         val shownTags = if (showSpoilerTags) tags else tags - spoilerTags.toSet()
         genre = (listOfNotNull(type, shownTags.firstOrNull(DEMOGRAPHICS::contains)) + shownTags).distinct().joinToString().ifEmpty { null }
         status = when (this@SeriesDto.status) {
-            "Ongoing" -> SManga.ONGOING
-            "Complete" -> SManga.COMPLETED
-            "Hiatus" -> SManga.ON_HIATUS
-            "Canceled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "Ongoing" -> SManga.Status.ONGOING
+            "Complete" -> SManga.Status.COMPLETED
+            "Hiatus" -> SManga.Status.ON_HIATUS
+            "Canceled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

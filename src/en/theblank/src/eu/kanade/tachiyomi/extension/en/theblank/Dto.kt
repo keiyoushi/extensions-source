@@ -57,11 +57,11 @@ class SeriesDto(
         artist = artists.joinToString().ifEmpty { null }
         genre = (listOfNotNull(type) + genres).joinToString()
         status = when (this@SeriesDto.status) {
-            "ongoing", "upcoming" -> SManga.ONGOING
-            "finished" -> SManga.COMPLETED
-            "dropped" -> SManga.CANCELLED
-            "onhold" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing", "upcoming" -> SManga.Status.ONGOING
+            "finished" -> SManga.Status.COMPLETED
+            "dropped" -> SManga.Status.CANCELLED
+            "onhold" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(synopsis)

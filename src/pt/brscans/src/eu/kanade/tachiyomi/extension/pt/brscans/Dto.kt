@@ -32,9 +32,9 @@ class ManhwaDto(
             .field("Título original", originalTitle?.takeUnless { it.equals(title, ignoreCase = true) })
             .build()
         status = when (this@ManhwaDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         thumbnailUrl = thumbnail?.original
     }

@@ -15,9 +15,9 @@ class WebtoonDto(
     @SerialName("wt_fin") private val progress: String?,
 ) {
     val status get() = when (progress) {
-        "연재중" -> SManga.ONGOING
-        "완결" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        "연재중" -> SManga.Status.ONGOING
+        "완결" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     fun toSManga(baseUrl: String) = SManga.create().apply {

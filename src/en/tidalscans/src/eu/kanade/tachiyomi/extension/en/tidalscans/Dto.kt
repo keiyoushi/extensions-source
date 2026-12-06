@@ -80,12 +80,12 @@ class SeriesDetailsDto(
         // The API sends genre keys such as "slice-of-life"
         genre = genres.joinToString { key -> key.replace('-', ' ').replaceFirstChar { it.uppercase() } }
         status = when (this@SeriesDetailsDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "dropped" -> SManga.CANCELLED
-            "licensed" -> SManga.LICENSED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "dropped" -> SManga.Status.CANCELLED
+            "licensed" -> SManga.Status.LICENSED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

@@ -70,9 +70,9 @@ abstract class WhyToon : KeiSource() {
             ?.let { "$CDN_URL/content/${it.substringAfter("/content/").substringBefore('?')}" }
         genre = select("h1 + div a[href^=/browse/]").joinToString { it.text() }.ifEmpty { null }
         status = when (infoValue("สถานะ:")) {
-            "กำลังดำเนินการ" -> SManga.ONGOING
-            "จบแล้ว" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "กำลังดำเนินการ" -> SManga.Status.ONGOING
+            "จบแล้ว" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         val rating = infoValue("คะแนน")?.let { RATING_REGEX.matchEntire(it) }?.groupValues?.takeIf { it[2] != "0" }
         description = MarkdownDescription.Builder()

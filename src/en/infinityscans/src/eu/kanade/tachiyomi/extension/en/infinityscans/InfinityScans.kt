@@ -270,13 +270,13 @@ abstract class InfinityScans : KeiSource() {
 
     // ============================= Utilities =============================
 
-    private fun String?.parseStatus(): Int = when {
-        this == null -> SManga.UNKNOWN
-        listOf("ongoing", "publishing").any { this.contains(it, ignoreCase = true) } -> SManga.ONGOING
-        this.contains("hiatus", ignoreCase = true) -> SManga.ON_HIATUS
-        this.contains("completed", ignoreCase = true) -> SManga.COMPLETED
-        listOf("dropped", "cancelled").any { this.contains(it, ignoreCase = true) } -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun String?.parseStatus(): SManga.Status = when {
+        this == null -> SManga.Status.UNKNOWN
+        listOf("ongoing", "publishing").any { this.contains(it, ignoreCase = true) } -> SManga.Status.ONGOING
+        this.contains("hiatus", ignoreCase = true) -> SManga.Status.ON_HIATUS
+        this.contains("completed", ignoreCase = true) -> SManga.Status.COMPLETED
+        listOf("dropped", "cancelled").any { this.contains(it, ignoreCase = true) } -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun Element.getInfo(name: String): String? = selectFirst("div:has(>span:matches($name:))")?.ownText()

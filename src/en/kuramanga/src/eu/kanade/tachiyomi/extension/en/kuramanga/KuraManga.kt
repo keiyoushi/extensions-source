@@ -147,12 +147,12 @@ abstract class KuraManga : KeiSource() {
         initialized = true
     }
 
-    private fun String?.parseStatus(): Int = when (this) {
-        "ongoing", "upcoming" -> SManga.ONGOING
-        "completed" -> SManga.COMPLETED
-        "on_hold", "on hold", "hiatus" -> SManga.ON_HIATUS
-        "canceled", "cancelled" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun String?.parseStatus(): SManga.Status = when (this) {
+        "ongoing", "upcoming" -> SManga.Status.ONGOING
+        "completed" -> SManga.Status.COMPLETED
+        "on_hold", "on hold", "hiatus" -> SManga.Status.ON_HIATUS
+        "canceled", "cancelled" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     // ============================== Chapters ==============================

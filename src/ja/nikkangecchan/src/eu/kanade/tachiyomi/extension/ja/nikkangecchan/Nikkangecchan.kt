@@ -57,7 +57,7 @@ abstract class Nikkangecchan : KeiSource() {
             author = detailBox.selectFirst(".author")?.text()
             artist = author
             description = document.selectFirst(".description")?.text()
-            status = SManga.ONGOING
+            status = SManga.Status.ONGOING
         }
 
         val chapterList = document.select(".episodeBox").mapNotNull { element ->

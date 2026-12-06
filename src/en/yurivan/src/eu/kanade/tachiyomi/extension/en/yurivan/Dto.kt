@@ -56,9 +56,9 @@ class ComicSeriesDto(
         author = this@ComicSeriesDto.author?.name
         genre = keywords
         status = when (creativeWorkStatus?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(aggregateRating?.ratingValue, max = 5, votes = aggregateRating?.ratingCount)

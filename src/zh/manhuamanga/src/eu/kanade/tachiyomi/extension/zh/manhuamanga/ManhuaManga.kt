@@ -78,9 +78,9 @@ abstract class ManhuaManga : MCCMSWeb() {
         author = stats.firstNotNullOfOrNull { it.substringAfter("作者：", "").ifEmpty { null } }
         genre = tags.firstOrNull()?.split(' ')?.filter(String::isNotEmpty)?.joinToString()?.ifEmpty { null }
         status = when (tags.getOrNull(1)) {
-            "连载", "连载中" -> SManga.ONGOING
-            "完结", "已完结" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载", "连载中" -> SManga.Status.ONGOING
+            "完结", "已完结" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(stats.firstNotNullOfOrNull { it.substringAfter("评分：", "").toFloatOrNull() })

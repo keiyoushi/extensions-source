@@ -98,9 +98,9 @@ abstract class MyMangaList : KeiSource() {
         author = document.metaValue("Author")
         artist = document.metaValue("Artist")
         status = when (document.metaValue("Status")?.lowercase()) {
-            "ongoing", "on-going", "ong" -> SManga.ONGOING
-            "completed", "complete", "c" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing", "on-going", "ong" -> SManga.Status.ONGOING
+            "completed", "complete", "c" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         // Names lost to a wrong encoding come as question marks only
         val altTitles = document.selectFirst("p.page-lead")?.text()

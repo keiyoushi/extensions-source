@@ -108,9 +108,9 @@ abstract class Piccoma :
                 description = document.selectFirst("div.PCM-productDesc > p")?.text()
                 thumbnailUrl = document.selectFirst("img.PCM-productThum_img")?.absUrl("src")?.toCoverUrl()
                 status = when {
-                    statusText?.contains("連載中") == true -> SManga.ONGOING
-                    statusText?.contains("完結") == true -> SManga.COMPLETED
-                    else -> SManga.UNKNOWN
+                    statusText?.contains("連載中") == true -> SManga.Status.ONGOING
+                    statusText?.contains("完結") == true -> SManga.Status.COMPLETED
+                    else -> SManga.Status.UNKNOWN
                 }
             }
         }

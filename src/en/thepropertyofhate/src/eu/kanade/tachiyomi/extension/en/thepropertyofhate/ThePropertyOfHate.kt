@@ -24,7 +24,7 @@ abstract class ThePropertyOfHate : KeiSource() {
             thumbnailUrl = "https://jolleycomics.com/images/Index/tpoh.png"
             artist = "Sarah Jolley"
             author = "Sarah Jolley"
-            status = SManga.UNKNOWN
+            status = SManga.Status.UNKNOWN
             url = baseUrl
         }
 

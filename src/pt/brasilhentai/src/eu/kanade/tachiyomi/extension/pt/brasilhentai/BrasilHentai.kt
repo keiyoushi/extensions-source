@@ -87,7 +87,7 @@ abstract class BrasilHentai : KeiSource() {
                 genre = doc.select(".cat-links a").eachText().joinToString()
 
                 author = doc.selectFirst(".author")?.text()
-                status = SManga.COMPLETED
+                status = SManga.Status.COMPLETED
             },
             listOf(
                 SChapter.create().apply {

@@ -65,7 +65,7 @@ abstract class Cathexis : KeiSource() {
                 updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             } else if (chapterLinks.size < chapterButtons.size) {
                 // Upcoming chapters are buttons without a link
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
             }
         }
         val chapterList = if (chapterLinks.isEmpty()) {

@@ -208,7 +208,7 @@ abstract class FMReader : KeiSource() {
     }
 
     // languages: en, vi, tr
-    fun parseStatus(status: String?): Int {
+    fun parseStatus(status: String?): SManga.Status {
         val completedWords = setOf(
             "completed",
             "complete",
@@ -222,10 +222,10 @@ abstract class FMReader : KeiSource() {
             "devam ediyor", "Çevirisi Bırakıldı", "Çevirisi Yok",
         )
         return when {
-            status == null -> SManga.UNKNOWN
-            completedWords.any { it.equals(status, ignoreCase = true) } -> SManga.COMPLETED
-            ongoingWords.any { it.equals(status, ignoreCase = true) } -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            status == null -> SManga.Status.UNKNOWN
+            completedWords.any { it.equals(status, ignoreCase = true) } -> SManga.Status.COMPLETED
+            ongoingWords.any { it.equals(status, ignoreCase = true) } -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 

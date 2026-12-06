@@ -254,11 +254,11 @@ abstract class RinkoComics :
         }.decodeToString().parseAs()
     }
 
-    private fun parseStatus(status: String?): Int = when (status?.lowercase(Locale.ROOT)) {
-        "ongoing" -> SManga.ONGOING
-        "completed" -> SManga.COMPLETED
-        "dropped" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase(Locale.ROOT)) {
+        "ongoing" -> SManga.Status.ONGOING
+        "completed" -> SManga.Status.COMPLETED
+        "dropped" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     @Serializable

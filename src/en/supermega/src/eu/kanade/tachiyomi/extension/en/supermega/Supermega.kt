@@ -22,7 +22,7 @@ abstract class Supermega : KeiSource() {
         title = "SUPER MEGA"
         artist = "JohnnySmash"
         author = "JohnnySmash"
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         description = ""
         thumbnailUrl = "https://www.supermegacomics.com/runningman.png"
     }

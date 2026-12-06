@@ -148,9 +148,9 @@ abstract class Japscan :
 
     private fun parseStatus(status: String) = status.lowercase().let {
         when {
-            it.contains("en cours") -> SManga.ONGOING
-            it.contains("terminé") -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            it.contains("en cours") -> SManga.Status.ONGOING
+            it.contains("terminé") -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

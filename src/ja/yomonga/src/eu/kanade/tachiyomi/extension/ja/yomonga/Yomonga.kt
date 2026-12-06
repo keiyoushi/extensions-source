@@ -104,9 +104,9 @@ abstract class Yomonga : KeiSource() {
                 .build()
             genre = document.select(".tag-wrapper .tag").joinToString { it.text() }.ifEmpty { null }
             status = when {
-                genre?.contains("連載中") == true -> SManga.ONGOING
-                genre?.contains("連載終了") == true -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                genre?.contains("連載中") == true -> SManga.Status.ONGOING
+                genre?.contains("連載終了") == true -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             thumbnailUrl = document.selectFirst(".intr-thumbnail")?.absUrl("src")
         }

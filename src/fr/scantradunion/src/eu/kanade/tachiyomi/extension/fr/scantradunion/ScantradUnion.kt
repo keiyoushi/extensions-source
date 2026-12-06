@@ -165,11 +165,11 @@ abstract class ScantradUnion : KeiSource() {
 
     private fun formatMangaTitle(value: String): String = value.removePrefix("[Partenaire]").trim()
 
-    private fun mapMangaStatusStringToConst(status: String): Int = when (status.trim().lowercase(Locale.FRENCH)) {
-        "en cours" -> SManga.ONGOING
-        "terminé" -> SManga.COMPLETED
-        "licencié" -> SManga.LICENSED
-        else -> SManga.UNKNOWN
+    private fun mapMangaStatusStringToConst(status: String): SManga.Status = when (status.trim().lowercase(Locale.FRENCH)) {
+        "en cours" -> SManga.Status.ONGOING
+        "terminé" -> SManga.Status.COMPLETED
+        "licencié" -> SManga.Status.LICENSED
+        else -> SManga.Status.UNKNOWN
     }
 
     companion object {

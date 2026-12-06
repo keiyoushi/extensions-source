@@ -35,7 +35,7 @@ class CosplayDto(
         }
         author = coser
         genre = listOfNotNull(parody, character).joinToString()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         thumbnailUrl = "$IMAGE_CDN/$cover"
         description = MarkdownDescription.Builder()
@@ -106,7 +106,7 @@ class AlbumDto(
         this.title = albumTitle
         author = modelNames.joinToString().takeIf { it.isNotEmpty() }
         genre = series
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         thumbnailUrl = "$IMAGE_CDN/$cover"
         description = MarkdownDescription.Builder()

@@ -25,7 +25,7 @@ class DetailDto(
             .description(contentDescription)
             .build()
         genre = tags.joinToString { it.name }.ifEmpty { null }
-        status = if (isEnd) SManga.COMPLETED else SManga.ONGOING
+        status = if (isEnd) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = imageUrl?.replace("http://", "https://")
     }
 }

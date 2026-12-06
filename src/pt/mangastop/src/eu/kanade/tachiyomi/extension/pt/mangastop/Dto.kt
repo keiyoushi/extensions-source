@@ -89,10 +89,10 @@ internal class ObraDto(
         }.ifEmpty { null }
         genre = (generos.map { it.nome } + listOfNotNull(tipo)).joinToString()
         status = when (this@ObraDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         memo = buildJsonObject { put("id", id.toString()) }
         initialized = true

@@ -53,9 +53,9 @@ class ToonDto(
             .build()
         genre = genres?.joinToString { GENRES[it.type] ?: it.type }?.ifEmpty { null }
         status = when (isComplete) {
-            true -> SManga.COMPLETED
-            false -> SManga.ONGOING
-            null -> SManga.UNKNOWN
+            true -> SManga.Status.COMPLETED
+            false -> SManga.Status.ONGOING
+            null -> SManga.Status.UNKNOWN
         }
         if (isComplete == true) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }

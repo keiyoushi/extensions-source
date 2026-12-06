@@ -104,9 +104,9 @@ abstract class Woaimanhua : KeiSource() {
         author = info("作者")
         genre = (listOfNotNull(info("地区")) + select("p.detail-main-info-class a").map { it.text() }).joinToString().ifEmpty { null }
         status = when (selectFirst("span.detail-list-title-1")?.text()) {
-            "连载中" -> SManga.ONGOING
-            "已完结" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载中" -> SManga.Status.ONGOING
+            "已完结" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(selectFirst("p.detail-desc")?.text())

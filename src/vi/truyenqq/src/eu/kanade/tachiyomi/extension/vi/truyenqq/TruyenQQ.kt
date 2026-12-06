@@ -149,11 +149,11 @@ abstract class TruyenQQ : KeiSource() {
     }
 
     private fun parseStatus(status: String?) = when {
-        status == null -> SManga.UNKNOWN
-        listOf("Đang Tiến Hành", "Đang Cập Nhật", "Đang Ra").any { status.contains(it, ignoreCase = true) } -> SManga.ONGOING
-        listOf("Hoàn Thành", "Đã Hoàn Thành").any { status.contains(it, ignoreCase = true) } -> SManga.COMPLETED
-        listOf("Tạm Ngưng", "Tạm Hoãn").any { status.contains(it, ignoreCase = true) } -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+        status == null -> SManga.Status.UNKNOWN
+        listOf("Đang Tiến Hành", "Đang Cập Nhật", "Đang Ra").any { status.contains(it, ignoreCase = true) } -> SManga.Status.ONGOING
+        listOf("Hoàn Thành", "Đã Hoàn Thành").any { status.contains(it, ignoreCase = true) } -> SManga.Status.COMPLETED
+        listOf("Tạm Ngưng", "Tạm Hoãn").any { status.contains(it, ignoreCase = true) } -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun parseChapterList(document: Document): List<SChapter> = document.select("div.works-chapter-list div.works-chapter-item").map { element ->

@@ -53,9 +53,9 @@ class MangaDto(
         thumbnailUrl = coverUrl ?: coverThumbUrl
         description = this@MangaDto.description
         status = when (this@MangaDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         genre = (categories + genres).map { it.name }.distinct().joinToString()
         author = authors.joinToString { it.name }

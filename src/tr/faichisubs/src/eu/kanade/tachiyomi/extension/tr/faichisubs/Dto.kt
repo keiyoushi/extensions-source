@@ -79,11 +79,11 @@ class SeriesDetailsDto(
         thumbnailUrl = coverImage
         genre = genres.joinToString().ifEmpty { null }
         status = when (this@SeriesDetailsDto.status) {
-            "RELEASING" -> SManga.ONGOING
-            "FINISHED" -> SManga.COMPLETED
-            "HIATUS" -> SManga.ON_HIATUS
-            "CANCELLED" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "RELEASING" -> SManga.Status.ONGOING
+            "FINISHED" -> SManga.Status.COMPLETED
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            "CANCELLED" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(score, max = 100)

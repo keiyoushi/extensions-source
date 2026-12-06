@@ -94,11 +94,11 @@ abstract class Hentai18 : KeiSource() {
             .joinToString()
             .ifEmpty { null }
         status = when (info.selectFirst(".hx-pill-status, .hx-pill-done")?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
-        if (status == SManga.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+        if (status == SManga.Status.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         // Alternative titles come escaped twice ("Maiden&#039;s")
         val altTitles = info.selectFirst(".hx-detail-alt")?.ownText()
             ?.let { Parser.unescapeEntities(it, false) }

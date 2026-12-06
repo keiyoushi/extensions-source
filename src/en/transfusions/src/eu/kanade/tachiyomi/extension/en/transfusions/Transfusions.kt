@@ -55,7 +55,7 @@ abstract class Transfusions : KeiSource() {
         title = name
         author = AUTHOR
         artist = AUTHOR
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         description = DESCRIPTION
         thumbnailUrl = "$baseUrl/uploads/1537402414-2_joa.png"

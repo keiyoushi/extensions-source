@@ -58,10 +58,10 @@ class SeriesDto(
         author = this@SeriesDto.author?.takeUnless { it.isBlank() }
         genre = (this@SeriesDto.genre + themes + demographic).distinct().joinToString().ifEmpty { null }
         status = when (this@SeriesDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(rate)

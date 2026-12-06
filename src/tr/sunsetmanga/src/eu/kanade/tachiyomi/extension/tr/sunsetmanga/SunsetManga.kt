@@ -122,10 +122,10 @@ abstract class SunsetManga : KeiSource() {
         initialized = true
     }
 
-    private fun String?.parseStatus(): Int = when (this?.toHttpUrlOrNull()?.queryParameter("status")) {
-        "ongoing" -> SManga.ONGOING
-        "finished" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun String?.parseStatus(): SManga.Status = when (this?.toHttpUrlOrNull()?.queryParameter("status")) {
+        "ongoing" -> SManga.Status.ONGOING
+        "finished" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun parseChapters(document: Document): List<SChapter> {

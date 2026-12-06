@@ -152,11 +152,11 @@ abstract class Wurmz : KeiSource() {
     private val statusBadgeRegex = Regex(""""className":"status-badge","children":"([^"]+)"""")
 
     private fun parseStatus(status: String) = when (status.lowercase()) {
-        "ongoing" -> SManga.ONGOING
-        "tamat", "completed" -> SManga.COMPLETED
-        "hiatus" -> SManga.ONGOING
-        "drop" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        "ongoing" -> SManga.Status.ONGOING
+        "tamat", "completed" -> SManga.Status.COMPLETED
+        "hiatus" -> SManga.Status.ONGOING
+        "drop" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     // ======================== Chapters =======================

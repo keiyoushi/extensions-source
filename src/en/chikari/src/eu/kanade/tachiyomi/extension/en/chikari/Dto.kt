@@ -53,11 +53,11 @@ class SeriesDetailsDto(
         artist = authors.filter { it.role == "artist" }.joinToString { it.name }.ifEmpty { null }
         genre = (listOfNotNull(type?.replaceFirstChar { it.uppercase() }) + genres.map { it.name }).joinToString().ifEmpty { null }
         status = when (this@SeriesDetailsDto.status) {
-            "releasing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "releasing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(rating, votes = ratingCount)

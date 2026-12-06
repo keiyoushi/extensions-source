@@ -55,9 +55,9 @@ class MangaDto(
         artist = this@MangaDto.artist
         description = this@MangaDto.description
         status = when (this@MangaDto.status) {
-            MangaStatus.ONGOING -> SManga.ONGOING
-            MangaStatus.COMPLETED -> SManga.COMPLETED
-            MangaStatus.HIATUS -> SManga.ON_HIATUS
+            MangaStatus.ONGOING -> SManga.Status.ONGOING
+            MangaStatus.COMPLETED -> SManga.Status.COMPLETED
+            MangaStatus.HIATUS -> SManga.Status.ON_HIATUS
         }
     }
 }

@@ -111,9 +111,9 @@ abstract class MegaHentai : KeiSource() {
         artist = header.select(".data_info:has(div:containsOwn(Artista)) a").eachText().joinToString().ifEmpty { null }
         genre = header.select(".gen_flex a[href*=/genero/]").eachText().joinToString().ifEmpty { null }
         status = when (header.selectFirst(".data_info:has(div:containsOwn(Status)) span")?.text()?.lowercase()) {
-            "ativo" -> SManga.ONGOING
-            "completo" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ativo" -> SManga.Status.ONGOING
+            "completo" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(header.selectFirst(".sinopse .texto"))

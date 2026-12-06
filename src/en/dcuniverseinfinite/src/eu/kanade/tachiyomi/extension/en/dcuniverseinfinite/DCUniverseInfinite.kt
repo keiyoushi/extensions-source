@@ -224,7 +224,7 @@ abstract class DCUniverseInfinite : KeiSource() {
             .joinToString()
         author = books.creatorNames { it.authors }
         artist = books.creatorNames { it.pencillers }
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
     }
 
     private fun List<SeriesBookDto>.toSChapters(type: String): List<SChapter> {

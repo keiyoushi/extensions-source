@@ -123,10 +123,10 @@ abstract class MikuDoujin : KeiSource() {
 
         val tableEpisodes = document.select("table.table-episode tr td a")
         status = if (tableEpisodes.isEmpty()) {
-            SManga.COMPLETED
+            SManga.Status.COMPLETED
         } else {
             val hasEnd = tableEpisodes.any { it.text().split(" ").last() == "จบ" }
-            if (hasEnd) SManga.COMPLETED else SManga.UNKNOWN
+            if (hasEnd) SManga.Status.COMPLETED else SManga.Status.UNKNOWN
         }
 
         initialized = true

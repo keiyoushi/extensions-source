@@ -20,7 +20,7 @@ abstract class GunnerkriggCourt : KeiSource() {
             title = name
             artist = "Tom Siddell"
             author = artist
-            status = SManga.ONGOING
+            status = SManga.Status.ONGOING
             url = "/archives/"
             description = """
                 Gunnerkrigg Court is a Science Fantasy webcomic by Tom Siddell about a strange young girl attending an equally strange school. The intricate story is deeply rooted in world mythology, but has a strong focus on science (chemistry and robotics, most prominently) as well.

@@ -99,11 +99,11 @@ abstract class WebtoonOku : KeiSource() {
         genre = document.select(".manga-genres a").joinToString { it.text() }
         description = document.selectFirst(".synopsis-content")?.wholeText()?.trim()
         status = when (document.infoValue("Durum")?.lowercase()) {
-            "devam ediyor" -> SManga.ONGOING
-            "tamamlandı" -> SManga.COMPLETED
-            "ara verildi" -> SManga.ON_HIATUS
-            "bırakıldı" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "devam ediyor" -> SManga.Status.ONGOING
+            "tamamlandı" -> SManga.Status.COMPLETED
+            "ara verildi" -> SManga.Status.ON_HIATUS
+            "bırakıldı" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

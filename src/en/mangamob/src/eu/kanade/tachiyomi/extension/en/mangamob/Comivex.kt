@@ -133,13 +133,13 @@ abstract class Comivex :
         return SMangaUpdate(details, chapterList)
     }
 
-    private fun parseStatus(status: String?): Int {
-        val lower = status?.lowercase() ?: return SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status {
+        val lower = status?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            "ongoing" in lower -> SManga.ONGOING
-            "completed" in lower -> SManga.COMPLETED
-            "hiatus" in lower -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" in lower -> SManga.Status.ONGOING
+            "completed" in lower -> SManga.Status.COMPLETED
+            "hiatus" in lower -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

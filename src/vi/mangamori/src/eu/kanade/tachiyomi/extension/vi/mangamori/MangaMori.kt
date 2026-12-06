@@ -111,9 +111,9 @@ abstract class MangaMori : KeiSource() {
                 author = titleElement.nextElementSibling()?.select("span")?.last()?.text()
                 description = document.selectFirst("h2:containsOwn(Nội dung) + p")?.text()
                 status = when (statusText) {
-                    "đang tiến hành" -> SManga.ONGOING
-                    "hoàn thành" -> SManga.COMPLETED
-                    else -> SManga.UNKNOWN
+                    "đang tiến hành" -> SManga.Status.ONGOING
+                    "hoàn thành" -> SManga.Status.COMPLETED
+                    else -> SManga.Status.UNKNOWN
                 }
             },
             chapters = chapterPayload?.toSChapterList(slug) ?: chapters,

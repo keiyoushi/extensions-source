@@ -138,9 +138,9 @@ abstract class DoujinHentai : KeiSource() {
             ?: main.selectFirst("div.absolute span")?.text() ?: ""
         manga.status = when {
             statusText.contains("Ongoing", ignoreCase = true) ||
-                statusText.contains("En curso", ignoreCase = true) -> SManga.ONGOING
-            statusText.contains("Complet", ignoreCase = true) -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+                statusText.contains("En curso", ignoreCase = true) -> SManga.Status.ONGOING
+            statusText.contains("Complet", ignoreCase = true) -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
         manga.thumbnailUrl = main.selectFirst("figure img")?.attr("abs:src")

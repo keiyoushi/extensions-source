@@ -85,9 +85,9 @@ fun ComicListItem.toSManga(): SManga = SManga.create().apply {
     title = this@toSManga.title
     thumbnailUrl = coverImage
     status = when (this@toSManga.status) {
-        "ONGOING" -> SManga.ONGOING
-        "COMPLETED" -> SManga.COMPLETED
-        else -> SManga.ONGOING
+        "ONGOING" -> SManga.Status.ONGOING
+        "COMPLETED" -> SManga.Status.COMPLETED
+        else -> SManga.Status.ONGOING
     }
 }
 
@@ -99,9 +99,9 @@ fun ComicDetailDto.toSManga(): SManga = SManga.create().apply {
     genre = tags.joinToString { it.name }
     description = this@toSManga.description
     status = when (this@toSManga.status) {
-        "ONGOING" -> SManga.ONGOING
-        "COMPLETED" -> SManga.COMPLETED
-        else -> SManga.ONGOING
+        "ONGOING" -> SManga.Status.ONGOING
+        "COMPLETED" -> SManga.Status.COMPLETED
+        else -> SManga.Status.ONGOING
     }
 }
 

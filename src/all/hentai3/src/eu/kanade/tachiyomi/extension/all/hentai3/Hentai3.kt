@@ -271,7 +271,7 @@ abstract class Hentai3 :
             genre = getTags(document)
 
             thumbnailUrl = document.selectFirst("#main-info img")?.getImage()
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
     }

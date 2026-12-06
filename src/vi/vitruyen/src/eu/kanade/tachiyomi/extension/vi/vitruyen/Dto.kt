@@ -67,9 +67,9 @@ class MangaDetails(
         genre = categories.joinToString { it.name }
         description = (descriptionHtml ?: summary)?.parseHtmlText()
         status = when (isCompleted) {
-            true -> SManga.COMPLETED
-            false -> SManga.ONGOING
-            null -> SManga.UNKNOWN
+            true -> SManga.Status.COMPLETED
+            false -> SManga.Status.ONGOING
+            null -> SManga.Status.UNKNOWN
         }
     }
 }

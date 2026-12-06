@@ -148,7 +148,7 @@ abstract class ZettaHQ : KeiSource() {
         thumbnailUrl = document.selectFirst(".content-container article img:first-child")?.absUrl("src")
         genre = document.select(".tags > a.tag").joinToString { it.text() }
         author = document.selectFirst("strong:contains(Autor) + a")?.text()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         setUrlWithoutDomain(document.location())
     }
 

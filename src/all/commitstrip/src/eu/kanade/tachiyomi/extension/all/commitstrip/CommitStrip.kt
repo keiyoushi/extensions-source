@@ -41,7 +41,7 @@ abstract class CommitStrip : KeiSource() {
             else -> AUTHOR_EN
         }
         artist = ARTIST
-        status = if (year != currentYear) SManga.COMPLETED else SManga.ONGOING
+        status = if (year != currentYear) SManga.Status.COMPLETED else SManga.Status.ONGOING
         description = when (lang) {
             "en" -> "$SUMMARY_EN $NOTE $year"
             "fr" -> "$SUMMARY_FR $NOTE $year"

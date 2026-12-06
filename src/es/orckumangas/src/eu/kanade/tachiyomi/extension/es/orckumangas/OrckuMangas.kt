@@ -173,12 +173,12 @@ abstract class OrckuMangas : KeiSource() {
         },
     )
 
-    private fun String?.parseStatus(): Int = when (this?.lowercase()) {
-        "en emisión", "ongoing" -> SManga.ONGOING
-        "finalizado", "completed" -> SManga.COMPLETED
-        "en pausa", "hiatus" -> SManga.ON_HIATUS
-        "cancelado", "cancelled" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun String?.parseStatus(): SManga.Status = when (this?.lowercase()) {
+        "en emisión", "ongoing" -> SManga.Status.ONGOING
+        "finalizado", "completed" -> SManga.Status.COMPLETED
+        "en pausa", "hiatus" -> SManga.Status.ON_HIATUS
+        "cancelado", "cancelled" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     private val nonDigitRegex = Regex("""\D""")

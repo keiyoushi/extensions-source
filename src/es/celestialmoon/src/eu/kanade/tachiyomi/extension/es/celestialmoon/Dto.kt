@@ -52,10 +52,10 @@ class BookDto(
         author = this@BookDto.author.ifBlank { null }
         genre = (genres + listOfNotNull("+18".takeIf { adult })).joinToString().ifEmpty { null }
         status = when (this@BookDto.status) {
-            "En emisión" -> SManga.ONGOING
-            "Finalizada" -> SManga.COMPLETED
-            "En pausa" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "En emisión" -> SManga.Status.ONGOING
+            "Finalizada" -> SManga.Status.COMPLETED
+            "En pausa" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = listOfNotNull(
             "★ ${rating.toString().removeSuffix(".0")}/10 · $ratingCount valoraciones".takeIf { ratingCount > 0 },

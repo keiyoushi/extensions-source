@@ -81,11 +81,11 @@ class MangaData(
         genre = tags.joinToString { it.name }
         thumbnailUrl = cover
         status = when (this@MangaData.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled", "dropped" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled", "dropped" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         author = this@MangaData.author.takeUnless {
             it.isEmpty() || it.equals("unknown", true)

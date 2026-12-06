@@ -95,9 +95,9 @@ class Product(
         }
         genre = genreName
         status = when (conclusion) {
-            true -> SManga.COMPLETED
-            false -> SManga.ONGOING
-            null -> SManga.UNKNOWN
+            true -> SManga.Status.COMPLETED
+            false -> SManga.Status.ONGOING
+            null -> SManga.Status.UNKNOWN
         }
     }
 }

@@ -97,7 +97,7 @@ abstract class MangaFive :
             author = detail.select(".author-list .author").joinToString { it.text() }
             description = detail.selectFirst(".comic-discription-text")?.textOrNull()
             thumbnailUrl = document.selectFirst(".comic-main-thum-wrapper img")?.absUrl("src")
-            status = if ("完結" in titleName) SManga.COMPLETED else SManga.ONGOING
+            status = if ("完結" in titleName) SManga.Status.COMPLETED else SManga.Status.ONGOING
         }
 
         val chapterList = if (fetchChapters) {

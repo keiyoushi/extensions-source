@@ -79,9 +79,9 @@ abstract class PieComics : KeiSource() {
         // Series pages have no status: only the list's labels give it
         val labels = select(".p-categoryBox_labelList a").map { it.text() }
         status = when {
-            "完結" in labels -> SManga.COMPLETED
-            "連載中" in labels -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "完結" in labels -> SManga.Status.COMPLETED
+            "連載中" in labels -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 

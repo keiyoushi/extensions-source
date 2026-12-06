@@ -30,7 +30,7 @@ abstract class UniversoHentai : Gattsu() {
         author = postBox.select("ul.paginaPostItens li:contains(Artista) a").firstOrNull()?.text()
         genre = postBox.select("ul.paginaPostItens li:contains(Categorias) a")
             .joinToString(", ") { it.text() }
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         thumbnailUrl = postBox.select("div.paginaPostThumb > img.wp-post-image")
             .attr("src")
             .withoutSize()

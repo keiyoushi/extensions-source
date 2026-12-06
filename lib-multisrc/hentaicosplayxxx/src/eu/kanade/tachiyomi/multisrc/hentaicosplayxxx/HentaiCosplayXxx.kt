@@ -150,7 +150,7 @@ abstract class HentaiCosplayXxx : KeiSource() {
             manga.apply {
                 genre = document.select("#detail_tag a[href*=/tag/]").eachText().joinToString()
                 updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
-                status = SManga.COMPLETED
+                status = SManga.Status.COMPLETED
             }
         }
 

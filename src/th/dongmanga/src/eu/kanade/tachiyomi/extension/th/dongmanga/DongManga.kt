@@ -113,9 +113,9 @@ abstract class DongManga : KeiSource() {
         thumbnailUrl = header.selectFirst(".dz8-sh-cov img")?.absUrl("src")
         genre = header.selectFirst(".dz8-shchip-genre")?.text()?.substringAfter(' ')
         status = when (header.selectFirst(".dz8-sh-tags .dz8-stamp")?.text()) {
-            "กำลังออก" -> SManga.ONGOING
-            "จบแล้ว" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "กำลังออก" -> SManga.Status.ONGOING
+            "จบแล้ว" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         val altTitles = header.selectFirst(".dz8-sh-alt")?.text()?.substringAfter(": ")
             ?.split(ALT_TITLE_SEPARATOR)?.map { it.trim() }?.filter { it.isNotEmpty() && it != title }

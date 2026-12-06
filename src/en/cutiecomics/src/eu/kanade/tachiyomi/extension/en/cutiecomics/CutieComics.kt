@@ -100,7 +100,7 @@ abstract class CutieComics : KeiSource() {
     }
 
     private fun parseDetails(document: Document) = SManga.create().apply {
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
 
         title = document.selectFirst("h1#page-title")!!.text()

@@ -160,11 +160,11 @@ abstract class StellarSaber : KeiSource() {
                 label.contains("المؤلف") -> author = value
                 label.contains("الرسّام") -> artist = value
                 label.contains("الحالة") -> status = when {
-                    "مستمر" in value -> SManga.ONGOING
-                    "مكتمل" in value -> SManga.COMPLETED
-                    "ملغا" in value -> SManga.CANCELLED
-                    "متوقف" in value -> SManga.ON_HIATUS
-                    else -> SManga.UNKNOWN
+                    "مستمر" in value -> SManga.Status.ONGOING
+                    "مكتمل" in value -> SManga.Status.COMPLETED
+                    "ملغا" in value -> SManga.Status.CANCELLED
+                    "متوقف" in value -> SManga.Status.ON_HIATUS
+                    else -> SManga.Status.UNKNOWN
                 }
             }
         }

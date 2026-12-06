@@ -53,11 +53,11 @@ class Series(
 
     fun getGenreList(): List<String> = genres.orEmpty().split(",").map { it.trim() }
 
-    private fun String?.parseStatus(): Int = when (this?.lowercase()) {
-        "en curso" -> SManga.ONGOING
-        "completado" -> SManga.COMPLETED
-        "pausada" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+    private fun String?.parseStatus(): SManga.Status = when (this?.lowercase()) {
+        "en curso" -> SManga.Status.ONGOING
+        "completado" -> SManga.Status.COMPLETED
+        "pausada" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 }
 
@@ -137,6 +137,6 @@ class OneshotDetails(
         description = this@OneshotDetails.description
         author = this@OneshotDetails.author
         genre = genres?.split(",")?.joinToString { it.trim() }
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
     }
 }

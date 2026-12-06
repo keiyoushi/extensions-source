@@ -130,9 +130,9 @@ abstract class BakkinReaderX :
         thumbnailUrl = baseUrl + cover
         author = this@toSManga.author
         status = when (this@toSManga.status) {
-            "Ongoing" -> SManga.ONGOING
-            "Completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "Ongoing" -> SManga.Status.ONGOING
+            "Completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

@@ -125,9 +125,9 @@ abstract class VyvyManga : KeiSource() {
                 .build()
             genre = document.select(".pre-title:contains(Genres) ~ a").eachText().joinToString().ifEmpty { null }
             status = when (document.selectFirst(".pre-title:contains(Status) ~ span:not(.space)")?.text()) {
-                "Ongoing" -> SManga.ONGOING
-                "Completed" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "Ongoing" -> SManga.Status.ONGOING
+                "Completed" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             thumbnailUrl = document.selectFirst(".img-manga img")?.absUrl("src")
         }

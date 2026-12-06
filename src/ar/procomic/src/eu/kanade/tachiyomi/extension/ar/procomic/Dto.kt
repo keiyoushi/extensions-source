@@ -88,10 +88,10 @@ class ContentDto(
             }
         }.joinToString()
         status = when (progress?.trim()) {
-            "مستمر" -> SManga.ONGOING
-            "مكتمل" -> SManga.COMPLETED
-            "متوقف", "متوقف من الراو" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "مستمر" -> SManga.Status.ONGOING
+            "مكتمل" -> SManga.Status.COMPLETED
+            "متوقف", "متوقف من الراو" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         initialized = true
     }

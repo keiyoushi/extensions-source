@@ -105,7 +105,7 @@ abstract class Gattsu : KeiSource() {
             .joinToString("\n\n") { it.text() }
             .replace("Sinopse :", "")
             .trim()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         thumbnailUrl = postBox.select("div.post-capa > img.wp-post-image")
             .attr("src")
             .withoutSize()

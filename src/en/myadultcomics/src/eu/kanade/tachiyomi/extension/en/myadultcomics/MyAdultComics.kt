@@ -103,7 +103,7 @@ abstract class MyAdultComics : KeiSource() {
                 .joinToString { it.text() }
                 .ifEmpty { null }
             author = artist
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             this.thumbnailUrl = thumbnailUrl
             memo = buildJsonObject {

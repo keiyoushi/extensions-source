@@ -54,9 +54,9 @@ class WorkDto(
         thumbnailUrl = this@WorkDto.coverUrl
         genre = tags?.joinToString { it.name }.orEmpty()
         status = when {
-            this@WorkDto.status == "completed" -> SManga.COMPLETED
-            metadata?.chaptersCount != null || metadata?.photosCount != null -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            this@WorkDto.status == "completed" -> SManga.Status.COMPLETED
+            metadata?.chaptersCount != null || metadata?.photosCount != null -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
         memo = toMemo()
     }

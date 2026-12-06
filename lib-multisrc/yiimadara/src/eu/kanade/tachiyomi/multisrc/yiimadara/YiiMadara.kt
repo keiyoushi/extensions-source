@@ -167,9 +167,9 @@ abstract class YiiMadara : KeiSource() {
             .joinToString()
             .ifEmpty { null }
         status = when (document.info("Status")?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         val synopsis = document.selectFirst(".dsct, .ss-manga, .post-content_item .entry-content")?.let { block ->
             block.select("p").ifEmpty { listOf(block) }

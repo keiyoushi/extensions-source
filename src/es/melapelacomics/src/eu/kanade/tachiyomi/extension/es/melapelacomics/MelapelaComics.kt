@@ -127,7 +127,7 @@ abstract class MelapelaComics : KeiSource() {
             .distinct()
             .joinToString()
             .ifEmpty { null }
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

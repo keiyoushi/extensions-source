@@ -19,7 +19,7 @@ abstract class PatchFriday : KeiSource() {
     private fun createManga(): SManga = SManga.create().apply {
         initialized = true
         title = "Patch Friday"
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         url = ""
         author = "Patch Friday"
         artist = author

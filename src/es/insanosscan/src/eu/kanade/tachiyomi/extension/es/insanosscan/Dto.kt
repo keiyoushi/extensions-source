@@ -33,9 +33,9 @@ class Series(
             this@Series.genre?.split(",")?.let(::addAll)
         }.joinToString()
         status = when (this@Series.status.lowercase()) {
-            "en emisión" -> SManga.ONGOING
-            "finalizado" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "en emisión" -> SManga.Status.ONGOING
+            "finalizado" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         initialized = true
     }

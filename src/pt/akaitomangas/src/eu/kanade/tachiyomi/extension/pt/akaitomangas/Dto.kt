@@ -61,11 +61,11 @@ class ProjectDetailsDto(
         artist = artists.joinToString { it.name }.ifBlank { null }
         genre = genders.joinToString { it.name }.ifBlank { null }
         status = when (this@ProjectDetailsDto.status) {
-            "ACTIVE", "UP_TO_DATE" -> SManga.ONGOING
-            "FINISHED" -> SManga.COMPLETED
-            "HIATUS" -> SManga.ON_HIATUS
-            "DROPPED" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ACTIVE", "UP_TO_DATE" -> SManga.Status.ONGOING
+            "FINISHED" -> SManga.Status.COMPLETED
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            "DROPPED" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

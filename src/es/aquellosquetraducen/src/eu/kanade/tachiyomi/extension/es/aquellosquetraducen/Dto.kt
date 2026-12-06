@@ -47,10 +47,10 @@ class WorkDto(
             .build()
         genre = (listOfNotNull(tipo) + genres).joinToString().ifEmpty { null }
         status = when (estado) {
-            "emision" -> SManga.ONGOING
-            "pausa" -> SManga.ON_HIATUS
-            "finalizado" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "emision" -> SManga.Status.ONGOING
+            "pausa" -> SManga.Status.ON_HIATUS
+            "finalizado" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         initialized = true
     }

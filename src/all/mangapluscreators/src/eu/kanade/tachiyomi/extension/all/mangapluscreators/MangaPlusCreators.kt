@@ -198,9 +198,9 @@ abstract class MangaPlusCreators : KeiSource() {
             description = bookBox.select("div.summary p")
                 .joinToString("\n\n") { it.text() }
             status = when (bookBox.selectFirst("div.book-submit-type")!!.text()) {
-                "Series" -> SManga.ONGOING
-                "One-shot" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "Series" -> SManga.Status.ONGOING
+                "One-shot" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             genre = bookBox.select("div.genre-area div.tag-genre")
                 .joinToString(", ") { it.text() }

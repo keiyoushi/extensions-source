@@ -198,11 +198,11 @@ class MangaDetailsDto(
             artist = artists.toCreditString()
             genre = genres.joinToString()
             status = when (statusTitle?.lowercase()) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                "paused", "on hiatus", "hiatus" -> SManga.ON_HIATUS
-                "discontinued", "cancelled", "abandoned" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "paused", "on hiatus", "hiatus" -> SManga.Status.ON_HIATUS
+                "discontinued", "cancelled", "abandoned" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
             description = fullDescription
         }

@@ -56,10 +56,10 @@ class Manga(
     private fun String?.takeIfValid(): String? = this?.takeUnless { it.isBlank() || it.equals("unknown", true) }
 
     private fun getStatus() = when (status) {
-        "ongoing", "coming_soon" -> SManga.ONGOING
-        "completed" -> SManga.COMPLETED
-        "cancelled", "dropped" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        "ongoing", "coming_soon" -> SManga.Status.ONGOING
+        "completed" -> SManga.Status.COMPLETED
+        "cancelled", "dropped" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun getGenres() = buildList {

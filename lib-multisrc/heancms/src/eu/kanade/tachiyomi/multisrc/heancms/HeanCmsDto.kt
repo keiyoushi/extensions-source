@@ -97,7 +97,7 @@ class HeanCmsSeriesDto(
             .joinToString()
         thumbnailUrl = thumbnail.ifEmpty { null }
             ?.toAbsoluteThumbnailUrl(cdnUrl, coverPath)
-        status = this@HeanCmsSeriesDto.status?.toStatus() ?: SManga.UNKNOWN
+        status = this@HeanCmsSeriesDto.status?.toStatus() ?: SManga.Status.UNKNOWN
         url = "/$mangaSubDirectory/$slug#$id"
         memo = buildJsonObject { put(FORMAT_MEMO, format) }
     }
@@ -218,10 +218,10 @@ private fun String.toCreditOrNull(): String? = trim().takeUnless { it.isEmpty() 
 
 private fun String.toAbsoluteThumbnailUrl(cdnUrl: String, coverPath: String): String = if (startsWith("https://") || startsWith("http://")) this else "$cdnUrl/$coverPath$this"
 
-fun String.toStatus(): Int = when (this) {
-    "Ongoing" -> SManga.ONGOING
-    "Hiatus" -> SManga.ON_HIATUS
-    "Dropped" -> SManga.CANCELLED
-    "Completed", "Finished" -> SManga.COMPLETED
-    else -> SManga.UNKNOWN
+fun String.toStatus(): SManga.Status = when (this) {
+    "Ongoing" -> SManga.Status.ONGOING
+    "Hiatus" -> SManga.Status.ON_HIATUS
+    "Dropped" -> SManga.Status.CANCELLED
+    "Completed", "Finished" -> SManga.Status.COMPLETED
+    else -> SManga.Status.UNKNOWN
 }

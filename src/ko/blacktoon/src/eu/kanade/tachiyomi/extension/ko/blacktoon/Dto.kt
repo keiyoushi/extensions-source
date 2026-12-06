@@ -54,9 +54,9 @@ class SeriesItem(
         }.filterNotNull().joinToString()
         author = this@SeriesItem.author
         status = when (listIndex) {
-            0 -> SManga.COMPLETED
-            1 -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            0 -> SManga.Status.COMPLETED
+            1 -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

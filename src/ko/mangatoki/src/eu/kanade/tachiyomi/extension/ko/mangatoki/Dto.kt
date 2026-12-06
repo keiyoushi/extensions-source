@@ -55,7 +55,7 @@ class MangaDto(
             .field("Type", tagValues("type"))
             .field("Pages", images.size.takeIf { it > 0 }?.toString())
             .build()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

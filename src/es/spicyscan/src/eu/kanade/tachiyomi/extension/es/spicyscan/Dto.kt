@@ -107,15 +107,15 @@ object FirstobjOrObj : JsonTransformingSerializer<ChapterImagesDto>(ChapterImage
     override fun transformDeserialize(element: JsonElement): JsonElement = if (element is JsonArray) element[0] else element
 }
 
-private fun Int?.toSMangaStatus(): Int = when (this) {
-    1 -> SManga.ONGOING
-    2 -> SManga.ON_HIATUS
-    3, 5 -> SManga.CANCELLED
-    4 -> SManga.COMPLETED
-    else -> SManga.UNKNOWN
+private fun Int?.toSMangaStatus(): SManga.Status = when (this) {
+    1 -> SManga.Status.ONGOING
+    2 -> SManga.Status.ON_HIATUS
+    3, 5 -> SManga.Status.CANCELLED
+    4 -> SManga.Status.COMPLETED
+    else -> SManga.Status.UNKNOWN
 }
 
-private fun Int.toUpdateStrategy(): UpdateStrategy = when (this) {
-    SManga.COMPLETED -> UpdateStrategy.ONLY_FETCH_ONCE
+private fun SManga.Status.toUpdateStrategy(): UpdateStrategy = when (this) {
+    SManga.Status.COMPLETED -> UpdateStrategy.ONLY_FETCH_ONCE
     else -> UpdateStrategy.ALWAYS_UPDATE
 }

@@ -199,10 +199,10 @@ abstract class Cgbum : KeiSource() {
         },
     )
 
-    private fun parseStatus(status: String?): Int = when (status?.lowercase()) {
-        "ongoing" -> SManga.ONGOING
-        "tamat" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase()) {
+        "ongoing" -> SManga.Status.ONGOING
+        "tamat" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     companion object {

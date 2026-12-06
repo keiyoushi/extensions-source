@@ -89,9 +89,9 @@ abstract class MangaRawJP : KeiSource() {
         thumbnailUrl = document.selectFirst(".manga-detail .poster img")?.absUrl("src")
         genre = document.select(".manga-detail .meta a[href*=/manga-list/]").joinToString { it.text() }.ifEmpty { null }
         status = when (info.selectFirst("> p")?.text()) {
-            "放送中" -> SManga.ONGOING
-            "完了" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "放送中" -> SManga.Status.ONGOING
+            "完了" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(info.selectFirst(".description"))

@@ -86,10 +86,10 @@ abstract class MangaVault : KeiSource() {
         // Type, status and demographic, then the genres
         val tags = selectFirst("main details")?.previousElementSibling()?.select("span")?.map { it.text() }.orEmpty()
         status = when {
-            "En emisión" in tags -> SManga.ONGOING
-            "Finalizado" in tags -> SManga.COMPLETED
-            "Pausado" in tags -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "En emisión" in tags -> SManga.Status.ONGOING
+            "Finalizado" in tags -> SManga.Status.COMPLETED
+            "Pausado" in tags -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         genre = tags.filterNot { it in STATUSES }.joinToString().ifEmpty { null }
         description = MarkdownDescription.Builder()

@@ -113,9 +113,9 @@ abstract class QtoonUnoriginal : KeiSource() {
         author = document.select("a.detail-author-link").joinToString { it.text() }.ifEmpty { null }
         genre = document.select(".detail-meta-chip[class*=detail-meta-chip--], ul.tag a").map { it.text() }.distinct().joinToString().ifEmpty { null }
         status = when {
-            document.selectFirst(".detail-meta-chip.chip-ongoing") != null -> SManga.ONGOING
-            document.selectFirst(".detail-meta-chip.chip-done") != null -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            document.selectFirst(".detail-meta-chip.chip-ongoing") != null -> SManga.Status.ONGOING
+            document.selectFirst(".detail-meta-chip.chip-done") != null -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#syn-clamp"))

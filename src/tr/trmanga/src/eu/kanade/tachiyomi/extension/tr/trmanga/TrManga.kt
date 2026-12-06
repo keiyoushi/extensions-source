@@ -128,7 +128,7 @@ abstract class TrManga : KeiSource() {
         author = document.selectFirst("dt:containsOwn(Yazar) + dd")?.text()
         artist = author
         genre = document.select("a.badge[href^=/tur/]").joinToString { it.text() }.takeIf { it.isNotEmpty() }
-        status = document.selectFirst("dt:containsOwn(Durum) + dd")?.text()?.parseStatus() ?: SManga.UNKNOWN
+        status = document.selectFirst("dt:containsOwn(Durum) + dd")?.text()?.parseStatus() ?: SManga.Status.UNKNOWN
         description = document.selectFirst("#wtiDesc")?.text()
         thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("abs:content")
     }
@@ -136,10 +136,10 @@ abstract class TrManga : KeiSource() {
     private val statusOngoing = listOf("ongoing", "devam ediyor", "güncel")
     private val statusCompleted = listOf("complete", "tamamlandı", "bitti")
 
-    private fun String.parseStatus(): Int = when (this.lowercase()) {
-        in statusOngoing -> SManga.ONGOING
-        in statusCompleted -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun String.parseStatus(): SManga.Status = when (this.lowercase()) {
+        in statusOngoing -> SManga.Status.ONGOING
+        in statusCompleted -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     // ============================== Chapters ==============================

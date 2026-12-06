@@ -85,9 +85,9 @@ class ComicDto(
         val tagList = tags?.toTagList().orEmpty()
         genre = (listOfNotNull(areaId?.let(AREAS::get)?.takeIf { it !in tagList }) + tagList).joinToString().ifEmpty { null }
         status = when (this@ComicDto.status) {
-            1 -> SManga.ONGOING
-            0 -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            1 -> SManga.Status.ONGOING
+            0 -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(intro?.unescape()?.replace("\r\n", "\n"))

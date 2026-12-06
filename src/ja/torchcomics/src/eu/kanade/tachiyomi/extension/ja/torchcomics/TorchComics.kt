@@ -135,7 +135,7 @@ abstract class TorchComics : KeiSource() {
                     ?.let { description = it }
             }
 
-            status = SManga.ONGOING
+            status = SManga.Status.ONGOING
             initialized = true
         }
     }

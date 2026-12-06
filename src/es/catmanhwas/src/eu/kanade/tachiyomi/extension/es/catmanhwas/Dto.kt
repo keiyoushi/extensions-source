@@ -94,10 +94,10 @@ class DetailsDto(
     private val genres: List<GenreDto>? = emptyList(),
 ) {
     fun getStatus() = when (status) {
-        "on-going" -> SManga.ONGOING
-        "end" -> SManga.COMPLETED
-        "on-hold" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+        "on-going" -> SManga.Status.ONGOING
+        "end" -> SManga.Status.COMPLETED
+        "on-hold" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     fun getGenres() = buildList {

@@ -102,10 +102,10 @@ abstract class Manwame : KeiSource() {
         genre = (listOfNotNull(profile.info("地区")) + document.select(".tag-strip a").map { it.text() })
             .joinToString().ifEmpty { null }
         status = when (profile.info("状态")) {
-            "连载中" -> SManga.ONGOING
-            "已完结" -> SManga.COMPLETED
-            "已下架" -> SManga.LICENSED
-            else -> SManga.UNKNOWN
+            "连载中" -> SManga.Status.ONGOING
+            "已完结" -> SManga.Status.COMPLETED
+            "已下架" -> SManga.Status.LICENSED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".intro-text"))

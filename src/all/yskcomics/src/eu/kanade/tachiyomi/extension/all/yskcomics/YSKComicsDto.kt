@@ -82,7 +82,7 @@ class MangaPopularRaw(
             append(plainText)
         }
         genre = genres.joinToString { it.name }
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
         thumbnailUrl = image
     }
 }
@@ -109,7 +109,7 @@ class MangaLatestRaw(
             trimEnd()
         }
         genre = genres.joinToString { it.name }
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
         thumbnailUrl = image
     }
 }
@@ -123,7 +123,7 @@ class MangaSearchRaw(
     fun toSManga(lang: String) = SManga.create().apply {
         url = "/$lang/comic/$slug"
         title = fullName
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
         thumbnailUrl = image
     }
 }
@@ -180,9 +180,9 @@ class DetailsRaw(
         }
         genre = genres.joinToString { it.name }
         status = when (this@DetailsRaw.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         thumbnailUrl = image
     }

@@ -60,9 +60,9 @@ abstract class Vgperson : KeiSource() {
             title = document.selectFirst(".title")!!.text()
             thumbnailUrl = getCover(title)
             status = when (document.select("div.content .complete").text()) {
-                "(Complete)" -> SManga.COMPLETED
-                "(Series in Progress)" -> SManga.ONGOING
-                else -> SManga.UNKNOWN
+                "(Complete)" -> SManga.Status.COMPLETED
+                "(Series in Progress)" -> SManga.Status.ONGOING
+                else -> SManga.Status.UNKNOWN
             }
             description = buildString {
                 document.selectFirst(".content")!!.childNodes().drop(5).takeWhile {

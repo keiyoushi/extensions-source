@@ -180,7 +180,7 @@ abstract class Futapo : KeiSource() {
             }.build()
             // Some older entries have no featured image; their first page stands in, as on the site's album pages
             (entry.cover ?: document.selectFirst(PAGE_SELECTOR)?.absUrl("href"))?.let { thumbnailUrl = it }
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {

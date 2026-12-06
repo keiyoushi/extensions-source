@@ -135,7 +135,7 @@ abstract class Xsnvshen : KeiSource() {
                 .description(document.selectFirst("#arcbox > p:not(:has(img))")?.textOrNull())
                 .field("照片", photos?.let { "$it 张" })
                 .build()
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {

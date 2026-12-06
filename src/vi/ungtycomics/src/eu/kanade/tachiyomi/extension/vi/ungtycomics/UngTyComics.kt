@@ -99,11 +99,11 @@ abstract class UngTyComics : KeiSource() {
         author = document.metaInfo("Tác giả")?.text()?.takeUnless { it.isEmpty() || it == "Đang cập nhật" }
         genre = document.metaInfo("Thể loại")?.select("a")?.joinToString { it.text() }?.ifEmpty { null }
         status = when (document.metaInfo("Trạng thái")?.text()?.lowercase()) {
-            "đang tiến hành", "ongoing" -> SManga.ONGOING
-            "đã đủ bộ", "hoàn thành", "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "đang tiến hành", "ongoing" -> SManga.Status.ONGOING
+            "đã đủ bộ", "hoàn thành", "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
-        if (status == SManga.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+        if (status == SManga.Status.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         description = MarkdownDescription.Builder()
             .rating(
                 document.selectFirst("#averagerate")?.text()?.toDoubleOrNull(),

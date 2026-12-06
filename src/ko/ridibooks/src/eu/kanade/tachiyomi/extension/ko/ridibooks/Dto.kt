@@ -96,8 +96,8 @@ class BookDto(
             .joinToString { it.name }.ifEmpty { null }
         genre = categories.joinToString { it.name }
         status = when (series?.property?.isSerialComplete) {
-            null, true -> SManga.COMPLETED
-            false -> SManga.ONGOING
+            null, true -> SManga.Status.COMPLETED
+            false -> SManga.Status.ONGOING
         }
         description = MarkdownDescription.Builder()
             .description(intro)

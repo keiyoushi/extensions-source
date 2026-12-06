@@ -64,11 +64,11 @@ class MangaDto(
         artist = artists.joinToString().ifEmpty { null }
         genre = genres.joinToString()
         status = when (this@MangaDto.status) {
-            "RELEASING" -> SManga.ONGOING
-            "FINISHED" -> SManga.COMPLETED
-            "HIATUS" -> SManga.ON_HIATUS
-            "CANCELLED" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "RELEASING" -> SManga.Status.ONGOING
+            "FINISHED" -> SManga.Status.COMPLETED
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            "CANCELLED" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

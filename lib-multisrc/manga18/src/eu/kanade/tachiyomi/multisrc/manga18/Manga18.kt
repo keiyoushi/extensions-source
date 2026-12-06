@@ -142,9 +142,9 @@ abstract class Manga18 : KeiSource() {
                 }
         }
         status = when (info.select(statusSelector).text()) {
-            "On Going" -> SManga.ONGOING
-            "Completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "On Going" -> SManga.Status.ONGOING
+            "Completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         author = info.selectFirst(authorSelector)?.text()?.takeIf { it != "Updating" }
         artist = info.selectFirst(artistSelector)?.text()?.takeIf { it != "Updating" }

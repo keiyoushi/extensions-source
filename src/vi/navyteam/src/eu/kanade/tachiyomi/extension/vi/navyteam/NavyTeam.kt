@@ -118,9 +118,9 @@ abstract class NavyTeam : KeiSource() {
             .ifEmpty { null }
         description = document.selectFirst(".pop-description, .description, .story-description")?.text()
         status = when (document.findValue("Tình trạng")?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

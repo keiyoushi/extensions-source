@@ -120,7 +120,7 @@ abstract class AComics : KeiSource() {
             genre = select("p.serial-about-badges a.category").joinToString { it.text() }
             author = select("p.serial-about-authors a, p:contains(Автор оригинала)").joinToString { it.ownText().trim() }
             description = selectFirst("section.serial-about-text")?.text()
-            status = if (selectFirst("p.serial-about-badges span.completed") != null) SManga.COMPLETED else SManga.ONGOING
+            status = if (selectFirst("p.serial-about-badges span.completed") != null) SManga.Status.COMPLETED else SManga.Status.ONGOING
         }
     }
 

@@ -43,11 +43,11 @@ abstract class Bloomscans : MangaThemesia() {
     override val seriesStatusSelector = ".lrs-infotable tr:contains(Status) td:last-child"
     override val seriesGenreSelector = ".lrs-genre"
 
-    override fun String?.parseStatus(): Int = when (this) {
-        "En emisión" -> SManga.ONGOING
-        "Completed" -> SManga.COMPLETED
-        "Hiatus" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+    override fun String?.parseStatus(): SManga.Status = when (this) {
+        "En emisión" -> SManga.Status.ONGOING
+        "Completed" -> SManga.Status.COMPLETED
+        "Hiatus" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     override fun chapterListSelector() = "#lrs-native-chapterlist li"

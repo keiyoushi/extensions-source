@@ -94,11 +94,11 @@ abstract class Piescans : KeiSource() {
             .joinToString()
             .ifEmpty { null }
         status = when {
-            document.selectFirst(".kp-meta-badges .status.publishing") != null -> SManga.ONGOING
-            document.selectFirst(".kp-meta-badges .status.finished") != null -> SManga.COMPLETED
-            document.selectFirst(".kp-meta-badges .status.on-hiatus") != null -> SManga.ON_HIATUS
-            document.selectFirst(".kp-meta-badges .status.discontinued") != null -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            document.selectFirst(".kp-meta-badges .status.publishing") != null -> SManga.Status.ONGOING
+            document.selectFirst(".kp-meta-badges .status.finished") != null -> SManga.Status.COMPLETED
+            document.selectFirst(".kp-meta-badges .status.on-hiatus") != null -> SManga.Status.ON_HIATUS
+            document.selectFirst(".kp-meta-badges .status.discontinued") != null -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(document.selectFirst(".kp-badge-rating")?.text()?.toDoubleOrNull())

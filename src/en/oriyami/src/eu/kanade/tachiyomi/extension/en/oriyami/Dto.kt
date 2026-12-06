@@ -148,11 +148,11 @@ private fun String.capitalizeWords() = mapIndexed { i, char ->
 private fun Char.isWordPart() = isLetterOrDigit() || this in "'’" || category == CharCategory.NON_SPACING_MARK
 
 private fun parseStatus(status: String?) = when (status) {
-    "Ongoing" -> SManga.ONGOING
-    "Completed" -> SManga.COMPLETED
-    "Hiatus" -> SManga.ON_HIATUS
-    "Cancelled" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+    "Ongoing" -> SManga.Status.ONGOING
+    "Completed" -> SManga.Status.COMPLETED
+    "Hiatus" -> SManga.Status.ON_HIATUS
+    "Cancelled" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }
 
 const val MEMO_TYPE = "type"

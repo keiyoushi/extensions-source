@@ -154,12 +154,12 @@ class TachiyomiSearchFiltersResponseDto(val mangaTachiyomiSearchFilters: Tachiyo
 @Serializable
 class TachiyomiSearchFiltersDto(val labels: List<LabelDto>)
 
-private fun parseStatus(status: String?): Int = when (status) {
-    "FINISHED" -> SManga.COMPLETED
-    "ONGOING", "ANNOUNCE" -> SManga.ONGOING
-    "HIATUS" -> SManga.ON_HIATUS
-    "CANCELLED" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+private fun parseStatus(status: String?): SManga.Status = when (status) {
+    "FINISHED" -> SManga.Status.COMPLETED
+    "ONGOING", "ANNOUNCE" -> SManga.Status.ONGOING
+    "HIATUS" -> SManga.Status.ON_HIATUS
+    "CANCELLED" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }
 
 private fun getTypeName(slug: String?) = when (slug) {

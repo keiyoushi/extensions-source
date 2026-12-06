@@ -161,7 +161,7 @@ abstract class Nekopost : KeiSource() {
                 SManga.create().apply {
                     url = project.pid.toString()
                     title = project.projectName
-                    status = project.status
+                    status = getStatus(project.status)
                     thumbnailUrl =
                         buildCoverUrl(
                             project.pid,
@@ -192,7 +192,7 @@ abstract class Nekopost : KeiSource() {
                     SManga.create().apply {
                         url = it.pid.toString()
                         title = it.projectName
-                        status = it.status
+                        status = getStatus(it.status)
                         thumbnailUrl =
                             buildCoverUrl(
                                 it.pid,
@@ -232,7 +232,7 @@ abstract class Nekopost : KeiSource() {
     private fun chapterListParse(projectInfo: RawProjectInfo): List<SChapter> {
         val info = projectInfo.info!!
 
-        if (getStatus(info.project.status) == SManga.LICENSED) {
+        if (getStatus(info.project.status) == SManga.Status.LICENSED) {
             throw Exception("Licensed")
         }
 
@@ -273,10 +273,10 @@ abstract class Nekopost : KeiSource() {
     }
 
     private fun getStatus(status: Int) = when (status) {
-        1 -> SManga.ONGOING
-        2 -> SManga.COMPLETED
-        3 -> SManga.LICENSED
-        else -> SManga.UNKNOWN
+        1 -> SManga.Status.ONGOING
+        2 -> SManga.Status.COMPLETED
+        3 -> SManga.Status.LICENSED
+        else -> SManga.Status.UNKNOWN
     }
 
     companion object {

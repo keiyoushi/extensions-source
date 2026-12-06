@@ -119,7 +119,7 @@ abstract class Mehgazone :
         return manga.apply {
             title = html.head().selectFirst("title")!!.text().unescape()
             author = "Patricia Barton"
-            status = SManga.ONGOING
+            status = SManga.Status.ONGOING
             thumbnailUrl =
                 html.select("#content img[src*='.png']")
                     .firstOrNull { it.attr("src").matches(thumbnailRegex) }

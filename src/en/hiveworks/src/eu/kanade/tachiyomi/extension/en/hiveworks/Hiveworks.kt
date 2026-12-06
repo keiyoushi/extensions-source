@@ -144,7 +144,7 @@ abstract class Hiveworks : KeiSource() {
     // Chapters
 
     private suspend fun fetchChapterList(manga: SManga): List<SChapter> {
-        if (manga.status == SManga.LICENSED) throw Exception("Licensed - No chapters to show")
+        if (manga.status == SManga.Status.LICENSED) throw Exception("Licensed - No chapters to show")
 
         val uri = Uri.parse(manga.url).buildUpon()
         when {

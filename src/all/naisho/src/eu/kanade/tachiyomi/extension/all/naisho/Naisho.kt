@@ -169,7 +169,7 @@ abstract class Naisho : KeiSource() {
                 .field("Pages", article.selectFirst("section span:containsOwn(Pages) + span")?.text())
                 .altTitles(listOfNotNull(article.selectFirst("header span")?.text()).filter { it != galleryTitle })
                 .build()
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {

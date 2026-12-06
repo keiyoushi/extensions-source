@@ -161,28 +161,28 @@ class Manga(
             " (голосов: " + rating.votes + ")\n" + otherNames.joinAltNames() + summary.parseSummary()
     }
 
-    private fun parseStatus(isLicensed: Boolean, statusTranslate: String, statusTitle: String): Int = when {
-        isLicensed -> SManga.LICENSED
+    private fun parseStatus(isLicensed: Boolean, statusTranslate: String, statusTitle: String): SManga.Status = when {
+        isLicensed -> SManga.Status.LICENSED
 
-        ((statusTranslate == "Завершён") && (statusTitle == "Приостановлен")) || (statusTranslate == "Заморожен") || (statusTranslate == "Заброшен") -> SManga.ON_HIATUS
+        ((statusTranslate == "Завершён") && (statusTitle == "Приостановлен")) || (statusTranslate == "Заморожен") || (statusTranslate == "Заброшен") -> SManga.Status.ON_HIATUS
 
-        (statusTranslate == "Завершён") && (statusTitle == "Выпуск прекращён") -> SManga.CANCELLED
+        (statusTranslate == "Завершён") && (statusTitle == "Выпуск прекращён") -> SManga.Status.CANCELLED
 
-        (statusTranslate == "Продолжается") -> SManga.ONGOING
+        (statusTranslate == "Продолжается") -> SManga.Status.ONGOING
 
-        (statusTranslate == "Выходит") -> SManga.ONGOING
+        (statusTranslate == "Выходит") -> SManga.Status.ONGOING
 
-        (statusTranslate == "Завершён") -> SManga.COMPLETED
+        (statusTranslate == "Завершён") -> SManga.Status.COMPLETED
 
-        (statusTranslate == "Вышло") -> SManga.PUBLISHING_FINISHED
+        (statusTranslate == "Вышло") -> SManga.Status.PUBLISHING_FINISHED
 
         else -> when (statusTitle) {
-            "Онгоинг" -> SManga.ONGOING
-            "Анонс" -> SManga.ONGOING
-            "Завершён" -> SManga.COMPLETED
-            "Приостановлен" -> SManga.ON_HIATUS
-            "Выпуск прекращён" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "Онгоинг" -> SManga.Status.ONGOING
+            "Анонс" -> SManga.Status.ONGOING
+            "Завершён" -> SManga.Status.COMPLETED
+            "Приостановлен" -> SManga.Status.ON_HIATUS
+            "Выпуск прекращён" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

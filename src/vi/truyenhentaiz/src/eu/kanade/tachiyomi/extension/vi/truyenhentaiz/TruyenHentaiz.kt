@@ -141,14 +141,14 @@ abstract class TruyenHentaiz : KeiSource() {
             ?.ifEmpty { null }
     }
 
-    private fun parseStatus(statusText: String?): Int {
+    private fun parseStatus(statusText: String?): SManga.Status {
         val normalizedStatus = statusText?.lowercase(Locale.ROOT)
         return when {
-            normalizedStatus == null -> SManga.UNKNOWN
-            "đang tiến hành" in normalizedStatus || "đang cập nhật" in normalizedStatus -> SManga.ONGOING
-            "hoàn thành" in normalizedStatus -> SManga.COMPLETED
-            "tạm ngưng" in normalizedStatus || "tạm dừng" in normalizedStatus -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            normalizedStatus == null -> SManga.Status.UNKNOWN
+            "đang tiến hành" in normalizedStatus || "đang cập nhật" in normalizedStatus -> SManga.Status.ONGOING
+            "hoàn thành" in normalizedStatus -> SManga.Status.COMPLETED
+            "tạm ngưng" in normalizedStatus || "tạm dừng" in normalizedStatus -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

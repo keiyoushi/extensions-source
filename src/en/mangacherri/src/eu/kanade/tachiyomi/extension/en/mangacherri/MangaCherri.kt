@@ -112,13 +112,13 @@ abstract class MangaCherri : KeiSource() {
 
     private fun Element.stat(label: String): String? = selectFirst(".cherri-detail__stats > div:has(small:containsOwn($label)) strong")?.text()
 
-    private fun String?.toStatus(): Int {
+    private fun String?.toStatus(): SManga.Status {
         val text = this?.lowercase().orEmpty()
         return when {
-            "ongoing" in text -> SManga.ONGOING
-            "completed" in text -> SManga.COMPLETED
-            "hiatus" in text -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" in text -> SManga.Status.ONGOING
+            "completed" in text -> SManga.Status.COMPLETED
+            "hiatus" in text -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

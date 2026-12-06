@@ -41,10 +41,10 @@ class Project(
         thumbnailUrl = coverLatestUrl
         description = this@Project.description
         status = when (this@Project.status?.lowercase()) {
-            "completo" -> SManga.COMPLETED
-            "em lançamento" -> SManga.ONGOING
-            "em pausa" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "completo" -> SManga.Status.COMPLETED
+            "em lançamento" -> SManga.Status.ONGOING
+            "em pausa" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         // Fixed: The API returns the roles in English ("Author", "Artist"), not just Portuguese
         author = authors.filter { it.role.equals("Author", true) || it.role.equals("autor", true) }

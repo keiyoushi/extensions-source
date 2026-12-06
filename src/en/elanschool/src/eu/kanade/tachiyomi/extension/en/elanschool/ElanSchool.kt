@@ -22,7 +22,7 @@ abstract class ElanSchool : KeiSource() {
         title = "Elan School"
         thumbnailUrl = "$baseUrl/wp-content/uploads/2018/11/The-Elan-School-Comic-1cNEW-1-768x1491.jpg"
         description = "A 16 year old boy named Joe gets indoctrinated into a sick cult that is run by imprisoned teenagers. Based on the true story of the Elan School."
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         author = "Joe Nobody"
         artist = "Joe Nobody"
     }

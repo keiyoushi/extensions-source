@@ -108,9 +108,9 @@ abstract class SilentQuill : KeiSource() {
             description = document.selectFirst("div.reader-content")?.textOrNull()
             genre = document.select("a[href^=/search/?genre=]").eachText().joinToString()
             status = when (state?.lowercase()) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             thumbnailUrl = document.selectFirst("main img[src^=/img/]")?.absUrl("src")
         }

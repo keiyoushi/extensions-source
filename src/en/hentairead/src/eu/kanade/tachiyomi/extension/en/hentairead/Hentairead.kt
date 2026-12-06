@@ -242,7 +242,7 @@ abstract class Hentairead :
                 }
                 append(document.select(".items-center:contains(pages:)").text(), "\n")
             }
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
     }

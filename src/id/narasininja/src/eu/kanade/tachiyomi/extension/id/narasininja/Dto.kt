@@ -50,11 +50,11 @@ private val STATUS_COMPLETED = Regex("completed|finished|tamat", RegexOption.IGN
 private val STATUS_HIATUS = Regex("hiatus|on.hold", RegexOption.IGNORE_CASE)
 private val STATUS_CANCELLED = Regex("cancelled|canceled|dropped", RegexOption.IGNORE_CASE)
 
-internal fun String?.toStatus(): Int = when {
-    this == null -> SManga.UNKNOWN
-    STATUS_ONGOING.containsMatchIn(this) -> SManga.ONGOING
-    STATUS_COMPLETED.containsMatchIn(this) -> SManga.COMPLETED
-    STATUS_HIATUS.containsMatchIn(this) -> SManga.ON_HIATUS
-    STATUS_CANCELLED.containsMatchIn(this) -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+internal fun String?.toStatus(): SManga.Status = when {
+    this == null -> SManga.Status.UNKNOWN
+    STATUS_ONGOING.containsMatchIn(this) -> SManga.Status.ONGOING
+    STATUS_COMPLETED.containsMatchIn(this) -> SManga.Status.COMPLETED
+    STATUS_HIATUS.containsMatchIn(this) -> SManga.Status.ON_HIATUS
+    STATUS_CANCELLED.containsMatchIn(this) -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }

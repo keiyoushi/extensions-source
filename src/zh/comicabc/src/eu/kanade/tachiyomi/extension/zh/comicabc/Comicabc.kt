@@ -89,9 +89,9 @@ abstract class Comicabc : KeiSource() {
             artist = author
             description = document.selectFirst(".item_content_box .item_info_detail")?.text()
             status = when (document.selectFirst(".item_content_box .item-info-status")?.text()) {
-                "連載中" -> SManga.ONGOING
-                "已完結" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "連載中" -> SManga.Status.ONGOING
+                "已完結" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
         }
 

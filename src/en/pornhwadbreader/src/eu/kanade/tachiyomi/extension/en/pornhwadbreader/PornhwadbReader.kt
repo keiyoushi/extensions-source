@@ -98,14 +98,14 @@ abstract class PornhwadbReader : KeiSource() {
         }
     }
 
-    private fun parseStatus(status: String?): Int {
-        val lowercase = status?.lowercase() ?: return SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status {
+        val lowercase = status?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            "ongoing" in lowercase -> SManga.ONGOING
-            "completed" in lowercase -> SManga.COMPLETED
-            "hiatus" in lowercase -> SManga.ON_HIATUS
-            "cancel" in lowercase -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" in lowercase -> SManga.Status.ONGOING
+            "completed" in lowercase -> SManga.Status.COMPLETED
+            "hiatus" in lowercase -> SManga.Status.ON_HIATUS
+            "cancel" in lowercase -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

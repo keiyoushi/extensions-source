@@ -71,9 +71,9 @@ abstract class Manhwa210 : KeiSource() {
             artist = author
             genre = document.infoRow("Genres")?.select("a")?.eachText()?.joinToString()?.ifEmpty { null }
             status = when (document.infoRow("Status")?.selectFirst("a")?.text()?.lowercase()) {
-                "completed" -> SManga.COMPLETED
-                "ongoing" -> SManga.ONGOING
-                else -> SManga.UNKNOWN
+                "completed" -> SManga.Status.COMPLETED
+                "ongoing" -> SManga.Status.ONGOING
+                else -> SManga.Status.UNKNOWN
             }
             val altTitles = document.infoRow("Alt name")?.selectFirst("span:not(.text-gray-500)")?.text()
                 ?.split(" / ")

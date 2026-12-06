@@ -90,11 +90,11 @@ abstract class EternalMangas : KeiSource() {
             select("#tab-sinopsis .em-badge").mapTo(this) { it.text() }
         }.joinToString().ifEmpty { null }
         status = when (selectFirst("li:has(strong:containsOwn(Estado:))")?.ownText()?.lowercase()) {
-            "en emisión" -> SManga.ONGOING
-            "finalizado" -> SManga.COMPLETED
-            "pausado" -> SManga.ON_HIATUS
-            "cancelado", "abandonado" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "en emisión" -> SManga.Status.ONGOING
+            "finalizado" -> SManga.Status.COMPLETED
+            "pausado" -> SManga.Status.ON_HIATUS
+            "cancelado", "abandonado" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = buildString {
             selectFirst("#resume-content")?.textOrNull()?.let(::append)

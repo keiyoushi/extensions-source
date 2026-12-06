@@ -129,10 +129,10 @@ abstract class Toon11 : KeiSource() {
         document.selectFirst("span:contains(장르) + span")?.also { genre = it.text().split(",").joinToString { s -> s.trim() } }
     }
 
-    private fun parseStatus(element: String): Int = when {
-        "완결" in element -> SManga.COMPLETED
-        "주간" in element || "월간" in element || "연재" in element || "격주" in element -> SManga.ONGOING
-        else -> SManga.UNKNOWN
+    private fun parseStatus(element: String): SManga.Status = when {
+        "완결" in element -> SManga.Status.COMPLETED
+        "주간" in element || "월간" in element || "연재" in element || "격주" in element -> SManga.Status.ONGOING
+        else -> SManga.Status.UNKNOWN
     }
 
     private suspend fun parseChapterList(document: Document): List<SChapter> {

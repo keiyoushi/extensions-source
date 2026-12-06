@@ -96,7 +96,7 @@ abstract class ILikeComix : KeiSource() {
             ?.attr("content")?.ifEmpty { null }
         genre = document.select("a[rel='tag']").eachText()
             .joinToString(", ").ifEmpty { null }
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
     }
 
     private fun parseEntry(element: Element): SManga? {

@@ -108,7 +108,7 @@ abstract class HentaiKun : KeiSource() {
             addAll(tags)
         }.joinToString().ifEmpty { null }
 
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         initialized = true
     }

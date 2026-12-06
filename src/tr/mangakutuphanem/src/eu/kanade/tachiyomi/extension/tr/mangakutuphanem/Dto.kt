@@ -75,11 +75,11 @@ class SeriesDto(
             .build()
         genre = (listOfNotNull(format?.replaceFirstChar { it.titlecase(Locale.ROOT) }) + genres.orEmpty()).distinct().joinToString()
         status = when (this@SeriesDto.status?.lowercase()) {
-            "devam ediyor" -> SManga.ONGOING
-            "tamamlandı" -> SManga.COMPLETED
-            "ara verildi" -> SManga.ON_HIATUS
-            "bırakıldı" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "devam ediyor" -> SManga.Status.ONGOING
+            "tamamlandı" -> SManga.Status.COMPLETED
+            "ara verildi" -> SManga.Status.ON_HIATUS
+            "bırakıldı" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

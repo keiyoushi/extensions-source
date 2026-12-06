@@ -126,7 +126,7 @@ abstract class LectorTmoUnoriginal : KeiSource() {
         thumbnailUrl = selectFirst("main section img")?.absUrl("src")
 
         val badges = select("main div:has(> h1) > div:first-child > span").map { it.text() }
-        status = badges.firstNotNullOfOrNull { statuses[it.lowercase(Locale.ROOT)] } ?: SManga.UNKNOWN
+        status = badges.firstNotNullOfOrNull { statuses[it.lowercase(Locale.ROOT)] } ?: SManga.Status.UNKNOWN
         genre = (
             badges.filter { it.lowercase(Locale.ROOT) !in statuses } +
                 select("main div:has(> h1) ~ div a[href*=/manga-genre/]").map { it.text() }
@@ -186,11 +186,11 @@ abstract class LectorTmoUnoriginal : KeiSource() {
 
         // Status badges, kept out of genre
         private val statuses = mapOf(
-            "en emisión" to SManga.ONGOING,
-            "finalizado" to SManga.COMPLETED,
-            "en pausa" to SManga.ON_HIATUS,
-            "descontinuado" to SManga.CANCELLED,
-            "no publicado" to SManga.UNKNOWN,
+            "en emisión" to SManga.Status.ONGOING,
+            "finalizado" to SManga.Status.COMPLETED,
+            "en pausa" to SManga.Status.ON_HIATUS,
+            "descontinuado" to SManga.Status.CANCELLED,
+            "no publicado" to SManga.Status.UNKNOWN,
         )
     }
 }

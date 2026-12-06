@@ -37,7 +37,7 @@ class Post(
         description = MarkdownDescription.Builder()
             .field("Serie", names("series"))
             .build()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

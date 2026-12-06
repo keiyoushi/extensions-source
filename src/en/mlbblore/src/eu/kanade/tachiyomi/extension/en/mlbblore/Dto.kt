@@ -51,7 +51,7 @@ class AlbumDetail(
         author = heroName.trim()
         thumbnailUrl = thumb.toAbsoluteUrl()
         description = shareContent
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         initialized = true
     }
 

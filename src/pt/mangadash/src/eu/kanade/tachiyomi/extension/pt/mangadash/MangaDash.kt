@@ -287,10 +287,10 @@ abstract class MangaDash :
 
         val statsText = document.select(".stats-row .stat-item").text()
         status = when {
-            statsText.contains("Lançamento", ignoreCase = true) -> SManga.ONGOING
-            statsText.contains("Concluído", ignoreCase = true) -> SManga.COMPLETED
-            statsText.contains("Hiato", ignoreCase = true) -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            statsText.contains("Lançamento", ignoreCase = true) -> SManga.Status.ONGOING
+            statsText.contains("Concluído", ignoreCase = true) -> SManga.Status.COMPLETED
+            statsText.contains("Hiato", ignoreCase = true) -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

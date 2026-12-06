@@ -54,10 +54,10 @@ class MangaDetailsDto(
         author = this@MangaDetailsDto.author?.name
         artist = this@MangaDetailsDto.artist?.name
         status = when (this@MangaDetailsDto.status?.id) {
-            79 -> SManga.ONGOING
-            80 -> SManga.COMPLETED
-            81 -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            79 -> SManga.Status.ONGOING
+            80 -> SManga.Status.COMPLETED
+            81 -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

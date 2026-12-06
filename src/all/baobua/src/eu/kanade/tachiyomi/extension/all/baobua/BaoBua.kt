@@ -101,7 +101,7 @@ abstract class BaoBua : KeiSource() {
 
     private fun mangaDetailsParse(document: Document, manga: SManga): SManga = manga.apply {
         genre = document.select(".it-categories a").joinToString { it.text() }
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
     }
 
     // ========================= Pages   =========================

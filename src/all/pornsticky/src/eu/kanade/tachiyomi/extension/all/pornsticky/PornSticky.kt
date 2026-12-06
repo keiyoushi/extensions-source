@@ -109,7 +109,7 @@ abstract class PornSticky : KeiSource() {
             genre = document.select(".content-categories a:not(.person)").joinToString { it.text() }.ifEmpty { null }
             description = MarkdownDescription.Builder().info("${photos.size} photos").build()
             thumbnailUrl = manga.thumbnailUrl ?: photos.firstOrNull()?.selectFirst("img")?.absUrl("data-src")
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {

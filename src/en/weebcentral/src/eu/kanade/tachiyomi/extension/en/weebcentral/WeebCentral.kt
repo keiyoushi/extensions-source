@@ -195,12 +195,12 @@ abstract class WeebCentral :
         return relatedSeries + recommendations
     }
 
-    private fun Element?.parseStatus(): Int = when (this?.text()?.lowercase()) {
-        "ongoing" -> SManga.ONGOING
-        "complete" -> SManga.COMPLETED
-        "hiatus" -> SManga.ON_HIATUS
-        "canceled" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun Element?.parseStatus(): SManga.Status = when (this?.text()?.lowercase()) {
+        "ongoing" -> SManga.Status.ONGOING
+        "complete" -> SManga.Status.COMPLETED
+        "hiatus" -> SManga.Status.ON_HIATUS
+        "canceled" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     private suspend fun getChapterList(manga: SManga): List<SChapter> {

@@ -62,11 +62,11 @@ abstract class TencentComics : KeiSource() {
         description = document.select("p.works-intro-short").text()
         author = document.select("p.works-intro-digi > span > em").text()
         status = when (document.select("label.works-intro-status").text()) {
-            "连载中" -> SManga.ONGOING
-            "已完结" -> SManga.COMPLETED
-            "連載中" -> SManga.ONGOING
-            "已完結" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载中" -> SManga.Status.ONGOING
+            "已完结" -> SManga.Status.COMPLETED
+            "連載中" -> SManga.Status.ONGOING
+            "已完結" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

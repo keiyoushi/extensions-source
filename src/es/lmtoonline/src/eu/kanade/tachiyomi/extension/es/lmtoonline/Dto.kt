@@ -53,11 +53,11 @@ class Manga(
         initialized = true
     }
 
-    private fun parseStatus(text: String?): Int = when (text?.lowercase()) {
-        "ongoing" -> SManga.ONGOING
-        "completed" -> SManga.COMPLETED
-        "paused" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+    private fun parseStatus(text: String?): SManga.Status = when (text?.lowercase()) {
+        "ongoing" -> SManga.Status.ONGOING
+        "completed" -> SManga.Status.COMPLETED
+        "paused" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 }
 

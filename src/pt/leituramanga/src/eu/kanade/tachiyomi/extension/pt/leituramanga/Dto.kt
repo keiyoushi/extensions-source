@@ -48,11 +48,11 @@ class MangaDto(
             }
         }
         status = when (this@MangaDto.status) {
-            0, 1 -> SManga.ONGOING
-            2 -> SManga.COMPLETED
-            3 -> SManga.CANCELLED
-            4 -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            0, 1 -> SManga.Status.ONGOING
+            2 -> SManga.Status.COMPLETED
+            3 -> SManga.Status.CANCELLED
+            4 -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         genre = this@MangaDto.genres?.joinToString { it.name }
     }

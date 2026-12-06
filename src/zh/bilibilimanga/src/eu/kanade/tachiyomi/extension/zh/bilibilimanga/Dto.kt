@@ -210,7 +210,7 @@ private val NUMBERED = Regex("""[0-9]+|[０-９]+""")
 // The cover size that fits the app's grid and details screen; the plain url is the full-size original.
 private const val COVER_SIZE = "@450w.webp"
 
-private fun status(isFinish: Int) = if (isFinish == 1) SManga.COMPLETED else SManga.ONGOING
+private fun status(isFinish: Int) = if (isFinish == 1) SManga.Status.COMPLETED else SManga.Status.ONGOING
 
 private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
 private val ZONE = ZoneId.of("Asia/Shanghai")

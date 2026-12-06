@@ -274,9 +274,9 @@ abstract class E621 :
                 .description(pool.description)
                 .build()
             status = when (pool.isActive) {
-                true -> SManga.ONGOING
-                false -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                true -> SManga.Status.ONGOING
+                false -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             genre = ("$rating$score" + tags.joinToString()).ifEmpty { null }
             author = artists.filter { it !in tagFilter }.joinToString().ifEmpty { null }

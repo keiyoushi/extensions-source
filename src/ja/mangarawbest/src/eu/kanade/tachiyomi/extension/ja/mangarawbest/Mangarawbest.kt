@@ -87,9 +87,9 @@ abstract class Mangarawbest : KeiSource() {
         title = info.selectFirst("h1")!!.text()
         thumbnailUrl = info.selectFirst("img.cover")?.absUrl("src")
         status = when (field("状態")) {
-            "進行中" -> SManga.ONGOING
-            "完了" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "進行中" -> SManga.Status.ONGOING
+            "完了" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(

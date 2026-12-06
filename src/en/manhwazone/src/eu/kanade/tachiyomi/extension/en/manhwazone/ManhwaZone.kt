@@ -109,11 +109,11 @@ abstract class ManhwaZone : KeiSource() {
 
         val statusText = document.selectFirst("span.badge-sm, span:contains(On Going), span:contains(Completed)")?.text()?.trim()
         manga.status = when (statusText?.lowercase()) {
-            "on going", "ongoing", "currently publishing" -> SManga.ONGOING
-            "completed", "finished" -> SManga.COMPLETED
-            "on hiatus" -> SManga.ON_HIATUS
-            "discontinued", "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "on going", "ongoing", "currently publishing" -> SManga.Status.ONGOING
+            "completed", "finished" -> SManga.Status.COMPLETED
+            "on hiatus" -> SManga.Status.ON_HIATUS
+            "discontinued", "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
 
         val jsonLd = document.selectFirst("script[type=application/ld+json]")?.data()

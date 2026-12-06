@@ -62,9 +62,9 @@ class Manga(
         }.distinct().joinToString()
 
         status = when (process) {
-            "连载中" -> SManga.ONGOING
-            "已完结" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载中" -> SManga.Status.ONGOING
+            "已完结" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = buildString {
             append(" 👁️ ${"%,d".format(views)} - ❤️ ${"%,d".format(likes)}")

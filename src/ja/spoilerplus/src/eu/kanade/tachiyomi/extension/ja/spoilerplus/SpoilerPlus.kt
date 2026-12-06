@@ -102,9 +102,9 @@ abstract class SpoilerPlus : KeiSource() {
         thumbnailUrl = info.selectFirst("div.col-image img")?.attrOrNull("abs:src")
         author = info.selectFirst("li.author p.col-xs-8")?.text()?.takeIf { it != "更新中" }
         status = when (info.selectFirst("li:has(i.fa-rss) p.col-xs-8")?.text()) {
-            "連載中" -> SManga.ONGOING
-            "完結" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "連載中" -> SManga.Status.ONGOING
+            "完結" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         genre = info.select("li.kind p.col-xs-8 a").map { it.text() }.distinct().joinToString()
 

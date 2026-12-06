@@ -313,8 +313,8 @@ abstract class MangaThemesia : KeiSource() {
 
     protected fun String?.removeEmptyPlaceholder(): String? = if (this.isNullOrBlank() || (this == "-") || (this == "N/A") || (this == "n/a") || (this == "Unknown")) null else this
 
-    open fun String?.parseStatus(): Int = when {
-        this == null -> SManga.UNKNOWN
+    open fun String?.parseStatus(): SManga.Status = when {
+        this == null -> SManga.Status.UNKNOWN
 
         listOf(
             "مستمرة", "en curso", "ongoing", "on going", "new season", "mass released", "ativo", "en cours", "en cours de publication",
@@ -322,21 +322,21 @@ abstract class MangaThemesia : KeiSource() {
             "in corso", "güncel", "berjalan", "продолжается", "updating", "lançando", "in arrivo",
             "emision", "en emision", "مستمر", "curso", "en marcha", "publicandose", "publicando",
             "连载中", "devam etmekte", "連載中",
-        ).any { this.contains(it, ignoreCase = true) } -> SManga.ONGOING
+        ).any { this.contains(it, ignoreCase = true) } -> SManga.Status.ONGOING
 
         listOf(
             "completed", "completo", "complété", "fini", "achevé", "terminé", "tamamlandı", "đã hoàn thành",
             "hoàn thành", "مكتملة", "завершено", "finished", "finalizad", "completata", "one-shot",
             "bitti", "tamat", "completado", "concluído", "完結", "concluido", "已完结", "bitmiş",
-        ).any { this.contains(it, ignoreCase = true) } -> SManga.COMPLETED
+        ).any { this.contains(it, ignoreCase = true) } -> SManga.Status.COMPLETED
 
         listOf("canceled", "cancelled", "cancelado", "cancellato", "cancelados", "dropped", "discontinued", "abandonné")
-            .any { this.contains(it, ignoreCase = true) } -> SManga.CANCELLED
+            .any { this.contains(it, ignoreCase = true) } -> SManga.Status.CANCELLED
 
         listOf("hiatus", "on hold", "season end", "pausado", "en espera", "en pause", "en attente", "hiato")
-            .any { this.contains(it, ignoreCase = true) } -> SManga.ON_HIATUS
+            .any { this.contains(it, ignoreCase = true) } -> SManga.Status.ON_HIATUS
 
-        else -> SManga.UNKNOWN
+        else -> SManga.Status.UNKNOWN
     }
 
     // Chapter list

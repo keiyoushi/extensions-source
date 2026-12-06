@@ -47,7 +47,7 @@ class GalleryItem(
         title = name
         url = "/g/$slug"
         thumbnailUrl = cover
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
     }
 }
 
@@ -83,7 +83,7 @@ class Gallery(
         genre = tags?.filterKeys { it != "Group" && it != "Artist" }
             ?.flatMap { it.value }
             ?.joinToString { it.fullName ?: it.name }
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
     }
 
     fun toSChapter() = SChapter.create().apply {

@@ -36,9 +36,9 @@ class SeriesDto(
         description = MarkdownDescription.Builder().description(this@SeriesDto.description).build()
         genre = genres.joinToString { it.name }.ifEmpty { null }
         status = when (this@SeriesDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         thumbnailUrl = this@SeriesDto.thumbnailUrl
     }

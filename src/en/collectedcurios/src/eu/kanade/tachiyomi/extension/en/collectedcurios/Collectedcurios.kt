@@ -24,7 +24,7 @@ abstract class Collectedcurios : KeiSource() {
                 title = "Sequential Art"
                 artist = "Jolly Jack aka Phillip M Jackson"
                 author = "Jolly Jack aka Phillip M Jackson"
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
                 url = "/sequentialart.php"
                 description = "Sequential Art webcomic."
                 thumbnailUrl = "https://www.collectedcurios.com/images/CC_2011_Sequential_Art_Button.jpg"
@@ -34,7 +34,7 @@ abstract class Collectedcurios : KeiSource() {
                 title = "Battle Bunnies"
                 artist = "Jolly Jack aka Phillip M Jackson"
                 author = "Jolly Jack aka Phillip M Jackson"
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
                 url = "/battlebunnies.php"
                 description = "Battle Bunnies webcomic."
                 thumbnailUrl = "https://www.collectedcurios.com/images/CC_2011_Battle_Bunnies_Button.jpg"
@@ -44,7 +44,7 @@ abstract class Collectedcurios : KeiSource() {
                 title = "Spider and Scorpion"
                 artist = "Jolly Jack aka Phillip M Jackson"
                 author = "Jolly Jack aka Phillip M Jackson"
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
                 url = "/spiderandscorpion.php"
                 description = "Spider and Scorpion webcomic."
                 thumbnailUrl = "https://www.collectedcurios.com/images/CC_2011_Spider_And_Scorpion_Button.jpg"

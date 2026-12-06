@@ -114,12 +114,12 @@ abstract class NuxScans : KeiSource() {
 
             status = document.selectFirst(".post-details p:contains(Status:)")?.text()?.let {
                 when {
-                    it.contains("Ongoing", ignoreCase = true) -> SManga.ONGOING
-                    it.contains("Completed", ignoreCase = true) -> SManga.COMPLETED
-                    it.contains("Dropped", ignoreCase = true) -> SManga.CANCELLED
-                    else -> SManga.UNKNOWN
+                    it.contains("Ongoing", ignoreCase = true) -> SManga.Status.ONGOING
+                    it.contains("Completed", ignoreCase = true) -> SManga.Status.COMPLETED
+                    it.contains("Dropped", ignoreCase = true) -> SManga.Status.CANCELLED
+                    else -> SManga.Status.UNKNOWN
                 }
-            } ?: SManga.UNKNOWN
+            } ?: SManga.Status.UNKNOWN
 
             genre = document.select(".post-tab-genre .post-genre a").joinToString(", ") { it.text() }
         }

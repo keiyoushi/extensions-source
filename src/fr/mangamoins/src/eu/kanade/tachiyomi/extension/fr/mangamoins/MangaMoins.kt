@@ -93,9 +93,9 @@ abstract class MangaMoins : KeiSource() {
             artist = info.author.unescapeHtml()
             description = info.description.unescapeHtml().ifBlank { null }
             status = when {
-                info.status.lowercase(Locale.FRENCH).contains("en cours") -> SManga.ONGOING
-                info.status.lowercase(Locale.FRENCH).contains("termin") -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                info.status.lowercase(Locale.FRENCH).contains("en cours") -> SManga.Status.ONGOING
+                info.status.lowercase(Locale.FRENCH).contains("termin") -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             thumbnailUrl = info.cover
         }

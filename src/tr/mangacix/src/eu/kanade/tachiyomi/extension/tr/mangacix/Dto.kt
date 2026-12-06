@@ -76,9 +76,9 @@ class TitleDetailsDto(
         thumbnailUrl = poster
         description = this@TitleDetailsDto.description
         status = when (seriesEnded) {
-            true -> SManga.COMPLETED
-            false -> SManga.ONGOING
-            null -> SManga.UNKNOWN
+            true -> SManga.Status.COMPLETED
+            false -> SManga.Status.ONGOING
+            null -> SManga.Status.UNKNOWN
         }
         val allGenres = buildList {
             genres?.forEach { it.displayName?.let(::add) }

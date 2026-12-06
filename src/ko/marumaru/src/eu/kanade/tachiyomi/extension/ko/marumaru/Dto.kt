@@ -48,10 +48,10 @@ class WorkDto(
             .build()
         genre = genres?.joinItems(GENRE_SEPARATOR)
         status = when (this@WorkDto.status) {
-            "SERIALIZING" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            "HIATUS" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "SERIALIZING" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

@@ -131,7 +131,7 @@ abstract class NekoHentai : KeiSource() {
         val details = mangaDetails(manga, document)
         // One-shots have their reader on the details page instead of a chapter list
         if (document.selectFirst("#manga-content") != null) {
-            details.status = SManga.COMPLETED
+            details.status = SManga.Status.COMPLETED
             details.updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             val chapter = SChapter.create().apply {
                 url = manga.url

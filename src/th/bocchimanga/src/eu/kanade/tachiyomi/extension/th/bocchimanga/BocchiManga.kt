@@ -91,9 +91,9 @@ abstract class BocchiManga : KeiSource() {
             .distinct()
             .joinToString()
         status = when (info.attr("data-status")) {
-            "Ongoing" -> SManga.ONGOING
-            "Completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "Ongoing" -> SManga.Status.ONGOING
+            "Completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(info.attrOrNull("data-skor")?.toDoubleOrNull())

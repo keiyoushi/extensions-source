@@ -64,9 +64,9 @@ class ComicDto(
         author = this@ComicDto.author.joinToString { it.name }.ifEmpty { null }
         genre = (theme + females + males).joinToString { it.name }.ifEmpty { null }
         status = when (this@ComicDto.status?.value) {
-            0 -> SManga.ONGOING
-            1 -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            0 -> SManga.Status.ONGOING
+            1 -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .info(region?.display, restrict?.display)

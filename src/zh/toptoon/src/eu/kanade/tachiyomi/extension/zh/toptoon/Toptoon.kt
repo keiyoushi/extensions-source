@@ -94,7 +94,7 @@ abstract class Toptoon : KeiSource() {
                 .joinToString()
                 .ifEmpty { null }
             if (document.selectFirst("div.etc span.comicDayBox") != null) {
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
             }
         }
 

@@ -41,9 +41,9 @@ class EntryDto(
             .build()
         status = this@EntryDto.status.orEmpty().lowercase().let {
             when {
-                "emisión" in it -> SManga.ONGOING
-                "finalizado" in it -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "emisión" in it -> SManga.Status.ONGOING
+                "finalizado" in it -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
         }
     }

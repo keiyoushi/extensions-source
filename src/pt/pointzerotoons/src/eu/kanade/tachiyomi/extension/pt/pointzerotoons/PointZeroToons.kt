@@ -100,11 +100,11 @@ abstract class PointZeroToons : KeiSource() {
             author = detail("Autor")
             genre = detail("Tipo")?.replaceFirstChar { it.uppercase() }
             status = when (detail("Status")?.lowercase()) {
-                "ongoing", "on-going" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                "hiatus" -> SManga.ON_HIATUS
-                "dropped", "canceled" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "ongoing", "on-going" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "hiatus" -> SManga.Status.ON_HIATUS
+                "dropped", "canceled" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
         }
     }

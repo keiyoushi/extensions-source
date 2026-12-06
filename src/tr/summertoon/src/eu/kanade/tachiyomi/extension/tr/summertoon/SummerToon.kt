@@ -29,11 +29,11 @@ abstract class SummerToon : MangaThemesia() {
     override val seriesStatusSelector = ".tsinfo .imptdt:contains(Durum) > i"
 
     override fun String?.parseStatus() = when (this?.lowercase()) {
-        "devam ediyor", "güncel" -> SManga.ONGOING
-        "tamamlandı" -> SManga.COMPLETED
-        "sezon finali" -> SManga.ON_HIATUS
-        "bırakıldı" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        "devam ediyor", "güncel" -> SManga.Status.ONGOING
+        "tamamlandı" -> SManga.Status.COMPLETED
+        "sezon finali" -> SManga.Status.ON_HIATUS
+        "bırakıldı" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     override fun chapterFromElement(element: Element) = super.chapterFromElement(element).apply {

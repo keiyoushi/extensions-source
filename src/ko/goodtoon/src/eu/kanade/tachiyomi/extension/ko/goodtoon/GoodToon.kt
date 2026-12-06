@@ -88,7 +88,7 @@ abstract class GoodToon : MadaraNoAjax() {
     }
 
     override fun parseDetails(document: Document, id: String, preserveUrl: String?): SManga = super.parseDetails(document, id, preserveUrl).apply {
-        status = document.selectFirst(mangaDetailsSelectorStatus)?.text()?.toStatus() ?: SManga.UNKNOWN
+        status = document.selectFirst(mangaDetailsSelectorStatus)?.text()?.toStatus() ?: SManga.Status.UNKNOWN
         genre = document.selectFirst("div.manga-summary-genres")?.textOrNull()
     }
 

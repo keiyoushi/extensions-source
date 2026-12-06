@@ -141,11 +141,11 @@ abstract class ScanReader : KeiSource() {
                     label.contains("statut") -> {
                         val statusText = valueEl.text().lowercase(Locale.FRENCH)
                         status = when {
-                            statusText.contains("cours") -> SManga.ONGOING
-                            statusText.contains("terminé") -> SManga.COMPLETED
-                            statusText.contains("hiatus") -> SManga.ON_HIATUS
-                            statusText.contains("licencié") -> SManga.LICENSED
-                            else -> SManga.UNKNOWN
+                            statusText.contains("cours") -> SManga.Status.ONGOING
+                            statusText.contains("terminé") -> SManga.Status.COMPLETED
+                            statusText.contains("hiatus") -> SManga.Status.ON_HIATUS
+                            statusText.contains("licencié") -> SManga.Status.LICENSED
+                            else -> SManga.Status.UNKNOWN
                         }
                     }
                 }

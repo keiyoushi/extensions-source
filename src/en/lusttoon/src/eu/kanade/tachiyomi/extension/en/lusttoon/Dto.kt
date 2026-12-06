@@ -52,11 +52,11 @@ class SerieDto(
         thumbnailUrl = urlImg?.replace("http://", "https://")
         description = sinopsis
         status = when (state?.estado?.lowercase()) {
-            "en emision", "ongoing" -> SManga.ONGOING
-            "completado", "finalizado", "completed" -> SManga.COMPLETED
-            "cancelado", "cancelled" -> SManga.CANCELLED
-            "pausado", "hiatus", "paused" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "en emision", "ongoing" -> SManga.Status.ONGOING
+            "completado", "finalizado", "completed" -> SManga.Status.COMPLETED
+            "cancelado", "cancelled" -> SManga.Status.CANCELLED
+            "pausado", "hiatus", "paused" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         genre = genders?.joinToString { it.name }?.takeIf { it.isNotBlank() }
         initialized = true

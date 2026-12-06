@@ -127,12 +127,12 @@ abstract class ArabsHentai : KeiSource() {
     private fun Element.names(label: String): String? = field(label)?.select("a")?.eachText()?.joinToString()?.ifEmpty { null }
 
     private fun String?.parseStatus() = when {
-        this == null -> SManga.UNKNOWN
-        contains("مستمر") -> SManga.ONGOING
-        contains("مكتمل") -> SManga.COMPLETED
-        contains("متوقف") -> SManga.ON_HIATUS
-        contains("ملغية") -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        this == null -> SManga.Status.UNKNOWN
+        contains("مستمر") -> SManga.Status.ONGOING
+        contains("مكتمل") -> SManga.Status.COMPLETED
+        contains("متوقف") -> SManga.Status.ON_HIATUS
+        contains("ملغية") -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun Element.toChapter(): SChapter = SChapter.create().apply {

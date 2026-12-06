@@ -153,7 +153,7 @@ internal fun Gallery.toMangaDetails(baseUrl: String): SManga? {
             .filter(String::isNotBlank)
             .joinToString()
             .takeIf(String::isNotBlank)
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
         thumbnailUrl = cover?.toThumbnailUrl()
         updateStrategy = UpdateStrategy.ALWAYS_UPDATE
         initialized = true

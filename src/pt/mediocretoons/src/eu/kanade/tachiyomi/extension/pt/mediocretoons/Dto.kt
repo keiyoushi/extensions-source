@@ -80,11 +80,11 @@ class MangaDetailsDto(
         description = descriptionMarkdown()
         genre = tags.joinToString { it.nome }
         this.status = when (this@MangaDetailsDto.status?.lowercase()) {
-            "em_lancamento" -> SManga.ONGOING
-            "finalizado" -> SManga.COMPLETED
-            "hiato" -> SManga.ON_HIATUS
-            "cancelado" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "em_lancamento" -> SManga.Status.ONGOING
+            "finalizado" -> SManga.Status.COMPLETED
+            "hiato" -> SManga.Status.ON_HIATUS
+            "cancelado" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

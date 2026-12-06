@@ -190,12 +190,12 @@ abstract class MangaReader : KeiSource() {
         return manga
     }
 
-    open fun String?.getStatus(): Int = when (this?.lowercase()) {
-        "ongoing", "publishing", "releasing" -> SManga.ONGOING
-        "completed", "finished" -> SManga.COMPLETED
-        "on-hold", "on_hiatus" -> SManga.ON_HIATUS
-        "canceled", "discontinued" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    open fun String?.getStatus(): SManga.Status = when (this?.lowercase()) {
+        "ongoing", "publishing", "releasing" -> SManga.Status.ONGOING
+        "completed", "finished" -> SManga.Status.COMPLETED
+        "on-hold", "on_hiatus" -> SManga.Status.ON_HIATUS
+        "canceled", "discontinued" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     // ============================== Chapters ==============================

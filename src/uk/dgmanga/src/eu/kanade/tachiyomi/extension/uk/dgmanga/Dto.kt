@@ -77,10 +77,10 @@ class SMangaDto(
             tags?.map { it }?.let { addAll(it) }
         }.joinToString()
         status = when (translationStatus) {
-            "Покинуто" -> SManga.CANCELLED
-            "Завершено" -> SManga.COMPLETED
-            "Перекладається" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "Покинуто" -> SManga.Status.CANCELLED
+            "Завершено" -> SManga.Status.COMPLETED
+            "Перекладається" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

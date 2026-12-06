@@ -82,9 +82,9 @@ abstract class ColorlibAnime : KeiSource() {
             description = element.select("p").text()
             thumbnailUrl = element.toThumbnail()
             status = when (element.select("li:contains(status)").text().substringAfter(" ")) {
-                "Ongoing" -> SManga.ONGOING
-                "Complete" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "Ongoing" -> SManga.Status.ONGOING
+                "Complete" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
         }
     }

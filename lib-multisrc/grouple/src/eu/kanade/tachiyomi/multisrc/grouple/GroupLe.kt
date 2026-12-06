@@ -286,15 +286,15 @@ abstract class GroupLe :
         val translationStatus = details["перевод"] ?: ""
 
         status = when {
-            releaseStatus.contains("продолж") || releaseStatus.contains("начат") -> SManga.ONGOING
+            releaseStatus.contains("продолж") || releaseStatus.contains("начат") -> SManga.Status.ONGOING
 
             releaseStatus.contains("заверш") -> if (translationStatus.contains("заверш")) {
-                SManga.COMPLETED
+                SManga.Status.COMPLETED
             } else {
-                SManga.PUBLISHING_FINISHED
+                SManga.Status.PUBLISHING_FINISHED
             }
-            releaseStatus.contains("приост") || releaseStatus.contains("заморож") -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            releaseStatus.contains("приост") || releaseStatus.contains("заморож") -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
 
         val authorNames = mutableListOf<String>()

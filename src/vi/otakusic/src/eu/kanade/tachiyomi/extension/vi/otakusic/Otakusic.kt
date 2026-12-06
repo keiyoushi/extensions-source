@@ -154,9 +154,9 @@ abstract class Otakusic : KeiSource() {
         description = document.selectFirst("#description")?.text()
         thumbnailUrl = document.selectFirst("img[alt]")?.absUrl("src")
         status = when {
-            document.selectFirst("a[href*='status=ongoing']") != null -> SManga.ONGOING
-            document.selectFirst("a[href*='status=completed']") != null -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            document.selectFirst("a[href*='status=ongoing']") != null -> SManga.Status.ONGOING
+            document.selectFirst("a[href*='status=completed']") != null -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

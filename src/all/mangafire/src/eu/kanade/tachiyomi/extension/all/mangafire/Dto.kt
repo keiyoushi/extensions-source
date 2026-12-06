@@ -85,11 +85,11 @@ class MangaDetailsDto(
             themes?.forEach { add(it.title) }
         }.joinToString()
         status = when (this@MangaDetailsDto.status?.lowercase()) {
-            "releasing" -> SManga.ONGOING
-            "finished" -> SManga.COMPLETED
-            "on_hiatus" -> SManga.ON_HIATUS
-            "discontinued" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "releasing" -> SManga.Status.ONGOING
+            "finished" -> SManga.Status.COMPLETED
+            "on_hiatus" -> SManga.Status.ON_HIATUS
+            "discontinued" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

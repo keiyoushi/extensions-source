@@ -50,10 +50,10 @@ class DetailsDto(
         val originalTitle = tituloOriginal?.takeIf(String::isNotBlank)?.let { "Título original: $it" }
         description = listOfNotNull(synopsis, originalTitle).joinToString("\n\n").ifEmpty { null }
         status = when (this@DetailsDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

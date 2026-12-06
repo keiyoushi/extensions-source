@@ -10,10 +10,10 @@ fun ResponseBody.stringCompat(contentEncoding: String?): String = if (contentEnc
     string()
 }
 
-fun parseStatus(status: String): Int = when (status) {
-    "连载中" -> SManga.ONGOING
-    "已完结" -> SManga.COMPLETED
-    else -> SManga.UNKNOWN
+fun parseStatus(status: String): SManga.Status = when (status) {
+    "连载中" -> SManga.Status.ONGOING
+    "已完结" -> SManga.Status.COMPLETED
+    else -> SManga.Status.UNKNOWN
 }
 
 private val chapterNameRegex = Regex("""(?:连载版?)?(\d[.\d]*)([话卷])?""")

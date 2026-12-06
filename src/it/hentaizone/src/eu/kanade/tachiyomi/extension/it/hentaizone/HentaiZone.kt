@@ -216,7 +216,7 @@ abstract class HentaiZone : KeiSource() {
                     post.contentText.takeIf { it.length >= MIN_DESCRIPTION },
                     PREMIUM_DESCRIPTION.takeIf { premium },
                 ).joinToString("\n\n").ifEmpty { null }
-                status = SManga.COMPLETED
+                status = SManga.Status.COMPLETED
             }
         }
         if (page == null) return SMangaUpdate(manga, chapters)

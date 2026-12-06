@@ -117,7 +117,7 @@ abstract class VerComics : KeiSource() {
             sManga = SManga.create().apply {
                 url = manga.url
                 document.selectFirst(detailsSelector)?.let {
-                    status = SManga.COMPLETED
+                    status = SManga.Status.COMPLETED
                     updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
                     val genreList = document.select(genreSelector)
                     genre = genreList.joinToString { genre ->

@@ -117,7 +117,7 @@ abstract class HentaiRun : KeiSource() {
             .field("Category", info("Category"))
             .field("Pages", select("span:containsOwn(Pages:) + span").text())
             .build()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

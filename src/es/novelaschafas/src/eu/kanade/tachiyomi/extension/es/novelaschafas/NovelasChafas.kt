@@ -96,11 +96,11 @@ abstract class NovelasChafas : KeiSource() {
         thumbnailUrl = body.selectFirst("img")?.absUrl("src")?.toOriginalSize()
         description = body.synopsis()
         status = when (STATUS_REGEX.find(body.text())?.groupValues?.get(1)?.lowercase()) {
-            null -> SManga.UNKNOWN
-            "finalizado" -> SManga.COMPLETED
-            else -> SManga.ONGOING
+            null -> SManga.Status.UNKNOWN
+            "finalizado" -> SManga.Status.COMPLETED
+            else -> SManga.Status.ONGOING
         }
-        updateStrategy = if (status == SManga.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
+        updateStrategy = if (status == SManga.Status.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
     }
 
     // The series pages are written by hand: the synopsis is what comes before the first chapter link

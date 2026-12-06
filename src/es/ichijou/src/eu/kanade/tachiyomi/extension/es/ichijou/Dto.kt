@@ -96,9 +96,9 @@ class WorkDetails(
 }
 
 private fun NamedValue?.toStatus() = when (this?.code) {
-    "finalized" -> SManga.COMPLETED
-    "on-broadcast", "in-translation" -> SManga.ONGOING
-    else -> SManga.UNKNOWN
+    "finalized" -> SManga.Status.COMPLETED
+    "on-broadcast", "in-translation" -> SManga.Status.ONGOING
+    else -> SManga.Status.UNKNOWN
 }
 
 @Serializable

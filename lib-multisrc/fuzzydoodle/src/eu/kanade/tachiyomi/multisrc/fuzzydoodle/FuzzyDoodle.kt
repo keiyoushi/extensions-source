@@ -178,15 +178,15 @@ abstract class FuzzyDoodle : KeiSource() {
         genre = genres.joinToString()
     }
 
-    protected open fun String?.parseStatus(): Int {
-        this ?: return SManga.UNKNOWN
+    protected open fun String?.parseStatus(): SManga.Status {
+        this ?: return SManga.Status.UNKNOWN
 
         return when {
-            listOf("ongoing", "مستمر", "en cours").any { contains(it, true) } -> SManga.ONGOING
-            listOf("dropped", "cancelled", "متوقف").any { contains(it, true) } -> SManga.CANCELLED
-            listOf("completed", "مكتمل", "terminé").any { contains(it, true) } -> SManga.COMPLETED
-            listOf("hiatus").any { contains(it, true) } -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            listOf("ongoing", "مستمر", "en cours").any { contains(it, true) } -> SManga.Status.ONGOING
+            listOf("dropped", "cancelled", "متوقف").any { contains(it, true) } -> SManga.Status.CANCELLED
+            listOf("completed", "مكتمل", "terminé").any { contains(it, true) } -> SManga.Status.COMPLETED
+            listOf("hiatus").any { contains(it, true) } -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

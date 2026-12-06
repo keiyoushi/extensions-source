@@ -50,9 +50,9 @@ abstract class Aurora : KeiSource() {
                     // this will mark every chapter except the last one as completed
                     status =
                         if (chapterIndex >= chapterBlockElements.size - 1) {
-                            SManga.UNKNOWN
+                            SManga.Status.UNKNOWN
                         } else {
-                            SManga.COMPLETED
+                            SManga.Status.COMPLETED
                         }
                     thumbnailUrl = chapterThumbnail
                     initialized = true

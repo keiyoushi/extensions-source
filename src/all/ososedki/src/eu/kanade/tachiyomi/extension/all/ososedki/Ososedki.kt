@@ -132,7 +132,7 @@ abstract class Ososedki : KeiSource() {
                 .distinct()
                 .joinToString()
                 .takeIf(String::isNotBlank)
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
 
@@ -221,7 +221,7 @@ abstract class Ososedki : KeiSource() {
             title = parsedTitle
             thumbnailUrl = selectFirst(ENTRY_IMAGE_SELECTOR)?.imgSrc()
             author = selectFirst(ENTRY_AUTHOR_SELECTOR)?.text()?.trim()?.takeIf(String::isNotBlank)
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
     }

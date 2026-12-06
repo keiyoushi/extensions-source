@@ -136,11 +136,11 @@ private fun genreOf(type: String?, genres: List<GenreNameDto>?) = (listOfNotNull
     .distinct().joinToString().ifEmpty { null }
 
 private fun parseStatus(status: String?) = when (status?.lowercase()) {
-    "ongoing", "on-going" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    "hiatus" -> SManga.ON_HIATUS
-    "cancelled" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+    "ongoing", "on-going" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    "hiatus" -> SManga.Status.ON_HIATUS
+    "cancelled" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }
 
 // The site's author and artist for titles with no credited creators

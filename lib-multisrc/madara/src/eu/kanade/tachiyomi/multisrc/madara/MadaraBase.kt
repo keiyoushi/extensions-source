@@ -233,7 +233,7 @@ abstract class MadaraBase : KeiSource() {
             .altTitles(listOfNotNull(alternative), intl["alt_names_heading"].removeSuffix(":"))
             .build()
         thumbnailUrl = document.selectFirst(mangaDetailsSelectorThumbnail)?.let { processThumbnail(imageFromElement(it)) }
-        status = document.select(mangaDetailsSelectorStatus).lastOrNull()?.text()?.toStatus() ?: SManga.UNKNOWN
+        status = document.select(mangaDetailsSelectorStatus).lastOrNull()?.text()?.toStatus() ?: SManga.Status.UNKNOWN
         val genres = document.select(mangaDetailsSelectorGenre).mapNotNull { element ->
             val href = element.attr("abs:href").takeIf(String::isNotBlank) ?: return@mapNotNull null
             val path = href.toHttpUrl().encodedPath
@@ -570,12 +570,12 @@ abstract class MadaraBase : KeiSource() {
         "abandonné", "заброшено", "annulé",
     )
 
-    protected fun String.toStatus(): Int = when {
-        completedStatus.any { contains(it, true) } -> SManga.COMPLETED
-        ongoingStatus.any { contains(it, true) } -> SManga.ONGOING
-        hiatusStatus.any { contains(it, true) } -> SManga.ON_HIATUS
-        cancelledStatus.any { contains(it, true) } -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    protected fun String.toStatus(): SManga.Status = when {
+        completedStatus.any { contains(it, true) } -> SManga.Status.COMPLETED
+        ongoingStatus.any { contains(it, true) } -> SManga.Status.ONGOING
+        hiatusStatus.any { contains(it, true) } -> SManga.Status.ON_HIATUS
+        cancelledStatus.any { contains(it, true) } -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     protected open val chapterDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH)

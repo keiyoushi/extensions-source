@@ -38,9 +38,9 @@ abstract class ComplexBowler : KeiSource() {
         .select(".project-section:has(a > img)")
         .flatMap { section ->
             val status = when (section.selectFirst("h2")?.text()?.lowercase()) {
-                "ongoing projects" -> SManga.ONGOING
-                "completed projects" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "ongoing projects" -> SManga.Status.ONGOING
+                "completed projects" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             section.select("a:has(> img)").map { link ->
                 SManga.create().apply {
@@ -88,7 +88,7 @@ abstract class ComplexBowler : KeiSource() {
                 .build()
             thumbnailUrl = project.thumbnailUrl
             status = project.status
-            updateStrategy = if (status == SManga.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
+            updateStrategy = if (status == SManga.Status.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
         }
         SMangaUpdate(details, section.select(CHAPTER_SELECTOR).map { it.toSChapter() })
     }

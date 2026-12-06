@@ -96,10 +96,10 @@ abstract class UzayManga : KeiSource() {
             description = svelte.resolveString(seriesObj, "description")
 
             status = when (svelte.resolveInt(seriesObj, "status")) {
-                1 -> SManga.ONGOING
-                2 -> SManga.COMPLETED
-                3 -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                1 -> SManga.Status.ONGOING
+                2 -> SManga.Status.COMPLETED
+                3 -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
 
             val resolvedCatArray = svelte.resolveArray(seriesObj, "resolvedCategories")

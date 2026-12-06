@@ -95,9 +95,9 @@ abstract class DogeManga : KeiSource() {
         thumbnailUrl = card.selectFirst("img.site-manga__cover-image")?.absUrl("src")
         val info = card.selectFirst("small")?.text().orEmpty()
         status = when {
-            "status: Ongoing" in info -> SManga.ONGOING
-            "status: Finished" in info -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "status: Ongoing" in info -> SManga.Status.ONGOING
+            "status: Finished" in info -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

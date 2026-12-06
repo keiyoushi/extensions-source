@@ -154,9 +154,9 @@ abstract class SayManhwa : KeiSource() {
     // The site's placeholder for an unknown author or title
     private fun String.isPlaceholder() = equals("updating", ignoreCase = true)
 
-    private fun String?.toStatus(langPath: String): Int {
+    private fun String?.toStatus(langPath: String): SManga.Status {
         val text = this
-        if (text.isNullOrEmpty()) return SManga.UNKNOWN
+        if (text.isNullOrEmpty()) return SManga.Status.UNKNOWN
 
         val (ongoingWords, completedWords) = when (langPath) {
             "ar" -> listOf("مستمر") to listOf("مكتمل")
@@ -174,9 +174,9 @@ abstract class SayManhwa : KeiSource() {
         }
 
         return when {
-            ongoingWords.any { text.contains(it, ignoreCase = true) } -> SManga.ONGOING
-            completedWords.any { text.contains(it, ignoreCase = true) } -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            ongoingWords.any { text.contains(it, ignoreCase = true) } -> SManga.Status.ONGOING
+            completedWords.any { text.contains(it, ignoreCase = true) } -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

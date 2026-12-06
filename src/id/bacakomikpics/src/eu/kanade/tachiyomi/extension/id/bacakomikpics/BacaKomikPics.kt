@@ -106,9 +106,9 @@ abstract class BacaKomikPics : KeiSource() {
         genre = info.select("a.genre-link").joinToString { it.text() }.ifEmpty { null }
         author = synopsis?.field("Author")
         status = when (synopsis?.field("Status")?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(synopsis?.field("Sinopsis"))

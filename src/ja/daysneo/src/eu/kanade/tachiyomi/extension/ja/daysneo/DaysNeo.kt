@@ -84,9 +84,9 @@ abstract class DaysNeo : KeiSource() {
                 author = card.selectFirst("p.author a")?.text()
                 thumbnailUrl = card.selectFirst("div.img img")?.absUrl("src")
                 status = when (card.selectFirst("p.icon:not(.ml0) span")?.text()) {
-                    "連載中" -> SManga.ONGOING
-                    "完結済み" -> SManga.COMPLETED
-                    else -> SManga.UNKNOWN
+                    "連載中" -> SManga.Status.ONGOING
+                    "完結済み" -> SManga.Status.COMPLETED
+                    else -> SManga.Status.UNKNOWN
                 }
             }
         }

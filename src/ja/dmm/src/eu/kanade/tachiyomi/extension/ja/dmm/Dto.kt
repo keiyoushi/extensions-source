@@ -25,7 +25,7 @@ class DetailsResponse(
             volumes.label?.name?.let { add(it) }
             volumes.category?.name?.let { add(it) }
         }.takeIf { it.isNotEmpty() }?.joinToString()
-        status = if (series.status?.isCompletion == true) SManga.COMPLETED else SManga.ONGOING
+        status = if (series.status?.isCompletion == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = volumes.imageUrls?.pl
     }
 }

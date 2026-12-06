@@ -32,11 +32,11 @@ abstract class MangabzTheme : KeiSource() {
         title = document.selectFirst(Evaluator.Class("detail-info-title"))!!.ownText()
         thumbnailUrl = document.selectFirst(Evaluator.Class("detail-info-cover"))!!.attr("src")
         status = when (details[1].child(0).ownText()) {
-            "连载中" -> SManga.ONGOING
-            "已完结" -> SManga.COMPLETED
-            "連載中" -> SManga.ONGOING
-            "已完結" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载中" -> SManga.Status.ONGOING
+            "已完结" -> SManga.Status.COMPLETED
+            "連載中" -> SManga.Status.ONGOING
+            "已完結" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         author = details[0].children().joinToString { it.ownText() }
         genre = details[2].children().joinToString { it.ownText() }

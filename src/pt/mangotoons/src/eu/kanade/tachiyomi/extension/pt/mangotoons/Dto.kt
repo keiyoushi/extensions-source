@@ -79,9 +79,9 @@ class PageDto(
 )
 
 private fun parseStatus(status: String?) = when (status?.trim()?.lowercase()) {
-    "em andamento", "lançando", "ativo" -> SManga.ONGOING
-    "concluído", "finalizado" -> SManga.COMPLETED
-    "hiato", "pausado" -> SManga.ON_HIATUS
-    "cancelado" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+    "em andamento", "lançando", "ativo" -> SManga.Status.ONGOING
+    "concluído", "finalizado" -> SManga.Status.COMPLETED
+    "hiato", "pausado" -> SManga.Status.ON_HIATUS
+    "cancelado" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }

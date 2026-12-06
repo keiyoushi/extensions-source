@@ -92,11 +92,11 @@ class GenreDto(
 private fun genreOf(type: String?, genres: List<String>) = (listOfNotNull(type?.replaceFirstChar(Char::titlecase)) + genres).takeIf { it.isNotEmpty() }?.joinToString()
 
 private fun statusOf(status: String?) = when (status?.lowercase()) {
-    "ongoing" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    "hiatus" -> SManga.ON_HIATUS
-    "cancelled", "dropped" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+    "ongoing" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    "hiatus" -> SManga.Status.ON_HIATUS
+    "cancelled", "dropped" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }
 
 // Site paths are used as they are when absolute, otherwise under /uploads/

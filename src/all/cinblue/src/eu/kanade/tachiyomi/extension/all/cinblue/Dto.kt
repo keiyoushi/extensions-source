@@ -58,7 +58,7 @@ class BookDto(
             .field("Pages", numPages.toString())
             .altTitles(this@BookDto.title.others)
             .build()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

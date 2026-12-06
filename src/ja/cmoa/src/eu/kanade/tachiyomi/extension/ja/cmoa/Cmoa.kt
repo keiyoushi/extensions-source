@@ -119,7 +119,7 @@ abstract class Cmoa :
                 document.select("div.category_line_f_r_l.genre_detail a").mapTo(this) { it.text() }
             }.joinToString()
             val completed = document.selectFirst("div.volume")?.textOrNull()?.contains("完結")
-            status = if (completed == true) SManga.COMPLETED else SManga.ONGOING
+            status = if (completed == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
             thumbnailUrl = document.selectFirst("div.thumBox img")?.absUrl("src")
         }
 

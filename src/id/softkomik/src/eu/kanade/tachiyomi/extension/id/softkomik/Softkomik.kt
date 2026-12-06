@@ -139,9 +139,9 @@ abstract class Softkomik : KeiSource() {
             description = manga.sinopsis
             genre = manga.genre?.joinToString()
             status = when (manga.status?.lowercase()) {
-                "ongoing" -> SManga.ONGOING
-                "tamat" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "tamat" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             thumbnailUrl = "$coverUrl/${manga.gambar.removePrefix("/")}"
         }

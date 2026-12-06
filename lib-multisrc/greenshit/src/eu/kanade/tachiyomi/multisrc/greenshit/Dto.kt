@@ -98,11 +98,11 @@ class GreenShitMangaDto(
 
         status?.let {
             sManga.status = when (it.name.lowercase()) {
-                "em andamento", "ativo" -> SManga.ONGOING
-                "concluído" -> SManga.COMPLETED
-                "hiato" -> SManga.ON_HIATUS
-                "cancelado" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "em andamento", "ativo" -> SManga.Status.ONGOING
+                "concluído" -> SManga.Status.COMPLETED
+                "hiato" -> SManga.Status.ON_HIATUS
+                "cancelado" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
         }
         return sManga

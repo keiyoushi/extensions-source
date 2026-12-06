@@ -81,10 +81,10 @@ abstract class Omicaso : KeiSource() {
         genre = (document.select(".detail-rating-line a").map { it.text() } + listOfNotNull(document.statValue("Type")))
             .joinToString()
         status = when (document.statValue("Status")?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = buildString {
             document.selectFirst(".synopsis-box p")?.text()?.let { append(it) }

@@ -119,9 +119,9 @@ class GenresDto(
 )
 
 private fun parseStatus(status: String?) = when (status?.lowercase()) {
-    "ongoing" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    else -> SManga.UNKNOWN
+    "ongoing" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    else -> SManga.Status.UNKNOWN
 }
 
 // The site's author and artist for titles with no credited creators

@@ -96,11 +96,11 @@ abstract class ManhwaShot :
         thumbnailUrl = selectFirst(".series-cover img")?.absUrl("src")?.toFullSizeCover()
         genre = select(".series-genres a.genre-tag").joinToString { it.text() }.ifEmpty { null }
         status = when (selectFirst(".series-badges a[href*=estado=]")?.absUrl("href")?.toHttpUrl()?.queryParameter("estado")) {
-            "on-going" -> SManga.ONGOING
-            "end" -> SManga.COMPLETED
-            "on-hold" -> SManga.ON_HIATUS
-            "canceled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "on-going" -> SManga.Status.ONGOING
+            "end" -> SManga.Status.COMPLETED
+            "on-hold" -> SManga.Status.ON_HIATUS
+            "canceled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         val votes = selectFirst(".rate-meta")?.ownText()?.filter(Char::isDigit)?.toIntOrNull() ?: 0
         description = MarkdownDescription.Builder()

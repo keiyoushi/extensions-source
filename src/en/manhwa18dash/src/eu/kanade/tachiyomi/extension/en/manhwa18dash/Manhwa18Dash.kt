@@ -153,9 +153,9 @@ abstract class Manhwa18Dash : KeiSource() {
         // Status and release year follow the genres
         val tags = select("#mangaGenres span.tag").map { it.text().lowercase() }
         status = when {
-            "ongoing" in tags -> SManga.ONGOING
-            "completed" in tags -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" in tags -> SManga.Status.ONGOING
+            "completed" in tags -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         val votes = selectFirst("#ratingVotes")?.text()?.toIntOrNull() ?: 0
         val rating = selectFirst("#ratingScoreBadge")?.text()?.toDoubleOrNull()?.takeIf { votes > 0 }

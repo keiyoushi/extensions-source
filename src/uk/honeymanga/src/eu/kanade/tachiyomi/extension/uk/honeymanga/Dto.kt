@@ -73,11 +73,11 @@ class CompleteMangaDto(
         artist = artists?.joinToString()
         author = authors?.joinToString()
         status = when (titleStatus.orEmpty()) {
-            "Онґоїнґ" -> SManga.ONGOING
-            "Завершено" -> SManga.COMPLETED
-            "Покинуто" -> SManga.CANCELLED
-            "Призупинено" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "Онґоїнґ" -> SManga.Status.ONGOING
+            "Завершено" -> SManga.Status.COMPLETED
+            "Покинуто" -> SManga.Status.CANCELLED
+            "Призупинено" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

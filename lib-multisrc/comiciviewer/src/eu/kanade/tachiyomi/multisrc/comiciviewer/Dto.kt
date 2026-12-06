@@ -104,7 +104,7 @@ class SeriesSummary(
             ?.joinToString("\n") { node -> node.children.joinToString("") { it.resolveText().orEmpty() } }
         genre = tag?.joinToString { it.name }
         thumbnailUrl = images?.firstOrNull()?.url
-        status = if (isCompleted == true) SManga.COMPLETED else SManga.ONGOING
+        status = if (isCompleted == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }
 

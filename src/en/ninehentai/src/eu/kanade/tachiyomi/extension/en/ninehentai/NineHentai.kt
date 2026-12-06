@@ -90,7 +90,7 @@ abstract class NineHentai : KeiSource() {
             manga.apply {
                 title = info.select("h1").text()
                 thumbnailUrl = manga.url.substringAfter("/g/").substringBefore("/").toIntOrNull()?.let(::coverUrl) ?: thumbnailUrl
-                status = SManga.COMPLETED
+                status = SManga.Status.COMPLETED
                 artist = info.selectTextOrNull("div.field-name:contains(Artist:) a.tag")
                 author = info.selectTextOrNull("div.field-name:contains(Group:) a.tag") ?: "Unknown circle"
                 genre = info.selectTextOrNull("div.field-name:contains(Tag:) a.tag")

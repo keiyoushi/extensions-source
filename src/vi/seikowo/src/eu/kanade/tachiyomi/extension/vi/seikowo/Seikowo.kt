@@ -348,11 +348,11 @@ abstract class Seikowo : KeiSource() {
 
     private fun parseDate(date: String?): Long = date?.let(Instant::parseOrNull)?.toEpochMilliseconds() ?: 0L
 
-    private fun parseStatus(status: String?): Int = when {
-        status == null -> SManga.UNKNOWN
-        "complete" in status.lowercase(Locale.ROOT) -> SManga.COMPLETED
-        "ongoing" in status.lowercase(Locale.ROOT) -> SManga.ONGOING
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when {
+        status == null -> SManga.Status.UNKNOWN
+        "complete" in status.lowercase(Locale.ROOT) -> SManga.Status.COMPLETED
+        "ongoing" in status.lowercase(Locale.ROOT) -> SManga.Status.ONGOING
+        else -> SManga.Status.UNKNOWN
     }
 
     private suspend fun fetchFeedEntry(postId: String): FeedEntryDto {

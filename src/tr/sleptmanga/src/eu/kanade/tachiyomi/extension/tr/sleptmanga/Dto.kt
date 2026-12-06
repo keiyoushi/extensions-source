@@ -24,10 +24,10 @@ class SeriesDto(
             thumbnailUrl = if (it.startsWith("http")) it else baseUrl + it
         }
         this.status = when (this@SeriesDto.status) {
-            "Devam Ediyor" -> SManga.ONGOING
-            "Tamamlandı" -> SManga.COMPLETED
-            "Ara Verildi" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "Devam Ediyor" -> SManga.Status.ONGOING
+            "Tamamlandı" -> SManga.Status.COMPLETED
+            "Ara Verildi" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         genre = genres.joinToString()
         author = owner?.username

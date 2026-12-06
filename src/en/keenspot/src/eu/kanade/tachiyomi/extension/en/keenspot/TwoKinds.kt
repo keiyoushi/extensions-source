@@ -25,7 +25,7 @@ abstract class TwoKinds : KeiSource() {
         thumbnailUrl = "https://dummyimage.com/768x994/000/ffffff.jpg&text=$title"
         artist = "Tom Fischbach"
         author = "Tom Fischbach"
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
         url = "1"
     }
 
@@ -34,7 +34,7 @@ abstract class TwoKinds : KeiSource() {
         thumbnailUrl = "https://dummyimage.com/768x994/000/ffffff.jpg&text=$title"
         artist = "Tom Fischbach"
         author = "Tom Fischbach"
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
         url = "20"
     }
 

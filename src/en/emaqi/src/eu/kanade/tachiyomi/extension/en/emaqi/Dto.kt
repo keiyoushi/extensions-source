@@ -157,7 +157,7 @@ class ComicDetails(
             }
         }
         genre = genres?.joinToString { it.name }
-        status = if (completed == true) SManga.COMPLETED else SManga.ONGOING
+        status = if (completed == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = cover?.url
         memo = buildJsonObject {
             put("slug", slug)

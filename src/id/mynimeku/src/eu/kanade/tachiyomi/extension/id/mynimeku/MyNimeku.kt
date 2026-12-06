@@ -115,9 +115,9 @@ abstract class MyNimeku : KeiSource() {
             .joinToString()
             .ifEmpty { null }
         status = when (document.tableValue("Status")?.lowercase()) {
-            "on-going" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "on-going" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".komik-series-entry"))

@@ -187,9 +187,9 @@ abstract class Acgn : KeiSource() {
             this.title = title
             author = field("漫畫作者")?.select("a")?.joinToString { it.text() }?.takeIf { it.isNotEmpty() }
             status = when (field("漫畫狀態")?.text()) {
-                "連載中" -> SManga.ONGOING
-                "已完結" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "連載中" -> SManga.Status.ONGOING
+                "已完結" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             genre = listOfNotNull(field("漫畫類型")?.textOrNull())
                 .plus(field("漫畫分類")?.select("a")?.map { it.text() }.orEmpty())

@@ -76,10 +76,10 @@ abstract class MangaPill : KeiSource() {
         return SMangaUpdate(details, chapterList)
     }
 
-    private fun parseStatus(element: String): Int = when {
-        element.lowercase(Locale.ENGLISH).contains("publishing") -> SManga.ONGOING
-        element.lowercase(Locale.ENGLISH).contains("finished") -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(element: String): SManga.Status = when {
+        element.lowercase(Locale.ENGLISH).contains("publishing") -> SManga.Status.ONGOING
+        element.lowercase(Locale.ENGLISH).contains("finished") -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

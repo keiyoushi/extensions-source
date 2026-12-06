@@ -26,7 +26,7 @@ class Post(
         title = Parser.unescapeEntities(postTitle.rendered, false)
         genre = categories.mapNotNull { id -> CATEGORIES.find { it.id == id }?.name }.joinToString().ifEmpty { null }
         thumbnailUrl = imageUrls(baseUrl).firstOrNull()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

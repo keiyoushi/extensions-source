@@ -24,7 +24,7 @@ abstract class CloneManga : KeiSource() {
                 title = element.select("h3").first()!!.text()
                 artist = "Dan Kim"
                 author = "Dan Kim"
-                status = SManga.UNKNOWN
+                status = SManga.Status.UNKNOWN
                 url = "/" + element.select("a").first()!!.attr("href").removePrefix("/")
                 description = element.select("h4").first()?.text() ?: ""
                 thumbnailUrl = "$baseUrl/" + attr.substring(

@@ -68,10 +68,10 @@ abstract class CManhua : KeiSource() {
             title = document.selectFirst("#MainContent_lblTitle")!!.text()
             author = document.selectFirst("#MainContent_lblAuthor")?.text()
             status = when (document.selectFirst("#MainContent_lblStatus")?.text()?.lowercase(Locale.ROOT)) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                "hiatus" -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "hiatus" -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
             genre = document.select(".cd-tag").joinToString { it.text() }
             description = buildString {

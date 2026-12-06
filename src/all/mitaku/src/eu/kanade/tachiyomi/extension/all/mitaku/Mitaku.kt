@@ -114,7 +114,7 @@ abstract class Mitaku : KeiSource() {
             .filter { it.isNotEmpty() }
             .joinToString()
 
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         initialized = true
     }

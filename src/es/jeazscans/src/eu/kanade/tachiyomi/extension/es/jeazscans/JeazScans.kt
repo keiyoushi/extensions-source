@@ -105,11 +105,11 @@ abstract class JeazScans : KeiSource() {
         val statusText = document.selectFirst("span.status-badge")?.text().orEmpty().lowercase()
         if (statusText.isNotEmpty()) {
             status = when {
-                statusText.contains("complet") -> SManga.COMPLETED
-                arrayOf("pausa", "hiato").any { statusText.contains(it) } -> SManga.ON_HIATUS
-                arrayOf("cancel", "aband").any { statusText.contains(it) } -> SManga.CANCELLED
-                arrayOf("cultivo", "curso", "ongoing", "emision").any { statusText.contains(it) } -> SManga.ONGOING
-                else -> SManga.UNKNOWN
+                statusText.contains("complet") -> SManga.Status.COMPLETED
+                arrayOf("pausa", "hiato").any { statusText.contains(it) } -> SManga.Status.ON_HIATUS
+                arrayOf("cancel", "aband").any { statusText.contains(it) } -> SManga.Status.CANCELLED
+                arrayOf("cultivo", "curso", "ongoing", "emision").any { statusText.contains(it) } -> SManga.Status.ONGOING
+                else -> SManga.Status.UNKNOWN
             }
         }
     }

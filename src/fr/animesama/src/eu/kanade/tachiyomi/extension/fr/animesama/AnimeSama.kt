@@ -110,10 +110,10 @@ abstract class AnimeSama : KeiSource() {
         status = parseStatus(document.selectFirst("dl.oe-infos dt:contains(Statut) + dd")?.text())
     }
 
-    private fun parseStatus(status: String?): Int = when (status?.lowercase()) {
-        "en cours" -> SManga.ONGOING
-        "terminé" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase()) {
+        "en cours" -> SManga.Status.ONGOING
+        "terminé" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     // ========================= Chapters =========================

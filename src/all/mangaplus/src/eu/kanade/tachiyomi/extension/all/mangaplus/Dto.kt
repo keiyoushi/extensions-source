@@ -136,9 +136,9 @@ class TitleDetailView(
             .filterNot(String?::isNullOrEmpty)
             .joinToString()
         status = when (titleLabels?.releaseSchedule) {
-            SCHEDULE_COMPLETED, SCHEDULE_ONE_SHOT -> SManga.COMPLETED
-            SCHEDULE_HIATUS -> SManga.ON_HIATUS
-            else -> if (nonAppearanceInfo.contains(HIATUS_REGEX)) SManga.ON_HIATUS else SManga.ONGOING
+            SCHEDULE_COMPLETED, SCHEDULE_ONE_SHOT -> SManga.Status.COMPLETED
+            SCHEDULE_HIATUS -> SManga.Status.ON_HIATUS
+            else -> if (nonAppearanceInfo.contains(HIATUS_REGEX)) SManga.Status.ON_HIATUS else SManga.Status.ONGOING
         }
     }
 

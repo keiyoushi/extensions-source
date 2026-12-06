@@ -120,9 +120,9 @@ abstract class Manhwaz : KeiSource() {
             .takeUnless { it.isNullOrEmpty() }
         val statusText = facts["status"]?.text().orEmpty()
         status = when {
-            statusText.contains("ongoing", ignoreCase = true) -> SManga.ONGOING
-            statusText.contains("completed", ignoreCase = true) -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            statusText.contains("ongoing", ignoreCase = true) -> SManga.Status.ONGOING
+            statusText.contains("completed", ignoreCase = true) -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         thumbnailUrl = document.selectFirst("div.series-cover-frame img")?.attr("abs:src")
     }

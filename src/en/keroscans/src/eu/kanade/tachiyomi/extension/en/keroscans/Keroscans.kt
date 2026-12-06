@@ -267,12 +267,12 @@ abstract class Keroscans :
         return "$baseUrl/series/comic/$slug/chapter/$number"
     }
 
-    private fun String?.toSMangaStatus(): Int = when (this) {
-        "Ongoing" -> SManga.ONGOING
-        "Completed" -> SManga.COMPLETED
-        "Hiatus" -> SManga.ON_HIATUS
-        "Cancelled" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun String?.toSMangaStatus(): SManga.Status = when (this) {
+        "Ongoing" -> SManga.Status.ONGOING
+        "Completed" -> SManga.Status.COMPLETED
+        "Hiatus" -> SManga.Status.ON_HIATUS
+        "Cancelled" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     companion object {

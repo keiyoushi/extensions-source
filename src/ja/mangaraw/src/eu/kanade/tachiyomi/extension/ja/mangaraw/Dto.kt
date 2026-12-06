@@ -48,9 +48,9 @@ class MangaDto(
         genre = (genres + tags).map { it.name }.distinct().joinToString()
         status =
             when (this@MangaDto.status?.lowercase()) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
     }
 }

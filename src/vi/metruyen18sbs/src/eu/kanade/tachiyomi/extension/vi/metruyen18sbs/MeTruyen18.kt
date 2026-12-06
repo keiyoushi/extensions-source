@@ -135,10 +135,10 @@ abstract class MeTruyen18 : KeiSource() {
         author = document.selectFirst(".detail-credits p:contains(Tác giả) strong")?.text()?.takeUnless { it in UNKNOWN_AUTHORS }
         genre = document.select(".genre-strip a").joinToString { it.text() }.ifEmpty { null }
         status = when (document.selectFirst(".status-pill")?.text()) {
-            "Đang tiến hành" -> SManga.ONGOING
-            "Hoàn thành" -> SManga.COMPLETED
-            "Tạm ngưng" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "Đang tiến hành" -> SManga.Status.ONGOING
+            "Hoàn thành" -> SManga.Status.COMPLETED
+            "Tạm ngưng" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(document.selectFirst(".detail-stats strong")?.text()?.toDoubleOrNull(), max = 5)

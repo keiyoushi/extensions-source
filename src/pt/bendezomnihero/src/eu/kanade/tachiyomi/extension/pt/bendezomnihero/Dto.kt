@@ -42,7 +42,7 @@ class BloggerEntry(
         url = postPath()
         title = this@BloggerEntry.title.text.ifBlank { error("Post at ${postPath()} has no title") }
         thumbnailUrl = firstImageUrl()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

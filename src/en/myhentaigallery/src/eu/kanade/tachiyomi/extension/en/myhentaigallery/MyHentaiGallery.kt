@@ -142,7 +142,7 @@ abstract class MyHentaiGallery : KeiSource() {
                 ).joinToString()
             artist = artists.joinToString()
             thumbnailUrl = document.selectFirst(".comic-listing .comic-inner img")?.absUrl("src")?.encodeSpaces()
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             description = buildString {
                 info.select("div:containsOwn(groups) a")
                     .takeIf { it.isNotEmpty() }

@@ -108,10 +108,10 @@ abstract class Jjaptoon : KeiSource() {
             .build()
         genre = badges.drop(1).filterNot { it in DAYS }.joinToString().ifEmpty { null }
         status = when (badges.firstOrNull()) {
-            "연재" -> SManga.ONGOING
-            "완결" -> SManga.COMPLETED
-            "휴재" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "연재" -> SManga.Status.ONGOING
+            "완결" -> SManga.Status.COMPLETED
+            "휴재" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

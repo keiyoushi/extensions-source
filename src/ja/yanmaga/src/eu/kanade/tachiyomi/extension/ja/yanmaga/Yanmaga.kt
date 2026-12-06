@@ -162,9 +162,9 @@ abstract class Yanmaga :
                     genre = document.select(".detailv2-tag .ga-tag").joinToString { it.text() }
                     thumbnailUrl = document.selectFirst(".detailv2-thumbnail-image img")?.absUrl("src")?.toThumbnail()
                     status = if (document.selectFirst(".detailv2-link-note") != null) {
-                        SManga.ONGOING
+                        SManga.Status.ONGOING
                     } else {
-                        SManga.COMPLETED
+                        SManga.Status.COMPLETED
                     }
                 }
             }

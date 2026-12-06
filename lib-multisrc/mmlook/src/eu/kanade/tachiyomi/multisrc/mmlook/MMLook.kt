@@ -155,9 +155,9 @@ abstract class MMLook : KeiSource() {
                 "标 签：" -> genre = value.replace(" ", ", ")
 
                 "状 态：" -> status = when (value) {
-                    "连载中" -> SManga.ONGOING
-                    "已完结" -> SManga.COMPLETED
-                    else -> SManga.UNKNOWN
+                    "连载中" -> SManga.Status.ONGOING
+                    "已完结" -> SManga.Status.COMPLETED
+                    else -> SManga.Status.UNKNOWN
                 }
 
                 else -> throw Exception("未知字段：$key")

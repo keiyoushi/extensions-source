@@ -115,7 +115,7 @@ abstract class PornComix : KeiSource() {
             manga.genre = tags.joinToString()
         }
 
-        manga.status = SManga.COMPLETED
+        manga.status = SManga.Status.COMPLETED
         manga.updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
 
         return manga

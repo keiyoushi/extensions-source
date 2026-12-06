@@ -111,7 +111,7 @@ abstract class MusicBookJp :
         thumbnailUrl = selectFirst("img.copy-guard-image[src*=comicsp.file]")?.coverUrl()
         author = selectFirst("article.main a[href*=authorDetails]")?.textOrNull()
         genre = select("section.series-additional-section a[href*=genreDetails]").joinToString { it.text() }.ifEmpty { null }
-        status = if (selectFirst("article.main span.completed-flag") != null) SManga.COMPLETED else SManga.ONGOING
+        status = if (selectFirst("article.main span.completed-flag") != null) SManga.Status.COMPLETED else SManga.Status.ONGOING
         description = MarkdownDescription.Builder()
             .description(selectFirst("section.series-outline-section p.text"))
             .field("Publisher", selectFirst("section.series-additional-section a[href*=publisherDetails]")?.textOrNull())

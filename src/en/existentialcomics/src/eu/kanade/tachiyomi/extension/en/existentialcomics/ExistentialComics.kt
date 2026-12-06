@@ -21,7 +21,7 @@ abstract class ExistentialComics : KeiSource() {
             title = "Existential Comics"
             artist = "Corey Mohler"
             author = "Corey Mohler"
-            status = SManga.ONGOING
+            status = SManga.Status.ONGOING
             url = "/archive/byDate"
             description = "A philosophy comic about the inevitable anguish of living a brief life in an absurd world. Also Jokes."
             thumbnailUrl = "https://i.ibb.co/pykMVYM/existential-comics.png"

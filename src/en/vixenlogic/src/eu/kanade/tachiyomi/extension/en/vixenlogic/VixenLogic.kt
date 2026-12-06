@@ -22,7 +22,7 @@ abstract class VixenLogic : KeiSource() {
         title = "Vixen Logic"
         thumbnailUrl = "$baseUrl/wp-content/uploads/2026/06/VL_Cover_Toocheke.png"
         author = "tootaloo and foxboy83"
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
         url = "/"
         initialized = true
     }

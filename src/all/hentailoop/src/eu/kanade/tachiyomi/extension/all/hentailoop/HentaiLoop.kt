@@ -319,7 +319,7 @@ abstract class HentaiLoop : KeiSource() {
             title = document.selectFirst(".manga-title")!!.text()
             author = document.select(".manga-term-content a[href*=/artists/]").eachText().joinToString()
             artist = author
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             thumbnailUrl = document.selectFirst(".manga-thumb img")?.imgAttr()
             description = buildString {

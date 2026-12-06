@@ -118,11 +118,11 @@ abstract class OTranslations : KeiSource() {
             info("Tags")?.select("span")?.eachText()?.let(::addAll)
         }.distinct().takeIf { it.isNotEmpty() }?.joinToString()
         status = when (info("Status")?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled", "dropped" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled", "dropped" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         thumbnailUrl = document.selectFirst("[data-cover-open] img")?.absUrl("src")
         description = buildList {

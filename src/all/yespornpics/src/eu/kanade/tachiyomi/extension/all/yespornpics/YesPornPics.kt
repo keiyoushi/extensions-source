@@ -93,7 +93,7 @@ abstract class YesPornPics : KeiSource() {
             genre = tags?.select("h6 a")?.joinToString { it.text() }?.ifEmpty { null }
             description = MarkdownDescription.Builder().info("${photos.size} photos").build()
             this.thumbnailUrl = thumbnailUrl ?: photos.firstOrNull()?.selectFirst("img")?.absUrl("src")
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
     }

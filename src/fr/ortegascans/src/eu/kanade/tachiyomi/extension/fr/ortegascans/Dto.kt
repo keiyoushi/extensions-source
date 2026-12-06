@@ -105,10 +105,10 @@ class ImageDto(
     val url: String,
 )
 
-private fun parseStatus(status: String?): Int = when (status?.lowercase()) {
-    "en cours", "ongoing" -> SManga.ONGOING
-    "terminé", "complete" -> SManga.COMPLETED
-    "en pause", "on hold" -> SManga.ON_HIATUS
-    "annulé", "canceled" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase()) {
+    "en cours", "ongoing" -> SManga.Status.ONGOING
+    "terminé", "complete" -> SManga.Status.COMPLETED
+    "en pause", "on hold" -> SManga.Status.ON_HIATUS
+    "annulé", "canceled" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }

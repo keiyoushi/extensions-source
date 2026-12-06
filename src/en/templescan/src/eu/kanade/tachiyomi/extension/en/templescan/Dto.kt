@@ -36,11 +36,11 @@ class ReaderPage(val pages: List<String>)
 fun String.withoutRating() = replace(RATING, " ").trim().ifEmpty { null }
 
 fun parseStatus(status: String?) = when (status?.lowercase()) {
-    "ongoing" -> SManga.ONGOING
-    "hiatus" -> SManga.ON_HIATUS
-    "completed" -> SManga.COMPLETED
-    "canceled", "dropped" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+    "ongoing" -> SManga.Status.ONGOING
+    "hiatus" -> SManga.Status.ON_HIATUS
+    "completed" -> SManga.Status.COMPLETED
+    "canceled", "dropped" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }
 
 /** schema.org `ComicSeries` JSON-LD block embedded in the detail page. */

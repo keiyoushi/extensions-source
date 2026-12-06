@@ -101,11 +101,11 @@ abstract class ManhuaPlusTop : KeiSource() {
         author = info.select("li.author p.col-xs-8 a").joinToString { it.text() }.ifEmpty { null }
         genre = info.select("li.kind p.col-xs-8 a").joinToString { it.text() }.ifEmpty { null }
         status = when (info.selectFirst("li.status p.col-xs-8")?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "on-hold" -> SManga.ON_HIATUS
-            "canceled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "on-hold" -> SManga.Status.ON_HIATUS
+            "canceled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         thumbnailUrl = info.selectFirst("div.col-image img")?.imageUrl()
         description = MarkdownDescription.Builder()

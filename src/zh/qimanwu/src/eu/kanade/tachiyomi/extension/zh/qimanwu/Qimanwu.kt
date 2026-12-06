@@ -96,9 +96,9 @@ abstract class Qimanwu : MCCMSWeb() {
         author = fields["作者"]?.ownText()?.substringAfter('：')?.toAuthor()
         genre = fields["类别"]?.select("a")?.joinToString { it.text() }?.ifEmpty { null }
         status = when (fields["状态"]?.ownText()?.substringAfter('：')) {
-            "连载", "连载中" -> SManga.ONGOING
-            "完结", "已完结" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载", "连载中" -> SManga.Status.ONGOING
+            "完结", "已完结" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(info.selectFirst("p.content")?.textOrNull())

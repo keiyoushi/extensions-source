@@ -98,11 +98,11 @@ abstract class Longjinman : KeiSource() {
             .description(info.selectFirst(".module-info-introduction-content"))
             .build()
         status = when (item("更新：")?.ownText()?.substringBefore(' ')) {
-            "连载中" -> SManga.ONGOING
-            "已完结" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载中" -> SManga.Status.ONGOING
+            "已完结" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
-        updateStrategy = if (status == SManga.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
+        updateStrategy = if (status == SManga.Status.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
     }
 
     private fun parseChapterList(document: Document): List<SChapter> = document.select("a.module-play-list-link").asReversed().map {

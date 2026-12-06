@@ -88,9 +88,9 @@ class InfoTitleDto(
         author = this@InfoTitleDto.author?.takeUnless { it == NONE }
         genre = (listOfNotNull(type) + genres).joinToString().ifEmpty { null }
         status = when (this@InfoTitleDto.status?.lowercase()) {
-            "en emisión" -> SManga.ONGOING
-            "terminado" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "en emisión" -> SManga.Status.ONGOING
+            "terminado" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(puntuation?.replace(',', '.')?.toDoubleOrNull()?.takeIf { votes > 0 }, votes = votes)

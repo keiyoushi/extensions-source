@@ -46,9 +46,9 @@ class Comic(
             region()?.let(::add)
         }.joinToString()
         status = when (isFinished) {
-            true -> SManga.COMPLETED
-            false -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            true -> SManga.Status.COMPLETED
+            false -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
         memo = buildJsonObject { categories?.let { put("category_id", categories.id) } }
         initialized = tags != null

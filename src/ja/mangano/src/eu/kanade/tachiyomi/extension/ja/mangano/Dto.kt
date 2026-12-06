@@ -74,7 +74,7 @@ class Node(
         title = this@Node.title
         thumbnailUrl = coverImage?.url?.toHttpUrl()?.pathSegments?.last()
         description = this@Node.description
-        status = if (isCompleted == true) SManga.COMPLETED else SManga.ONGOING
+        status = if (isCompleted == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         author = user?.displayName
         genre = tags?.joinToString { it.title }
     }

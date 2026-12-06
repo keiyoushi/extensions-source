@@ -33,9 +33,9 @@ class MangaDto(
         artist = artists.cleanNames()
         genre = genres?.withoutTypeTags()?.joinToString()
         status = when (this@MangaDto.status?.lowercase()) {
-            "completed" -> SManga.COMPLETED
-            "ongoing" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "completed" -> SManga.Status.COMPLETED
+            "ongoing" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)

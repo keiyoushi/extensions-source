@@ -224,7 +224,7 @@ abstract class DeviantArt :
             thumbnailUrl = gallery?.selectFirst("img[property=contentUrl]")?.getImgAttr()
                 ?: document.selectFirst("#background-container + div a[data-icon]")?.attr("abs:data-icon")
             artistName?.let { genre = "gallery:$it, by:$it" }
-            status = SManga.ONGOING
+            status = SManga.Status.ONGOING
         }
     }
 
@@ -296,7 +296,7 @@ abstract class DeviantArt :
     }
 
     private fun parseArtDetails(document: Document): SManga = SManga.create().apply {
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
 
         // Update higher resolution thumbnail

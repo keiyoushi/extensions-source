@@ -185,9 +185,9 @@ abstract class MangaBahcesi : KeiSource() {
 
         val badges = document.select("div.manga-detail__badges span").text().lowercase()
         status = when {
-            badges.contains("devam ediyor") -> SManga.ONGOING
-            badges.contains("tamamlandı") -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            badges.contains("devam ediyor") -> SManga.Status.ONGOING
+            badges.contains("tamamlandı") -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
         val genres = document.select("div.manga-detail__genres a").map { it.text() }

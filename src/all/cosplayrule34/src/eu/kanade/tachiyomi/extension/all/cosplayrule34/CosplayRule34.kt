@@ -158,7 +158,7 @@ abstract class CosplayRule34 : KeiSource() {
         author = select("a.btn[href^=/model/]").eachText().distinct().joinToString().ifEmpty { null }
         genre = select("a.btn[href^=/cosplay/], a.btn[href^=/fandom/]").eachText().distinct().joinToString().ifEmpty { null }
         description = selectFirst(".accordion-body")?.text()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

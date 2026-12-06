@@ -106,7 +106,7 @@ abstract class SuperHQ : KeiSource() {
         description = MarkdownDescription.Builder()
             .description(document.summary())
             .build()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

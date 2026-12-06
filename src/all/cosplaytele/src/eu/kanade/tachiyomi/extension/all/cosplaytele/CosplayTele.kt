@@ -146,7 +146,7 @@ abstract class CosplayTele : KeiSource() {
         title = document.selectFirst(".entry-title")?.text() ?: throw Exception("Title is mandatory")
         description = title
         genre = getTags(document).joinToString(", ") { it.first }
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
     }
 
     private fun getTags(document: Element): List<Pair<String, String>> = document.select("#main a").filter { a ->

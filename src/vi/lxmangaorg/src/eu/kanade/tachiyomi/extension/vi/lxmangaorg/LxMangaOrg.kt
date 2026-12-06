@@ -134,9 +134,9 @@ abstract class LxMangaOrg : KeiSource() {
         genre = metadata.joinToString().ifBlank { null }
         thumbnailUrl = document.selectFirst("img.img-thumbnail[alt]")?.absUrl("src")
         status = when {
-            "đã hoàn thành" in statusText -> SManga.COMPLETED
-            "đang tiến hành" in statusText -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "đã hoàn thành" in statusText -> SManga.Status.COMPLETED
+            "đang tiến hành" in statusText -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 

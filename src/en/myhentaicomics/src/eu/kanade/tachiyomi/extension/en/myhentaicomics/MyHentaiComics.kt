@@ -116,7 +116,7 @@ abstract class MyHentaiComics : KeiSource() {
             title = descriptionDiv?.selectFirst("h1")?.text() ?: title
             thumbnailUrl = document.selectFirst("div.comic-cover img")?.absUrl("src")?.encodeSpaces()
             genre = (categories + artists + groups).joinToString(", ")
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             description = buildString {
                 if (artists.isNotEmpty()) appendLine("Artists: ${artists.joinToString(", ")}")
                 if (groups.isNotEmpty()) appendLine("Groups: ${groups.joinToString(", ")}")

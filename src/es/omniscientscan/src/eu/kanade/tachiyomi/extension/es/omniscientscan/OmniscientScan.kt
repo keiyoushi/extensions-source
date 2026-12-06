@@ -109,11 +109,11 @@ abstract class OmniscientScan : KeiSource() {
         genre = detail("Género")?.split(",")?.mapNotNull { it.trim().ifEmpty { null } }?.joinToString()?.ifEmpty { null }
         status = selectFirst(".fx-dl div:has(dt:containsOwn(Estado)) .ok")?.let {
             when {
-                it.hasClass("end") -> SManga.COMPLETED
-                it.hasClass("pause") -> SManga.ON_HIATUS
-                else -> SManga.ONGOING
+                it.hasClass("end") -> SManga.Status.COMPLETED
+                it.hasClass("pause") -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.ONGOING
             }
-        } ?: SManga.UNKNOWN
+        } ?: SManga.Status.UNKNOWN
         description = MarkdownDescription.Builder()
             .rating(selectFirst(".fx-stats [data-rt-score]")?.text()?.toDoubleOrNull(), max = 5, votes = selectFirst(".fx-stats [data-rt-votes]")?.text()?.toIntOrNull())
             .info(detail("Tipo"), detail("Publicado"))

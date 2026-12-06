@@ -580,7 +580,7 @@ abstract class LectorXd : KeiSource() {
 
     private fun parseStatus(
         document: Document,
-    ): Int {
+    ): SManga.Status {
         val text = document
             .selectFirst("h1")
             ?.parent()
@@ -591,16 +591,16 @@ abstract class LectorXd : KeiSource() {
 
         return when {
             "completado" in text -> {
-                SManga.COMPLETED
+                SManga.Status.COMPLETED
             }
 
             "en emisión" in text ||
                 "en emision" in text -> {
-                SManga.ONGOING
+                SManga.Status.ONGOING
             }
 
             else -> {
-                SManga.UNKNOWN
+                SManga.Status.UNKNOWN
             }
         }
     }

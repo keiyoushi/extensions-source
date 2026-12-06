@@ -50,7 +50,7 @@ class Manga(
         description = "${Jsoup.parse(this@Manga.description).text()}\n\n$otherName"
         thumbnailUrl = this@Manga.cover
         genre = this@Manga.genres?.split(",")?.joinToString { it.trim() }
-        status = if (mStatus == 1) SManga.COMPLETED else SManga.ONGOING
+        status = if (mStatus == 1) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }
 
@@ -85,7 +85,7 @@ class MangaEntry(
         description = "${Jsoup.parse(this@MangaEntry.description).text()}\n\n$otherName"
         thumbnailUrl = this@MangaEntry.cover
         genre = this@MangaEntry.genres?.joinToString { it.trim() }
-        status = if (mStatus == 1) SManga.COMPLETED else SManga.ONGOING
+        status = if (mStatus == 1) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }
 

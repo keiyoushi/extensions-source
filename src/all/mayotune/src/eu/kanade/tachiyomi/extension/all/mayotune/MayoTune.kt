@@ -82,12 +82,12 @@ abstract class MayoTune : KeiSource() {
             description = document.selectFirst(".text-lg")?.text()
             genre = document.selectFirst("span.text-sm:nth-child(2)")?.text()?.replace("•", ",")
             status = when (statusText) {
-                "Ongoing" -> SManga.ONGOING
-                "Completed" -> SManga.COMPLETED
-                "Cancelled" -> SManga.CANCELLED
-                "Hiatus" -> SManga.ON_HIATUS
-                "Finished" -> SManga.PUBLISHING_FINISHED
-                else -> SManga.UNKNOWN
+                "Ongoing" -> SManga.Status.ONGOING
+                "Completed" -> SManga.Status.COMPLETED
+                "Cancelled" -> SManga.Status.CANCELLED
+                "Hiatus" -> SManga.Status.ON_HIATUS
+                "Finished" -> SManga.Status.PUBLISHING_FINISHED
+                else -> SManga.Status.UNKNOWN
             }
             thumbnailUrl = document.selectFirst("img.object-contain")?.absUrl("src")
                 ?.ifEmpty { source.thumbnailUrl }

@@ -146,11 +146,11 @@ abstract class LeerCapitulo : KeiSource() {
         .mapIndexed { i, img -> Page(i, imageUrl = img.absUrl("data-src")) }
 
     private fun String?.toStatus() = when (this) {
-        "Ongoing" -> SManga.ONGOING
-        "Paused" -> SManga.ON_HIATUS
-        "Completed" -> SManga.COMPLETED
-        "Cancelled" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        "Ongoing" -> SManga.Status.ONGOING
+        "Paused" -> SManga.Status.ON_HIATUS
+        "Completed" -> SManga.Status.COMPLETED
+        "Cancelled" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     companion object {

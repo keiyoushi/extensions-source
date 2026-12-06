@@ -90,7 +90,7 @@ abstract class HentaiNexus :
             }.takeIf { it.isNotEmpty() }
 
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
 
             thumbnailUrl = document.selectFirst("figure.image img")?.attr("src")
         }

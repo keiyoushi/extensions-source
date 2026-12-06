@@ -122,7 +122,7 @@ abstract class MechaComic :
             author = document.select("#js-anchor-defList dt:contains(作家) + dd .p-sepList_item").joinToString { it.text() }
             genre = document.select("#js-anchor-defList dt:contains(ジャンル) + dd a, #js-anchor-defList dt:contains(タグ) + dd a").joinToString { it.text() }
             description = document.selectFirst(".p-bookInfo_summary p")?.textOrNull()
-            status = if (document.selectFirst(".p-bookInfo .c-tag-completed") != null) SManga.COMPLETED else SManga.ONGOING
+            status = if (document.selectFirst(".p-bookInfo .c-tag-completed") != null) SManga.Status.COMPLETED else SManga.Status.ONGOING
             thumbnailUrl = document.selectFirst(".p-bookInfo_jacket img")?.absUrl("src")
         }
 

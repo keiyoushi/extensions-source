@@ -137,12 +137,12 @@ abstract class ThienThaiTruyen : KeiSource() {
         ?.nextElementSibling()
         ?.text()
 
-    private fun parseStatus(status: String?): Int {
-        val normalizedStatus = status?.lowercase() ?: return SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status {
+        val normalizedStatus = status?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            "đang ra" in normalizedStatus -> SManga.ONGOING
-            "hoàn thành" in normalizedStatus -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "đang ra" in normalizedStatus -> SManga.Status.ONGOING
+            "hoàn thành" in normalizedStatus -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

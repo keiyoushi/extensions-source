@@ -68,11 +68,11 @@ class MangaDto(
         artist = this@MangaDto.artist
         genre = genres?.joinToString()
         status = when (this@MangaDto.status?.lowercase()) {
-            "ongoing", "em andamento" -> SManga.ONGOING
-            "completed", "completo" -> SManga.COMPLETED
-            "hiatus", "em hiato" -> SManga.ON_HIATUS
-            "cancelled", "cancelado" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing", "em andamento" -> SManga.Status.ONGOING
+            "completed", "completo" -> SManga.Status.COMPLETED
+            "hiatus", "em hiato" -> SManga.Status.ON_HIATUS
+            "cancelled", "cancelado" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

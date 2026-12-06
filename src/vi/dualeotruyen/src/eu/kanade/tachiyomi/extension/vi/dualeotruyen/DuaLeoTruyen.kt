@@ -115,14 +115,14 @@ abstract class DuaLeoTruyen : KeiSource() {
         ?.text()
         ?.substringAfter(':')
 
-    private fun parseStatus(statusText: String?): Int {
+    private fun parseStatus(statusText: String?): SManga.Status {
         val normalized = statusText?.lowercase(Locale.ROOT)
 
         return when {
-            normalized == null -> SManga.UNKNOWN
-            "hoàn thành" in normalized || "full" in normalized -> SManga.COMPLETED
-            "đang cập nhật" in normalized -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            normalized == null -> SManga.Status.UNKNOWN
+            "hoàn thành" in normalized || "full" in normalized -> SManga.Status.COMPLETED
+            "đang cập nhật" in normalized -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 

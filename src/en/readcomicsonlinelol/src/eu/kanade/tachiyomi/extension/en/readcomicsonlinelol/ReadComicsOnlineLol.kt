@@ -82,7 +82,7 @@ abstract class ReadComicsOnlineLol : KeiSource() {
             val status = async { getStatus(manga.url) }
             // A missing comic answers 200 with an empty page
             val series = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup().series() ?: return@coroutineScope null
-            series.toSManga(status.await() ?: SManga.UNKNOWN).apply {
+            series.toSManga(status.await() ?: SManga.Status.UNKNOWN).apply {
                 this.url = manga.url
                 initialized = true
             }

@@ -160,7 +160,7 @@ abstract class BabeSource : KeiSource() {
                 .links(models, "Models")
                 .build()
             thumbnailUrl = manga.thumbnailUrl ?: document.selectFirst("$PAGE_SELECTOR img")?.absUrl("src")
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {

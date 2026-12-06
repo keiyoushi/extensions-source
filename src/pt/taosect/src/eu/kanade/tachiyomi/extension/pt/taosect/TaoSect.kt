@@ -301,10 +301,10 @@ abstract class TaoSect : KeiSource() {
     )
 
     private fun String.toStatus() = when (this) {
-        "Ativos" -> SManga.ONGOING
-        "Finalizados", "Oneshots" -> SManga.COMPLETED
-        "Cancelados" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        "Ativos" -> SManga.Status.ONGOING
+        "Finalizados", "Oneshots" -> SManga.Status.COMPLETED
+        "Cancelados" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun getCountryList(): List<Tag> = listOf(

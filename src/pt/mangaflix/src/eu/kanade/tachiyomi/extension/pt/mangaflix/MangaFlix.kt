@@ -106,7 +106,7 @@ abstract class MangaFlix : KeiSource() {
             description = details.description
             genre = details.genres.joinToString { it.name }
             author = details.chapters.firstOrNull()?.owners?.firstOrNull()?.name
-            status = SManga.UNKNOWN
+            status = SManga.Status.UNKNOWN
         }
 
         val chapterList = details.chapters.map { chapter ->

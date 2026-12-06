@@ -21,7 +21,7 @@ abstract class Oglaf : KeiSource() {
             title = "Oglaf"
             artist = "Trudy Cooper & Doug Bayne"
             author = "Trudy Cooper & Doug Bayne"
-            status = SManga.ONGOING
+            status = SManga.Status.ONGOING
             url = "/archive/"
             description = "Filth and other Fantastical Things in handy webcomic form."
             thumbnailUrl = "https://i.ibb.co/tzY0VQ9/oglaf.png"

@@ -118,11 +118,11 @@ abstract class AchyManga : KeiSource() {
         author = document.selectFirst("h1 + p")?.text()
         genre = document.select("a.chip[href*=genero=]").joinToString { it.text() }.ifEmpty { null }
         status = when (document.selectFirst(".chip-active")?.text()?.lowercase()) {
-            "en curso", "ongoing" -> SManga.ONGOING
-            "finalizada", "completed" -> SManga.COMPLETED
-            "en pausa", "hiatus" -> SManga.ON_HIATUS
-            "cancelado", "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "en curso", "ongoing" -> SManga.Status.ONGOING
+            "finalizada", "completed" -> SManga.Status.COMPLETED
+            "en pausa", "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelado", "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         thumbnailUrl = document.selectFirst("main img")?.absUrl("src")
         description = MarkdownDescription.Builder()

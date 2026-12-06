@@ -138,10 +138,10 @@ abstract class MirrorKomik : KeiSource() {
             document.selectFirst(".tsinfo .imptdt:contains(Type) a")?.textOrNull()?.let(::add)
         }.joinToString()
         status = when (document.selectFirst(".tsinfo .imptdt:contains(Status) i")?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

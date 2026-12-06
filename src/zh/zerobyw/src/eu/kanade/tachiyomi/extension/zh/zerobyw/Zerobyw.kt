@@ -92,9 +92,9 @@ abstract class Zerobyw : KeiSource() {
             genre = labs.joinToString()
             description = document.selectFirst("p[x-ref=summaryText]")?.html()?.replace("<br>", "")
             status = when {
-                labs.any { it == "连载中" } -> SManga.ONGOING
-                labs.any { it == "已完结" } -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                labs.any { it == "连载中" } -> SManga.Status.ONGOING
+                labs.any { it == "已完结" } -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
         }
         val chapterList = document.select("div.grid a[href*=/view/index.php]").map { element: Element ->

@@ -40,12 +40,12 @@ class EntryDto(
         initialized = true
     }
 
-    private fun String.toStatus(): Int = when (this) {
-        "current" -> SManga.ONGOING
-        "complete" -> SManga.COMPLETED
-        "dropped" -> SManga.CANCELLED
-        "licensed" -> SManga.LICENSED
-        else -> SManga.UNKNOWN
+    private fun String.toStatus(): SManga.Status = when (this) {
+        "current" -> SManga.Status.ONGOING
+        "complete" -> SManga.Status.COMPLETED
+        "dropped" -> SManga.Status.CANCELLED
+        "licensed" -> SManga.Status.LICENSED
+        else -> SManga.Status.UNKNOWN
     }
 
     fun toSChapter(): SChapter = SChapter.create().apply {

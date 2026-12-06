@@ -151,9 +151,9 @@ abstract class Niadd : KeiSource() {
             artist = info?.select("a[href*=artist=]")?.eachText()?.joinToString()?.ifEmpty { null }
             genre = document.select("div.bookside-general-cell [itemprop=genre]").eachText().joinToString().ifEmpty { null }
             status = when (document.selectFirst("span.book-status")?.text()?.lowercase()?.removeSurrounding("(", ")")) {
-                in ONGOING_STATUSES -> SManga.ONGOING
-                in COMPLETED_STATUSES -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                in ONGOING_STATUSES -> SManga.Status.ONGOING
+                in COMPLETED_STATUSES -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             description = MarkdownDescription.Builder()
                 .rating(

@@ -320,10 +320,10 @@ abstract class YuriNeko : KeiSource() {
         memo = memo.withMangaId(manga.id)
     }
 
-    private fun parseStatus(status: String?): Int = when (status) {
-        "ONGOING" -> SManga.ONGOING
-        "COMPLETED" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when (status) {
+        "ONGOING" -> SManga.Status.ONGOING
+        "COMPLETED" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun htmlToText(html: String): String = Jsoup.parseBodyFragment(html, baseUrl).text()

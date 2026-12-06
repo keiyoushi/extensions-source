@@ -204,11 +204,11 @@ abstract class WNACG :
             ?.removePrefix("簡介：")?.trim()?.ifEmpty { null }
         // Collections (合集) carry a chapter count; single galleries don't change
         if (document.selectFirst("div.uwconn label:contains(章節：)") == null) {
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         } else {
             val statusText = document.selectFirst("div.uwconn label:contains(狀態)")?.text().orEmpty()
-            status = if ("連載中" in statusText) SManga.ONGOING else SManga.COMPLETED
+            status = if ("連載中" in statusText) SManga.Status.ONGOING else SManga.Status.COMPLETED
         }
     }
 

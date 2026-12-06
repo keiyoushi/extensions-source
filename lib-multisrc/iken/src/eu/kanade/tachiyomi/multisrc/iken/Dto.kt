@@ -107,10 +107,10 @@ class Manga(
     }.trim()
 
     private fun getStatus() = when (seriesStatus) {
-        "ONGOING", "COMING_SOON", "MASS_RELEASED" -> SManga.ONGOING
-        "COMPLETED" -> SManga.COMPLETED
-        "CANCELLED", "DROPPED" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        "ONGOING", "COMING_SOON", "MASS_RELEASED" -> SManga.Status.ONGOING
+        "COMPLETED" -> SManga.Status.COMPLETED
+        "CANCELLED", "DROPPED" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun getGenres() = buildList {

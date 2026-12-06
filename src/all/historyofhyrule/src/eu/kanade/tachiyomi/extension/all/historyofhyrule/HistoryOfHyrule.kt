@@ -79,7 +79,7 @@ abstract class HistoryOfHyrule : KeiSource() {
                 }
                 .build()
             thumbnailUrl = document.selectFirst("img[src^=pages/]")?.absUrl("src") ?: manga.thumbnailUrl
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val publication = SChapter.create().apply {

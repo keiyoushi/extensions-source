@@ -156,7 +156,7 @@ abstract class SxyPix : KeiSource() {
                 .links(listOfNotNull(uploader), "Uploaded by")
                 .build()
             thumbnailUrl = cover?.mediumUrl ?: manga.thumbnailUrl
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {

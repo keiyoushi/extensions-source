@@ -124,10 +124,10 @@ abstract class DreamManga : KeiSource() {
             .altTitles(selectFirst("header.page__header h2")?.text()?.split(" ; ").orEmpty())
             .build()
         status = when (selectFirst(".page__list > li:has(> div:contains(Release type))")?.ownText()?.lowercase()) {
-            null -> SManga.UNKNOWN
-            "ongoing" -> SManga.ONGOING
-            "completed", "finished" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            null -> SManga.Status.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed", "finished" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

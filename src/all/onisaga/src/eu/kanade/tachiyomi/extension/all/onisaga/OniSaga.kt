@@ -135,11 +135,11 @@ abstract class OniSaga : KeiSource() {
         artist = series.creator.joinToString { it.name }.ifEmpty { null }
         genre = (listOfNotNull(selectFirst("span[data-medium]:not([aria-hidden])")?.text()) + series.genre).joinToString().ifEmpty { null }
         status = when (selectFirst("dt:matchesOwn(^Status$) + dd")?.text()?.lowercase()) {
-            "publishing" -> SManga.ONGOING
-            "publication finished" -> SManga.COMPLETED
-            "publication on hiatus" -> SManga.ON_HIATUS
-            "publication cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "publishing" -> SManga.Status.ONGOING
+            "publication finished" -> SManga.Status.COMPLETED
+            "publication on hiatus" -> SManga.Status.ON_HIATUS
+            "publication cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .markdown(selectFirst("p#synopsis")?.wholeText())

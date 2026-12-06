@@ -110,7 +110,7 @@ abstract class MangaLotus : KeiSource() {
         genre = (categories + document.select(".meta-tags > a"))
             .joinToString { it.text() }
             .ifEmpty { null }
-        status = if (document.selectFirst("article.herald-single.tag-completed-yaoi-manga") != null) SManga.COMPLETED else SManga.UNKNOWN
+        status = if (document.selectFirst("article.herald-single.tag-completed-yaoi-manga") != null) SManga.Status.COMPLETED else SManga.Status.UNKNOWN
     }
 
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()

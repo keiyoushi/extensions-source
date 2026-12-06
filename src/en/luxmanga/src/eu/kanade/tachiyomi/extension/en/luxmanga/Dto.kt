@@ -45,10 +45,10 @@ class Work(
         thumbnailUrl = coverUrl?.takeIf { it.isNotEmpty() }?.let { apiUrl.resolve(it)?.toString() }
         author = this@Work.author?.takeIf { it.isNotBlank() && it != "n/a" }?.replace(" / ", ", ")
         status = when (this@Work.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         genre = (genres.map { it.nameEn } + metadata?.tags.orEmpty())
             .map { tag -> tag.replaceFirstChar { it.uppercase() } }

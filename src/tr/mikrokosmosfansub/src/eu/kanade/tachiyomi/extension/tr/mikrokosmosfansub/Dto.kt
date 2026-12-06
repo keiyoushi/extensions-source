@@ -40,9 +40,9 @@ class SeriesDto(
         artist = this@SeriesDto.artist
         genre = (listOf(type) + genres).joinToString()
         status = when (this@SeriesDto.status) {
-            "Devam Ediyor" -> SManga.ONGOING
-            "Tamamlandı" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "Devam Ediyor" -> SManga.Status.ONGOING
+            "Tamamlandı" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

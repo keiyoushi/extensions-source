@@ -138,10 +138,10 @@ abstract class InManga : KeiSource() {
     }
 
     private fun parseStatus(status: String?) = when {
-        status == null -> SManga.UNKNOWN
-        status.contains("En emisión") -> SManga.ONGOING
-        status.contains("Finalizado") -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        status == null -> SManga.Status.UNKNOWN
+        status.contains("En emisión") -> SManga.Status.ONGOING
+        status.contains("Finalizado") -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     private suspend fun fetchChapterList(manga: SManga): List<SChapter> {

@@ -69,7 +69,7 @@ abstract class PizzaReader : KeiSource() {
             artist = comic.artist
             description = comic.description
             genre = comic.genres.joinToString(", ") { it.name }
-            status = comic.status?.toStatus() ?: SManga.UNKNOWN
+            status = comic.status?.toStatus() ?: SManga.Status.UNKNOWN
             thumbnailUrl = comic.thumbnail
         }
 
@@ -96,14 +96,14 @@ abstract class PizzaReader : KeiSource() {
 
     protected open fun String.toDate(): Long = Instant.parseOrNull(this)?.toEpochMilliseconds() ?: 0L
 
-    protected open fun String.toStatus(): Int = when (take(7)) {
-        "In cors" -> SManga.ONGOING
-        "On goin" -> SManga.ONGOING
-        "Complet" -> SManga.COMPLETED
-        "Conclus" -> SManga.COMPLETED
-        "Conclud" -> SManga.COMPLETED
-        "Licenzi" -> SManga.LICENSED
-        "License" -> SManga.LICENSED
-        else -> SManga.UNKNOWN
+    protected open fun String.toStatus(): SManga.Status = when (take(7)) {
+        "In cors" -> SManga.Status.ONGOING
+        "On goin" -> SManga.Status.ONGOING
+        "Complet" -> SManga.Status.COMPLETED
+        "Conclus" -> SManga.Status.COMPLETED
+        "Conclud" -> SManga.Status.COMPLETED
+        "Licenzi" -> SManga.Status.LICENSED
+        "License" -> SManga.Status.LICENSED
+        else -> SManga.Status.UNKNOWN
     }
 }

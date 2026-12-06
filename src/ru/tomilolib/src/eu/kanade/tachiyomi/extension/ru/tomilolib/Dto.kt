@@ -99,11 +99,11 @@ class ChapterDetailDto(
 
 private const val CDN_URL = "https://tomilolib.s3.regru.cloud"
 
-private fun parseStatus(status: String?): Int = when (status) {
-    "ongoing" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    "pause", "frozen" -> SManga.ON_HIATUS
-    else -> SManga.UNKNOWN
+private fun parseStatus(status: String?): SManga.Status = when (status) {
+    "ongoing" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    "pause", "frozen" -> SManga.Status.ON_HIATUS
+    else -> SManga.Status.UNKNOWN
 }
 
 private fun isLockedNow(freeAt: String?): Boolean {

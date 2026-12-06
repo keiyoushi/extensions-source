@@ -50,9 +50,9 @@ class MangaDto(
         author = this@MangaDto.author
         genre = genres?.joinToString()
         status = when (updateStatus) {
-            "0" -> SManga.ONGOING
-            "1" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "0" -> SManga.Status.ONGOING
+            "1" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

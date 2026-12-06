@@ -33,7 +33,7 @@ abstract class Nortverse : KeiSource() {
         author = "nortuet"
         artist = "nortuet"
         description = "Tara and Beverly"
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         thumbnailUrl = "https://i0.wp.com/nortverse.com/wp-content/uploads/2023/02/cropped-Site-Icon.png?fit=512%2C512&ssl=1"
     }
 

@@ -154,9 +154,9 @@ abstract class Roumanwu : KeiSource() {
         }
         author = data["作者"]
         status = when {
-            data["狀態"]?.startsWith("連載中") == true -> SManga.ONGOING
-            data["狀態"]?.startsWith("已完結") == true -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            data["狀態"]?.startsWith("連載中") == true -> SManga.Status.ONGOING
+            data["狀態"]?.startsWith("已完結") == true -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
         val genres = ArrayList<String>()

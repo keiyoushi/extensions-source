@@ -92,7 +92,7 @@ abstract class DarthsDroids : KeiSource() {
         else -> "$baseUrl/cast/Vader4.jpg"
     }
 
-    private fun dndManga(archiveUrl: String, mangaTitle: String, mangaStatus: Int, nthManga: Int): SManga = SManga.create().apply {
+    private fun dndManga(archiveUrl: String, mangaTitle: String, mangaStatus: SManga.Status, nthManga: Int): SManga = SManga.create().apply {
         setUrlWithoutDomain(archiveUrl)
         thumbnailUrl = dndThumbnailUrlForTitle(nthManga)
         title = mangaTitle
@@ -108,7 +108,7 @@ abstract class DarthsDroids : KeiSource() {
         genre = "Campaign Comic, Comedy, Space Opera, Science Fiction"
         status = mangaStatus
         updateStrategy = when (mangaStatus) {
-            SManga.COMPLETED -> UpdateStrategy.ONLY_FETCH_ONCE
+            SManga.Status.COMPLETED -> UpdateStrategy.ONLY_FETCH_ONCE
             else -> UpdateStrategy.ALWAYS_UPDATE
         }
         initialized = true
@@ -160,12 +160,12 @@ abstract class DarthsDroids : KeiSource() {
                 } else {
                     val maybeArchive = it.selectFirst("""td[colspan="3"] > a""")?.absUrl("href")
                     if (maybeArchive != null) {
-                        mangas.add(dndManga(maybeArchive, nextMangaTitle, SManga.COMPLETED, nthManga++))
+                        mangas.add(dndManga(maybeArchive, nextMangaTitle, SManga.Status.COMPLETED, nthManga++))
                     } else {
                         // We reached the end, assuming the page layout stays consistent beyond D&D8.
                         // Thus, we append our final manga with this current page as its archive.
                         // Unfortunately this means we will needlessly fetch this page twice.
-                        mangas.add(dndManga("/archive.html", nextMangaTitle, SManga.ONGOING, nthManga))
+                        mangas.add(dndManga("/archive.html", nextMangaTitle, SManga.Status.ONGOING, nthManga))
                         return@stop
                     }
                 }

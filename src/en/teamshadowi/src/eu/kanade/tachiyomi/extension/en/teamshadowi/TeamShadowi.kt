@@ -118,9 +118,9 @@ abstract class TeamShadowi : KeiSource() {
             description = seriesData.description
             thumbnailUrl = seriesData.thumbnailUrl
             status = when (seriesData.status?.lowercase()) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             genre = (seriesData.genres.orEmpty() + seriesData.tags.orEmpty()).distinct().joinToString()
         }

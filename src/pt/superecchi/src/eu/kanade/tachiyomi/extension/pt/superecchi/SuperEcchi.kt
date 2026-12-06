@@ -121,9 +121,9 @@ abstract class SuperEcchi : KeiSource() {
         genre = document.tags()
         thumbnailUrl = document.selectFirst(".dj-img1 img")?.attrOrNull("abs:src")
         status = if (document.detailField("Tipo")?.contains("one-shot", ignoreCase = true) == true) {
-            SManga.COMPLETED
+            SManga.Status.COMPLETED
         } else {
-            SManga.ONGOING
+            SManga.Status.ONGOING
         }
     }
 

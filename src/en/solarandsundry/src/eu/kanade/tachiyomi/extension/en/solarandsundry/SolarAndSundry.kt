@@ -36,7 +36,7 @@ abstract class SolarAndSundry : KeiSource() {
         url = "/page"
         author = "Ewan Breakey"
         artist = author
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         description = "a sci-fi horror webcomic about life blooming against all odds"
         thumbnailUrl = "https://imagedelivery.net/zthi1l8fKrUGB5ig08mq-Q/de292ba7-f164-4f43-ec17-1876a7a44600/public"
     }

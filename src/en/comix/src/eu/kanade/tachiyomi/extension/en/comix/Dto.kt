@@ -98,11 +98,11 @@ class Manga(
     }
 
     private fun parseStatus() = when (status) {
-        "releasing" -> SManga.ONGOING
-        "on_hiatus" -> SManga.ON_HIATUS
-        "finished" -> SManga.COMPLETED
-        "discontinued" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        "releasing" -> SManga.Status.ONGOING
+        "on_hiatus" -> SManga.Status.ON_HIATUS
+        "finished" -> SManga.Status.COMPLETED
+        "discontinued" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun getTrackerLinks(): List<Pair<String, String?>> {

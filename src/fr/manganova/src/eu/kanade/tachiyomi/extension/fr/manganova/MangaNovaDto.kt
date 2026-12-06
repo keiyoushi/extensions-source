@@ -115,7 +115,7 @@ fun Serie.toDetailedSManga(): SManga = SManga.create().apply {
     description = this@toDetailedSManga.description
     artist = this@toDetailedSManga.dessinateur
     author = this@toDetailedSManga.author
-    status = if (this@toDetailedSManga.running == 0) SManga.COMPLETED else SManga.ONGOING
+    status = if (this@toDetailedSManga.running == 0) SManga.Status.COMPLETED else SManga.Status.ONGOING
     thumbnailUrl = this@toDetailedSManga.poster
     url = "/manga/${this@toDetailedSManga.slug}"
     genre = this@toDetailedSManga.genres.replace(",", ", ")

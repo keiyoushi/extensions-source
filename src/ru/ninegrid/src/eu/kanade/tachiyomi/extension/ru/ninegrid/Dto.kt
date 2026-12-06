@@ -27,9 +27,9 @@ class SeriesDto(
         author = publisherName
         genre = genres.joinToString()
         status = when (this@SeriesDto.status) {
-            "Continuing" -> SManga.ONGOING
-            "Ended" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "Continuing" -> SManga.Status.ONGOING
+            "Ended" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

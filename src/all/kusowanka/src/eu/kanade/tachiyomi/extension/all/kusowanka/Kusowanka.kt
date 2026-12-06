@@ -106,7 +106,7 @@ abstract class Kusowanka : KeiSource() {
                 .field("Characters", document.select(".characters_list a").map { it.text() })
                 .build()
             thumbnailUrl = document.postImage() ?: thumbnailUrl
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {

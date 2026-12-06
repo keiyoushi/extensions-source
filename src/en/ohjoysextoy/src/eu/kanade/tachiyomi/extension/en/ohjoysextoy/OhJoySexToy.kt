@@ -95,7 +95,7 @@ abstract class OhJoySexToy : KeiSource() {
             genre = document.select("meta[property=\"article:section\"]:not(:first-of-type)")
                 .eachAttr("content")
                 .joinToString()
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             thumbnailUrl = document.selectFirst("meta[property=\"og:image\"]")?.absUrl("content")
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             setUrlWithoutDomain(document.selectFirst("meta[property=\"og:url\"]")!!.absUrl("content"))

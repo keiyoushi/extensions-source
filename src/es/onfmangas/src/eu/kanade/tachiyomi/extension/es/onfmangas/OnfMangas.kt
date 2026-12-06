@@ -182,9 +182,9 @@ abstract class OnfMangas :
 
         val statusText = document.selectLast(".manga-meta span")?.text().orEmpty().lowercase()
         status = when {
-            "emisión" in statusText -> SManga.ONGOING
-            "finalizado" in statusText -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "emisión" in statusText -> SManga.Status.ONGOING
+            "finalizado" in statusText -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

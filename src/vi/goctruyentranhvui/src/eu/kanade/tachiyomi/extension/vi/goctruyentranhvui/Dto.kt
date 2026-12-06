@@ -70,9 +70,9 @@ class MangaDto(
         description = this@MangaDto.description
         genre = category?.joinToString()
         status = when (statusCode) {
-            "PRG" -> SManga.ONGOING
-            "END" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "PRG" -> SManga.Status.ONGOING
+            "END" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         initialized = true
     }

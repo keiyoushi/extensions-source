@@ -171,12 +171,12 @@ abstract class ManhwaRead : KeiSource() {
 
             val statusText = document.selectFirst("#mangaSummary .manga-status")?.attr("data-status")
             status = when (statusText) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                "canceled" -> SManga.CANCELLED
-                "on-hold" -> SManga.ON_HIATUS
-                "incomplete" -> SManga.PUBLISHING_FINISHED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "canceled" -> SManga.Status.CANCELLED
+                "on-hold" -> SManga.Status.ON_HIATUS
+                "incomplete" -> SManga.Status.PUBLISHING_FINISHED
+                else -> SManga.Status.UNKNOWN
             }
 
             thumbnailUrl = document.selectFirst("head meta[property=og:image]")?.absUrl("content")

@@ -166,12 +166,12 @@ abstract class Truyen18 : KeiSource() {
         return infoRow.children().getOrNull(1)?.text()
     }
 
-    private fun parseStatus(statusText: String?): Int {
-        val status = statusText?.lowercase() ?: return SManga.UNKNOWN
+    private fun parseStatus(statusText: String?): SManga.Status {
+        val status = statusText?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            "đang tiến hành" in status || "đang cập nhật" in status -> SManga.ONGOING
-            "hoàn thành" in status -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "đang tiến hành" in status || "đang cập nhật" in status -> SManga.Status.ONGOING
+            "hoàn thành" in status -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

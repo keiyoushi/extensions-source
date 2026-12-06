@@ -89,11 +89,11 @@ abstract class MHScans : KeiSource() {
             description = document.selectFirst("#comic-description")?.text()
             genre = document.select(".comic-chips li").joinToString { it.text() }
             status = when (document.selectFirst(".comic-meta__status")?.text()?.lowercase()) {
-                "en emisión" -> SManga.ONGOING
-                "completado" -> SManga.COMPLETED
-                "en hiato" -> SManga.ON_HIATUS
-                "cancelado", "cancelled" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "en emisión" -> SManga.Status.ONGOING
+                "completado" -> SManga.Status.COMPLETED
+                "en hiato" -> SManga.Status.ON_HIATUS
+                "cancelado", "cancelled" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
         }
     }

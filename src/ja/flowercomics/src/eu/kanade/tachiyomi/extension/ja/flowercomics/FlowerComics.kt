@@ -90,9 +90,9 @@ abstract class FlowerComics :
             thumbnailUrl = document.selectFirst("section img.object-cover")?.absUrl("src")
             val statusText = document.select("div.bg-main-blue p").text()
             status = when {
-                statusText.contains("完結") -> SManga.COMPLETED
-                statusText.contains("更新予定") || statusText.contains("連載") -> SManga.ONGOING
-                else -> SManga.UNKNOWN
+                statusText.contains("完結") -> SManga.Status.COMPLETED
+                statusText.contains("更新予定") || statusText.contains("連載") -> SManga.Status.ONGOING
+                else -> SManga.Status.UNKNOWN
             }
         }
 

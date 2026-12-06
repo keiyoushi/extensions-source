@@ -73,10 +73,10 @@ abstract class AlphaManga :
                 description = document.selectFirst("p.p-manga-detail__about-overview-text")?.text()
                 genre = document.select(".p-manga-detail__tags .c-tag").joinToString { it.text() }
                 status = when (document.selectFirst(".p-manga-detail__status p")?.text()) {
-                    "Ongoing" -> SManga.ONGOING
-                    "Completed" -> SManga.COMPLETED
-                    "Suspended" -> SManga.ON_HIATUS
-                    else -> SManga.UNKNOWN
+                    "Ongoing" -> SManga.Status.ONGOING
+                    "Completed" -> SManga.Status.COMPLETED
+                    "Suspended" -> SManga.Status.ON_HIATUS
+                    else -> SManga.Status.UNKNOWN
                 }
                 thumbnailUrl = document.selectFirst("img.p-manga-detail__banner-image")?.absUrl("src")
             }

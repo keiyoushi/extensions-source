@@ -55,11 +55,11 @@ data class EZManhwaSeriesDto(
         }.trim().takeIf { it.isNotBlank() }
         genre = genres?.joinToString { it.name }
         status = when (this@EZManhwaSeriesDto.status) {
-            "ONGOING", "MASS_RELEASED" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            "DROPPED" -> SManga.CANCELLED
-            "HIATUS" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ONGOING", "MASS_RELEASED" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            "DROPPED" -> SManga.Status.CANCELLED
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

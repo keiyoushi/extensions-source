@@ -75,8 +75,8 @@ abstract class Rawfree : ZingBase() {
         thumbnailUrl = info.selectFirst(".main-thumb img")?.absUrl("src")
         genre = info.select(".genres-wrap a").joinToString { it.text() }.ifEmpty { null }
         status = when (info.selectFirst("h1.name + span")?.text()) {
-            "OnGoing" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "OnGoing" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .info(info.selectFirst("div:has(> h1.name) + p")?.textOrNull())

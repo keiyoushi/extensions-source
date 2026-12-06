@@ -45,9 +45,9 @@ class MangaDto(
         genre = this@MangaDto.categories.map(ItemDto::name).plus(warnings).joinToString()
         description = this@MangaDto.description
         status = when (this@MangaDto.status) {
-            "ONGOING" -> SManga.ONGOING
-            "END" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ONGOING" -> SManga.Status.ONGOING
+            "END" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         initialized = this@MangaDto.description.isNotEmpty()
     }

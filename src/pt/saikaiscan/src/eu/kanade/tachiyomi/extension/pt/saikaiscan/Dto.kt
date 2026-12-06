@@ -47,9 +47,9 @@ class Story(
         artist = artists.joinToString { it.name }
         genre = genres.joinToString { it.name }
         status = when (this@Story.status?.name) {
-            "Concluído" -> SManga.COMPLETED
-            "Em Andamento" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "Concluído" -> SManga.Status.COMPLETED
+            "Em Andamento" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
         description = Jsoup.parseBodyFragment(synopsis)
             .select("p")

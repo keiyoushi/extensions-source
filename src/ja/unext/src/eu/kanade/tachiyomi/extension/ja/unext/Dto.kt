@@ -147,7 +147,7 @@ class BookSakuhin(
         url = sakuhinCode
         thumbnailUrl = book.thumbnail?.standard?.let { "https://$it" }
         description = detail?.introduction
-        status = if (isCompleted == true) SManga.COMPLETED else SManga.ONGOING
+        status = if (isCompleted == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         genre = subgenreTagList?.joinToString { it.name }
         author = book.credits?.mapNotNull { credit ->
             credit.penName?.let { name ->

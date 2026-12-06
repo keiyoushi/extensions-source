@@ -76,7 +76,7 @@ class ComicDto(
         thumbnailUrl = cover
         author = this@ComicDto.author.data.joinToString { it.name }.ifEmpty { null }
         genre = genres(this@ComicDto.genre.data, tag.data)
-        status = if (tag.data.any { it.name == "完結" }) SManga.COMPLETED else SManga.UNKNOWN
+        status = if (tag.data.any { it.name == "完結" }) SManga.Status.COMPLETED else SManga.Status.UNKNOWN
         description = MarkdownDescription.Builder()
             .description(this@ComicDto.description?.let { Jsoup.parseBodyFragment(it).body() })
             .field("出版社", publisher?.name)

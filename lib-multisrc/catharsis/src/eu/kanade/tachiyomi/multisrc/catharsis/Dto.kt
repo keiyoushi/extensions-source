@@ -64,11 +64,11 @@ class MangaDto(
             .altTitles(listOfNotNull(nombreAlt1, nombreAlt2, alternativeNames) + altTitles.orEmpty(), "Nombres alternativos")
             .build()
         status = when (estado?.lowercase()) {
-            "curso", "ongoing" -> SManga.ONGOING
-            "pausado" -> SManga.ON_HIATUS
-            "terminado" -> SManga.COMPLETED
-            "abandonado" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "curso", "ongoing" -> SManga.Status.ONGOING
+            "pausado" -> SManga.Status.ON_HIATUS
+            "terminado" -> SManga.Status.COMPLETED
+            "abandonado" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

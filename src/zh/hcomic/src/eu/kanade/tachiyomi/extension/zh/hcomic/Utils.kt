@@ -46,7 +46,7 @@ data class HManga(
         description = filterTags("parody") + filterTags("character") + filterTags("group") + "**页数：** $numPages"
         genre = tags.filter { it.type == "tag" }.joinToString { it.nameZH }
         thumbnailUrl = "$imgUrl/$source/$mediaId"
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         memo = buildJsonObject {
             put("mediaId", "$source/$mediaId")

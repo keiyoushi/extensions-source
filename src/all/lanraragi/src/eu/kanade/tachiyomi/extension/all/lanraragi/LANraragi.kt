@@ -213,7 +213,7 @@ class LANraragi(
         genre = archive.tags?.replace(",", ", ")
         artist = artistName
         author = authorName
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
     }
 
     override suspend fun getMangaUpdate(

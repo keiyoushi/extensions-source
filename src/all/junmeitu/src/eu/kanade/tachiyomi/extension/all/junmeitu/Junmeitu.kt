@@ -80,7 +80,7 @@ abstract class Junmeitu : KeiSource() {
                 append(document.select(".introduce").text())
             }
             genre = document.select(".relation_tags > a").joinToString(", ") { it.text() }
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
         }
 
         val chapter = SChapter.create().apply {

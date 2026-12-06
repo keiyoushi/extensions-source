@@ -40,10 +40,10 @@ abstract class SixMH : MCCMSWeb() {
     override fun chapterListSelector(): String = "ul#mh-chapter-list-ol-0 li.chapter__item"
     override fun getDescendingChapters(chapters: List<SChapter>) = chapters
 
-    private fun parseStatus(status: String?): Int = when {
-        status == null -> SManga.UNKNOWN
-        status.contains("连载") -> SManga.ONGOING
-        status.contains("完结") -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when {
+        status == null -> SManga.Status.UNKNOWN
+        status.contains("连载") -> SManga.Status.ONGOING
+        status.contains("完结") -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 }

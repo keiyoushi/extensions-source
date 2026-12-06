@@ -46,7 +46,7 @@ class DetailsDto(
         author = this@DetailsDto.author.joinToString { it.name }
         description = this@DetailsDto.description
         genre = "${type.name}, ${tags.joinToString{ it.name }}"
-        status = if (completed == 1) SManga.COMPLETED else SManga.ONGOING
+        status = if (completed == 1) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }
 

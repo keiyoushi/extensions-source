@@ -140,7 +140,7 @@ abstract class Rule34 :
                     .field("Uploader", document.selectFirst("#stats li:contains(Posted:) a")?.textOrNull())
                     .field("Title", document.selectFirst("input#title")?.attrOrNull("value"))
                     .links(document.select("#stats li:contains(Source:) a").map { "Source" to it.absUrl("href") }).build()
-                status = SManga.COMPLETED
+                status = SManga.Status.COMPLETED
                 updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             }
         }

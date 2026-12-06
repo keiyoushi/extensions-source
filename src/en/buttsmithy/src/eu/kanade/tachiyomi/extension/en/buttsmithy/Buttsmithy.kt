@@ -143,7 +143,7 @@ abstract class Buttsmithy : KeiSource() {
                     title = link.text()
                     author = INCASE
                     artist = INCASE
-                    status = SManga.COMPLETED
+                    status = SManga.Status.COMPLETED
                     genre = "NSFW"
                     thumbnailUrl = TextInterceptorHelper.createUrl(title, "")
                 }

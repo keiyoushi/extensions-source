@@ -53,9 +53,9 @@ class DetailsResponse(
         artist = artists?.joinToString { it.name }
         genre = genres?.joinToString { it.name }
         status = when (this@DetailsResponse.status?.lowercase()) {
-            "on_going" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "on_going" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         thumbnailUrl = coverImageUrl?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
     }

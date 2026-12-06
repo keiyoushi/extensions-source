@@ -150,10 +150,10 @@ abstract class Bacami : KeiSource() {
         initialized = true
     }
 
-    private fun parseStatus(document: Document): Int = when {
-        document.selectFirst(".hot-tag, .project-tag") != null -> SManga.ONGOING
-        document.selectFirst(".tamat-tag") != null -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(document: Document): SManga.Status = when {
+        document.selectFirst(".hot-tag, .project-tag") != null -> SManga.Status.ONGOING
+        document.selectFirst(".tamat-tag") != null -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun parseChapters(document: Document): List<SChapter> = document.select("ol.chapter-list > li").map { element ->

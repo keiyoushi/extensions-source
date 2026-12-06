@@ -44,11 +44,11 @@ class ComicDto(
             description = comicSynopsis
             genre = comicGenres?.joinToString()
             status = when (lowerStatus) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                "hiatus" -> SManga.ON_HIATUS
-                "cancelled", "canceled" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                "hiatus" -> SManga.Status.ON_HIATUS
+                "cancelled", "canceled" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
             }
             memo = buildJsonObject {
                 put("id", comicId)

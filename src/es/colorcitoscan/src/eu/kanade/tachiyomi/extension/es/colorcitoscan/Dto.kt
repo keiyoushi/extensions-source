@@ -85,11 +85,11 @@ class ProjectDetailsDto(
         thumbnailUrl = urlImg
         description = sinopsis
         status = when (state?.estado?.lowercase(Locale.ROOT)) {
-            "en emision", "en emisión" -> SManga.ONGOING
-            "finalizado" -> SManga.COMPLETED
-            "en pausa" -> SManga.ON_HIATUS
-            "cancelado", "abandonado" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "en emision", "en emisión" -> SManga.Status.ONGOING
+            "finalizado" -> SManga.Status.COMPLETED
+            "en pausa" -> SManga.Status.ON_HIATUS
+            "cancelado", "abandonado" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         genre = (
             origins.mapNotNull { it.origin?.name } +

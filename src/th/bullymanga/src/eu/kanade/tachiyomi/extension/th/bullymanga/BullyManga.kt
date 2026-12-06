@@ -130,9 +130,9 @@ abstract class BullyManga : KeiSource() {
         thumbnailUrl = selectFirst("img.sh-cover")?.absUrl("src") ?: dto?.image
         genre = select(".sh-genre").joinToString { it.text() }
         status = when (selectFirst(".sh-badge-status")?.text()?.trim()?.lowercase()) {
-            "completed" -> SManga.COMPLETED
-            "on going", "ongoing" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "completed" -> SManga.Status.COMPLETED
+            "on going", "ongoing" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 

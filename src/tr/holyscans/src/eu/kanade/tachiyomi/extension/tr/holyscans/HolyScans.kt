@@ -135,9 +135,9 @@ abstract class HolyScans :
             artist = document.selectFirst(".hs-info-row:contains(Çizer) .val")?.text()
             genre = document.select(".hs-genres a").joinToString { it.text() }
             status = when (document.selectFirst(".hs-info-row:contains(Durum) .hs-pill")?.text()?.lowercase()) {
-                "devam ediyor" -> SManga.ONGOING
-                "tamamlandı", "final" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "devam ediyor" -> SManga.Status.ONGOING
+                "tamamlandı", "final" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             description = document.selectFirst(".hs-summary-content")?.text()
         }

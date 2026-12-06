@@ -269,12 +269,12 @@ class DetailsDto(
         status = this@DetailsDto.publicationStatus.toStatus()
     }
 
-    private fun String.toStatus(): Int = when (this.uppercase()) {
-        "ONGOING" -> SManga.ONGOING
-        "COMPLETED" -> SManga.COMPLETED
-        "HIATUS" -> SManga.ON_HIATUS
-        "ABANDONED" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun String.toStatus(): SManga.Status = when (this.uppercase()) {
+        "ONGOING" -> SManga.Status.ONGOING
+        "COMPLETED" -> SManga.Status.COMPLETED
+        "HIATUS" -> SManga.Status.ON_HIATUS
+        "ABANDONED" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 }
 

@@ -238,9 +238,9 @@ abstract class Manhuagui :
         author = document.select("span:contains(漫画作者) > a , span:contains(漫畫作者) > a").text().replace(" ", ", ")
         genre = document.select("span:contains(漫画剧情) > a , span:contains(漫畫劇情) > a").text().replace(" ", ", ")
         status = when (document.selectFirst("div.book-detail > ul.detail-list > li.status > span > span")?.text()) {
-            "连载中", "連載中" -> SManga.ONGOING
-            "已完结", "已完結" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载中", "連載中" -> SManga.Status.ONGOING
+            "已完结", "已完結" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

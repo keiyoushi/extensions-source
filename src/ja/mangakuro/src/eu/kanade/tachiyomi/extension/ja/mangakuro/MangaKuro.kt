@@ -95,13 +95,13 @@ abstract class MangaKuro : KeiSource() {
         thumbnailUrl = document.selectFirst(".detail_avatar img")?.absUrl("src") ?: thumbnailUrl
     }
 
-    private fun parseStatus(status: String?): Int = when {
-        status == null -> SManga.UNKNOWN
-        status.contains("進行中") -> SManga.ONGOING
-        status.contains("完了") -> SManga.COMPLETED
-        status.contains("保留") -> SManga.ON_HIATUS
-        status.contains("キャンセル") -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when {
+        status == null -> SManga.Status.UNKNOWN
+        status.contains("進行中") -> SManga.Status.ONGOING
+        status.contains("完了") -> SManga.Status.COMPLETED
+        status.contains("保留") -> SManga.Status.ON_HIATUS
+        status.contains("キャンセル") -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     // ============================== Chapters ==============================

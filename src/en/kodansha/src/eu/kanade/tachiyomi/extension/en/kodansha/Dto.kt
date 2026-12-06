@@ -47,7 +47,7 @@ class SeriesDto(
                 altTitles.forEach { append("\n", it.name) }
             }
         }.trim()
-        status = if (isComplete == true) SManga.COMPLETED else SManga.ONGOING
+        status = if (isComplete == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }
 

@@ -210,12 +210,12 @@ abstract class MangaBlackCat : KeiSource() {
         .header("Referer", page.url)
         .build()
 
-    private fun parseStatus(status: String?): Int = when (val normalizedStatus = status?.lowercase(Locale.ROOT)) {
-        null -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when (val normalizedStatus = status?.lowercase(Locale.ROOT)) {
+        null -> SManga.Status.UNKNOWN
         else -> when {
-            normalizedStatus.contains("กำลังอัพเดท") || normalizedStatus.contains("ongoing") -> SManga.ONGOING
-            normalizedStatus.contains("จบแล้ว") || normalizedStatus.contains("completed") -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            normalizedStatus.contains("กำลังอัพเดท") || normalizedStatus.contains("ongoing") -> SManga.Status.ONGOING
+            normalizedStatus.contains("จบแล้ว") || normalizedStatus.contains("completed") -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

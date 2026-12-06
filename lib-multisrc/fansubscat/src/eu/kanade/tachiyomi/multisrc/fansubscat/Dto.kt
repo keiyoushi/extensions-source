@@ -26,9 +26,9 @@ class MangaDto(
         author = this@MangaDto.author
         description = synopsis
         status = when {
-            this@MangaDto.status.contains("ongoing", ignoreCase = true) -> SManga.ONGOING
-            this@MangaDto.status.contains("finished", ignoreCase = true) -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            this@MangaDto.status.contains("ongoing", ignoreCase = true) -> SManga.Status.ONGOING
+            this@MangaDto.status.contains("finished", ignoreCase = true) -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         genre = genres
     }

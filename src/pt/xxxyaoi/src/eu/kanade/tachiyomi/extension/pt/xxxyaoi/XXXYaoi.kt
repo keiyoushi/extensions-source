@@ -226,13 +226,13 @@ abstract class XXXYaoi : KeiSource() {
 
     private fun Element.cover() = absUrl("src").ifEmpty { null }?.replace(RESIZED_REGEX, "")
 
-    private fun String?.toStatus(): Int {
-        val status = this?.lowercase() ?: return SManga.UNKNOWN
+    private fun String?.toStatus(): SManga.Status {
+        val status = this?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            "andamento" in status -> SManga.ONGOING
-            "conclu" in status -> SManga.COMPLETED
-            "hiatus" in status -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "andamento" in status -> SManga.Status.ONGOING
+            "conclu" in status -> SManga.Status.COMPLETED
+            "hiatus" in status -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

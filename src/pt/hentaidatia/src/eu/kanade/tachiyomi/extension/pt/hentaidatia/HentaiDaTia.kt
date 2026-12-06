@@ -113,7 +113,7 @@ abstract class HentaiDaTia : KeiSource() {
             .field("Paródia", postItem("Paródia"))
             .field("Tradutor", postItem("Tradutor"))
             .build()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

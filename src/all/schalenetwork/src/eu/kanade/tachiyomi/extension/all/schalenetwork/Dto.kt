@@ -124,7 +124,7 @@ class MangaDetail(
 
             append("Pages: ", thumbnails.entries.size, "\n\n")
         }
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         initialized = true
     }

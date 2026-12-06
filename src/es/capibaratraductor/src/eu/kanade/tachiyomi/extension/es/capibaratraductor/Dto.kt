@@ -90,11 +90,11 @@ class SeriesDto(
     fun leaderSlug() = members!!.first { it.role == "LEADER" }.organization.slug
 
     private fun parseStatus(status: String?) = when (status) {
-        "ongoing" -> SManga.ONGOING
-        "hiatus" -> SManga.ON_HIATUS
-        "finished", "completed" -> SManga.COMPLETED
-        "cancelled" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        "ongoing" -> SManga.Status.ONGOING
+        "hiatus" -> SManga.Status.ON_HIATUS
+        "finished", "completed" -> SManga.Status.COMPLETED
+        "cancelled" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 }
 

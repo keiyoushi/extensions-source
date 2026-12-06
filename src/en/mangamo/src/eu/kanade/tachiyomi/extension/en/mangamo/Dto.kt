@@ -36,10 +36,10 @@ class SeriesDto(
             .build()
         genre = genres?.joinToString { it.name }
         status = when (releaseStatusTag) {
-            "Ongoing" -> SManga.ONGOING
-            "series-complete", "Completed" -> SManga.COMPLETED
-            "Paused" -> SManga.ON_HIATUS
-            else -> if (ongoing == true) SManga.ONGOING else SManga.UNKNOWN
+            "Ongoing" -> SManga.Status.ONGOING
+            "series-complete", "Completed" -> SManga.Status.COMPLETED
+            "Paused" -> SManga.Status.ON_HIATUS
+            else -> if (ongoing == true) SManga.Status.ONGOING else SManga.Status.UNKNOWN
         }
         thumbnailUrl = titleArt
         initialized = true

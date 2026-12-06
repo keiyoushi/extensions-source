@@ -15,11 +15,11 @@ private val CDN_URL = "https://cdn.sacachispa.site/".toHttpUrl()
 private fun String.toCoverUrl() = CDN_URL.resolve(this)?.toString()
 
 private fun String?.toStatus() = when (this) {
-    "ONGOING" -> SManga.ONGOING
-    "COMPLETED" -> SManga.COMPLETED
-    "HIATUS" -> SManga.ON_HIATUS
-    "DROPPED" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+    "ONGOING" -> SManga.Status.ONGOING
+    "COMPLETED" -> SManga.Status.COMPLETED
+    "HIATUS" -> SManga.Status.ON_HIATUS
+    "DROPPED" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }
 
 private fun genreList(demographic: String?, genres: List<String>) = (listOfNotNull(demographic?.takeIf { it != "NONE" }) + genres)

@@ -116,8 +116,8 @@ abstract class MantaComics :
             artist = details.artists.joinToString()
             author = details.authors.joinToString()
             status = when (details.isCompleted) {
-                true -> SManga.COMPLETED
-                else -> SManga.ONGOING
+                true -> SManga.Status.COMPLETED
+                else -> SManga.Status.ONGOING
             }
             initialized = true
         }

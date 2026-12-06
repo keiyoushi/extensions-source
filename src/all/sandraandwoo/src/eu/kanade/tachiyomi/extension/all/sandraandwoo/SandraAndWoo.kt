@@ -26,7 +26,7 @@ abstract class SandraAndWoo : KeiSource() {
     private val writer = "Oliver Knörzer"
     private val illustrator = "Powree"
     private val genres = "Comedy"
-    private val state = SManga.ON_HIATUS
+    private val state = SManga.Status.ON_HIATUS
     private val thumbnail = "https://www.sandraandwoo.com/images/fanart/fanart-contest-2014/pictures/zheng-qu-01-color-corrected.jpg"
 
     private val synopsis: String

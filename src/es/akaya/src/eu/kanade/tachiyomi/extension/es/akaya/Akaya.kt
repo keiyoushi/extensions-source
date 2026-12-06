@@ -376,13 +376,13 @@ abstract class Akaya : KeiSource() {
 
             status = when {
                 statusText.contains("finalizada", ignoreCase = true) ->
-                    SManga.COMPLETED
+                    SManga.Status.COMPLETED
 
                 statusText.contains("cancelada", ignoreCase = true) ->
-                    SManga.CANCELLED
+                    SManga.Status.CANCELLED
 
                 else ->
-                    SManga.ONGOING
+                    SManga.Status.ONGOING
             }
 
             description = document

@@ -141,10 +141,10 @@ class FilterData(
 internal const val MANGA_PATH = "truyen"
 internal const val GENRE_MEMO = "genre"
 
-private fun String?.toStatus(): Int = when (this) {
-    "Đang phát hành" -> SManga.ONGOING
-    "Hoàn thành" -> SManga.COMPLETED
-    else -> SManga.UNKNOWN
+private fun String?.toStatus(): SManga.Status = when (this) {
+    "Đang phát hành" -> SManga.Status.ONGOING
+    "Hoàn thành" -> SManga.Status.COMPLETED
+    else -> SManga.Status.UNKNOWN
 }
 
 private val chapterDateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")

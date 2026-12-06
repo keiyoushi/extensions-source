@@ -166,13 +166,13 @@ abstract class TruyenGGVN : KeiSource() {
         )
     }
 
-    private fun parseStatus(status: String?): Int {
-        val s = status?.lowercase() ?: return SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status {
+        val s = status?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            s.contains("đang cập nhật") || s.contains("đang tiến hành") || s.contains("đang ra") -> SManga.ONGOING
-            s.contains("hoàn thành") || s.contains("đã hoàn thành") -> SManga.COMPLETED
-            s.contains("tạm ngưng") || s.contains("tạm hoãn") -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            s.contains("đang cập nhật") || s.contains("đang tiến hành") || s.contains("đang ra") -> SManga.Status.ONGOING
+            s.contains("hoàn thành") || s.contains("đã hoàn thành") -> SManga.Status.COMPLETED
+            s.contains("tạm ngưng") || s.contains("tạm hoãn") -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

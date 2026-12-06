@@ -120,9 +120,9 @@ abstract class TMOHentaiUnoriginal : KeiSource() {
         author = document.select(".md-badge--author").joinToString { it.text().trim() }.ifBlank { null }
         artist = author
         status = when {
-            document.selectFirst(".md-cover-card__status")?.text()?.contains("complete", true) == true -> SManga.COMPLETED
-            document.selectFirst(".md-cover-card__status")?.text()?.contains("ongoing", true) == true -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            document.selectFirst(".md-cover-card__status")?.text()?.contains("complete", true) == true -> SManga.Status.COMPLETED
+            document.selectFirst(".md-cover-card__status")?.text()?.contains("ongoing", true) == true -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
         initialized = true
     }

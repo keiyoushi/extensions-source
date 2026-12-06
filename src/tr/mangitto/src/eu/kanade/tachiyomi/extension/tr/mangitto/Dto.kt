@@ -67,11 +67,11 @@ class MangttoDetailData(
         thumbnailUrl = coverImage
         description = this@MangttoDetailData.description
         status = when (this@MangttoDetailData.status) {
-            "FINISHED" -> SManga.COMPLETED
-            "RELEASING" -> SManga.ONGOING
-            "HIATUS" -> SManga.ON_HIATUS
-            "CANCELLED" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "FINISHED" -> SManga.Status.COMPLETED
+            "RELEASING" -> SManga.Status.ONGOING
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            "CANCELLED" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         genre = genres.joinToString { it.name }
     }

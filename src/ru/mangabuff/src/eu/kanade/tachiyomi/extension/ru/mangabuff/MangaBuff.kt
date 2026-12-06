@@ -403,12 +403,12 @@ abstract class MangaBuff :
         return FilterList(filters)
     }
 
-    private fun String.parseStatus(): Int = when (this.lowercase()) {
-        "завершен" -> SManga.COMPLETED
-        "продолжается" -> SManga.ONGOING
-        "заморожен" -> SManga.ON_HIATUS
-        "заброшен" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun String.parseStatus(): SManga.Status = when (this.lowercase()) {
+        "завершен" -> SManga.Status.COMPLETED
+        "продолжается" -> SManga.Status.ONGOING
+        "заморожен" -> SManga.Status.ON_HIATUS
+        "заброшен" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun Element.imgAttr(): String = when {

@@ -84,7 +84,7 @@ abstract class EbookRenta :
             author = document.select("#js-productDetailsSection [data-schema-attribute=author] a").joinToString { it.text() }
             description = document.selectFirst("[data-text-type=textViewMore_toggle]")?.textOrNull()
             genre = document.select(".item-tags_wrap a:not([href*=price])").joinToString { it.text().replace('_', ' ') }
-            status = if (document.selectFirst(".item-tags_wrap a[href$=\"keyword=Completed\"]") != null) SManga.COMPLETED else SManga.ONGOING
+            status = if (document.selectFirst(".item-tags_wrap a[href$=\"keyword=Completed\"]") != null) SManga.Status.COMPLETED else SManga.Status.ONGOING
             thumbnailUrl = document.selectFirst("img.fvSeries-cover-image")?.absUrl("src")
         }
 

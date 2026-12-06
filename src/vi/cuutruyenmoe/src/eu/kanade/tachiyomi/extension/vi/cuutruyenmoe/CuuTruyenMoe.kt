@@ -173,11 +173,11 @@ abstract class CuuTruyenMoe :
             ?.text()
             ?.let { statusText ->
                 when {
-                    statusText.contains("Đã hoàn thành") -> SManga.COMPLETED
-                    statusText.contains("Đang tiến hành") -> SManga.ONGOING
-                    else -> SManga.UNKNOWN
+                    statusText.contains("Đã hoàn thành") -> SManga.Status.COMPLETED
+                    statusText.contains("Đang tiến hành") -> SManga.Status.ONGOING
+                    else -> SManga.Status.UNKNOWN
                 }
-            } ?: SManga.UNKNOWN
+            } ?: SManga.Status.UNKNOWN
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {

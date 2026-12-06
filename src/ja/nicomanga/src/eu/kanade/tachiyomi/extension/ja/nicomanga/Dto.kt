@@ -70,9 +70,9 @@ class NManga(
         artist = artists?.ifEmpty { null } ?: authorsList.firstOrNull()?.name
         genre = genresList.takeIf { it.isNotEmpty() }?.joinToString { it.name }
         status = when (statusText?.lowercase()) {
-            "on going", "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "on going", "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         val desc = this@NManga.description
             ?.takeIf { it.isNotBlank() }

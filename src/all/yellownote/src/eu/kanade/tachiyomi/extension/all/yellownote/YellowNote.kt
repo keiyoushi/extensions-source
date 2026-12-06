@@ -142,7 +142,7 @@ abstract class YellowNote :
             .info(header.select("span").map { it.ownText() }.firstOrNull(mediaCountRegex::matches))
             .build()
         thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

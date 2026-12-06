@@ -23,7 +23,7 @@ class GalleryDto(
         title = this@GalleryDto.title
         author = this@GalleryDto.author?.takeUnless { it == UNKNOWN_AUTHOR }
         genre = genres.joinToString().ifEmpty { null }
-        status = if (this@GalleryDto.status == "Completed") SManga.COMPLETED else SManga.UNKNOWN
+        status = if (this@GalleryDto.status == "Completed") SManga.Status.COMPLETED else SManga.Status.UNKNOWN
         thumbnailUrl = coverUrl?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         description = MarkdownDescription.Builder()
             .info(info)

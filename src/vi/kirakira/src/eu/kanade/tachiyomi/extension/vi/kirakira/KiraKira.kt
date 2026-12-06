@@ -138,12 +138,12 @@ abstract class KiraKira :
         )
     }
 
-    private fun parseStatus(statusText: String?): Int = when {
-        statusText == null -> SManga.UNKNOWN
-        statusText.equals("updating", true) -> SManga.ONGOING
-        statusText.equals("ongoing", true) -> SManga.ONGOING
-        statusText.equals("completed", true) -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(statusText: String?): SManga.Status = when {
+        statusText == null -> SManga.Status.UNKNOWN
+        statusText.equals("updating", true) -> SManga.Status.ONGOING
+        statusText.equals("ongoing", true) -> SManga.Status.ONGOING
+        statusText.equals("completed", true) -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun extractComicSlug(url: String): String? = comicSlugRegex.find(url)?.groupValues?.getOrNull(1) ?: url.substringBefore('/').takeIf { it.isNotBlank() }

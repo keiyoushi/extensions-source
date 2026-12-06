@@ -61,15 +61,15 @@ internal fun String?.toMangaTimestamp(): Long = this?.let { value ->
         .getOrDefault(0L)
 } ?: 0L
 
-private fun String.toMangaStatus(): Int = when (
+private fun String.toMangaStatus(): SManga.Status = when (
     lowercase(Locale.ROOT)
         .trim()
         .replace("-", " ")
         .replace(Regex("""\s+"""), " ")
 ) {
-    "ongoing", "publishing", "releasing", "active" -> SManga.ONGOING
-    "completed", "complete", "finished" -> SManga.COMPLETED
-    "hiatus", "on hiatus", "paused" -> SManga.ON_HIATUS
-    "cancelled", "canceled", "dropped", "axed", "discontinued" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+    "ongoing", "publishing", "releasing", "active" -> SManga.Status.ONGOING
+    "completed", "complete", "finished" -> SManga.Status.COMPLETED
+    "hiatus", "on hiatus", "paused" -> SManga.Status.ON_HIATUS
+    "cancelled", "canceled", "dropped", "axed", "discontinued" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }

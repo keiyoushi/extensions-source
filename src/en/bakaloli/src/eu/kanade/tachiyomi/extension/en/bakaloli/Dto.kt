@@ -48,9 +48,9 @@ class ItemDto(
         genre = tags?.type
         description = tags?.description?.takeIf { it.isNotBlank() }
         status = when (tags?.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

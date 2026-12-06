@@ -52,11 +52,11 @@ class SeriesDto(
         artist = this@SeriesDto.artist.toPerson()
         genre = (listOfNotNull(type) + this@SeriesDto.genre).distinct().joinToString().ifEmpty { null }
         status = when (this@SeriesDto.status?.lowercase()) {
-            "devam ediyor", "güncel", "ongoing" -> SManga.ONGOING
-            "tamamlandı" -> SManga.COMPLETED
-            "durduruldu" -> SManga.ON_HIATUS
-            "bırakıldı" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "devam ediyor", "güncel", "ongoing" -> SManga.Status.ONGOING
+            "tamamlandı" -> SManga.Status.COMPLETED
+            "durduruldu" -> SManga.Status.ON_HIATUS
+            "bırakıldı" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .description(about)

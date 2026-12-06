@@ -179,12 +179,12 @@ internal class ErrorDto(
     val code: String? = null,
 )
 
-private fun String?.toStatus(): Int = when (this?.trim()?.lowercase(Locale.ROOT)) {
-    "em lançamento", "lançando" -> SManga.ONGOING
-    "completo" -> SManga.COMPLETED
-    "hiatus", "hiato" -> SManga.ON_HIATUS
-    "cancelado" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+private fun String?.toStatus(): SManga.Status = when (this?.trim()?.lowercase(Locale.ROOT)) {
+    "em lançamento", "lançando" -> SManga.Status.ONGOING
+    "completo" -> SManga.Status.COMPLETED
+    "hiatus", "hiato" -> SManga.Status.ON_HIATUS
+    "cancelado" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }
 
 private fun String?.toChapterDate(): Long = when {

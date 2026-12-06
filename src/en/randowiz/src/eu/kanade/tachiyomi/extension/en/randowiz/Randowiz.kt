@@ -26,7 +26,7 @@ abstract class Randowiz : KeiSource() {
                 title = "Randowiz: We live in an MMO!?"
                 artist = "Randowiz"
                 author = "Randowiz"
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
                 url = "/category/we-live-in-an-mmo/"
                 description = "The world of 'Mamuon' where players and NPC's live together in harmony. Or do they? DO THEY?"
                 thumbnailUrl = "https://i0.wp.com/randowis.com/wp-content/uploads/2016/02/MMO_CHP_001_CSP_000.jpg?resize=800%2C800&ssl=1"
@@ -35,7 +35,7 @@ abstract class Randowiz : KeiSource() {
                 title = "Randowiz: Short comics"
                 artist = "Randowiz"
                 author = "Randowiz"
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
                 url = "/category/short-comics/"
                 description = "So short that i have to compensate.."
                 thumbnailUrl = "https://i0.wp.com/randowis.com/wp-content/uploads/2021/10/Images_PNGs_Site_BOT-SUPPORT.png"
@@ -44,7 +44,7 @@ abstract class Randowiz : KeiSource() {
                 title = "Randowiz: Illustations"
                 artist = "Randowiz"
                 author = "Randowiz"
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
                 url = "/category/art/"
                 description = "You like draw? I give you draw."
                 thumbnailUrl = "https://i0.wp.com/randowis.com/wp-content/uploads/2021/05/colour-studies-021-post.jpg"

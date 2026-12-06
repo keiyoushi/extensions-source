@@ -39,11 +39,11 @@ fun worksUrl(
 }.build()
 
 fun parseStatus(status: String?) = when (status) {
-    "em_lancamento" -> SManga.ONGOING
-    "finalizado" -> SManga.COMPLETED
-    "hiato" -> SManga.ON_HIATUS
-    "cancelado" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+    "em_lancamento" -> SManga.Status.ONGOING
+    "finalizado" -> SManga.Status.COMPLETED
+    "hiato" -> SManga.Status.ON_HIATUS
+    "cancelado" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }
 
 // Filter data is cached on disk by the app, so the serial names must not change.

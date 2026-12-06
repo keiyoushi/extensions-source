@@ -80,9 +80,9 @@ class DetailDto(
         thumbnailUrl = coverImage
         genre = (fullTags.map { it.tagName } + listOfNotNull(genreText, type)).joinToString()
         status = when (this@DetailDto.status) {
-            "Đang tiến hành" -> SManga.ONGOING
-            "Hoàn thành" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "Đang tiến hành" -> SManga.Status.ONGOING
+            "Hoàn thành" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         memo = buildJsonObject {
             put("mangaSlug", "${mangaName.toSlug()}-$mangaId")

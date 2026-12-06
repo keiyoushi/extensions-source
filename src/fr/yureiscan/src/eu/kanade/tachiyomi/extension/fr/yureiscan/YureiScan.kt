@@ -107,13 +107,13 @@ abstract class YureiScan : KeiSource() {
         artist = info["Artiste"]
         genre = select(".genres-list .genre-tag").joinToString { it.text() }.ifEmpty { null }
         status = when (info["Statut"]?.lowercase()) {
-            "en cours" -> SManga.ONGOING
-            "terminé" -> SManga.COMPLETED
-            "abandonné" -> SManga.CANCELLED
-            "en pause" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "en cours" -> SManga.Status.ONGOING
+            "terminé" -> SManga.Status.COMPLETED
+            "abandonné" -> SManga.Status.CANCELLED
+            "en pause" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
-        if (status == SManga.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+        if (status == SManga.Status.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         description = MarkdownDescription.Builder()
             .rating(
                 selectFirst(".rating-avg-number")?.text()?.toDoubleOrNull(),

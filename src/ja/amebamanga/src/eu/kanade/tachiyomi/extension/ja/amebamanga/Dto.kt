@@ -63,7 +63,7 @@ class DetailsResponse(
             categories?.mapTo(this) { it.name }
             metaList?.mapTo(this) { it.label }
         }.joinToString()
-        status = if (completeFlg == true) SManga.COMPLETED else SManga.ONGOING
+        status = if (completeFlg == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }
 

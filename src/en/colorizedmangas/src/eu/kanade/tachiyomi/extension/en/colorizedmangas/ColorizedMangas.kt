@@ -88,7 +88,7 @@ abstract class ColorizedMangas : KeiSource() {
         }
 
         description = aside.selectFirst("p.border-t")?.textOrNull()
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
     }
 
     private fun parseChapterList(document: Document): List<SChapter> {

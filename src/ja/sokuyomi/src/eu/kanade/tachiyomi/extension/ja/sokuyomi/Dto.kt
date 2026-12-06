@@ -140,7 +140,7 @@ class GetTitle(
             this@GetTitle.genre?.name?.let { add(it) }
             tags?.mapTo(this) { it.name }
         }.joinToString()
-        status = if (isFinished == true) SManga.COMPLETED else SManga.ONGOING
+        status = if (isFinished == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = "$cdnUrl/${titleCover?.originKey}"
     }
 }

@@ -87,10 +87,10 @@ class ContentDto(
         genre = tags.joinToString { it.name }.ifEmpty { null }
         description = MarkdownDescription.Builder().description(synopsis).build()
         status = when (this@ContentDto.status) {
-            "SCHEDULED" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            "PAUSED" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "SCHEDULED" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            "PAUSED" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         thumbnailUrl = thumbnails.cover()
         memo = JsonObject(previousMemo + (MEMO_ID to JsonPrimitive(id)))

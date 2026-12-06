@@ -43,11 +43,11 @@ class DetailsDto(val manga: MangaDto) {
             genre = genres.joinToString { it.name }.ifEmpty { null }
             thumbnailUrl = coverUrl?.let { "$apiUrl$it" }
             status = when (this@MangaDto.status) {
-                "RELEASING" -> SManga.ONGOING
-                "COMPLETED" -> SManga.COMPLETED
-                "CANCELED" -> SManga.CANCELLED
-                "ON_HOLD" -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                "RELEASING" -> SManga.Status.ONGOING
+                "COMPLETED" -> SManga.Status.COMPLETED
+                "CANCELED" -> SManga.Status.CANCELLED
+                "ON_HOLD" -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
         }
 

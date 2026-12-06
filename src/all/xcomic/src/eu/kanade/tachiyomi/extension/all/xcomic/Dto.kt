@@ -345,15 +345,15 @@ class ComicNode(
 
 private fun languageName(code: String): String = languages.firstOrNull { it.second == code }?.first ?: code
 
-private fun parseStatus(status: String?, uploadStatus: String?): Int {
-    val lower = status?.lowercase() ?: return SManga.UNKNOWN
+private fun parseStatus(status: String?, uploadStatus: String?): SManga.Status {
+    val lower = status?.lowercase() ?: return SManga.Status.UNKNOWN
     return when {
-        "pending" in lower -> SManga.UNKNOWN
-        "releasing" in lower || "ongoing" in lower -> SManga.ONGOING
-        "cancelled" in lower -> SManga.CANCELLED
-        "hiatus" in lower -> SManga.ON_HIATUS
-        "completed" in lower -> if (uploadStatus?.lowercase()?.contains("ongoing") == true) SManga.PUBLISHING_FINISHED else SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        "pending" in lower -> SManga.Status.UNKNOWN
+        "releasing" in lower || "ongoing" in lower -> SManga.Status.ONGOING
+        "cancelled" in lower -> SManga.Status.CANCELLED
+        "hiatus" in lower -> SManga.Status.ON_HIATUS
+        "completed" in lower -> if (uploadStatus?.lowercase()?.contains("ongoing") == true) SManga.Status.PUBLISHING_FINISHED else SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 }
 

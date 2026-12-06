@@ -35,9 +35,9 @@ abstract class JiulingManhua : SinMH() {
             .joinToString()
             .ifEmpty { null }
         status = when (document.info("状态")?.text()) {
-            "连载中" -> SManga.ONGOING
-            "已完结" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "连载中" -> SManga.Status.ONGOING
+            "已完结" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         val altTitles = document.info("别名")?.text()?.split(",")
             ?.map { it.trim() }

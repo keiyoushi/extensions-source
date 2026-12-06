@@ -36,9 +36,9 @@ class ComicDto(
             .field("Age rating", ageRating?.let { "$it+" })
             .build()
         status = when (this@ComicDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

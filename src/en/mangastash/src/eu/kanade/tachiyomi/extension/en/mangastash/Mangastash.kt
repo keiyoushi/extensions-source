@@ -89,7 +89,7 @@ abstract class Mangastash :
         url = slug()
         title = selectFirst("h3")!!.text()
         thumbnailUrl = selectFirst("img")?.absUrl("src")
-        status = select(".badge").firstNotNullOfOrNull { STATUSES[it.text().lowercase()] } ?: SManga.UNKNOWN
+        status = select(".badge").firstNotNullOfOrNull { STATUSES[it.text().lowercase()] } ?: SManga.Status.UNKNOWN
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -121,7 +121,7 @@ abstract class Mangastash :
             author = credits.firstOrNull { it.startsWith("by ") }?.removePrefix("by ")
             artist = credits.firstOrNull { it.startsWith("Art by ") }?.removePrefix("Art by ")
             val badges = page.select(".series-badges .badge:not(.lang-badge)").map { it.text() }
-            status = badges.firstNotNullOfOrNull { STATUSES[it.lowercase()] } ?: SManga.UNKNOWN
+            status = badges.firstNotNullOfOrNull { STATUSES[it.lowercase()] } ?: SManga.Status.UNKNOWN
             genre = page.select(".series-tags .tag-group")
                 .sortedBy { TAG_GROUP_ORDER.indexOf(it.selectFirst(".tag-category")?.text()).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE }
                 .flatMap { group -> group.select("a.tag-chip").map { it.text() } }
@@ -254,10 +254,10 @@ abstract class Mangastash :
 
     companion object {
         private val STATUSES = mapOf(
-            "ongoing" to SManga.ONGOING,
-            "completed" to SManga.COMPLETED,
-            "hiatus" to SManga.ON_HIATUS,
-            "cancelled" to SManga.CANCELLED,
+            "ongoing" to SManga.Status.ONGOING,
+            "completed" to SManga.Status.COMPLETED,
+            "hiatus" to SManga.Status.ON_HIATUS,
+            "cancelled" to SManga.Status.CANCELLED,
         )
 
         // Type and demographic first, then the site's tag groups

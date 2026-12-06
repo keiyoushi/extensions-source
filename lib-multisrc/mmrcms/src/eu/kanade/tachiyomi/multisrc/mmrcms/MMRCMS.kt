@@ -231,10 +231,10 @@ abstract class MMRCMS : KeiSource() {
                 in detailGenre -> genre = element.nextElementSibling()?.select("a")?.joinToString { it.text() }?.ifEmpty { null }
 
                 in detailStatus -> status = when (element.nextElementSibling()?.text()?.lowercase()) {
-                    in detailStatusComplete -> SManga.COMPLETED
-                    in detailStatusOngoing -> SManga.ONGOING
-                    in detailStatusDropped -> SManga.CANCELLED
-                    else -> SManga.UNKNOWN
+                    in detailStatusComplete -> SManga.Status.COMPLETED
+                    in detailStatusOngoing -> SManga.Status.ONGOING
+                    in detailStatusDropped -> SManga.Status.CANCELLED
+                    else -> SManga.Status.UNKNOWN
                 }
             }
         }

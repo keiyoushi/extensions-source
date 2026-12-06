@@ -24,7 +24,7 @@ abstract class Oduto : KeiSource() {
             artist = "Mikio Ikemoto"
             author = "Masashi Kishimoto"
             genre = "شونين, دراما, خيال, أكشن, نينجا"
-            status = SManga.ONGOING
+            status = SManga.Status.ONGOING
             thumbnailUrl = "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEggWB9vWPMqjEvIoDsJSO29OmW-srULDQD3cS9HJ8cDk0vq2jLwDerUX-i61CqmZf62eBVmWZwU5CgXi0p2lxhKrh2_nZum3p-k3q9QJ2uozove0QAbOKtbd1QPjytjrJc9UsL65X4BbFdgcicLDYubD9LgY1Kco8wyhDGm4YEOim8u1TL42gOFe16NaaEP/s3464/4D55C3C5-9168-4103-B45C-99B52B58B6A5.jpeg"
             url = "مانجا بوروتو"
             initialized = true

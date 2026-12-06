@@ -44,10 +44,10 @@ class MangaDto(
         description = this@MangaDto.description
         genre = genreNames?.replace(",", ", ")
         status = when (this@MangaDto.status) {
-            "Ongoing", "Releasing" -> SManga.ONGOING
-            "Completed" -> SManga.COMPLETED
-            "On Hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "Ongoing", "Releasing" -> SManga.Status.ONGOING
+            "Completed" -> SManga.Status.COMPLETED
+            "On Hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

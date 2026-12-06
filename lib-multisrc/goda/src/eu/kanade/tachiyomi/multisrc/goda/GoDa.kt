@@ -120,11 +120,11 @@ abstract class GoDa : KeiSource() {
 
         title = titleElement.ownText()
         status = when (titleElement.child(0).text()) {
-            "連載中", "Ongoing" -> SManga.ONGOING
-            "完結" -> SManga.COMPLETED
-            "停止更新" -> SManga.CANCELLED
-            "休刊" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "連載中", "Ongoing" -> SManga.Status.ONGOING
+            "完結" -> SManga.Status.COMPLETED
+            "停止更新" -> SManga.Status.CANCELLED
+            "休刊" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         author = Entities.unescape(elements[1].children().drop(1).joinToString { it.text().removeSuffix(" ,") })
         genre = buildList {

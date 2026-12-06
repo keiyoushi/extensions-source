@@ -116,7 +116,7 @@ abstract class FourKHD : KeiSource() {
             this.title = title
             genre = post.genreText()
             thumbnailUrl = post.thumbnailUrl()
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             setUrlWithoutDomain(path)
             memo = buildJsonObject { put("post_id", id) }
         }
@@ -209,7 +209,7 @@ abstract class FourKHD : KeiSource() {
             this.title = title
             thumbnailUrl = thumbnailUrl()
             genre = genreText()
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             setUrlWithoutDomain(path)
             memo = buildJsonObject { put("post_id", id) }
             initialized = true

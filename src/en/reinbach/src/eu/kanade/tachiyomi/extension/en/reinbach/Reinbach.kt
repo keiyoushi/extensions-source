@@ -121,7 +121,7 @@ abstract class Reinbach : KeiSource() {
             thumbnailUrl = coverFor(categoryId)
             author = AUTHOR
             artist = AUTHOR
-            status = SManga.ONGOING
+            status = SManga.Status.ONGOING
             genre = GENRES.joinToString()
             description = descriptionFor(category.slug, categoryTitle)
             memo = buildJsonObject {

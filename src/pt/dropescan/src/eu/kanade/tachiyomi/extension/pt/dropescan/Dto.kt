@@ -63,11 +63,11 @@ class ObraDto(
         genre = (formats.orEmpty().map { it.name } + genres.orEmpty().map { it.name } + themes.orEmpty().map { it.name })
             .joinToString().ifEmpty { null }
         status = when (this@ObraDto.status) {
-            "Active" -> SManga.ONGOING
-            "Completed" -> SManga.COMPLETED
-            "Hiatus" -> SManga.ON_HIATUS
-            "Cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "Active" -> SManga.Status.ONGOING
+            "Completed" -> SManga.Status.COMPLETED
+            "Hiatus" -> SManga.Status.ON_HIATUS
+            "Cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .info(year?.toString(), demographic?.takeUnless { it == "Not Applicable" })

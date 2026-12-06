@@ -50,9 +50,9 @@ internal class MangaDto(
         title = this@MangaDto.title
         thumbnailUrl = thumbnail.normalizeImageUrl()
         status = when (finished) {
-            true -> SManga.COMPLETED
-            false -> SManga.ONGOING
-            null -> SManga.UNKNOWN
+            true -> SManga.Status.COMPLETED
+            false -> SManga.Status.ONGOING
+            null -> SManga.Status.UNKNOWN
         }
 
         if (details) {

@@ -17,7 +17,7 @@ abstract class OnePunchManOnline : SoloManga() {
     override fun mangaDetailsParse(document: Document): SManga = super.mangaDetailsParse(document).apply {
         author = "ONE"
         artist = "Murata Yusuke"
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         genre = "Action, Comedy, Superhero, Seinen"
         description = "One-Punch Man is a superhero who has trained so hard that his hair has fallen out, and who can overcome any enemy with one punch."
     }

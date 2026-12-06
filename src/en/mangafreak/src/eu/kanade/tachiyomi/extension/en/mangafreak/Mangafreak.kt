@@ -136,9 +136,9 @@ abstract class Mangafreak : KeiSource() {
             thumbnailUrl = document.selectFirst("div.manga_series_image img")?.absUrl("src")
             title = document.select("div.manga_series_data h5").text()
             status = when (document.select("div.manga_series_data > div:eq(2)").text().lowercase()) {
-                "on-going", "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "on-going", "ongoing" -> SManga.Status.ONGOING
+                "completed" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             author = document.select("div.manga_series_data > div:eq(3)").text()
             artist = document.select("div.manga_series_data > div:eq(4)").text()

@@ -77,9 +77,9 @@ class Manga(
         artist = artists.joinToString { it.name }
         author = authors.joinToString { it.name }
         status = when (this@Manga.status) {
-            2 -> SManga.ONGOING
-            3 -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            2 -> SManga.Status.ONGOING
+            3 -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         genre = buildList {
             type.title?.let { add(it) }

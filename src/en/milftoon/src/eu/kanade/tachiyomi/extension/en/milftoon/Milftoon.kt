@@ -115,9 +115,9 @@ abstract class Milftoon : KeiSource() {
                 .build()
             genre = (comic.genres + comic.tags).map { it.name }.distinct().joinToString().ifEmpty { null }
             status = when (comic.status) {
-                "ongoing" -> SManga.ONGOING
-                "end" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "end" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             thumbnailUrl = comic.coverPath?.let { cdnUrl + it }
         }

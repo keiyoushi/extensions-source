@@ -91,7 +91,7 @@ abstract class HentaiMode : KeiSource() {
 
     private fun mangaDetailsParse(document: Document) = SManga.create().apply {
         thumbnailUrl = document.selectFirst("div#cover img")?.absUrl("src")
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         with(document.selectFirst("div#info-block > div#info")!!) {
             title = selectFirst("h1")!!.text()

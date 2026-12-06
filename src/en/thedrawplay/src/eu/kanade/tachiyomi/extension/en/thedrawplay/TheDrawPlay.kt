@@ -44,7 +44,7 @@ abstract class TheDrawPlay :
         artist = "Dave Rappoccio"
         description = "The Draw Play is a labor of love by a football fan who needs something to do during the offseason. " +
             "It exists as an outlet to make fun of and comment on the current state of the NFL and occasionally other things."
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         thumbnailUrl = "$baseUrl/wp-content/uploads/2025/09/cropped-SiteLogo.png"
     }
 

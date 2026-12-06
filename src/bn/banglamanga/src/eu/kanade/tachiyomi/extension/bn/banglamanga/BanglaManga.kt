@@ -154,11 +154,11 @@ abstract class BanglaManga : KeiSource() {
         status = this@toSManga.status.toSMangaStatus()
     }
 
-    private fun String?.toSMangaStatus(): Int = when (this?.lowercase()) {
-        "ongoing" -> SManga.ONGOING
-        "completed", "complete" -> SManga.COMPLETED
-        "hiatus" -> SManga.ON_HIATUS
-        "cancelled", "canceled" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun String?.toSMangaStatus(): SManga.Status = when (this?.lowercase()) {
+        "ongoing" -> SManga.Status.ONGOING
+        "completed", "complete" -> SManga.Status.COMPLETED
+        "hiatus" -> SManga.Status.ON_HIATUS
+        "cancelled", "canceled" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 }

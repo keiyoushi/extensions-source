@@ -239,9 +239,9 @@ abstract class MangaHub : KeiSource() {
         genre = genres
         thumbnailUrl = image?.takeIf(String::isNotBlank)?.let { image -> "$baseThumbCdnUrl/$image" }
         status = when (this@toSManga.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
         description = buildString {

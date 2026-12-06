@@ -145,7 +145,7 @@ abstract class DigimonWeb : KeiSource() {
                 .info(item.closest("div.pg-award")?.selectFirst("h4 img")?.attr("alt")?.substringBefore(' '))
                 .description(item.selectFirst(".pg-story__content")?.text())
                 .build()
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         Work(

@@ -115,11 +115,11 @@ class PageDto(
     val seq: Int = 0,
 )
 
-private fun String?.toMangaStatus(): Int = when (this?.lowercase()) {
-    "ongoing" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    "licensed" -> SManga.LICENSED
-    "on hiatus", "hiatus" -> SManga.ON_HIATUS
-    "cancelled", "canceled" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+private fun String?.toMangaStatus(): SManga.Status = when (this?.lowercase()) {
+    "ongoing" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    "licensed" -> SManga.Status.LICENSED
+    "on hiatus", "hiatus" -> SManga.Status.ON_HIATUS
+    "cancelled", "canceled" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }

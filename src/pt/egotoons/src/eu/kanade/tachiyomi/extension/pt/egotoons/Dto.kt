@@ -46,10 +46,10 @@ class MangaDto(
             tags.mapTo(this) { it.name }
         }.distinct().joinToString()
         status = when (this@MangaDto.status?.lowercase()) {
-            "ativo", "em andamento", "em-andamento" -> SManga.ONGOING
-            "finalizado", "completo" -> SManga.COMPLETED
-            "hiato" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ativo", "em andamento", "em-andamento" -> SManga.Status.ONGOING
+            "finalizado", "completo" -> SManga.Status.COMPLETED
+            "hiato" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

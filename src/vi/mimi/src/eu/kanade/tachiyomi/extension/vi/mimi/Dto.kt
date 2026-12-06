@@ -48,7 +48,7 @@ class MangaDto(
         }
         author = authors.joinToString { it.name }
         genre = genres.joinToString { it.name }
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
         initialized = true
     }
     fun toSMangaBasic() = SManga.create().apply {

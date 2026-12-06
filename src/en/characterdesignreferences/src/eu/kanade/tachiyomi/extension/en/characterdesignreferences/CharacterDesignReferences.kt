@@ -143,7 +143,7 @@ abstract class CharacterDesignReferences : KeiSource() {
                 .altTitles(body.select("$GALLERY .image-slide-title").map { it.captionText() }, "Artists")
                 .build()
             thumbnailUrl = item.assetUrl?.let(::coverUrl) ?: manga.thumbnailUrl
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {

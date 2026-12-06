@@ -45,9 +45,9 @@ abstract class Twi4 : KeiSource() {
                 title = a.text()
                 author = manga.selectFirst("div.hgroup > p")?.text()
                 status = if (manga.selectFirst("ul > li:last-child > em.is-completed") == null) {
-                    SManga.ONGOING
+                    SManga.Status.ONGOING
                 } else {
-                    SManga.COMPLETED
+                    SManga.Status.COMPLETED
                 }
             }
         }
@@ -108,14 +108,14 @@ abstract class Twi4 : KeiSource() {
         )
     }
 
-    private fun parseStatus(doc: Document, mangaUrl: String): Int {
+    private fun parseStatus(doc: Document, mangaUrl: String): SManga.Status {
         val mangas = doc.select("#lineup_recent > div > section, #lineup > div > section:not(.zadankai):not([id])")
         val entry = mangas.firstOrNull { it.selectFirst("div.hgroup > h3 > a")?.attr("href") == mangaUrl }
 
         return if (entry?.selectFirst("ul > li:last-child > em.is-completed") == null) {
-            SManga.ONGOING
+            SManga.Status.ONGOING
         } else {
-            SManga.COMPLETED
+            SManga.Status.COMPLETED
         }
     }
 

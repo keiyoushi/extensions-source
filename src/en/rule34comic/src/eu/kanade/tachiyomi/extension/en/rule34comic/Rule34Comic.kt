@@ -115,7 +115,7 @@ abstract class Rule34Comic : KeiSource() {
                 .field("Categories", rows["Categories"]?.select("a")?.map { it.ownText() }.orEmpty())
                 .build()
             thumbnailUrl = document.selectFirst("img.thumb:not(.lazy-load)")?.absUrl("src") ?: manga.thumbnailUrl
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {

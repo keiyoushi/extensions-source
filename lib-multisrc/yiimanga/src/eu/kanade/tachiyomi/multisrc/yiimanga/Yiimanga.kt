@@ -114,9 +114,9 @@ abstract class Yiimanga : KeiSource() {
         genre = document.info("Genres", "Genre(s)", "Géneros")?.names()
         val statusText = document.info("Status", "Estado") ?: document.selectFirst(".manga-detail .info p.type")
         status = when (statusText?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         val synopsis = document.selectFirst(".short-desc-content, .dsct, .description-summary")?.let { block ->
             block.select("p, li").ifEmpty { listOf(block) }

@@ -103,7 +103,7 @@ class DetailsResponse(
         artist = data.attributes.authors?.joinToString()
         description = data.attributes.outline
         genre = data.relationships.comicGenre?.data?.id?.let { genreMap[it] }
-        status = if (data.attributes.finished == true) SManga.COMPLETED else SManga.ONGOING
+        status = if (data.attributes.finished == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = data.relationships.thumbnailImage?.data?.id?.let { imageMap[it] }
     }
 }

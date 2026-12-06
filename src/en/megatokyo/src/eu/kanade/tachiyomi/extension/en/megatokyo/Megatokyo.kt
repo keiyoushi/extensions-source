@@ -52,7 +52,7 @@ abstract class Megatokyo : KeiSource() {
         title = "Megatokyo"
         artist = "Fred Gallagher"
         author = "Fred Gallagher"
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         description = "Relax, we understand j00"
         thumbnailUrl = "https://i.ibb.co/yWQM1gY/megatokyo.png"
     }

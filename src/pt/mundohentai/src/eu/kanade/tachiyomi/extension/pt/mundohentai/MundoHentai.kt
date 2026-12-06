@@ -93,7 +93,7 @@ abstract class MundoHentai : KeiSource() {
             author = post.select("ul.post-itens li:contains(Artista:) a").text()
             genre = post.select("ul.post-itens li:contains(Tags:) a").joinToString { it.text() }
             description = post.select("ul.post-itens li:contains(Cor:)").text()
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             thumbnailUrl = post.select("div.post-capa img").attr("src")
             updateStrategy = if (multipleChapters.isNotEmpty()) UpdateStrategy.ALWAYS_UPDATE else UpdateStrategy.ONLY_FETCH_ONCE
         }

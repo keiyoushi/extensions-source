@@ -98,7 +98,7 @@ abstract class SuperHentai : KeiSource() {
         thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
         genre = article.select(".category a").eachText().joinToString()
         description = article.selectFirst(".description > p")?.text()
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

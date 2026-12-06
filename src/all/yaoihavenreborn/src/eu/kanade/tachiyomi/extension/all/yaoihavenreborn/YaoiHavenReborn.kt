@@ -91,9 +91,9 @@ abstract class YaoiHavenReborn : KeiSource() {
         val details = parseDetails(document, manga.url).apply {
             memo = manga.memo
             status = when (inProgress) {
-                true -> SManga.ONGOING
-                false -> SManga.COMPLETED
-                null -> SManga.UNKNOWN
+                true -> SManga.Status.ONGOING
+                false -> SManga.Status.COMPLETED
+                null -> SManga.Status.UNKNOWN
             }
             updateStrategy = if (inProgress == false) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
         }

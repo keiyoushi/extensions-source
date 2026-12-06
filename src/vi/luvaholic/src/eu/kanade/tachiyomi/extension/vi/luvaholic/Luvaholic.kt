@@ -220,12 +220,12 @@ abstract class Luvaholic : KeiSource() {
         }
     }
 
-    private fun parseStatus(value: String): Int = when {
-        value.contains("Hoàn thành", true) -> SManga.COMPLETED
-        value.contains("Đang cập nhật", true) -> SManga.ONGOING
-        value.contains("Tạm", true) -> SManga.ON_HIATUS
-        value.contains("Drop", true) || value.contains("Hủy", true) -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(value: String): SManga.Status = when {
+        value.contains("Hoàn thành", true) -> SManga.Status.COMPLETED
+        value.contains("Đang cập nhật", true) -> SManga.Status.ONGOING
+        value.contains("Tạm", true) -> SManga.Status.ON_HIATUS
+        value.contains("Drop", true) || value.contains("Hủy", true) -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun chapterListParse(document: Document): List<SChapter> = document.select("#chapter-list-container a.chap-item").map { element ->

@@ -61,12 +61,12 @@ class MangaDetailDto(
         status = tags.toStatus()
     }
 
-    private fun List<MangaTagDto>.toStatus(): Int {
+    private fun List<MangaTagDto>.toStatus(): SManga.Status {
         val statusTags = joinToString(" ") { it.name }.lowercase(Locale.ROOT)
         return when {
-            "tạm ngưng" in statusTags -> SManga.ON_HIATUS
-            "hoàn thành" in statusTags -> SManga.COMPLETED
-            else -> SManga.ONGOING
+            "tạm ngưng" in statusTags -> SManga.Status.ON_HIATUS
+            "hoàn thành" in statusTags -> SManga.Status.COMPLETED
+            else -> SManga.Status.ONGOING
         }
     }
 }

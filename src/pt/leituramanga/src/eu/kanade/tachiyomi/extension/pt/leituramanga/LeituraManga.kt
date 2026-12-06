@@ -120,11 +120,11 @@ abstract class LeituraManga : KeiSource() {
             genre = document.select("h2 + div > a[href*=genre]").joinToString { it.text() }
 
             status = when (document.selectFirst("h2:contains(Informações) +div p:contains(Status)")?.text()?.substringAfter(":")?.trim()?.lowercase()) {
-                "Em breve", "Em andamento" -> SManga.ONGOING
-                "Completo" -> SManga.COMPLETED
-                "Cancelado" -> SManga.CANCELLED
-                "Em pausa" -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                "Em breve", "Em andamento" -> SManga.Status.ONGOING
+                "Completo" -> SManga.Status.COMPLETED
+                "Cancelado" -> SManga.Status.CANCELLED
+                "Em pausa" -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
 
             setUrlWithoutDomain(document.location())

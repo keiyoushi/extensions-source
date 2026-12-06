@@ -56,7 +56,7 @@ abstract class SaturdayMorningBreakfastComics : KeiSource() {
         title = "Saturday Morning Breakfast Comics"
         artist = "Zach Weinersmith"
         author = "Zach Weinersmith"
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         url = "/comic/archive"
         description =
             "SMBC is a daily comic strip about life, philosophy, science, mathematics, and dirty jokes."

@@ -84,11 +84,11 @@ abstract class HibonBlScanlation : ZeistManga() {
         genre = document.select("#append-info dt:containsOwn(Genero) + dd a").joinToString { it.text() }.ifEmpty { null }
         val state = document.selectFirst("#append-info dt:containsOwn(Estado) + dd")?.text()
         status = when (state?.lowercase()) {
-            "activo" -> SManga.ONGOING
-            "completado", "one-shot" -> SManga.COMPLETED
-            "pausado" -> SManga.ON_HIATUS
-            "cancelado" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "activo" -> SManga.Status.ONGOING
+            "completado", "one-shot" -> SManga.Status.COMPLETED
+            "pausado" -> SManga.Status.ON_HIATUS
+            "cancelado" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         if (state == "One-shot") updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         description = MarkdownDescription.Builder()

@@ -63,11 +63,11 @@ class Manga(
         }.joinToString()
         status = with(embedded.getTerms("status")) {
             when {
-                contains("Ongoing") -> SManga.ONGOING
-                contains("Completed") -> SManga.COMPLETED
-                contains("Cancelled") -> SManga.CANCELLED
-                contains("On Hiatus") -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                contains("Ongoing") -> SManga.Status.ONGOING
+                contains("Completed") -> SManga.Status.COMPLETED
+                contains("Cancelled") -> SManga.Status.CANCELLED
+                contains("On Hiatus") -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
         }
         memo = buildJsonObject {

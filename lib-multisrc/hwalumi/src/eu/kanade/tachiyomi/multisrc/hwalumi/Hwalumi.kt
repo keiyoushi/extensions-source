@@ -116,10 +116,10 @@ abstract class Hwalumi : KeiSource() {
             .distinct()
             .joinToString(", ")
         status = when (document.selectFirst("div:has(> div:containsOwn(Status)) > div:last-child")?.text()?.trim()?.lowercase()) {
-            "completed", "tamat" -> SManga.COMPLETED
-            "ongoing", "berjalan" -> SManga.ONGOING
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "completed", "tamat" -> SManga.Status.COMPLETED
+            "ongoing", "berjalan" -> SManga.Status.ONGOING
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

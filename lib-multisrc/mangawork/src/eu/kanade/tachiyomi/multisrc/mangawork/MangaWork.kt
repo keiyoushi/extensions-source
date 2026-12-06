@@ -244,12 +244,12 @@ abstract class MangaWork : KeiSource() {
         ?.text()
         ?.takeIf { it.isNotEmpty() }
 
-    protected open fun parseStatus(status: String?): Int = when (status?.lowercase(Locale.ROOT)) {
-        "publishing", "ongoing", "em andamento" -> SManga.ONGOING
-        "finished", "completed", "concluído", "concluido", "finalizado" -> SManga.COMPLETED
-        "on hold", "on-hold", "hiatus", "em hiato" -> SManga.ON_HIATUS
-        "cancelled", "canceled", "cancelado" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    protected open fun parseStatus(status: String?): SManga.Status = when (status?.lowercase(Locale.ROOT)) {
+        "publishing", "ongoing", "em andamento" -> SManga.Status.ONGOING
+        "finished", "completed", "concluído", "concluido", "finalizado" -> SManga.Status.COMPLETED
+        "on hold", "on-hold", "hiatus", "em hiato" -> SManga.Status.ON_HIATUS
+        "cancelled", "canceled", "cancelado" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 
     // ============================= Chapters ==============================

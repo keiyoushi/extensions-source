@@ -128,7 +128,7 @@ abstract class KingComiX : KeiSource() {
         thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
             ?: document.selectFirst(".entry-content img")?.attr("abs:src")
 
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

@@ -94,7 +94,7 @@ abstract class HentaiPill : KeiSource() {
                 document.tableRow("Parodies")?.let { appendLine("Parodies: $it") }
                 document.tableRow("Characters")?.let { appendLine("Characters: $it") }
             }.trim().ifEmpty { null }
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
 

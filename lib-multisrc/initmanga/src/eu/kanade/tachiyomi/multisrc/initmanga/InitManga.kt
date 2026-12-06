@@ -182,17 +182,17 @@ abstract class InitManga :
         ?.textOrNull()
 
     // Ribbon class key, else the same key from the JSON-LD, else the label
-    private fun parseStatus(document: Document): Int {
+    private fun parseStatus(document: Document): SManga.Status {
         val key = document.selectFirst("div.story-cover-wrap span.manga-status-ribbon")
             ?.classNames()?.firstOrNull { it.startsWith("ribbon-") }?.removePrefix("ribbon-")
             ?: document.select("script[type=application/ld+json]").firstNotNullOfOrNull { LD_STATUS_REGEX.find(it.data())?.groupValues?.get(1) }
             ?: document.selectFirst("#manga-status")?.text()?.lowercase()?.replace(' ', '_')
         return when (key) {
-            "ongoing", "caught_up" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "season_end", "source_hiatus" -> SManga.ON_HIATUS
-            "dropped" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing", "caught_up" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "season_end", "source_hiatus" -> SManga.Status.ON_HIATUS
+            "dropped" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

@@ -151,11 +151,11 @@ abstract class LectorJpg : KeiSource() {
         return Base64.encodeToString(json.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
     }
 
-    private fun Element?.parseStatus(): Int = when (this?.text()) {
-        "En emisión" -> SManga.ONGOING
-        "Completado" -> SManga.COMPLETED
-        "En pausa" -> SManga.ON_HIATUS
-        else -> SManga.UNKNOWN
+    private fun Element?.parseStatus(): SManga.Status = when (this?.text()) {
+        "En emisión" -> SManga.Status.ONGOING
+        "Completado" -> SManga.Status.COMPLETED
+        "En pausa" -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun Element.imageFromStyle(): String? {

@@ -152,12 +152,12 @@ abstract class PandaSuki : KeiSource() {
             artist = infos.valueOf("Arte")
             genre = post.select("a[href*=/genero/]").eachText().joinToString().ifEmpty { null }
             status = when (post.selectFirst(".status-manhwa")?.text()?.lowercase()) {
-                "lançamento" -> SManga.ONGOING
+                "lançamento" -> SManga.Status.ONGOING
                 // The site's tooltip: finished in the original, still being translated
-                "em andamento" -> SManga.PUBLISHING_FINISHED
-                "hiato" -> SManga.ON_HIATUS
-                "concluído" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "em andamento" -> SManga.Status.PUBLISHING_FINISHED
+                "hiato" -> SManga.Status.ON_HIATUS
+                "concluído" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             description = MarkdownDescription.Builder()
                 .description(post.selectFirst(".elementor-widget-text-editor"))

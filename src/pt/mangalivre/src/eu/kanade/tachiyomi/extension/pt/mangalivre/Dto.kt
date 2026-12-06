@@ -52,11 +52,11 @@ class MangaDto(
         artist = artists?.joinToString()
         genre = (listOfNotNull(type) + genres.orEmpty()).distinct().joinToString().ifEmpty { null }
         status = when (this@MangaDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "canceled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "canceled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(rating?.takeIf { voteCount != 0 }, max = 5, votes = voteCount)

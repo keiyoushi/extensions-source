@@ -111,10 +111,10 @@ abstract class AreaKomik : KeiSource() {
             document.metaValue("Type")?.let(::add)
         }.joinToString()
         status = when (document.metaValue("Status")?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = buildString {
             // the site wraps every synopsis in the same generated intro and outro paragraphs

@@ -66,9 +66,9 @@ abstract class Manhuashe : KeiSource() {
             genre = document.selectFirst("div.comic-meta-info > div.comic-tags > span")?.text()?.replace(" ", ", ")
             description = document.selectFirst("div.comic-description > p")!!.text()
             status = when (document.select("div.comic-meta-info > div.comic-tags > span").last()?.text()) {
-                "连载", "连载中" -> SManga.ONGOING
-                "完结", "已完结" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "连载", "连载中" -> SManga.Status.ONGOING
+                "完结", "已完结" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
         }
         val chapters = document.select("#chapter-list > div.chapter-item > a").map { element: Element ->

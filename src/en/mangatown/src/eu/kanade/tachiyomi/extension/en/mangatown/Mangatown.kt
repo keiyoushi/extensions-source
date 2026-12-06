@@ -146,7 +146,7 @@ abstract class Mangatown : KeiSource() {
             author = infoElement.select("li:has(b:containsOwn(author)) a").joinToString { it.text() }.ifEmpty { null }
             artist = infoElement.select("li:has(b:containsOwn(artist)) a").joinToString { it.text() }.ifEmpty { null }
             status = if (infoElement.selectFirst("div.chapter_content:contains(has been licensed)") != null) {
-                SManga.LICENSED
+                SManga.Status.LICENSED
             } else {
                 parseStatus(infoElement.selectFirst("li:has(b:containsOwn(status))")?.textOrNull())
             }
@@ -157,10 +157,10 @@ abstract class Mangatown : KeiSource() {
     }
 
     private fun parseStatus(status: String?) = when {
-        status == null -> SManga.UNKNOWN
-        status.contains("Ongoing", ignoreCase = true) -> SManga.ONGOING
-        status.contains("Completed", ignoreCase = true) -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        status == null -> SManga.Status.UNKNOWN
+        status.contains("Ongoing", ignoreCase = true) -> SManga.Status.ONGOING
+        status.contains("Completed", ignoreCase = true) -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun parseChapterList(document: Document): List<SChapter> = document.select("ul.chapter_list li").map { chapterFromElement(it) }

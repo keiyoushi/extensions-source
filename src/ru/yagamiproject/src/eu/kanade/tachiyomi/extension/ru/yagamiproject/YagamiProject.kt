@@ -111,10 +111,10 @@ abstract class YagamiProject : KeiSource() {
             artist = infoElement.selectFirst("li:contains(Художник(и):)")?.text()
                 ?.substringAfter("Художник(и): ")?.split(" / ")?.min()?.replace("N/A", "")
             status = when (infoElement.select("li:contains(Статус перевода:) span").first()?.text()) {
-                "онгоинг" -> SManga.ONGOING
-                "активный" -> SManga.ONGOING
-                "завершён" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "онгоинг" -> SManga.Status.ONGOING
+                "активный" -> SManga.Status.ONGOING
+                "завершён" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
             genre = infoElement.select("li:contains(Жанры:)").first()?.text()
                 ?.substringAfter("Жанры: ")

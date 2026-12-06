@@ -115,11 +115,11 @@ class MangaDto(
         manga.author = authors?.toNames() ?: manga.artist
         manga.genre = listOfNotNull(tags, relationships).flatten().toNames()
         manga.status = when (status) {
-            "complete" -> SManga.COMPLETED
-            "ongoing" -> SManga.ONGOING
-            "onhold" -> SManga.ONGOING
-            "canceled" -> SManga.COMPLETED
-            else -> SManga.COMPLETED
+            "complete" -> SManga.Status.COMPLETED
+            "ongoing" -> SManga.Status.ONGOING
+            "onhold" -> SManga.Status.ONGOING
+            "canceled" -> SManga.Status.COMPLETED
+            else -> SManga.Status.COMPLETED
         }
         manga.description = listOf(
             Pair("Alternative Title", alternative_title),

@@ -93,13 +93,13 @@ abstract class KomikIndo : KeiSource() {
     private fun Document.info(vararg labels: String) = labels.firstNotNullOfOrNull { selectFirst(".infox .spe span:has(> b:containsOwn($it))") }
         ?.text()?.substringAfter(':')?.trim()?.ifEmpty { null }
 
-    private fun parseStatus(status: String?): Int {
-        val s = status?.lowercase() ?: return SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status {
+        val s = status?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            "berjalan" in s || "ongoing" in s -> SManga.ONGOING
-            "tamat" in s || "completed" in s -> SManga.COMPLETED
-            "hiatus" in s -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "berjalan" in s || "ongoing" in s -> SManga.Status.ONGOING
+            "tamat" in s || "completed" in s -> SManga.Status.COMPLETED
+            "hiatus" in s -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

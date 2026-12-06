@@ -21,9 +21,9 @@ internal class MangaDto(
         thumbnailUrl = coverImage?.let { "$cdnUrl$it" }
         description = this@MangaDto.description
         status = when (this@MangaDto.status) {
-            "ONGOING" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ONGOING" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

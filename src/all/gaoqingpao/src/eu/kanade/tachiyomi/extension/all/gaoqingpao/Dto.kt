@@ -20,7 +20,7 @@ class PostDto(
         title = Parser.unescapeEntities(this@PostDto.title.rendered, false)
         thumbnailUrl = content.imageUrls(imageBaseUrl).firstOrNull()
         genre = embedded?.terms?.flatten()?.joinToString { it.name }
-        status = SManga.COMPLETED
+        status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 }

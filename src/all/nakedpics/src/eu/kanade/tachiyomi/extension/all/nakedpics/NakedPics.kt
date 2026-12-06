@@ -148,7 +148,7 @@ abstract class NakedPics : KeiSource() {
                 .build()
             // Photo thumbs are lazy: src is a placeholder, itemprop holds the image url
             thumbnailUrl = manga.thumbnailUrl ?: photos.firstOrNull()?.selectFirst("img")?.attrOrNull("abs:itemprop")
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {

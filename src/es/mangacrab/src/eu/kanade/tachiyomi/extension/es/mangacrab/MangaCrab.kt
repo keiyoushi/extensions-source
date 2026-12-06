@@ -285,11 +285,11 @@ abstract class MangaCrab : KeiSource() {
             .joinToString(", ") { it.name }
 
         status = when (this@asSManga.status?.raw) {
-            "on-going", "en curso" -> SManga.ONGOING
-            "end", "finalizado" -> SManga.COMPLETED
-            "canceled" -> SManga.CANCELLED
-            "on-hold", "hiato" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "on-going", "en curso" -> SManga.Status.ONGOING
+            "end", "finalizado" -> SManga.Status.COMPLETED
+            "canceled" -> SManga.Status.CANCELLED
+            "on-hold", "hiato" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 

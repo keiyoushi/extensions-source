@@ -145,9 +145,9 @@ fun SeriesData.toDetailedSManga(): SManga = toSManga().apply {
 
     genre = this@toDetailedSManga.tags?.joinToString().orEmpty()
     status = when (this@toDetailedSManga.releaseStatus) {
-        "En cours" -> SManga.ONGOING
-        "Finis", "Fini" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        "En cours" -> SManga.Status.ONGOING
+        "Finis", "Fini" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 }
 

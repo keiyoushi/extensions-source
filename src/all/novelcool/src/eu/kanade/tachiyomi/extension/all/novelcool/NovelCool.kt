@@ -172,9 +172,9 @@ abstract class NovelCool :
             author = document.selectFirst(".bookinfo-author > a")?.attr("title")
             thumbnailUrl = document.selectFirst(".bookinfo-pic-img")?.attr("abs:src")
             status = when (document.selectFirst(".bk-cate-type1 a")?.attr("abs:href")?.toHttpUrl()?.pathSegments?.last()) {
-                "updated.html" -> SManga.ONGOING
-                "completed.html" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "updated.html" -> SManga.Status.ONGOING
+                "completed.html" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
         }
 

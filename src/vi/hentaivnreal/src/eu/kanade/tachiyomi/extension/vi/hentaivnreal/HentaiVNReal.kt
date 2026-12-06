@@ -174,10 +174,10 @@ abstract class HentaiVNReal : KeiSource() {
             ?.text()
             ?.lowercase()
         status = when {
-            statusText == null -> SManga.UNKNOWN
-            "hoàn thành" in statusText -> SManga.COMPLETED
-            "đang tiến hành" in statusText -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            statusText == null -> SManga.Status.UNKNOWN
+            "hoàn thành" in statusText -> SManga.Status.COMPLETED
+            "đang tiến hành" in statusText -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
 
         thumbnailUrl = document.selectFirst(".page-ava img")?.let(::imageElement)

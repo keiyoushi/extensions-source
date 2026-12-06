@@ -110,7 +110,7 @@ abstract class TimelineComics : KeiSource() {
         thumbnailUrl = selectFirst("meta[property=og:image]")?.attr("content")?.let(::coverUrl)
         val labels = select(".post-labels a").map { it.text() }
         genre = labels.joinToString().ifEmpty { null }
-        status = if ("Completos" in labels) SManga.COMPLETED else SManga.UNKNOWN
+        status = if ("Completos" in labels) SManga.Status.COMPLETED else SManga.Status.UNKNOWN
     }
 
     // One chapter per Drive file, as several links can lead to the same file, the post's last file first

@@ -161,11 +161,11 @@ abstract class Dilib : KeiSource() {
         status = parseStatus(document.selectFirst("p:contains(Tình trạng)")?.ownText())
     }
 
-    private fun parseStatus(statusText: String?): Int = when {
-        statusText == null -> SManga.UNKNOWN
-        "đang cập nhật" in statusText.lowercase() -> SManga.ONGOING
-        "hoàn thành" in statusText.lowercase() -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(statusText: String?): SManga.Status = when {
+        statusText == null -> SManga.Status.UNKNOWN
+        "đang cập nhật" in statusText.lowercase() -> SManga.Status.ONGOING
+        "hoàn thành" in statusText.lowercase() -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     // ============================== Chapters ==============================

@@ -108,7 +108,7 @@ abstract class GirlsTop : KeiSource() {
             title = document.selectFirst("h1.index")?.text()?.replace(TITLE_SUFFIX_REGEX, "")?.trim()!!
             description = document.selectFirst("#modeldesc")?.text()
             thumbnailUrl = document.selectFirst(".model-cover img")?.absUrl("src")
-            status = SManga.ONGOING
+            status = SManga.Status.ONGOING
         } else {
             title = document.selectFirst("h1")?.text()!!
             author = document.selectFirst(".ps-desc a[href*='user.php']")?.text()
@@ -119,7 +119,7 @@ abstract class GirlsTop : KeiSource() {
                 }
             }.trim()
             thumbnailUrl = document.selectFirst(".tiles-wrap img")?.absUrl("src")
-            status = SManga.COMPLETED
+            status = SManga.Status.COMPLETED
         }
     }
 

@@ -105,9 +105,9 @@ class ComicDetailsDto(
     }
 
     private fun parseStatus(status: String) = when (status) {
-        "publicandose" -> SManga.ONGOING
-        "finalizado" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        "publicandose" -> SManga.Status.ONGOING
+        "finalizado" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 }
 

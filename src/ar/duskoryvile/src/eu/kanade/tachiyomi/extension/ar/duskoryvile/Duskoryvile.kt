@@ -117,7 +117,7 @@ abstract class Duskoryvile :
         } else {
             null
         }
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
     }
 
     private fun parseChapters(document: Document) = document.select(".dk-ch-grid a.dk-ch-card").map { element ->

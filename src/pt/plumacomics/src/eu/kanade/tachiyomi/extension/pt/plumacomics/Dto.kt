@@ -27,9 +27,9 @@ class Manga(
         title = this@Manga.title
         thumbnailUrl = coverPath.takeUnless(String?::isNullOrBlank)?.let { "$baseUrl/api/cover/${it.trim('/')}" }
         status = when (this@Manga.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         url = id.toString()
         memo = buildJsonObject {

@@ -59,14 +59,14 @@ class MangaDto(
         genre = genres?.joinToString { it.name.trim() }
     }
 
-    private fun parseStatus(): Int {
-        val status = this.status ?: return SManga.UNKNOWN
+    private fun parseStatus(): SManga.Status {
+        val status = this.status ?: return SManga.Status.UNKNOWN
         return when (status.id) {
-            1 -> SManga.ONGOING
-            3 -> SManga.ON_HIATUS
-            4 -> SManga.COMPLETED
-            5 -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            1 -> SManga.Status.ONGOING
+            3 -> SManga.Status.ON_HIATUS
+            4 -> SManga.Status.COMPLETED
+            5 -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

@@ -40,10 +40,10 @@ class MangaDto(
             else -> this@MangaDto.genre.string
         }
         status = when (creativeWorkStatus?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "published" -> SManga.PUBLISHING_FINISHED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "published" -> SManga.Status.PUBLISHING_FINISHED
+            else -> SManga.Status.UNKNOWN
         }
 
         author = this@MangaDto.author?.name

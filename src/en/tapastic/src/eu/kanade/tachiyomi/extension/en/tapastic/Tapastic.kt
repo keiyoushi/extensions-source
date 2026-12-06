@@ -179,9 +179,9 @@ abstract class Tapastic :
 
             document.selectFirst(".schedule-ico:has(.sp-ico-updated-line-pwt) + .schedule-label")?.text()?.let {
                 status = when {
-                    it.contains("updates", ignoreCase = true) -> SManga.ONGOING
-                    it.contains("completed", ignoreCase = true) -> SManga.COMPLETED
-                    else -> SManga.UNKNOWN
+                    it.contains("updates", ignoreCase = true) -> SManga.Status.ONGOING
+                    it.contains("completed", ignoreCase = true) -> SManga.Status.COMPLETED
+                    else -> SManga.Status.UNKNOWN
                 }
             }
         }
