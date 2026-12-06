@@ -6,12 +6,12 @@ plugins {
 
 keiyoushi {
     name = "XXX Yaoi"
-    versionCode = 79
+    versionCode = 80
     contentWarning = ContentWarning.NSFW
 
     source {
         lang = "pt-BR"
-        baseUrl = "https://3xyaoi.com"
+        baseUrl = "https://3xyaoi.net"
         versionId = 2
     }
 
