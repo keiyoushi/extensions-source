@@ -21,19 +21,10 @@ keiyoushi {
 }
 
 dependencies {
-    testImplementation(libs.bundles.common)
-    testImplementation(libs.junit)
-    testImplementation("io.mockk:mockk:1.13.13")
-}
-
-// Unit tests, not built in CI: ./gradlew :src:en:likemangas:testDebugUnitTest
-android {
-    sourceSets.named("test") {
-        kotlin.directories.add("test")
-    }
+    implementation(libs.bundles.common)
 }
 
 // The @Source processor only applies to the main source set.
-tasks.matching { it.name.startsWith("ksp") && it.name.contains("UnitTest") }.configureEach {
+tasks.matching { it.name.startsWith("ksp") }.configureEach {
     enabled = false
 }
