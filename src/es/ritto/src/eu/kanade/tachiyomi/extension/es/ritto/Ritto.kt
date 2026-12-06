@@ -84,7 +84,7 @@ abstract class Ritto : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -124,7 +124,7 @@ abstract class Ritto : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asDocument()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asDocument()
         .select("ul.similares a.cover-card__link")
         .filterNot { it.selectFirst(".cover-card__badge")?.text() == NOVEL }
         .map { link ->

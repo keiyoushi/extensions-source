@@ -172,7 +172,7 @@ abstract class NoyAcg :
         comic.book.toSManga(imgBaseUrl)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -214,7 +214,7 @@ abstract class NoyAcg :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val comic = client.get("$baseUrl/api/v4/book/${manga.url}?comment=false", Fetch.XHR).parseManga()
         return comic.recommend.map { it.toSManga(imgBaseUrl) }
     }

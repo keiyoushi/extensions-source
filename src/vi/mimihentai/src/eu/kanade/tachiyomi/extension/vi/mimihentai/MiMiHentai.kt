@@ -108,12 +108,12 @@ abstract class MiMiHentai : KeiSource() {
         val manga = SManga.create().apply {
             setUrlWithoutDomain("/truyen/$slug")
         }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // =============================== Details ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -203,7 +203,7 @@ abstract class MiMiHentai : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val relatedList = document.select("h2")
             .firstOrNull { it.text() == "Có thể bạn thích" }

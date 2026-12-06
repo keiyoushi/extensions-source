@@ -85,7 +85,7 @@ abstract class FodFuji :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/books/${manga.url.substringBefore("/")}/${manga.memo["episodeId"]!!.string}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

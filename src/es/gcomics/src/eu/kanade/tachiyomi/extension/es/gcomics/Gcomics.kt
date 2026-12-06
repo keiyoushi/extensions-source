@@ -68,7 +68,7 @@ abstract class Gcomics : KeiSource() {
         return getMangaUpdate(SManga.create().apply { this.url = path }, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

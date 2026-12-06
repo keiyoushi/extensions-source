@@ -143,10 +143,10 @@ abstract class MeoSua : KeiSource() {
         val manga = SManga.create().apply {
             setUrlWithoutDomain("/truyen/$slug/")
         }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga()
+        return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -282,7 +282,7 @@ abstract class MeoSua : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val relatedSlider = document.select("h3")
             .firstOrNull { it.text().equals("Truyện khác của nhóm", ignoreCase = true) }

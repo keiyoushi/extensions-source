@@ -108,7 +108,7 @@ abstract class RavenManga : KeiSource() {
         return parseMangaDetails(document).apply { setUrlWithoutDomain(url.toString()) }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

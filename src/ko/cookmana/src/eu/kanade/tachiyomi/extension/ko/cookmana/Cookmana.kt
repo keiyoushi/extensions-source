@@ -58,7 +58,7 @@ abstract class Cookmana : KeiSource() {
         return detail.data?.parentId
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

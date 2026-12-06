@@ -123,7 +123,7 @@ abstract class KManga :
         val manga = SManga.create().apply {
             this.url = "/title/$titleId"
         }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = baseUrl + manga.url
@@ -135,7 +135,7 @@ abstract class KManga :
         return hashedReq(url).parseAs<GenreListResponse>().genreList?.joinToString { it.genreName }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

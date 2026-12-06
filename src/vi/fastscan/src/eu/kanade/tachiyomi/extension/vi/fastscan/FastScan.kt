@@ -100,10 +100,10 @@ abstract class FastScan : KeiSource() {
         val manga = SManga.create().apply {
             setUrlWithoutDomain(detailUrl.encodedPath)
         }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga()
+        return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -187,7 +187,7 @@ abstract class FastScan : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val relatedList = document.select("h3")
             .firstOrNull { it.text().contains("liên quan", ignoreCase = true) }

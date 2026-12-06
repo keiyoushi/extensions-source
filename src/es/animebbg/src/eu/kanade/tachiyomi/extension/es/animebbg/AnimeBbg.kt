@@ -70,7 +70,7 @@ abstract class AnimeBbg : KeiSource() {
     }
 
     // The work page has the details and the first 100 chapters; the other chapters come 100 at a time
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

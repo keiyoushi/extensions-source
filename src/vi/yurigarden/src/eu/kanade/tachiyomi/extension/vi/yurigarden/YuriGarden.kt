@@ -322,7 +322,7 @@ abstract class YuriGarden :
             .toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -509,7 +509,7 @@ abstract class YuriGarden :
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         loadAuthToken()
         val result = authenticatedGet("$apiUrl/comics/related/${mangaId(manga)}")
             .parseAs<List<Comic>>()

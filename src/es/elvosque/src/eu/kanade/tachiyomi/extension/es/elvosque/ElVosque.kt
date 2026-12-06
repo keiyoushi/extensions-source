@@ -45,7 +45,7 @@ abstract class ElVosque : KeiSource() {
         }.firstNotNullOfOrNull { it }?.apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

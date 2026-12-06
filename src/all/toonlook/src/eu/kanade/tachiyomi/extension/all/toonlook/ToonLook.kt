@@ -107,7 +107,7 @@ abstract class ToonLook : KeiSource() {
         }.build().toString()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -213,7 +213,7 @@ abstract class ToonLook : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = manga.memo["relatedMangas"]
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = manga.memo["relatedMangas"]
         ?.parseAs<List<RelatedMangaDto>>()
         ?.map { it.toSManga() }
         .orEmpty()

@@ -34,7 +34,7 @@ abstract class FokaScans : KeiSource() {
         return getLibrary().firstOrNull { it.id == id }?.toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

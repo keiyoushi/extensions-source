@@ -93,7 +93,7 @@ abstract class HManga : KeiSource() {
 
     private fun HttpUrl.isSite() = host.removePrefix("www.") == baseUrl.toHttpUrl().host
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

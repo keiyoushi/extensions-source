@@ -93,7 +93,7 @@ abstract class MultiChan : KeiSource() {
         return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga().apply { this.url = manga.url }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

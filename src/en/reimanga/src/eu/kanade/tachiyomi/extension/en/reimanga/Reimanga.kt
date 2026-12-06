@@ -143,7 +143,7 @@ abstract class Reimanga :
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/manga/${chapter.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -196,7 +196,7 @@ abstract class Reimanga :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val mangaId = manga.url.substringAfterLast("-")
         return client.get("$baseUrl/api/manga/$mangaId/similar", Fetch.XHR)
             .parseAs<List<Manga>>()

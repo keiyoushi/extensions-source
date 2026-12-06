@@ -81,7 +81,7 @@ abstract class WebtoonOku : KeiSource() {
         return mangaDetails(document).apply { this.url = slug }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

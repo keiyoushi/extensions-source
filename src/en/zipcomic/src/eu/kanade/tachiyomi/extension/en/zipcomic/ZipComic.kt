@@ -70,7 +70,7 @@ abstract class ZipComic : KeiSource() {
         return document.toSManga(pageUrl.encodedPath).apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

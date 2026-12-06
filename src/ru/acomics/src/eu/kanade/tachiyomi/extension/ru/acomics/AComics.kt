@@ -99,7 +99,7 @@ abstract class AComics : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? = null
 
     // =========================== Manga ============================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

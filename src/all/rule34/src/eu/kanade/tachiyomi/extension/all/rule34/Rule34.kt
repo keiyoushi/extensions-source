@@ -120,7 +120,7 @@ abstract class Rule34 :
         return route(type, if (type == "pool") "show" else "view", id).build().toString()
     }
 
-    override suspend fun fetchMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
+    override suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val pool = manga.url.startsWith("pool/")
         manga.apply {

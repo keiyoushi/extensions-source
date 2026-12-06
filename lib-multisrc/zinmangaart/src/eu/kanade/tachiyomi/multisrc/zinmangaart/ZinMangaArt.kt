@@ -137,7 +137,7 @@ abstract class ZinMangaArt : KeiSource() {
         UrlLayout.LEGACY_MANGA_PATH_CHAPTER_PATH -> super.getChapterUrl(chapter)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -248,7 +248,7 @@ abstract class ZinMangaArt : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = manga.memo["relatedMangas"]
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = manga.memo["relatedMangas"]
         ?.parseAs<List<RelatedManga>>()
         ?.map(RelatedManga::toSManga)
         .orEmpty()

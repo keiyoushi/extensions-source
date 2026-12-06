@@ -75,7 +75,7 @@ abstract class DespairManga : KeiSource() {
         return client.get(url, apiHeaders, Fetch.XHR).parseAs<List<WorkDto>>().firstOrNull()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

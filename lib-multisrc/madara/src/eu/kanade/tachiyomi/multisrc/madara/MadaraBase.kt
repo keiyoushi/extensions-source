@@ -166,7 +166,7 @@ abstract class MadaraBase : KeiSource() {
         ?: manga.url.takeIf { !it.all(Char::isDigit) }?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         ?: postUrl(mangaId(manga) ?: manga.url).toString()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -508,14 +508,14 @@ abstract class MadaraBase : KeiSource() {
             ?: images.maxOfOrNull { it.first() }
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val id = mangaId(manga) ?: return emptyList()
         val genres = relatedGenres(manga)
         if (genres.isEmpty()) return emptyList()
-        return fetchRelatedMangaList(id, genres)
+        return getRelatedMangaList(id, genres)
     }
 
-    protected abstract suspend fun fetchRelatedMangaList(id: String, genres: List<GenreRoute>): List<SManga>
+    protected abstract suspend fun getRelatedMangaList(id: String, genres: List<GenreRoute>): List<SManga>
 
     protected fun memoGenres(manga: SManga): List<GenreRoute> = manga.memo["genres"].genreRoutes()
 

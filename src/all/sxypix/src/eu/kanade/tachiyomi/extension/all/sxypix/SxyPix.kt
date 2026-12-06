@@ -104,7 +104,7 @@ abstract class SxyPix : KeiSource() {
         val segments = url.pathSegments.filter { it.isNotEmpty() }
         if (!url.isSiteUrl() || segments.size < 2 || segments[0] != "w") return null
         val manga = SManga.create().apply { this.url = segments[1] }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     private fun HttpUrl.isSiteUrl() = host.removePrefix("www.") == baseUrl.toHttpUrl().host.removePrefix("www.")
@@ -113,7 +113,7 @@ abstract class SxyPix : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = siteUrl("w", chapter.url).toString()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

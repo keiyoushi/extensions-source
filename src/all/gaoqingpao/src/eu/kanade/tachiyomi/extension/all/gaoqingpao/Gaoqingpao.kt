@@ -78,7 +78,7 @@ abstract class Gaoqingpao : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/g${chapter.url}.html"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -105,7 +105,7 @@ abstract class Gaoqingpao : KeiSource() {
             .mapIndexed { index, imageUrl -> Page(index, imageUrl = imageUrl) }
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = apiUrl.newBuilder()
             .addPathSegment("tags")
             .addQueryParameter("post", manga.url)

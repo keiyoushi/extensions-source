@@ -82,7 +82,7 @@ abstract class Manhwaz : KeiSource() {
 
     private fun Document.hasNextPage(): Boolean = selectFirst("nav.pagination a[aria-label=\"Next page\"]") != null
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -63,7 +63,7 @@ abstract class OnePieceTube : KeiSource() {
     }
 
     // Details and chapters are on the list page, which also lists entries without pages
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -45,7 +45,7 @@ abstract class OkuToon : KeiSource() {
         return getSeries(slug).toSManga(baseUrl).apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

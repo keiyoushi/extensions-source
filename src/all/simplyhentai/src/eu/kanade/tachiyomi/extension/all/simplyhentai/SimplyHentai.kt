@@ -128,7 +128,7 @@ abstract class SimplyHentai :
 
     private val linkHosts get() = setOf(baseUrl.toHttpUrl().host.removePrefix("www."), "doujin.sexy")
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

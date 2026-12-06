@@ -103,7 +103,7 @@ abstract class Ikuhentai : KeiSource() {
         return parseMangaList(client.get(url.build(), Fetch.DOCUMENT).asJsoup())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -62,7 +62,7 @@ abstract class MangaCatalog : KeiSource() {
     override fun getChapterUrl(chapter: SChapter): String = chapter.url
 
     // Details and chapters come from the same page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

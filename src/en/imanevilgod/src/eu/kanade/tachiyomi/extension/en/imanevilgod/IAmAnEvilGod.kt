@@ -36,7 +36,7 @@ abstract class IAmAnEvilGod : KeiSource() {
 
     // --- Manga details & chapter list ---
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

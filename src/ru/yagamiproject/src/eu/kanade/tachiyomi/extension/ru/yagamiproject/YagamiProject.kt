@@ -84,7 +84,7 @@ abstract class YagamiProject : KeiSource() {
         return null
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

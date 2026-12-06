@@ -124,10 +124,10 @@ abstract class Dilib : KeiSource() {
             setUrlWithoutDomain(detailPath)
         }
 
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga()
+        return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

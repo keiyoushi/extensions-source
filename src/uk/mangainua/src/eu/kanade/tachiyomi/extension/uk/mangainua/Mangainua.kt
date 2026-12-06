@@ -113,7 +113,7 @@ abstract class Mangainua :
         return null
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -182,7 +182,7 @@ abstract class Mangainua :
 
     override val supportsRelatedMangas: Boolean = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = "$baseUrl/engine/ajax/controller.php?mod=mgsimilar&id=${manga.memo["id"]!!.string}"
         val data = client.get(url, Fetch.XHR).parseAs<SearchWrapper>()
         return data.items.mapNotNull { it.toSManga(baseUrl) }

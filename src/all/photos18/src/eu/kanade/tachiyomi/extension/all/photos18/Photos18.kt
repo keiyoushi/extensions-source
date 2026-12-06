@@ -70,7 +70,7 @@ abstract class Photos18 :
         return MangasPage(mangas, !isLastPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

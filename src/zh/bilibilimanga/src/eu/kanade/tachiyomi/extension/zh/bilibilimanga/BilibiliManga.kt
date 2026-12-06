@@ -100,7 +100,7 @@ abstract class BilibiliManga :
         return comicDetail(id.toInt()).toSManga(baseUrl).apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

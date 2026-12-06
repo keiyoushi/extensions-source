@@ -80,7 +80,7 @@ abstract class AfterToon : KeiSource() {
     }
 
     // The series page has the details and the chapters, but only the catalogue has the status
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

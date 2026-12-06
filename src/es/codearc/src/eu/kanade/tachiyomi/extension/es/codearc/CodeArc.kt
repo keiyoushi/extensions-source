@@ -130,7 +130,7 @@ abstract class CodeArc : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -158,7 +158,7 @@ abstract class CodeArc : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), rscHeaders, Fetch.XHR)
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), rscHeaders, Fetch.XHR)
         .extractNextJs<List<RelatedItemDto>>()
         ?.map { it.toSManga() }
         .orEmpty()

@@ -75,7 +75,7 @@ abstract class HentaiHere : KeiSource() {
         return MangasPage(mangas, document.selectFirst("a[rel=next]") != null)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

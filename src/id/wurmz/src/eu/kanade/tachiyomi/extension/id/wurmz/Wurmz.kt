@@ -90,7 +90,7 @@ abstract class Wurmz : KeiSource() {
     }
 
     // ======================== Details & Updates =============
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -117,7 +117,7 @@ abstract class Wurmz : KeiSource() {
 
         val manga = SManga.create().apply { this.url = "/detail/$type/$slug" }
         return runCatching {
-            fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+            getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }.getOrNull()
     }
 

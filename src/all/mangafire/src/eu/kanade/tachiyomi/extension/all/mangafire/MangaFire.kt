@@ -127,7 +127,7 @@ abstract class MangaFire :
         return fetchMangaDetails(getHid(url.pathSegments[1])).apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

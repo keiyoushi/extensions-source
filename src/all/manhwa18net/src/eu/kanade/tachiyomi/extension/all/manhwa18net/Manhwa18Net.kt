@@ -102,7 +102,7 @@ abstract class Manhwa18Net : KeiSource() {
     // DETAILS + CHAPTER LIST
     // ============================================================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

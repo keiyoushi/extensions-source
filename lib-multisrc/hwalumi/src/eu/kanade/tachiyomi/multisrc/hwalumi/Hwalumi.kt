@@ -76,7 +76,7 @@ abstract class Hwalumi : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() !in listOf("comic", "komik")) return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             SManga.create().apply { this.url = slug },
             emptyList(),
             fetchDetails = true,
@@ -90,7 +90,7 @@ abstract class Hwalumi : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = mangaUrl(manga.url)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

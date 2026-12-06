@@ -98,7 +98,7 @@ abstract class KeyoappV2 : KeyoappBase() {
         return parseMangaDetails(seriesDocument, seriesSlug).apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -76,7 +76,7 @@ abstract class Truyen18 : KeiSource() {
             setUrlWithoutDomain("/doc-truyen/$slug")
         }
 
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga()
+        return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
     private fun parseMangaPage(response: Response): MangasPage {
@@ -124,7 +124,7 @@ abstract class Truyen18 : KeiSource() {
 
     // ============================== Details ===============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -282,7 +282,7 @@ abstract class Truyen18 : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val relatedSection = document.select("h2")
             .firstOrNull { it.text().contains("Bạn có thể đọc thêm") }

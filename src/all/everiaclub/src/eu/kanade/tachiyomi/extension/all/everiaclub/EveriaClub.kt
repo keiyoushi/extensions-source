@@ -142,7 +142,7 @@ abstract class EveriaClub : KeiSource() {
     }
 
     // ========================= Details =========================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -174,7 +174,7 @@ abstract class EveriaClub : KeiSource() {
     override val supportsRelatedMangas get() = true
 
     // TODO: After converting the whole extension to use API, we can request list of tags' ID directly then use them to build queries.
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val genres = manga.genre?.split(",")?.map { it.trim() } ?: return emptyList()
         val tags = getFilterList().firstInstanceOrNull<TagGroup>()?.state.orEmpty()
         return genres.parallelCatchingFlatMap { genre ->

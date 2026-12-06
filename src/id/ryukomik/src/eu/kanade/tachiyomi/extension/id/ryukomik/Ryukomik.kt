@@ -140,7 +140,7 @@ abstract class Ryukomik : KeiSource() {
         mangaDetailsParse(client.get(url, Fetch.DOCUMENT).asJsoup())
     }.getOrNull()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -150,7 +150,7 @@ abstract class HentaiNexus :
         ).manga().apply { this.url = "/view/$id" }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

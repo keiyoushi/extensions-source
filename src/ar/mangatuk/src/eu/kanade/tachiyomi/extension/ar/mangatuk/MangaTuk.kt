@@ -60,7 +60,7 @@ abstract class MangaTuk : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/series/${chapter.memo["series"]!!.jsonPrimitive.content}/${chapter.memo["slug"]!!.jsonPrimitive.content}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -276,7 +276,7 @@ abstract class NamiComi :
 
         val slug = url.pathSegments[2]
 
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             manga = SManga.create().apply {
                 this.url = slug
             },
@@ -290,7 +290,7 @@ abstract class NamiComi :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/$extLang/title/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

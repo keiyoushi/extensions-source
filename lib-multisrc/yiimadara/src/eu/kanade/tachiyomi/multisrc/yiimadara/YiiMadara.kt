@@ -146,7 +146,7 @@ abstract class YiiMadara : KeiSource() {
         return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -205,7 +205,7 @@ abstract class YiiMadara : KeiSource() {
     override val supportsRelatedMangas = true
 
     // Served from the HTTP cache right after the details request
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select(".related-manga a:has(img), .relations-box a:has(img), .relation-content a:has(img)")
         .map { link ->
             SManga.create().apply {

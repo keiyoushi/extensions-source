@@ -100,7 +100,7 @@ abstract class MangaToon : KeiSource() {
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/$urlLang/detail/${manga.contentId}"
 
     // The website cuts later free episodes short and lists no French episodes; the app API has them all
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -56,7 +56,7 @@ abstract class CManhua : KeiSource() {
         return fetchMangaList(url, page)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

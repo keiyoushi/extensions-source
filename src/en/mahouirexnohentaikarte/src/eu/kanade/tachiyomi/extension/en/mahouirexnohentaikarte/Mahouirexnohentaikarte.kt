@@ -43,7 +43,7 @@ abstract class Mahouirexnohentaikarte : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = baseUrl
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

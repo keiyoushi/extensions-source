@@ -69,7 +69,7 @@ abstract class MangaAR : KeiSource() {
         return MangasPage(data.manga.map { it.toSManga(baseUrl.toHttpUrl()) }, data.hasMore)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

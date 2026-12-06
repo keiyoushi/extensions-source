@@ -119,7 +119,7 @@ abstract class DassouScan :
         return parseMangaDetails(client.get(url, Fetch.DOCUMENT).asJsoup())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -73,7 +73,7 @@ abstract class MyMangaList : KeiSource() {
     }
 
     // The chapters come from the API, which needs the permalink of the title page, kept in the memo
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

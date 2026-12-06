@@ -106,7 +106,7 @@ abstract class NNHanman : KeiSource() {
 
     // ---- 详情与章节（同一详情页，只请求一次） ----
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

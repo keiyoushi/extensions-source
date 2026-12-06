@@ -88,7 +88,7 @@ abstract class YureiScan : KeiSource() {
 
     private fun Document.pageId() = selectFirst("meta[property=og:url]")?.attr("content")?.toHttpUrlOrNull()?.queryParameter("id")
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

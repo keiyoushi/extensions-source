@@ -154,13 +154,13 @@ abstract class MangaThemesia : KeiSource() {
 
     // Related
     override val supportsRelatedMangas = true
-    override suspend fun fetchRelatedMangaList(manga: SManga) = searchMangaParse(
+    override suspend fun getRelatedMangaList(manga: SManga) = searchMangaParse(
         client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup(),
     ).mangas.filterNot { it.title.isEmpty() }
 
     // Manga details + Chapters
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

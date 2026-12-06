@@ -95,7 +95,7 @@ abstract class TimelineComics : KeiSource() {
         return document.toSManga().apply { this.url = url.encodedPath }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

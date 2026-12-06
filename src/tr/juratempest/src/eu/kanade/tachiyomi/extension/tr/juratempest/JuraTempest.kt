@@ -36,7 +36,7 @@ abstract class JuraTempest : KeiSource() {
 
         val slug = segments[1]
         val manga = SManga.create().apply { this.url = slug }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false)
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false)
             .manga()
             .apply {
                 initialized = true
@@ -134,7 +134,7 @@ abstract class JuraTempest : KeiSource() {
         emptyList()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -443,7 +443,7 @@ abstract class MangaBox :
         else -> SManga.UNKNOWN
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

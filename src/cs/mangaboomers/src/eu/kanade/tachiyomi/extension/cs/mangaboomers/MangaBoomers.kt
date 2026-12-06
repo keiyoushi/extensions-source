@@ -65,7 +65,7 @@ abstract class MangaBoomers : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl$READER_PATH?m=${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

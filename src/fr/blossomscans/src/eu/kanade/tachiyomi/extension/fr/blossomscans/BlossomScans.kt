@@ -102,7 +102,7 @@ abstract class BlossomScans :
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/serie/${chapter.memo.getString("mangaSlug")}/chapitre/${chapter.memo.getString("number")}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

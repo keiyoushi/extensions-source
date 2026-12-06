@@ -46,7 +46,7 @@ abstract class StreamexUnoriginal : KeiSource() {
         return getDetails(id.toString()).apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

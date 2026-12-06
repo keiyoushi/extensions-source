@@ -103,7 +103,7 @@ abstract class DoroToons :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/series/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -175,7 +175,7 @@ abstract class DoroToons :
         return date.toInstant().toEpochMilli()
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select(".sec-head:has(h2:matchesOwn(^More like this$)) + .grid > .card")
         .map(::parseCard)
 

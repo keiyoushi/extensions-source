@@ -57,7 +57,7 @@ abstract class HOMOcdrs : ZeistManga() {
     }
 
     // The post feed has the labels, unlike the series page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -92,7 +92,7 @@ abstract class BanglaManga : KeiSource() {
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? = null
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

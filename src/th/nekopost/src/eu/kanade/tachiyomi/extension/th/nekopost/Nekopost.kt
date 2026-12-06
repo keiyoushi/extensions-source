@@ -213,7 +213,7 @@ abstract class Nekopost : KeiSource() {
         return if (coverVersion != null) "$base?ver=$coverVersion" else base
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

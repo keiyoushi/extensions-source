@@ -104,7 +104,7 @@ abstract class UcraCizgiRoman : KeiSource() {
 
     private fun postPage(path: String) = baseUrl.toHttpUrl().newBuilder().encodedPath(path).build()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

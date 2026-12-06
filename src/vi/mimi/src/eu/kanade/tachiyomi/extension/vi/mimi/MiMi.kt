@@ -134,7 +134,7 @@ abstract class MiMi : KeiSource() {
         return "$baseUrl/manga/$mangaId/chapter/$chapterId"
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

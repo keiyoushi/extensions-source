@@ -89,7 +89,7 @@ abstract class SexKomix2 : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -123,7 +123,7 @@ abstract class SexKomix2 : KeiSource() {
             .build()
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return document.select("#more_comics_directory_1 li.comix:has(> a)")
             // Russian links use the /comics/ alias of /comicsx/

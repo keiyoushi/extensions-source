@@ -123,7 +123,7 @@ abstract class SangChanhTeam : InitManga() {
 
     override fun getFilterList(data: JsonElement?): FilterList = getFilters(data?.parseAs<List<GenreOption>>())
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = super.fetchRelatedMangaList(manga)
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = super.getRelatedMangaList(manga)
         .onEach { it.thumbnailUrl = it.thumbnailUrl?.fullImageUrl() }
 
     private fun MangasPage.withFullThumbnails() = apply {

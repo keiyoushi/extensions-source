@@ -67,7 +67,7 @@ abstract class DongManga : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/forum-${manga.url}-1.html"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

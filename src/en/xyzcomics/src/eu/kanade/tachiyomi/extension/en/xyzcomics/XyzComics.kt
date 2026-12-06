@@ -64,7 +64,7 @@ abstract class XyzComics : KeiSource() {
         return manga
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

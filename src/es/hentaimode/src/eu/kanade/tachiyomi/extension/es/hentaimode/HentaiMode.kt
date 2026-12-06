@@ -68,7 +68,7 @@ abstract class HentaiMode : KeiSource() {
     // =========================== Manga Details ============================
     private val additionalInfos = listOf("Serie", "Tipo", "Personajes", "Idioma")
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -97,7 +97,7 @@ abstract class DGManga :
     // WebView url
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/title/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -142,7 +142,7 @@ abstract class DGManga :
     // =========================== Related Manga (Komikku) ============================
     override val supportsRelatedMangas: Boolean = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = "$apiUrl/titles/${manga.url}/similar"
         val data = client.get(url, Fetch.XHR).parseAs<List<SearchResponseTitlesDto>>()
         val ignoredGenres = ignoreGenres()

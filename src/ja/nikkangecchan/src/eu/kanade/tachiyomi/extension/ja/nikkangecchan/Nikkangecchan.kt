@@ -42,7 +42,7 @@ abstract class Nikkangecchan : KeiSource() {
         return MangasPage(filtered, false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

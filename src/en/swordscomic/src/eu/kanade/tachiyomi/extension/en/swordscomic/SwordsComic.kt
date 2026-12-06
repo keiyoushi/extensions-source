@@ -51,7 +51,7 @@ abstract class SwordsComic : KeiSource() {
 
     private val dateFormat = DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.US)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

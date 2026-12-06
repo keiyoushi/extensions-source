@@ -80,7 +80,7 @@ abstract class LxMangaOrg : KeiSource() {
         val manga = SManga.create().apply {
             setUrlWithoutDomain(mangaPath)
         }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga()
+        return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
     private fun parseMangaPage(response: Response, page: Int): MangasPage {
@@ -108,7 +108,7 @@ abstract class LxMangaOrg : KeiSource() {
 
     // ============================== Details ===============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

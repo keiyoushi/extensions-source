@@ -122,7 +122,7 @@ abstract class MMLook : KeiSource() {
 
     // Desktop page has consistent template and more initial chapters
     // "more chapter" request must be sent to the same domain
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

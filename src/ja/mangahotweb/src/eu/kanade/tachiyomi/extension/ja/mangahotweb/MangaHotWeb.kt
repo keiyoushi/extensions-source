@@ -78,7 +78,7 @@ abstract class MangaHotWeb : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/works/detail.php?work_code=${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

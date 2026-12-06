@@ -142,7 +142,7 @@ abstract class ViTruyen : KeiSource() {
 
     private suspend fun getMangaDetails(slug: String): MangaDetails = client.get("$apiUrl/manga/$slug", Fetch.XHR).parseAs()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -224,7 +224,7 @@ abstract class ViTruyen : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = getMangaDetails(manga.url)
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = getMangaDetails(manga.url)
         .related
         .map { it.toSManga() }
 

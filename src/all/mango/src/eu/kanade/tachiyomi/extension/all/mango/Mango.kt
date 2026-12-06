@@ -92,7 +92,7 @@ abstract class Mango :
 
     // ============================== Details ==============================
     // The chapter url will contain how many pages the chapter contains for our page list endpoint
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

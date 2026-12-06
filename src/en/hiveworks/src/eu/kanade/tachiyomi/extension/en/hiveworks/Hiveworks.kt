@@ -121,7 +121,7 @@ abstract class Hiveworks : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter): String = chapter.url
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

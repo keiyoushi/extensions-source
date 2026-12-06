@@ -110,7 +110,7 @@ abstract class GigaViewer :
      * Sets the url of an entry from a website list. These lists only link to an episode,
      * but a series thumbnail has the series id at the start of its file name.
      * Thumbnails from `cdn-scissors.gigaviewer.com` contain that url as their last path segment.
-     * Without a series thumbnail, the episode path is used instead and [fetchMangaUpdate] looks up its series.
+     * Without a series thumbnail, the episode path is used instead and [getMangaUpdate] looks up its series.
      */
     protected fun SManga.setSeriesUrl(episodeUrl: String, thumbnailUrl: String?) {
         val path = episodeUrl.toHttpUrl().encodedPath
@@ -131,7 +131,7 @@ abstract class GigaViewer :
 
     override fun getMangaUrl(manga: SManga): String = baseUrl + manga.memo["path"]!!.string
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -83,7 +83,7 @@ abstract class MangaWT : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/manga/${chapter.memo.getString("slug")}/chapter/${chapter.memo.getString("number")}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

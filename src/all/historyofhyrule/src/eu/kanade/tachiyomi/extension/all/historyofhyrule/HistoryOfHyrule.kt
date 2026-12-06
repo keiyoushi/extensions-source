@@ -57,7 +57,7 @@ abstract class HistoryOfHyrule : KeiSource() {
     }
 
     // The info page gives the details, the publication itself and its versions in other languages
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

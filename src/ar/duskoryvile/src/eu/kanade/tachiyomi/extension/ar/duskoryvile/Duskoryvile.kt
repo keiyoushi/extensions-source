@@ -70,7 +70,7 @@ abstract class Duskoryvile :
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val seriesId = url.queryParameter("series_id") ?: return null
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             SManga.create().apply {
                 this.url = "/series-page/?series_id=$seriesId"
             },
@@ -89,7 +89,7 @@ abstract class Duskoryvile :
 
     // ============================== MangaUpdate ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

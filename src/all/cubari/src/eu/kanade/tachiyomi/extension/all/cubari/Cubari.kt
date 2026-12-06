@@ -58,7 +58,7 @@ abstract class Cubari : KeiSource() {
         return "$baseUrl/read/api/$source/series/$slug/"
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

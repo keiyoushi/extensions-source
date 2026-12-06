@@ -35,14 +35,14 @@ abstract class SayHentai : ManhwaZ() {
         return jsonInstance.encodeToJsonElement(genres)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
         if (!fetchChapters) {
-            return super.fetchMangaUpdate(manga, chapters, fetchDetails, false)
+            return super.getMangaUpdate(manga, chapters, fetchDetails, false)
         }
 
         val response = client.get(getMangaUrl(manga), Fetch.DOCUMENT)

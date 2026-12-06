@@ -103,7 +103,7 @@ abstract class TeamShadowi : KeiSource() {
 
     // =============================== Updates ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -51,7 +51,7 @@ abstract class MangaUpJapan : KeiSource() {
         return parseMangaList(client.get(url, Fetch.DOCUMENT))
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

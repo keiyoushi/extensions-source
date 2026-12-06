@@ -99,7 +99,7 @@ abstract class AnimeXNovel : KeiSource() {
             return null
         }
         val manga = SManga.create().apply { setUrlWithoutDomain(url.toString()) }
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             manga,
             emptyList(),
             fetchDetails = true,
@@ -107,7 +107,7 @@ abstract class AnimeXNovel : KeiSource() {
         ).manga()
     }
 
-    override suspend fun fetchMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
+    override suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.XHR).asJsoup()
 
         val mangaUpdate = when {

@@ -73,7 +73,7 @@ abstract class ManhwaH :
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/title-detail/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -90,7 +90,7 @@ abstract class ManhwaH :
         return SMangaUpdate(comic.toSManga(), chapterList.sortedByDescending { it.chapterNumber })
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga) = fetchComic(manga.url).relatedComics.map { it.toSManga() }
+    override suspend fun getRelatedMangaList(manga: SManga) = fetchComic(manga.url).relatedComics.map { it.toSManga() }
 
     private suspend fun fetchComic(id: String) = client.get("$baseUrl/api/comics/$id", Fetch.XHR)
         .parseAs<ResponseDto<ComicDetailDto>>().data

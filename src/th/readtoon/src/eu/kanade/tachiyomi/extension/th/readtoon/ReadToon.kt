@@ -68,7 +68,7 @@ abstract class ReadToon : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/content/${chapter.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

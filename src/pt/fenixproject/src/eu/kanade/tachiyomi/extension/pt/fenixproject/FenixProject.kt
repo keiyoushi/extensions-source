@@ -79,7 +79,7 @@ abstract class FenixProject : KeiSource() {
         ).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

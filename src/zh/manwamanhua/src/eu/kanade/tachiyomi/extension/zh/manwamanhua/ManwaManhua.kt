@@ -123,7 +123,7 @@ abstract class ManwaManhua :
         return comicDetails(id.toString())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -146,7 +146,7 @@ abstract class ManwaManhua :
         return list.filterNot { it.scanlator == TAIWAN_EDITION && it.name.replace(TAIWAN_SUFFIX_REGEX, "") in names }
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get("$baseUrl/api/comic/${manga.url}/recommends", Fetch.XHR.from(getMangaUrl(manga)))
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get("$baseUrl/api/comic/${manga.url}/recommends", Fetch.XHR.from(getMangaUrl(manga)))
         .parseAs<List<ComicItemDto>>()
         .map { it.toSManga() }
 

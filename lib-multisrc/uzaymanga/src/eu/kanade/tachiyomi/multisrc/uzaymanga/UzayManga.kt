@@ -84,7 +84,7 @@ abstract class UzayManga : KeiSource() {
 
         val manga = SManga.create().apply { this.url = "/manga/${pathSegments[1]}" }
 
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false)
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false)
             .manga()
             .takeIf { it.title.isNotEmpty() }
     }
@@ -145,7 +145,7 @@ abstract class UzayManga : KeiSource() {
 
     // ========================== Update Strategy ==========================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

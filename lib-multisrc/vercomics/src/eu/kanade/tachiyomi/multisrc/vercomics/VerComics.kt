@@ -102,7 +102,7 @@ abstract class VerComics : KeiSource() {
 
     protected open val genreSelector = "div.tax_box:has(div.title:contains(Etiquetas)) a[rel=tag]"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -53,7 +53,7 @@ abstract class OriYami : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/${typePath(manga.memo)}/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -66,7 +66,7 @@ abstract class OriYami : KeiSource() {
         )
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = fetchDetails(manga.url).relations.map { it.toSManga() }
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = fetchDetails(manga.url).relations.map { it.toSManga() }
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/${typePath(chapter.memo)}/${chapter.url}"
 

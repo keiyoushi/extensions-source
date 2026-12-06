@@ -85,7 +85,7 @@ abstract class Tailspace :
     override fun getMangaUrl(manga: SManga): String = comicUrl(manga.url).toString()
 
     // Details and chapters come from the same comic pages, so both are always returned
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

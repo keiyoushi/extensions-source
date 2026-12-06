@@ -217,7 +217,7 @@ abstract class PandaChaika : KeiSource() {
 
     // Details & Chapters
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

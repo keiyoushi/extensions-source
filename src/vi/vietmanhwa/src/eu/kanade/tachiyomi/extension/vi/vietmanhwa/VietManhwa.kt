@@ -78,7 +78,7 @@ abstract class VietManhwa : KeiSource() {
     override fun getMangaUrl(manga: SManga): String = pageUrl("$SERIES_PATH/${manga.url}")
 
     // Details and chapters come from the same page data
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

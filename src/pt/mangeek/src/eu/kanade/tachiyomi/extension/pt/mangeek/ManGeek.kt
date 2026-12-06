@@ -91,14 +91,14 @@ abstract class ManGeek : KeiSource() {
 
         val manga = SManga.create().apply { this.url = id }
 
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false)
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false)
             .manga()
             .apply { initialized = true }
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

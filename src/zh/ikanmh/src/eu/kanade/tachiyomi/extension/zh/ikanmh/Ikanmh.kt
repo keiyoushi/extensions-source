@@ -93,7 +93,7 @@ abstract class Ikanmh : KeiSource() {
 
     // ---- 详情与章节（同一页，只请求一次） ----
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

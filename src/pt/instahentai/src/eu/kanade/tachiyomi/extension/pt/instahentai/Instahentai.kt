@@ -91,7 +91,7 @@ abstract class Instahentai : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/ler/${chapter.url}/"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -125,7 +125,7 @@ abstract class Instahentai : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select("section.homeModule article.card_item:has(a[href*=/serie/])")
         .map { it.toSManga() }
 

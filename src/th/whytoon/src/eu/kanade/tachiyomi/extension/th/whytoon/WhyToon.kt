@@ -52,7 +52,7 @@ abstract class WhyToon : KeiSource() {
         return MangasPage(result.data.map { it.toSManga() }, result.hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

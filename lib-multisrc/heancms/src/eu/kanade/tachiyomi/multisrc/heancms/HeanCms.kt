@@ -204,7 +204,7 @@ abstract class HeanCms :
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val genreNames = manga.genre?.split(", ")
             ?.filter(String::isNotBlank)?.toSet().orEmpty()
 
@@ -257,7 +257,7 @@ abstract class HeanCms :
         return "$baseUrl/$mangaSubDirectory/$seriesSlug"
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

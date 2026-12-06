@@ -189,7 +189,7 @@ abstract class Ono :
         return client.get(retryUrl, rscHeaders, Fetch.XHR, CacheControl.FORCE_NETWORK).extractNextJs<SeriesDetail>()!!
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

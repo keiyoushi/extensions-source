@@ -106,14 +106,14 @@ abstract class KiraKira :
             title = slug
             setUrlWithoutDomain("/comics/$slug")
         }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga()
+        return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl${manga.url}"
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl${chapter.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

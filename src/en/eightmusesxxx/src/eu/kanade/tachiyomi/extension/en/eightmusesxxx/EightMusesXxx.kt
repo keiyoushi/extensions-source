@@ -79,7 +79,7 @@ abstract class EightMusesXxx : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/comics/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -89,7 +89,7 @@ abstract class EightMusesXxx : KeiSource() {
         return SMangaUpdate(comic.toSManga(), comic.toSChapters())
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = getComicPage(getMangaUrl(manga)).recommendations.map { it.toSManga() }
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = getComicPage(getMangaUrl(manga)).recommendations.map { it.toSManga() }
 
     // Without an empty _rsc parameter, the site redirects every RSC request to the same URL with one
     private suspend fun getComicPage(url: String) = client.get(url.toHttpUrl().newBuilder().addQueryParameter("_rsc", null).build(), rscHeaders, Fetch.XHR)

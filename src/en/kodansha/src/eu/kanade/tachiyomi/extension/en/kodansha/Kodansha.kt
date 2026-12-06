@@ -98,7 +98,7 @@ abstract class Kodansha :
         return "$baseUrl/reader/series/$slug/volume-$volume/chapter-${chapter.memo["label"]!!.stringOrNull}/"
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

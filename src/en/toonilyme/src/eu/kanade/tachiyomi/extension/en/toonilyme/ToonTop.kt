@@ -28,13 +28,13 @@ abstract class ToonTop : MangaKSource() {
         return super.getSearchMangaList(page, query, effectiveFilters)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val update = super.fetchMangaUpdate(manga, chapters, fetchDetails, fetchChapters)
+        val update = super.getMangaUpdate(manga, chapters, fetchDetails, fetchChapters)
         if (!fetchDetails) return update
 
         // The theme reads the details from the page's embedded JSON, rating line included.

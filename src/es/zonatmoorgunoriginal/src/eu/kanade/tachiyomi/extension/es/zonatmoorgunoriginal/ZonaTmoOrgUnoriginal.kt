@@ -167,7 +167,7 @@ abstract class ZonaTmoOrgUnoriginal : KeiSource() {
         ?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         ?: super.getMangaUrl(manga)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

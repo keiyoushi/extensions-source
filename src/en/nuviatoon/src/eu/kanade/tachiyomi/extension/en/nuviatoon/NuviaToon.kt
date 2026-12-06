@@ -59,14 +59,14 @@ abstract class NuviaToon :
         val slug = url.pathSegments.getOrNull(1) ?: return null
 
         val manga = SManga.create().apply { this.url = slug }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/comics/${manga.url}"
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/comics/${chapter.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

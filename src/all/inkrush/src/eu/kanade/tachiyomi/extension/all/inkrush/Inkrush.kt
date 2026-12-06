@@ -42,7 +42,7 @@ abstract class Inkrush : KeiSource() {
         return MangasPage(catalog.comics.map { it.toSManga(baseUrl) }, catalog.hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

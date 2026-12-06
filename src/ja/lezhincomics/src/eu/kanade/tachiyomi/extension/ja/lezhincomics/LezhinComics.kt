@@ -117,7 +117,7 @@ abstract class LezhinComics :
         return comic(manga)?.toSManga(manga)?.apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

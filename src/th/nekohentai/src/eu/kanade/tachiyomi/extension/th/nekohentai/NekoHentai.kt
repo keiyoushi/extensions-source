@@ -98,7 +98,7 @@ abstract class NekoHentai : KeiSource() {
         thumbnailUrl = link.selectFirst(".poster")?.backgroundImage()
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga) = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga) = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select("div.item-grid")
         .map(::mangaFromCard)
 
@@ -120,7 +120,7 @@ abstract class NekoHentai : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/${manga.url}/"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

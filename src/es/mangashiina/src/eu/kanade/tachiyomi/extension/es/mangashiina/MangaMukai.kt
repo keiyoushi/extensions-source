@@ -71,7 +71,7 @@ abstract class MangaMukai : KeiSource() {
         return "$baseUrl/manga/$id"
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -103,7 +103,7 @@ abstract class MangaMukai : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get("$apiUrl/related/${mangaId(manga)}?limit=10", Fetch.XHR)
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get("$apiUrl/related/${mangaId(manga)}?limit=10", Fetch.XHR)
         .parseAs<CatalogDto>().mangas.map { it.toSManga() }
 
     override val supportsFilterFetching = true

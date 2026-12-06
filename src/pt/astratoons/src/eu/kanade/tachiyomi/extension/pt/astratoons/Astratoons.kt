@@ -86,7 +86,7 @@ abstract class Astratoons : KeiSource() {
         return getMangasPage(client.get(url.build(), Fetch.DOCUMENT))
     }
 
-    override suspend fun fetchMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
+    override suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         manga.apply {
             title = document.selectFirst("h1")!!.text()

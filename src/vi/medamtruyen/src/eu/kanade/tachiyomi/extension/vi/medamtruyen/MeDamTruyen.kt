@@ -153,7 +153,7 @@ abstract class MeDamTruyen : Koi() {
 
     // =============================== Related ==============================
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val relatedList = document.select("h3")
             .firstOrNull { it.text().equals("Truyện Liên Quan", ignoreCase = true) }

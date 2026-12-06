@@ -74,7 +74,7 @@ abstract class Toongrab : KeiSource() {
     override fun getMangaUrl(manga: SManga) = "$baseUrl/manga/${manga.url}"
 
     // Details and chapters live behind separate endpoints; fetch only what each flag asks for
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

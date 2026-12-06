@@ -103,7 +103,7 @@ abstract class WebNovel : KeiSource() {
         return "$baseUrl/comic/$comicId/$chapterId"
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

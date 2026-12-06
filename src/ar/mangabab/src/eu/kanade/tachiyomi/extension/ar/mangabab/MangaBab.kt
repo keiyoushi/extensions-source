@@ -77,7 +77,7 @@ abstract class MangaBab : KeiSource() {
     }
 
     // ===================== Details + Chapters (update) ====================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

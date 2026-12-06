@@ -75,7 +75,7 @@ abstract class Marumaru : KeiSource() {
         return getWork(id).takeIf { it.isComic }?.toSManga()?.apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

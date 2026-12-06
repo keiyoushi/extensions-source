@@ -86,7 +86,7 @@ abstract class CelestialMoon : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = manga.bookId?.let { "$baseUrl/obra/$it" } ?: baseUrl
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

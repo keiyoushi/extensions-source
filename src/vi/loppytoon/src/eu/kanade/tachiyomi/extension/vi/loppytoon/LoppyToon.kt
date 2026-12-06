@@ -136,10 +136,10 @@ abstract class LoppyToon : KeiSource() {
         val slug = url.pathSegments.getOrNull(1)?.takeIf(String::isNotEmpty) ?: return null
         if (url.toString().isNovelUrl()) return null
         val manga = SManga.create().apply { setUrlWithoutDomain("/truyen/$slug") }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga()
+        return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -290,7 +290,7 @@ abstract class LoppyToon : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val heading = document.select("h2, h3")
             .firstOrNull { it.text().contains("Đề xuất", ignoreCase = true) }

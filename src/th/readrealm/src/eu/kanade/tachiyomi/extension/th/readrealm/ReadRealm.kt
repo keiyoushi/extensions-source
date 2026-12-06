@@ -84,7 +84,7 @@ abstract class ReadRealm :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/comic/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -94,7 +94,7 @@ abstract class ReadRealm :
         return SMangaUpdate(book.toSManga(), if (fetchChapters) getChapters(book) else chapters)
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val book = fetchBook(manga.url)
         val url = API_URL.newBuilder()
             .addPathSegment("getBookInterestedList")

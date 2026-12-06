@@ -56,7 +56,7 @@ abstract class MayoTune : KeiSource() {
         return "$baseUrl/$chapterEndpoint/chapter/$id"
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

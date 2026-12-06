@@ -94,7 +94,7 @@ abstract class MangaBoxMe :
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/reader/${manga.url}/episodes/"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

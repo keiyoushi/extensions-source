@@ -87,7 +87,7 @@ abstract class HentaiLek : KeiSource() {
         return client.get(url, Fetch.DOCUMENT).asJsoup().parseDetails(url.encodedPath)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

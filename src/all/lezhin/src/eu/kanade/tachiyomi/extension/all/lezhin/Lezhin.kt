@@ -150,7 +150,7 @@ abstract class Lezhin :
         return apiContent(segments[1]).toSManga(JsonObject(emptyMap())).apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -185,7 +185,7 @@ abstract class Lezhin :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = apiUrl.newBuilder()
             .addPathSegments("contents/related-contents")
             .addPathSegment(manga.memo.getLongOrNull(MEMO_ID)?.toString() ?: throw Exception(intl["refresh_series"]))

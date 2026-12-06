@@ -67,7 +67,7 @@ abstract class BocchiManga : KeiSource() {
         return fetchSeries(1, "", listOf(label)).mangas.firstOrNull()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

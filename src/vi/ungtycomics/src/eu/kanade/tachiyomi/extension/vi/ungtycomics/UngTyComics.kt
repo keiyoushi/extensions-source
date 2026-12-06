@@ -82,7 +82,7 @@ abstract class UngTyComics : KeiSource() {
         return MangasPage(mangas, document.selectFirst(".pagination a:has(.fa-angle-double-right)") != null)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

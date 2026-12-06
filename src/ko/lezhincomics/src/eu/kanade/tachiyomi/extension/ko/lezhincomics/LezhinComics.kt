@@ -124,7 +124,7 @@ abstract class LezhinComics :
         return comicPage(manga).toSManga(manga).apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -166,7 +166,7 @@ abstract class LezhinComics :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = comicPage(manga).related()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = comicPage(manga).related()
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val viewer = viewer(chapter.url) ?: return emptyList()

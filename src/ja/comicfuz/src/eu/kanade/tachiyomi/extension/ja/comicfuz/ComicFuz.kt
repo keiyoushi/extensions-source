@@ -82,7 +82,7 @@ abstract class ComicFuz : KeiSource() {
 
     override fun getFilterList(data: JsonElement?) = getFilters()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

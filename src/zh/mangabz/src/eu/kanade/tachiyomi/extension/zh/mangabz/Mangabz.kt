@@ -98,7 +98,7 @@ abstract class Mangabz :
         return getMangaList(url.toString())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

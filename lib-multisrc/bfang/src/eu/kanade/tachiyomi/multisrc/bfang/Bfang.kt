@@ -136,7 +136,7 @@ abstract class Bfang : KeiSource() {
 
         val slug = url.pathSegments.getOrNull(1) ?: return null
         val manga = SManga.create().apply { setUrlWithoutDomain("/manga/$slug") }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga()
+        return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
     // ============================== Details ===============================
@@ -169,7 +169,7 @@ abstract class Bfang : KeiSource() {
         thumbnailUrl = document.selectFirst(".detail-cover img")?.absUrl("src")
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -443,7 +443,7 @@ abstract class Bfang : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
         return listOf("manga-related-author-title", "manga-related-similar-title")
             .flatMap { sectionId ->

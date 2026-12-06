@@ -47,7 +47,7 @@ abstract class ComicsGate : KeiSource() {
         return getPost(url.pathSegments.last { it.isNotEmpty() })?.toSManga(baseUrl)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

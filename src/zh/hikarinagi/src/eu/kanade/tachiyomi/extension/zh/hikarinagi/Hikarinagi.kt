@@ -90,7 +90,7 @@ abstract class Hikarinagi : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/mangas/${chapter.memo.getString("cid")}/read/${chapter.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -143,7 +143,7 @@ abstract class ChaosTrad : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl${manga.url.substringBefore("?")}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

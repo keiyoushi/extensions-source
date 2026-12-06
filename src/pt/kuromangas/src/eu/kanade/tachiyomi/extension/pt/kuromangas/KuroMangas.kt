@@ -96,7 +96,7 @@ abstract class KuroMangas :
         return MangasPage(mangas, result.pagination.hasNextPage())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -142,7 +142,7 @@ abstract class KuroMangas :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga) = manga.url.substringAfterLast("/").let { mangaId ->
+    override suspend fun getRelatedMangaList(manga: SManga) = manga.url.substringAfterLast("/").let { mangaId ->
         client.get("$apiUrl/mangas/$mangaId/similar", Fetch.XHR)
             .parseAs<SimilarResponse>().data.map { it.toSManga(cdnUrl) }
     }

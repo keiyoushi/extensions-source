@@ -53,7 +53,7 @@ abstract class Cartoon18 :
         val manga = SManga.create().apply {
             this.url = path
         }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
@@ -114,7 +114,7 @@ abstract class Cartoon18 :
         return MangasPage(mangas, !isLastPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -94,7 +94,7 @@ abstract class InfiniteScan : KeiSource() {
     // The site's reader is the series page, with a chapter picker
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/#/${chapter.url.removePrefix("/").substringBefore('/')}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

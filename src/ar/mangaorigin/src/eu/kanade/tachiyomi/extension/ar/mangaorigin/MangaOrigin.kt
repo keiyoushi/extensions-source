@@ -71,7 +71,7 @@ abstract class MangaOrigin : KeiSource() {
         return getEntry(baseUrl, series.path).toDetailedSManga().apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

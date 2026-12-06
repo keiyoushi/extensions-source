@@ -50,7 +50,7 @@ abstract class IThinkILikeYou : KeiSource() {
     }
 
     // The details come from the site's API, the comics from the series page, 30 at a time
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

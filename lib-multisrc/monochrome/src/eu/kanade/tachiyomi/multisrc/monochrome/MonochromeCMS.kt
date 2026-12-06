@@ -34,7 +34,7 @@ abstract class MonochromeCMS : KeiSource() {
         return mangaFromAPI(client.get("$apiUrl/manga/${url.pathSegments[1]}", Fetch.XHR).parseAs())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

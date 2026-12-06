@@ -34,7 +34,7 @@ abstract class OppaiStream : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val slug = url.queryParameter("m") ?: return null
 
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             manga = SManga.create().apply { this.url = "/manhwa?m=$slug" },
             chapters = emptyList(),
             fetchDetails = true,
@@ -77,7 +77,7 @@ abstract class OppaiStream : KeiSource() {
     }
 
     // manga details + chapter list
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

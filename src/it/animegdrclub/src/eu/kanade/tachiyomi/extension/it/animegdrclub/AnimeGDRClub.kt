@@ -110,7 +110,7 @@ abstract class AnimeGDRClub : KeiSource() {
     // Popular/search entries store the site's relative href without a leading slash
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/${manga.url.removePrefix("/")}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

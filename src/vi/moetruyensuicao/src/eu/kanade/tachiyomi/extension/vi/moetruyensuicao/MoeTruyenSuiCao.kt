@@ -101,7 +101,7 @@ abstract class MoeTruyenSuiCao : KeiSource() {
 
     // ============================== Details =======================================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -242,7 +242,7 @@ abstract class MoeTruyenSuiCao : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = "$baseUrl/v2/manga/${manga.url}/recommendations".toHttpUrl().newBuilder()
             .addQueryParameter("include", "genres")
             .build()

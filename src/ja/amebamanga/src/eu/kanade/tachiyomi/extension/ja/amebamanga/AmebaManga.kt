@@ -132,7 +132,7 @@ abstract class AmebaManga :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/series_list/series_id=${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

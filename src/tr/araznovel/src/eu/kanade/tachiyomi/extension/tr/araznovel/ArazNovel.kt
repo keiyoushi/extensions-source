@@ -72,7 +72,7 @@ abstract class ArazNovel : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/series/${chapter.memo["series"]!!.string}/${chapter.memo["slug"]!!.string}/"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

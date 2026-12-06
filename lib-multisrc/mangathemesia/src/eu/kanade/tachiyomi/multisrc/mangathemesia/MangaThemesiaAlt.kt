@@ -131,11 +131,11 @@ abstract class MangaThemesiaAlt(
 
     protected open val slugRegex = Regex("""^(\d+-)""")
 
-    override suspend fun fetchMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
+    override suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
         if (getRandomUrlPref()) {
             getUrlMap()
         }
-        return super.fetchMangaUpdate(manga, chapters, fetchDetails, fetchChapters)
+        return super.getMangaUpdate(manga, chapters, fetchDetails, fetchChapters)
     }
 
     override fun getMangaUrl(manga: SManga): String {

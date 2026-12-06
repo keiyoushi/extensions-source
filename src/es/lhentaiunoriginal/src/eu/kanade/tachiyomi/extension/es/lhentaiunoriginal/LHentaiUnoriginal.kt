@@ -94,7 +94,7 @@ abstract class LHentaiUnoriginal : KeiSource() {
     }
 
     // The pages are stored under the IMHentai id of the gallery (sourceId)
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -60,7 +60,7 @@ abstract class CeriseScan : KeiSource() {
         return getComic(slugOrId).toSManga(baseUrl)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

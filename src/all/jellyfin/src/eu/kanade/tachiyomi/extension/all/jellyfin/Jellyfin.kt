@@ -260,7 +260,7 @@ abstract class Jellyfin :
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/web/#/details?id=${chapter.url}"
 
     // Details come from the entry and its books, so both are fetched whatever is asked for
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

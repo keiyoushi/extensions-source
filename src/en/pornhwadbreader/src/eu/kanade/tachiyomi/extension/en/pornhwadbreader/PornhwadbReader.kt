@@ -67,7 +67,7 @@ abstract class PornhwadbReader : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/series/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -109,7 +109,7 @@ abstract class PornhwadbReader : KeiSource() {
         }
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val similar = fetchDocument(getMangaUrl(manga)).selectFirst("section[aria-labelledby=similar-heading]")
         return similar?.let(::parseCards).orEmpty()
     }

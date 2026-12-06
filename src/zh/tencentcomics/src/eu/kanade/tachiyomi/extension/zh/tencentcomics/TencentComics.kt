@@ -37,7 +37,7 @@ abstract class TencentComics : KeiSource() {
     override suspend fun getLatestMangaList(page: Int): MangasPage = parsePopularMangaPage(client.get("$desktopUrl/Comic/all/search/time/page/$page", Fetch.DOCUMENT).asJsoup())
 
     // desktop version of the site has more info
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

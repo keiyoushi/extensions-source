@@ -69,7 +69,7 @@ abstract class MangAdventure : KeiSource() {
         MangasPage(it.map(::mangaFromJSON), !it.last)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

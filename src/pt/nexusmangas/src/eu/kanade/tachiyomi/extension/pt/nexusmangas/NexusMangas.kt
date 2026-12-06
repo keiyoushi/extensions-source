@@ -181,7 +181,7 @@ abstract class NexusMangas : KeiSource() {
             .takeUnless { "Novel" in it.genre.orEmpty().split(", ") }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

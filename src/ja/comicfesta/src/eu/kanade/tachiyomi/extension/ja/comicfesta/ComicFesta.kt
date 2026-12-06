@@ -85,7 +85,7 @@ abstract class ComicFesta :
         return parseDetails(client.get("$baseUrl/titles/$id", Fetch.DOCUMENT).asJsoup()).apply { this.url = id }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

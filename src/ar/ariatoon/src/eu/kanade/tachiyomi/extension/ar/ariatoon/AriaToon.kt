@@ -69,7 +69,7 @@ abstract class AriaToon : KeiSource() {
     // ==================== Details & Chapters ====================
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/series/manga/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

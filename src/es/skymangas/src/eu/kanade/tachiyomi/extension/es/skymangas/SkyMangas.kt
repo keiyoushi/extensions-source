@@ -77,7 +77,7 @@ abstract class SkyMangas : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manhua/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -91,7 +91,7 @@ abstract class SkyMangas : KeiSource() {
         SMangaUpdate(details.await()?.toSManga() ?: manga, chapterList.await())
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = apiUrl("manhuas", manga.url, "similar").addQueryParameter("limit", "8").build()
         return client.get(url, Fetch.XHR).parseAs<ApiResponse<List<MangaItem>>>().data.map { it.toSManga() }
     }

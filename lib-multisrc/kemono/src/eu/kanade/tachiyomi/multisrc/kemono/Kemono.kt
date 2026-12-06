@@ -452,7 +452,7 @@ abstract class Kemono :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val segments = getMangaUrl(manga).toHttpUrl().pathSegments.filter(String::isNotEmpty)
         if (segments.size < 3 || segments[1] != "user") return emptyList()
         val (service, _, user) = segments
@@ -470,7 +470,7 @@ abstract class Kemono :
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

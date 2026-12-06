@@ -52,7 +52,7 @@ abstract class KawiiManga : KeiSource() {
         return fetchSeries(slug).toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -124,7 +124,7 @@ abstract class TruyenTVN : KeiSource() {
         }
 
         val manga = SManga.create().apply { setUrlWithoutDomain(mangaPath) }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga().apply {
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga().apply {
             initialized = true
         }
     }
@@ -133,7 +133,7 @@ abstract class TruyenTVN : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter): String = baseUrl + chapter.url
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -320,7 +320,7 @@ abstract class TruyenTVN : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return document.select("#similar-series div.comic-card > a[href$='.html']")
             .map { parseMangaElement(it) }

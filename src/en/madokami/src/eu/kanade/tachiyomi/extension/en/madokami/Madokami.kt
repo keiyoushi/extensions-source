@@ -236,7 +236,7 @@ abstract class Madokami :
         }
 
         return try {
-            fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+            getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         } catch (_: Exception) {
             null
         }
@@ -244,7 +244,7 @@ abstract class Madokami :
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val detailsUrl = getMangaDetailsUrl(manga)
         val chaptersUrl = (baseUrl + "/" + manga.url.trimStart('/')).toHttpUrl()
 
@@ -296,7 +296,7 @@ abstract class Madokami :
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

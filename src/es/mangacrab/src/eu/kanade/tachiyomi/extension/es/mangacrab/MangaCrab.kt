@@ -128,7 +128,7 @@ abstract class MangaCrab : KeiSource() {
         OriginFilter(),
     )
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -130,7 +130,7 @@ abstract class HentaiZoneBeta : KeiSource() {
             segments.size == 1 -> segments[0]
             else -> return null
         }
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             SManga.create().apply { this.url = slug },
             emptyList(),
             fetchDetails = true,
@@ -148,7 +148,7 @@ abstract class HentaiZoneBeta : KeiSource() {
 
     // ============================== Details ===============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

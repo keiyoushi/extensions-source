@@ -235,7 +235,7 @@ abstract class Ariverse :
         throw HttpException(code)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -301,7 +301,7 @@ abstract class Ariverse :
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         loadAuthToken()
         val slug = manga.url.substringAfterLast("/")
         val genreSlug = manga.memo["genreSlug"]?.stringOrNull ?: return emptyList()

@@ -52,7 +52,7 @@ abstract class ZingBase : KeiSource() {
 
     protected fun String.removeTitleSuffix() = replace(TITLE_SUFFIX_REGEX, "")
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

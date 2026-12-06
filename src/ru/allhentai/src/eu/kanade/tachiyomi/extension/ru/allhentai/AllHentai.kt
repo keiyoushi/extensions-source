@@ -36,7 +36,7 @@ abstract class AllHentai : GroupLe() {
 
     // =========================== Manga ============================
     override val tagsSelector: String = ".cr-tags .cr-tags__item:not(.cr-tags__item--misc) span:not(.text-secondary)"
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -48,11 +48,11 @@ abstract class AllHentai : GroupLe() {
         if (baseUrl == "https://20.allhen.online" && manga.url.matches(checkManga)) {
             throw Exception("URL серии изменился. Перенесите/мигрируйте с $name на $name, чтобы обновить информацию")
         }
-        return super.fetchMangaUpdate(manga, chapters, fetchDetails, fetchChapters)
+        return super.getMangaUpdate(manga, chapters, fetchDetails, fetchChapters)
     }
 
     // =========================== Related Manga (Komikku) ============================
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = "$baseUrl/list/like${manga.url.substringBefore("__")}"
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         return document.select(".tiles .tile").mapNotNull {

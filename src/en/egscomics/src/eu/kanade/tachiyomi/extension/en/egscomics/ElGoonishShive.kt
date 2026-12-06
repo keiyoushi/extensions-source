@@ -83,7 +83,7 @@ abstract class ElGoonishShive : KeiSource() {
         filters: FilterList,
     ): MangasPage = MangasPage(emptyList(), false)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

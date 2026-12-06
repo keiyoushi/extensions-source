@@ -125,7 +125,7 @@ abstract class Emaqi :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${manga.memo["slug"]!!.string}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

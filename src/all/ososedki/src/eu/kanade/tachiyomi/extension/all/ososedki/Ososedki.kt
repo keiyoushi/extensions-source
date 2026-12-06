@@ -49,7 +49,7 @@ abstract class Ososedki : KeiSource() {
 
         val albumId = url.pathSegments.toAlbumIdOrNull()
         if (albumId != null) {
-            val manga = fetchMangaUpdate(
+            val manga = getMangaUpdate(
                 manga = SManga.create().apply { this.url = albumId },
                 chapters = emptyList(),
                 fetchDetails = true,
@@ -83,7 +83,7 @@ abstract class Ososedki : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = buildPhotoUrl(manga.url).toString()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

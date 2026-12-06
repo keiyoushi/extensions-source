@@ -126,7 +126,7 @@ abstract class MangaShi : KeiSource() {
     }
 
     // ========================= Manga =========================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

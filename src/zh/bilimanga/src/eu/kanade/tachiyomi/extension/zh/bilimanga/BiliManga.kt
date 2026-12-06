@@ -131,7 +131,7 @@ abstract class BiliManga :
         return document
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -159,7 +159,7 @@ abstract class BiliManga :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return document.selectLast("#book-friend-list-container")?.select(".module-slide-a")?.map {
             SManga.create().apply {

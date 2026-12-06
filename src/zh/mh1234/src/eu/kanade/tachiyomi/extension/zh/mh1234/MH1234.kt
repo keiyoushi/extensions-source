@@ -112,7 +112,7 @@ abstract class MH1234 : KeiSource() {
 
     // Manga Detail + Chapters
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -159,7 +159,7 @@ abstract class MH1234 : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val doc = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
 
         return doc.select(".mint-section:has(h2:contains(喜欢这部的也在看)) .mint-cover-card").mapNotNull {

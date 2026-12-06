@@ -92,7 +92,7 @@ abstract class EbookJapan :
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/books/${manga.url}/"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

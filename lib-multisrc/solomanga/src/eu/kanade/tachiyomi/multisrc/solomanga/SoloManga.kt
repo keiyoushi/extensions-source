@@ -44,7 +44,7 @@ abstract class SoloManga : KeiSource() {
         return singleManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

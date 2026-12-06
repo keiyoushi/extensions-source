@@ -35,7 +35,7 @@ abstract class JagoDibuja : KeiSource() {
         return comics.firstOrNull { it.url == url.encodedPath }?.toSManga()?.apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

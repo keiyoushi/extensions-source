@@ -35,7 +35,7 @@ abstract class FaichiSubs : KeiSource() {
     }
 
     // The series' details and chapters only come with the data of one of its chapters
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

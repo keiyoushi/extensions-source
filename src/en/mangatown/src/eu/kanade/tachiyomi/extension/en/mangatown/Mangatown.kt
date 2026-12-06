@@ -128,7 +128,7 @@ abstract class Mangatown : KeiSource() {
         thumbnailUrl = element.selectFirst("img")?.absUrl("src")
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

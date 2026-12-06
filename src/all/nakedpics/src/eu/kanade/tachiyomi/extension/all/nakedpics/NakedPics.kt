@@ -123,7 +123,7 @@ abstract class NakedPics : KeiSource() {
         if (segments.size > 1 && LANGUAGE_SEGMENT.matches(segments[0])) segments.drop(1) else segments
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -160,7 +160,7 @@ abstract class NakedPics : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val mangaUrl = getMangaUrl(manga)
         val galleryId = mangaUrl.toHttpUrl().pathSegments[1].substringAfterLast('-')
         val url = siteUrl("related", "id", galleryId).newBuilder().addQueryParameter("lang", "en").build()

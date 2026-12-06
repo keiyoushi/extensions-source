@@ -84,7 +84,7 @@ abstract class VineTheme :
         return detail.series.toSManga(baseUrl, fallbackSlug = slug, author = body.parseAuthor())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -101,7 +101,7 @@ abstract class VineTheme :
 
     override val supportsRelatedMangas: Boolean get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = getRsc(getDetailsUrl(manga))
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = getRsc(getDetailsUrl(manga))
         .extractNextJs<RelatedDto>(RelatedDto::nextJsFilter)
         ?.similarSeries
         .orEmpty()

@@ -40,14 +40,14 @@ abstract class TibiuComics : MCCMS() {
     }
 
     // The theme's chapter dates need a time, while the site gives the day only
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate = coroutineScope {
         val chapterList = async { if (fetchChapters) fetchChapterList(manga) else chapters }
-        val details = super.fetchMangaUpdate(manga, chapters, fetchDetails, fetchChapters = false).manga()
+        val details = super.getMangaUpdate(manga, chapters, fetchDetails, fetchChapters = false).manga()
         SMangaUpdate(details, chapterList.await())
     }
 

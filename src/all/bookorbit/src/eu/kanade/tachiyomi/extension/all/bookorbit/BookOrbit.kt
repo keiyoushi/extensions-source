@@ -145,7 +145,7 @@ abstract class BookOrbit :
     override fun getMangaUrl(manga: SManga) = "$baseUrl/series/${manga.url}"
 
     // Details come from the first page of the series' book list; the full chapter list can take several more.
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

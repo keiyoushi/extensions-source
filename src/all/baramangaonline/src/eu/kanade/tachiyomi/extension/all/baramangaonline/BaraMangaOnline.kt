@@ -97,7 +97,7 @@ abstract class BaraMangaOnline : KeiSource() {
     }
 
     // Details and the only chapter come from the same post
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -118,7 +118,7 @@ abstract class BaraMangaOnline : KeiSource() {
     override val supportsRelatedMangas = true
 
     // The site's related posts (YARPP)
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(
         apiUrl("yarpp/v1/related/${manga.url}") { addQueryParameter("_fields", LIST_FIELDS) },
         Fetch.XHR,
     ).parseAs<List<PostDto>>()

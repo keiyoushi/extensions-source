@@ -80,7 +80,7 @@ abstract class Animy : KeiSource() {
     }
 
     // Details endpoint already includes the full chapter list
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

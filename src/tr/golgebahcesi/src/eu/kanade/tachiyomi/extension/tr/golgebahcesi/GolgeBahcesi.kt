@@ -44,7 +44,7 @@ abstract class GolgeBahcesi : KeiSource() {
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         val slug = url.pathSegments.getOrNull(1) ?: return null
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             SManga.create().apply { this.url = slug },
             emptyList(),
             true,
@@ -80,12 +80,12 @@ abstract class GolgeBahcesi : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga) = client.get(
+    override suspend fun getRelatedMangaList(manga: SManga) = client.get(
         "$apiBaseUrl/recommendations/series/${manga.url}/similar",
         Fetch.XHR,
     ).parseAs<Recommended>().recommendations.map { it.toSManga() }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

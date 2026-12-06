@@ -72,7 +72,7 @@ abstract class Dynasty : KeiSource() {
         return MangasPage(mangas, page < result.getTotalPages())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

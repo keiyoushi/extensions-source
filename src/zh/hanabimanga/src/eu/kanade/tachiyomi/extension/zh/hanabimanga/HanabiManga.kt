@@ -198,7 +198,7 @@ abstract class HanabiManga :
 
     override fun getChapterUrl(chapter: SChapter) = "${getHomeUrl()}/comic/${chapter.memo["cid"]!!.int}/chapter-${chapter.memo["idx"]!!.int}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -221,7 +221,7 @@ abstract class HanabiManga :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val body = buildJsonObject {
             put("p_limit", 9)
             put("p_category_id", manga.memo["category_id"]!!.int)

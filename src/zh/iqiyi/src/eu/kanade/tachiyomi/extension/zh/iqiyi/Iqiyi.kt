@@ -49,7 +49,7 @@ abstract class Iqiyi : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/detail/${manga.comicId()}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

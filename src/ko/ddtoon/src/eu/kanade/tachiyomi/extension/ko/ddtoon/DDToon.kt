@@ -72,7 +72,7 @@ abstract class DDToon : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/mview1.php?id=${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

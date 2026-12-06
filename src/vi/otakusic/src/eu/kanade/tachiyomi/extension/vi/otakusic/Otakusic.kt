@@ -121,12 +121,12 @@ abstract class Otakusic : KeiSource() {
         val manga = SManga.create().apply {
             setUrlWithoutDomain("/chi-tiet/$slug")
         }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga().apply {
+        return getMangaUpdate(manga, emptyList(), true, false).manga().apply {
             initialized = true
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -243,7 +243,7 @@ abstract class Otakusic : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val heading = document.select("h2")
             .firstOrNull { it.text().equals("Có thể bạn sẽ thích", ignoreCase = true) }

@@ -57,7 +57,7 @@ abstract class ILikeComix : KeiSource() {
         return parseMangaDetails(document, manga)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

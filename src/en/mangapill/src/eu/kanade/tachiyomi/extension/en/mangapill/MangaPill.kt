@@ -43,7 +43,7 @@ abstract class MangaPill : KeiSource() {
         title = element.selectFirst("div.line-clamp-2")!!.text()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

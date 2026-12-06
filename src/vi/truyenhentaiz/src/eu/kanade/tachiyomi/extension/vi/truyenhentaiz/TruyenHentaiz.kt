@@ -81,7 +81,7 @@ abstract class TruyenHentaiz : KeiSource() {
         val manga = SManga.create().apply {
             setUrlWithoutDomain(detailPath)
         }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga()
+        return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
     private fun parseMangaPage(response: Response): MangasPage {
@@ -114,7 +114,7 @@ abstract class TruyenHentaiz : KeiSource() {
 
     // ============================== Details ===============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -246,7 +246,7 @@ abstract class TruyenHentaiz : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val relatedContainer = document.select("h2.card-title")
             .firstOrNull { it.text().contains("Truyện liên quan") }

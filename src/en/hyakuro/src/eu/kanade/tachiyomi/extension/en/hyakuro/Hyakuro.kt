@@ -83,7 +83,7 @@ abstract class Hyakuro : KeiSource() {
     }
 
     // Details and chapters come from the same response
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

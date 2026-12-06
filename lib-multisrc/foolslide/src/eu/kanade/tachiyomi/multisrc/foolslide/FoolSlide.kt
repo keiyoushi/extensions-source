@@ -97,7 +97,7 @@ abstract class FoolSlide :
 
     open fun searchMangaNextPageSelector() = "a:has(span.next)"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

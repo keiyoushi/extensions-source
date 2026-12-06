@@ -76,10 +76,10 @@ abstract class Mangaverse : KeiSource() {
         if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host.removePrefix("www.") || segments.size != 3 || segments[0] != siteLang) return null
         val series = if (segments[1] == "manga") segments[2] else "${segments[1]}.html"
         val manga = SManga.create().apply { this.url = "/$siteLang/manga/$series" }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

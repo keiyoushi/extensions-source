@@ -112,7 +112,7 @@ abstract class CharacterDesignReferences : KeiSource() {
         return segments.size == 2 && Section.of(segments[0]) != null
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -77,7 +77,7 @@ abstract class Komiko : KeiSource() {
     override fun getMangaUrl(manga: SManga) = "$baseUrl/$productPath/${manga.url}"
 
     // Details and chapter come from the same answer
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

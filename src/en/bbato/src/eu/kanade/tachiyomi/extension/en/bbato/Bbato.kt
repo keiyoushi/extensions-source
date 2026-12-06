@@ -104,7 +104,7 @@ abstract class Bbato : KeiSource() {
             }
             else -> return null
         }
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             SManga.create().apply { this.url = mangaUrl },
             emptyList(),
             true,
@@ -114,7 +114,7 @@ abstract class Bbato : KeiSource() {
 
     // ============================== Details & Chapters ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

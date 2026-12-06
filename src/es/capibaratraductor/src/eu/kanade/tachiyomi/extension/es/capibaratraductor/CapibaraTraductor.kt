@@ -132,7 +132,7 @@ abstract class CapibaraTraductor : KeiSource() {
         return "$baseUrl/$organizationSlug/manga/$seriesSlug"
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -215,7 +215,7 @@ abstract class CapibaraTraductor : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val ids = fetchSeries(manga).usersAlsoReadMangaCustomIds?.takeIf { it.isNotBlank() } ?: return emptyList()
         val url = "$baseUrl/api/manga-custom".toHttpUrl().newBuilder()
             .addQueryParameter("ids", ids)

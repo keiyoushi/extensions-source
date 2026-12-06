@@ -113,7 +113,7 @@ abstract class InManga : KeiSource() {
         thumbnailUrl = element.selectFirst("img")?.absUrl("data-src")
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

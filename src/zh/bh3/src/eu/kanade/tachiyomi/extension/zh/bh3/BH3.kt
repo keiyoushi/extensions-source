@@ -42,7 +42,7 @@ abstract class BH3 : KeiSource() {
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = throw Exception("No search")
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

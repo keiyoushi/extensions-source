@@ -253,7 +253,7 @@ abstract class HanaBook :
         return "$baseUrl/ebook/${seo.trimEnd('-')}/$ref"
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

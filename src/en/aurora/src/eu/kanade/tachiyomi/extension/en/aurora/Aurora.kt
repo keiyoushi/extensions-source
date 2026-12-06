@@ -70,7 +70,7 @@ abstract class Aurora : KeiSource() {
     Find Red’s general ramblings on Twitter, alongside her cohost Blue, at OSPYouTube.
     """.trimIndent()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

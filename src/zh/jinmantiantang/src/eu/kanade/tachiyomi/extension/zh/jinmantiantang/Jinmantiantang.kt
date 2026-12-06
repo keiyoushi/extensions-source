@@ -158,7 +158,7 @@ abstract class Jinmantiantang :
 
     private fun SManga.albumId() = url.split('/')[2]
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -169,7 +169,7 @@ abstract class Jinmantiantang :
         return SMangaUpdate(updatedManga, album.toSChapterList())
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = album(manga).relatedList.map { it.toSManga(coverHost) }
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = album(manga).relatedList.map { it.toSManga(coverHost) }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val chapterId = chapter.url.split('/')[2]

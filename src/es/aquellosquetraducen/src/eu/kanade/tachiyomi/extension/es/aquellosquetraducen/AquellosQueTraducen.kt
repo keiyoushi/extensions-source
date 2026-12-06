@@ -60,7 +60,7 @@ abstract class AquellosQueTraducen : KeiSource() {
         return fetchWork(id).takeUnless { it.isNovel }?.toSManga(id)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

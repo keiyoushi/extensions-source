@@ -113,7 +113,7 @@ abstract class Plumics : KeiSource() {
         return getProject(projectId).takeIf { it.lang == lang && it.category != "novel" }?.toSManga(baseUrl)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

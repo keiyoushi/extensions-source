@@ -80,7 +80,7 @@ abstract class NovelasChafas : KeiSource() {
         }
         .distinctBy { it.url }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

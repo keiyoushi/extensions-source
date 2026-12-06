@@ -74,7 +74,7 @@ abstract class Baetoon :
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/title-detail/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -87,7 +87,7 @@ abstract class Baetoon :
         return SMangaUpdate(detail.toSManga(), detail.chapters.flatMap { it.toSChapters(mode, preferred, blocked) })
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga) = fetchDetail(getMangaUrl(manga)).recommendations.map { it.toSManga() }
+    override suspend fun getRelatedMangaList(manga: SManga) = fetchDetail(getMangaUrl(manga)).recommendations.map { it.toSManga() }
 
     private suspend fun fetchDetail(url: String): DetailDto = fetchRsc<DetailDto>(url)
         ?: throw Exception("Title not found")

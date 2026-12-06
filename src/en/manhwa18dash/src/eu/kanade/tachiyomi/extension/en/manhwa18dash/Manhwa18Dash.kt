@@ -73,7 +73,7 @@ abstract class Manhwa18Dash : KeiSource() {
         return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -95,7 +95,7 @@ abstract class Manhwa18Dash : KeiSource() {
         return images.mapIndexed { index, url -> Page(index, imageUrl = url) }
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select("#recommendation-slider a.manga-card")
         .map { card ->
             SManga.create().apply {

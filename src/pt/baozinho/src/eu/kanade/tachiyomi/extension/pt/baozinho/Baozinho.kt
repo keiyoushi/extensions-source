@@ -114,7 +114,7 @@ abstract class Baozinho :
 
     private suspend fun fetchWork(slug: String) = client.get("$apiUrl/obras/slug/$slug", Fetch.XHR).parseAs<WorkDto>()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

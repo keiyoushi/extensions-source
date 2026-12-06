@@ -203,7 +203,7 @@ abstract class MangoTheme :
     }
 
     // details and chapters come from the same endpoint
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -47,7 +47,7 @@ abstract class Cathexis : KeiSource() {
         return sexTherapy.takeIf { path in chapterPaths }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

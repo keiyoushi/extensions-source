@@ -71,7 +71,7 @@ abstract class TCBScans : KeiSource() {
     }
 
     // manga details & chapters
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

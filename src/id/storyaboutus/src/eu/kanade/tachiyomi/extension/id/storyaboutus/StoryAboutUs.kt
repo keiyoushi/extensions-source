@@ -97,7 +97,7 @@ abstract class StoryAboutUs : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/chapter.html?title=${chapter.url.substringAfter('/').substringBefore('/')}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

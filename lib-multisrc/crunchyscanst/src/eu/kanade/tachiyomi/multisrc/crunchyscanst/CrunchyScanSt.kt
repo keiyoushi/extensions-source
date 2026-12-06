@@ -68,7 +68,7 @@ abstract class CrunchyScanSt : KeiSource() {
         thumbnailUrl = selectFirst("img")?.absUrl("src")
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

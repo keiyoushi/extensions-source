@@ -72,7 +72,7 @@ abstract class ManhuaTop : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = baseUrl + mangaPath(manga)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -149,7 +149,7 @@ abstract class ManhuaTop : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select(".detail-recommendations li.manga-card, .related-manga li.manga-card")
         .map { card ->
             SManga.create().apply {

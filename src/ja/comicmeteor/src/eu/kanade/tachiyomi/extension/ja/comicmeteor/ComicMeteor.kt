@@ -80,7 +80,7 @@ abstract class ComicMeteor : KeiSource() {
         return MangasPage(mangas + apiMangas, false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

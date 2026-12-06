@@ -45,7 +45,7 @@ abstract class Holonometria : KeiSource() {
         return MangasPage(entries, false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

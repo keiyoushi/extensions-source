@@ -53,7 +53,7 @@ abstract class Rehanman : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/webtoon/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

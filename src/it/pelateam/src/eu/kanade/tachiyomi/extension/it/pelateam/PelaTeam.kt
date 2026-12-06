@@ -40,7 +40,7 @@ abstract class PelaTeam : KeiSource() {
     override fun getMangaUrl(manga: SManga) = readerUrl.newBuilder().addQueryParameter("manga", manga.url).build().toString()
 
     // Details and chapters are on the same page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -69,7 +69,7 @@ abstract class DouDouDoujin : KeiSource() {
         return fetchData<SeriesDetailsDto>(dataUrl(seriesPath)).series.toSManga().apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

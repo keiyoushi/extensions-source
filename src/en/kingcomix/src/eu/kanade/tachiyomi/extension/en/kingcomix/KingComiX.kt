@@ -107,7 +107,7 @@ abstract class KingComiX : KeiSource() {
 
     // =========================== Manga Update ============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -97,7 +97,7 @@ abstract class SuperEcchi : KeiSource() {
 
     private suspend fun fetchListingEntries(url: String): List<SManga> = client.get(url, Fetch.DOCUMENT).asJsoup().select(LISTING_SELECTOR).map(::parseListingEntry)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

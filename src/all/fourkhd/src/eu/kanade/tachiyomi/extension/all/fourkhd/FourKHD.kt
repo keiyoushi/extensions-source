@@ -99,7 +99,7 @@ abstract class FourKHD : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = frontendPostUrl(manga.url)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

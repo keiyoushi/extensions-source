@@ -85,12 +85,12 @@ abstract class MangaTik : KeiSource() {
         val manga = SManga.create().apply {
             this.url = "/manga/$slug"
         }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga().apply {
+        return getMangaUpdate(manga, emptyList(), true, false).manga().apply {
             initialized = true
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -91,7 +91,7 @@ abstract class MikoRoku : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/series/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -171,7 +171,7 @@ abstract class MikoRoku : KeiSource() {
     override val supportsRelatedMangas = true
 
     // The site's Recommendations: most shared genres, ties in FNV-1a order of "<slug>:<other slug>"
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val catalog = fetchCatalog()
         val current = catalog.firstOrNull { it.slug == manga.url }
         val genres = current?.genres.orEmpty().mapTo(mutableSetOf()) { it.trim().lowercase() }

@@ -95,7 +95,7 @@ abstract class MinusCreators : KeiSource() {
         return work.toSManga(siteUrl).apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

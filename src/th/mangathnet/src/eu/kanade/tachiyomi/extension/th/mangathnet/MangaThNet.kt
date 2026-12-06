@@ -91,7 +91,7 @@ abstract class MangaThNet : KeiSource() {
     }
 
     // The series page has the details and every chapter
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

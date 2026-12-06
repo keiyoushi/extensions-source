@@ -284,7 +284,7 @@ abstract class Hentai3 :
         },
     )
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -308,7 +308,7 @@ abstract class Hentai3 :
         "#similar-content a.cover"
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select(relatedMangaListSelector()).mapNotNull(::popularMangaFromElement)
 
     // Pages

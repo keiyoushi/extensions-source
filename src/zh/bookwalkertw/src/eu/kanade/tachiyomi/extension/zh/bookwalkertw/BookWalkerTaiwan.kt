@@ -116,7 +116,7 @@ abstract class BookWalkerTaiwan : KeiSource() {
         return cover.newBuilder().setPathSegment(2, "zoom_big_$id.jpg").build().toString()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

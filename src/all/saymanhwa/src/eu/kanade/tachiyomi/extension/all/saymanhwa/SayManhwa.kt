@@ -95,7 +95,7 @@ abstract class SayManhwa : KeiSource() {
         thumbnailUrl = element.selectFirst(".series-card-cover img, a img")?.absUrl("src")
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -204,7 +204,7 @@ abstract class SayManhwa : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return document.select(".recommend-card-v71").mapNotNull { element ->
             val link = element.selectFirst("h3 a") ?: return@mapNotNull null

@@ -48,7 +48,7 @@ abstract class KariKari : KeiSource() {
         return work.obra.toSManga().takeUnless { work.ehNovel }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

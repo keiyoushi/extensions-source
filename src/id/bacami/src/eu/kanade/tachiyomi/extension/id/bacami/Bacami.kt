@@ -112,7 +112,7 @@ abstract class Bacami : KeiSource() {
     }.getOrNull()
 
     // ======================= Details and Chapters ==========================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

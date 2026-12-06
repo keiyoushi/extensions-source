@@ -74,7 +74,7 @@ abstract class Piescans : KeiSource() {
     }
 
     // Details and chapters are on the same page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

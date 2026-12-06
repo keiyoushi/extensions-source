@@ -156,7 +156,7 @@ abstract class NatsuId : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/manga/${manga.slug()}/"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -56,7 +56,7 @@ abstract class JJCOS : KeiSource() {
             this.url = normalizePath(url.encodedPath)
         }
 
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -78,7 +78,7 @@ abstract class JJCOS : KeiSource() {
 
     // ========================= Details & Chapters ========================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

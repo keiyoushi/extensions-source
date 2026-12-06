@@ -253,10 +253,10 @@ abstract class Seikowo : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || !url.encodedPath.endsWith(".html")) return null
 
         val manga = SManga.create().apply { this.url = url.encodedPath }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga()
+        return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

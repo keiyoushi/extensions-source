@@ -189,7 +189,7 @@ abstract class DLsite : KeiSource() {
         .build()
         .toString()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -385,7 +385,7 @@ abstract class DLsite : KeiSource() {
     override val supportsRelatedMangas = true
 
     // The work page's same-series, circle and label lists
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = coroutineScope {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = coroutineScope {
         client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
             .select(RELATED_LISTS.joinToString { "[data-href*=/type/$it/]" })
             .map { list -> async { client.get(list.absUrl("data-href"), Fetch.XHR).asJsoup() } }

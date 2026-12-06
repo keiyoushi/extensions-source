@@ -71,7 +71,7 @@ abstract class TheWanderingInn :
         return Comic.entries.firstOrNull { it.categoryId in categories }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

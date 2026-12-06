@@ -187,7 +187,7 @@ abstract class Zaimanhua :
         return data.parseChapterList()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

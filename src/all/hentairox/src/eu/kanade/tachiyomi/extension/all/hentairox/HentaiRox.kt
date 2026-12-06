@@ -71,7 +71,7 @@ abstract class HentaiRox : GalleryAdults() {
 
     /* Related */
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val id = manga.url.trimEnd('/').substringAfterLast('/')
         val html = client.get("$baseUrl/api/gallery/$id/related", xhrHeaders, Fetch.XHR)
             .parseAs<RelatedResponse>()

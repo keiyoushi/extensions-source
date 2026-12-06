@@ -93,7 +93,7 @@ abstract class MegaHentai : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/ler-online/${manga.url}/"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -134,7 +134,7 @@ abstract class MegaHentai : KeiSource() {
         }
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select("#relacionados_manga article")
         .map(::mangaFromCard)
 

@@ -141,7 +141,7 @@ abstract class Naisho : KeiSource() {
         return client.post(update, livewireHeaders, Fetch.XHR.from(page), body).parseAs<UpdateResultDto>().components.single()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

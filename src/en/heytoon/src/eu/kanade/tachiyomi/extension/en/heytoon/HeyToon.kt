@@ -116,7 +116,7 @@ abstract class HeyToon : KeiSource() {
         @SerialName("raw_thumb") val cover: String? = null,
     )
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

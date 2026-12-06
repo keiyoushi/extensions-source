@@ -80,7 +80,7 @@ abstract class BikaManhua : MCCMS() {
     }
 
     // The theme looks series up by title in the API, which the site refuses, so they come from their own page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

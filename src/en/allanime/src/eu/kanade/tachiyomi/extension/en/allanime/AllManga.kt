@@ -121,7 +121,7 @@ abstract class AllManga :
             this.url = id
         }
 
-        return fetchMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getFilterList(data: JsonElement?) = getFilters()
@@ -135,7 +135,7 @@ abstract class AllManga :
         "$baseUrl/manga/${manga.url}"
     } + "?fromSearch=1"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -197,7 +197,7 @@ abstract class AllManga :
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val related = manga.memo["relatedMangas"]?.parseAs<List<Related>>().orEmpty()
         val genres = manga.genre?.split(", ").orEmpty().filter { it in genreList }
         val fewerGenres = genres.shuffled().take(genres.size / 2)

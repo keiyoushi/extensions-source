@@ -68,10 +68,10 @@ abstract class Fanon : KeiSource() {
         if (url.topPrivateDomain() != baseUrl.toHttpUrl().topPrivateDomain() || url.pathSegments.firstOrNull() != "fanfics") return null
         val slug = url.pathSegments.getOrNull(1)?.substringBefore('-')?.takeIf { it.isNotEmpty() } ?: return null
         val manga = SManga.create().apply { this.url = "/fanfics/$slug" }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

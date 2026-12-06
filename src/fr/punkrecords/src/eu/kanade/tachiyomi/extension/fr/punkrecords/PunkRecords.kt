@@ -49,7 +49,7 @@ abstract class PunkRecords : KeiSource() {
         return MangasPage(data.items.map { it.toSManga(baseUrl) }, data.page < data.totalPages)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

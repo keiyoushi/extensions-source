@@ -65,7 +65,7 @@ abstract class HentaiTecaNet :
         return super.getMangaByUrl(url.newBuilder().encodedPath("/$mangaSubString/$slug/").query(null).build())
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga) = fetchRelatedMangaList(manga.url, relatedGenres(manga))
+    override suspend fun getRelatedMangaList(manga: SManga) = getRelatedMangaList(manga.url, relatedGenres(manga))
 
     override fun parseDetails(document: Document, id: String, preserveUrl: String?): SManga = super.parseDetails(document, id, preserveUrl).apply {
         // The details image srcset stops at 386 px, og:image is the original upload

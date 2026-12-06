@@ -87,7 +87,7 @@ abstract class HentaiFull : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/hentai/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

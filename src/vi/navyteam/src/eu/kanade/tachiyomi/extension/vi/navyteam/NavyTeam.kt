@@ -88,10 +88,10 @@ abstract class NavyTeam : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "truyen") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf(String::isNotBlank) ?: return null
         val manga = SManga.create().apply { this.url = "/truyen/$slug" }
-        return fetchMangaUpdate(manga, emptyList(), true, true).manga()
+        return getMangaUpdate(manga, emptyList(), true, true).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

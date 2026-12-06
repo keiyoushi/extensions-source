@@ -289,7 +289,7 @@ abstract class Dynasty :
         }?.id
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -549,7 +549,7 @@ abstract class Dynasty :
         }
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val authorSlug = manga.memo.getArrayOrNull("authors")
             ?.map { it.string }
             ?.randomOrNull()

@@ -127,7 +127,7 @@ abstract class Ikmmh : KeiSource() {
 
     // ---- 详情与章节（不同端点，按 flags 并发获取） ----
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

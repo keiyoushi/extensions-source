@@ -331,7 +331,7 @@ abstract class MangaDot :
         }
 
         val tmpManga = SManga.create().apply { this.url = mangaUrl }
-        return fetchMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // ============================== Filters ==============================
@@ -473,7 +473,7 @@ abstract class MangaDot :
     // ============================== Details ==============================
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -491,7 +491,7 @@ abstract class MangaDot :
         chapters = { if (fetchChapters) fetchChapterListInternal(manga) else chapters },
     )
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = coroutineScope {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = coroutineScope {
         val url = "$baseUrl/manga/${manga.url}.data?_routes=pages/MangaDetailPage".toHttpUrl()
         val dataDeferred = async { client.get(url, Fetch.XHR).use { it.decodeRscAs<Data<RelatedData>>().data } }
         val followingReadsDeferred = async { fetchFollowingReads() }

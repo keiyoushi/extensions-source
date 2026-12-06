@@ -74,7 +74,7 @@ abstract class HenChan : MultiChan() {
         thumbnailUrl = document.selectFirst("img#cover")?.attr("abs:src")?.getHQThumbnail()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

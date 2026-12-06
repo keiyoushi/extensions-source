@@ -112,7 +112,7 @@ abstract class MangaFox : KeiSource() {
 
     private fun searchMangaFromElement(element: Element): SManga = popularMangaFromElement(element)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

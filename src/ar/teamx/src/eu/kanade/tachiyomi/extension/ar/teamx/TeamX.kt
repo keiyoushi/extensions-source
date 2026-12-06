@@ -123,7 +123,7 @@ abstract class TeamX : KeiSource() {
             val segment = url.pathSegments[1]
             val manga = SManga.create().apply { this.url = "/series/$segment" }
 
-            return fetchMangaUpdate(manga, emptyList(), true, false).manga().apply {
+            return getMangaUpdate(manga, emptyList(), true, false).manga().apply {
                 this.url = manga.url
                 initialized = true
             }
@@ -136,7 +136,7 @@ abstract class TeamX : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = baseUrl + manga.url
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

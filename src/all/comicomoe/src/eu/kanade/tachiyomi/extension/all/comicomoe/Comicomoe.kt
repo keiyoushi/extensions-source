@@ -121,10 +121,10 @@ abstract class Comicomoe :
             else -> null
         } ?: return null
         val manga = SManga.create().apply { this.url = mangaId }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -180,7 +180,7 @@ abstract class Comicomoe :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = mangaApi(manga.url).addPathSegment("recommendations").build()
         return client.get(url, Fetch.XHR).parseAs<List<MangaDto>>().map { it.toSManga(baseUrl) }
     }

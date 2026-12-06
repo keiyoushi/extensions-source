@@ -63,7 +63,7 @@ abstract class ClownCorps :
         override fun equals(other: Any?) = other is SerializableChapter && fullLink == other.fullLink
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

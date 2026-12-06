@@ -65,7 +65,7 @@ abstract class DigimonWeb : KeiSource() {
     }
 
     // Details and episodes are on the page that lists the work
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

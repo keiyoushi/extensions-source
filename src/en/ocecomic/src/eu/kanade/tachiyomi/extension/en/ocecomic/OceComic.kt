@@ -102,7 +102,7 @@ abstract class OceComic : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/comic/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

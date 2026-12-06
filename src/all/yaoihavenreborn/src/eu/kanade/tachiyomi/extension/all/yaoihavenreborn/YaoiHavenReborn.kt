@@ -80,7 +80,7 @@ abstract class YaoiHavenReborn : KeiSource() {
     }
 
     // Details, chapter and pages are on the same page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

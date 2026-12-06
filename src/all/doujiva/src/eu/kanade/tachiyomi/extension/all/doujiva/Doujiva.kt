@@ -68,7 +68,7 @@ abstract class Doujiva : KeiSource() {
         return fetchMangaDto(slug)?.toSMangaOrNull()?.apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

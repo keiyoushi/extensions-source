@@ -143,13 +143,13 @@ abstract class RizzComic : MangaThemesiaAlt() {
 
         return MangasPage(entries, false)
     }
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val update = super.fetchMangaUpdate(manga, chapters, fetchDetails, fetchChapters)
+        val update = super.getMangaUpdate(manga, chapters, fetchDetails, fetchChapters)
         return SMangaUpdate(
             manga = { update.manga().apply { description = manga.description } },
             chapters = update.chapters,

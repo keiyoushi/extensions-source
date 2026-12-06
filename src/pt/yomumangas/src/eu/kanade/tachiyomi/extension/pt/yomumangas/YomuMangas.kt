@@ -39,7 +39,7 @@ abstract class YomuMangas : KeiSource() {
         val id = url.pathSegments.getOrNull(1) ?: return null
         if (!id.all(Char::isDigit)) return null
 
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             SManga.create().apply { this.url = id },
             emptyList(),
             true,
@@ -92,7 +92,7 @@ abstract class YomuMangas : KeiSource() {
 
     override val supportRelatedMangasBySearch = true
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

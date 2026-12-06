@@ -114,7 +114,7 @@ abstract class Xsnvshen : KeiSource() {
 
     private fun HttpUrl.isSiteUrl() = host.removePrefix("www.").removePrefix("m.") == baseUrl.toHttpUrl().host.removePrefix("m.")
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

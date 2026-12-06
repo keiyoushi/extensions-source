@@ -121,7 +121,7 @@ abstract class KhoTruyen :
         return story.toSManga(apiUrl).apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -252,7 +252,7 @@ abstract class KhoTruyen :
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val genre = manga.memo[GENRE_MEMO]?.stringOrNull ?: return emptyList()
 
         val response = client.get(storyListUrl(1, "", POPULAR_SORT, listOf(genre)), Fetch.XHR)

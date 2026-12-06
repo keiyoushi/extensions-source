@@ -17,7 +17,7 @@ abstract class AstralScans : MangaThemesia() {
 
     override val hasProjectPage = true
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

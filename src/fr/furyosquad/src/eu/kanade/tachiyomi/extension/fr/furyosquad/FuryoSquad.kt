@@ -77,7 +77,7 @@ abstract class FuryoSquad : KeiSource() {
             else -> return null
         }
 
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             manga = SManga.create().apply { this.url = path },
             chapters = emptyList(),
             fetchDetails = true,
@@ -93,7 +93,7 @@ abstract class FuryoSquad : KeiSource() {
 
     // ========================= Details =========================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

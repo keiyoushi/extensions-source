@@ -33,7 +33,7 @@ abstract class ReadVagabondManga : KeiSource() {
         return MangasPage(mangas.map { manga -> manga.toSManga() }, false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

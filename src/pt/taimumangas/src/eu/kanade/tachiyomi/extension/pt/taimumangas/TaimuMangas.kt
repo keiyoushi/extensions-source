@@ -51,7 +51,7 @@ abstract class TaimuMangas : KeiSource() {
         return client.get("$API_BASE_URL/series/$identifier", Fetch.XHR).parseAs<SeriesDetail>().toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

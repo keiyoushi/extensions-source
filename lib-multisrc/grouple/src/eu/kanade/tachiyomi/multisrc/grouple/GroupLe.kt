@@ -245,7 +245,7 @@ abstract class GroupLe :
     }
 
     // ============================== Manga ======================================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -524,7 +524,7 @@ abstract class GroupLe :
     // =========================== Related Manga (Komikku) ============================
     override val supportsRelatedMangas: Boolean = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = "$baseUrl/list/like${manga.url.substringBefore("__")}"
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         return document.select(".entity-cards-grid .similar-item-card").mapNotNull {

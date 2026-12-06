@@ -68,7 +68,7 @@ abstract class HentaiYaoi : KeiSource() {
         return mangaDetailsParse(document).apply { setUrlWithoutDomain(document.location()) }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

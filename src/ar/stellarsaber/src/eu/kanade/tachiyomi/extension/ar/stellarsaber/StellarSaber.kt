@@ -74,7 +74,7 @@ abstract class StellarSaber : KeiSource() {
 
         val manga = SManga.create().apply { setUrlWithoutDomain(url.toString()) }
 
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga().apply {
+        return getMangaUpdate(manga, emptyList(), true, false).manga().apply {
             this.url = manga.url
             initialized = true
         }
@@ -127,7 +127,7 @@ abstract class StellarSaber : KeiSource() {
 
     // ------------------- details & chapters -------------------
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

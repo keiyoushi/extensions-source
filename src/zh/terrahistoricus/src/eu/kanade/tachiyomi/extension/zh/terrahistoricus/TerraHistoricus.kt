@@ -56,7 +56,7 @@ abstract class TerraHistoricus : KeiSource() {
         return "$baseUrl/$topicKey$chapterPath"
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

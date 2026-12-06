@@ -122,7 +122,7 @@ abstract class Komiic :
 
     override fun getChapterUrl(chapter: SChapter) = baseUrl + chapter.url + "/images/all"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -152,7 +152,7 @@ abstract class Komiic :
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val response = client.query(recommendQuery(manga.id))
         val comicIds = response.parseGraphQLAs<DataDto>().recommendComicById!!
         return parseListing(client.query(idsQuery(comicIds)).parseGraphQLAs()).mangas

@@ -67,7 +67,7 @@ abstract class Roumanwu : KeiSource() {
         return parseMangaDetails(client.get("$baseUrl/books/$id", Fetch.DOCUMENT).asJsoup())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

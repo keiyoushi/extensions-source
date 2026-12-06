@@ -119,7 +119,7 @@ abstract class MCCMSWeb : KeiSource() {
     override fun getMangaUrl(manga: SManga) = baseUrl.mobileUrl() + manga.url
 
     // details and chapters come from the same page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

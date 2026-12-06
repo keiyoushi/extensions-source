@@ -141,7 +141,7 @@ abstract class Tapastic :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl${manga.url}/info"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

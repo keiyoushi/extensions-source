@@ -119,7 +119,7 @@ abstract class HQNow : KeiSource() {
         return MangasPage(comicList, hasNextPage = false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

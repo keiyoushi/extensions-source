@@ -81,7 +81,7 @@ abstract class Renascans :
         return getMangaDetails(slug).toSManga(baseUrl).apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -106,7 +106,7 @@ abstract class Renascans :
 
     private fun mangaUrl(slug: String) = baseUrl.toHttpUrl().newBuilder().addPathSegment("manga").addPathSegment(slug).build().toString()
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = apiUrl.newBuilder()
             .addPathSegment("manga")
             .addPathSegment(manga.slug)

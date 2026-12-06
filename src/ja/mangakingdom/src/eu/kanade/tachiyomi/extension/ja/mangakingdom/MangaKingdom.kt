@@ -145,7 +145,7 @@ abstract class MangaKingdom :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/title/${manga.url}/pv"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

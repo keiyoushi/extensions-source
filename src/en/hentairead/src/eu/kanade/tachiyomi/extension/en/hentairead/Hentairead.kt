@@ -154,7 +154,7 @@ abstract class Hentairead :
         .appendPattern("MMMM d, yyyy h:mm a")
         .toFormatter(Locale.ENGLISH)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

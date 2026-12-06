@@ -92,7 +92,7 @@ abstract class MangaKo : KeiSource() {
     }
 
     // Details come with the first page of chapters, 20 per page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

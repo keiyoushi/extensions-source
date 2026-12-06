@@ -89,10 +89,10 @@ abstract class Cgbum : KeiSource() {
         if (segments.size < 2 || segments[0] !in MANGA_PATHS) return null
 
         val manga = SManga.create().apply { this.url = "/komik/${segments[1]}" }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -132,7 +132,7 @@ abstract class Cgbum : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return document.select("section[aria-label=\"Komik terkait\"] article.comic-card").map(::mangaFromCard)
     }

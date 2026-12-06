@@ -129,7 +129,7 @@ abstract class MangaToshokanZ : KeiSource() {
 
     private class Sort : Filter.Select<String>("Sort", sortBy)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

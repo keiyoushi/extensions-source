@@ -189,7 +189,7 @@ abstract class SchaleNetwork :
         return FilterList(filters)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -291,7 +291,7 @@ abstract class SchaleNetwork :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = runCatching {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = runCatching {
         val token = clearance ?: return emptyList() // no need to load webview for related
         val data = client.post("$apiUrl/books/detail/${manga.url}?crt=$token", Fetch.XHR, RequestBody.EMPTY)
             .parseAs<MangaData>()

@@ -58,7 +58,7 @@ abstract class Alkhariqun : KeiSource() {
         return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -69,7 +69,7 @@ abstract class Alkhariqun : KeiSource() {
     }
 
     // "You may also like" carries only slugs and covers; titles come from the comics list
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = coroutineScope {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = coroutineScope {
         val related = async { client.get(getMangaUrl(manga), Fetch.DOCUMENT).inertiaProps<ComicProps>().youMayAlsoLike }
         val firstPage = getComicsPage(1)
         val otherPages = (2..firstPage.meta.lastPage).map { async { getComicsPage(it) } }

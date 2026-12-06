@@ -68,7 +68,7 @@ abstract class PointZeroToons : KeiSource() {
         return MangasPage(mangas, document.selectFirst("a.next.page-numbers") != null)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

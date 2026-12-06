@@ -196,7 +196,7 @@ abstract class MangaPlus :
         return titleDetail.toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -217,7 +217,7 @@ abstract class MangaPlus :
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val genres = manga.genre?.split(", ")?.filter(String::isNotEmpty)?.toSet().orEmpty()
         if (genres.isEmpty()) return emptyList()
 

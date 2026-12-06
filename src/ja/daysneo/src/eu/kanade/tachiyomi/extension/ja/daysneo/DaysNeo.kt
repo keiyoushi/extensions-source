@@ -95,7 +95,7 @@ abstract class DaysNeo : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/works/${manga.url}.html"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

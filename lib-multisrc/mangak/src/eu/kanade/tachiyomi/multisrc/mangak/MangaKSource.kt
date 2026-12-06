@@ -147,7 +147,7 @@ abstract class MangaKSource :
         return fetchTitle(titleUrl.toString())?.toSManga(includeTags = includeTags)?.apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -183,7 +183,7 @@ abstract class MangaKSource :
         return client.get(url, Fetch.XHR).parseAs<DataDto<ChapterDataDto>>().data.chapters.map { it.toSChapter() }
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val id = manga.memo["id"]?.stringOrNull
             ?: fetchTitle(getMangaUrl(manga))?.id
             ?: throw Exception("Could not find manga details")

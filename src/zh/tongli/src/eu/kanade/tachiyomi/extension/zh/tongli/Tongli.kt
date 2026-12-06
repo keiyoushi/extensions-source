@@ -82,14 +82,14 @@ abstract class Tongli :
     // Related
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga) = client.get(
+    override suspend fun getRelatedMangaList(manga: SManga) = client.get(
         "$apiUrl/Book/MutualsLike/${manga.url.substringBefore(",")}",
         Fetch.XHR,
     ).parseAs<List<MangaDto>>().map { it.toSManga() }
 
     // mangaUpdate
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

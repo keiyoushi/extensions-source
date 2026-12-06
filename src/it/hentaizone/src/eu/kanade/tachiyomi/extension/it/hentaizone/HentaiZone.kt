@@ -186,7 +186,7 @@ abstract class HentaiZone : KeiSource() {
         return query.excludedTags.none { "tag-${it.slug}" in classes }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

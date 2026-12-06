@@ -134,7 +134,7 @@ abstract class OlympusScanlation : KeiSource() {
         return manga.toSMangaDetails()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

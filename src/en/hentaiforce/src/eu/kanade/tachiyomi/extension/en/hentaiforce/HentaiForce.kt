@@ -105,7 +105,7 @@ abstract class HentaiForce : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/view/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -157,7 +157,7 @@ abstract class HentaiForce : KeiSource() {
         return ZonedDateTime.now(ZoneOffset.UTC).minus(amount, unit).toInstant().toEpochMilli()
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select("#gallery-related .gallery:has(.gallery-name a[href*=/view/])")
         .map { it.toSManga() }
 

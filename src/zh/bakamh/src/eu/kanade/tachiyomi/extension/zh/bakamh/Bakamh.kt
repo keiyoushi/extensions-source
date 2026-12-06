@@ -106,12 +106,12 @@ abstract class Bakamh : MadaraNoAjax() {
 
     override val chapterDateSelector = "span.chapter-release-date i"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ) = super.fetchMangaUpdate(
+    ) = super.getMangaUpdate(
         manga.apply {
             url = url.lowercase()
         },

@@ -154,7 +154,7 @@ abstract class TaoSect : KeiSource() {
         .addQueryParameter("_fields", fields)
         .build()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

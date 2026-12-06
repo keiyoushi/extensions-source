@@ -89,12 +89,12 @@ abstract class Mangacix : KeiSource() {
         if (url.pathSegments.firstOrNull() != "books") return null
         val id = url.pathSegments.getOrNull(1)?.toLongOrNull() ?: return null
         val manga = SManga.create().apply { this.url = id.toString() }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/books/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

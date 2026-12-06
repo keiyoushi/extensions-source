@@ -52,7 +52,7 @@ abstract class RawSpa : KeiSource() {
         return fetchMangaDetail(mangaId).toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

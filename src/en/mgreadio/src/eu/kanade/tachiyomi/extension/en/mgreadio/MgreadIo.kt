@@ -57,7 +57,7 @@ abstract class MgreadIo : InitManga() {
         return MangasPage(mangas, hasNextPage).withoutAnime()
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = super.fetchRelatedMangaList(manga).filterNot { it.isAnime() }
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = super.getRelatedMangaList(manga).filterNot { it.isAnime() }
 
     override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/advanced-filter/", Fetch.DOCUMENT).asJsoup()
         .select("input[name='genre[]'][data-genre-name][value]:not([value=anime])")

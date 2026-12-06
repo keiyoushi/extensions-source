@@ -124,7 +124,7 @@ abstract class ColorcitoScan : KeiSource() {
         return response.response.toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

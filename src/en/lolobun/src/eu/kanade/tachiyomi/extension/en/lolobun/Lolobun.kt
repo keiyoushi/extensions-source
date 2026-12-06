@@ -76,7 +76,7 @@ abstract class Lolobun :
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/c/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

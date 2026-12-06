@@ -190,10 +190,10 @@ abstract class VinaHentai : KeiSource() {
         val manga = SManga.create().apply {
             setUrlWithoutDomain("/truyen-hentai/$slug/")
         }
-        return fetchMangaUpdate(manga, emptyList(), true, false).manga()
+        return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

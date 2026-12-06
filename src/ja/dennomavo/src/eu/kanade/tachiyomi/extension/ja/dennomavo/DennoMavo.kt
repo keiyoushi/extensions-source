@@ -47,7 +47,7 @@ abstract class DennoMavo : KeiSource() {
     override fun getMangaUrl(manga: SManga) = "$baseUrl/title.php?title=${manga.url}"
 
     // Details and episodes are on the same page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

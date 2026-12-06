@@ -62,7 +62,7 @@ abstract class Junmeitu : KeiSource() {
         return parseMangaList(url)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

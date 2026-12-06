@@ -43,7 +43,7 @@ abstract class TheFarSide : KeiSource() {
         return sections.firstOrNull { it.url == "/$section" }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

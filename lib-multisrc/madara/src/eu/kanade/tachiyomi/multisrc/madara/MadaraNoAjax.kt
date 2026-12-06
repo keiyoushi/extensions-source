@@ -137,7 +137,7 @@ abstract class MadaraNoAjax : MadaraBase() {
         return client.get(url, Fetch.DOCUMENT).asJsoup().mangaId()
     }
 
-    override suspend fun fetchRelatedMangaList(id: String, genres: List<GenreRoute>): List<SManga> = coroutineScope {
+    override suspend fun getRelatedMangaList(id: String, genres: List<GenreRoute>): List<SManga> = coroutineScope {
         val lists = genres.map { genre -> async { archivePage(1, "", genre.path).mangas } }.awaitAll()
         lists.flatten().filterNot { it.url == id }.withIndex().groupBy { it.value.url }.values.sortedWith(compareByDescending<List<IndexedValue<SManga>>> { it.size }.thenBy { it.minOf(IndexedValue<SManga>::index) }).map { it.first().value }.take(PAGE_SIZE)
     }

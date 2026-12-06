@@ -107,7 +107,7 @@ abstract class Wolf : KeiSource() {
         .addQueryParameter("toon", manga.url)
         .toString()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -112,7 +112,7 @@ abstract class Comikey :
         thumbnailUrl = element.selectFirst("div.image picture img")?.attr("abs:src")
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -222,7 +222,7 @@ abstract class Comikey :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val doc = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
 
         return doc.select("div.similar-series li").mapNotNull {

@@ -112,7 +112,7 @@ abstract class NarasiNinja : KeiSource() {
     }
 
     // ======================== Details & Chapters =============
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -197,7 +197,7 @@ abstract class NarasiNinja : KeiSource() {
 
         val manga = SManga.create().apply { this.url = "/komik/$slug" }
         return runCatching {
-            fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+            getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }.getOrNull()
     }
 

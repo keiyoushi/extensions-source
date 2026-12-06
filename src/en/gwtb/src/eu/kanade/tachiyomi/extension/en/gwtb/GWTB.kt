@@ -25,7 +25,7 @@ abstract class GWTB : KeiSource() {
         description = "Because war can be boring too."
     }.let { MangasPage(listOf(it), false) }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

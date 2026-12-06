@@ -97,7 +97,7 @@ abstract class Dmm :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/product/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

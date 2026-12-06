@@ -64,7 +64,7 @@ abstract class LectorMangaLat : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/comics/${chapter.memo["series"]!!.stringOrNull}/capitulo-${chapter.memo["number"]!!.stringOrNull}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -106,7 +106,7 @@ abstract class MangaKutuphanem : KeiSource() {
         return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -121,7 +121,7 @@ abstract class MangaKutuphanem : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga) = fetchSeries(manga).alternates.orEmpty().map { it.toSManga(apiUrl) }
+    override suspend fun getRelatedMangaList(manga: SManga) = fetchSeries(manga).alternates.orEmpty().map { it.toSManga(apiUrl) }
 
     private suspend fun fetchSeries(manga: SManga): SeriesResponseDto {
         val (_, _, source, slug) = manga.url.split("/")

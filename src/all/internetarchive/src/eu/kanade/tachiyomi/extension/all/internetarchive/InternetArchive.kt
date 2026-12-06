@@ -82,7 +82,7 @@ abstract class InternetArchive : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/details/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

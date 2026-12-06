@@ -77,7 +77,7 @@ abstract class OrtegaScans :
         return MangasPage(mangas, dto.hasMore)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -98,7 +98,7 @@ abstract class OrtegaScans :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get("$baseUrl/serie/${manga.mangaSlug()}", Fetch.DOCUMENT).asJsoup()
         val section = document.selectFirst("section:has(h2:containsOwn(Vous aimeriez))")
             ?: return emptyList()

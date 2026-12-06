@@ -231,7 +231,7 @@ abstract class Luscious :
         fetch = Fetch.XHR,
     ).parseGraphQLAs<AlbumGetData>().album.get
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -277,7 +277,7 @@ abstract class Luscious :
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val id = manga.url.substringAfterLast("_").removeSuffix("/")
         val data = client.graphQLGet(
             apiBaseUrl,

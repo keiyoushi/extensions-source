@@ -105,7 +105,7 @@ abstract class GoodToon : MadaraNoAjax() {
 
     override val chapterDateFormat = DateTimeFormatter.ofPattern("yy.MM.dd", Locale.KOREA)
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = emptyList()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = emptyList()
 
     override suspend fun fetchFilterData(): JsonElement = buildJsonArray {
         client.get(baseUrl, Fetch.DOCUMENT).asJsoup().select("button.genre[data-genre]").forEach { element ->

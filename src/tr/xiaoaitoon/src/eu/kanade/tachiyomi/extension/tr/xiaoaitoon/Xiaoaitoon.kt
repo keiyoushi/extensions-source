@@ -72,7 +72,7 @@ abstract class Xiaoaitoon : KeiSource() {
         return parseDetails(document, "/manga/$slug/").apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

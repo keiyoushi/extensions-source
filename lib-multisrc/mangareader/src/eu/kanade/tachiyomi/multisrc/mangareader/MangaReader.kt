@@ -108,7 +108,7 @@ abstract class MangaReader : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val manga = SManga.create().apply { this.url = url.encodedPath }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga().takeIf { it.title.isNotEmpty() }
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga().takeIf { it.title.isNotEmpty() }
     }
 
     private val authorText: String = when (lang) {
@@ -121,7 +121,7 @@ abstract class MangaReader : KeiSource() {
         else -> "Status"
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

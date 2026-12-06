@@ -97,7 +97,7 @@ abstract class DbMultiverse : KeiSource() {
 
     protected open val chapterListSelector: String = ".cadrelect.chapter"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

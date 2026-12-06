@@ -168,7 +168,7 @@ abstract class Atsumaru :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -226,7 +226,7 @@ abstract class Atsumaru :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = fetchMangaPage(manga).relatedManga(baseUrl)
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = fetchMangaPage(manga).relatedManga(baseUrl)
 
     private suspend fun fetchMangaPage(manga: SManga): MangaPageDto {
         val url = "$baseUrl/api/manga/page".toHttpUrl().newBuilder()

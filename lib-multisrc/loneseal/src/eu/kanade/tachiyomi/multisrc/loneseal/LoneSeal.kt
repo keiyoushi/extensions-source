@@ -89,7 +89,7 @@ abstract class LoneSeal : KeiSource() {
             .apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -105,7 +105,7 @@ abstract class LoneSeal : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val slug = mangaSlug(manga.url)
         val detail = client.get("$apiUrl/series/comic/$slug", Fetch.XHR).parseAs<SeriesDetailDto>()
         val keywords = detail.synopsis?.relatedKeywords().orEmpty()

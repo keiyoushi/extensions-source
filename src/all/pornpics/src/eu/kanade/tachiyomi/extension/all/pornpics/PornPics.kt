@@ -140,7 +140,7 @@ abstract class PornPics :
         ) {
             return null
         }
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             SManga.create().apply { this.url = url.encodedPath },
             emptyList(),
             true,
@@ -166,7 +166,7 @@ abstract class PornPics :
     override val supportRelatedMangasBySearch = true
 
     // Manga update
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

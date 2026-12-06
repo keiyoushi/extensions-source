@@ -197,7 +197,7 @@ abstract class MangaHub : KeiSource() {
     // Story genres, not the API's tag groups
     private val relatedGenreGroups = setOf("Genre", "Theme", null)
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val mangaGenres = manga.genre
             ?.split(",")
             ?.map { it.trim().lowercase() }
@@ -214,7 +214,7 @@ abstract class MangaHub : KeiSource() {
             .filterNot { it.url == manga.url }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -76,7 +76,7 @@ abstract class JumpRookie : KeiSource() {
         thumbnailUrl = selectFirst(".cover-image")?.absUrl("src")
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

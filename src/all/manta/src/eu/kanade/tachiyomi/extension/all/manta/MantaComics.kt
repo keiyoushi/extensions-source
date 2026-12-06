@@ -75,7 +75,7 @@ abstract class MantaComics :
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val seriesUrl = "$apiUrl/front/v1/series/${manga.url}?lang=$lang"
         val related = client.get(seriesUrl, Fetch.XHR).parseAs<MantaResponse<RelatedSeries>>().data
         return related.relatedSeriesList.map { it.toSManga(lang) }
@@ -98,7 +98,7 @@ abstract class MantaComics :
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

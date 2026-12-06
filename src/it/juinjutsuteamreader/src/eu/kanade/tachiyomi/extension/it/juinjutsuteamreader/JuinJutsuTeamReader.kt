@@ -42,7 +42,7 @@ abstract class JuinJutsuTeamReader : FoolSlide() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
+    override suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
         val document: Document? = if (fetchDetails || fetchChapters) {
             client.get(baseUrl + manga.url, adultHeaders, Fetch.DOCUMENT).asJsoup()
         } else {

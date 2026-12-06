@@ -80,7 +80,7 @@ abstract class Dashtoon :
         return fetchDetails("/comics/read/${segments[2]}")
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

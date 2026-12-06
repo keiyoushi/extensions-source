@@ -76,7 +76,7 @@ abstract class Toptoon :
         return getEpisodePage(comicId).comic.takeIf { it.isComic }?.toSMangaDetails()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

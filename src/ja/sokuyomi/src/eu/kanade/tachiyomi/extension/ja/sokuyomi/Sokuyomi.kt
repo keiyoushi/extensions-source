@@ -110,7 +110,7 @@ abstract class Sokuyomi :
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/comics/${manga.url}/detail/"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

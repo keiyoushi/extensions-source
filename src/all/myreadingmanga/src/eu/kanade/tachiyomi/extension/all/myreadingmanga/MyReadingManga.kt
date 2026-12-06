@@ -143,7 +143,7 @@ abstract class MyReadingManga : KeiSource() {
     private fun cleanAuthor(author: String) = author.substringAfter("[").substringBefore("]").trim()
 
     // Manga Details
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

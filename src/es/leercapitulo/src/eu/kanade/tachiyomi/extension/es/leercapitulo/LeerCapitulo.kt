@@ -97,7 +97,7 @@ abstract class LeerCapitulo : KeiSource() {
         return response.asJsoup().mangaDetails().apply { this.url = path }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

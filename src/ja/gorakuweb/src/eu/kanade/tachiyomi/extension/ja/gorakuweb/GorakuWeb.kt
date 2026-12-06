@@ -86,7 +86,7 @@ abstract class GorakuWeb :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/episode/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

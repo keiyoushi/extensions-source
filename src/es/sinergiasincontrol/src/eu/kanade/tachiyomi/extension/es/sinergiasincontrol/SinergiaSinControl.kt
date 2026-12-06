@@ -34,7 +34,7 @@ abstract class SinergiaSinControl : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? = comic().takeIf { url.host == baseUrl.toHttpUrl().host }
         ?.apply { initialized = true }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

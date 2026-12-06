@@ -56,7 +56,7 @@ abstract class TorchComics : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/story/${chapter.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         _chapters: List<SChapter>,
         _fetchDetails: Boolean,

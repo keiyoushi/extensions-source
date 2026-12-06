@@ -55,7 +55,7 @@ abstract class Pornhwa18 : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/comic/${chapter.memo["slug"]!!.jsonPrimitive.content}/chapter-${chapter.memo["chapter"]!!.jsonPrimitive.content}/"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -43,7 +43,7 @@ abstract class TidalScans : KeiSource() {
         return getSeries(slug).toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

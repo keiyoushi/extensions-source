@@ -40,7 +40,7 @@ abstract class ManhwaRead : KeiSource() {
 
         // Rewrite to strip suffixes after slug
         val manga = SManga.create().apply { this.url = "/manhwa/$slug/" }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -103,7 +103,7 @@ abstract class ManhwaRead : KeiSource() {
     }
 
     // Details
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

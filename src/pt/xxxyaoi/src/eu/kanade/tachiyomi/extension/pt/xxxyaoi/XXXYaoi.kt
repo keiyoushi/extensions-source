@@ -106,7 +106,7 @@ abstract class XXXYaoi : KeiSource() {
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
+    override suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
         val document = seriesDocument(getMangaUrl(manga))
         return SMangaUpdate(parseDetails(document).apply { url = manga.url }, parseChapters(document))
     }
@@ -191,7 +191,7 @@ abstract class XXXYaoi : KeiSource() {
             .build()
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = seriesDocument(getMangaUrl(manga))
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = seriesDocument(getMangaUrl(manga))
         .select("a.xyaoi-scan-work-item")
         .mapNotNull { link ->
             val path = link.absUrl("href").toHttpUrl().encodedPath.takeIf(SERIES_PATH::matches) ?: return@mapNotNull null

@@ -92,7 +92,7 @@ abstract class ReaderStore :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/title/${manga.url}/"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -114,7 +114,7 @@ abstract class SinMH : KeiSource() {
     override fun getMangaUrl(manga: SManga) = mobileUrl + manga.url
 
     // details and chapters come from the same mobile page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -46,7 +46,7 @@ abstract class InsanosScan :
         val seriesId = url.pathSegments.getOrNull(1) ?: return null
         seriesId.toIntOrNull() ?: return null
 
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             SManga.create().apply { this.url = seriesId },
             emptyList(),
             true,
@@ -54,7 +54,7 @@ abstract class InsanosScan :
         ).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

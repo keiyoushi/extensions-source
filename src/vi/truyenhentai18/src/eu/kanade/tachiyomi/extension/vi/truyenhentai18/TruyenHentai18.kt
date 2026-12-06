@@ -94,12 +94,12 @@ abstract class TruyenHentai18 : KeiSource() {
         }
 
         val manga = SManga.create().apply { setUrlWithoutDomain(mangaPath) }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = true).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = true).manga()
     }
 
     // ============================== Details ===============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

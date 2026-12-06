@@ -91,7 +91,7 @@ abstract class SwordMangas : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/$langPath/read/${chapter.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

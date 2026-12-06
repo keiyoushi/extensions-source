@@ -70,7 +70,7 @@ abstract class WebtoonLib :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/series/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -83,7 +83,7 @@ abstract class WebtoonLib :
         )
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = API_URL.toHttpUrl().newBuilder()
             .addPathSegments("webtoons/slug")
             .addPathSegment(manga.url)

@@ -18,7 +18,7 @@ abstract class Hentai20Ink : Madara() {
     override suspend fun getPopularMangaList(page: Int) = super.getPopularMangaList(page).filterByLanguage()
     override suspend fun getLatestMangaList(page: Int) = super.getLatestMangaList(page).filterByLanguage()
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = super.getSearchMangaList(page, query, filters).filterByLanguage()
-    override suspend fun fetchRelatedMangaList(id: String, genres: List<GenreRoute>) = super.fetchRelatedMangaList(id, genres).filter { it.matchesLanguage() }
+    override suspend fun getRelatedMangaList(id: String, genres: List<GenreRoute>) = super.getRelatedMangaList(id, genres).filter { it.matchesLanguage() }
 
     private fun MangasPage.filterByLanguage() = MangasPage(mangas.filter { it.matchesLanguage() }, hasNextPage)
     private fun SManga.matchesLanguage() = when (lang) {

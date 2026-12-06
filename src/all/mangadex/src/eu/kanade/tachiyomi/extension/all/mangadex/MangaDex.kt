@@ -486,7 +486,7 @@ class MangaDex(
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val relatedIds = client.get("$API_URL/manga/${manga.url.uuid()}", Fetch.XHR)
             .parseAs<DataDto<MangaDto>>()
             .data.relationships
@@ -568,7 +568,7 @@ class MangaDex(
         .addQueryParameter("includeUnavailable", if (preferences.includeUnavailable) "1" else "0")
         .build()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

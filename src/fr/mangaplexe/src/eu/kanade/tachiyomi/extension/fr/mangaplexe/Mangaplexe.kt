@@ -79,7 +79,7 @@ abstract class Mangaplexe : KeiSource() {
         thumbnailUrl = selectFirst("img")?.absUrl("src")?.replace(SIZE, "")
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

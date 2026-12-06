@@ -120,7 +120,7 @@ abstract class Qimanwu : MCCMSWeb() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = fetchMangaPage(manga)
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = fetchMangaPage(manga)
         .select(".otherMore .item").map(::simpleMangaFromElement)
         .filter { it.url != manga.url }
 

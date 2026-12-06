@@ -93,7 +93,7 @@ abstract class Vomic :
         val mangaId = url.pathSegments.getOrNull(1) ?: return null
         mangaId.toIntOrNull() ?: return null
 
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             SManga.create().apply { this.url = mangaId },
             emptyList(),
             true,
@@ -104,7 +104,7 @@ abstract class Vomic :
     // MangaUpdate
     override fun getMangaUrl(manga: SManga) = "$baseUrl/detail/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -154,7 +154,7 @@ abstract class Vomic :
     // Related mangas
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga) = client.get("$apiUrl/c/getDetailRecommendList", Fetch.XHR)
+    override suspend fun getRelatedMangaList(manga: SManga) = client.get("$apiUrl/c/getDetailRecommendList", Fetch.XHR)
         .parse<List<Manga>>().map { it.toSManga() }
 
     // Filters

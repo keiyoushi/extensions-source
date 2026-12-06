@@ -49,7 +49,7 @@ abstract class ArabToons : KeiSource() {
         return getMangaUpdate(SManga.create().apply { this.url = slug }, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -76,7 +76,7 @@ abstract class ArabToons : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = getDetails(manga.slug).recommendations.map { it.toSManga(baseUrl) }
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = getDetails(manga.slug).recommendations.map { it.toSManga(baseUrl) }
 
     private suspend fun getDetails(slug: String): DetailsDto {
         val url = apiUrl.newBuilder()

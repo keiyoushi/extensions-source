@@ -118,7 +118,7 @@ abstract class PandaSuki : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/capitulo/${chapter.url}/"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

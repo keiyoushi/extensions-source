@@ -58,7 +58,7 @@ abstract class Omicaso : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = mangaPageUrl(manga.slug())
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

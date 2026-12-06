@@ -157,7 +157,7 @@ abstract class Akuma :
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val id = url.pathSegments.getOrNull(1) ?: return null
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             SManga.create().apply {
                 this.url = "/g/$id"
             },
@@ -244,7 +244,7 @@ abstract class Akuma :
         return MangasPage(mangas, !nextHash.isNullOrEmpty())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

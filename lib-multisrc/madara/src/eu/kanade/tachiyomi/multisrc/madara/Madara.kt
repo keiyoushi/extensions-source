@@ -155,7 +155,7 @@ abstract class Madara : MadaraBase() {
         }
     }
 
-    override suspend fun fetchRelatedMangaList(id: String, genres: List<GenreRoute>): List<SManga> {
+    override suspend fun getRelatedMangaList(id: String, genres: List<GenreRoute>): List<SManga> {
         val body = FormBody.Builder().apply {
             add("action", "madara_load_more")
             add("page", "0")

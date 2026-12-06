@@ -207,7 +207,7 @@ class Komga(
         return MangasPage(data.content.map { it.toSManga(baseUrl) }, !data.last)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

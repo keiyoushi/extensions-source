@@ -80,7 +80,7 @@ abstract class PeachBL : KeiSource() {
         return mangaDetailsParse(document).apply { setUrlWithoutDomain(seriesUrl.toString()) }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

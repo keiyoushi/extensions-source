@@ -70,7 +70,7 @@ abstract class MomonGA : KeiSource() {
         return MangasPage(mangas, document.selectFirst("div.wp-pagenavi > a.nextpostslink") != null)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

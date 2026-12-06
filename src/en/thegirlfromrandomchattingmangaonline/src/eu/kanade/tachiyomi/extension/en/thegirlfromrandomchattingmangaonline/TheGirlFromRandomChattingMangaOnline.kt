@@ -34,7 +34,7 @@ abstract class TheGirlFromRandomChattingMangaOnline : KeiSource() {
         false,
     )
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -71,7 +71,7 @@ abstract class TheGirlFromRandomChattingMangaOnline : KeiSource() {
             // Source has already uploaded all chapters of the completed manga
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
 
-            // Details are provided with the first request so this prevents refetching them by themselves in fetchMangaUpdate
+            // Details are provided with the first request so this prevents refetching them by themselves in getMangaUpdate
             initialized = true
         }
     }

@@ -64,7 +64,7 @@ abstract class MangaRw : KeiSource() {
         return current + 1
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -136,7 +136,7 @@ abstract class Zenko :
     }
 
     // =========================== Manga Details ============================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -173,7 +173,7 @@ abstract class Zenko :
     // =========================== Related Manga (Komikku) ============================
     override val supportsRelatedMangas: Boolean = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val mangaId = manga.url.substringAfter("titles/")
         val url = "$apiUrl/titles/$mangaId/similar"
         val data = client.get(url, Fetch.XHR).use { it.parseAs<List<SearchDetailsResponse>>() }

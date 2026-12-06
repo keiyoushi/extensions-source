@@ -94,7 +94,7 @@ abstract class ComixTopia : KeiSource() {
                 this.url = url.pathSegments[1]
             }
 
-            return fetchMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
 
         return null
@@ -103,7 +103,7 @@ abstract class ComixTopia : KeiSource() {
     // =========================== Manga ============================
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/titles/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -80,7 +80,7 @@ abstract class PashUp :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/content/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

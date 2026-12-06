@@ -54,7 +54,7 @@ abstract class DesireScans : KeiSource() {
     }
 
     // The series page lists 100 chapters at a time
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -121,7 +121,7 @@ abstract class Mangamo :
         return getSeries(seriesId, SERIES_FIELDS.toList()).fieldsAs<SeriesDto>().toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

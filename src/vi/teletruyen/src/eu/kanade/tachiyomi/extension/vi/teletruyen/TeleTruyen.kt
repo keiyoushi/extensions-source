@@ -89,10 +89,10 @@ abstract class TeleTruyen : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val slug = url.pathSegments.firstOrNull()?.takeIf { it !in supportedPaths } ?: return null
         val manga = SManga.create().apply { setUrlWithoutDomain("/$slug") }
-        return fetchMangaUpdate(manga, emptyList(), true, true).manga()
+        return getMangaUpdate(manga, emptyList(), true, true).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -154,7 +154,7 @@ abstract class TeleTruyen : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
         val heading = document.select("h3.blue-title")
             .firstOrNull { it.text().equals("Truyện liên quan", ignoreCase = true) }

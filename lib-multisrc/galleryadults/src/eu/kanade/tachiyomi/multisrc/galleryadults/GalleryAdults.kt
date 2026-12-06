@@ -459,13 +459,13 @@ abstract class GalleryAdults :
 
     protected open fun relatedMangaSelector() = popularMangaSelector()
 
-    override suspend fun fetchRelatedMangaList(manga: SManga) = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga) = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select(relatedMangaSelector())
         .searchMangaFromElements(hasNextPage = false)
 
     /* Details */
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

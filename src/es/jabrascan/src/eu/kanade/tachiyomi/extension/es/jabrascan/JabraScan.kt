@@ -71,7 +71,7 @@ abstract class JabraScan : KeiSource() {
         return "$baseUrl/#$workId/Chapter$number"
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

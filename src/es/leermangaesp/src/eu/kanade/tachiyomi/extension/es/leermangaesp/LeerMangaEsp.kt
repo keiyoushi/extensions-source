@@ -106,7 +106,7 @@ abstract class LeerMangaEsp : KeiSource() {
     // ========================= Details =========================
     override fun getMangaUrl(manga: SManga): String = mangaUrlFromSlug(manga.url).toString()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

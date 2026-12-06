@@ -305,7 +305,7 @@ abstract class Comix :
         return ids
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -352,7 +352,7 @@ abstract class Comix :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = mangaApi(manga).addPathSegment("recommended").build()
         return readApi<ApiResponse<MangaItems>>(url, getMangaUrl(manga)).result.items.map {
             it.toBasicSManga(baseUrl.toHttpUrl())

@@ -75,7 +75,7 @@ abstract class DongmanManhua : KeiSource() {
         return MangasPage(entries, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -124,7 +124,7 @@ abstract class InkStory :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/content/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -166,7 +166,7 @@ abstract class InkStory :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val bookId = manga.memo["id"]?.string ?: (getBook(manga.url) ?: throw Exception(NOT_FOUND)).id
         val input = CatalogueInput(RELATED_SIZE, 0, relatedBookId = bookId)
         val titleLanguage = prefTitleLanguage

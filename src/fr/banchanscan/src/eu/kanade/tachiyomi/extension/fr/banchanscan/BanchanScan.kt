@@ -89,7 +89,7 @@ abstract class BanchanScan : KeiSource() {
         return "$baseUrl/webtoon/$mangaSlug/chapitre_$chapterNumber"
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

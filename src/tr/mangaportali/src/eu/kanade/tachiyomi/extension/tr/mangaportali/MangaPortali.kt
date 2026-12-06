@@ -88,7 +88,7 @@ abstract class MangaPortali : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/reader/${chapter.memo.getString("series")}/${chapter.memo.getString("slug")}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -184,7 +184,7 @@ abstract class ProjectSuki :
             val rawSManga = SManga.create().apply {
                 this.url = bookid.bookIDToURL().rawRelative ?: reportErrorToUser { "Could not create relative url for bookID: $bookid" }
             }
-            val manga = fetchMangaUpdate(rawSManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+            val manga = getMangaUpdate(rawSManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
 
             return MangasPage(listOf(manga), hasNextPage = false)
         }
@@ -256,7 +256,7 @@ abstract class ProjectSuki :
         )
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

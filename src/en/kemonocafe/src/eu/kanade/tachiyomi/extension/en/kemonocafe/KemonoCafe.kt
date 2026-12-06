@@ -77,7 +77,7 @@ abstract class KemonoCafe : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter): String = comicUrl(chapter.url).toString()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

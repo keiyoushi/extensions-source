@@ -30,7 +30,7 @@ abstract class KoronaxScan : KeiSource() {
 
     private fun List<MangaDto>.toMangasPage() = MangasPage(map { it.toSManga() }, false)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

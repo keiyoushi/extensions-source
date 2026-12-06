@@ -79,14 +79,14 @@ abstract class Kensscan :
     }
 
     // The series page has no author, artist, genres, status or alternative names; the site's search cards do
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        if (!fetchDetails) return SMangaUpdate(manga, super.fetchMangaUpdate(manga, chapters, false, fetchChapters).chapters)
-        val update = super.fetchMangaUpdate(manga, chapters, true, fetchChapters)
+        if (!fetchDetails) return SMangaUpdate(manga, super.getMangaUpdate(manga, chapters, false, fetchChapters).chapters)
+        val update = super.getMangaUpdate(manga, chapters, true, fetchChapters)
         return SMangaUpdate(
             manga = {
                 update.manga().also { details ->
@@ -137,7 +137,7 @@ abstract class Kensscan :
         )
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select(".manga-related-section div.manga-item")
         .mapNotNull { archiveManga(it, "") }
 

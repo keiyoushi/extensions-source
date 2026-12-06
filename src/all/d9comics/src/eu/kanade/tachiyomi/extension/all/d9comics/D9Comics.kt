@@ -50,7 +50,7 @@ abstract class D9Comics : KeiSource() {
         return catalogue.series.firstOrNull { it.id == seriesId }?.toSManga(baseUrl, siteLang)?.apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

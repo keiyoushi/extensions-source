@@ -159,7 +159,7 @@ abstract class DeviantArt :
 
     // ============================== Details + Chapters =======================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -352,7 +352,7 @@ abstract class DeviantArt :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val link = getMangaUrl(manga)
         val document = client.get(link, Fetch.DOCUMENT).asJsoup()
 

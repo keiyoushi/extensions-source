@@ -96,7 +96,7 @@ abstract class YaoiMe :
         return client.get("$baseUrl/series/$id", Fetch.DOCUMENT).asJsoup().toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -164,7 +164,7 @@ abstract class YaoiMe :
         initialized = true
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         .select("main a[title][href^=/series/]")
         .map { link ->
             SManga.create().apply {

@@ -61,7 +61,7 @@ abstract class MangaMeets : KeiSource() {
         return MangasPage(mangas, result.data.attributes.hasNextPage())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

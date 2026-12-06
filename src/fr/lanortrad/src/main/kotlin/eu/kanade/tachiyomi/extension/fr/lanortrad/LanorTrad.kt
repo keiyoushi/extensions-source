@@ -45,7 +45,7 @@ abstract class LanorTrad : KeiSource() {
         return MangasPage(filtered.map { it.toSManga(baseUrl) }, false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

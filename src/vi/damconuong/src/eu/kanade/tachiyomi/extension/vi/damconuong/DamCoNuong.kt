@@ -184,7 +184,7 @@ abstract class DamCoNuong : KeiSource() {
         return parseDetailsFromHtml(document, slug)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -272,7 +272,7 @@ abstract class DamCoNuong : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val slug = manga.url.trimStart('/').substringAfterLast('/')
         val response = client.get("$baseUrl/truyen/$slug", Fetch.DOCUMENT, ensureSuccess = false)
         if (response.code == 403) {

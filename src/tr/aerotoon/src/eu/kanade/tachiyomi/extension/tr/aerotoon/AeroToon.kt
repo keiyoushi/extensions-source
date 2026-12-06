@@ -77,7 +77,7 @@ abstract class AeroToon : KeiSource() {
         return MangasPage(data.series.filterNot { it.isNovel }.map { it.toSManga() }, data.hasMore)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

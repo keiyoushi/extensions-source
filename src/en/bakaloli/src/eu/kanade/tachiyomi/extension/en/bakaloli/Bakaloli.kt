@@ -38,7 +38,7 @@ abstract class Bakaloli : KeiSource() {
     }
 
     // A series folder lists its chapter folders; a oneshot folder holds its pages itself
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

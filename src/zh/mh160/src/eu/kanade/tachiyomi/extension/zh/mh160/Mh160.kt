@@ -102,7 +102,7 @@ abstract class Mh160 : KeiSource() {
         return parseDetails(document).apply { this.url = mangaUrl }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

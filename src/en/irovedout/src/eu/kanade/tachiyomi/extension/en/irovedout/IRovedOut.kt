@@ -30,7 +30,7 @@ abstract class IRovedOut : KeiSource() {
     """.trimIndent()
     private val titleRegex = Regex("Book (\\d+): (.+)")
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

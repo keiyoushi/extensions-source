@@ -102,7 +102,7 @@ abstract class SchaleScans :
         return client.get(apiUrl, apiHeaders, Fetch.XHR).parseAs<List<SeriesDto>>().firstOrNull()?.toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -123,7 +123,7 @@ abstract class SchaleScans :
         return SMangaUpdate(series.toSManga(), series.toSChapterList())
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = "$API_URL/series".toHttpUrl().newBuilder()
             .addQueryParameter("select", "id,title,slug,cover_url,is_r18,content_rating,created_at,series_genres(genres(name)),chapters(published_at,created_at)")
             .addQueryParameter("is_r18", "eq.${manga.memo[MEMO_R18]!!.boolean}")

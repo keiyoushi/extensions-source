@@ -61,7 +61,7 @@ abstract class Comics18 : KeiSource() {
         return mangaDetailsParse(document).apply { setUrlWithoutDomain(url.toString()) }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

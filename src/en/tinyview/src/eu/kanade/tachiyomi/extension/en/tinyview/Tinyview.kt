@@ -42,7 +42,7 @@ abstract class Tinyview : KeiSource() {
         return getDirectory().firstOrNull { it.path == "/$series" }?.toSManga(cdnUrl)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

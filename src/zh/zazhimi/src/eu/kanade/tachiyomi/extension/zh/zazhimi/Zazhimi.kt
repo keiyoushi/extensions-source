@@ -63,7 +63,7 @@ abstract class Zazhimi : KeiSource() {
 
     // Manga Detail Page / Chapters Page
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

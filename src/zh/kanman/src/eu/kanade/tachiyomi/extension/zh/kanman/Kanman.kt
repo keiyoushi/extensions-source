@@ -110,7 +110,7 @@ abstract class Kanman : KeiSource() {
     }
 
     // Unlike the mobile site, the desktop page also lists the paid chapters, with a lock
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

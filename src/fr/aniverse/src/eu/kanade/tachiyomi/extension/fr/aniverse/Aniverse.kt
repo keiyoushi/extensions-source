@@ -46,7 +46,7 @@ abstract class Aniverse : KeiSource() {
         return MangasPage(dto.data.map { it.toSManga() }, dto.hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

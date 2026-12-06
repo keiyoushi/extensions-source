@@ -102,7 +102,7 @@ abstract class WaManga : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -129,12 +129,12 @@ abstract class WaManga : KeiSource() {
             this.url = url.pathSegments.take(2).joinToString("/")
         }
 
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         manga.relatedFromMemo()?.let { return it }
 
         val sameMangas = client.get("$baseUrl/${manga.url}/$SVELTE_DATA_SUFFIX", Fetch.XHR).parseRelatedMangas()

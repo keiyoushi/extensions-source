@@ -380,7 +380,7 @@ abstract class Kagane :
         return "$baseUrl/series/$seriesSegment"
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -444,7 +444,7 @@ abstract class Kagane :
     // =========================== Related Manga ============================
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val trackerId = manga.memo["trackerId"]?.string ?: return emptyList()
 
         val series = client.get("$apiUrl/trackers/$trackerId/series", Fetch.XHR)

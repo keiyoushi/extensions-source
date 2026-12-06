@@ -108,7 +108,7 @@ abstract class MeTruyen18 : KeiSource() {
     }
 
     // The page has the details and the dates of the 50 newest chapters, the API has every chapter
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

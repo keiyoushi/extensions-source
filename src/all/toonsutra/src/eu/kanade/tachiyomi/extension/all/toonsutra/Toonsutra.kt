@@ -111,7 +111,7 @@ abstract class Toonsutra :
         return fetchDetails(comic).apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

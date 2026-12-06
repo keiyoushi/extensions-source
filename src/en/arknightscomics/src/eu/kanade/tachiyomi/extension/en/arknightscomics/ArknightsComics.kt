@@ -38,7 +38,7 @@ abstract class ArknightsComics : KeiSource() {
         return fetchComics().firstOrNull { it.name == name }?.toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

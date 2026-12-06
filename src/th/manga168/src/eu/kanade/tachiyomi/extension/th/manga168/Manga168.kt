@@ -98,12 +98,12 @@ abstract class Manga168 : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val slug = url.pathSegments.getOrNull(1) ?: return null
         val manga = SManga.create().apply { this.url = "/manga/$slug" }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = true)
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = true)
             .manga()
             .apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

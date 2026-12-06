@@ -117,7 +117,7 @@ abstract class StoneScape : KeiSource() {
         manga: SManga,
     ): String = "$baseUrl${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

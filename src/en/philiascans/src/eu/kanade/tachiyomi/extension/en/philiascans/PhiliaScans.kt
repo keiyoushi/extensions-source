@@ -79,7 +79,7 @@ abstract class PhiliaScans :
         return MangasPage(result.items.map { it.toSManga(baseUrl) }, result.hasNextPage())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

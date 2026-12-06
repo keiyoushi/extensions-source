@@ -115,7 +115,7 @@ abstract class MirrorKomik : KeiSource() {
         return parseMangaDetails(document).apply { this.url = path }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
