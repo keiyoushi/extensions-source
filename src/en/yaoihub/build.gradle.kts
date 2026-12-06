@@ -8,7 +8,6 @@ keiyoushi {
     name = "Yaoihub"
     versionCode = 3
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
     theme = "madara"
 
     source {

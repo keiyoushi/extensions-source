@@ -8,7 +8,6 @@ keiyoushi {
     name = "Mangago"
     versionCode = 46
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "en"

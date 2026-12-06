@@ -8,7 +8,6 @@ keiyoushi {
     name = "MangaRaw"
     versionCode = 3
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         baseUrl = "https://mangaraw.co.uk"

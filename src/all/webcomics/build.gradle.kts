@@ -8,7 +8,6 @@ keiyoushi {
     name = "Webcomics"
     versionCode = 14
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     listOf("en", "fr", "pt", "es", "id").forEach {
         source {

@@ -8,7 +8,6 @@ keiyoushi {
     name = "MangaDex"
     versionCode = 6
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     listOf(
         "all", "af", "sq", "ar", "az", "eu", "be", "bn", "bg", "my", "ca", "zh-Hans", "zh-Hant",

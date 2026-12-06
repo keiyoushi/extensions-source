@@ -8,7 +8,6 @@ keiyoushi {
     name = "oots"
     versionCode = 1
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     source {
         name = "The Order Of The Stick (OOTS)"

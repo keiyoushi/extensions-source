@@ -8,7 +8,6 @@ keiyoushi {
     name = "BiliManga"
     versionCode = 18
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         name = "嗶哩漫畫"

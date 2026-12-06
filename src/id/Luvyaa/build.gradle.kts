@@ -8,7 +8,6 @@ keiyoushi {
     name = "Luvyaa"
     versionCode = 6
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "mangathemesia"
 
     source {

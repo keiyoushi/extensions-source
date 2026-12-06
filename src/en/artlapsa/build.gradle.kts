@@ -8,7 +8,6 @@ keiyoushi {
     name = "Art Lapsa"
     versionCode = 9
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "keyoapp"
 
     source {

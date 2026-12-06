@@ -8,7 +8,6 @@ keiyoushi {
     name = "Hentai Lek"
     versionCode = 3
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         name = "هنتاي ليك"

@@ -8,7 +8,6 @@ keiyoushi {
     name = "Miau Scan"
     versionCode = 8
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "mangathemesia"
 
     listOf("es", "pt-BR").forEach { sourceLang ->

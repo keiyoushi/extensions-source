@@ -8,7 +8,6 @@ keiyoushi {
     name = "XXX Yaoi"
     versionCode = 79
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         lang = "pt-BR"

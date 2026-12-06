@@ -9,7 +9,6 @@ keiyoushi {
     pkgName = "en.hotcomics"
     versionCode = 5
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     deeplink {
         path("/en/..*/..*\\.html")
