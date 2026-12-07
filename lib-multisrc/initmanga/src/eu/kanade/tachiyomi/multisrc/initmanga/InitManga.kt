@@ -247,7 +247,7 @@ abstract class InitManga :
         document.selectFirst("div.imip-protected-gallery")?.let { return getProtectedPages(it, scripts, chapterUrl) }
 
         val payload = scripts.firstOrNull { "\"ciphertext\"" in it }?.objectLiteral()?.parseAs<EncryptedPayloadDto>()
-            ?: return document.select("div#chapter-content > img").toPages()
+            ?: return document.select("div#chapter-content > img, div#chapter-content canvas[data-enc]").toPages()
         val initMangaData = scripts.first { "\"decryption_key\"" in it }.objectLiteral().parseAs<InitMangaDataDto>()
         val key = if (payload.salt != null) {
             passphraseKey(initMangaData.decryptionKey, payload.salt)
