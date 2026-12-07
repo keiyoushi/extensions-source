@@ -69,9 +69,9 @@ class SeriesDto(
         thumbnailUrl = coverUrl
         this.author = author
         this.status = status
-        genre = genres.joinToString { it.name }.ifEmpty { null }
+        genre = this@SeriesDto.genres.joinToString { it.name }.ifEmpty { null }
         description = MarkdownDescription.Builder()
-            .rating(rating)
+            .rating(this@SeriesDto.rating)
             .description(this@SeriesDto.description)
             .altTitles(listOfNotNull(altTitle))
             .build()

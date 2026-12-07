@@ -191,12 +191,12 @@ class MangaDto(
             type.takeIf { it.isNotBlank() }?.let { add(it.toLabel()) }
             origin.takeIf { it.isNotBlank() }?.let { add(it.toLabel()) }
             if (isMature) add("Mature")
-            addAll(genres.map { it.displayName })
+            addAll(this@MangaDto.genres.map { it.displayName })
             addAll(tags.map { it.displayName })
         }.distinct().joinToString()
         description = MarkdownDescription.Builder()
             // Scored out of 10, shown by the site as five stars
-            .rating(rating.takeIf { it > 0 }?.div(2), max = 5, votes = ratingCount)
+            .rating(this@MangaDto.rating.takeIf { it > 0 }?.div(2), max = 5, votes = ratingCount)
             .info(
                 "Featured".takeIf { isHot },
                 "Mature".takeIf { isMature },
@@ -245,7 +245,7 @@ class ChapterDto(
     private val coinPrice: Int = if (isLocked) 1 else 0,
 ) {
     fun toSChapter(manga: SManga, team: String?): SChapter = SChapter.create().apply {
-        val numberString = number.toString().removeSuffix(".0")
+        val numberString = this@ChapterDto.number.toString().removeSuffix(".0")
         name = if (title.isNullOrBlank() || title == numberString) "Chapter $numberString" else title
         if (isLocked) {
             name = "\uD83D\uDD12 $name"
@@ -254,7 +254,7 @@ class ChapterDto(
         }
         dateUpload = Instant.tryParse(publishedAt)
         scanlator = team
-        chapterNumber = number.toFloat()
+        chapterNumber = this@ChapterDto.number.toFloat()
         val mangaSlug = manga.memo["slug"]?.string.orEmpty()
         url = id
         memo = buildJsonObject {

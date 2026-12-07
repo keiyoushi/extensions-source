@@ -78,7 +78,7 @@ class Entry(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnailUrl = cover ?: banner
+        thumbnailUrl = cover ?: this@Entry.banner
     }
 }
 

@@ -106,7 +106,7 @@ class ChapterDto(
     fun toSChapter(comicSlug: String, locale: String) = SChapter.create().apply {
         url = "/comics/$comicSlug/chapters/$slug"
         name = title
-        chapterNumber = number
+        chapterNumber = this@ChapterDto.number
         dateUpload = dateFormats.getValue(locale).tryParseDate(publishAt, siteZone)
     }
 }

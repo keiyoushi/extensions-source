@@ -62,7 +62,7 @@ class Entry(
         thumbnailUrl = thumbnail?.let { "$cdnUrl/$it" }
         description = this@Entry.description
         author = authors.joinToString { it.name }.ifEmpty { null }
-        genre = genres.joinToString { it.name }.ifEmpty { null }
+        genre = this@Entry.genres.joinToString { it.name }.ifEmpty { null }
         status = when (this@Entry.status) {
             "on-going" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

@@ -55,7 +55,7 @@ class SeriesDto(
     fun toSMangaDetails(baseUrl: HttpUrl) = toSManga(baseUrl).apply {
         author = creators.names("author")
         artist = creators.names("artist")
-        genre = (listOfNotNull(TYPES[contentType]) + genres.map { it.name } + tags.map { it.name })
+        genre = (listOfNotNull(TYPES[contentType]) + this@SeriesDto.genres.map { it.name } + tags.map { it.name })
             .distinct()
             .joinToString()
             .ifEmpty { null }

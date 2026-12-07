@@ -34,7 +34,7 @@ class SeriesDto(
         title = this@SeriesDto.title
         author = this@SeriesDto.author
         description = MarkdownDescription.Builder().description(this@SeriesDto.description).build()
-        genre = genres.joinToString { it.name }.ifEmpty { null }
+        genre = this@SeriesDto.genres.joinToString { it.name }.ifEmpty { null }
         status = when (this@SeriesDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -65,7 +65,7 @@ class MangaDto(
     fun toSChapter() = SChapter.create().apply {
         url = "/mangas/$slug"
         name = title
-        scanlator = Locale.forLanguageTag(language).let { it.getDisplayLanguage(it) }.replaceFirstChar { it.uppercase() }
+        scanlator = Locale.forLanguageTag(this@MangaDto.language).let { it.getDisplayLanguage(it) }.replaceFirstChar { it.uppercase() }
         chapterNumber = this@MangaDto.chapterNumber ?: -1f
         dateUpload = Instant.tryParse(publishDate)
     }

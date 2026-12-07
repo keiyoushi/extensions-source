@@ -74,11 +74,11 @@ class Manga(
         description = MarkdownDescription.Builder().apply {
             rating(ratedAvg.takeIf { it > 0 })
             markdown(synopsis)
-            altTitles(altTitles)
+            altTitles(this@Manga.altTitles)
             field("Year", year?.takeIf { it > 0 }?.toString())
-            field("Language", originalLanguage?.uppercase())
+            field("Language", this@Manga.originalLanguage?.uppercase())
             field("Publisher", publishers?.joinToString { it.title }?.ifEmpty { null })
-            field("Content rating", contentRating.replaceFirstChar(Char::uppercase))
+            field("Content rating", this@Manga.contentRating.replaceFirstChar(Char::uppercase))
             field("Rank", rank.takeIf { it > 0 }?.let { "#$it" })
             field("Rated by", ratedCount.takeIf { it > 0 }?.toString())
             field("Followed by", followsTotal.takeIf { it > 0 }?.toString())
@@ -190,7 +190,7 @@ class Chapter(
             group?.id?.let { put(CHAPTER_GROUP_ID_MEMO, it) }
         }
         name = buildString {
-            if (volume > 0) append("Vol. $volume ")
+            if (this@Chapter.volume > 0) append("Vol. ${this@Chapter.volume} ")
             append("Chapter ")
             append(this@Chapter.number.toString().removeSuffix(".0"))
             this@Chapter.name?.takeUnless { it.isEmpty() }?.let { append(": $it") }

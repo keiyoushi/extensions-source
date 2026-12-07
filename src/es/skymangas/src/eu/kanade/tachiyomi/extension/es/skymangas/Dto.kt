@@ -69,7 +69,7 @@ class MangaDetails(
         artist = this@MangaDetails.artist?.trim()?.ifEmpty { null }
         thumbnailUrl = coverUrl?.let(::imageUrl)
         status = parseStatus(statusId)
-        genre = (listOfNotNull(originationName, DEMOGRAPHICS[demographicId]) + genres.map { it.name } + tags.map { it.name })
+        genre = (listOfNotNull(originationName, DEMOGRAPHICS[demographicId]) + this@MangaDetails.genres.map { it.name } + tags.map { it.name })
             .distinct()
             .joinToString()
             .ifEmpty { null }

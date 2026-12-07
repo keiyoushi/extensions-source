@@ -44,7 +44,7 @@ class DetailsDto(
         url = mangaUrl
         title = titulo
         thumbnailUrl = portada
-        genre = (listOfNotNull(tipo) + genres).distinct().joinToString().ifEmpty { null }
+        genre = (listOfNotNull(tipo) + this@DetailsDto.genres).distinct().joinToString().ifEmpty { null }
         // The site repeats the title as the first line of the synopsis
         val synopsis = descripcion?.replace("\r\n", "\n")?.removePrefix(titulo)?.trim()?.ifEmpty { null }
         val originalTitle = tituloOriginal?.takeIf(String::isNotBlank)?.let { "Título original: $it" }

@@ -66,7 +66,7 @@ class ChapterDto(
 ) {
     fun toSChapter() = SChapter.create().apply {
         name = buildString {
-            if (number != null) append("Capítulo ${number.toString().removeSuffix(".0")}")
+            if (this@ChapterDto.number != null) append("Capítulo ${this@ChapterDto.number.toString().removeSuffix(".0")}")
             if (!title.isNullOrBlank() && title != "null") {
                 if (isNotEmpty()) append(" - ")
                 append(title)

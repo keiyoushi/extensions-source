@@ -156,7 +156,7 @@ class Chapter(
         val suffix = if (!title.isNullOrBlank()) " - $title" else ""
         val seriesSlug = (mangaSlug ?: mangaPost?.slug)!!
         url = "/series/$seriesSlug/$slug#$id"
-        name = "${prefix}Chapter $number$suffix"
+        name = "${prefix}Chapter ${this@Chapter.number}$suffix"
         dateUpload = Instant.parseOrNull(createdAt)?.toEpochMilliseconds() ?: 0L
         memo = buildJsonObject {
             put("seriesSlug", seriesSlug)

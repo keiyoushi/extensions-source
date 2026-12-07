@@ -37,7 +37,7 @@ class SeriesDto(
 
     fun toSMangaDetails() = toSManga().apply {
         author = this@SeriesDto.author
-        genre = (listOfNotNull(type) + genres.map { it.name }).joinToString()
+        genre = (listOfNotNull(type) + this@SeriesDto.genres.map { it.name }).joinToString()
         description = buildString {
             this@SeriesDto.description?.let { append(it) }
             associatedNames?.takeIf(String::isNotBlank)?.let {
@@ -73,10 +73,10 @@ class ChapterDto(
     fun toSChapter(seriesSlug: String) = SChapter.create().apply {
         url = id
         name = buildString {
-            append("الفصل ", number)
+            append("الفصل ", this@ChapterDto.number)
             title?.takeIf(String::isNotBlank)?.let { append(" - ", it) }
         }
-        chapterNumber = number.toFloatOrNull() ?: -1f
+        chapterNumber = this@ChapterDto.number.toFloatOrNull() ?: -1f
         dateUpload = Instant.tryParse(publishedAt)
         memo = buildJsonObject {
             put("series", seriesSlug)

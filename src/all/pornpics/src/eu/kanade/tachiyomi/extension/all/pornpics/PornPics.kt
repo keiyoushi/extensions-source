@@ -39,13 +39,13 @@ abstract class PornPics :
 
     override fun OkHttpClient.Builder.configureClient() = addCookie("pp_lang" to "")
 
-    val language: String
+    val siteLanguage: String
         get() = when (lang) {
             "ja" -> "jp"
             else -> lang
         }
 
-    private val langPath get() = if (lang == "en") "" else "/$language"
+    private val langPath get() = if (lang == "en") "" else "/$siteLanguage"
 
     private val intl = Intl(
         language = lang,
@@ -104,7 +104,7 @@ abstract class PornPics :
         val categoryId = 2585 + period
         val url = "$baseUrl/popular/api/galleries/list/".toHttpUrl().newBuilder()
             .addQueryParameterPage(page)
-            .addQueryParameter("lang", language)
+            .addQueryParameter("lang", siteLanguage)
             .addQueryParameter("period", period)
             .addQueryParameter("category_id", categoryId)
             .build()
@@ -124,7 +124,7 @@ abstract class PornPics :
 
     private suspend fun getSearchPage(query: String, recent: Boolean, page: Int): MangasPage {
         val url = "$baseUrl/search/srch.php".toHttpUrl().newBuilder().apply {
-            addQueryParameter("lang", language)
+            addQueryParameter("lang", siteLanguage)
             if (recent) addQueryParameter("date", "latest")
             addQueryParameterPage(page)
             addQueryParameter("q", query)

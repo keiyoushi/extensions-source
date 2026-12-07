@@ -67,10 +67,10 @@ class Story(
             author = this@Story.author?.takeUnless { it.isBlank() }
             artist = this@Story.artist?.takeUnless { it.isBlank() }
             description = this@Story.description?.let { htmlToText(it) }
-            genre = genres?.joinToString { it.name }
+            genre = this@Story.genres?.joinToString { it.name }
             status = parseStatus(this@Story.status)
             memo = buildJsonObject {
-                genres?.firstOrNull()?.slug?.let { put("genreSlug", it) }
+                this@Story.genres?.firstOrNull()?.slug?.let { put("genreSlug", it) }
             }
         }
     }
@@ -105,8 +105,8 @@ class Chapter(
     fun toSChapter(storySlug: String): SChapter = SChapter.create().apply {
         url = "/comic/story/$storySlug/$slug"
         name = title?.takeUnless { it.isBlank() }
-            ?: number.toString().removeSuffix(".0")
-        chapterNumber = number.toFloat()
+            ?: this@Chapter.number.toString().removeSuffix(".0")
+        chapterNumber = this@Chapter.number.toFloat()
         dateUpload = Instant.tryParse(publishedAt)
     }
 }

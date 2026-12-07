@@ -29,7 +29,7 @@ class SeriesDto(
             "Ara Verildi" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
-        genre = genres.joinToString()
+        genre = this@SeriesDto.genres.joinToString()
         author = owner?.username
         initialized = true
     }
@@ -49,11 +49,11 @@ class ChapterDto(
     private val createdAt: String? = null,
 ) {
     fun toSChapter(encodedPath: String) = SChapter.create().apply {
-        val numStr = number.toString().removeSuffix(".0")
+        val numStr = this@ChapterDto.number.toString().removeSuffix(".0")
         url = "$encodedPath/$numStr"
         name = chapterTitle?.takeIf { it.isNotBlank() && it != $$"$undefined" }
             ?: "Bölüm $numStr"
-        chapterNumber = number
+        chapterNumber = this@ChapterDto.number
         dateUpload = Instant.tryParse(createdAt?.removePrefix($$"$D"))
     }
 }

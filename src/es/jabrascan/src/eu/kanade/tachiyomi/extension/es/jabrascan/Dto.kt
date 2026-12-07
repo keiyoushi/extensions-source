@@ -70,9 +70,9 @@ class ChapterDto(
     val isPdf get() = file.endsWith(".pdf", ignoreCase = true)
 
     fun toSChapter(workId: String) = SChapter.create().apply {
-        url = "$workId/$number/$file"
-        name = "$number: ${this@ChapterDto.name}"
-        number.toFloatOrNull()?.let { chapterNumber = it }
+        url = "$workId/${this@ChapterDto.number}/$file"
+        name = "${this@ChapterDto.number}: ${this@ChapterDto.name}"
+        this@ChapterDto.number.toFloatOrNull()?.let { chapterNumber = it }
         dateUpload = uploadDate
     }
 }

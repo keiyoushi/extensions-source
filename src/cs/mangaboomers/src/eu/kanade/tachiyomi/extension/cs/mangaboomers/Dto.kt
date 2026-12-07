@@ -60,7 +60,7 @@ class MangaInfoDto(
         title = name
         thumbnailUrl = thumbnail?.let { baseUrl.resolve(it)?.toString() }
         author = this@MangaInfoDto.author?.takeIf { it.isNotBlank() }
-        genre = (genres.map { it.name } + listOfNotNull(type?.takeIf { it.isNotBlank() }))
+        genre = (this@MangaInfoDto.genres.map { it.name } + listOfNotNull(type?.takeIf { it.isNotBlank() }))
             .joinToString()
             .takeIf { it.isNotEmpty() }
         status = when (translateState?.trim()?.lowercase()) {

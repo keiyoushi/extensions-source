@@ -51,12 +51,12 @@ class ChapterData(
     @SerialName("published_at") private val publishedAt: String?,
 ) {
     fun toSChapter(entrySlug: String) = SChapter.create().apply {
-        val chapterNum = if (number % 1f == 0f) number.toInt() else number
+        val chapterNum = if (this@ChapterData.number % 1f == 0f) this@ChapterData.number.toInt() else this@ChapterData.number
         url = id.toString()
         memo = buildJsonObject { put("seriesSlug", entrySlug) }
         name = (title?.takeIf { it.isNotBlank() } ?: "Chapter $chapterNum") +
             (subtitle?.takeIf { it.isNotBlank() }?.let { " - $it" } ?: "")
-        chapterNumber = number
+        chapterNumber = this@ChapterData.number
         dateUpload = dateFormat.tryParseZonedDateTime(publishedAt)
     }
 }

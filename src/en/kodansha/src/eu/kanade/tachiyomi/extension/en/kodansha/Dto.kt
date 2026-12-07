@@ -42,9 +42,9 @@ class SeriesDto(
         description = buildString {
             shortDescription?.let { append(it) }
             if (!credits.isNullOrBlank()) append("\n\n", credits)
-            if (!altTitles.isNullOrEmpty()) {
+            if (!this@SeriesDto.altTitles.isNullOrEmpty()) {
                 append("\n\nAlternative Titles:")
-                altTitles.forEach { append("\n", it.name) }
+                this@SeriesDto.altTitles.forEach { append("\n", it.name) }
             }
         }.trim()
         status = if (isComplete == true) SManga.Status.COMPLETED else SManga.Status.ONGOING

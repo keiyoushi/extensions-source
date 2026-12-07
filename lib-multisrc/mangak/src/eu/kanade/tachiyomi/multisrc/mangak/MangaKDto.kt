@@ -111,7 +111,7 @@ class InitialMangaDto(
         artist = artists.orEmpty().joinToString { it.name }.ifEmpty { null }
         genre = buildList {
             type?.name?.takeIf { it != "other" }?.let { add(it.replaceFirstChar(Char::uppercase)) }
-            addAll((demographics.orEmpty() + formats.orEmpty() + genres.orEmpty()).map { it.name })
+            addAll((demographics.orEmpty() + formats.orEmpty() + this@InitialMangaDto.genres.orEmpty()).map { it.name })
             if (includeTags) {
                 addAll(tags.orEmpty().map { it.name })
             }
@@ -124,11 +124,11 @@ class InitialMangaDto(
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(rating.takeIf { (ratingsCount ?: 0) > 0 }, max = 5, votes = ratingsCount)
-            .info(releaseDate, contentRating?.replaceFirstChar(Char::uppercase))
+            .rating(this@InitialMangaDto.rating.takeIf { (ratingsCount ?: 0) > 0 }, max = 5, votes = ratingsCount)
+            .info(releaseDate, this@InitialMangaDto.contentRating?.replaceFirstChar(Char::uppercase))
             .markdown(summary)
             .altTitles(altNames.orEmpty().map { it.name }.filter { it != name })
-            .links(trackers.orEmpty().map { (TRACKER_NAMES[it.slug] ?: it.slug) to it.url })
+            .links(this@InitialMangaDto.trackers.orEmpty().map { (TRACKER_NAMES[it.slug] ?: it.slug) to it.url })
             .build()
         memo = buildJsonObject {
             put("id", id)

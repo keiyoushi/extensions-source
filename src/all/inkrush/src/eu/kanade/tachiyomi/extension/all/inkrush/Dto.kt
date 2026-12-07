@@ -46,10 +46,10 @@ class DetailDto(
         author = this@DetailDto.author?.takeIf { it.isNotBlank() }
         description = buildString {
             this@DetailDto.description?.takeIf { it.isNotBlank() }?.let(::append)
-            if (!altTitles.isNullOrEmpty()) {
+            if (!this@DetailDto.altTitles.isNullOrEmpty()) {
                 if (isNotEmpty()) append("\n\n")
                 append("Alternative titles:\n")
-                altTitles.joinTo(this, "\n") { "- $it" }
+                this@DetailDto.altTitles.joinTo(this, "\n") { "- $it" }
             }
         }
         genre = (listOfNotNull(format) + this@DetailDto.genre + themes).distinct().joinToString()

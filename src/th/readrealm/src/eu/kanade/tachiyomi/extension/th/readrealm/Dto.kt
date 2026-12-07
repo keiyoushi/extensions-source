@@ -41,7 +41,7 @@ class Book(
         }.distinct().joinToString().ifEmpty { null }
         val detailsHtml = details?.let { Jsoup.parseBodyFragment(it).body() }
         description = MarkdownDescription.Builder()
-            .info(RATINGS[rating])
+            .info(RATINGS[this@Book.rating])
             .description(synopsis?.takeIf { detailsHtml?.text()?.contains(it.trim()) != true })
             .description(detailsHtml)
             .build()

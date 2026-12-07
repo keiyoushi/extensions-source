@@ -25,7 +25,7 @@ class MangaDto(
         url = slug
         title = this@MangaDto.title
         thumbnailUrl = cover?.toCoverUrl(baseUrl)
-        genre = genreOf(type, genres)
+        genre = genreOf(type, this@MangaDto.genres)
         status = statusOf(this@MangaDto.status)
     }
 }
@@ -51,12 +51,12 @@ class MangaDetailsDto(
         thumbnailUrl = cover?.toCoverUrl(baseUrl)
         author = this@MangaDetailsDto.author?.trim()?.takeIf { it.isNotEmpty() }
         artist = this@MangaDetailsDto.artist?.trim()?.takeIf { it.isNotEmpty() }
-        genre = genreOf(type, genres)
+        genre = genreOf(type, this@MangaDetailsDto.genres)
         status = statusOf(this@MangaDetailsDto.status)
         description = MarkdownDescription.Builder()
             .field("Released", releaseYear?.toString())
             .description(this@MangaDetailsDto.description?.let { Jsoup.parseBodyFragment(it).body() })
-            .altTitles(listOfNotNull(altTitles))
+            .altTitles(listOfNotNull(this@MangaDetailsDto.altTitles))
             .build()
     }
 }

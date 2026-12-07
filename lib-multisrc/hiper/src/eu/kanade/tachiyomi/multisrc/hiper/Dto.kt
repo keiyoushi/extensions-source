@@ -33,7 +33,7 @@ class MangaDto(
         thumbnailUrl = coverUrl
         artist = artists?.joinToString()
         author = authors?.joinToString()
-        genre = ((genres ?: emptyList()) + listOfNotNull(type, contentRating)).joinToString()
+        genre = ((this@MangaDto.genres ?: emptyList()) + listOfNotNull(type, this@MangaDto.contentRating)).joinToString()
         status = when (this@MangaDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "hiatus" -> SManga.Status.ON_HIATUS
@@ -58,9 +58,9 @@ class ChapterDto(
 ) {
     fun toSChapter(mangaPath: String, isDuplicate: Boolean = false) = SChapter.create().apply {
         name = buildChapterName()
-        chapterNumber = number
+        chapterNumber = this@ChapterDto.number
         dateUpload = Instant.parseOrNull(createdAt)?.toEpochMilliseconds() ?: 0L
-        url = "$mangaPath/" + (if (isDuplicate) "$id" else "$number")
+        url = "$mangaPath/" + (if (isDuplicate) "$id" else "${this@ChapterDto.number}")
         memo = buildJsonObject {
             put("chapterId", id)
         }

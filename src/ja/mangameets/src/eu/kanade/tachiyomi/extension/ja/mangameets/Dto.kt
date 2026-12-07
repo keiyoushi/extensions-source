@@ -154,7 +154,7 @@ class EpisodeAttributes(
     fun toSChapter(dirName: String) = SChapter.create().apply {
         val chapterTitle = if (!title.isNullOrEmpty()) " - $title" else ""
         url = key // chapter uuid
-        name = "Chapter $volume$chapterTitle"
+        name = "Chapter ${this@EpisodeAttributes.volume}$chapterTitle"
         dateUpload = Instant.tryParse(publishedAt)
         chapterNumber = sortVolume.toFloat()
         memo = buildJsonObject {

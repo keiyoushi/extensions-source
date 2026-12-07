@@ -63,13 +63,13 @@ internal class ComicDto(
                 append(" ratings)\n\n")
             }
             this@ComicDto.description?.let { append(it) }
-            if (!altTitles.isNullOrEmpty()) {
+            if (!this@ComicDto.altTitles.isNullOrEmpty()) {
                 if (isNotEmpty()) append("\n\n")
                 append("Associated Name(s):\n")
-                altTitles.forEach { append("- $it\n") }
+                this@ComicDto.altTitles.forEach { append("- $it\n") }
             }
         }.trim().ifEmpty { null }
-        genre = (listOfNotNull(type?.lowercase()) + genres.orEmpty().map { it.name })
+        genre = (listOfNotNull(type?.lowercase()) + this@ComicDto.genres.orEmpty().map { it.name })
             .joinToString { it.toTitleCase() }
             .ifEmpty { null }
         status = parseStatus(seriesStatus)
@@ -106,12 +106,12 @@ internal class ChapterDto(
     val isLocked get() = priceCoins > 0
 
     fun toSChapter(slug: String) = SChapter.create().apply {
-        val numberString = number?.toString()?.removeSuffix(".0") ?: ""
+        val numberString = this@ChapterDto.number?.toString()?.removeSuffix(".0") ?: ""
         val base = title?.takeIf { it.isNotBlank() } ?: "Chapter $numberString".trim()
         name = if (isLocked) "🔒 $base" else base
         url = "$slug/chapter/$numberString"
         memo = buildJsonObject { put("chapterId", id) }
-        chapterNumber = number ?: -1f
+        chapterNumber = this@ChapterDto.number ?: -1f
         dateUpload = Instant.tryParse(publishedAt)
     }
 }

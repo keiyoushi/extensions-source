@@ -51,7 +51,7 @@ class ComicDto(
     private fun SManga.applyListFields() {
         title = this@ComicDto.title
         thumbnailUrl = coverUrl?.toHttpUrl()?.newBuilder()?.fragment(slug)?.build()?.toString()
-        genre = (listOfNotNull(type?.lowercase()?.replaceFirstChar(Char::titlecase)) + genres).distinct().takeIf { it.isNotEmpty() }?.joinToString()
+        genre = (listOfNotNull(type?.lowercase()?.replaceFirstChar(Char::titlecase)) + this@ComicDto.genres).distinct().takeIf { it.isNotEmpty() }?.joinToString()
         status = when (this@ComicDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED
@@ -95,7 +95,7 @@ class ChapterDto(
             append(this@ChapterDto.name)
             title?.takeIf(String::isNotBlank)?.let { append(" - ", it) }
         }
-        chapterNumber = number
+        chapterNumber = this@ChapterDto.number
         dateUpload = Instant.tryParse(publishedAt)
         memo = buildJsonObject { put(MEMO_MANGA_PATH, mangaPath) }
     }

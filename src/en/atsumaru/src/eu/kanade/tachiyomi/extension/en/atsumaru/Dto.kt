@@ -98,7 +98,7 @@ class MangaPageDto(
         genre = buildList {
             // The site's data spells Manhwa "Manwha"
             type?.let { add(if (it == "Manwha") "Manhwa" else it) }
-            genres.mapTo(this) { it.name }
+            this@MangaPageDto.genres.mapTo(this) { it.name }
             tags.mapTo(this) { it.name }
         }.distinct().joinToString()
         status = when (this@MangaPageDto.status?.lowercase()) {
@@ -199,7 +199,7 @@ class ChapterDto(
 
     fun toSChapter(slug: String, scanlatorName: String? = null): SChapter = SChapter.create().apply {
         url = "$slug/$id"
-        chapterNumber = number
+        chapterNumber = this@ChapterDto.number
         name = title
         scanlator = scanlatorName
         date?.let { dateUpload = dateUploadMillis() }

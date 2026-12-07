@@ -120,9 +120,9 @@ class MangoThemeChapterDto(
     val totalPages: Int? = null,
 ) {
     fun toSChapter(mangaSlug: String? = null): SChapter = SChapter.create().apply {
-        val formattedNumber = number.formatChapterNumber()
+        val formattedNumber = this@MangoThemeChapterDto.number.formatChapterNumber()
         name = "Capitulo $formattedNumber"
-        chapterNumber = number.toFloatOrNull() ?: -1f
+        chapterNumber = this@MangoThemeChapterDto.number.toFloatOrNull() ?: -1f
         url = buildInternalChapterUrl(
             mangaId = mangaId,
             chapterNumber = formattedNumber,

@@ -96,9 +96,9 @@ fun MangaDetailsDto.toSManga() = SManga.create().apply {
 fun ChapterDto.toSChapter(mangaSlug: String) = SChapter.create().apply {
     url = "/read/$id/$mangaSlug"
     name = if (!title.isNullOrBlank()) {
-        "$title $number"
+        "$title ${this@toSChapter.number}"
     } else {
-        "Capítulo ${number.removeSuffix(".0")}"
+        "Capítulo ${this@toSChapter.number.removeSuffix(".0")}"
     }
     dateUpload = Instant.tryParse(createdAt)
 }

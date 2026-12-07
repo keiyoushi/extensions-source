@@ -32,10 +32,10 @@ class ChapterDto(
 ) {
     // The reader's path is the volume's one, with the chapter after the volume
     fun toSChapter(volumePath: String) = SChapter.create().apply {
-        val numberText = number.toString().removeSuffix(".0")
+        val numberText = this@ChapterDto.number.toString().removeSuffix(".0")
         url = volumePath.replace("/tomo/", "/leer/") + "/" + numberText
         name = if (title.startsWith("Capítulo")) title else "Capítulo $numberText: $title"
-        chapterNumber = number.toFloat()
+        chapterNumber = this@ChapterDto.number.toFloat()
         dateUpload = Instant.tryParse(publishedAt)
     }
 }

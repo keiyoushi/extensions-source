@@ -59,7 +59,7 @@ class InfoDto(
         thumbnailUrl = image
         author = authors.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
-        genre = (listOfNotNull(type) + genres.map { it.replace('_', ' ').replaceFirstChar(Char::uppercase) })
+        genre = (listOfNotNull(type) + this@InfoDto.genres.map { it.replace('_', ' ').replaceFirstChar(Char::uppercase) })
             .distinct()
             .joinToString()
             .ifEmpty { null }
@@ -71,10 +71,10 @@ class InfoDto(
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(rating, votes = ratingCount)
+            .rating(this@InfoDto.rating, votes = ratingCount)
             .info(year?.toString())
             .description(this@InfoDto.description)
-            .altTitles(altTitles.filter { it != this@InfoDto.title })
+            .altTitles(this@InfoDto.altTitles.filter { it != this@InfoDto.title })
             .build()
     }
 

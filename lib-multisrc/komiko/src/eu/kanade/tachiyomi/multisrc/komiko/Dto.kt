@@ -94,7 +94,7 @@ class ProductDetailsDto(
             .description(this@ProductDetailsDto.description?.let { Jsoup.parseBodyFragment(it).body() })
             .altTitles(listOfNotNull(originalTitle?.takeIf(String::isNotBlank)))
             .build()
-        genre = genres.joinToString { it.name }.ifEmpty { null }
+        genre = this@ProductDetailsDto.genres.joinToString { it.name }.ifEmpty { null }
         thumbnailUrl = images.cover
         // A volume yet to be released gets its preview later
         updateStrategy = if (extraits.isEmpty()) UpdateStrategy.ALWAYS_UPDATE else UpdateStrategy.ONLY_FETCH_ONCE

@@ -85,7 +85,7 @@ class MangaDto(
         description = this@MangaDto.description?.ifBlank { null } ?: synopsis
         author = writers?.joinToString { it.name }
         artist = artists?.joinToString { it.name }
-        genre = (genres.orEmpty() + themes.orEmpty())
+        genre = (this@MangaDto.genres.orEmpty() + themes.orEmpty())
             .map { it.name }
             .distinct()
             .joinToString()
@@ -119,7 +119,7 @@ class ChapterDto(
     fun toSChapter(mangaSlug: String): SChapter = SChapter.create().apply {
         url = "$mangaSlug/$slug"
         name = title
-        chapterNumber = number ?: -1f
+        chapterNumber = this@ChapterDto.number ?: -1f
         dateUpload = Instant.tryParse(createdAt)
         scanlator = if (isSpecial) "Özel Bölüm" else null
     }

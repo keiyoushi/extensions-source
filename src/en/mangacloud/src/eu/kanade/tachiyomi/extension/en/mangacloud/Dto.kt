@@ -99,7 +99,7 @@ class Manga(
                 }
 
                 buildList {
-                    altTitles?.split("•")
+                    this@Manga.altTitles?.split("•")
                         ?.mapTo(this, String::trim)
                     nativeTitles?.split("、")
                         ?.mapTo(this, String::trim)

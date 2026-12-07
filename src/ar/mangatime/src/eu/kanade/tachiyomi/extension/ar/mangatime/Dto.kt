@@ -110,14 +110,14 @@ class Chapter(
     private val publishedAt: String? = null,
 ) {
     fun toSChapter(mangaUrl: String): SChapter = SChapter.create().apply {
-        url = "$mangaUrl/chapter/$number"
+        url = "$mangaUrl/chapter/${this@Chapter.number}"
         name = if (title.isNullOrBlank()) {
-            "Chapter $number"
+            "Chapter ${this@Chapter.number}"
         } else {
             buildString {
-                if (!title.contains(number.content)) {
+                if (!title.contains(this@Chapter.number.content)) {
                     append("Chapter ")
-                    append(number)
+                    append(this@Chapter.number)
                     append(" - ")
                 }
                 append(title)

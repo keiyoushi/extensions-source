@@ -64,7 +64,7 @@ class SeriesDetails(
 
         author = creators?.filter { it.role == 1 }?.mapNotNull { it.name }?.takeIf { it.isNotEmpty() }?.joinToString()
         artist = creators?.filter { it.role == 4 }?.mapNotNull { it.name }?.takeIf { it.isNotEmpty() }?.joinToString()
-        thumbnailUrl = banner?.originalUrl
+        thumbnailUrl = this@SeriesDetails.banner?.originalUrl
     }
 }
 
@@ -108,7 +108,7 @@ class Part(
         url = slug
         name = lock + chapterName
         dateUpload = launch?.seconds?.toLong()?.times(1000L) ?: 0L
-        chapterNumber = number?.toFloat() ?: -1f
+        chapterNumber = this@Part.number?.toFloat() ?: -1f
     }
 }
 

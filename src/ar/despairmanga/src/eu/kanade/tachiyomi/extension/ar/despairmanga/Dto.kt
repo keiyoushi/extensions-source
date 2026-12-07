@@ -27,7 +27,7 @@ class WorkDto(
         title = mainTitle
         thumbnailUrl = coverUrl
         author = authorOrStudio?.takeIf { it.isNotBlank() }
-        genre = genres?.joinToString()
+        genre = this@WorkDto.genres?.joinToString()
         description = buildString {
             synopsis?.let { append(it) }
             titleEn?.takeIf { it.isNotBlank() && it != mainTitle }?.let {

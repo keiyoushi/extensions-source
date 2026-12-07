@@ -39,7 +39,7 @@ class ComicDto(
         url = id
         title = this@ComicDto.title
         thumbnailUrl = coverImage
-        genre = genreOf(type, genres)
+        genre = genreOf(type, this@ComicDto.genres)
         status = parseStatus(this@ComicDto.status)
     }
 }
@@ -69,10 +69,10 @@ class ComicDetailDto(
         thumbnailUrl = coverImage
         author = this@ComicDetailDto.author?.takeUnless { it == PLACEHOLDER_CREATOR }
         artist = this@ComicDetailDto.artist?.takeUnless { it == PLACEHOLDER_CREATOR }
-        genre = genreOf(type, genres)
+        genre = genreOf(type, this@ComicDetailDto.genres)
         status = parseStatus(this@ComicDetailDto.status)
         description = MarkdownDescription.Builder()
-            .rating(rating?.takeIf { (ratingCount ?: 0) > 0 }, votes = ratingCount)
+            .rating(this@ComicDetailDto.rating?.takeIf { (ratingCount ?: 0) > 0 }, votes = ratingCount)
             .info(releaseYear)
             .description(synopsis)
             .altTitles(

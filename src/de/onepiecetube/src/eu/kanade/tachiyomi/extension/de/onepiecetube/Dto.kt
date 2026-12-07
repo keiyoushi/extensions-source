@@ -43,11 +43,11 @@ class EntryDto(
     fun toSChapter() = SChapter.create().apply {
         url = href.toHttpUrl().encodedPath
         name = buildString {
-            append(number)
+            append(this@EntryDto.number)
             if (title != "-") append(" - ", title)
             if (lang != "ger") append(" (", LANGUAGES[lang] ?: lang, ")")
         }
-        chapterNumber = number.toFloat()
+        chapterNumber = this@EntryDto.number.toFloat()
         dateUpload = DATE_FORMAT.tryParseDate(date, ZONE)
     }
 }

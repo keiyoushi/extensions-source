@@ -59,7 +59,7 @@ class MangaDto(
         author = authors.joinToString()
         artist = artists.joinToString()
         description = this@MangaDto.description
-        genre = (genres + tags).map { it.name }.distinct().joinToString()
+        genre = (this@MangaDto.genres + tags).map { it.name }.distinct().joinToString()
         status = when (this@MangaDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
             "COMPLETE" -> SManga.Status.COMPLETED

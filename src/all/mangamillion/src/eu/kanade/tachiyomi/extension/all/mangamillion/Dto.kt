@@ -64,7 +64,7 @@ class Details(
     fun toSManga() = SManga.create().apply {
         title = name
         description = summary
-        genre = genres?.joinToString { it.name }
+        genre = this@Details.genres?.joinToString { it.name }
         author = authorName
         thumbnailUrl = cover
     }

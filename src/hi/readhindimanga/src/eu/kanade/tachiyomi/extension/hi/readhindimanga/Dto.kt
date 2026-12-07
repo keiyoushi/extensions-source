@@ -31,7 +31,7 @@ class MangaDto(
         thumbnailUrl = "$baseUrl/api/vault/stream/cover/$slug"
         author = authors.cleanNames()
         artist = artists.cleanNames()
-        genre = genres?.withoutTypeTags()?.joinToString()
+        genre = this@MangaDto.genres?.withoutTypeTags()?.joinToString()
         status = when (this@MangaDto.status?.lowercase()) {
             "completed" -> SManga.Status.COMPLETED
             "ongoing" -> SManga.Status.ONGOING
@@ -76,7 +76,7 @@ class ApiChapterDto(
     fun toSChapter(slug: String) = SChapter.create().apply {
         url = "/manga/$slug/chapter/$id"
         name = title
-        chapterNumber = number?.toFloat() ?: -1f
+        chapterNumber = this@ApiChapterDto.number?.toFloat() ?: -1f
         dateUpload = Instant.tryParse(updatedAt)
     }
 }

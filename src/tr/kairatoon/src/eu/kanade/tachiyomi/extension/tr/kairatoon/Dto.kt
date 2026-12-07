@@ -38,7 +38,7 @@ class WebtoonDto(
         thumbnailUrl = coverImagePath?.let { baseUrl.resolve(it)?.toString() }
         author = this@WebtoonDto.author?.takeIf(String::isNotBlank)
         artist = this@WebtoonDto.artist?.takeIf(String::isNotBlank)
-        genre = (listOf(type.replaceFirstChar(Char::uppercase)) + genres + tags).distinct().joinToString()
+        genre = (listOf(type.replaceFirstChar(Char::uppercase)) + this@WebtoonDto.genres + tags).distinct().joinToString()
         status = when (this@WebtoonDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -65,9 +65,9 @@ class ChapterDto(
 ) {
     fun toSChapter(mangaUrl: String) = SChapter.create().apply {
         // The site's chapter links: /bolum-15, or /bolum-15.5
-        url = "$mangaUrl/bolum-${number.toString().removeSuffix(".0")}"
+        url = "$mangaUrl/bolum-${this@ChapterDto.number.toString().removeSuffix(".0")}"
         name = if (isPremiumActive) "🔒 $title" else title
-        chapterNumber = number
+        chapterNumber = this@ChapterDto.number
         dateUpload = Instant.tryParse(createdAt)
     }
 }

@@ -249,7 +249,7 @@ class Manga(
             field("Chapters", chapterCount?.toString())
             field("Volumes", extraVolumeCount?.takeIf { it > 0 }?.toString())
             field("Tracked", trackedCount?.toString())
-            field("Content Rating", contentRating?.replaceFirstChar { it.uppercase() })
+            field("Content Rating", this@Manga.contentRating?.replaceFirstChar { it.uppercase() })
             links(
                 listOf(
                     "AniList" to anilistID?.let { "https://anilist.co/manga/$it" },
@@ -264,7 +264,7 @@ class Manga(
                     "Source" to sourceUrl,
                 ),
             )
-            altTitles(altTitles)
+            altTitles(this@Manga.altTitles)
         }.build()
         initialized = true
     }

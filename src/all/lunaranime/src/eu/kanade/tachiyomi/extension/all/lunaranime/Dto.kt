@@ -48,7 +48,7 @@ class LunarMangaDto(
         artist = this@LunarMangaDto.artist?.trim()
 
         description = MarkdownDescription.Builder()
-            .info(rating, publicationYear?.toString(), publisher, serialization.takeIf { it != publisher })
+            .info(this@LunarMangaDto.rating, publicationYear?.toString(), publisher, serialization.takeIf { it != publisher })
             .description(this@LunarMangaDto.description)
             .altTitles(alternativeTitles?.parseAs<List<String>>().orEmpty())
             .build()
@@ -66,7 +66,7 @@ class LunarMangaDto(
                 add(d.replaceFirstChar { it.titlecase(Locale.ROOT) })
             }
 
-            genres?.let { addAll(it.parseAs<List<String>>()) }
+            this@LunarMangaDto.genres?.let { addAll(it.parseAs<List<String>>()) }
             themes?.let { addAll(it.parseAs<List<String>>()) }
         }.filter { it.isNotBlank() }.distinct().joinToString().ifEmpty { null }
     }
@@ -87,7 +87,7 @@ class LunarChapterDto(
     @SerialName("uploader_profile") val uploaderProfile: LunarUploaderDto?,
 ) {
     fun toSChapter(mangaSlug: String, isLocked: Boolean, showLanguage: Boolean): SChapter = SChapter.create().apply {
-        url = "/manga/$mangaSlug/$chapter?lang=$language"
+        url = "/manga/$mangaSlug/$chapter?lang=${this@LunarChapterDto.language}"
         val prefix = if (isLocked) "🔒 " else ""
         val chapterName = chapter.removeSuffix(".00").removeSuffix(".0")
         val chapterNum = "Chapter $chapterName"
@@ -104,7 +104,7 @@ class LunarChapterDto(
         }
         (chapter.toFloatOrNull() ?: this@LunarChapterDto.chapterNumber)?.let { chapterNumber = it }
         dateUpload = Instant.tryParse(uploadedAt)
-        val languageCode = language.uppercase(Locale.ROOT)
+        val languageCode = this@LunarChapterDto.language.uppercase(Locale.ROOT)
         val uploader = uploaderProfile?.username?.takeIf { it.isNotBlank() }
         scanlator = when {
             uploader == null -> languageCode

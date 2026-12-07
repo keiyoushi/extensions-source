@@ -64,7 +64,7 @@ class MangaDetailsDto(
         description = parseDescription()
         genre = buildList {
             type?.replaceFirstChar { it.uppercase() }?.let { add(it) }
-            genres?.map { it.name }?.let { addAll(it) }
+            this@MangaDetailsDto.genres?.map { it.name }?.let { addAll(it) }
         }.joinToString()
         status = parseStatus()
         initialized = true
@@ -181,7 +181,7 @@ class ChapterDto(
         }
 
     fun toSChapter(randomMangaSlug: String) = SChapter.create().apply {
-        val numberStr = number.toString().removeSuffix(".0")
+        val numberStr = this@ChapterDto.number.toString().removeSuffix(".0")
         url = "/series/$seriesSlug/chapter/$numberStr"
         memo = buildJsonObject {
             put("mangaSlug", randomMangaSlug)

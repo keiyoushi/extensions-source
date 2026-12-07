@@ -46,7 +46,7 @@ class MangaDto(
         description = synopsis
         author = this@MangaDto.author
         artist = this@MangaDto.artist
-        genre = (listOfNotNull(type) + genres.map { it.name }).joinToString().ifEmpty { null }
+        genre = (listOfNotNull(type) + this@MangaDto.genres.map { it.name }).joinToString().ifEmpty { null }
         status = this@MangaDto.status.orEmpty().lowercase().let {
             when {
                 "curso" in it -> SManga.Status.ONGOING
@@ -74,8 +74,8 @@ class ChapterDto(
 ) {
     fun toSChapter() = SChapter.create().apply {
         url = slug
-        name = title ?: "Capítulo $number"
-        number.toFloatOrNull()?.let { chapterNumber = it }
+        name = title ?: "Capítulo ${this@ChapterDto.number}"
+        this@ChapterDto.number.toFloatOrNull()?.let { chapterNumber = it }
         dateUpload = Instant.tryParse(publishedAt)
     }
 }

@@ -87,7 +87,7 @@ class BookDetail(
             }
         }
         genre = buildList {
-            genres?.mapTo(this) { it.name }
+            this@BookDetail.genres?.mapTo(this) { it.name }
             subGenres?.mapTo(this) { it.name }
         }.joinToString()
         memo = buildJsonObject {

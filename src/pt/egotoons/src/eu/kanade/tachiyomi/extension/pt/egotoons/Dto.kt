@@ -76,12 +76,12 @@ class ChapterDto(
     @SerialName("criado_em") private val createdAt: String? = null,
 ) {
     fun toSChapter() = SChapter.create().apply {
-        val slug = numberKey ?: number.removeSuffix(".00").removeSuffix(".0")
+        val slug = numberKey ?: this@ChapterDto.number.removeSuffix(".00").removeSuffix(".0")
         url = "/obra/$mangaId/capitulo/$slug"
         this.name = title?.takeIf(String::isNotBlank)
             ?: this@ChapterDto.name?.takeIf(String::isNotBlank)
             ?: "Capítulo $slug"
-        chapterNumber = number.toFloatOrNull() ?: -1F
+        chapterNumber = this@ChapterDto.number.toFloatOrNull() ?: -1F
         dateUpload = createdAt?.let(Instant::parseOrNull)?.toEpochMilliseconds() ?: 0L
     }
 }

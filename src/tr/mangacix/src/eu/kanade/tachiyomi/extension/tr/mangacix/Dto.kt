@@ -81,7 +81,7 @@ class TitleDetailsDto(
             null -> SManga.Status.UNKNOWN
         }
         val allGenres = buildList {
-            genres?.forEach { it.displayName?.let(::add) }
+            this@TitleDetailsDto.genres?.forEach { it.displayName?.let(::add) }
             keywords?.forEach { it.displayName?.let(::add) }
         }.distinct()
         if (allGenres.isNotEmpty()) {

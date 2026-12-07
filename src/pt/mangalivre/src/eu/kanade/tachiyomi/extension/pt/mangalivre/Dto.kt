@@ -50,7 +50,7 @@ class MangaDto(
         thumbnailUrl = coverUrl
         author = authors?.joinToString()
         artist = artists?.joinToString()
-        genre = (listOfNotNull(type) + genres.orEmpty()).distinct().joinToString().ifEmpty { null }
+        genre = (listOfNotNull(type) + this@MangaDto.genres.orEmpty()).distinct().joinToString().ifEmpty { null }
         status = when (this@MangaDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -59,7 +59,7 @@ class MangaDto(
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(rating?.takeIf { voteCount != 0 }, max = 5, votes = voteCount)
+            .rating(this@MangaDto.rating?.takeIf { voteCount != 0 }, max = 5, votes = voteCount)
             .info(type, releaseYear)
             .separator()
             .description(this@MangaDto.description)
@@ -119,10 +119,10 @@ class ChapterDto(
         slug: String,
         mangaId: String,
     ) = SChapter.create().apply {
-        name = "Capítulo $number"
-        number.toFloatOrNull()?.let { chapterNumber = it }
+        name = "Capítulo ${this@ChapterDto.number}"
+        this@ChapterDto.number.toFloatOrNull()?.let { chapterNumber = it }
         dateUpload = timestamp
-        url = "/$slug/$number"
+        url = "/$slug/${this@ChapterDto.number}"
         memo = ChapterReferenceDto(mangaId, id).toJsonElement().obj
     }
 }

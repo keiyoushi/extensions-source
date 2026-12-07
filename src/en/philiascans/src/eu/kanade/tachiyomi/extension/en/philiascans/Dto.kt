@@ -51,7 +51,7 @@ class DetailsResponse(
         }
         author = authors?.joinToString { it.name }
         artist = artists?.joinToString { it.name }
-        genre = genres?.joinToString { it.name }
+        genre = this@DetailsResponse.genres?.joinToString { it.name }
         status = when (this@DetailsResponse.status?.lowercase()) {
             "on_going" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -94,10 +94,10 @@ class ChapterItem(
     fun toSChapter(mangaSlug: String): SChapter = SChapter.create().apply {
         url = "$mangaSlug/$slug"
         val lock = if (isLocked) "🔒 " else ""
-        val validTitle = title?.takeIf { it.isNotBlank() && it != "null" && it != number }
-        name = lock + if (validTitle != null) "Chapter $number - $validTitle" else "Chapter $number"
+        val validTitle = title?.takeIf { it.isNotBlank() && it != "null" && it != this@ChapterItem.number }
+        name = lock + if (validTitle != null) "Chapter ${this@ChapterItem.number} - $validTitle" else "Chapter ${this@ChapterItem.number}"
         dateUpload = Instant.tryParse(publishedAt)
-        number.toFloatOrNull()?.let { chapterNumber = it }
+        this@ChapterItem.number.toFloatOrNull()?.let { chapterNumber = it }
     }
 }
 

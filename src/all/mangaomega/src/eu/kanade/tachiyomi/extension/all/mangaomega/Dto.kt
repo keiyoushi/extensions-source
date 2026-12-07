@@ -98,7 +98,7 @@ class CachedPost(
         url = id.toString()
         memo = buildJsonObject { put("slug", slug) }
         name = buildString {
-            append(chapterLabel, " ", number)
+            append(chapterLabel, " ", this@CachedPost.number)
             part?.let { append(" ", partLabel, " ", it) }
         }
         chapterNumber = this@CachedPost.chapterNumber

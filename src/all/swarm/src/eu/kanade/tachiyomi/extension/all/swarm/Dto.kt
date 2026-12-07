@@ -92,7 +92,7 @@ class ComicDto(
         val typeName = type?.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }
         // Also holds numbers and the type ("1", "MANHWA")
         val demographicName = demographic?.takeIf { it.lowercase() in DEMOGRAPHICS }?.replaceFirstChar { it.uppercase() }
-        genre = (listOfNotNull(typeName, demographicName) + genres.orEmpty() + tags.orEmpty())
+        genre = (listOfNotNull(typeName, demographicName) + this@ComicDto.genres.orEmpty() + tags.orEmpty())
             .map(String::trim)
             .filter(String::isNotEmpty)
             .distinctBy(String::lowercase)
@@ -110,7 +110,7 @@ class ComicDto(
             .field("Year", year?.takeIf { it > 0 }?.toString())
             .field("Publishers", publishers.orEmpty())
             .field("Anime", anime?.let { listOfNotNull(it.start, it.end).joinToString(" to ") })
-            .altTitles(altTitles.orEmpty().filter { it.trim() != title })
+            .altTitles(this@ComicDto.altTitles.orEmpty().filter { it.trim() != title })
             .links(urls.orEmpty().mapNotNull(::parseLink).distinctBy { it.second })
             .build()
     }
@@ -166,13 +166,13 @@ class ChapterDto(
 
     fun toSChapter(slug: String) = SChapter.create().apply {
         url = id
-        name = "Chapter $number"
+        name = "Chapter ${this@ChapterDto.number}"
         scanlator = uploader
         // "0001-01-01" marks an unknown date
         dateUpload = DATE_FORMAT.tryParseDate(publishedDate).coerceAtLeast(0L)
         memo = buildJsonObject {
             put("slug", slug)
-            put("number", number)
+            put("number", this@ChapterDto.number)
             rank?.let { put("rank", it) }
         }
     }

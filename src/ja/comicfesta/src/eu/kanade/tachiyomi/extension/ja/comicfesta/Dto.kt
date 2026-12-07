@@ -68,10 +68,10 @@ class ChapterPackage(
         val owned = id in ownedIds
         val lock = if (isLocked(loggedIn, ownedIds)) "🔒 " else ""
         val path = downloadPath(loggedIn, owned)
-        val num = number.toString().removeSuffix(".0")
+        val num = this@ChapterPackage.number.toString().removeSuffix(".0")
         url = "$id/$path"
         name = lock + (this@ChapterPackage.name?.takeIf { it.isNotBlank() } ?: "${num}巻")
-        chapterNumber = number
+        chapterNumber = this@ChapterPackage.number
     }
 }
 

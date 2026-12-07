@@ -66,7 +66,7 @@ abstract class Manhuarm :
     KeiSource(),
     ConfigurableSource {
 
-    private val language: Language
+    private val languageDefaults: Language
         get() = when (lang) {
             "ar" -> Language(lang, disableFontSettings = true)
             "fr", "id" -> Language(lang, supportNativeTranslation = true)
@@ -77,15 +77,15 @@ abstract class Manhuarm :
     private val preferences by getPreferencesLazy()
 
     private val fontSize get() = preferences.getString(FONT_SIZE_PREF, DEFAULT_FONT_SIZE)!!.toInt()
-    private val dialogBoxScale get() = preferences.getString(DIALOG_BOX_SCALE_PREF, language.dialogBoxScale.toString())!!.toFloat()
-    private val fontName get() = preferences.getString(FONT_NAME_PREF, language.fontName)!!
-    private val disableWordBreak get() = preferences.getBoolean(DISABLE_WORD_BREAK_PREF, language.disableWordBreak)
-    private val disableTranslator get() = preferences.getBoolean(DISABLE_TRANSLATOR_PREF, language.disableTranslator)
-    private val translateSynopsis get() = preferences.getBoolean(TRANSLATE_SYNOPSIS_PREF, language.translateSynopsis)
+    private val dialogBoxScale get() = preferences.getString(DIALOG_BOX_SCALE_PREF, languageDefaults.dialogBoxScale.toString())!!.toFloat()
+    private val fontName get() = preferences.getString(FONT_NAME_PREF, languageDefaults.fontName)!!
+    private val disableWordBreak get() = preferences.getBoolean(DISABLE_WORD_BREAK_PREF, languageDefaults.disableWordBreak)
+    private val disableTranslator get() = preferences.getBoolean(DISABLE_TRANSLATOR_PREF, languageDefaults.disableTranslator)
+    private val translateSynopsis get() = preferences.getBoolean(TRANSLATE_SYNOPSIS_PREF, languageDefaults.translateSynopsis)
     private val customUserAgent get() = preferences.getString(CUSTOM_UA_PREF, "")!!.trim()
 
     private val settings: Language
-        get() = language.copy(
+        get() = languageDefaults.copy(
             fontSize = fontSize,
             fontName = fontName,
             dialogBoxScale = dialogBoxScale,
@@ -325,7 +325,7 @@ abstract class Manhuarm :
     }
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
-        val language = language
+        val language = languageDefaults
         val i18n = Intl(
             language = language.lang,
             baseLanguage = "en",

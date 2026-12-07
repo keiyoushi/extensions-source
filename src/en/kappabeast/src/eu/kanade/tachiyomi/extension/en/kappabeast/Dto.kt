@@ -89,13 +89,13 @@ class ChapterData(
     private val createdAt: String?,
 ) {
     fun toSChapter(slug: String, documentId: String) = SChapter.create().apply {
-        val chapterNum = if (number % 1f == 0f) number.toInt() else number
-        url = "$slug/$number#$documentId"
+        val chapterNum = if (this@ChapterData.number % 1f == 0f) this@ChapterData.number.toInt() else this@ChapterData.number
+        url = "$slug/${this@ChapterData.number}#$documentId"
         name = buildString {
             append("Chapter $chapterNum")
             if (!title.isNullOrBlank() && title != "Chapter $chapterNum") append(" - $title")
         }
-        chapterNumber = number
+        chapterNumber = this@ChapterData.number
         dateUpload = Instant.tryParse(createdAt)
     }
 }

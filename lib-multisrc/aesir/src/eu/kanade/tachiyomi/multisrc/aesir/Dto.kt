@@ -51,9 +51,9 @@ class ComicDto(
         description = MarkdownDescription.Builder()
             .description(this@ComicDto.description)
             .field("Year", year?.toString())
-            .altTitles(altTitles)
+            .altTitles(this@ComicDto.altTitles)
             .build()
-        genre = (listOfNotNull(type?.lowercase()?.replaceFirstChar(Char::uppercase)) + genres.map { it.name })
+        genre = (listOfNotNull(type?.lowercase()?.replaceFirstChar(Char::uppercase)) + this@ComicDto.genres.map { it.name })
             .joinToString()
             .ifEmpty { null }
         status = when (this@ComicDto.status) {
@@ -85,10 +85,10 @@ class ChapterDto(
         name = buildString {
             if (isLocked) append("🔒 ")
             append("Chapter ")
-            append(number)
+            append(this@ChapterDto.number)
             title?.takeIf(String::isNotBlank)?.let { append(": ").append(it) }
         }
-        number.toFloatOrNull()?.let { chapterNumber = it }
+        this@ChapterDto.number.toFloatOrNull()?.let { chapterNumber = it }
         dateUpload = Instant.tryParse(publishedAt)
     }
 }
