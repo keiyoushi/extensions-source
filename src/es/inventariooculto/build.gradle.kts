@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Inventario Oculto"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.SAFE
     theme = "madara"
 
