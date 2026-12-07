@@ -10,30 +10,30 @@ import org.jsoup.Jsoup
 class SearchDto(
     private val title: String,
     private val url: String,
-    private val thumb: String? = null,
+    private val thumb: String?,
     @SerialName("post_type") val postType: String,
 ) {
-    fun toSManga() = SManga.create().apply {
-        title = Jsoup.parseBodyFragment(this@SearchDto.title).text()
-        url = this@SearchDto.url.toHttpUrl().encodedPath
-        thumbnailUrl = thumb
-    }
+    fun toSManga() = SManga(
+        url = url.toHttpUrl().encodedPath,
+        title = Jsoup.parseBodyFragment(title).body().text(),
+        thumbnailUrl = thumb,
+    )
 }
 
 @Serializable
 class EncryptedPayloadDto(
     val ciphertext: String,
-    val iv: String,
-    val salt: String? = null,
-    val cid: Long? = null,
-    val e: Long? = null,
-    val g: String? = null,
+    @SerialName("iv") val initVector: String,
+    val salt: String?,
+    @SerialName("cid") val chapterId: Long?,
+    @SerialName("e") val epoch: Long?,
+    @SerialName("g") val grant: String?,
 )
 
 @Serializable
 class InitMangaDataDto(
     @SerialName("decryption_key") val decryptionKey: String,
-    val nonce: String? = null,
+    val nonce: String?,
 )
 
 @Serializable
@@ -49,14 +49,14 @@ class ChapterKeyRequestDto(
 
 @Serializable
 class ChapterKeyResponseDto(
-    val key: String? = null,
-    val code: String? = null,
-    val data: ChapterKeyErrorDataDto? = null,
+    val key: String?,
+    val code: String?,
+    val data: ChapterKeyErrorDataDto?,
 )
 
 @Serializable
 class ChapterKeyErrorDataDto(
-    val token: String? = null,
+    val token: String?,
 )
 
 @Serializable
@@ -67,7 +67,7 @@ class ChapterListDto(
 
 @Serializable
 class ChapterDto(
-    val title: String? = null,
+    val title: String?,
     val number: Float,
     val slug: String,
     @SerialName("created_at") val createdAt: String,
@@ -95,7 +95,7 @@ class ImageKeyResponseDto(
 
 @Serializable
 class ImageKeyDto(
-    val k: String,
-    val s: String? = null,
-    val u: String,
+    @SerialName("k") val maskedKey: String,
+    @SerialName("s") val salt: String?,
+    @SerialName("u") val maskedUrls: String,
 )
