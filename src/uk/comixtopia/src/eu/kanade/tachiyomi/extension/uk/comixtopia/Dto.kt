@@ -60,7 +60,7 @@ class MangaFull(
         artist = publishers?.joinToString { it.name }
         genre = buildList {
             ageLimit?.let { add("$it+") }
-            genres?.map { it.name }?.let { addAll(it) }
+            this@MangaFull.genres?.map { it.name }?.let { addAll(it) }
         }.joinToString()
         status = when (this@MangaFull.status) {
             "ongoing" -> SManga.Status.ONGOING

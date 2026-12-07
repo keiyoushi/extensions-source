@@ -29,7 +29,7 @@ class ComicDto(
         url = slug
         title = this@ComicDto.title.trim()
         thumbnailUrl = images.firstOrNull { it.kind == "thumbnail" && it.size == "original" }?.url
-        genre = genres.joinToString { it.name }.ifEmpty { null }
+        genre = this@ComicDto.genres.joinToString { it.name }.ifEmpty { null }
         description = MarkdownDescription.Builder()
             .description(this@ComicDto.description)
             .field("Tags", tags.map { it.name.replace('_', ' ') })

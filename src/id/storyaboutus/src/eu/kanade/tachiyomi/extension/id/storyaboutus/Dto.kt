@@ -37,8 +37,8 @@ class ChapterDto(
 ) {
     fun toSChapter() = SChapter.create().apply {
         url = key
-        name = label ?: "Chapter ${number.toString().removeSuffix(".0")}"
-        chapterNumber = number
+        name = label ?: "Chapter ${this@ChapterDto.number.toString().removeSuffix(".0")}"
+        chapterNumber = this@ChapterDto.number
         dateUpload = uploadedAt
     }
 }

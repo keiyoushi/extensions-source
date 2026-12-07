@@ -125,8 +125,8 @@ abstract class VerComics : KeiSource() {
                         val slug = genre.attr("href").substringAfter("$baseUrl/$genreSuffix/").removeSuffix("/")
                         val newPair = Pair(text, slug)
 
-                        if (!genres.contains(newPair)) {
-                            genres += newPair
+                        if (!this@VerComics.genres.contains(newPair)) {
+                            this@VerComics.genres += newPair
                         }
 
                         text

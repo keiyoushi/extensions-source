@@ -51,7 +51,7 @@ class ToonDto(
         description = MarkdownDescription.Builder()
             .description(this@ToonDto.description)
             .build()
-        genre = genres?.joinToString { GENRES[it.type] ?: it.type }?.ifEmpty { null }
+        genre = this@ToonDto.genres?.joinToString { GENRES[it.type] ?: it.type }?.ifEmpty { null }
         status = when (isComplete) {
             true -> SManga.Status.COMPLETED
             false -> SManga.Status.ONGOING

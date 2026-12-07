@@ -62,7 +62,7 @@ class MangaDto(
         description = this@MangaDto.description?.replace(brRegex, "\n")?.trim()
         author = authors.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
-        genre = genres.joinToString()
+        genre = this@MangaDto.genres.joinToString()
         status = when (this@MangaDto.status) {
             "RELEASING" -> SManga.Status.ONGOING
             "FINISHED" -> SManga.Status.COMPLETED
@@ -93,11 +93,11 @@ class ChapterDto(
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
         url = "/read/$mangaSlug/$id"
         name = buildString {
-            append("Chapitre ").append(number)
+            append("Chapitre ").append(this@ChapterDto.number)
             title?.takeIf { it.isNotBlank() }?.let { append(" - ").append(it) }
         }
         dateUpload = Instant.tryParse(updatedAt)
-        chapterNumber = number.toFloatOrNull() ?: -1f
+        chapterNumber = this@ChapterDto.number.toFloatOrNull() ?: -1f
     }
 }
 

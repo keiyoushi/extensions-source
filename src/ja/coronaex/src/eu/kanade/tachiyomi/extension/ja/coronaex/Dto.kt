@@ -53,7 +53,7 @@ class TitleDetails(
             }
         }
 
-        genre = genres?.joinToString { it.name }
+        genre = this@TitleDetails.genres?.joinToString { it.name }
         thumbnailUrl = coverImageUrl
     }
 }

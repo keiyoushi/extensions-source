@@ -168,14 +168,14 @@ class EpisodeDto(
 ) {
     fun toSChapter(fanficSlug: String) = SChapter.create().apply {
         url = "/fanfics/$fanficSlug/episodes/${this@EpisodeDto.name}"
-        val label = "Episode $number"
+        val label = "Episode ${this@EpisodeDto.number}"
         val title = title?.trim().orEmpty()
         name = when {
             title.startsWith(label, ignoreCase = true) && title.getOrNull(label.length)?.isDigit() != true -> title
             title.isEmpty() -> label
             else -> "$label: $title"
         }
-        chapterNumber = number.toFloat()
+        chapterNumber = this@EpisodeDto.number.toFloat()
         dateUpload = lastReleasedAt?.toLong() ?: 0L
     }
 }

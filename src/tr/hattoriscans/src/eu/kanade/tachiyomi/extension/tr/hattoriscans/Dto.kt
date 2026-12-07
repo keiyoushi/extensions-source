@@ -69,7 +69,7 @@ class MangaDetailsDto(
         artist = artists.joinToString { it.name }.ifBlank { this@MangaDetailsDto.artist }
         genre = buildList {
             type?.let { add(it.replaceFirstChar(Char::uppercase)) }
-            genres.mapTo(this) { it.name }
+            this@MangaDetailsDto.genres.mapTo(this) { it.name }
         }.joinToString().ifBlank { null }
         description = MarkdownDescription.Builder()
             .rating(ratingAverage?.takeIf { ratingCount != 0 }, max = 5, votes = ratingCount)

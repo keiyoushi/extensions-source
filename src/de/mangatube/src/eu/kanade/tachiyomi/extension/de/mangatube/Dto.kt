@@ -136,13 +136,13 @@ class MangaChapter(
 ) {
     fun toSChapter(slug: String) = SChapter.create().apply {
         name = buildString {
-            if (volume > 0) {
+            if (this@MangaChapter.volume > 0) {
                 append("Vol. ")
-                append(volume.toString().removeSuffix(".0"))
+                append(this@MangaChapter.volume.toString().removeSuffix(".0"))
                 append(" ")
             }
             append("Ch. ")
-            append(number.toString().removeSuffix(".0"))
+            append(this@MangaChapter.number.toString().removeSuffix(".0"))
             if (subNumber > 0) {
                 append(".")
                 append(subNumber.toString().removeSuffix(".0"))

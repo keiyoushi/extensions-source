@@ -156,9 +156,9 @@ class Manga(
         artist = artists.joinToString { it.name }
         status = parseStatus(isLicensed, scanlateStatus.label, this@Manga.status.label)
         genre = type.label.ifBlank { "Манга" } + ", " + ageRestriction.label + ", " +
-            genres.joinToString { it.name.trim() } + ", " + tags.joinToString { it.name.trim() }
-        description = getOppositeLanguage(isEng, rusName, engName) + ratingStars(rating.average.toDouble()) + " " + rating.average +
-            " (голосов: " + rating.votes + ")\n" + otherNames.joinAltNames() + summary.parseSummary()
+            this@Manga.genres.joinToString { it.name.trim() } + ", " + tags.joinToString { it.name.trim() }
+        description = getOppositeLanguage(isEng, rusName, engName) + ratingStars(this@Manga.rating.average.toDouble()) + " " + this@Manga.rating.average +
+            " (голосов: " + this@Manga.rating.votes + ")\n" + otherNames.joinAltNames() + summary.parseSummary()
     }
 
     private fun parseStatus(isLicensed: Boolean, statusTranslate: String, statusTitle: String): SManga.Status = when {
@@ -290,13 +290,13 @@ class Chapter(
 
         return SChapter.create().apply {
             val paidChapterTitle = if (!getIsMangaOpen(branchId)) "$$ " else ""
-            val chapterName = paidChapterTitle + "Том $volume. Глава $number"
+            val chapterName = paidChapterTitle + "Том ${this@Chapter.volume}. Глава ${this@Chapter.number}"
             name = if (this@Chapter.name.isNullOrBlank()) chapterName else "$chapterName - ${this@Chapter.name}"
             val branchStr = if (branchId != null) "&branch_id=$branchId" else ""
-            url = "/$slugUrl/chapter?$branchStr&volume=$volume&number=$number"
+            url = "/$slugUrl/chapter?$branchStr&volume=${this@Chapter.volume}&number=${this@Chapter.number}"
             scanlator = getTeamName(branchId) ?: if (isScanUser) getUserName(branchId) else null
             dateUpload = Instant.tryParse(first(branchId)?.createdAt)
-            chapterNumber = number.toFloat()
+            chapterNumber = this@Chapter.number.toFloat()
         }
     }
 }

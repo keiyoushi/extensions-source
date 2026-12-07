@@ -54,7 +54,7 @@ class MangaListDto(
         title = this@MangaListDto.title
         thumbnailUrl = cover?.toCoverUrl()
         author = authors.joinToString().ifEmpty { null }
-        genre = genreList(demographic, genres)
+        genre = genreList(demographic, this@MangaListDto.genres)
         status = this@MangaListDto.status.toStatus()
     }
 }
@@ -84,7 +84,7 @@ class MangaDetailDto(
         thumbnailUrl = cover?.toCoverUrl()
         author = authors.joinToString { it.name }.ifEmpty { null }
         artist = artists.joinToString { it.name }.ifEmpty { null }
-        genre = genreList(demographic, genres.map { it.name })
+        genre = genreList(demographic, this@MangaDetailDto.genres.map { it.name })
         description = buildList {
             synopses.firstOrNull()?.let { add(it.synopsis) }
             val altTitles = titles.map { it.title }.distinct() - this@MangaDetailDto.title

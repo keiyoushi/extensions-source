@@ -57,7 +57,7 @@ class MangaDto(
             "completed" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
-        genre = (categories + genres).map { it.name }.distinct().joinToString()
+        genre = (categories + this@MangaDto.genres).map { it.name }.distinct().joinToString()
         author = authors.joinToString { it.name }
     }
 }
@@ -81,7 +81,7 @@ class ChapterDto(
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
         url = "/read/$mangaSlug/$slug"
-        val numberStr = number.jsonPrimitive.contentOrNull ?: number.toString()
+        val numberStr = this@ChapterDto.number.jsonPrimitive.contentOrNull ?: this@ChapterDto.number.toString()
         name = "Bölüm $numberStr" + (if (title.isNullOrBlank()) "" else ": $title")
         chapterNumber = numberStr.toFloatOrNull() ?: -1f
         dateUpload = Instant.tryParse(publishedAt)

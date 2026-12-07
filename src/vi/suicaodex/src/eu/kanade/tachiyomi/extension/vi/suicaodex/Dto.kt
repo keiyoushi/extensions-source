@@ -91,15 +91,15 @@ class ChapterDto(
     fun toSChapter(): SChapter = SChapter.create().apply {
         url = this@ChapterDto.id
         name = buildString {
-            volume?.let { append("Vol. $it ") }
-            number?.let { append("Ch. $it") }
+            this@ChapterDto.volume?.let { append("Vol. $it ") }
+            this@ChapterDto.number?.let { append("Ch. $it") }
             title?.takeIf { it.isNotBlank() }?.let {
                 if (isNotEmpty()) append(" - ")
                 append(it)
             }
             if (isEmpty()) append("Chapter")
         }
-        chapterNumber = number?.toFloatOrNull() ?: -1f
+        chapterNumber = this@ChapterDto.number?.toFloatOrNull() ?: -1f
         dateUpload = Instant.tryParse(publishedAt)
         scanlator = groups.joinToString { it.name }.ifEmpty { null }
     }

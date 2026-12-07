@@ -61,7 +61,7 @@ class MangaDto(
             .info((anioLanzamiento ?: releaseYear)?.stringOrNull?.let { "Año: $it" })
             // The site prints "None" for series without a synopsis
             .description(descripcion?.takeUnless { it == "None" })
-            .altTitles(listOfNotNull(nombreAlt1, nombreAlt2, alternativeNames) + altTitles.orEmpty(), "Nombres alternativos")
+            .altTitles(listOfNotNull(nombreAlt1, nombreAlt2, alternativeNames) + this@MangaDto.altTitles.orEmpty(), "Nombres alternativos")
             .build()
         status = when (estado?.lowercase()) {
             "curso", "ongoing" -> SManga.Status.ONGOING

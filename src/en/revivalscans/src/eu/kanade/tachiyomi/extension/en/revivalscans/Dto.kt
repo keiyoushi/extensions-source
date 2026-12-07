@@ -57,7 +57,7 @@ class ManhwaDto(
         this.description = this@ManhwaDto.description
         this.author = this@ManhwaDto.author
         this.artist = this@ManhwaDto.artist
-        this.genre = genres?.joinToString(", ")
+        this.genre = this@ManhwaDto.genres?.joinToString(", ")
         this.status = parseStatus(this@ManhwaDto.status)
         initialized = true
     }
@@ -82,9 +82,9 @@ class ChapterDto(
 
     fun toSChapter(seriesId: String) = SChapter.create().apply {
         url = "/read/$seriesId/$id"
-        val chapterName = title ?: "Chapter ${number.toString().removeSuffix(".0")}"
+        val chapterName = title ?: "Chapter ${this@ChapterDto.number.toString().removeSuffix(".0")}"
         name = if (isPremium) "🔒 $chapterName" else chapterName
-        chapterNumber = number
+        chapterNumber = this@ChapterDto.number
         dateUpload = Instant.tryParse(releaseDate)
     }
 }

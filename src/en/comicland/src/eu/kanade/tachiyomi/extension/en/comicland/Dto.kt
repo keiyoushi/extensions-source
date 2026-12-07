@@ -54,7 +54,7 @@ class ComicDetailDto(
         description = this@ComicDetailDto.description
         author = authors?.joinToString { it.name }
         artist = artists?.joinToString { it.name }
-        genre = genres?.joinToString { it.name }
+        genre = this@ComicDetailDto.genres?.joinToString { it.name }
         initialized = true
     }
 }

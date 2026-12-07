@@ -56,7 +56,7 @@ class SeriesDetailsDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         title = this@SeriesDetailsDto.title
         thumbnailUrl = coverImage?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
-        genre = genres.joinToString { it.name }.ifEmpty { null }
+        genre = this@SeriesDetailsDto.genres.joinToString { it.name }.ifEmpty { null }
         description = MarkdownDescription.Builder()
             .description(this@SeriesDetailsDto.description)
             .field("Type", type?.lowercase()?.replaceFirstChar(Char::uppercase))
@@ -87,12 +87,12 @@ class ChapterDto(
     private val publishedAt: String? = null,
 ) {
     fun toSChapter(seriesSlug: String) = SChapter.create().apply {
-        val chapterNumber = number.toString().removeSuffix(".0")
+        val chapterNumber = this@ChapterDto.number.toString().removeSuffix(".0")
         url = "/series/comic/$seriesSlug/chapter/$chapterNumber"
         val chapterName = title?.replace(SPACES, " ")?.takeIf { it.isNotBlank() } ?: "Chapter $chapterNumber"
         // Locked chapters are sold for coins on the site, and some are freed later
         name = if (hasAccess) chapterName else "🔒 $chapterName"
-        this.chapterNumber = number
+        this.chapterNumber = this@ChapterDto.number
         dateUpload = Instant.tryParse(publishedAt)
     }
 }

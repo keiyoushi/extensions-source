@@ -100,7 +100,7 @@ class Chapter(
     fun toSChapter() = SChapter.create().apply {
         // old urls compatibility
         url = "/$slug/"
-        name = "Chapter $number"
+        name = "Chapter ${this@Chapter.number}"
         dateUpload = updatedAt.time * 1000
     }
 }

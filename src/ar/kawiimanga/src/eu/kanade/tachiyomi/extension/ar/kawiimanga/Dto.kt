@@ -44,9 +44,9 @@ class Manga(
         author = this@Manga.author.takeIfValid()
         artist = this@Manga.artist.takeIfValid()
         description = MarkdownDescription.Builder()
-            .rating(rating?.takeIf { it > 0 }, max = 5)
+            .rating(this@Manga.rating?.takeIf { it > 0 }, max = 5)
             .description(this@Manga.description)
-            .altTitles((listOfNotNull(titleAr) + altTitles).filterNot { it.equals(title, ignoreCase = true) })
+            .altTitles((listOfNotNull(titleAr) + this@Manga.altTitles).filterNot { it.equals(title, ignoreCase = true) })
             .build()
         genre = getGenres()
         status = getStatus()
@@ -82,11 +82,11 @@ class Chapter(
 ) {
 
     fun toSChapter(slug: String) = SChapter.create().apply {
-        val numberText = number.toString().removeSuffix(".0")
+        val numberText = this@Chapter.number.toString().removeSuffix(".0")
         url = "$slug/$numberText"
         val baseName = "الفصل $numberText"
         name = if (title == baseName) baseName else "$baseName - $title"
-        chapterNumber = number
+        chapterNumber = this@Chapter.number
         dateUpload = Instant.tryParse(createdAt)
         memo = buildJsonObject { put("id", id) }
     }

@@ -265,7 +265,7 @@ abstract class MikoRoku : KeiSource() {
     private fun FirestoreDocument.toManga(): MangaDto = JsonObject(fields + ("slug" to JsonPrimitive(id))).parseAs()
 
     private fun ChapterRow.toSChapter(slug: String, pagesChapterId: String?) = SChapter.create().apply {
-        url = "$slug/$number"
+        url = "$slug/${this@toSChapter.number}"
         name = this@toSChapter.name
         dateUpload = date
         memo = buildJsonObject {

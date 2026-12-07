@@ -44,7 +44,7 @@ class Series(
         author = this@Series.author
         artist = this@Series.artist
         description = MarkdownDescription.Builder()
-            .rating(rating?.takeIf { it > 0 })
+            .rating(this@Series.rating?.takeIf { it > 0 })
             .info(publisher)
             .description(summary?.let { Jsoup.parseBodyFragment(it).body() })
             .altTitles(listOfNotNull(alternativeTitle))
@@ -55,7 +55,7 @@ class Series(
                 ),
             )
             .build()
-        genre = (listOfNotNull(type) + genres + listOfNotNull("Adult".takeIf { isAdult })).distinct().joinToString().ifEmpty { null }
+        genre = (listOfNotNull(type) + this@Series.genres + listOfNotNull("Adult".takeIf { isAdult })).distinct().joinToString().ifEmpty { null }
         status = when (this@Series.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

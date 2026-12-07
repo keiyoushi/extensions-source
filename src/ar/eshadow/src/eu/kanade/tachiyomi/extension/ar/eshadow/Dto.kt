@@ -61,9 +61,9 @@ class Chapter(
     fun toSChapter() = SChapter.create().apply {
         url = id!!
         name = buildString {
-            append("الفصل ", number, title?.let { " - $it" } ?: "")
+            append("الفصل ", this@Chapter.number, title?.let { " - $it" } ?: "")
         }
-        chapterNumber = number.toFloat()
+        chapterNumber = this@Chapter.number.toFloat()
         dateUpload = Instant.tryParse(publishedAt)
         memo = buildJsonObject {
             put("pages", images.toJsonElement())

@@ -89,7 +89,7 @@ class SeriesDto(
         thumbnailUrl = coverUrl?.resolveCover(baseUrl)
         author = creators.filter { it.role == "writer" }.map { it.name }.distinct().joinToString().ifEmpty { null }
         artist = creators.filter { it.role == "artist" }.map { it.name }.distinct().joinToString().ifEmpty { null }
-        genre = (listOfNotNull(categoryName) + genres).distinct().joinToString().ifEmpty { null }
+        genre = (listOfNotNull(categoryName) + this@SeriesDto.genres).distinct().joinToString().ifEmpty { null }
         description = MarkdownDescription.Builder()
             .info(publicationYear?.toString(), publisher)
             .description(synopsis)
@@ -154,7 +154,7 @@ class SearchIssueDto(
         title = name
         thumbnailUrl = coverUrl?.resolveCover(baseUrl)
         author = creators.distinct().joinToString().ifEmpty { null }
-        genre = (listOfNotNull(category) + genres).distinct().joinToString().ifEmpty { null }
+        genre = (listOfNotNull(category) + this@SearchIssueDto.genres).distinct().joinToString().ifEmpty { null }
         description = MarkdownDescription.Builder()
             .info(publisher)
             .build()

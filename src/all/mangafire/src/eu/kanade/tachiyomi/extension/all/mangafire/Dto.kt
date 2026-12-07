@@ -72,15 +72,15 @@ class MangaDetailsDto(
         author = authors?.joinToString { it.title }
         artist = artists?.joinToString { it.title }
         description = MarkdownDescription.Builder()
-            .rating(rating?.takeIf { (ratingCount ?: 0) > 0 }, votes = ratingCount)
+            .rating(this@MangaDetailsDto.rating?.takeIf { (ratingCount ?: 0) > 0 }, votes = ratingCount)
             .info(year?.toString())
             .description(synopsisHtml?.let { Jsoup.parseBodyFragment(it).body() })
-            .altTitles(altTitles.orEmpty())
+            .altTitles(this@MangaDetailsDto.altTitles.orEmpty())
             .links((links as? JsonObject).orEmpty().mapNotNull { (key, url) -> LINK_NAMES[key]?.let { it to url.string } })
             .build()
         genre = buildList {
             type?.replaceFirstChar { it.uppercase() }?.let { add(it) }
-            genres?.forEach { add(it.title) }
+            this@MangaDetailsDto.genres?.forEach { add(it.title) }
             demographics?.forEach { add(it.title) }
             themes?.forEach { add(it.title) }
         }.joinToString()
@@ -119,9 +119,9 @@ class VolumeDto(
 ) {
     fun toSChapter(mangaUrl: String): SChapter = SChapter.create().apply {
         url = "$mangaUrl/volume/$id"
-        chapterNumber = number.toFloat()
+        chapterNumber = this@VolumeDto.number.toFloat()
         name = buildString {
-            append("Vol. $number")
+            append("Vol. ${this@VolumeDto.number}")
             if (!this@VolumeDto.name.isNullOrBlank()) {
                 append(" - ")
                 append(this@VolumeDto.name)
@@ -139,9 +139,9 @@ class ChapterDto(
     private val type: String? = null,
 ) {
     fun toSChapter(mangaUrl: String, langCode: String): SChapter = SChapter.create().apply {
-        val numberText = number.toString().removeSuffix(".0")
+        val numberText = this@ChapterDto.number.toString().removeSuffix(".0")
         url = "$mangaUrl/$id-chapter-$numberText-$langCode"
-        chapterNumber = number
+        chapterNumber = this@ChapterDto.number
         name = buildString {
             append("Ch. $numberText")
             if (!this@ChapterDto.name.isNullOrBlank()) {

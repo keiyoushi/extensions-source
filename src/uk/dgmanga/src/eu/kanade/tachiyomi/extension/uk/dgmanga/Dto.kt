@@ -34,7 +34,7 @@ class SearchResponseTitlesDto(
     fun toSManga(ignoredGenres: Set<String>): SManga? = SManga.create().apply {
         // Hide manga by genres in Settings
         if (ignoredGenres.isNotEmpty()) {
-            if (genres.any { it in ignoredGenres }) return null
+            if (this@SearchResponseTitlesDto.genres.any { it in ignoredGenres }) return null
         }
         // hide novels
         if (type == "novel") return null
@@ -73,7 +73,7 @@ class SMangaDto(
         genre = buildList {
             ageRating?.let { add(it) }
             add(mangaType(type))
-            genres?.map { it }?.let { addAll(it) }
+            this@SMangaDto.genres?.map { it }?.let { addAll(it) }
             tags?.map { it }?.let { addAll(it) }
         }.joinToString()
         status = when (translationStatus) {

@@ -108,7 +108,7 @@ class ChapterResponseList(
         val titleCheck = if (title in invalidTitles || title.contains("Розділ", ignoreCase = true)) "" else " $title"
         return SChapter.create().apply {
             url = id // old format: "$baseUrl/read/$id/$mangaId"
-            name = "${prefix}Том $volume - Розділ $chapterNum$suffix$titleCheck"
+            name = "${prefix}Том ${this@ChapterResponseList.volume} - Розділ $chapterNum$suffix$titleCheck"
             chapterNumber = if (subChapterNum == 0) {
                 chapterNum.toFloat()
             } else {

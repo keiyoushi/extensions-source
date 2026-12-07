@@ -20,7 +20,7 @@ class ChapterDto(
     fun toSChapter(date: Long) = SChapter.create().apply {
         this.url = this@ChapterDto.url.toHttpUrl().encodedPath
         name = title
-        chapterNumber = number.toFloat()
+        chapterNumber = this@ChapterDto.number.toFloat()
         dateUpload = date
     }
 }

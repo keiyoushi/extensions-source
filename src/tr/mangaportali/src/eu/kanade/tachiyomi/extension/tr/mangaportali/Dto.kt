@@ -32,7 +32,7 @@ class SeriesDto(
         title = this@SeriesDto.title
         thumbnailUrl = coverImageUrl
         description = this@SeriesDto.description?.trim()?.ifBlank { null }
-        genre = (genres.map { it.genre.name } + tags.map { it.tag.name })
+        genre = (this@SeriesDto.genres.map { it.genre.name } + tags.map { it.tag.name })
             .distinct()
             .joinToString()
             .ifBlank { null }
@@ -69,7 +69,7 @@ class ChapterDto(
             put("slug", slug)
         }
         name = title
-        chapterNumber = number
+        chapterNumber = this@ChapterDto.number
         dateUpload = Instant.tryParse(publishedAt)
     }
 }

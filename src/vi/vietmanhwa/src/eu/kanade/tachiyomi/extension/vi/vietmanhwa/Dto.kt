@@ -65,7 +65,7 @@ class MangaDetailsDto(
         title = this@MangaDetailsDto.title
         thumbnailUrl = poster
         author = authorNames.joinToString().ifEmpty { null }
-        genre = genres.map { genreNames[it] ?: it }.joinToString().ifEmpty { null }
+        genre = this@MangaDetailsDto.genres.map { genreNames[it] ?: it }.joinToString().ifEmpty { null }
         status = when (userStatus) {
             0 -> SManga.Status.ONGOING
             1 -> SManga.Status.COMPLETED

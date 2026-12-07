@@ -199,7 +199,7 @@ class ChapterNode(
         url = slug
         name = lock + this@ChapterNode.name
         dateUpload = Instant.tryParse(opendAt)
-        chapterNumber = number ?: -1f
+        chapterNumber = this@ChapterNode.number ?: -1f
         memo = buildJsonObject {
             put("type", type)
         }

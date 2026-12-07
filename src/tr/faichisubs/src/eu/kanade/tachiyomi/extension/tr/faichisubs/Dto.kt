@@ -77,7 +77,7 @@ class SeriesDetailsDto(
         url = "/detay/$pathKey"
         title = shown
         thumbnailUrl = coverImage
-        genre = genres.joinToString().ifEmpty { null }
+        genre = this@SeriesDetailsDto.genres.joinToString().ifEmpty { null }
         status = when (this@SeriesDetailsDto.status) {
             "RELEASING" -> SManga.Status.ONGOING
             "FINISHED" -> SManga.Status.COMPLETED

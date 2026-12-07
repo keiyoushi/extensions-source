@@ -31,7 +31,7 @@ class BookDto(
         artist = this@BookDto.artist
         description = synopsis
         status = parseStatus(this@BookDto.status)
-        genre = genres?.mapNotNull { it.genre?.nama }?.joinToString()
+        genre = this@BookDto.genres?.mapNotNull { it.genre?.nama }?.joinToString()
     }
 
     private fun parseStatus(status: String?) = when (status?.lowercase()) {

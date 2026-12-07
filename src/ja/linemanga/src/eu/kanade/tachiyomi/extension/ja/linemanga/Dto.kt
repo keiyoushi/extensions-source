@@ -131,7 +131,7 @@ class Rows(
         url = id
         name = lock + chapterName
         // The site counts volumes from zero.
-        chapterNumber = volume + 1f
+        chapterNumber = this@Rows.volume + 1f
         dateUpload = dateFormat.tryParseDate(permitStart, JST)
     }
 }

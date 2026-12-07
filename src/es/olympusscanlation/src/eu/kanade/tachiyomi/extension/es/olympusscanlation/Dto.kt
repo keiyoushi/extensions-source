@@ -56,7 +56,7 @@ class MangaDto(
     fun toSMangaDetails() = toSManga().apply {
         description = summary
         status = parseStatus()
-        genre = genres?.joinToString { it.name.trim() }
+        genre = this@MangaDto.genres?.joinToString { it.name.trim() }
     }
 
     private fun parseStatus(): SManga.Status {

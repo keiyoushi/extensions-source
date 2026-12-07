@@ -58,7 +58,7 @@ class MangaDto(
                 }
             }
         }
-        genre = genres?.joinToString { it.name }
+        genre = this@MangaDto.genres?.joinToString { it.name }
         status = when (this@MangaDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -86,7 +86,7 @@ class ChapterDto(
         // val isLocked = releaseTime > 0L && (System.currentTimeMillis() - releaseTime < 2 * 60 * 60 * 1000L)
         // name = if (isLocked) "🔒 $title" else title
         name = title
-        chapterNumber = number.toFloatOrNull() ?: -1f
+        chapterNumber = this@ChapterDto.number.toFloatOrNull() ?: -1f
         dateUpload = releaseTime
     }
 }

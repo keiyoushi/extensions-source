@@ -67,11 +67,11 @@ class ChapterItem(
 ) {
     fun toSChapter(): SChapter = SChapter.create().apply {
         url = "/v2/chapters/$id"
-        name = number?.toString()?.removeSuffix(".0")
+        name = this@ChapterItem.number?.toString()?.removeSuffix(".0")
             ?: numberText
             ?: title
             ?: throw IllegalArgumentException("Chapter name missing")
-        chapterNumber = number?.toFloat() ?: 0F
+        chapterNumber = this@ChapterItem.number?.toFloat() ?: 0F
         dateUpload = date?.let { Instant.parseOrNull(it)?.toEpochMilliseconds() } ?: 0L
         scanlator = groupName
     }

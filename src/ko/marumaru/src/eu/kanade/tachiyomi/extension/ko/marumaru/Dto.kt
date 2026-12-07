@@ -46,7 +46,7 @@ class WorkDto(
             .info(platform)
             .description(synopsis)
             .build()
-        genre = genres?.joinItems(GENRE_SEPARATOR)
+        genre = this@WorkDto.genres?.joinItems(GENRE_SEPARATOR)
         status = when (this@WorkDto.status) {
             "SERIALIZING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED
@@ -98,8 +98,8 @@ class EpisodeDto(
     fun toSChapter(mangaUrl: String) = SChapter.create().apply {
         url = "$mangaUrl/$id"
         // The site names an untitled episode after its number
-        name = title?.replace(SPACES, " ")?.trim()?.ifEmpty { null } ?: "${number.toString().removeSuffix(".0")}화"
-        chapterNumber = number
+        name = title?.replace(SPACES, " ")?.trim()?.ifEmpty { null } ?: "${this@EpisodeDto.number.toString().removeSuffix(".0")}화"
+        chapterNumber = this@EpisodeDto.number
         dateUpload = Instant.tryParse(publishedAt)
     }
 

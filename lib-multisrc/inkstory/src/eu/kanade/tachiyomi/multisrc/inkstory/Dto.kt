@@ -102,7 +102,7 @@ class BookDto(
             .field("Журнал", relations.publishers("MAGAZINE"))
             .field("Издатель", relations.publishers("PUBLISHER"))
             .altTitles((name.all + altNames.map { it.name }).filterNot { it == title }, "Другие названия")
-            .links(externalLinks.mapNotNull { link -> link.toHttpUrlOrNull()?.let { it.trackerName() to link } }, "Внешние трекеры")
+            .links(this@BookDto.externalLinks.mapNotNull { link -> link.toHttpUrlOrNull()?.let { it.trackerName() to link } }, "Внешние трекеры")
             .build()
     }
 }
@@ -193,8 +193,8 @@ class ChapterDto(
 
     fun toSChapter(slug: String) = SChapter.create().apply {
         url = id
-        name = listOfNotNull(volume?.let { "Том ${it.toString().removeSuffix(".0")}" }, title).joinToString(" ")
-        chapterNumber = number.toFloat()
+        name = listOfNotNull(this@ChapterDto.volume?.let { "Том ${it.toString().removeSuffix(".0")}" }, title).joinToString(" ")
+        chapterNumber = this@ChapterDto.number.toFloat()
         dateUpload = Instant.tryParse(createdAt)
         scanlator = publisherNames
         memo = buildJsonObject { put("slug", slug) }

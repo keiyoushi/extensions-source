@@ -84,7 +84,7 @@ class DetailsResponse(
                 append("\n\n18+")
             }
         }
-        genre = genres?.joinToString { it.name }
+        genre = this@DetailsResponse.genres?.joinToString { it.name }
         status = when (this@DetailsResponse.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

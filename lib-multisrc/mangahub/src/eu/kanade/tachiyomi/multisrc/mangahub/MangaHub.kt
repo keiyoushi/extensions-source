@@ -236,7 +236,7 @@ abstract class MangaHub : KeiSource() {
         title = this@toSManga.title!!
         author = this@toSManga.author
         artist = this@toSManga.artist
-        genre = genres
+        genre = this@toSManga.genres
         thumbnailUrl = image?.takeIf(String::isNotBlank)?.let { image -> "$baseThumbCdnUrl/$image" }
         status = when (this@toSManga.status) {
             "ongoing" -> SManga.Status.ONGOING

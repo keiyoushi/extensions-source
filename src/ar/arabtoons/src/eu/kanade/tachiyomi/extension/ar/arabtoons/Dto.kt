@@ -63,7 +63,7 @@ class MangaDetailsDto(
             this@MangaDetailsDto.description,
             alternativeTitle?.let { "Alternative Names: $it" },
         ).joinToString("\n\n").ifEmpty { null }
-        genre = genres.joinToString { it.name }.ifEmpty { null }
+        genre = this@MangaDetailsDto.genres.joinToString { it.name }.ifEmpty { null }
         status = when (this@MangaDetailsDto.status) {
             1 -> SManga.Status.ONGOING
             2 -> SManga.Status.COMPLETED
@@ -91,10 +91,10 @@ class ChapterDto(
         url = "$mangaSlug/$slug"
         name = buildString {
             append("الفصل ")
-            append(number.toString().removeSuffix(".0"))
+            append(this@ChapterDto.number.toString().removeSuffix(".0"))
             title?.let { append(" - ", it) }
         }
-        chapterNumber = number
+        chapterNumber = this@ChapterDto.number
         dateUpload = Instant.tryParse(date)
     }
 }

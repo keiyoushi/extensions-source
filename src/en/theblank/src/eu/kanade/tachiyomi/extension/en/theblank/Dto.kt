@@ -55,7 +55,7 @@ class SeriesDto(
         thumbnailUrl = cover?.let { "http://$LOOPBACK_HOST/series/$uid/cover?v=${it.version}" }
         author = authors.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
-        genre = (listOfNotNull(type) + genres).joinToString()
+        genre = (listOfNotNull(type) + this@SeriesDto.genres).joinToString()
         status = when (this@SeriesDto.status) {
             "ongoing", "upcoming" -> SManga.Status.ONGOING
             "finished" -> SManga.Status.COMPLETED

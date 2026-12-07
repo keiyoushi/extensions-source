@@ -35,7 +35,7 @@ class MangaItem(
         url = slug
         title = this@MangaItem.title
         thumbnailUrl = coverUrl
-        genres?.let { genre = (listOf(type) + it).distinct().joinToString() }
+        this@MangaItem.genres?.let { genre = (listOf(type) + it).distinct().joinToString() }
         status = parseStatus(this@MangaItem.status)
         memo = buildJsonObject { put(MEMO_TYPE, type) }
     }
@@ -66,7 +66,7 @@ class MangaDetails(
         title = this@MangaDetails.title
         author = mangakas.joinToString().ifEmpty { null }
         thumbnailUrl = coverUrl
-        genre = (listOfNotNull(type, demographic) + genres).distinct().joinToString()
+        genre = (listOfNotNull(type, demographic) + this@MangaDetails.genres).distinct().joinToString()
         status = parseStatus(this@MangaDetails.status)
         description = buildString {
             val info = listOfNotNull(
@@ -107,13 +107,13 @@ class Scan(
     @SerialName("published_at") private val publishedAt: String?,
 ) {
     fun toSChapter(slug: String, type: String) = SChapter.create().apply {
-        url = "$slug/${kind.lowercase()}-$number"
-        name = "$kind $number"
+        url = "$slug/${kind.lowercase()}-${this@Scan.number}"
+        name = "$kind ${this@Scan.number}"
         dateUpload = Instant.tryParse(publishedAt ?: createdAt)
         memo = buildJsonObject {
             put(MEMO_TYPE, type)
             put(MEMO_SLUG, slug)
-            put(MEMO_NUMBER, number)
+            put(MEMO_NUMBER, this@Scan.number)
         }
     }
 }

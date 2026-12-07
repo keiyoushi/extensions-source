@@ -81,7 +81,7 @@ class MangaPopularRaw(
                 .trim()
             append(plainText)
         }
-        genre = genres.joinToString { it.name }
+        genre = this@MangaPopularRaw.genres.joinToString { it.name }
         status = SManga.Status.UNKNOWN
         thumbnailUrl = image
     }
@@ -108,7 +108,7 @@ class MangaLatestRaw(
             }
             trimEnd()
         }
-        genre = genres.joinToString { it.name }
+        genre = this@MangaLatestRaw.genres.joinToString { it.name }
         status = SManga.Status.UNKNOWN
         thumbnailUrl = image
     }
@@ -178,7 +178,7 @@ class DetailsRaw(
                 .trim()
             append(plainText)
         }
-        genre = genres.joinToString { it.name }
+        genre = this@DetailsRaw.genres.joinToString { it.name }
         status = when (this@DetailsRaw.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

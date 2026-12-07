@@ -134,7 +134,7 @@ abstract class RizzComic : MangaThemesiaAlt() {
                 genre = buildList {
                     add(comic.type?.capitalize())
                     comic.genreIds?.onEach { gId ->
-                        add(genres.firstOrNull { it.second == gId }?.first)
+                        add(genreOptions.firstOrNull { it.second == gId }?.first)
                     }
                 }.filterNotNull().joinToString()
                 initialized = true

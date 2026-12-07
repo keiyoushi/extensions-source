@@ -37,7 +37,7 @@ class EntryDto(
         genre = tags.joinToString().ifEmpty { null }
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .altTitles(altTitles)
+            .altTitles(this@EntryDto.altTitles)
             .build()
         status = this@EntryDto.status.orEmpty().lowercase().let {
             when {

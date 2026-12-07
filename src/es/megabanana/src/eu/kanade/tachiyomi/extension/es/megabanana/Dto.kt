@@ -78,7 +78,7 @@ class ReaderChapterDto(
     val title: String,
 ) {
     fun toSChapter(postId: String) = SChapter.create().apply {
-        url = "$postId/$number"
+        url = "$postId/${this@ReaderChapterDto.number}"
         name = title
     }
 }

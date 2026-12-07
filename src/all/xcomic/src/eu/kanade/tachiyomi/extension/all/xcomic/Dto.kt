@@ -237,8 +237,8 @@ class ComicNode(
             genre = buildSet {
                 (work?.type ?: work?.typeId ?: type)?.let { add(it.toTitleCase()) }
                 (work?.demographicIds ?: demographics)?.forEach { add(it.toTitleCase()) }
-                (work?.contentRating ?: contentRating)?.let { add(it.toTitleCase()) }
-                (work?.genreIds ?: genres)?.forEach { add(it.toTitleCase()) }
+                (work?.contentRating ?: this@ComicNode.contentRating)?.let { add(it.toTitleCase()) }
+                (work?.genreIds ?: this@ComicNode.genres)?.forEach { add(it.toTitleCase()) }
                 work?.formatIds?.forEach { add(it.toTitleCase()) }
             }.joinToString()
 
@@ -263,7 +263,7 @@ class ComicNode(
                 }
 
                 val metadata = buildList {
-                    val original = work?.originalLanguage ?: originalLanguage
+                    val original = work?.originalLanguage ?: this@ComicNode.originalLanguage
                     original?.let { add("**Original**: ${languageName(it)}") }
                     val translated = work?.translatedLanguages?.filterNotNull()?.takeIf { it.isNotEmpty() }
                         ?: listOfNotNull(translatedLanguage)

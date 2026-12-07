@@ -61,9 +61,9 @@ class ChapterDto(
     fun toSChapter() = SChapter.create().apply {
         url = "$mangaId/episodes/$id"
         name = buildString {
-            if (number != null) {
+            if (this@ChapterDto.number != null) {
                 append("الفصل ")
-                append(number.toString().removeSuffix(".0"))
+                append(this@ChapterDto.number.toString().removeSuffix(".0"))
                 if (!title.isNullOrBlank()) {
                     append(" - ")
                 }
@@ -75,7 +75,7 @@ class ChapterDto(
                 append("الفصل")
             }
         }
-        chapterNumber = number ?: -1f
+        chapterNumber = this@ChapterDto.number ?: -1f
         dateUpload = Instant.parseOrNull(createdAt)?.toEpochMilliseconds() ?: 0L
     }
 }

@@ -135,7 +135,7 @@ abstract class MangaFlix : KeiSource() {
         title = name
         thumbnailUrl = poster?.default_url
         description = this@toSManga.description
-        genre = genres.joinToString { it.name }
+        genre = this@toSManga.genres.joinToString { it.name }
         url = "/br/manga/$_id"
     }
 
