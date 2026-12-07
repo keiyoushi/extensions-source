@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "RidiBooks"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.MIXED
 
     source {

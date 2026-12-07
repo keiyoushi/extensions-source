@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "PornPics"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.NSFW
 
     listOf("en", "zh", "es", "de", "fr", "it", "ru", "ja").forEach { langCode ->
