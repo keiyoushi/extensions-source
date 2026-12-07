@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "MintManga"
-    versionCode = 47
+    versionCode = 48
     contentWarning = ContentWarning.MIXED
     theme = "grouple"
 
