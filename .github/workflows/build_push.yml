@@ -107,9 +107,20 @@ jobs:
           extension=$(find src -mindepth 2 -maxdepth 2 -type d | sort | head -n 1)
           MODULES+=(":${extension//\//:}")
 
+          # Extensions with their own dependencies or unit tests, so that PR builds find those cached too
+          for dir in src/*/*; do
+            if [ -d "$dir/test" ] || grep -qE '^\s*(implementation|compileOnly|api)\(("|libs\.)' "$dir/build.gradle.kts"; then
+              MODULES+=(":${dir//\//:}")
+            fi
+          done
+
           TASKS=()
           for module in "${MODULES[@]}"; do
             TASKS+=("${module}:assembleRelease" "${module}:lintRelease")
+            dir="${module#:}"
+            if [ "$module" = ":core" ] || [ -d "${dir//://}/test" ]; then
+              TASKS+=("${module}:testDebugUnitTest")
+            fi
           done
           ./gradlew "${TASKS[@]}"
 
