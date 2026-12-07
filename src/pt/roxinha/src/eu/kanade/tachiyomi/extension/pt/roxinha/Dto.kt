@@ -3,69 +3,94 @@ package eu.kanade.tachiyomi.extension.pt.roxinha
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import kotlin.time.Instant
 
 @Serializable
-class LoginRequestDto(
-    private val email: String,
-    private val password: String,
-    private val rememberMe: Boolean = true,
-)
-
-@Serializable
-class LoginResponseDto(
-    val token: String,
-)
-
-@Serializable
 class ErrorDto(
-    val error: String,
+    val error: String?,
 )
 
 @Serializable
 class SearchResponseDto(
-    private val mangas: List<MangaDto> = emptyList(),
-    val hasMore: Boolean = false,
-) {
-    fun toMangasPage(baseUrl: String): Pair<List<SManga>, Boolean> = mangas.map { it.toSManga(baseUrl) } to hasMore
-}
+    val mangas: List<MangaDto>,
+    val hasMore: Boolean,
+)
 
 @Serializable
 class MangaDto(
     private val id: Int,
     private val title: String,
-    private val cover: String? = null,
-    private val author: String? = null,
-    private val description: String? = null,
-    private val status: String? = null,
-    private val genres: String? = null,
-    private val chapters: List<ChapterDto>? = null,
+    private val cover: String?,
+    private val author: String?,
+    private val description: String?,
+    private val status: String?,
+    private val genres: String?,
+    private val type: String?,
+    @SerialName("title_original") private val titleOriginal: String?,
+    @SerialName("alt_titles") private val altTitles: String?,
+    private val chapters: List<ChapterDto>?,
 ) {
-    fun toSManga(baseUrl: String) = SManga.create().apply {
-        url = "$id"
-        this.title = this@MangaDto.title
-        thumbnailUrl = cover?.let { baseUrl + it }
-        this.author = this@MangaDto.author
-        this.description = this@MangaDto.description
-        genre = this@MangaDto.genres
-        this.status = when (this@MangaDto.status) {
-            "ongoing" -> SManga.Status.ONGOING
-            "completed" -> SManga.Status.COMPLETED
+    fun toSManga(baseUrl: String) = SManga(
+        url = id.toString(),
+        title = title,
+        thumbnailUrl = cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() },
+        author = author,
+        description = MarkdownDescription.Builder()
+            .description(description)
+            .altTitles(altTitleList(), "Títulos alternativos")
+            .build(),
+        genre = listOfNotNull(type, genres).joinToString().ifEmpty { null },
+        status = when (status?.trim()?.lowercase()) {
+            "ongoing", "publishing", "currently_publishing", "em_andamento", "em andamento", "lancamento", "lançamento" -> SManga.Status.ONGOING
+            "completed", "complete", "finished", "finished_publishing", "completo" -> SManga.Status.COMPLETED
+            "cancelled", "canceled", "dropped", "discontinued", "cancelado", "dropado" -> SManga.Status.CANCELLED
+            "hiatus", "on_hiatus", "hiato" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
+        },
+    )
+
+    // Port of the site's alt-title rule
+    private fun altTitleList(): List<String> {
+        val parsed = when {
+            altTitles.isNullOrEmpty() -> emptyList()
+            else -> altTitles.parseJsonList() ?: altTitles.split('\n', '|', ';')
         }
+        return (listOfNotNull(titleOriginal) + parsed)
+            .map { it.replace(WHITESPACE, " ").trim() }
+            .filterNot { it.equals(title, ignoreCase = true) }
+            .distinctBy { it.lowercase() }
     }
 
-    fun toSChapters(): List<SChapter> = chapters?.map {
-        SChapter.create().apply {
-            url = "${it.id}"
-            name = it.title?.takeIf { t -> t.isNotBlank() && t.toDoubleOrNull() == null }
-                ?: "Capítulo ${it.chapterNumber?.toString()?.removeSuffix(".0") ?: ""}".trim()
-            chapterNumber = it.chapterNumber ?: -1f
-            dateUpload = Instant.tryParse(it.createdAt)
-        }
-    }?.sortedByDescending { it.chapterNumber } ?: emptyList()
+    private fun String.parseJsonList(): List<String>? = try {
+        parseAs<List<String?>>().filterNotNull()
+    } catch (_: SerializationException) {
+        null
+    }
+
+    fun toSChapters(): List<SChapter> = chapters.orEmpty().map { it.toSChapter() }.reversed()
+}
+
+@Serializable
+class ChapterDto(
+    private val id: Int,
+    private val chapterNumber: Float?,
+    private val title: String?,
+    private val createdAt: String?,
+) {
+    fun toSChapter() = SChapter(
+        url = id.toString(),
+        name = title?.takeIf { it.isNotEmpty() && it.toDoubleOrNull() == null }
+            ?: "Capítulo ${chapterNumber?.toString()?.removeSuffix(".0").orEmpty()}".trim(),
+        chapterNumber = chapterNumber ?: -1f,
+        dateUpload = Instant.tryParse(createdAt),
+    )
 }
 
 @Serializable
@@ -74,18 +99,12 @@ class TicketDto(
 )
 
 @Serializable
-class ChapterDto(
-    val id: Int,
-    val chapterNumber: Float? = null,
-    val title: String? = null,
-    val createdAt: String? = null,
-)
-
-@Serializable
 class ChapterDetailsDto(
-    private val pages: List<String> = emptyList(),
+    private val pages: List<String>,
 ) {
     fun toPages(baseUrl: String): List<Page> = pages.mapIndexed { index, url ->
-        Page(index, imageUrl = baseUrl + url)
+        Page(index, imageUrl = baseUrl.toHttpUrl().resolve(url)!!.toString())
     }
 }
+
+private val WHITESPACE = Regex("""\s+""")
