@@ -24,12 +24,6 @@ import java.util.Calendar
 
 @Source
 abstract class NineHentai : KeiSource() {
-    // The API's image_server still points old galleries at the dead i.9hentai.com host
-    private val imageBaseUrl: String
-        get() = "https://i.${baseUrl.toHttpUrl().host}/images"
-
-    private fun coverUrl(id: Int) = "$imageBaseUrl/$id/cover.jpg"
-
     // ============================== Popular ==============================
     override suspend fun getPopularMangaList(page: Int): MangasPage = search(page = page, sort = 1)
 
@@ -41,13 +35,13 @@ abstract class NineHentai : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val id = url.pathSegments.getOrNull(1)?.toIntOrNull() ?: return null
 
-        return fetchMangaById(id).let { it.toSManga(coverUrl(it.id)) }
+        return fetchMangaById(id).toSManga()
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.startsWith("id:")) {
             val id = query.substringAfter("id:").toIntOrNull() ?: return MangasPage(emptyList(), false)
-            return MangasPage(listOf(fetchMangaById(id).let { it.toSManga(coverUrl(it.id)) }), false)
+            return MangasPage(listOf(fetchMangaById(id).toSManga()), false)
         }
 
         val sort = filters.firstInstanceOrNull<SortFilter>()?.state ?: 0
@@ -89,7 +83,7 @@ abstract class NineHentai : KeiSource() {
         document.selectFirst("div#bigcontainer")?.let { info ->
             manga.apply {
                 title = info.select("h1").text()
-                thumbnailUrl = manga.url.substringAfter("/g/").substringBefore("/").toIntOrNull()?.let(::coverUrl) ?: thumbnailUrl
+                thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")?.replace("/cover.jpg", "/1.jpg") ?: thumbnailUrl
                 status = SManga.Status.COMPLETED
                 artist = info.selectTextOrNull("div.field-name:contains(Artist:) a.tag")
                 author = info.selectTextOrNull("div.field-name:contains(Group:) a.tag") ?: "Unknown circle"
@@ -118,15 +112,9 @@ abstract class NineHentai : KeiSource() {
     // =============================== Pages ===============================
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val mangaId = chapter.url.substringAfter("/g/").substringBefore("/").toInt()
-        val imageUrl = "$imageBaseUrl/$mangaId"
-        var totalPages = fetchMangaById(mangaId).totalPage
-
-        client.get("$imageUrl/preview/${totalPages}t.jpg", Fetch.IMAGE, ensureSuccess = false).use { response ->
-            if (response.code == 404) totalPages--
-        }
-
-        return (1..totalPages).map {
-            Page(it - 1, imageUrl = "$imageUrl/$it.jpg")
+        val manga = fetchMangaById(mangaId)
+        return (1..manga.totalPage).map {
+            Page(it - 1, imageUrl = "${manga.imageServer}$it.jpg")
         }
     }
 
@@ -185,7 +173,7 @@ abstract class NineHentai : KeiSource() {
         val payload = SearchRequestPayload(search = searchRequest)
         val searchResponse = client.post("$baseUrl$SEARCH_URL", Fetch.XHR, payload.toJsonRequestBody())
             .parseAs<SearchResponse>()
-        val mangas = searchResponse.results.map { it.toSManga(coverUrl(it.id)) }
+        val mangas = searchResponse.results.map { it.toSManga() }
 
         return MangasPage(mangas, searchResponse.totalCount > page)
     }
