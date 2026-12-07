@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Shiro Doujin"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.NSFW
     theme = "zmanga"
 
