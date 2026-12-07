@@ -14,6 +14,12 @@ class SingleIdVariable(
     val id: String,
 )
 
+@Serializable
+class AlbumGetVariables(
+    val id: String,
+    val pictures: Input,
+)
+
 // ALBUM LIST
 @Serializable
 class AlbumListData(
@@ -77,8 +83,6 @@ class FullAlbum(
     @SerialName("number_of_animated_pictures")
     val numberOfAnimatedPictures: Int,
     val content: ItemWithTitle,
-    val created: Double?,
-    val modified: Double?,
 )
 
 @Serializable
@@ -96,7 +100,6 @@ class Cover(
     val url: String,
     val height: Int,
     val width: Int,
-    val size: String?,
 )
 
 // QUERY
@@ -120,22 +123,6 @@ class Filter(
     val value: String,
 )
 
-@Serializable
-class PictureCountData(
-    val album: PictureCountAlbum,
-)
-
-@Serializable
-class PictureCountAlbum(
-    val get: PictureCount,
-)
-
-@Serializable
-class PictureCount(
-    @SerialName("number_of_pictures")
-    val numberOfPictures: Int,
-)
-
 // AlbumListOwnPictures
 
 @Serializable
@@ -145,7 +132,14 @@ class PictureListsData(
 
 @Serializable
 class PictureList(
+    val info: PictureListInfo,
     val items: List<Picture>,
+)
+
+@Serializable
+class PictureListInfo(
+    @SerialName("total_items")
+    val totalItems: Int,
 )
 
 @Serializable
@@ -170,6 +164,17 @@ class ApiError(
 @Serializable
 class AlbumGetData(
     val album: AlbumGetDataGet,
+    val picture: AlbumPictures,
+)
+
+@Serializable
+class AlbumPictures(
+    val list: AlbumPictureCount,
+)
+
+@Serializable
+class AlbumPictureCount(
+    val info: PictureListInfo,
 )
 
 @Serializable

@@ -19,15 +19,8 @@ val ALBUM_LIST_REQUEST_GQL = $$"""
     }
 """.replace("\n", " ").replace("""\s+""".toRegex(), " ")
 
-const val PAGE_FIELDS = "url_to_original url_to_video thumbnails { url width height size }"
-val PICTURE_COUNT_QUERY = $$"""
-query AlbumGet($id: ID!) { album { get(id: $id) { ... on Album { number_of_pictures } } } }
-""".trimIndent()
-
-const val CHAPTER_FIELDS = "title url created"
-
 val albumInfoQuery = $$"""
-query AlbumGet($id: ID!) {
+query AlbumGet($id: ID!, $pictures: PictureListInput!) {
     album {
         get(id: $id) {
             ... on Album { ...AlbumStandard }
@@ -37,6 +30,9 @@ query AlbumGet($id: ID!) {
                  }
             }
         }
+    }
+    picture {
+        list(input: $pictures) { info { total_items } }
     }
 }
 fragment AlbumStandard on Album {
@@ -61,10 +57,3 @@ fragment AlbumInSearchList on Album {
 
 const val PICTURES_PER_PAGE = 50
 const val PAGES_PER_REQUEST = 40
-
-// also where anonymous picture lists stop, in either order
-const val PICTURES_PER_CHAPTER = 1000
-
-const val PER_PICTURE_PREF_KEY = "PER_PICTURE"
-const val PER_PICTURE_PREF_TITLE = "One chapter per picture"
-const val PER_PICTURE_PREF_SUMMARY = "Applies when the chapter list is next refreshed"
