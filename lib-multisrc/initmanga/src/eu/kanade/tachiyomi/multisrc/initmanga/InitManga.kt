@@ -116,13 +116,13 @@ abstract class InitManga :
         return getMangaList(url, page)
     }
 
-    private fun siteUrl(path: String): HttpUrl.Builder = baseUrl.toHttpUrl().newBuilder().addPathSegments(path)
+    protected fun siteUrl(path: String): HttpUrl.Builder = baseUrl.toHttpUrl().newBuilder().addPathSegments(path)
 
-    private suspend fun getMangaList(url: HttpUrl.Builder, page: Int): MangasPage {
+    protected suspend fun getMangaList(url: HttpUrl.Builder, page: Int): MangasPage {
         if (page > 1) url.addPathSegment("page").addPathSegment(page.toString())
         val document = client.get(url.addPathSegment("").build(), Fetch.DOCUMENT).asJsoup()
 
-        val mangas = document.select("div.manga-card, div.manga-item-grid > div.uk-panel").map { card ->
+        val mangas = document.select("div.manga-card, div.manga-item-grid > div.uk-panel, div.manga-item-details").map { card ->
             SManga.create().apply {
                 val link = card.selectFirst("h2 a, h3 a")!!
                 setUrlWithoutDomain(link.absUrl("href"))
