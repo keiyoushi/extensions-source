@@ -7,44 +7,54 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
+import android.text.InputType
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
-import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
-import keiyoushi.network.fetch
 import keiyoushi.network.get
+import keiyoushi.network.post
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.utils.getTurnstileToken
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
+import okhttp3.CacheControl
 import okhttp3.FormBody
-import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
-import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
 import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
 import java.io.File
 import java.io.IOException
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 @Suppress("unused")
@@ -55,221 +65,83 @@ abstract class MangaDash :
 
     private val preferences by getPreferencesLazy()
 
-    // Retrieve the app's dedicated cache directory safely
     private val cacheDir: File by lazy {
-        File(applicationContext.cacheDir, "mangadash_pdf_cache").apply {
-            mkdirs()
-        }
+        File(applicationContext.cacheDir, "mangadash_pdf_cache").apply { mkdirs() }
     }
 
-    private val loginInterceptor = Interceptor { chain ->
-        val request = chain.request()
-
-        // Skip login requests to avoid infinite loops
-        if (request.url.encodedPath.contains("auth/login")) {
-            return@Interceptor chain.proceed(request)
-        }
-
-        val username = preferences.getString(PREF_USERNAME, "") ?: ""
-        val password = preferences.getString(PREF_PASSWORD, "") ?: ""
-
-        if (username.isNotBlank() && password.isNotBlank()) {
-            val cookies = client.cookieJar.loadForRequest(baseUrl.toHttpUrl())
-            val hasSession = cookies.any { it.name == "session" }
-
-            if (!hasSession) {
-                synchronized(this) {
-                    val currentCookies = client.cookieJar.loadForRequest(baseUrl.toHttpUrl())
-                    if (!currentCookies.any { it.name == "session" }) {
-                        try {
-                            performLogin(username, password)
-                        } catch (_: Exception) {
-                            // Ignore login errors to let the original request proceed and fail naturally
-                        }
-                    }
-                }
-            }
-        }
-
-        chain.proceed(request)
+    private val pdfClient by lazy {
+        client.newBuilder()
+            .readTimeout(3.minutes)
+            .connectTimeout(1.minutes)
+            .build()
     }
+
+    private val sessionMutex = Mutex()
+    private var verifications = 0
+    private var logins = 0
 
     private val pdfInterceptor = Interceptor { chain ->
         val request = chain.request()
         val url = request.url
-        if (url.pathSegments.firstOrNull() == "pdf-page") {
-            val fileName = url.pathSegments[1]
-            val pageIndex = url.pathSegments[2].toInt()
+        if (url.pathSegments.firstOrNull() != "pdf-page") return@Interceptor chain.proceed(request)
 
-            val file = File(cacheDir, fileName)
-            if (!file.exists()) {
-                throw IOException("PDF file not found in cache")
-            }
+        val file = File(cacheDir, url.pathSegments[1])
+        if (!file.exists()) throw IOException("PDF do capítulo não encontrado, recarregue o capítulo")
+        // Kept while the chapter is being read
+        file.setLastModified(Clock.System.now().toEpochMilliseconds())
 
-            return@Interceptor ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                PdfRenderer(pfd).use { renderer ->
-                    renderer.openPage(pageIndex).use { page ->
-                        // Scale up the PDF page resolution (PDF coordinates are 72 DPI).
-                        // Max width bounded to ~1500px to ensure Memory Safety on large files.
-                        val scale = minOf(2.5f, 1500f / page.width)
-                        val bitmap = Bitmap.createBitmap(
-                            (page.width * scale).toInt(),
-                            (page.height * scale).toInt(),
-                            Bitmap.Config.ARGB_8888,
-                        )
+        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+            PdfRenderer(pfd).use { renderer ->
+                renderer.openPage(url.pathSegments[2].toInt()).use { page ->
+                    // PDF units are 72 DPI
+                    val scale = minOf(2.5f, 1500f / page.width)
+                    val bitmap = Bitmap.createBitmap((page.width * scale).toInt(), (page.height * scale).toInt(), Bitmap.Config.ARGB_8888)
+                    Canvas(bitmap).drawColor(Color.WHITE)
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
 
-                        // PDF pages are transparent by default, fill the background with white
-                        val canvas = Canvas(bitmap)
-                        canvas.drawColor(Color.WHITE)
+                    val buffer = Buffer()
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 90, buffer.outputStream())
+                    bitmap.recycle()
 
-                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-
-                        // Memory-efficient stream-based image processing using Okio
-                        val buffer = Buffer()
-                        bitmap.compress(Bitmap.CompressFormat.JPEG, 90, buffer.outputStream())
-                        bitmap.recycle() // Important: free native memory immediately
-
-                        val body = buffer.asResponseBody("image/jpeg".toMediaType())
-
-                        Response.Builder()
-                            .code(200)
-                            .protocol(Protocol.HTTP_1_1)
-                            .request(request)
-                            .message("OK")
-                            .body(body)
-                            .build()
-                    }
+                    Response.Builder()
+                        .code(200)
+                        .protocol(Protocol.HTTP_1_1)
+                        .request(request)
+                        .message("OK")
+                        .body(buffer.asResponseBody("image/jpeg".toMediaType()))
+                        .build()
                 }
             }
         }
-        chain.proceed(request)
     }
 
-    override fun OkHttpClient.Builder.configureClient() = apply {
-        addInterceptor(loginInterceptor)
-        addInterceptor(pdfInterceptor)
-    }
-
-    override fun Headers.Builder.configureHeaders() = add("Accept", "application/json, text/plain, */*")
-
-    // ============================== Settings ==============================
-    override fun setupPreferenceScreen(screen: PreferenceScreen) {
-        val usernamePref = EditTextPreference(screen.context).apply {
-            key = PREF_USERNAME
-            title = "Usuário / Email"
-            summary = "Preencha para fazer login automaticamente"
-            setDefaultValue("")
-        }
-
-        val passwordPref = EditTextPreference(screen.context).apply {
-            key = PREF_PASSWORD
-            title = "Senha"
-            summary = "Preencha para fazer login automaticamente"
-            setDefaultValue("")
-        }
-
-        val infoPref = EditTextPreference(screen.context).apply {
-            key = "pref_info_18plus"
-            title = "Atenção: Conteúdo +18"
-            summary = "Para acessar o conteúdo +18, você precisa de uma conta e habilitar a opção no site.\n\n" +
-                "Passo a passo:\n" +
-                "1. Abra a extensão no WebView (ícone de bússola).\n" +
-                "2. Faça login na sua conta.\n" +
-                "3. Acesse seu Perfil -> Configurações -> Preferências.\n" +
-                "4. Marque a opção 'Habilitar Conteúdo Adulto (+18)'.\n" +
-                "5. Clique em 'Salvar Preferências'."
-            setOnPreferenceClickListener { true }
-        }
-
-        screen.addPreference(usernamePref)
-        screen.addPreference(passwordPref)
-        screen.addPreference(infoPref)
-    }
-
-    private fun performLogin(username: String, password: String) {
-        val loginUrl = "$baseUrl/auth/login"
-        val baseClient = network.client
-
-        // 1. Get CSRF Token. Using Use block for safety.
-        val getRequest = Request.Builder()
-            .url(loginUrl)
-            .headers(headers)
-            .cacheControl(DEFAULT_CACHE_CONTROL)
-            .fetch(Fetch.DOCUMENT)
-            .build()
-        val document = baseClient.newCall(getRequest).execute().asJsoup()
-        val csrfToken = document.selectFirst("meta[name=csrf-token]")?.attr("content")
-            ?: document.selectFirst("input[name=csrf_token]")?.attr("value")
-
-        if (csrfToken.isNullOrEmpty()) {
-            return
-        }
-
-        // 2. Perform Login POST
-        val formBody = FormBody.Builder()
-            .add("csrf_token", csrfToken)
-            .add("login", username)
-            .add("password", password)
-            .build()
-
-        val postRequest = Request.Builder()
-            .url(loginUrl)
-            .headers(headers)
-            .post(formBody)
-            .fetch(Fetch.DOCUMENT)
-            .build()
-        baseClient.newCall(postRequest).execute().close()
-    }
-
-    // ============================== Popular ==============================
+    override fun OkHttpClient.Builder.configureClient() = addInterceptor(pdfInterceptor)
 
     override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter(1)))
 
-    // ============================== Latest ===============================
-
     override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
-    // ============================== Search ===============================
-
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.pathSegments.count(String::isNotBlank) < 2) return null
-
-        return getMangaUpdate(
-            SManga.create().apply { this.url = url.encodedPath },
-            emptyList(),
-            true,
-            false,
-        ).manga()
+        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.size < 2 || url.pathSegments[0] != "manga") return null
+        return getMangaUpdate(SManga(url = "/manga/${url.pathSegments[1]}", title = ""), emptyList(), true, false)
+            .manga()
+            .apply { initialized = true }
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val sort = filters.firstInstanceOrNull<SortFilter>()?.toUriPart() ?: "recentes"
-        val category = filters.firstInstanceOrNull<CategoryFilter>()?.toUriPart() ?: ""
-        val status = filters.firstInstanceOrNull<StatusFilter>()?.toUriPart() ?: ""
-        val year = filters.firstInstanceOrNull<YearFilter>()?.toUriPart() ?: ""
-        val plus18 = if (filters.firstInstanceOrNull<Plus18Filter>()?.state == true) "true" else ""
-
         val url = "$baseUrl/api/mangas/list".toHttpUrl().newBuilder().apply {
             addQueryParameter("page", page.toString())
             addQueryParameter("q", query)
-            addQueryParameter("sort", sort)
-            addQueryParameter("categoria", category)
-            addQueryParameter("status", status)
-            addQueryParameter("ano", year)
-            addQueryParameter("plus18", plus18)
+            addQueryParameter("sort", filters.firstInstanceOrNull<SortFilter>()?.toUriPart() ?: "recentes")
+            addQueryParameter("categoria", filters.firstInstanceOrNull<CategoryFilter>()?.toUriPart() ?: "")
+            addQueryParameter("status", filters.firstInstanceOrNull<StatusFilter>()?.toUriPart() ?: "")
+            addQueryParameter("ano", filters.firstInstanceOrNull<YearFilter>()?.toUriPart() ?: "")
+            addQueryParameter("plus18", if (filters.firstInstanceOrNull<Plus18Filter>()?.state == true) "true" else "")
         }.build()
 
-        return client.get(url, Fetch.XHR).parseAs<MangaListDto>().let {
-            MangasPage(
-                it.items.map {
-                    it.toSManga(baseUrl)
-                },
-                it.hasNext,
-            )
-        }
+        val result = client.get(url, Fetch.XHR).parseAs<MangaListDto>()
+        return MangasPage(result.items.map { it.toSManga(baseUrl) }, result.hasNext)
     }
-
-    // ============================ MangaUpdate ============================
 
     override val supportRelatedMangasBySearch = true
 
@@ -279,127 +151,203 @@ abstract class MangaDash :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val doc = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        return SMangaUpdate(
-            mangaDetailsParse(doc),
-            chapterListParse(doc),
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        return SMangaUpdate(mangaDetailsParse(manga.url, document), chapterListParse(document))
+    }
+
+    private fun mangaDetailsParse(url: String, document: Document): SManga {
+        val title = document.selectFirst(".neon-title")!!.text()
+        fun stat(name: String) = document.selectFirst(".stats-row .stat-item[title=\"$name\"] span")?.text()
+        return SManga(
+            url = url,
+            title = title,
+            // Without the "../" the site's paths carry, as in the listing
+            thumbnailUrl = document.selectFirst(".cover-3d img")?.absUrl("src")?.takeIf { it.isNotEmpty() }?.toHttpUrl()?.toString(),
+            author = document.selectFirst(".tag-author")?.text(),
+            genre = document.select(".manga-tags a.tag:not(.tag-author)").joinToString { it.text() }.takeIf { it.isNotEmpty() },
+            status = when (stat("Status")?.lowercase()) {
+                "em lançamento" -> SManga.Status.ONGOING
+                "concluído" -> SManga.Status.COMPLETED
+                "em hiato" -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
+            },
+            description = MarkdownDescription.Builder()
+                .rating(document.selectFirst("#mangaRatingValue")?.text()?.toFloatOrNull()?.takeIf { it > 0 }, max = 5)
+                .field("Ano", stat("Ano de Lançamento"))
+                .separator()
+                .description(document.selectFirst(".manga-description"))
+                .altTitles(document.selectFirst(".alt-title")?.text()?.split(" | ").orEmpty().filter { it != title }, label = "Títulos alternativos")
+                .build(),
         )
     }
 
-    // ============================== Details ==============================
-    private fun mangaDetailsParse(document: Document) = SManga.create().apply {
-        setUrlWithoutDomain(document.location())
-        title = document.selectFirst(".neon-title")?.text()!!
-        thumbnailUrl = document.selectFirst(".cover-3d img")?.attr("abs:src")
-        author = document.selectFirst(".tag-author")?.text()
-        genre = document.select(".manga-tags a.tag:not(.tag-author)").joinToString { it.text() }
-        description = document.selectFirst(".manga-description")?.text()
-
-        val statsText = document.select(".stats-row .stat-item").text()
-        status = when {
-            statsText.contains("Lançamento", ignoreCase = true) -> SManga.Status.ONGOING
-            statsText.contains("Concluído", ignoreCase = true) -> SManga.Status.COMPLETED
-            statsText.contains("Hiato", ignoreCase = true) -> SManga.Status.ON_HIATUS
-            else -> SManga.Status.UNKNOWN
-        }
+    private fun chapterListParse(document: Document) = document.select("a.chapter-row").map { element ->
+        SChapter(
+            url = element.attr("href"),
+            name = element.selectFirst(".chapter-title-group h4")!!.text(),
+            chapterNumber = element.attr("data-chapter-number").toFloatOrNull() ?: -1f,
+            dateUpload = dateFormat.tryParseDate(element.selectFirst(".chapter-meta-info:has(.fa-calendar)")?.text(), zone),
+        )
     }
 
-    // ============================= Chapters ==============================
-    private fun chapterListParse(document: Document) = document.select(".chapters-scroll-container .chapter-row").map { element ->
-        SChapter.create().apply {
-            url = element.attr("href")
-            name = element.selectFirst(".chapter-title-group h4")?.text()!!
-            val dateStr = element.selectFirst(".chapter-meta-info:has(.fa-calendar)")?.text()
-            dateUpload = dateFormat.tryParseDate(dateStr)
-
-            // Extract chapter number for proper sorting fixing the website's alphabetical issue
-            chapterNumber = name.substringAfter("Capítulo").trim().toFloatOrNull() ?: -1f
-        }
-    }.sortedWith(
-        compareByDescending<SChapter> { it.chapterNumber }
-            .thenByDescending { it.name },
-    )
-
-    // =============================== Pages ===============================
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        val dataElement = document.selectFirst("script#chapterViewerData")
-            ?: throw Exception("Dados do capítulo não encontrados")
-
-        val dto = dataElement.data().parseAs<ChapterDataDto>()
-
-        val images = dto.resolvedImages
-        if (!images.isNullOrEmpty()) {
-            return images.mapIndexed { i, img -> Page(i, imageUrl = img) }
+        val chapterUrl = getChapterUrl(chapter)
+        val document = chapterPage(chapterUrl)
+        val blocked = document.selectFirst(".adult-content-blocked") != null
+        var viewer = document.viewerData()
+        if (blocked && !viewer.isUserLoggedIn && logIn()) {
+            viewer = chapterPage(chapterUrl).viewerData()
         }
 
-        var pdfUrl = dto.resolvedPdfUrl
-        if (!pdfUrl.isNullOrBlank()) {
-            pdfUrl = pdfUrl.replace(" ", "%20")
-            if (pdfUrl.startsWith("/")) {
-                pdfUrl = baseUrl + pdfUrl
-            }
-
-            // Create a specific client with a longer timeout to prevent OkHttp crashing on 30MB+ PDF downloads
-            val pdfClient = client.newBuilder()
-                .readTimeout(3.minutes)
-                .connectTimeout(1.minutes)
-                .build()
-
-            val pdfHeaders = headersBuilder()
-                .add("Origin", baseUrl)
-                .build()
-
-            // Using use { ... } around manual network calls block for reliable memory release
-            pdfClient.get(pdfUrl, pdfHeaders, Fetch.DOCUMENT, ensureSuccess = false).use { pdfResponse ->
-                if (!pdfResponse.isSuccessful) {
-                    throw Exception("HTTP error ${pdfResponse.code} ao baixar o arquivo PDF do capítulo")
-                }
-
-                // Cleanup older PDF files to free up disk space (removes files older than 1 hr)
-                cacheDir.listFiles()?.forEach {
-                    if (System.currentTimeMillis() - it.lastModified() > 3600000) {
-                        it.delete()
-                    }
-                }
-
-                val tempFile = File(cacheDir, "chapter_${System.currentTimeMillis()}.pdf")
-
-                // Use stream saving to prevent buffering heavy PDFs entirely into memory
-                pdfResponse.body.byteStream().use { input ->
-                    tempFile.outputStream().use { output ->
-                        input.copyTo(output)
-                    }
-                }
-
-                val pageCount = ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                    PdfRenderer(pfd).use { renderer ->
-                        renderer.pageCount
-                    }
-                }
-
-                return (0 until pageCount).map { i ->
-                    Page(i, imageUrl = "$baseUrl/pdf-page/${tempFile.name}/$i")
-                }
-            }
+        val pdfUrl = viewer.pdfUrl ?: when {
+            !blocked -> return emptyList()
+            viewer.isUserLoggedIn -> throw Exception("Capítulo +18: ative \"Conteúdo Adulto (+18)\" em Perfil > Configurações > Preferências pelo WebView")
+            else -> throw Exception("Capítulo +18: faça login pelo WebView ou nas configurações da extensão")
         }
 
-        throw Exception("Nenhuma imagem encontrada para este capítulo.")
+        val file = File(cacheDir, "chapter_${viewer.capituloId}.pdf")
+        if (!file.exists()) downloadPdf(pdfUrl, viewer.pdfUrlFallback, chapterUrl, file)
+
+        return (0 until file.pageCount()).map { Page(it, imageUrl = "$baseUrl/pdf-page/${file.name}/$it") }
     }
 
-    // ============================== Filters ==============================
-    override fun getFilterList(data: JsonElement?) = FilterList(
-        SortFilter(),
-        CategoryFilter(),
-        StatusFilter(),
-        YearFilter(),
-        Plus18Filter(),
-    )
+    // The chapter page, after the site's Turnstile check once per session
+    private suspend fun chapterPage(url: String): Document {
+        val seen = verifications
+        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
+        if (document.selectFirst(TURNSTILE_FORM) == null) return document
 
-    // ============================= Utilities =============================
+        return sessionMutex.withLock {
+            val current = if (verifications == seen) document else client.get(url, Fetch.DOCUMENT).asJsoup()
+            val form = current.selectFirst(TURNSTILE_FORM) ?: return@withLock current
+            val widget = form.selectFirst(".cf-turnstile")!!
+            val token = getTurnstileToken(url, widget.attr("data-sitekey"), action = widget.attr("data-action"))
+            val body = FormBody.Builder()
+                .add("csrf_token", form.selectFirst("input[name=csrf_token]")!!.attr("value"))
+                .add("cf-turnstile-response", token)
+                .build()
+            client.post(form.absUrl("action"), Fetch.DOCUMENT.from(url), body).asJsoup()
+                .also { verifications++ }
+        }
+    }
+
+    private suspend fun logIn(): Boolean {
+        val username = preferences.getString(PREF_USERNAME, "")!!
+        val password = preferences.getString(PREF_PASSWORD, "")!!
+        if (username.isEmpty() || password.isEmpty()) return false
+
+        val seen = logins
+        return sessionMutex.withLock {
+            if (logins != seen) return@withLock true
+
+            val loginUrl = "$baseUrl/auth/login"
+            val form = client.get(loginUrl, Fetch.DOCUMENT).asJsoup()
+                .selectFirst("form[action=/auth/login]")!!
+            val body = FormBody.Builder()
+                .add("csrf_token", form.selectFirst("input[name=csrf_token]")!!.attr("value"))
+                .add("login", username)
+                .add("password", password)
+                .build()
+            val document = client.post(loginUrl, Fetch.DOCUMENT.from(loginUrl), body).asJsoup()
+            // A wrong login stays on the login page with the reason
+            if (document.location().toHttpUrl().encodedPath == "/auth/login") {
+                throw Exception(document.selectFirst("[role=alert] span")?.text() ?: "Falha no login")
+            }
+            logins++
+            true
+        }
+    }
+
+    private suspend fun downloadPdf(pdfUrl: String, pdfUrlFallback: String?, chapterUrl: String, file: File) {
+        val now = Clock.System.now().toEpochMilliseconds()
+        cacheDir.listFiles()?.forEach {
+            if (now - it.lastModified() > 1.hours.inWholeMilliseconds) it.delete()
+        }
+
+        // Like the site's reader: the fallback host once, on any failure
+        try {
+            downloadPdf(pdfUrl, chapterUrl, file)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            downloadPdf(pdfUrlFallback?.takeIf { it != pdfUrl } ?: throw e, chapterUrl, file)
+        }
+    }
+
+    private suspend fun downloadPdf(url: String, chapterUrl: String, file: File) {
+        val partial = File(cacheDir, "${file.name}.part")
+        pdfClient.get(url, Fetch.XHR.from(chapterUrl), NO_STORE).use { pdf ->
+            pdf.body.byteStream().use { input ->
+                partial.outputStream().use { input.copyTo(it) }
+            }
+        }
+        try {
+            partial.pageCount()
+        } catch (e: Exception) {
+            partial.delete()
+            throw e
+        }
+        partial.renameTo(file)
+    }
+
+    private fun File.pageCount() = ParcelFileDescriptor.open(this, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+        PdfRenderer(pfd).use { it.pageCount }
+    }
+
+    private fun Document.viewerData() = selectFirst("script#chapterViewerData")?.data()?.parseAs<ChapterDataDto>()
+        ?: throw Exception("Dados do capítulo não encontrados")
+
+    override val supportsFilterFetching = true
+
+    override suspend fun fetchFilterData(): JsonElement {
+        val document = client.get("$baseUrl/mangas", Fetch.DOCUMENT).asJsoup()
+        return FilterDataDto(
+            categories = document.select("select#filterCategoria option").map { it.toFilterOption() },
+            years = document.select("select#filterAno option").map { it.toFilterOption() },
+        ).toJsonElement()
+    }
+
+    private fun Element.toFilterOption() = FilterOptionDto(text().replace(OPTION_COUNT_REGEX, ""), attr("value"))
+
+    override fun getFilterList(data: JsonElement?): FilterList {
+        val options = data?.parseAs<FilterDataDto>()
+        return FilterList(
+            listOfNotNull(
+                SortFilter(),
+                options?.categories?.let(::CategoryFilter),
+                StatusFilter(),
+                options?.years?.let(::YearFilter),
+                Plus18Filter(),
+            ),
+        )
+    }
+
+    override fun setupPreferenceScreen(screen: PreferenceScreen) {
+        EditTextPreference(screen.context).apply {
+            key = PREF_USERNAME
+            title = "Usuário / Email"
+            summary = "Usado para ler capítulos +18"
+            setDefaultValue("")
+        }.also(screen::addPreference)
+
+        EditTextPreference(screen.context).apply {
+            key = PREF_PASSWORD
+            title = "Senha"
+            summary = "Usado para ler capítulos +18"
+            setDefaultValue("")
+            setOnBindEditTextListener {
+                it.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            }
+        }.also(screen::addPreference)
+    }
+
     companion object {
         private const val PREF_USERNAME = "pref_username"
         private const val PREF_PASSWORD = "pref_password"
-        private val dateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+        private const val TURNSTILE_FORM = "form#chapter-turnstile-form"
+        private val OPTION_COUNT_REGEX = Regex("""\s*\(\d+\)$""")
+        private val dateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT)
+        private val zone = ZoneId.of("America/Sao_Paulo")
+        private val NO_STORE = CacheControl.Builder().noStore().build()
     }
 }
