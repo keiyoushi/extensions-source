@@ -6,12 +6,12 @@ plugins {
 
 keiyoushi {
     name = "MomonGA"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.NSFW
 
     source {
         name = "momon:GA"
         lang = "ja"
-        baseUrl = "https://momon-ga.com"
+        baseUrl = "https://momon-ga.la"
     }
 }
