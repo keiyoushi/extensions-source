@@ -813,8 +813,39 @@ class DetectorsTest {
                 private fun parseDetails(s: String): SManga = SManga.create().apply { initialized = true }
                 override suspend fun getMangaByUrl(url: HttpUrl): SManga? = parseDetails("x")
             }
+            class Dto(val title: String) {
+                fun toSManga(): SManga = SManga.create().apply { initialized = true }
+            }
+            abstract class D : KeiSource() {
+                private fun mangaDetails(s: String): SManga = Dto(s).toSManga()
+                override suspend fun getMangaByUrl(url: HttpUrl): SManga? = mangaDetails("x")
+            }
+            class PlainDto(val title: String) {
+                fun toSManga(): SManga = TODO()
+            }
+            abstract class E : KeiSource() {
+                private fun mangaDetails(s: String): SManga = PlainDto(s).toSManga()
+                override suspend fun getMangaByUrl(url: HttpUrl): SManga? = mangaDetails("x")
+            }
+            abstract class S : KeiSource() {
+                private suspend fun build(s: String): SManga = SManga.create().apply { initialized = true }
+                private suspend fun mangaDetails(s: String): SManga = build(s)
+                override suspend fun getMangaByUrl(url: HttpUrl): SManga? = mangaDetails("x")
+            }
+            abstract class F : KeiSource() {
+                private var initialized = false
+                private fun ensure() { if (initialized) return; initialized = true }
+                private fun mangaDetails(s: String): SManga { ensure(); return PlainDto(s).toSManga() }
+                override suspend fun getMangaByUrl(url: HttpUrl): SManga? = mangaDetails("x")
+            }
+            abstract class G : KeiSource() {
+                // Left uninitialized until the details load
+                private fun build(s: String): SManga = TODO()
+                private fun mangaDetails(s: String): SManga = build(s)
+                override suspend fun getMangaByUrl(url: HttpUrl): SManga? = mangaDetails("x")
+            }
             """,
-        ).count(1)
+        ).count(4)
     }
 
     @Test
