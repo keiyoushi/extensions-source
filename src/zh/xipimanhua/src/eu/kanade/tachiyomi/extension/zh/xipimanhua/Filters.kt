@@ -2,8 +2,8 @@ package eu.kanade.tachiyomi.extension.zh.xipimanhua
 
 import eu.kanade.tachiyomi.source.model.Filter
 
-open class UriPartFilter(name: String, private val vals: Array<Pair<String, String>>) : Filter.Select<String>(name, vals.map { it.first }.toTypedArray()) {
-    val value: String get() = vals[state].second
+open class UriPartFilter(name: String, private val vals: Array<Pair<String, String?>>) : Filter.Select<String>(name, vals.map { it.first }.toTypedArray()) {
+    val value: String? get() = vals[state].second
 }
 
 class SortFilter :
@@ -15,13 +15,13 @@ class SortFilter :
 class CategoryFilter :
     UriPartFilter(
         "地區",
-        arrayOf("全部" to "", "韩漫" to "1", "国漫" to "2", "日漫" to "3"),
+        arrayOf("全部" to null, "韩漫" to "1", "国漫" to "2", "日漫" to "3"),
     )
 
 class StatusFilter :
     UriPartFilter(
         "狀態",
-        arrayOf("全部" to "", "連載中" to "ongoing", "已完結" to "completed"),
+        arrayOf("全部" to null, "連載中" to "ongoing", "已完結" to "completed"),
     )
 
 // The site has no genre index; ids from its genre pages (data-genre-id)
@@ -29,7 +29,7 @@ class GenreFilter :
     UriPartFilter(
         "類型",
         arrayOf(
-            "全部" to "",
+            "全部" to null,
             "剧情" to "3",
             "穿越" to "20",
             "玄幻" to "27",
