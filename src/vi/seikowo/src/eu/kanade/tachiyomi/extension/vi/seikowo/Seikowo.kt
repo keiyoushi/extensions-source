@@ -12,6 +12,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.get
@@ -66,11 +67,11 @@ abstract class Seikowo : KeiSource() {
                 val thumbnail = match.groupValues[3].ifBlank { null }
                 val relativeUrl = toRelativeUrl(url) ?: return@mapNotNull null
 
-                SManga.create().apply {
-                    this.url = relativeUrl
-                    this.title = title
-                    thumbnailUrl = thumbnail
-                }
+                SManga(
+                    url = relativeUrl,
+                    title = title,
+                    thumbnailUrl = thumbnail,
+                )
             }
             .take(10)
             .toList()
@@ -252,7 +253,7 @@ abstract class Seikowo : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || !url.encodedPath.endsWith(".html")) return null
 
-        val manga = SManga.create().apply { this.url = url.encodedPath }
+        val manga = SManga(url = url.encodedPath, title = "")
         return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
@@ -268,19 +269,37 @@ abstract class Seikowo : KeiSource() {
         val metadata = parseMetadata(entry.content?.value)
             ?: throw Exception("Cannot find metadata")
 
-        val updatedManga = SManga.create().apply {
-            url = manga.url
-            title = decodeHtmlEntities(metadata.title)
-            author = metadata.author?.let(::decodeHtmlEntities)
-            artist = metadata.artist?.let(::decodeHtmlEntities)
-            description = metadata.description?.let(::decodeHtmlEntities)
-            thumbnailUrl = metadata.coverImage
-            status = parseStatus(metadata.status)
-            genre = metadata.tags?.joinToString()?.let(::decodeHtmlEntities)
-            memo = buildJsonObject { put("postId", JsonPrimitive(postId)) }
-        }
+        val updatedManga = SManga(
+            url = manga.url,
+            title = decodeHtmlEntities(metadata.title),
+            author = metadata.author?.let(::decodeHtmlEntities),
+            artist = metadata.artist?.let(::decodeHtmlEntities),
+            description = MarkdownDescription.Builder()
+                .description(metadata.description?.let(::decodeHtmlEntities))
+                .altTitles(
+                    metadata.alternativeTitles.orEmpty().map(::decodeHtmlEntities),
+                    label = "Tên khác",
+                )
+                .build(),
+            thumbnailUrl = metadata.coverImage,
+            status = parseStatus(metadata.status),
+            genre = metadata.tags
+                ?.filterNot(::isInternalLabel)
+                ?.joinToString()
+                ?.let(::decodeHtmlEntities),
+            memo = buildJsonObject { put("postId", JsonPrimitive(postId)) },
+        )
 
+        // Older metadata lacks series_id; series id matches the blog post id,
+        // also present as the ID_<id> label.
         val seriesId = metadata.seriesId
+            ?: entry.category.orEmpty()
+                .mapNotNull { it.term }
+                .firstNotNullOfOrNull { term ->
+                    term.removePrefix("ID_").takeIf { it != term && it.isNotBlank() }
+                }
+            ?: postId
+
         val sourcePath = manga.url.toHttpUrlOrNull()?.encodedPath ?: manga.url.substringBefore('?')
 
         val updatedChapters = metadata.chapters
@@ -303,17 +322,21 @@ abstract class Seikowo : KeiSource() {
             .sortedByDescending { it.number }
             .map { item ->
                 val chapterNumberText = formatChapterNumber(item.number)
-                val chapterTitle = item.title?.let(::decodeHtmlEntities)
-                SChapter.create().apply {
-                    name = if (chapterTitle.isNullOrBlank()) {
-                        "Chương $chapterNumberText"
-                    } else {
-                        "Chương $chapterNumberText - $chapterTitle"
-                    }.removeSuffix(" - None")
-                    chapterNumber = item.number.toFloat()
-                    dateUpload = parseDate(item.updatedAt)
-                    url = chapterReaderUrl(sourcePath, seriesId, chapterNumberText)
-                }
+                val chapterTitle = item.title
+                    ?.let(::decodeHtmlEntities)
+                    ?.trim()
+                    ?.takeUnless { autoChapterTitleRegex.matches(it) }
+                val chapterName = if (chapterTitle.isNullOrBlank()) {
+                    "Chương $chapterNumberText"
+                } else {
+                    "Chương $chapterNumberText - $chapterTitle"
+                }.removeSuffix(" - None")
+                SChapter(
+                    url = chapterReaderUrl(sourcePath, seriesId, chapterNumberText),
+                    name = chapterName,
+                    chapterNumber = item.number.toFloat(),
+                    dateUpload = parseDate(item.updatedAt),
+                )
             }
 
         return SMangaUpdate(updatedManga, updatedChapters)
@@ -532,6 +555,11 @@ abstract class Seikowo : KeiSource() {
 
     private val postIdFallbackRegex = Regex(
         """'postId':\s*'(\d+)'""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private val autoChapterTitleRegex = Regex(
+        """^(?:chương|chap|chapter)\s+\d+(?:\.\d+)?\.?$""",
         RegexOption.IGNORE_CASE,
     )
 
