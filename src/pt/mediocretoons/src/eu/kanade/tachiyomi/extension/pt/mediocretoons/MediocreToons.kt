@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.extension.pt.mediocretoons
 import android.text.InputType
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -101,7 +100,14 @@ abstract class MediocreToons :
         }
 
         val body = LoginRequestDto(loginEmail.trim(), loginPassword).toJsonRequestBody()
-        val response = client.newCall(POST("$API_URL$LOGIN_PATH", headers, body).newBuilder().fetch(Fetch.XHR).build()).execute()
+        val response = client.newCall(
+            Request.Builder()
+                .url("$API_URL$LOGIN_PATH")
+                .headers(headers)
+                .post(body)
+                .fetch(Fetch.XHR)
+                .build(),
+        ).execute()
 
         if (!response.isSuccessful) {
             val message = runCatching { response.parseAs<ErrorDto>().message }.getOrNull()

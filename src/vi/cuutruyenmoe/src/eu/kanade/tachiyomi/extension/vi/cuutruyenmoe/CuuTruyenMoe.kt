@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.extension.vi.cuutruyenmoe
 import android.content.SharedPreferences
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -35,6 +34,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -297,11 +297,11 @@ abstract class CuuTruyenMoe :
             }
         }
 
-        val submitRequest = POST(
-            "$baseUrl/livewire/message/enter-secret",
-            livewireHeaders,
-            submitPayload.toJsonRequestBody(),
-        )
+        val submitRequest = Request.Builder()
+            .url("$baseUrl/livewire/message/enter-secret")
+            .headers(livewireHeaders)
+            .post(submitPayload.toJsonRequestBody())
+            .build()
         chain.proceed(submitRequest).close()
     }
 

@@ -6,7 +6,6 @@ import android.os.Looper
 import android.widget.Toast
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -321,8 +320,10 @@ abstract class MangoTheme :
             password = password,
         ).toJsonString().toRequestBody(JSON_MEDIA_TYPE)
 
-        val request = POST("$apiUrl/auth/login", headers, body)
-            .newBuilder()
+        val request = Request.Builder()
+            .url("$apiUrl/auth/login")
+            .headers(headers)
+            .post(body)
             .fetch(Fetch.XHR)
             .build()
         network.client.newCall(request).execute().use { response ->

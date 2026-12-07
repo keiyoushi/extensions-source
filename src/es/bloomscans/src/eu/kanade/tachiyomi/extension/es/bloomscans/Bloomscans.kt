@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.es.bloomscans
 
 import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesia
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -17,6 +16,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 
@@ -89,7 +89,12 @@ abstract class Bloomscans : MangaThemesia() {
     private fun refreshedImages(chapterId: String): List<HttpUrl> {
         recentImages(chapterId)?.let { return it }
         val url = baseUrl.toHttpUrl().newBuilder().addQueryParameter("p", chapterId).build()
-        val request = POST(url.toString(), headers, FormBody.Builder().build()).newBuilder().fetch(Fetch.DOCUMENT).build()
+        val request = Request.Builder()
+            .url(url.toString())
+            .headers(headers)
+            .post(FormBody.Builder().build())
+            .fetch(Fetch.DOCUMENT)
+            .build()
         val response = client.newCall(request).execute()
         if (!response.isSuccessful) {
             response.close()

@@ -4,12 +4,12 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
@@ -33,6 +33,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
@@ -112,7 +113,12 @@ abstract class MangaBuff :
     private fun getToken(): String {
         storedToken?.let { return it }
 
-        val request = GET(baseUrl, headers).newBuilder().fetch(Fetch.DOCUMENT).build()
+        val request = Request.Builder()
+            .url(baseUrl)
+            .headers(headers)
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .fetch(Fetch.DOCUMENT)
+            .build()
         val response = client.newCall(request).execute()
 
         response.use {

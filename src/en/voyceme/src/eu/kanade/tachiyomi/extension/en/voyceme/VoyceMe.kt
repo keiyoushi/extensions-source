@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.voyceme
 
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
@@ -152,7 +152,11 @@ abstract class VoyceMe : KeiSource() {
             .set("Referer", page.url)
             .build()
 
-        return GET(page.imageUrl!!, newHeaders)
+        return Request.Builder()
+            .url(page.imageUrl!!)
+            .headers(newHeaders)
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .build()
     }
 
     companion object {

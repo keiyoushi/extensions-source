@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.all.yabai
 
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
@@ -93,7 +93,12 @@ abstract class Yabai : KeiSource() {
     private fun updateTokens() {
         // We do a normal GET to baseUrl (without X-Requested-With) so that client
         // can successfully handle the DDOS-Guard challenge via WebView if needed.
-        val request = GET(baseUrl, headers).newBuilder().fetch(Fetch.DOCUMENT).build()
+        val request = Request.Builder()
+            .url(baseUrl)
+            .headers(headers)
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .fetch(Fetch.DOCUMENT)
+            .build()
         val response = client.newCall(request).execute()
         val requestUrl = response.request.url
 

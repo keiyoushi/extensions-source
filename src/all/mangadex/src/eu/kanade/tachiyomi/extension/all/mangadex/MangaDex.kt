@@ -14,7 +14,6 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.AppInfo
 import eu.kanade.tachiyomi.extension.BuildConfig
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -630,7 +629,14 @@ class MangaDex(
             ?.takeIf { now - it.fetchedAt < mdAtHomeTokenLifespan }
             ?.let { return it.url }
 
-        val host = client.newCall(GET(atHomeUrl, headers, CacheControl.FORCE_NETWORK).newBuilder().fetch(Fetch.XHR).build())
+        val host = client.newCall(
+            Request.Builder()
+                .url(atHomeUrl)
+                .headers(headers)
+                .cacheControl(CacheControl.FORCE_NETWORK)
+                .fetch(Fetch.XHR)
+                .build(),
+        )
             .execute()
             .parseAs<AtHomeDto>().baseUrl
         atHomeHosts[atHomeUrl] = AtHomeHost(host, now)

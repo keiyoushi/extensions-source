@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.zh.utifa
 
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
@@ -21,6 +21,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 
@@ -119,7 +120,14 @@ abstract class Utifa : KeiSource() {
         val now = System.currentTimeMillis()
         resigned?.let { if (it.chapterId == chapterId && now - it.fetchedAt < RESIGNED_TTL) return it.urls }
         val urls = try {
-            val response = client.newCall(GET(chapterPagesUrl(chapterId), headers).newBuilder().fetch(Fetch.XHR).build()).execute()
+            val response = client.newCall(
+                Request.Builder()
+                    .url(chapterPagesUrl(chapterId))
+                    .headers(headers)
+                    .cacheControl(DEFAULT_CACHE_CONTROL)
+                    .fetch(Fetch.XHR)
+                    .build(),
+            ).execute()
             if (!response.isSuccessful) {
                 response.close()
                 throw IOException("HTTP error ${response.code}")

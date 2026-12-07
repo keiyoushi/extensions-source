@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.vi.yurineko
 
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
@@ -451,7 +451,11 @@ abstract class YuriNeko : KeiSource() {
             xIk?.let { add("x-ik", it) }
         }.build()
 
-        return GET(imageUrl, imageHeaders)
+        return Request.Builder()
+            .url(imageUrl)
+            .headers(imageHeaders)
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .build()
     }
 
     private fun cdnImageUrl(path: String?): String? {

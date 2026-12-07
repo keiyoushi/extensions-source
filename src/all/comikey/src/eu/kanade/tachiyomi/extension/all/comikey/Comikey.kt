@@ -4,11 +4,11 @@ import android.annotation.SuppressLint
 import android.webkit.WebResourceResponse
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.lib.i18n.Intl
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
@@ -31,6 +31,7 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -275,7 +276,14 @@ abstract class Comikey :
                             removeAll("X-Requested-With")
                         }.build()
 
-                        val response = client.newCall(GET(url.toString(), requestHeaders).newBuilder().fetch(Fetch.XHR).build()).execute()
+                        val response = client.newCall(
+                            Request.Builder()
+                                .url(url.toString())
+                                .headers(requestHeaders)
+                                .cacheControl(DEFAULT_CACHE_CONTROL)
+                                .fetch(Fetch.XHR)
+                                .build(),
+                        ).execute()
                         manifestRedirect = response.request.url
 
                         WebResourceResponse(

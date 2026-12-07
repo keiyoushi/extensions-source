@@ -2,10 +2,11 @@ package eu.kanade.tachiyomi.extension.zh.manwa
 
 import android.content.SharedPreferences
 import android.util.Base64
-import eu.kanade.tachiyomi.network.GET
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonString
 import okhttp3.Interceptor
+import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.Jsoup
 import java.io.IOException
@@ -45,10 +46,11 @@ class UpdateMirror(
             url = "https://fuwt.cc/mw666"
         }
 
-        val request = GET(
-            url = url,
-            headers = chain.request().headers,
-        )
+        val request = Request.Builder()
+            .url(url)
+            .headers(chain.request().headers)
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .build()
 
         try {
             chain.proceed(request).use { response ->

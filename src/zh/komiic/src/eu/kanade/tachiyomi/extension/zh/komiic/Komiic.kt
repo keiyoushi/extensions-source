@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.extension.zh.komiic
 import android.util.Base64
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -19,9 +18,11 @@ import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseGraphQLAs
 import kotlinx.serialization.json.JsonElement
+import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.RequestBody
 import java.io.IOException
 
@@ -59,7 +60,13 @@ abstract class Komiic :
         client.cookieJar.loadForRequest(chain.request().url).find { it.name == "komiic-access-token" }?.let {
             val payload = Base64.decode(it.value.split(".")[1], Base64.DEFAULT).decodeToString()
             if (System.currentTimeMillis() + 3600_000 >= payload.parseAs<JwtPayload>().exp * 1000) {
-                val response = chain.proceed(POST("$baseUrl/auth/refresh", headers.newBuilder().set("Origin", baseUrl).build())).apply { close() }
+                val response = chain.proceed(
+                    Request.Builder()
+                        .url("$baseUrl/auth/refresh")
+                        .headers(headers.newBuilder().set("Origin", baseUrl).build())
+                        .post(FormBody.Builder().build())
+                        .build(),
+                ).apply { close() }
                 if (!response.isSuccessful) throw IOException("刷新 Token 失敗：HTTP ${response.code}")
             }
         }

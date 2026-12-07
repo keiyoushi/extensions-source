@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.extension.tr.holyscans
 import android.text.InputType
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -262,7 +261,11 @@ abstract class HolyScans :
                             .add("rememberme", "forever")
                             .build()
 
-                        val loginRequest = POST("$baseUrl/giris/", headers.newBuilder().set("Origin", baseUrl).build(), form)
+                        val loginRequest = Request.Builder()
+                            .url("$baseUrl/giris/")
+                            .headers(headers.newBuilder().set("Origin", baseUrl).build())
+                            .post(form)
+                            .build()
                         chain.proceed(loginRequest).close()
                     }
                 }

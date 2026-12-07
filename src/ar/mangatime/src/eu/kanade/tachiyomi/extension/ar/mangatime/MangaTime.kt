@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.ar.mangatime
 
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -20,6 +19,7 @@ import kotlinx.coroutines.coroutineScope
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Request
 import okhttp3.Response
 import okhttp3.internal.closeQuietly
 import java.io.IOException
@@ -121,11 +121,12 @@ abstract class MangaTime : KeiSource() {
 
     private fun trackView(seriesId: String, chapterId: String) {
         client.newCall(
-            POST(
-                endpointUrl("content.trackView"),
-                headers,
-                TrpcEnvelope(ViewQuery(seriesId, chapterId)).toJsonString().toJsonRequestBody(),
-            ).newBuilder().fetch(Fetch.XHR).build(),
+            Request.Builder()
+                .url(endpointUrl("content.trackView"))
+                .headers(headers)
+                .post(TrpcEnvelope(ViewQuery(seriesId, chapterId)).toJsonString().toJsonRequestBody())
+                .fetch(Fetch.XHR)
+                .build(),
         ).enqueue(object : Callback {
             override fun onResponse(call: Call, response: Response) = response.closeQuietly()
             override fun onFailure(call: Call, e: IOException) {}

@@ -1,9 +1,11 @@
 package keiyoushi.network
 
-import eu.kanade.tachiyomi.network.await
-import eu.kanade.tachiyomi.network.awaitSuccess
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.online.HttpSource
+import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.CacheControl
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -11,6 +13,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.Response
+import java.io.IOException
+import kotlin.coroutines.resumeWithException
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -187,13 +191,20 @@ suspend fun OkHttpClient.post(
  * @param request The request to send.
  * @param ensureSuccess If true, throws an exception if the response code is not 2xx.
  * @return The HTTP [Response].
+ * @throws HttpException if [ensureSuccess] is set and the response code is not 2xx.
  */
 suspend fun OkHttpClient.call(
     request: Request,
     ensureSuccess: Boolean = true,
 ): Response {
-    val call = newCall(request)
-    return if (ensureSuccess) call.awaitSuccess() else call.await()
+    // OkHttp fails on its own dispatcher thread, so the caller's stack is captured up front to keep the trace useful
+    val callStack = Exception().stackTrace
+    val response = newCall(request).await(callStack)
+    if (ensureSuccess && !response.isSuccessful) {
+        response.close()
+        throw HttpException(response.code).apply { stackTrace = callStack }
+    }
+    return response
 }
 
 /**
@@ -338,3 +349,21 @@ suspend fun OkHttpClient.head(
     cacheControl: CacheControl = DEFAULT_CACHE_CONTROL,
     ensureSuccess: Boolean = true,
 ): Response = head(url, source.headers, cacheControl, ensureSuccess)
+
+// Based on okhttp-coroutines' Call.executeAsync
+private suspend fun Call.await(callStack: Array<StackTraceElement>): Response = suspendCancellableCoroutine { continuation ->
+    continuation.invokeOnCancellation { cancel() }
+
+    enqueue(
+        object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (continuation.isCancelled) return
+                continuation.resumeWithException(IOException(e.message, e).apply { stackTrace = callStack })
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                continuation.resume(response) { _, value, _ -> value.close() }
+            }
+        },
+    )
+}

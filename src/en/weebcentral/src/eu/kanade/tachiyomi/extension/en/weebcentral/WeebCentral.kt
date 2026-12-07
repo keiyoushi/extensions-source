@@ -3,10 +3,10 @@ package eu.kanade.tachiyomi.extension.en.weebcentral
 import android.content.SharedPreferences
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
@@ -252,7 +252,11 @@ abstract class WeebCentral :
             add("Host", page.imageUrl!!.toHttpUrl().host)
         }.build()
 
-        return GET(page.imageUrl!!, imgHeaders)
+        return Request.Builder()
+            .url(page.imageUrl!!)
+            .headers(imgHeaders)
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .build()
     }
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {

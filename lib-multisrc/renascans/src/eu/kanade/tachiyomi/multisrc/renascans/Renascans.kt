@@ -2,10 +2,10 @@ package eu.kanade.tachiyomi.multisrc.renascans
 
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
@@ -158,7 +158,14 @@ abstract class Renascans :
             ?.takeIf { it.query != expired.query && it.isSigned() }
             ?.let { return it }
         val urls = try {
-            val response = client.newCall(GET(chapterPagesUrl(chapterId), headers).newBuilder().fetch(Fetch.XHR).build()).execute()
+            val response = client.newCall(
+                Request.Builder()
+                    .url(chapterPagesUrl(chapterId))
+                    .headers(headers)
+                    .cacheControl(DEFAULT_CACHE_CONTROL)
+                    .fetch(Fetch.XHR)
+                    .build(),
+            ).execute()
             if (!response.isSuccessful) {
                 response.close()
                 throw HttpException(response.code)

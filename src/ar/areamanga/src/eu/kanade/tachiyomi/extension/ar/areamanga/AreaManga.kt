@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.ar.areamanga
 
 import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesia
-import eu.kanade.tachiyomi.network.POST
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
@@ -57,7 +56,12 @@ abstract class AreaManga : MangaThemesia() {
             .set("Content-Type", "application/x-www-form-urlencoded")
             .build()
 
-        return POST("$baseUrl/wp-admin/admin-ajax.php", newHeaders, formBody).newBuilder().fetch(Fetch.XHR).build()
+        return Request.Builder()
+            .url("$baseUrl/wp-admin/admin-ajax.php")
+            .headers(newHeaders)
+            .post(formBody)
+            .fetch(Fetch.XHR)
+            .build()
     }
 
     override fun pageListParse(document: Document): List<Page> {

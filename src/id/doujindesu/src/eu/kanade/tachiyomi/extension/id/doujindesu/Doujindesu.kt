@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.id.doujindesu
 
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
@@ -21,6 +21,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.parser.Parser
 import java.io.IOException
@@ -220,7 +221,12 @@ abstract class Doujindesu : KeiSource() {
     private fun resignedPages(chapterId: String): List<HttpUrl> {
         resigned?.let { if (it.chapterId == chapterId && it.fetchedAt.elapsedNow() < RESIGNED_TTL) return it.urls }
         val fetchedAt = TimeSource.Monotonic.markNow()
-        val request = GET(chapterApiUrl(chapterId), headers).newBuilder().fetch(Fetch.XHR).build()
+        val request = Request.Builder()
+            .url(chapterApiUrl(chapterId))
+            .headers(headers)
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .fetch(Fetch.XHR)
+            .build()
         val urls = try {
             val response = client.newCall(request).execute()
             if (!response.isSuccessful) {

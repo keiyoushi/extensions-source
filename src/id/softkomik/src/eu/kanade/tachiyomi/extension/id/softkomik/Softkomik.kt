@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.id.softkomik
 
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
@@ -408,12 +408,32 @@ abstract class Softkomik : KeiSource() {
                 .any { it.name == "zEm9be" || it.name == "AhyyL" }
 
             if (!hasCookies) {
-                client.newCall(GET(baseUrl).newBuilder().fetch(Fetch.DOCUMENT).build()).execute().close()
-                client.newCall(GET("$baseUrl/api/me", apiHeaders).newBuilder().fetch(Fetch.XHR).build()).execute().close()
+                client.newCall(
+                    Request.Builder()
+                        .url(baseUrl)
+                        .cacheControl(DEFAULT_CACHE_CONTROL)
+                        .fetch(Fetch.DOCUMENT)
+                        .build(),
+                ).execute().close()
+                client.newCall(
+                    Request.Builder()
+                        .url("$baseUrl/api/me")
+                        .headers(apiHeaders)
+                        .cacheControl(DEFAULT_CACHE_CONTROL)
+                        .fetch(Fetch.XHR)
+                        .build(),
+                ).execute().close()
             }
 
             val response = runCatching {
-                client.newCall(GET(route.sessionApiUrl, apiHeaders).newBuilder().fetch(Fetch.XHR).build()).execute()
+                client.newCall(
+                    Request.Builder()
+                        .url(route.sessionApiUrl)
+                        .headers(apiHeaders)
+                        .cacheControl(DEFAULT_CACHE_CONTROL)
+                        .fetch(Fetch.XHR)
+                        .build(),
+                ).execute()
             }.getOrNull()
 
             if (response?.isSuccessful == true) {

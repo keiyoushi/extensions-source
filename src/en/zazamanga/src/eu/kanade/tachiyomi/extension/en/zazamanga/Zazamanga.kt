@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.en.zazamanga
 
 import eu.kanade.tachiyomi.multisrc.madara.MadaraNoAjax
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.model.MangasPage
@@ -82,7 +82,11 @@ abstract class Zazamanga : MadaraNoAjax() {
 
     override fun chapterListSelector() = "div.wp-manga-chapter"
 
-    override fun getImageRequest(page: Page): Request = GET(page.imageUrl!!, headers)
+    override fun getImageRequest(page: Page): Request = Request.Builder()
+        .url(page.imageUrl!!)
+        .headers(headers)
+        .cacheControl(DEFAULT_CACHE_CONTROL)
+        .build()
 
     override fun imageFromElement(element: Element): String? = when {
         element.hasAttr("data-src") -> element.attr("data-src")

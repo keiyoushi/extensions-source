@@ -6,7 +6,6 @@ import android.widget.Toast
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.network.HttpException
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -31,6 +30,7 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Request
 import okhttp3.Response
 import okhttp3.internal.closeQuietly
 import okio.IOException
@@ -351,8 +351,10 @@ abstract class MangaTaro : KeiSource() {
     private fun countViews(postId: String) {
         val payload = mapOf("post_id" to postId).toJsonRequestBody()
         val url = "$baseUrl/wp-json/pviews/v1/increment/"
-        val request = POST(url, headers, payload)
-            .newBuilder()
+        val request = Request.Builder()
+            .url(url)
+            .headers(headers)
+            .post(payload)
             .fetch(Fetch.XHR)
             .build()
 

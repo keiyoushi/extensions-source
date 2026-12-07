@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.pt.kuromangas
 
 import android.util.Base64
-import eu.kanade.tachiyomi.network.GET
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.utils.asJsoup
@@ -90,12 +90,24 @@ internal class KuroMangasDecryptor(
             return
         }
 
-        val indexJsUrl = client.newCall(GET(baseUrl).newBuilder().fetch(Fetch.DOCUMENT).build()).execute()
+        val indexJsUrl = client.newCall(
+            Request.Builder()
+                .url(baseUrl)
+                .cacheControl(DEFAULT_CACHE_CONTROL)
+                .fetch(Fetch.DOCUMENT)
+                .build(),
+        ).execute()
             .asJsoup()
             .selectFirst("script[src*=index]")
             ?.absUrl("src") ?: return
 
-        val js = client.newCall(GET(indexJsUrl).newBuilder().fetch(Fetch.SCRIPT).build()).execute().body.string()
+        val js = client.newCall(
+            Request.Builder()
+                .url(indexJsUrl)
+                .cacheControl(DEFAULT_CACHE_CONTROL)
+                .fetch(Fetch.SCRIPT)
+                .build(),
+        ).execute().body.string()
 
         encKeyRegex.find(js)?.groupValues?.get(1)?.let { viteApiEncKey = it }
     }

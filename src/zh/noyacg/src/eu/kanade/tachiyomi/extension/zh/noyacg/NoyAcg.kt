@@ -1,11 +1,10 @@
 package eu.kanade.tachiyomi.extension.zh.noyacg
 
 import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.network.GET
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
@@ -32,6 +31,7 @@ import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 
@@ -101,7 +101,12 @@ abstract class NoyAcg :
             .set("Origin", WEB_BASE_URL)
             .set("Referer", "$WEB_BASE_URL/")
             .build()
-        val request = POST("$WEB_BASE_URL/api/login", loginHeaders, body).newBuilder().fetch(Fetch.XHR).build()
+        val request = Request.Builder()
+            .url("$WEB_BASE_URL/api/login")
+            .headers(loginHeaders)
+            .post(body)
+            .fetch(Fetch.XHR)
+            .build()
         network.client.newCall(request).execute().use { response ->
             val status = response.parseAs<LoginResponseDto>().status
             when (status) {
@@ -225,7 +230,11 @@ abstract class NoyAcg :
         Page(it, imageUrl = "/${chapter.url}/${it + 1}.webp")
     }
 
-    override fun getImageRequest(page: Page) = GET(imgBaseUrl + page.imageUrl, headers)
+    override fun getImageRequest(page: Page) = Request.Builder()
+        .url(imgBaseUrl + page.imageUrl)
+        .headers(headers)
+        .cacheControl(DEFAULT_CACHE_CONTROL)
+        .build()
 
     companion object {
         const val WEB_BASE_URL = "https://noymanga.com"

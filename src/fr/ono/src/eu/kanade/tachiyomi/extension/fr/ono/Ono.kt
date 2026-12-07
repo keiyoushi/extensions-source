@@ -4,7 +4,6 @@ import android.content.SharedPreferences
 import android.util.Base64
 import androidx.preference.CheckBoxPreference
 import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -28,6 +27,7 @@ import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.Response
 import java.io.IOException
@@ -354,7 +354,14 @@ abstract class Ono :
         response.close()
 
         val payload = fetchReadingSession(num, slug) {
-            client.newCall(POST(apiUrl, gqlHeaders, it).newBuilder().fetch(Fetch.XHR).build()).execute()
+            client.newCall(
+                Request.Builder()
+                    .url(apiUrl)
+                    .headers(gqlHeaders)
+                    .post(it)
+                    .fetch(Fetch.XHR)
+                    .build(),
+            ).execute()
         }
         val freshPages = payload.publicationMetadata?.pages
             ?: throw IOException("Pas de pages dans la session rafraîchie")

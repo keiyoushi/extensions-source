@@ -8,10 +8,10 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.multisrc.mangabox.imagesize.ImageSize
 import eu.kanade.tachiyomi.multisrc.mangabox.imagesize.WebpSizeGetter
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.call
 import keiyoushi.network.fetch
@@ -533,8 +533,10 @@ abstract class MangaBox :
                             }
                             try {
                                 val response = client.call(
-                                    GET(url, headers)
-                                        .newBuilder()
+                                    Request.Builder()
+                                        .url(url)
+                                        .headers(headers)
+                                        .cacheControl(DEFAULT_CACHE_CONTROL)
                                         .tag(MangaBoxFallBackTag::class.java, MangaBoxFallBackTag())
                                         .fetch(Fetch.IMAGE)
                                         .build(),

@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.extension.en.sunshinebutterflyscans
 
 import android.util.Base64
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
@@ -228,7 +228,11 @@ abstract class SunshineButterflyScans : KeiSource() {
             add("Host", page.imageUrl!!.toHttpUrl().host)
         }.build()
 
-        return GET(page.imageUrl!!, imgHeaders)
+        return Request.Builder()
+            .url(page.imageUrl!!)
+            .headers(imgHeaders)
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .build()
     }
 
     // ============================= Utilities ==============================

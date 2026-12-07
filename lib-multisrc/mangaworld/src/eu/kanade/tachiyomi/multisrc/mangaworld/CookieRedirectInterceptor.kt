@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.multisrc.mangaworld
 
-import eu.kanade.tachiyomi.network.GET
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import okhttp3.Cookie
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -36,6 +36,10 @@ class CookieRedirectInterceptor(private val client: OkHttpClient) : Interceptor 
         val headers = request.headers.newBuilder()
             .add("Cookie", cookie.toString())
             .build()
-        return GET(request.url, headers)
+        return Request.Builder()
+            .url(request.url)
+            .headers(headers)
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .build()
     }
 }

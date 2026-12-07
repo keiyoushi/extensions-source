@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.extension.pt.kuromangas
 import android.text.InputType
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -27,6 +26,7 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.IOException
 
 @Source
@@ -184,7 +184,12 @@ abstract class KuroMangas :
         }
 
         val requestBody = LoginBody(email, password).toJsonRequestBody()
-        val request = POST("$apiUrl/auth/login", headers, requestBody).newBuilder().fetch(Fetch.XHR).build()
+        val request = Request.Builder()
+            .url("$apiUrl/auth/login")
+            .headers(headers)
+            .post(requestBody)
+            .fetch(Fetch.XHR)
+            .build()
         network.client.newCall(request).execute().close()
 
         return hasSession()

@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.fr.comicstracker
 
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
@@ -94,15 +94,31 @@ abstract class ComicsTracker : KeiSource() {
     // A signature lasts about a day: the pages of a list the app kept longer are signed again, once per folder
     override fun getImageRequest(page: Page): Request {
         val url = page.imageUrl!!.toHttpUrl()
-        if (url.isSigned()) return GET(url, headers)
-        return GET(url.newBuilder().encodedQuery(signature(url.queryParameter("p")!!).encodedQuery).build(), headers)
+        if (url.isSigned()) {
+            return Request.Builder()
+                .url(url)
+                .headers(headers)
+                .cacheControl(DEFAULT_CACHE_CONTROL)
+                .build()
+        }
+        return Request.Builder()
+            .url(url.newBuilder().encodedQuery(signature(url.queryParameter("p")!!).encodedQuery).build())
+            .headers(headers)
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .build()
     }
 
     private var lastSignature: HttpUrl? = null
 
     @Synchronized
     private fun signature(folder: String): HttpUrl = lastSignature?.takeIf { it.queryParameter("p") == folder && it.isSigned() }
-        ?: client.newCall(GET(listUrl(folder), headers)).execute()
+        ?: client.newCall(
+            Request.Builder()
+                .url(listUrl(folder))
+                .headers(headers)
+                .cacheControl(DEFAULT_CACHE_CONTROL)
+                .build(),
+        ).execute()
             .use { IMAGES_URL.toHttpUrl().newBuilder().encodedQuery(it.header("x-pages-query")!!).build() }
             .also { lastSignature = it }
 

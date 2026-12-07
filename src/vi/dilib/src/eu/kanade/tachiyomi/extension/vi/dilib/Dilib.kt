@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.vi.dilib
 
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
@@ -204,7 +204,11 @@ abstract class Dilib : KeiSource() {
         val imageHeaders = headers.newBuilder()
             .set("Referer", page.url)
             .build()
-        return GET(page.imageUrl!!, imageHeaders)
+        return Request.Builder()
+            .url(page.imageUrl!!)
+            .headers(imageHeaders)
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .build()
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

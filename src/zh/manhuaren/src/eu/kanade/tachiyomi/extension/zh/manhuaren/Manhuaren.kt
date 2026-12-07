@@ -4,10 +4,10 @@ import android.os.Build
 import android.util.Base64
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
@@ -392,7 +392,11 @@ abstract class Manhuaren :
             .set("Referer", "http://www.dm5.com/dm5api/")
             .build()
 
-        return GET(page.imageUrl!!, newHeaders)
+        return Request.Builder()
+            .url(page.imageUrl!!)
+            .headers(newHeaders)
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .build()
     }
 
     override fun getFilterList(data: JsonElement?) = getFilters()
