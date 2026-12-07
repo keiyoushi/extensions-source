@@ -1,13 +1,13 @@
 package eu.kanade.tachiyomi.extension.all.luscious
 
 import android.content.SharedPreferences
-import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
@@ -21,6 +21,7 @@ import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.graphQLBody
 import keiyoushi.utils.graphQLGet
+import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseGraphQLAs
 import keiyoushi.utils.toJsonElement
 import kotlinx.coroutines.async
@@ -424,14 +425,12 @@ abstract class Luscious :
         if (chapter.url.startsWith("/pictures/")) {
             val segments = baseUrl.toHttpUrl().resolve(chapter.url)!!.pathSegments
             val pictureId = segments[segments.indexOf("id") + 1]
-            val picture = client.graphQLGet(
-                apiBaseUrl,
-                query = PICTURE_GET_QUERY,
-                operationName = "PictureGet",
-                variables = SingleIdVariable(pictureId).toJsonElement(),
-                fetch = Fetch.XHR,
-            ).parseGraphQLAs<PictureGetData>().picture.get
-            if (picture.urlToVideo == null && picture.urlToOriginal == null && picture.thumbnails.isEmpty()) throw Exception("Picture not found")
+            val url = "$baseUrl/api/v1/picture/get".toHttpUrl().newBuilder()
+                .addQueryParameter("id", pictureId)
+                .build()
+            val response = client.get(url, Fetch.XHR.from(getChapterUrl(chapter)), ensureSuccess = false)
+            if (response.code == 404) throw Exception(response.parseAs<ApiError>().error)
+            val picture = response.parseAs<Picture>()
             return listOf(Page(0, imageUrl = getPictureUrl(picture)))
         }
         // one-picture chapters of older versions
@@ -467,11 +466,6 @@ abstract class Luscious :
                 .build()
         }
 
-        getResolutionPref() != "-1" -> {
-            val size = RESOLUTION_SIZES.getValue(getResolutionPref())
-            (picture.thumbnails.find { it.size == size } ?: picture.thumbnails.largest()!!).url.resolved()
-        }
-
         picture.urlToOriginal != null -> {
             picture.urlToOriginal.resolved()
         }
@@ -488,25 +482,14 @@ abstract class Luscious :
     override fun getFilterList(data: JsonElement?): FilterList = getSortFilters(POPULAR_DEFAULT_SORT_STATE, lusLang)
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
-        val resolutionPref = ListPreference(screen.context).apply {
-            key = "${RESOLUTION_PREF_KEY}_$lang"
-            title = RESOLUTION_PREF_TITLE
-            entries = RESOLUTION_PREF_ENTRIES
-            entryValues = RESOLUTION_PREF_ENTRY_VALUES
-            setDefaultValue(RESOLUTION_PREF_DEFAULT_VALUE)
-            summary = "%s"
-        }
         val perPicturePref = SwitchPreferenceCompat(screen.context).apply {
             key = "${PER_PICTURE_PREF_KEY}_$lang"
             title = PER_PICTURE_PREF_TITLE
             summary = PER_PICTURE_PREF_SUMMARY
             setDefaultValue(false)
         }
-        screen.addPreference(resolutionPref)
         screen.addPreference(perPicturePref)
     }
 
     private fun getPerPicturePref(): Boolean = preferences.getBoolean("${PER_PICTURE_PREF_KEY}_$lang", false)
-
-    private fun getResolutionPref(): String = preferences.getString("${RESOLUTION_PREF_KEY}_$lang", RESOLUTION_PREF_DEFAULT_VALUE)!!
 }

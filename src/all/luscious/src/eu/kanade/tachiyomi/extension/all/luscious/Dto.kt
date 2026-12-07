@@ -77,8 +77,8 @@ class FullAlbum(
     @SerialName("number_of_animated_pictures")
     val numberOfAnimatedPictures: Int,
     val content: ItemWithTitle,
-    val created: Double? = null,
-    val modified: Double? = null,
+    val created: Double?,
+    val modified: Double?,
 )
 
 @Serializable
@@ -96,7 +96,7 @@ class Cover(
     val url: String,
     val height: Int,
     val width: Int,
-    val size: String? = null,
+    val size: String?,
 )
 
 // QUERY
@@ -150,24 +150,19 @@ class PictureList(
 
 @Serializable
 class Picture(
-    val title: String? = null,
-    val url: String? = null,
-    val created: Double? = null,
+    val title: String?,
+    val url: String?,
+    val created: Double?,
     val thumbnails: List<Cover> = emptyList(),
     @SerialName("url_to_original")
-    val urlToOriginal: String? = null,
+    val urlToOriginal: String?,
     @SerialName("url_to_video")
-    val urlToVideo: String? = null,
+    val urlToVideo: String?,
 )
 
 @Serializable
-class PictureGetData(
-    val picture: PictureGet,
-)
-
-@Serializable
-class PictureGet(
-    val get: Picture,
+class ApiError(
+    val error: String,
 )
 
 // AlbumGet
