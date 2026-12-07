@@ -14,6 +14,33 @@ class SChapter(
     var dateUpload: Long = 0,
     var memo: JsonObject = JsonObject(emptyMap()),
 ) {
+    // CAPTURE PROBE: not for merging
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val number: Nothing get() = error("capture probe")
+
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val volume: Nothing get() = error("capture probe")
+
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val scanlators: Nothing get() = error("capture probe")
+
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val language: Nothing get() = error("capture probe")
+
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val contentAccess: Nothing get() = error("capture probe")
+
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val note: Nothing get() = error("capture probe")
+
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val thumbnail: Nothing get() = error("capture probe")
+
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val stats: Nothing get() = error("capture probe")
+
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val backgroundMusic: Nothing get() = error("capture probe")
 
     /** Stores [url] without its scheme and domain, so it survives a domain change. */
     fun setUrlWithoutDomain(url: String) {

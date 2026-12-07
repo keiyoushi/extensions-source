@@ -67,6 +67,9 @@ import eu.kanade.tachiyomi.source.model.SMangaUpdate as LibSMangaUpdate
 private val BASE_URL_FETCH_TIMEOUT = 10.seconds
 
 abstract class KeiSource : HttpSource() {
+    // CAPTURE PROBE: not for merging
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val language: Nothing get() = error("capture probe")
 
     // make `headers` not lazy
     init {

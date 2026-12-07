@@ -75,13 +75,9 @@ jobs:
         run: |
           TASKS=()
           for module in $MODULES; do
-            TASKS+=("${module}:assembleRelease" "${module}:lintRelease")
-            dir="${module#:}"
-            if [ -d "${dir//://}/test" ]; then
-              TASKS+=("${module}:testDebugUnitTest")
-            fi
+            TASKS+=("${module}:compileReleaseKotlin")
           done
-          ./gradlew "${TASKS[@]}"
+          ./gradlew "${TASKS[@]}" --continue
 
       - name: Upload APKs (${{ matrix.chunk.number }})
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

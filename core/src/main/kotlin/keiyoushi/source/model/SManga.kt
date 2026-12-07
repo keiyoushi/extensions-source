@@ -19,6 +19,39 @@ class SManga(
     var memo: JsonObject = JsonObject(emptyMap()),
     var initialized: Boolean = false,
 ) {
+    // CAPTURE PROBE: not for merging
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val genres: Nothing get() = error("capture probe")
+
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val altTitles: Nothing get() = error("capture probe")
+
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val banner: Nothing get() = error("capture probe")
+
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val language: Nothing get() = error("capture probe")
+
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val originalLanguage: Nothing get() = error("capture probe")
+
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val contentRating: Nothing get() = error("capture probe")
+
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val rating: Nothing get() = error("capture probe")
+
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val externalLinks: Nothing get() = error("capture probe")
+
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val trackers: Nothing get() = error("capture probe")
+
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val stats: Nothing get() = error("capture probe")
+
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val readingMode: Nothing get() = error("capture probe")
 
     /** Stores [url] without its scheme and domain, so it survives a domain change. */
     fun setUrlWithoutDomain(url: String) {

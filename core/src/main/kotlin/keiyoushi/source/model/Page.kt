@@ -5,4 +5,8 @@ class Page(
     val index: Int,
     val url: String = "",
     var imageUrl: String? = null,
-)
+) {
+    // CAPTURE PROBE: not for merging
+    @Deprecated("capture probe", level = DeprecationLevel.ERROR)
+    val backgroundMusicUrl: Nothing get() = error("capture probe")
+}
