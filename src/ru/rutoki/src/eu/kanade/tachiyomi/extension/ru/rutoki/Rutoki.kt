@@ -35,13 +35,41 @@ abstract class Rutoki : KeiSource() {
     }
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
-        if (page > 1) return MangasPage(emptyList(), hasNextPage = false)
+        if (page == 1) {
+            val document = client.get("$baseUrl/", Fetch.DOCUMENT).asJsoup()
+            val mangas = RutokiParsers.parseLatest(document)
+            return MangasPage(mangas, hasNextPage = true)
+        }
 
-        val document = client.get("$baseUrl/", Fetch.DOCUMENT).asJsoup()
-        return MangasPage(
-            RutokiParsers.parseLatest(document),
-            hasNextPage = document.selectFirst("#c-c-m-load-more") != null,
-        )
+        val offset = (page - 1) * LATEST_PAGE_SIZE
+        val mangas = runWebView<List<SManga>>(timeout = LATEST_TIMEOUT) {
+            userAgent = headers["User-Agent"].orEmpty()
+            loadUrl("$baseUrl/")
+            poll(POLL_INTERVAL) {
+                evaluateJs("document.querySelectorAll('.c-c-m-lu-manga').length") { countOutput ->
+                    val n = countOutput.toIntOrNull() ?: 0
+                    if (n >= offset + LATEST_PAGE_SIZE) {
+                        evaluateJs(
+                            """
+                            (() => {
+                              const entries = Array.from(document.querySelectorAll('.c-c-m-lu-manga'));
+                              return entries.slice($offset, ${offset + LATEST_PAGE_SIZE}).map(el => {
+                                const link = el.querySelector('.c-c-m-lu-m-i-name a');
+                                const img = el.querySelector('.c-c-m-lu-m-image img');
+                                return { url: link?.href, src: img?.src, title: link?.textContent?.trim() || '' };
+                              }).filter(e => e.url && e.title);
+                            })()
+                            """.trimIndent(),
+                        ) { extractOutput ->
+                            val list = extractOutput.toJsonListOrNull<SearchResultDto>()
+                            resolve(list?.map { it.toSManga() } ?: emptyList())
+                        }
+                    }
+                }
+            }
+        }
+
+        return MangasPage(mangas, hasNextPage = mangas.size == LATEST_PAGE_SIZE)
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -151,6 +179,8 @@ abstract class Rutoki : KeiSource() {
     companion object {
         private val SEARCH_TIMEOUT = 15.seconds
         private val PAGES_TIMEOUT = 30.seconds
+        private val LATEST_TIMEOUT = 30.seconds
+        private val LATEST_PAGE_SIZE = 80
         private val POLL_INTERVAL = 500.milliseconds
 
         private val PAGE_LIST_SCRIPT = """
