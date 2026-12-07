@@ -8,7 +8,7 @@ import org.jsoup.nodes.Element
 @Source
 abstract class VCPVMP : VerComics() {
     override val urlSuffix = when (name) {
-        "VCP" -> "sex-comics"
+        "VCP" -> "sex-comixxx"
         "VMP" -> "manga-hentai-xxx"
         else -> super.urlSuffix
     }
