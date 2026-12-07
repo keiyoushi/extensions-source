@@ -3,6 +3,9 @@ package keiyoushi.source
 import android.util.Log
 import com.squareup.zstd.okio.zstdCompress
 import com.squareup.zstd.okio.zstdDecompress
+import eu.kanade.tachiyomi.network.interceptor.CloudflareInterceptor
+import eu.kanade.tachiyomi.network.interceptor.UncaughtExceptionInterceptor
+import eu.kanade.tachiyomi.network.interceptor.UserAgentInterceptor
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.online.HttpSource
@@ -91,19 +94,19 @@ abstract class KeiSource : HttpSource() {
         network.client.newBuilder().apply {
             with(interceptors()) {
                 check(
-                    this.any { it.javaClass.simpleName == "UncaughtExceptionInterceptor" },
+                    this.any { it is UncaughtExceptionInterceptor },
                 ) {
                     "UncaughtExceptionInterceptor must be present in default client"
                 }
 
                 check(
-                    this.any { it.javaClass.simpleName == "UserAgentInterceptor" },
+                    this.any { it is UserAgentInterceptor },
                 ) {
                     "UserAgentInterceptor must be present in default client"
                 }
 
                 check(
-                    this.any { it.javaClass.simpleName == "CloudflareInterceptor" },
+                    this.any { it is CloudflareInterceptor },
                 ) {
                     "CloudflareInterceptor must be present in default client"
                 }
@@ -133,7 +136,7 @@ abstract class KeiSource : HttpSource() {
             // cf interceptor below source specific interceptors
             interceptors().apply {
                 // some sources remove the cf interceptor, so do nullable check
-                val cloudflareInterceptor = firstOrNull { it.javaClass.simpleName == "CloudflareInterceptor" }
+                val cloudflareInterceptor = firstOrNull { it is CloudflareInterceptor }
                 if (cloudflareInterceptor != null) {
                     remove(cloudflareInterceptor)
                     add(cloudflareInterceptor)

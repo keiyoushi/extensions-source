@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.pt.nexusmangas
 
+import eu.kanade.tachiyomi.network.interceptor.CloudflareInterceptor
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -46,7 +47,7 @@ abstract class NexusMangas : KeiSource() {
 
     private val pageClient by lazy {
         client.newBuilder()
-            .apply { interceptors().removeAll { it === pageInterceptor || it.javaClass.simpleName == "CloudflareInterceptor" } }
+            .apply { interceptors().removeAll { it === pageInterceptor || it is CloudflareInterceptor } }
             .build()
     }
 
