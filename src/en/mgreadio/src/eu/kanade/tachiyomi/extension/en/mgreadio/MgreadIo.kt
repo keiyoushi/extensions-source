@@ -12,7 +12,6 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.time.ZoneId
 import java.time.ZoneOffset
 
@@ -38,28 +37,12 @@ abstract class MgreadIo : InitManga() {
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) return super.getSearchMangaList(page, query, filters).withoutAnime()
 
-        val url = baseUrl.toHttpUrl().newBuilder()
-            .addPathSegment("advanced-filter")
-            .apply { if (page > 1) addPathSegment("page").addPathSegment(page.toString()) }
-            .addPathSegment("")
-            .apply { addFilters(filters) }
-            .build()
-        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-        val mangas = document.select("div.manga-item-details").map { card ->
-            SManga.create().apply {
-                val link = card.selectFirst("h2 a")!!
-                setUrlWithoutDomain(link.absUrl("href"))
-                title = link.text()
-                thumbnailUrl = card.selectFirst("img")?.absUrl("src")
-            }
-        }
-        val hasNextPage = document.selectFirst("ul.uk-pagination li:not(.uk-disabled) a:has([uk-pagination-next])") != null
-        return MangasPage(mangas, hasNextPage).withoutAnime()
+        return getMangaList(siteUrl("advanced-filter").apply { addFilters(filters) }, page).withoutAnime()
     }
 
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = super.getRelatedMangaList(manga).filterNot { it.isAnime() }
 
-    override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/advanced-filter/", Fetch.DOCUMENT).asJsoup()
+    override suspend fun fetchFilterData(): JsonElement = client.get(siteUrl("advanced-filter").addPathSegment("").build(), Fetch.DOCUMENT).asJsoup()
         .select("input[name='genre[]'][data-genre-name][value]:not([value=anime])")
         .map { GenreOption(it.attr("data-genre-name"), it.attr("value")) }
         .toJsonElement()
@@ -81,7 +64,7 @@ abstract class MgreadIo : InitManga() {
     }
 
     // Anime episode posts listed among the series
-    private fun SManga.isAnime() = url.removePrefix("/manga/").startsWith("anime-")
+    private fun SManga.isAnime() = url.removePrefix("/$mangaUrlDirectory/").startsWith("anime-")
 
     private fun MangasPage.withoutAnime() = MangasPage(mangas.filterNot { it.isAnime() }, hasNextPage)
 }
