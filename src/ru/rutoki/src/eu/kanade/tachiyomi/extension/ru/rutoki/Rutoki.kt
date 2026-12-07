@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.ru.rutoki
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
@@ -17,11 +18,14 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Rutoki : KeiSource() {
+
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addCookie("age_confirmed" to "1")
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         if (page > 1) return MangasPage(emptyList(), hasNextPage = false)
@@ -34,7 +38,10 @@ abstract class Rutoki : KeiSource() {
         if (page > 1) return MangasPage(emptyList(), hasNextPage = false)
 
         val document = client.get("$baseUrl/", Fetch.DOCUMENT).asJsoup()
-        return MangasPage(RutokiParsers.parseLatest(document), hasNextPage = false)
+        return MangasPage(
+            RutokiParsers.parseLatest(document),
+            hasNextPage = document.selectFirst("#c-c-m-load-more") != null,
+        )
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {

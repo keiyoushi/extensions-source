@@ -42,8 +42,10 @@ internal object RutokiParsers {
         status = SManga.Status.UNKNOWN
     }
 
-    fun parseChapterList(document: Document): List<SChapter> = document.select("#c-c-mm-c-panel-our .c-c-mm-c-l-l-line:not(.c-c-mm-c-l-l-header) a")
-        .mapNotNull { element -> element.toSChapter() }
+    fun parseChapterList(document: Document): List<SChapter> = document.select("#c-c-mm-c-panel-official .c-c-mm-c-l-l-line:not(.c-c-mm-c-l-l-header) a")
+        .mapNotNull { element -> element.toSChapter(scanlator = "Основной") } +
+        document.select("#c-c-mm-c-panel-our .c-c-mm-c-l-l-line:not(.c-c-mm-c-l-l-header) a")
+            .mapNotNull { element -> element.toSChapter(scanlator = "Альтернативный") }
 
     private fun Element.toSManga(title: String?, image: Element?, link: Element = this): SManga? {
         val mangaUrl = link.absUrl("href")
@@ -57,7 +59,7 @@ internal object RutokiParsers {
         }
     }
 
-    private fun Element.toSChapter(): SChapter? {
+    private fun Element.toSChapter(scanlator: String?): SChapter? {
         val href = absUrl("href")
         if (href.isBlank()) return null
 
@@ -69,6 +71,7 @@ internal object RutokiParsers {
             name = nameText
             chapterNumber = nameText.toFloatOrNull() ?: -1f
             dateUpload = CHAPTER_DATE_FORMAT.tryParseDate(dateText, ZoneId.systemDefault())
+            this.scanlator = scanlator
         }
     }
 
