@@ -55,6 +55,7 @@ abstract class MadaraBase : KeiSource() {
     enum class ChapterMode {
         MangaPage,
         AdminAjax,
+        AdminAjaxGetChapters,
         MangaAjax,
         MangaAjaxPaginated,
         MangaAjaxQuery,
@@ -261,6 +262,7 @@ abstract class MadaraBase : KeiSource() {
     protected open suspend fun fetchChapters(mangaPath: String, id: String, mangaPage: Document? = null): List<SChapter> = when (chapterMode) {
         ChapterMode.MangaPage -> fetchMangaPageChapters(mangaPath, mangaPage)
         ChapterMode.AdminAjax -> fetchAdminAjaxChapters(mangaPath, id)
+        ChapterMode.AdminAjaxGetChapters -> fetchAdminAjaxGetChapters(mangaPath, id)
         ChapterMode.MangaAjax -> fetchMangaAjaxChapters(mangaPath)
         ChapterMode.MangaAjaxPaginated -> fetchPaginatedChapters(mangaPath)
         ChapterMode.MangaAjaxQuery -> fetchQueryChapters(mangaPath)
@@ -271,6 +273,18 @@ abstract class MadaraBase : KeiSource() {
     private suspend fun fetchAdminAjaxChapters(mangaPath: String, id: String): List<SChapter> {
         val body = FormBody.Builder().add("action", "manga_get_chapters").add("manga", id).build()
         return parseChapterList(client.post("$baseUrl/wp-admin/admin-ajax.php", xhrHeaders, Fetch.XHR.from(mangaPath), body).asJsoup(), mangaPath)
+    }
+
+    private suspend fun fetchAdminAjaxGetChapters(mangaPath: String, id: String): List<SChapter> {
+        val body = FormBody.Builder()
+            .add("action", "wp-manga-get-chapters")
+            .add("manga_id", id)
+            .add("offset", "0")
+            .build()
+        val data = client.post("$baseUrl/wp-admin/admin-ajax.php", xhrHeaders, Fetch.XHR.from(mangaPath), body)
+            .parseAs<GetChaptersResponse>()
+            .data
+        return parseChapterList((data.html ?: throw Exception(data.message)).asJsoup(baseUrl), mangaPath)
     }
 
     private suspend fun fetchMangaAjaxChapters(mangaPath: String): List<SChapter> = parseChapterList(client.post(chapterAjaxUrl(mangaPath), xhrHeaders, Fetch.XHR.from(mangaPath), FormBody.Builder().build()).asJsoup(), mangaPath)

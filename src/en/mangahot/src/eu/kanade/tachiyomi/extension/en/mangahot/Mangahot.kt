@@ -6,9 +6,7 @@ import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
-import keiyoushi.network.post
 import keiyoushi.source.model.MangasPage
-import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
@@ -16,15 +14,18 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
 import kotlinx.serialization.json.JsonElement
-import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Source
 abstract class Mangahot : Madara() {
 
     override val genreDirectory = "genre"
+    override val chapterMode = ChapterMode.AdminAjaxGetChapters
+    override val chapterDateFormat = DateTimeFormatter.ofPattern("d MMM yy", Locale.ENGLISH)
 
     override val seriesTypeSelector = ".post-content_item:has(h5:matchesOwn(^\\s*Type\\s*$)) .summary-content"
 
@@ -100,36 +101,6 @@ abstract class Mangahot : Madara() {
     private fun Document.summaryRow(label: String): Element? = select(".post-content_item")
         .firstOrNull { it.selectFirst("h5")?.text() == label }
         ?.selectFirst(".summary-content")
-
-    override suspend fun fetchChapters(mangaPath: String, id: String, mangaPage: Document?): List<SChapter> {
-        val document = mangaPage ?: error("Manga page is required")
-        val chapters = parseChapterList(document, mangaPath).toMutableList()
-        val button = document.selectFirst(".chapter-readmore") ?: return chapters
-        val total = button.attr("data-total").toIntOrNull() ?: return chapters
-        val postId = button.attr("data-manga-id").ifBlank { id }
-        if (postId.isBlank()) return chapters
-        var offset = button.attr("data-offset").toIntOrNull() ?: chapters.size
-        val seen = chapters.mapTo(mutableSetOf(), SChapter::url)
-        while (chapters.size < total) {
-            val body = FormBody.Builder()
-                .add("action", "wp-manga-get-chapters")
-                .add("manga_id", postId)
-                .add("offset", offset.toString())
-                .build()
-            val html = runCatching {
-                client.post("$baseUrl/wp-admin/admin-ajax.php", xhrHeaders, Fetch.XHR.from(mangaPath), body)
-                    .parseAs<ChaptersResponseDto>()
-                    .data?.html?.takeIf(String::isNotBlank)
-            }.getOrNull() ?: break
-            val more = parseChapterList(html.asJsoup(baseUrl), mangaPath)
-            val unseen = more.filter { it.url !in seen }
-            if (unseen.isEmpty()) break
-            chapters += unseen
-            seen += unseen.map(SChapter::url)
-            offset += more.size
-        }
-        return chapters
-    }
 
     companion object {
         private val COUNTS_SUFFIX = Regex("""\s*\(\d+\)\s*$""")

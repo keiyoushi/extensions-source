@@ -18,6 +18,17 @@ internal fun JsonElement?.genreRoutes(): List<GenreRoute> = this?.parseAs<List<G
 internal fun List<GenreRoute>.toGenreJson(): JsonElement = toJsonElement()
 
 @Serializable
+internal class GetChaptersResponse(
+    val data: GetChaptersData,
+)
+
+@Serializable
+internal class GetChaptersData(
+    val html: String?,
+    val message: String?,
+)
+
+@Serializable
 internal class ChapterProtectorData(
     @SerialName("ct") val ciphertext: String,
     @SerialName("s") val salt: String,
@@ -25,8 +36,8 @@ internal class ChapterProtectorData(
 
 @Serializable
 internal class MangaViewData(
-    @SerialName("enable_manga_view") val enableMangaView: String? = null,
-    @SerialName("manga_id") val mangaId: String? = null,
-    @SerialName("chapter_slug") val chapterSlug: String? = null,
-    val nonce: String? = null,
+    @SerialName("enable_manga_view") val enableMangaView: String?,
+    @SerialName("manga_id") val mangaId: String?,
+    @SerialName("chapter_slug") val chapterSlug: String?,
+    val nonce: String?,
 )
