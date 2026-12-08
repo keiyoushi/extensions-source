@@ -6,12 +6,16 @@ plugins {
 
 keiyoushi {
     name = "Kaizen Scan"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.NSFW
     theme = "keyoapp"
 
     source {
         lang = "en"
         baseUrl = "https://kaizenscan.com"
+    }
+
+    deeplink {
+        path("/..*")
     }
 }
