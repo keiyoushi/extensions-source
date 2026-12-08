@@ -44,4 +44,7 @@ abstract class MadaraDex : MadaraNoAjax() {
         val chapterUrl = document.location()
         return List(reader.authorize(document)) { Page(it, imageUrl = reader.pageUrl(chapterUrl, it)) }
     }
+
+    // Page lists cached by earlier versions, without image urls
+    override suspend fun getImageUrl(page: Page): String = reader.pageUrl(page.url, page.index)
 }
