@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "One Piece Fans"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.SAFE
 
     listOf("es", "en").forEach {
