@@ -6,12 +6,11 @@ plugins {
 
 keiyoushi {
     name = "Yaoi Flix"
-    versionCode = 6
+    versionCode = 69
     contentWarning = ContentWarning.NSFW
-    theme = "madara"
 
     source {
         lang = "tr"
-        baseUrl = "https://yaoiflix.fit"
+        baseUrl = "https://yaoiflix.nl"
     }
 }
