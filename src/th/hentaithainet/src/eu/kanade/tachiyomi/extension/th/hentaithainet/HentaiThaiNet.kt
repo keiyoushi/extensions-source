@@ -1,115 +1,42 @@
 package eu.kanade.tachiyomi.extension.th.hentaithainet
 
-import eu.kanade.tachiyomi.source.model.FilterList
+import eu.kanade.tachiyomi.multisrc.hentaithai.HentaiThai
 import keiyoushi.annotation.Source
-import keiyoushi.network.Fetch
-import keiyoushi.network.get
-import keiyoushi.source.KeiSource
-import keiyoushi.source.model.MangasPage
-import keiyoushi.source.model.Page
-import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
-import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.source.model.UpdateStrategy
-import keiyoushi.utils.asJsoup
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
-import org.jsoup.nodes.Element
 
 @Source
-abstract class HentaiThaiNet : KeiSource() {
+abstract class HentaiThaiNet : HentaiThai() {
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage {
-        val url = if (page == 1) baseUrl else "$baseUrl/page-$page"
-        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-        val thumbnails = document.parseThumbnails()
-        val mangas = document.select("a.col-6[href*=\"/t\"]").map { it.listingParse(thumbnails) }
-        val hasNextPage = document.selectFirst("a[href*=\"page-${page + 1}\"]") != null
-        return MangasPage(mangas, hasNextPage)
-    }
+    override fun latestUrl(page: Int): HttpUrl = forumUrl()
+        .addQueryParameter("board", "1.${(page - 1) * PAGE_SIZE}")
+        .build()
 
-// Site has show all comics so, putting that to latest section,
-// in descending order from latest to past updates.
+    private fun forumUrl(): HttpUrl.Builder = baseUrl.toHttpUrl().newBuilder().addPathSegments("forum/index.php")
 
-    private var maxPageCache: Int? = null
+    override fun mangaListParse(document: Document): List<SManga> = cssCardListParse(document)
 
-    private suspend fun getMaxPage(): Int {
-        maxPageCache?.let { return it }
-        val homeHtml = client.get(baseUrl, Fetch.DOCUMENT).asJsoup().html()
-        val firstMax = Regex("""page-(\d+)""").findAll(homeHtml)
-            .map { it.groupValues[1].toInt() }.maxOrNull() ?: 1
-        val pageHtml = client.get("$baseUrl/page-$firstMax", Fetch.DOCUMENT).asJsoup().html()
-        val trueMax = Regex("""page-(\d+)""").findAll(pageHtml)
-            .map { it.groupValues[1].toInt() }.maxOrNull() ?: firstMax
-        maxPageCache = trueMax
-        return trueMax
-    }
+    override val nextPageSelector = "button[onclick]:contains(เก่ากว่า), a[href]:contains(ถัดไป)"
 
-    override suspend fun getLatestMangaList(page: Int): MangasPage {
-        val maxPage = getMaxPage()
-        val sitePage = maxPage - page + 1
-        if (sitePage < 1) return MangasPage(emptyList(), false)
-        val url = if (sitePage == 1) baseUrl else "$baseUrl/page-$sitePage"
-        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-        val thumbnails = document.parseThumbnails()
-        val mangas = document.select("a.col-6[href*=\"/t\"]").map { it.listingParse(thumbnails) }
-        return MangasPage(mangas, sitePage > 1)
-    }
+    override fun tagUrl(tagId: String, page: Int): HttpUrl = forumUrl()
+        .addQueryParameter("action", "tags")
+        .addQueryParameter("tagid", tagId)
+        .addQueryParameter("start", ((page - 1) * PAGE_SIZE).toString())
+        .build()
 
-    private fun Document.parseThumbnails(): Map<String, String> = select("style").flatMap { style ->
-        THUMBNAIL_REGEX.findAll(style.data()).map { match ->
-            match.groupValues[1] to match.groupValues[2]
-        }
-    }.toMap()
+    override val detailsSelector = ".card:has(h1)"
 
-    private fun Element.listingParse(thumbnails: Map<String, String>): SManga = SManga.create().apply {
-        url = attr("abs:href").toHttpUrl().encodedPath.removePrefix("/")
-        val rawTitle = attr("title").ifBlank {
-            selectFirst("h3.font_name")?.text().orEmpty()
-        }.trim()
-        check(rawTitle.isNotBlank()) { "Empty title for entry: $url" }
-        title = rawTitle
-        val postClass = classNames().firstOrNull { it.startsWith("post_") }
-            ?: selectFirst("[class*=\"post_\"]")?.classNames()?.firstOrNull { it.startsWith("post_") }
-        thumbnailUrl = postClass?.let { thumbnails[it] }?.ifEmpty { null }
-    }
+    override fun detailsTitle(document: Document): String = document.selectFirst("li.breadcrumb-item.active")!!.text().removePrefix("อ่าน: ")
 
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = throw UnsupportedOperationException("Search is not available")
+    override fun detailsAltTitle(document: Document, title: String): String? = document.selectFirst(".card h1")?.text()?.removePrefix("$title | ")?.takeIf { it != title }
 
-    override suspend fun getMangaUpdate(
-        manga: SManga,
-        chapters: List<SChapter>,
-        fetchDetails: Boolean,
-        fetchChapters: Boolean,
-    ): SMangaUpdate {
-        val document = client.get("$baseUrl/${manga.url}", Fetch.DOCUMENT).asJsoup()
+    override fun relatedMangaParse(document: Document): List<SManga> = cssCardListParse(document)
 
-        val updatedManga = manga.apply {
-            val rawTitle = document.selectFirst("title")?.text()?.trim().orEmpty()
-            check(rawTitle.isNotBlank()) { "Empty title for ${manga.url}" }
-            title = rawTitle
-            thumbnailUrl = document.select("img[src*=\"/thai/\"]")
-                .firstOrNull()
-                ?.attr("src")?.ifEmpty { null }
-            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
-        }
-
-        val updatedChapters = listOf(
-            SChapter.create().apply {
-                url = manga.url
-                name = "Oneshot"
-            },
-        )
-
-        return SMangaUpdate(updatedManga, updatedChapters)
-    }
-
-    override suspend fun getPageList(chapter: SChapter): List<Page> = client.get("$baseUrl/${chapter.url}", Fetch.DOCUMENT).asJsoup()
-        .select("img[src*=\"/thai/\"]")
-        .map { it.attr("src") }
-        .mapIndexed { index, url -> Page(index, imageUrl = url) }
+    override val pageSelector = "div.col-12 > p img.img-fluid:not([src*=change-to-bw])"
 
     companion object {
-        private val THUMBNAIL_REGEX = Regex("""\.(post_\d+)\s*\{\s*background-image:\s*url\('([^']+)'\)""")
+        private const val PAGE_SIZE = 24
     }
 }
