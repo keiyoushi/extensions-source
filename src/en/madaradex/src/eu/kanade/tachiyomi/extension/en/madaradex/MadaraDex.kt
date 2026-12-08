@@ -2,13 +2,19 @@ package eu.kanade.tachiyomi.extension.en.madaradex
 
 import eu.kanade.tachiyomi.multisrc.madara.MadaraNoAjax
 import keiyoushi.annotation.Source
+import keiyoushi.network.Fetch
+import keiyoushi.network.get
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.utils.asJsoup
 import okhttp3.OkHttpClient
-import org.jsoup.nodes.Element
 
 @Source
 abstract class MadaraDex : MadaraNoAjax() {
 
-    override fun OkHttpClient.Builder.configureClient() = addInterceptor(MdxAuthInterceptor(::client, ::headers))
+    private val reader = ReaderInterceptor({ baseUrl }, ::client, ::headersBuilder)
+
+    override fun OkHttpClient.Builder.configureClient() = addInterceptor(reader)
 
     override val mangaSubString = "all"
 
@@ -33,6 +39,12 @@ abstract class MadaraDex : MadaraNoAjax() {
     override val chapterDateSelector = "time.chapter-release-date"
     override val chapterAjaxPaginatedParam = "mdxr_chapter_page"
 
-    override fun imageFromElement(element: Element) = super.imageFromElement(element)?.takeIf(String::isNotEmpty)
-        ?: element.attr("data-mdx-protected-src")
+    override suspend fun getPageList(chapter: SChapter): List<Page> {
+        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
+        val chapterUrl = document.location()
+        return List(reader.authorize(document)) { Page(it, imageUrl = reader.pageUrl(chapterUrl, it)) }
+    }
+
+    // Page lists cached by earlier versions, without image urls
+    override suspend fun getImageUrl(page: Page): String = reader.pageUrl(page.url, page.index)
 }
