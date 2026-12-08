@@ -326,12 +326,11 @@ class MangaDex(
         return map { it.toSManga(firstVolumeCovers[it.id]) }
     }
 
-    private fun MangaDto.toSManga(firstVolumeCover: String?): SManga = SManga.create().apply {
-        url = "/manga/$id"
-        title = resolveTitle(attributes).removeEntities()
-
-        thumbnailUrl = (firstVolumeCover ?: coverFileName)?.let { "https://uploads.mangadex.org/covers/$id/$it${preferences.coverQuality}" }
-    }
+    private fun MangaDto.toSManga(firstVolumeCover: String?): SManga = SManga(
+        url = "/manga/$id",
+        title = resolveTitle(attributes).removeEntities(),
+        thumbnailUrl = (firstVolumeCover ?: coverFileName)?.let { "https://uploads.mangadex.org/covers/$id/$it${preferences.coverQuality}" },
+    )
 
     private fun resolveTitle(attr: MangaAttributesDto): String {
         val preferredTitle = preferences.preferredTitle
@@ -374,10 +373,13 @@ class MangaDex(
             .build()
 
         // optional, so the manga keep their main cover if this fails
-        val covers = runCatching { client.get(url, Fetch.XHR).parseAs<PagedDto<CoverDto>>().data }
-            .getOrElse { return emptyMap() }
+        val response = client.get(url, Fetch.XHR, ensureSuccess = false)
+        if (!response.isSuccessful) {
+            response.close()
+            return emptyMap()
+        }
 
-        return covers
+        return response.parseAs<PagedDto<CoverDto>>().data
             .filter { it.attributes.locale == originalLanguages[it.mangaId] }
             .distinctBy { it.mangaId }
             .associate { it.mangaId to it.attributes.fileName }
@@ -431,8 +433,8 @@ class MangaDex(
 
         val genreList = listOf("content", "format", "genre", "theme").flatMap { genresMap[it].orEmpty() } + nonGenres
 
-        val altTitles = attr.altTitles
-            .flatMap { it.values }
+        // Main titles aren't in altTitles, and the shown title follows the preferred-title setting
+        val altTitles = (attr.title.values + attr.altTitles.flatMap { it.values })
             .map { it.removeEntities() }
 
         return toSManga(firstVolumeCover).apply {
@@ -537,18 +539,17 @@ class MangaDex(
         val unavailablePrefix = if (attr.isUnavailable) "${intl["chapter_unavailable_prefix"]} - " else ""
         val languagePrefix = if (dexLang == ALL_LANGUAGES) "[${attr.translatedLanguage}] " else ""
 
-        return SChapter.create().apply {
-            url = "/chapter/$id"
+        return SChapter(
+            url = "/chapter/$id",
             name = listOf(formatNumber(attr.volume, attr.chapter), attr.title.orEmpty())
                 .filter { it.isNotEmpty() }
                 .joinToString(" - ")
                 .ifEmpty { "Oneshot" }
-                .removeEntities()
-            dateUpload = Instant.tryParse(attr.publishAt)
-            scanlator = languagePrefix + unavailablePrefix + credits
-            if (attr.isUnavailable) {
-                memo = buildJsonObject { put(MEMO_UNAVAILABLE, true) }
-            }
+                .removeEntities(),
+            dateUpload = Instant.tryParse(attr.publishAt),
+            scanlator = languagePrefix + unavailablePrefix + credits,
+        ).apply {
+            if (attr.isUnavailable) memo = buildJsonObject { put(MEMO_UNAVAILABLE, true) }
         }
     }
 
@@ -921,7 +922,7 @@ private val romanizedLangCodes = mapOf(
 
 private val mangaDexHosts = setOf("mangadex.org", "www.mangadex.org", "canary.mangadex.dev")
 
-private val whitespaceRegex = Regex("\\s")
+private val whitespaceRegex = Regex("""\s""")
 
 private val htmlTagRegex = Regex("<(?!https?://)")
 
