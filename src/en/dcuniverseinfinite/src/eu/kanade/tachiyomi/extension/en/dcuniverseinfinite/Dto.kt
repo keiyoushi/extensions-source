@@ -11,8 +11,8 @@ class SearchRequestDto(
     @SerialName("document_types") val documentTypes: List<String>,
     val q: String? = null,
     val filters: Map<String, Map<String, JsonElement>>,
-    @SerialName("sort_field") val sortField: Map<String, String>,
-    @SerialName("sort_direction") val sortDirection: Map<String, String>,
+    @SerialName("sort_field") val sortField: Map<String, String>? = null,
+    @SerialName("sort_direction") val sortDirection: Map<String, String>? = null,
     @SerialName("apply_transform") val applyTransform: Boolean,
 )
 
@@ -86,6 +86,36 @@ class SeriesBookDto(
     val authors: List<CreatorDto>,
     val pencillers: List<CreatorDto>,
     @SerialName("exclusive_to_plans") val exclusiveToPlans: List<String>? = null,
+    @SerialName("program_schedule") val programSchedule: List<ScheduleDto>? = null,
+)
+
+@Serializable
+class BookDto(
+    @SerialName("series_uuid") val seriesUuid: String,
+)
+
+@Serializable
+class ClaimsDto(
+    val data: ClaimsDataDto,
+)
+
+@Serializable
+class ClaimsDataDto(
+    @SerialName("urn:df:clm:premium") val premium: PremiumClaimDto,
+)
+
+@Serializable
+class PremiumClaimDto(
+    val plan: String? = null,
+    @SerialName("user_type") val userType: String? = null,
+)
+
+@Serializable
+class ScheduleDto(
+    @SerialName("start_time") val startTime: String? = null,
+    @SerialName("end_time") val endTime: String? = null,
+    val type: List<String>,
+    val plan: List<String>,
 )
 
 @Serializable

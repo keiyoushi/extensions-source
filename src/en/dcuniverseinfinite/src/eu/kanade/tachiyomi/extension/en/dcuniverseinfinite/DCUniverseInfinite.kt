@@ -37,6 +37,8 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
+import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.Year
 import java.time.format.DateTimeFormatter
 
@@ -111,16 +113,24 @@ abstract class DCUniverseInfinite : KeiSource() {
     // Search
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val sort = filters.firstInstanceOrNull<SortFilter>()?.selected ?: SORTS[0]
+        val selected = filters.firstInstanceOrNull<SortFilter>()?.selected ?: SORTS[0]
+        // Relevance needs search text to rank against; without it, fall back to newest.
+        val sort = if (selected.field == null && query.isBlank()) SORT_NEWEST else selected
         return search(page, query.ifBlank { null }, sort, filters)
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        // /comics/series/<slug>/<uuid> or /comics/book/<slug>/<uuid>/...; an issue link opens its series.
         val segments = url.pathSegments
-        val index = segments.indexOf("series")
-        if (index == -1 || segments.getOrNull(index - 1) != "comics") return null
-        val uuid = segments.getOrNull(index + 2) ?: return null
-        return fetchSeries(uuid).toSManga(emptyList())
+        val index = segments.indexOf("comics")
+        if (index == -1) return null
+        val uuid = segments.getOrNull(index + 3) ?: return null
+        val seriesUuid = when (segments.getOrNull(index + 1)) {
+            "series" -> uuid
+            "book" -> client.get("$apiUrl/comics/1/book/$uuid/?trans=en", headers, Fetch.XHR).parseAs<BookDto>().seriesUuid
+            else -> return null
+        }
+        return fetchSeries(seriesUuid).toSManga(emptyList())
     }
 
     private suspend fun search(
@@ -146,8 +156,9 @@ abstract class DCUniverseInfinite : KeiSource() {
             documentTypes = listOf(DOC_TYPE),
             q = query?.takeIf { it.isNotBlank() },
             filters = mapOf(DOC_TYPE to seriesFilters),
-            sortField = mapOf(DOC_TYPE to sort.field),
-            sortDirection = mapOf(DOC_TYPE to sort.direction),
+            // Without sort fields, search ranks results by relevance.
+            sortField = sort.field?.let { mapOf(DOC_TYPE to it) },
+            sortDirection = sort.direction?.let { mapOf(DOC_TYPE to it) },
             applyTransform = true,
         )
         val result = client.post(
@@ -189,7 +200,12 @@ abstract class DCUniverseInfinite : KeiSource() {
         }
         val details = series.toSManga(booksByType.values.flatten())
         // Collected editions go above the issues; at the bottom the reader treats them as the oldest books, so Resume opened them first.
-        val chapterList = if (fetchChapters) types.reversed().flatMap { booksByType.getValue(it).toSChapters(it, series.title) } else chapters
+        val chapterList = if (fetchChapters) {
+            val userTier = fetchUserTier()
+            types.reversed().flatMap { booksByType.getValue(it).toSChapters(it, series.title, userTier) }
+        } else {
+            chapters
+        }
         return SMangaUpdate(details, chapterList)
     }
 
@@ -220,6 +236,8 @@ abstract class DCUniverseInfinite : KeiSource() {
             .filter { it.categories.orEmpty().none { c -> c.equals("Data Driven", true) } }
             .map { it.name }
             .plus(ageRating?.takeIf { it.isNotBlank() })
+            // DC GO! comics are tagged "Vertical"; "Long Strip" lets apps pick the long-strip reader for them.
+            .plus("Long Strip".takeIf { tags.orEmpty().any { it.name == "Vertical" } })
             .filterNotNull()
             .joinToString()
         author = books.creatorNames { it.authors }
@@ -227,8 +245,8 @@ abstract class DCUniverseInfinite : KeiSource() {
         status = SManga.Status.UNKNOWN
     }
 
-    private fun List<SeriesBookDto>.toSChapters(type: String, seriesTitle: String): List<SChapter> {
-        val chapters = map { it.toSChapter(type, seriesTitle) }
+    private fun List<SeriesBookDto>.toSChapters(type: String, seriesTitle: String, userTier: Tier?): List<SChapter> {
+        val chapters = map { it.toSChapter(type, seriesTitle, userTier) }
         if (type != "issue") return chapters.reversed()
         // The API doesn't return issues in number order, so sort the numbered run by number. Specials
         // (annuals, one-shots) have their own #1, so they go after the last issue released before them.
@@ -240,7 +258,7 @@ abstract class DCUniverseInfinite : KeiSource() {
         return ordered.reversed()
     }
 
-    private fun SeriesBookDto.toSChapter(type: String, seriesTitle: String): SChapter = SChapter.create().apply {
+    private fun SeriesBookDto.toSChapter(type: String, seriesTitle: String, userTier: Tier?): SChapter = SChapter.create().apply {
         url = uuid
         memo = slugMemo(slug)
         name = title ?: issueNumber?.let { "Issue #$it" } ?: "Issue"
@@ -250,12 +268,41 @@ abstract class DCUniverseInfinite : KeiSource() {
         val isMainIssue = type == "issue" && title?.removePrefix(seriesTitle)?.trimStart()?.startsWith("#") != false
         chapterNumber = issueNumber?.takeIf { isMainIssue }?.let { ISSUE_NUMBER_REGEX.find(it)?.value?.toFloat() } ?: -2f
         val typeLabel = BOOK_TYPE_LABELS[type] ?: type.replaceFirstChar { it.uppercase() }
-        // The app shows an ULTRA badge for books exclusive to a plan; the book stays listed for Ultra subscribers.
-        scanlator = if (exclusiveToPlans.isNullOrEmpty()) typeLabel else "$typeLabel · Ultra"
+        scanlator = typeLabel
+        // Lock books that need a higher tier than the account has; logged out, every book needs at least a free account.
+        if (userTier == null || requiredTier() > userTier) name = "🔒 $name"
         // The print date is what the website shows; publish_date is when the book went up on the service and jumps on re-uploads.
         // Calendar dates: parsing them in the device's zone keeps them from showing a day early.
         dateUpload = dateFormat.tryParseDate((printRelease ?: publishDate ?: releaseDate)?.take(10))
     }
+
+    // program_schedule lists who can read a book and when: "registered" lets in any free account;
+    // a window limited to a plan (e.g. "ultra") is Ultra early access until the standard window opens.
+    private fun SeriesBookDto.requiredTier(): Tier {
+        if (!exclusiveToPlans.isNullOrEmpty()) return Tier.ULTRA
+        val now = Instant.now()
+        val open = programSchedule.orEmpty().filter { it.isOpen(now) }
+        return when {
+            open.any { window -> window.type.any { it == "registered" || it == "anonymous" } } -> Tier.FREE
+            open.isNotEmpty() && open.all { it.plan.isNotEmpty() } -> Tier.ULTRA
+            else -> Tier.STANDARD
+        }
+    }
+
+    // The app reads the account's plan from these claims; logged out, plan is null and user_type "anonymous".
+    private suspend fun fetchUserTier(): Tier? {
+        val premium = client.get("$apiUrl/claims", headers, Fetch.XHR).parseAs<ClaimsDto>().data.premium
+        val plan = premium.plan?.lowercase()
+        return when {
+            plan == null -> if (premium.userType == "anonymous") null else Tier.FREE
+            "ultra" in plan -> Tier.ULTRA
+            plan == "free" -> Tier.FREE
+            else -> Tier.STANDARD
+        }
+    }
+
+    private fun ScheduleDto.isOpen(now: Instant): Boolean = startTime?.let { OffsetDateTime.parse(it).toInstant() <= now } != false &&
+        endTime?.let { OffsetDateTime.parse(it).toInstant() > now } != false
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/comics/series/${manga.memo.slug()}/${manga.url}"
 
@@ -347,7 +394,9 @@ abstract class DCUniverseInfinite : KeiSource() {
         },
     )
 
-    private class SortOption(val name: String, val field: String, val direction: String)
+    private enum class Tier { FREE, STANDARD, ULTRA }
+
+    private class SortOption(val name: String, val field: String?, val direction: String?)
 
     private class SortFilter : Filter.Select<String>("Sort by", SORTS.map { it.name }.toTypedArray()) {
         val selected: SortOption get() = SORTS[state]
@@ -395,8 +444,11 @@ abstract class DCUniverseInfinite : KeiSource() {
 
         private val SORT_RECENTLY_UPDATED = SortOption("Recently updated", "last_released", "desc")
 
+        private val SORT_NEWEST = SortOption("Newest", "first_released", "desc")
+
         private val SORTS = listOf(
-            SortOption("Newest", "first_released", "desc"),
+            SortOption("Relevance", null, null),
+            SORT_NEWEST,
             SORT_RECENTLY_UPDATED,
             SortOption("Oldest", "first_released", "asc"),
             SortOption("Title A-Z", "title", "asc"),

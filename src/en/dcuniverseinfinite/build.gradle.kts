@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "DC Universe Infinite"
-    versionCode = 2
+    versionCode = 5
     contentWarning = ContentWarning.SAFE
 
     source {
@@ -17,5 +17,6 @@ keiyoushi {
     deeplink {
         host("www.dcuniverseinfinite.com")
         path("/comics/series/..*")
+        path("/comics/book/..*")
     }
 }
