@@ -431,8 +431,8 @@ class MangaDex(
 
         val genreList = listOf("content", "format", "genre", "theme").flatMap { genresMap[it].orEmpty() } + nonGenres
 
-        val altTitles = attr.altTitles
-            .flatMap { it.values }
+        // Main titles aren't in altTitles, and the shown title follows the preferred-title setting
+        val altTitles = (attr.title.values + attr.altTitles.flatMap { it.values })
             .map { it.removeEntities() }
 
         return toSManga(firstVolumeCover).apply {
