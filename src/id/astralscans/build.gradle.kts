@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Astral Scans"
-    versionCode = 11
+    versionCode = 12
     contentWarning = ContentWarning.NSFW
     theme = "mangathemesia"
 

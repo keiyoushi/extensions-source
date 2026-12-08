@@ -9,13 +9,22 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
-import keiyoushi.utils.textOrNull
 import okhttp3.FormBody
+import org.jsoup.nodes.Element
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
+import java.util.Locale
 
 @Source
 abstract class AstralScans : MangaThemesia() {
 
     override val hasProjectPage = true
+
+    // The site writes chapter dates with English month names
+    override val dateFormat: DateTimeFormatter by lazy {
+        DateTimeFormatterBuilder().parseCaseInsensitive()
+            .appendPattern(datePattern).toFormatter(Locale.ENGLISH)
+    }
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -29,11 +38,11 @@ abstract class AstralScans : MangaThemesia() {
 
     private suspend fun getChapterList(manga: SManga): List<SChapter> {
         val body = FormBody.Builder()
-            .add("asx_req", "chapters")
+            .add("v8_req", "get_list")
             .build()
 
         val headers = headersBuilder()
-            .add("X-Alt-Auth", "1")
+            .add("X-V8-Key", "astral")
             .build()
 
         val response = client.post(
@@ -44,7 +53,7 @@ abstract class AstralScans : MangaThemesia() {
         )
 
         val responseText = response.body.string()
-        return if (responseText.startsWith("ASX_")) {
+        return if (responseText.startsWith("V8_")) {
             parseChapters(responseText)
         } else {
             super.chapterListParse(responseText.asJsoup(baseUrl))
@@ -52,35 +61,29 @@ abstract class AstralScans : MangaThemesia() {
     }
 
     private fun parseChapters(responseText: String): List<SChapter> {
-        val payload = rot13(responseText.removePrefix("ASX_"))
-        val decoded = String(Base64.decode(payload, Base64.DEFAULT), Charsets.UTF_8).reversed()
+        val reversed = String(Base64.decode(responseText.removePrefix("V8_"), Base64.DEFAULT), Charsets.UTF_8).reversed()
+        val decoded = String(Base64.decode(reversed, Base64.DEFAULT), Charsets.UTF_8)
         val parts = decoded.split("|||")
         if (parts.size < 2) return emptyList()
 
         val dynamicDataAttr = parts[1]
-        return parts[0].asJsoup(baseUrl).select("[$dynamicDataAttr]").mapNotNull { element ->
+        return parts[0].asJsoup(baseUrl).select("[$dynamicDataAttr]").map { element ->
             val chapterUrl = String(Base64.decode(element.attr(dynamicDataAttr), Base64.DEFAULT), Charsets.UTF_8)
-
-            // Decoy entries point at a protect page and are hidden by the site's own CSS
-            if (chapterUrl.contains("/?protect=")) {
-                return@mapNotNull null
-            }
-
-            // The first span is a hidden "Read"/"Info" label for the site's own chapter search
             val spans = element.select("span")
             SChapter.create().apply {
                 setUrlWithoutDomain(chapterUrl)
-                name = spans.getOrNull(1)?.textOrNull() ?: "Chapter"
-                dateUpload = spans.getOrNull(2)?.textOrNull()?.parseChapterDate() ?: 0L
+                name = spans.getOrNull(0)?.let(::unscramble)?.ifEmpty { null } ?: "Chapter"
+                dateUpload = spans.getOrNull(1)?.let(::unscramble)?.parseChapterDate() ?: 0L
             }
         }
     }
 
-    private fun rot13(text: String) = text.map {
-        when (it) {
-            in 'a'..'m', in 'A'..'M' -> it + 13
-            in 'n'..'z', in 'N'..'Z' -> it - 13
-            else -> it
-        }
-    }.joinToString("")
+    // Labels are split into <i> fragments shuffled in the markup and put back in place by CSS `order`
+    private fun unscramble(span: Element): String = span.select("i")
+        .sortedBy { orderRegex.find(it.attr("style"))?.groupValues?.get(1)?.toInt() ?: 0 }
+        .joinToString("") { it.wholeText() }
+        .replace('\u00A0', ' ')
+        .trim()
+
+    private val orderRegex = Regex("""order:\s*(\d+)""")
 }
