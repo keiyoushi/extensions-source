@@ -124,6 +124,7 @@ abstract class VineTheme :
     private suspend fun fetchAllChapters(manga: SManga, details: DetailDto?, existing: List<SChapter>): List<SChapter> {
         if (details == null) return emptyList()
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF, true)
+        val isPartialFetch = existing.isNotEmpty() && details.totalPages > 1
         val allChapters = if (existing.isEmpty() && details.totalPages > 1) {
             details.chapters + coroutineScope {
                 (2..details.totalPages).map { page ->
@@ -143,8 +144,14 @@ abstract class VineTheme :
         val fetched = allChapters
             .filter { !(it.isLocked && hideLocked) }
             .map { it.toSChapter(manga, details.series.team?.name) }
-        val retained = existing.filter {
-            !(hideLocked && it.memo["isLocked"]?.booleanOrNull == true)
+        val retained = if (isPartialFetch) {
+            // Only page one is fetched on a paginated refresh, and it holds the newest chapters.
+            val newest = details.chapters.maxOfOrNull { it.chapterNumber } ?: Float.MAX_VALUE
+            existing.filter {
+                !(hideLocked && it.memo["isLocked"]?.booleanOrNull == true) && it.chapterNumber <= newest
+            }
+        } else {
+            emptyList()
         }
         return (fetched + retained)
             .distinctBy { it.url }
