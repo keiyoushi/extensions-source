@@ -4,46 +4,50 @@ import eu.kanade.tachiyomi.source.model.Filter
 
 internal class CheckBox(name: String, val value: String) : Filter.CheckBox(name)
 
-internal class SortFilter : Filter.Select<String>("Ordenar por", arrayOf("Mais Recente", "Título", "Nº de Capítulos")) {
-    fun toQuery() = when (state) {
-        0 -> "updated_at"
-        1 -> "title"
-        2 -> "chapters_count"
-        else -> "updated_at"
-    }
+private val SORTS = arrayOf(
+    "Mais vistas" to "vistas",
+    "Atualizadas agora" to "atualizadas",
+    "Adicionadas recentemente" to "novas",
+    "Melhor nota" to "nota",
+    "Mais capítulos" to "capitulos",
+    "Título (A-Z)" to "az",
+    "Título (Z-A)" to "za",
+)
+
+internal class SortFilter(default: String) : Filter.Select<String>("Ordenar por", SORTS.map { it.first }.toTypedArray(), SORTS.indexOfFirst { it.second == default }) {
+    fun toQuery() = SORTS[state].second
 }
 
-internal class StatusFilter : Filter.Select<String>("Status", arrayOf("Todo Status", "Em dia", "Em andamento", "Completo", "Cancelado", "Hiato", "Dropado")) {
-    fun toQuery() = when (state) {
-        1 -> "em dia"
-        2 -> "em andamento"
-        3 -> "completo"
-        4 -> "cancelado"
-        5 -> "hiato"
-        6 -> "dropado"
-        else -> ""
-    }
+private val TYPES = arrayOf(
+    "Todos" to null,
+    "Manhwa" to "MH",
+    "Manhua" to "MU",
+    "Webtoon" to "WT",
+)
+
+internal class TypeFilter : Filter.Select<String>("Tipo", TYPES.map { it.first }.toTypedArray()) {
+    fun toQuery() = TYPES[state].second
 }
 
-internal class TypeFilter :
+internal class StatusFilter :
     Filter.Group<CheckBox>(
-        "Tipos",
+        "Status",
         listOf(
-            CheckBox("Manga", "Manga"),
-            CheckBox("Manhwa", "Manhwa"),
-            CheckBox("Manhua", "Manhua"),
-            CheckBox("Webtoon", "Webtoon"),
+            CheckBox("Em andamento", "OG"),
+            CheckBox("Completo", "CP"),
+            CheckBox("Hiato", "HT"),
+            CheckBox("Cancelado", "CL"),
         ),
     )
 
-internal class TagFilter :
+internal class GenreFilter :
     Filter.Group<CheckBox>(
         "Gêneros",
         listOf(
-            CheckBox("Ação", "acao"),
             CheckBox("Artes Marciais", "artes-marciais"),
             CheckBox("Aventura", "aventura"),
-            CheckBox("Comédia", "comedia"),
+            CheckBox("Ação", "acao"),
+            CheckBox("Comedia", "comedia"),
             CheckBox("Crime", "crime"),
             CheckBox("Cultivo", "cultivo"),
             CheckBox("Dança", "danca"),
@@ -51,12 +55,12 @@ internal class TagFilter :
             CheckBox("Ecchi", "ecchi"),
             CheckBox("Esporte", "esporte"),
             CheckBox("Fantasia", "fantasia"),
-            CheckBox("Harém", "harem"),
+            CheckBox("Harem", "harem"),
             CheckBox("Histórico", "historico"),
             CheckBox("Isekai", "isekai"),
             CheckBox("Iskai", "iskai"),
             CheckBox("Magia", "magia"),
-            CheckBox("Mistério", "misterio"),
+            CheckBox("Misterio", "misterio"),
             CheckBox("Monstros", "monstros"),
             CheckBox("Murim", "murim"),
             CheckBox("Reencarnação", "reencarnacao"),
@@ -73,8 +77,7 @@ internal class TagFilter :
             CheckBox("Tragédia", "tragedia"),
             CheckBox("Troca de gênero", "troca-de-genero"),
             CheckBox("Viagem no tempo", "viagem-no-tempo"),
-            CheckBox("Vida Cotidiana", "vida-cotidiana"),
-            CheckBox("Vida Escolar", "vida-escolar"),
-            CheckBox("Zumbis", "zumbis"),
+            CheckBox("Vida cotidiana", "vida-cotidiana"),
+            CheckBox("Vida escolar", "vida-escolar"),
         ),
     )
