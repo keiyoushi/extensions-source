@@ -123,10 +123,27 @@ abstract class HentaiZone : KeiSource() {
 
     private suspend fun popularListing(page: Int, query: Query): MangasPage {
         val doc = client.get(popularUrl(page, query), Fetch.DOCUMENT).asJsoup()
-        val mangas = parseCards(doc)
-            .filter { card -> card.isAllowedFor(query) }
+        // The archive only gives the order: its cards no longer carry the post's
+        // categories and tags, which the checks below need, so posts come from the API.
+        val ids = doc.select(CARD_SELECTOR).mapNotNull { card ->
+            card.classNames().firstNotNullOfOrNull { POST_ID_CLASS.matchEntire(it)?.groupValues?.get(1) }
+        }.distinct()
+        val mangas = fetchPosts(ids)
+            .filter { it.isAllowedFor(query) }
             .map { it.toSManga() }
         return MangasPage(mangas, hasNextArchivePage(doc, page))
+    }
+
+    private suspend fun fetchPosts(ids: List<String>): List<PostDto> {
+        if (ids.isEmpty()) return emptyList()
+        val url = "$baseUrl/wp-json/wp/v2/posts".toHttpUrl().newBuilder()
+            .addQueryParameter("include", ids.joinToString(","))
+            .addQueryParameter("orderby", "include")
+            .addQueryParameter("per_page", ids.size.toString())
+            .addQueryParameter("_embed", "wp:featuredmedia")
+            .addQueryParameter("_fields", LIST_FIELDS)
+            .build()
+        return client.get(url, Fetch.XHR).parseAs<List<PostDto>>()
     }
 
     private fun popularUrl(archivePage: Int, query: Query): HttpUrl {
@@ -151,20 +168,6 @@ abstract class HentaiZone : KeiSource() {
         }.build()
     }
 
-    private fun parseCards(doc: Document): List<Card> = doc.select(CARD_SELECTOR).mapNotNull { article ->
-        val link = article.selectFirst(".elementor-post__title a[href], .entry-title a[href]")
-            ?: return@mapNotNull null
-        val slug = link.absUrl("href").toHttpUrl().pathSegments.singleOrNull { it.isNotEmpty() }
-            ?: return@mapNotNull null
-        val image = article.selectFirst("img")
-        Card(
-            slug = slug,
-            title = link.text().ifEmpty { return@mapNotNull null },
-            thumbnail = (image?.absUrl("data-src")?.ifEmpty { null } ?: image?.absUrl("src"))?.ifEmpty { null },
-            classes = article.classNames(),
-        )
-    }
-
     private fun hasNextArchivePage(doc: Document, archivePage: Int): Boolean {
         val lastPage = doc.select("a.page-numbers[href]").maxOfOrNull { link ->
             val href = link.attr("href")
@@ -177,13 +180,13 @@ abstract class HentaiZone : KeiSource() {
         }
     }
 
-    private fun Card.isAllowedFor(query: Query): Boolean {
-        if (!isAllowed(classes, title)) return false
-        val premium = "category-$PREMIUM_CATEGORY_SLUG" in classes
+    private fun PostDto.isAllowedFor(query: Query): Boolean {
+        if (!isAllowed(classList, plainTitle)) return false
+        val premium = "category-$PREMIUM_CATEGORY_SLUG" in classList
         if (query.access == Access.FREE && premium) return false
         if (query.access == Access.PREMIUM && !premium) return false
-        if (query.excludedCategories.any { "category-${it.slug}" in classes }) return false
-        return query.excludedTags.none { "tag-${it.slug}" in classes }
+        if (query.excludedCategories.any { "category-${it.slug}" in classList }) return false
+        return query.excludedTags.none { "tag-${it.slug}" in classList }
     }
 
     override suspend fun getMangaUpdate(
@@ -346,19 +349,6 @@ abstract class HentaiZone : KeiSource() {
         val excludedTags: List<TermOption> = emptyList(),
     )
 
-    private class Card(
-        val slug: String,
-        val title: String,
-        val thumbnail: String?,
-        val classes: Set<String>,
-    ) {
-        fun toSManga() = SManga.create().apply {
-            url = "/$slug/"
-            title = this@Card.title
-            thumbnailUrl = thumbnail
-        }
-    }
-
     companion object {
         private const val API_PAGE_SIZE = 24
         private const val ARCHIVE_PAGE_SIZE = 12
@@ -375,6 +365,7 @@ abstract class HentaiZone : KeiSource() {
         private const val CARD_SELECTOR = "article.elementor-post, article.type-post"
         private val ARCHIVE_PAGE = Regex("""/page/(\d+)""")
         private val ARCHIVE_PAGED = Regex("""[?&]paged=(\d+)""")
+        private val POST_ID_CLASS = Regex("""post-(\d+)""")
 
         private val BLOCKED_CLASSES: Set<String> =
             BLOCKED_CATEGORIES.values.map { "category-$it" }.toSet() +
