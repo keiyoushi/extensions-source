@@ -6,12 +6,12 @@ plugins {
 
 keiyoushi {
     name = "Manhwa Toon"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.MIXED
     theme = "madara"
 
     source {
         lang = "en"
-        baseUrl = "https://www.manhwatoon.me"
+        baseUrl = "https://www.manhwatoon.com"
     }
 }
