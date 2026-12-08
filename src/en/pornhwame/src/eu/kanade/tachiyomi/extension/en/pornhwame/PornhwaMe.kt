@@ -73,9 +73,7 @@ abstract class PornhwaMe : KeiSource() {
                 .joinToString()
                 .ifEmpty { null }
             val synopsis = document.select("script[type=application/ld+json]")
-                .map { it.data().parseAs<SeriesLdDto>() }
-                .firstOrNull { it.type == "CreativeWorkSeries" }
-                ?.description
+                .firstNotNullOfOrNull { it.data().parseAs<SeriesLdDto>().description }
             val altTitle = document.info("Alternative Title")?.removeSurrounding("(", ")")
                 ?.takeUnless { it.contains(title, ignoreCase = true) }
             description = MarkdownDescription.Builder()
