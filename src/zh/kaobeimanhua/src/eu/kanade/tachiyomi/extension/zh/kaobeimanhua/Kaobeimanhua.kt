@@ -6,6 +6,7 @@ import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
+import keiyoushi.network.setDesktopUserAgent
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
@@ -128,7 +129,7 @@ abstract class Kaobeimanhua : KeiSource() {
         .build()
 
     private val desktopHeaders: Headers get() = headersBuilder()
-        .apply { get("User-Agent")?.let { set("User-Agent", it.toDesktopUserAgent()) } }
+        .setDesktopUserAgent()
         .build()
 
     private suspend inline fun <reified T> api(path: String, vararg query: Pair<String, String?>): T {
@@ -152,8 +153,3 @@ abstract class Kaobeimanhua : KeiSource() {
         private val CONTENT_KEY_REGEX = Regex("""var contentKey = '([^']*)'""")
     }
 }
-
-// The app's mobile Chrome user agent, as the same Chrome on a Windows desktop
-private fun String.toDesktopUserAgent() = replace(ANDROID_PLATFORM_REGEX, "(Windows NT 10.0; Win64; x64)").replace(" Mobile Safari/", " Safari/")
-
-private val ANDROID_PLATFORM_REGEX = Regex("""\(Linux; Android[^)]*\)""")

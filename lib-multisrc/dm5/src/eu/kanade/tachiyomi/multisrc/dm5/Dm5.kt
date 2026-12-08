@@ -12,6 +12,7 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.fetch
 import keiyoushi.network.get
+import keiyoushi.network.setDesktopUserAgent
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
@@ -46,7 +47,7 @@ abstract class Dm5 :
         // Some mangas are blocked without this
         set("Accept-Language", "zh-TW")
         // Mobile browsers are sent to the m. site, whose pages are different
-        get("User-Agent")?.let { set("User-Agent", it.toDesktopUserAgent()) }
+        setDesktopUserAgent()
     }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("$baseUrl/manhua-list-p$page/")
@@ -309,8 +310,3 @@ abstract class Dm5 :
         private const val DETAILS_SELECTOR = "div.banner_detail_form"
     }
 }
-
-// The app's mobile Chrome user agent, as the same Chrome on a Windows desktop
-private fun String.toDesktopUserAgent() = replace(ANDROID_PLATFORM_REGEX, "(Windows NT 10.0; Win64; x64)").replace(" Mobile Safari/", " Safari/")
-
-private val ANDROID_PLATFORM_REGEX = Regex("""\(Linux; Android[^)]*\)""")

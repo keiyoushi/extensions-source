@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Copy Manga"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.MIXED
 
     source {

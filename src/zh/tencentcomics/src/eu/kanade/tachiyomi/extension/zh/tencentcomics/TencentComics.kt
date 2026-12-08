@@ -7,6 +7,8 @@ import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.network.setDesktopUserAgent
+import keiyoushi.network.setMobileUserAgent
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
@@ -26,11 +28,13 @@ import org.jsoup.nodes.Element
 @Source
 abstract class TencentComics : KeiSource() {
 
-    // its easier to parse the mobile version of the website
-
     private val desktopUrl = "https://ac.qq.com"
 
-    override fun Headers.Builder.configureHeaders(): Headers.Builder = set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36")
+    override fun Headers.Builder.configureHeaders(): Headers.Builder = setDesktopUserAgent()
+
+    private val mobileHeaders get() = headersBuilder()
+        .setMobileUserAgent()
+        .build()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = parsePopularMangaPage(client.get("$desktopUrl/Comic/all/search/hot/page/$page", Fetch.DOCUMENT).asJsoup())
 
@@ -118,7 +122,7 @@ abstract class TencentComics : KeiSource() {
         // impossible to search a manga use the filters
         val response = if (query.isNotEmpty()) {
             // mobile search redirects to the JS-only desktop search when a desktop UA is sent
-            client.get("$baseUrl/search/result?word=$query&page=$page", headersBuilder().set("User-Agent", MOBILE_UA).build(), Fetch.DOCUMENT)
+            client.get("$baseUrl/search/result?word=$query&page=$page", mobileHeaders, Fetch.DOCUMENT)
         } else {
             var genre = filters.firstInstance<GenreFilter>().toUriPart()
             if (genre.isNotEmpty()) genre = "theme/$genre/"
@@ -168,9 +172,5 @@ abstract class TencentComics : KeiSource() {
         thumbnailUrl = element.select("div > img").attr("src")
         description = element.select("div > small.comic-desc").text()
         genre = element.select("div > small.comic-tag").text().replace(" ", ", ")
-    }
-
-    companion object {
-        private const val MOBILE_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
     }
 }
