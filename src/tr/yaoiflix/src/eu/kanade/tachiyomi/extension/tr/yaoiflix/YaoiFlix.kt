@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.tr.yaoiflix
 
-import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -28,15 +27,9 @@ abstract class YaoiFlix : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3) { it.host == baseUrl.toHttpUrl().host }
 
-    // ============================== Popular ==============================
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = mangaList("populer", page)
 
-    // ============================== Latest ===============================
-
     override suspend fun getLatestMangaList(page: Int): MangasPage = mangaList("guncel", page)
-
-    // ============================== Search ===============================
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isBlank()) {
@@ -77,8 +70,6 @@ abstract class YaoiFlix : KeiSource() {
         val hasNextPage = document.selectFirst("a[href*=page=${page + 1}]") != null
         return MangasPage(mangas, hasNextPage)
     }
-
-    // ============================== Details ==============================
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -124,8 +115,6 @@ abstract class YaoiFlix : KeiSource() {
         }
     }
 
-    // ============================== Pages ================================
-
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
         return document.extractNextJs<ChapterPagesDto>()!!.images
@@ -133,37 +122,12 @@ abstract class YaoiFlix : KeiSource() {
             .mapIndexed { index, image -> Page(index, imageUrl = image.url) }
     }
 
-    // ============================== Filters ==============================
-
-    override fun getFilterList(data: JsonElement?) = FilterList(SortFilter())
-
-    private class SortFilter :
-        Filter.Select<String>(
-            "Sırala",
-            SORTS.map { it.first }.toTypedArray(),
-        ) {
-        val value get() = SORTS[state].second
-    }
-
-    // ============================== Utilities ============================
+    override fun getFilterList(data: JsonElement?) = getFilters()
 
     // Covers go through Next's image optimizer; its `url` parameter is the original upload.
     private fun coverUrl(img: Element): String? {
         val src = img.absUrl("src").toHttpUrl()
         val original = src.queryParameter("url") ?: return src.toString()
         return src.resolve(original)?.toString()
-    }
-
-    companion object {
-        private val SORTS = listOf(
-            "En popüler" to "populer",
-            "En çok görüntülenen" to "goruntulenme",
-            "En yüksek puanlı" to "puan",
-            "En yeni eklenen" to "yeni",
-            "Son güncellenen" to "guncel",
-            "En çok takip edilen" to "takip",
-            "Alfabetik (A-Z)" to "a-z",
-            "Alfabetik (Z-A)" to "z-a",
-        )
     }
 }

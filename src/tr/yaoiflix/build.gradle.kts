@@ -13,4 +13,8 @@ keiyoushi {
         lang = "tr"
         baseUrl = "https://yaoiflix.nl"
     }
+
+    deeplink {
+        path("/manga/..*")
+    }
 }
