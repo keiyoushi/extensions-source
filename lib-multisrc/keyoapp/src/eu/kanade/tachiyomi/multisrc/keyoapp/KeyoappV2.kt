@@ -12,9 +12,12 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
@@ -22,11 +25,7 @@ import org.jsoup.nodes.Element
 
 abstract class KeyoappV2 : KeyoappBase() {
 
-    // ============================== Popular ==============================
-
     override suspend fun getPopularMangaList(page: Int) = fetchMangaListPage(page, sort = "popular")
-
-    // ============================== Latest ===============================
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
@@ -45,8 +44,6 @@ abstract class KeyoappV2 : KeyoappBase() {
         title = link.text()
         thumbnailUrl = selectFirst("img.ru-cover-img")?.attrOrNull("data-src")
     }
-
-    // ============================== Search ===============================
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = fetchMangaListPage(page, query = query, filters = filters)
 
@@ -77,15 +74,13 @@ abstract class KeyoappV2 : KeyoappBase() {
         thumbnailUrl = selectFirst("img")?.attrOrNull("data-src")
     }
 
-    // ========================= Details + Chapters ========================
-
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
         url.pathSegments.filter(String::isNotEmpty).singleOrNull() ?: return null
 
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
 
-        val slug = document.selectFirst("[data-series-uid]")?.attr("data-series-slug")
+        val slug = document.seriesSlugOrNull()
         val (seriesDocument, seriesSlug) = if (slug != null) {
             document to slug
         } else {
@@ -104,18 +99,17 @@ abstract class KeyoappV2 : KeyoappBase() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val slug = manga.url.trim('/').substringAfterLast('/')
+        val memoSlug = manga.memo["slug"]?.stringOrNull
+        // V1 urls: /series/<slug or series uid>/
+        val isV1Url = manga.url.startsWith("/series/")
+        val v1Document = if (memoSlug == null && isV1Url) fetchSeriesDocument(manga.url.trim('/').substringAfterLast('/')) else null
+        val slug = memoSlug ?: v1Document?.seriesSlugOrNull() ?: manga.url.trim('/').substringAfterLast('/')
 
         return SMangaUpdate(
             manga = {
-                if (fetchDetails) {
-                    val document = client.get(seriesUrl(slug), Fetch.DOCUMENT).asJsoup()
-                    if (document.selectFirst("[data-series-uid]") == null) {
-                        throw Exception("Series not found")
-                    }
-                    parseMangaDetails(document, slug)
-                } else {
-                    manga
+                val details = if (fetchDetails) parseMangaDetails(v1Document ?: fetchSeriesDocument(slug), slug) else manga
+                details.apply {
+                    if (isV1Url) memo = buildJsonObject { put("slug", slug) }
                 }
             },
             chapters = { if (fetchChapters) fetchChapterList(slug) else chapters },
@@ -124,19 +118,31 @@ abstract class KeyoappV2 : KeyoappBase() {
 
     private fun seriesUrl(slug: String): HttpUrl = baseUrl.toHttpUrl().newBuilder().addPathSegment(slug).build()
 
-    protected open fun parseMangaDetails(document: Document, slug: String): SManga = SManga.create().apply {
-        url = seriesUrl(slug).encodedPath
-        title = document.selectFirst("h1")!!.text()
-        description = MarkdownDescription.Builder()
-            .description(document.selectFirst("#series-desc"), keepNewlines = true)
-            .build()
-        thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
-        genre = document.select("a[href*=\"?browse&tag\"]").eachText().joinToString().ifBlank { null }
+    private suspend fun fetchSeriesDocument(slug: String): Document {
+        val document = client.get(seriesUrl(slug), Fetch.DOCUMENT).asJsoup()
+        if (document.seriesSlugOrNull() == null) {
+            throw Exception("Series not found, migrate the entry")
+        }
+        return document
+    }
+
+    private fun Document.seriesSlugOrNull(): String? = selectFirst("[data-series-uid][data-series-slug]")?.attr("data-series-slug")?.ifEmpty { null }
+
+    private fun parseMangaDetails(document: Document, slug: String): SManga {
         // l2 layout: "By Author, Artist, Artist2"
         val byline = document.selectFirst("p.l2-by")?.textOrNull()?.removePrefix("By ")
-        author = metaValue(document, "Author") ?: byline?.substringBefore(",")?.trim()
-        artist = metaValue(document, "Artist") ?: byline?.substringAfter(",", "")?.trim()?.ifEmpty { null }
-        status = document.selectFirst(":matchesOwn((?i)^(ongoing|completed|dropped|paused|hiatus)(\\s+series)?$)").parseStatus()
+        return SManga(
+            url = seriesUrl(slug).encodedPath,
+            title = document.selectFirst("h1")!!.text(),
+            thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attrOrNull("content"),
+            author = metaValue(document, "Author") ?: byline?.substringBefore(",")?.trim(),
+            artist = metaValue(document, "Artist") ?: byline?.substringAfter(",", "")?.trim()?.ifEmpty { null },
+            status = document.selectFirst(":matchesOwn((?i)^(ongoing|completed|dropped|paused|hiatus)(\\s+series)?$)").parseStatus(),
+            description = MarkdownDescription.Builder()
+                .description(document.selectFirst("#series-desc"), keepNewlines = true)
+                .build(),
+            genre = document.select("a[href*=\"?browse&tag\"]").eachText().joinToString().ifBlank { null },
+        )
     }
 
     private fun metaValue(document: Document, label: String): String? = (
@@ -161,18 +167,14 @@ abstract class KeyoappV2 : KeyoappBase() {
                 SChapter.create().apply {
                     setUrlWithoutDomain(element.absUrl("href"))
                     name = if (locked) "🔒 $label" else label
-                    element.selectFirst(".ch-date-row span:last-child")?.text()?.let { dateUpload = it.parseDate() }
+                    element.attr("data-ch-date").toLongOrNull()?.let { dateUpload = it * 1000 }
                 }
             }
     }
 
-    // =============================== Pages ===============================
-
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
         .select("#strip-reader img.reader-page")
         .mapIndexed { i, element -> Page(i, imageUrl = element.absUrl("src")) }
-
-    // ============================== Filters ==============================
 
     override suspend fun fetchFilterData(): JsonElement {
         val url = baseUrl.toHttpUrl().newBuilder().addQueryParameter("browse", "1").build()
