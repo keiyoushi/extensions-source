@@ -16,8 +16,13 @@ abstract class GalaxScanlator : ZeistManga() {
     override val popularMangaSelectorTitle = "h4"
     override val popularMangaSelectorUrl = "a"
 
-    override val mangaDetailsSelector = ".grid.gta-series"
-    override val mangaDetailsSelectorGenres = "dt:contains(Genre) + dd a[rel=tag]"
+    // The cover grid and the post body holding #synopsis and #extra-info are siblings inside #Blog1
+    override val mangaDetailsSelector = "#Blog1"
+    override val mangaDetailsSelectorThumbnail = "img[itemprop=image]"
+    override val mangaDetailsSelectorGenres = "dt:contains(Gênero) + dd a[rel=tag]"
+    override val mangaDetailsSelectorInfo = "#append-info > div, #extra-info > dl"
+    override val mangaDetailsSelectorInfoTitle = "dt"
+    override val mangaDetailsSelectorInfoDescription = "dd"
 
     override val useNewChapterFeed = true
     override val chapterCategory = "Chapter"
