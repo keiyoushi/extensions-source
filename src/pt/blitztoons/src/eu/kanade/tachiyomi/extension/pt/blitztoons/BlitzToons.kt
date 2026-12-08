@@ -58,8 +58,8 @@ abstract class BlitzToons : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         val segments = url.pathSegments
         if (!url.isSiteUrl() || segments.size < 2 || segments[0] !in setOf("obra", "ler") || segments[1].isEmpty()) return null
-        val manga = SManga.create().apply { this.url = "/obra/${segments[1]}" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        val mangaUrl = "/obra/${segments[1]}"
+        return client.get("$baseUrl$mangaUrl", Fetch.DOCUMENT).asJsoup().toSManga(mangaUrl).apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -74,10 +74,11 @@ abstract class BlitzToons : KeiSource() {
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val chapterUrl = getChapterUrl(chapter)
-        val readerUrl = chapterUrl.toHttpUrl().newBuilder()
-            .addQueryParameter("_", System.currentTimeMillis().toString())
-            .build()
-        val document = client.get(readerUrl, Fetch.DOCUMENT).asJsoup()
+        val document = client.get(chapterUrl, Fetch.DOCUMENT).let { response ->
+            if (response.header("x-cache-status") !in STALE_CACHE_STATUSES) return@let response
+            response.close()
+            client.get(chapterUrl, Fetch.DOCUMENT)
+        }.asJsoup()
         val pageToken = document.selectFirst("[data-block][data-pt]")!!.attr("data-pt")
         val key = readerKey(document.selectFirst("script[src*=/reader.js]")!!.absUrl("src"), chapterUrl)
         val url = "$baseUrl/api/paginas".toHttpUrl().newBuilder().apply {
@@ -85,7 +86,7 @@ abstract class BlitzToons : KeiSource() {
             addQueryParameter("t", pageToken)
         }.build()
         val signature = Base64.encodeToString("p|$pageToken".hmacSha256(key), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
-        val apiHeaders = headers.newBuilder()
+        val apiHeaders = headersBuilder()
             .set("Accept", "application/json")
             .set("X-BT-P", signature)
             .build()
@@ -111,44 +112,48 @@ abstract class BlitzToons : KeiSource() {
         return MangasPage(mangas, document.selectFirst("nav.pager a:containsOwn(Próxima)") != null)
     }
 
-    private fun Element.toSManga() = SManga.create().apply {
+    private fun Element.toSManga(): SManga {
         val link = selectFirst(".card-title a")!!
-        setUrlWithoutDomain(link.absUrl("href"))
-        title = link.text()
-        thumbnailUrl = selectFirst(".card-cover img")?.absUrl("src")
+        return SManga(
+            url = link.absUrl("href").toHttpUrl().encodedPath,
+            title = link.text(),
+            thumbnailUrl = selectFirst(".card-cover img")?.absUrl("src"),
+        )
     }
 
-    private fun Document.toSManga(mangaUrl: String) = SManga.create().apply {
-        url = mangaUrl
-        title = selectFirst(".sbanner-txt h1")!!.text()
-        thumbnailUrl = selectFirst("img.sbanner-cover")?.absUrl("src")
-        genre = select(".sgenres span").mapNotNull { it.textOrNull() }.distinct().joinToString().ifEmpty { null }
-        status = when (selectFirst(".smeta div:has(dt:containsOwn(Status)) dd")?.text()?.lowercase()) {
-            "em lançamento" -> SManga.Status.ONGOING
-            "completo" -> SManga.Status.COMPLETED
-            "hiato" -> SManga.Status.ON_HIATUS
-            else -> SManga.Status.UNKNOWN
-        }
+    private fun Document.toSManga(mangaUrl: String): SManga {
         val rating = selectFirst(".sstat:has(span:containsOwn(notas))")
-        description = MarkdownDescription.Builder()
-            .rating(
-                rating?.selectFirst("strong")?.text()?.removePrefix("★")?.trim()?.toDoubleOrNull(),
-                votes = rating?.selectFirst("span")?.text()?.substringBefore(" ")?.toIntOrNull(),
-            )
-            .info(selectFirst(".sbanner-txt .pill")?.text())
-            .description(selectFirst(".syn"), keepNewlines = true)
-            .altTitles(listOfNotNull(selectFirst(".sbanner-txt .salt")?.textOrNull()))
-            .build()
+        return SManga(
+            url = mangaUrl,
+            title = selectFirst(".sbanner-txt h1")!!.text(),
+            thumbnailUrl = selectFirst("img.sbanner-cover")?.absUrl("src"),
+            genre = select(".sgenres span").mapNotNull { it.textOrNull() }.distinct().joinToString().ifEmpty { null },
+            status = when (selectFirst(".smeta div:has(dt:containsOwn(Status)) dd")?.text()?.lowercase()) {
+                "em lançamento" -> SManga.Status.ONGOING
+                "completo" -> SManga.Status.COMPLETED
+                "hiato" -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
+            },
+            description = MarkdownDescription.Builder()
+                .rating(
+                    rating?.selectFirst("strong")?.text()?.removePrefix("★")?.trim()?.toDoubleOrNull(),
+                    votes = rating?.selectFirst("span")?.text()?.substringBefore(" ")?.toIntOrNull(),
+                )
+                .info(selectFirst(".sbanner-txt .pill")?.text())
+                .description(selectFirst(".syn"), keepNewlines = true)
+                .altTitles(listOfNotNull(selectFirst(".sbanner-txt .salt")?.textOrNull()))
+                .build(),
+        )
     }
 
     private fun Document.toSChapters(): List<SChapter> = select("ul.chaplist li.chap").map { item ->
-        SChapter.create().apply {
-            val link = item.selectFirst("a.chap-alvo")!!
-            setUrlWithoutDomain(link.absUrl("href"))
-            name = link.selectFirst(".chap-nome")!!.text()
-            chapterNumber = item.attr("data-num").toFloatOrNull() ?: -1f
-            dateUpload = Instant.tryParse(item.selectFirst("time[datetime]")?.attr("datetime"))
-        }
+        val link = item.selectFirst("a.chap-alvo")!!
+        SChapter(
+            url = link.absUrl("href").toHttpUrl().encodedPath,
+            name = link.selectFirst(".chap-nome")!!.text(),
+            chapterNumber = item.attr("data-num").toFloatOrNull() ?: -1f,
+            dateUpload = Instant.tryParse(item.selectFirst("time[datetime]")?.attr("datetime")),
+        )
     }
 
     private val readerKeys = ConcurrentHashMap<String, ByteArray>()
@@ -161,6 +166,7 @@ abstract class BlitzToons : KeiSource() {
     private fun HttpUrl.isSiteUrl() = host.removePrefix("www.") == baseUrl.toHttpUrl().host
 
     companion object {
+        private val STALE_CACHE_STATUSES = setOf("STALE", "UPDATING")
         private val HMAC_KEY_REGEX = Regex(""""([A-Za-z0-9_-]{32})"""")
     }
 }
