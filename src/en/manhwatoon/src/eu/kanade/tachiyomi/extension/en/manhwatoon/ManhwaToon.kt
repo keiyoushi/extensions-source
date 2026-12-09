@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.multisrc.madara.MadaraBase.ChapterMode
 import keiyoushi.annotation.Source
 import okhttp3.CacheControl
 import okhttp3.OkHttpClient
+import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class ManhwaToon : Madara() {
@@ -27,20 +28,22 @@ abstract class ManhwaToon : Madara() {
     override val seriesTypeSelector = ".mt-information dt:containsOwn(Type) + dd"
     override val altNameSelector = "details.mt-alternative p"
 
-    // The image CDN randomly answers a chapter page with its HTML "Page Not Found" document and a 200
+    // The image CDN answers some chapter pages with its HTML "Page Not Found" document and a 200 for
+    // minutes at a time; the site's own chapter loader retries them on this schedule
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor { chain ->
         val request = chain.request()
         var response = chain.proceed(request)
         if ("/WP-manga/data/" !in request.url.encodedPath) return@addInterceptor response
-        repeat(IMAGE_RETRIES) {
-            if (response.body.contentType()?.subtype != "html") return@addInterceptor response
+        for (delay in IMAGE_RETRY_DELAYS) {
+            if (response.body.contentType()?.subtype != "html") break
             response.close()
+            Thread.sleep(delay)
             response = chain.proceed(request.newBuilder().cacheControl(CacheControl.FORCE_NETWORK).build())
         }
         response
     }
 
     companion object {
-        private const val IMAGE_RETRIES = 5
+        private val IMAGE_RETRY_DELAYS = listOf(2.seconds, 5.seconds, 12.seconds, 25.seconds).map { it.inWholeMilliseconds }
     }
 }
