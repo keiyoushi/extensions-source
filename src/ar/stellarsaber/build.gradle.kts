@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "StellarSaber"
-    versionCode = 35
+    versionCode = 36
     contentWarning = ContentWarning.SAFE
 
     source {
@@ -15,6 +15,6 @@ keiyoushi {
     }
 
     deeplink {
-        path("/.*/..*")
+        path("/manga/..*")
     }
 }

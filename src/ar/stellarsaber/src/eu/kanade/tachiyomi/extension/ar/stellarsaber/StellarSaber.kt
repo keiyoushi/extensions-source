@@ -12,18 +12,23 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.aesDecryptWithPrependedIv
 import keiyoushi.utils.aesGcm
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import okhttp3.FormBody
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
+import org.jsoup.parser.Parser
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -33,18 +38,21 @@ import kotlin.time.Duration.Companion.minutes
 abstract class StellarSaber : KeiSource() {
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::imageInterceptor)
 
-    private fun Int.pageNumber() = if (this > 1) "page/$this/" else ""
-
-    // ------------------- Popular / Latest -------------------
+    private fun listingUrl(page: Int, sort: String): HttpUrl = baseUrl.toHttpUrl().newBuilder().apply {
+        addPathSegment("manga")
+        if (page > 1) addPathSegments("page/$page")
+        addPathSegment("")
+        addQueryParameter("sort", sort)
+    }.build()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
-        val response = client.get("$baseUrl/manga/${page.pageNumber()}?sort=rating", Fetch.DOCUMENT)
+        val response = client.get(listingUrl(page, "rating"), Fetch.DOCUMENT)
 
         return parseMangaListPage(response.asJsoup())
     }
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
-        val response = client.get("$baseUrl/manga/${page.pageNumber()}?sort=latest", Fetch.DOCUMENT)
+        val response = client.get(listingUrl(page, "latest"), Fetch.DOCUMENT)
 
         return parseMangaListPage(response.asJsoup())
     }
@@ -52,80 +60,68 @@ abstract class StellarSaber : KeiSource() {
     private fun parseMangaListPage(document: Document): MangasPage {
         val entries = document.select(".card-grid .card").map { element ->
             SManga.create().apply {
+                setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
                 title = element.selectFirst(".card__title")!!.text()
-                setUrlWithoutDomain(element.select("a").first()!!.attr("href"))
-                thumbnailUrl = element.select("img").attr("abs:src")
+                thumbnailUrl = element.selectFirst("img")?.imageUrl()
             }
         }
-
-        fetchNonce(document)
 
         val hasNextPage = document.selectFirst(".nav-links .next") != null
 
         return MangasPage(entries, hasNextPage)
     }
 
-    // ------------------- Search -------------------
-
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.pathSegments.size < 2) {
-            throw Exception("Unsupported url")
-        }
+        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.size < 2 || url.pathSegments[0] != "manga") return null
 
-        val manga = SManga.create().apply { setUrlWithoutDomain(url.toString()) }
+        val path = "/manga/${url.pathSegments[1]}/"
+        val document = client.get(baseUrl + path, Fetch.DOCUMENT).asJsoup()
 
-        return getMangaUpdate(manga, emptyList(), true, false).manga().apply {
-            this.url = manga.url
-            initialized = true
-        }
+        return parseMangaDetails(document, path).apply { initialized = true }
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val nonce = fetchNonce()
+        val data = searchWithNonce(page, query).parseAs<SearchResponse>()
 
+        val entries = data.data.results.map { result ->
+            SManga.create().apply {
+                setUrlWithoutDomain(result.url)
+                title = Parser.unescapeEntities(result.title, false)
+                thumbnailUrl = result.cover
+            }
+        }
+
+        return MangasPage(entries, page < data.data.maxPages)
+    }
+
+    private suspend fun searchWithNonce(page: Int, query: String): Response {
+        val response = search(page, query, nonce ?: refreshNonce(), ensureSuccess = false)
+        if (response.code != 403) return response
+        response.close()
+        return search(page, query, refreshNonce(), ensureSuccess = true)
+    }
+
+    private suspend fun search(page: Int, query: String, nonce: String, ensureSuccess: Boolean): Response {
         val body = MultipartBody.Builder().apply {
             setType(MultipartBody.FORM)
             addFormDataPart("action", "flavor_ajax_filter_content")
             addFormDataPart("nonce", nonce)
             addFormDataPart("page", page.toString())
             addFormDataPart("keyword", query)
+            addFormDataPart("type", "manga")
         }.build()
 
-        val response = client.post("$baseUrl/wp-admin/admin-ajax.php", Fetch.XHR, body)
-        val data = response.parseAs<SearchResponse>()
-
-        val entries = data.data.results
-            .filterNot { it.type in listOf("novel", "anime") }
-            .map { result ->
-                SManga.create().apply {
-                    setUrlWithoutDomain(result.url)
-                    title = result.title
-                    thumbnailUrl = result.cover
-                }
-            }
-
-        return MangasPage(entries, true)
+        return client.post("$baseUrl/wp-admin/admin-ajax.php", Fetch.XHR, body, ensureSuccess)
     }
 
+    @Volatile
     private var nonce: String? = null
 
-    private fun fetchNonce(document: Document): String {
-        nonce?.let { return it }
-
-        val script = document.selectFirst("#flavor-ajax-js-extra")?.data()
-            ?: error("Nonce script not found")
-
-        return script.extract("nonce\":\"", '"').also { nonce = it }
-    }
-
-    private suspend fun fetchNonce(): String {
-        nonce?.let { return it }
-
+    private suspend fun refreshNonce(): String {
         val document = client.get("$baseUrl/manga/", Fetch.DOCUMENT).asJsoup()
-        return fetchNonce(document)
+        val script = document.selectFirst("#flavor-ajax-js-extra")!!.data()
+        return script.extract(AJAX_NONCE_REGEX).also { nonce = it }
     }
-
-    // ------------------- details & chapters -------------------
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -133,67 +129,69 @@ abstract class StellarSaber : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = client.get(baseUrl + manga.url, Fetch.DOCUMENT).asJsoup()
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
 
-        val updatedManga = parseMangaDetails(document)
-        val updatedChapters = parseChapterList(document)
-
-        return SMangaUpdate(updatedManga, updatedChapters)
+        return SMangaUpdate(parseMangaDetails(document, manga.url), parseChapterList(document))
     }
 
-    private fun parseMangaDetails(document: Document): SManga = SManga.create().apply {
+    private fun parseMangaDetails(document: Document, url: String): SManga {
         val element = document.selectFirst(".detail-content")!!
-
-        title = element.select(".detail-info__title").text()
-        thumbnailUrl = element.selectFirst(".detail-poster img")?.absUrl("src")
-        genre = element.select(".detail-genres a").joinToString { it.text() }
-
-        val otherName = element.select(".detail-info__alt-title").text()
-        description = element.select("#detail-desc p").joinToString { it.wholeText().trim() } +
-            if (otherName.isNotBlank()) "\n\n$otherName" else ""
-
-        element.select(".detail-meta__label").forEach { labelEl ->
-            val label = labelEl.text()
-            val value = labelEl.nextElementSibling()?.text() ?: return@forEach
-
-            when {
-                label.contains("المؤلف") -> author = value
-                label.contains("الرسّام") -> artist = value
-                label.contains("الحالة") -> status = when {
-                    "مستمر" in value -> SManga.Status.ONGOING
-                    "مكتمل" in value -> SManga.Status.COMPLETED
-                    "ملغا" in value -> SManga.Status.CANCELLED
-                    "متوقف" in value -> SManga.Status.ON_HIATUS
-                    else -> SManga.Status.UNKNOWN
-                }
-            }
+        val meta = element.select(".detail-meta__label").associate { label ->
+            label.text() to label.nextElementSibling()?.text()
         }
+        val type = meta["النوع"]
+        val genres = element.select(".detail-info > .detail-genres a").map { it.text() }
+
+        return SManga(
+            url = url,
+            title = element.selectFirst(".detail-info__title")!!.text(),
+            thumbnailUrl = element.selectFirst(".detail-poster img")?.imageUrl(),
+            author = meta["المؤلف"],
+            artist = meta["الرسّام"],
+            status = parseStatus(meta["الحالة"]),
+            genre = (listOfNotNull(type) + genres).joinToString(),
+            description = MarkdownDescription.Builder()
+                .rating(element.selectFirst(".detail-rating__score")?.text()?.toDoubleOrNull())
+                .description(element.selectFirst("#detail-desc"))
+                .field("سنة الإصدار", meta["سنة الإصدار"])
+                .altTitles(
+                    element.selectFirst(".detail-info__alt-title")?.text()?.split(", ").orEmpty(),
+                    label = "أسماء أخرى",
+                )
+                .build(),
+        )
+    }
+
+    private fun parseStatus(status: String?): SManga.Status = when {
+        status == null -> SManga.Status.UNKNOWN
+        "مستمر" in status -> SManga.Status.ONGOING
+        "مكتمل" in status -> SManga.Status.COMPLETED
+        "ملغا" in status -> SManga.Status.CANCELLED
+        "متوقف" in status -> SManga.Status.ON_HIATUS
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun parseChapterList(document: Document): List<SChapter> = document.select(".volume-group").flatMap { volume ->
         val volumeName = volume.selectFirst(".volume-group__label")?.text()
 
         volume.select(".chapter-item").map { element ->
+            val title = element.selectFirst(".chapter-item__title")!!.text()
+            val number = element.selectFirst(".chapter-item__number")?.text()
+
             SChapter.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
-
-                val title = element.selectFirst(".chapter-item__title")?.text()!!
-                val number = element.selectFirst(".chapter-item__number")?.text().orEmpty()
-
                 name = buildString {
                     if (!volumeName.isNullOrEmpty()) {
                         append("$volumeName - ")
                     }
-
-                    if (number.isNullOrEmpty() && title.contains(number).not()) {
+                    if (!number.isNullOrEmpty() && number !in title) {
                         append("$number: ")
                     }
-
                     append(title)
                 }
-
-                dateUpload = parseRelativeDate(element.selectFirst(".chapter-item__date")?.text())
+                number?.let { NUMBER_REGEX.find(it) }?.let { chapterNumber = it.value.toFloat() }
                 scanlator = element.selectFirst(".chapter-item__team")?.text()
+                dateUpload = parseRelativeDate(element.selectFirst(".chapter-item__date")?.text())
             }
         }
     }
@@ -201,7 +199,6 @@ abstract class StellarSaber : KeiSource() {
     private fun parseRelativeDate(date: String?): Long {
         date ?: return 0L
         val number = NUMBER_REGEX.find(date)?.value?.toIntOrNull()
-        val now = System.currentTimeMillis()
 
         val duration: Duration = if (number == null) {
             when {
@@ -231,45 +228,37 @@ abstract class StellarSaber : KeiSource() {
             }
         }
 
-        return now - duration.inWholeMilliseconds
+        return (Clock.System.now() - duration).toEpochMilliseconds()
     }
-
-    // ------------------- Pages -------------------
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get(baseUrl + chapter.url, Fetch.DOCUMENT).asJsoup()
+        val chapterUrl = getChapterUrl(chapter)
+        val document = client.get(chapterUrl, Fetch.DOCUMENT).asJsoup()
 
-        val key = fetchCdnKey(document)
+        val key = fetchCdnKey(document, chapterUrl)
 
         return document.select("img.reader__page[data-cdn-url]")
-            .mapIndexed { index, img -> Page(index, imageUrl = img.attr("abs:data-cdn-url") + "#$key") }
+            .mapIndexed { index, img -> Page(index, imageUrl = img.absUrl("data-cdn-url") + "#$key") }
     }
 
-    private suspend fun fetchCdnKey(document: Document): String {
-        val script = document.selectFirst("script:containsData(flavorReaderData)")?.data()
-            ?: error("Script not found")
+    private suspend fun fetchCdnKey(document: Document, chapterUrl: String): String {
+        val script = document.selectFirst("script:containsData(flavorReaderData)")!!.data()
 
         val formBody = FormBody.Builder()
             .add("action", "flavor_cdn_get_key")
-            .add("nonce", script.extract("cdnNonce: '", '\''))
-            .add("chapter_id", script.extract("chapterId: ", ','))
+            .add("nonce", script.extract(CDN_NONCE_REGEX))
+            .add("chapter_id", document.selectFirst(".reader[data-chapter-id]")!!.attr("data-chapter-id"))
             .build()
 
-        val response = client.post("$baseUrl/wp-admin/admin-ajax.php", Fetch.XHR, formBody)
+        val response = client.post("$baseUrl/wp-admin/admin-ajax.php", Fetch.XHR.from(chapterUrl), formBody)
 
         return response.parseAs<CdnKeyResponse>().data.key
     }
 
-    private fun String.extract(startKey: String, endChar: Char): String {
-        val startIndex = this.indexOf(startKey)
-        require(startIndex != -1) { "$startKey not found" }
+    // LiteSpeed lazy-load
+    private fun Element.imageUrl(): String = absUrl(if (hasAttr("data-src")) "data-src" else "src")
 
-        val valueStart = startIndex + startKey.length
-        val valueEnd = this.indexOf(endChar, valueStart)
-        require(valueEnd != -1) { "End char not found for $startKey" }
-
-        return this.substring(valueStart, valueEnd)
-    }
+    private fun String.extract(regex: Regex): String = regex.find(this)!!.groupValues[1]
 
     private fun imageInterceptor(chain: Interceptor.Chain): Response {
         val request = chain.request()
@@ -283,7 +272,9 @@ abstract class StellarSaber : KeiSource() {
     }
 
     companion object {
-        private val NUMBER_REGEX = Regex("""(\d+)""")
+        private val NUMBER_REGEX = Regex("""\d+(?:\.\d+)?""")
+        private val AJAX_NONCE_REGEX = Regex(""""nonce"\s*:\s*"([^"]+)"""")
+        private val CDN_NONCE_REGEX = Regex("""cdnNonce\s*:\s*['"]([^'"]+)""")
         private val JPEG_MEDIA_TYPE = "image/jpeg".toMediaType()
     }
 }
