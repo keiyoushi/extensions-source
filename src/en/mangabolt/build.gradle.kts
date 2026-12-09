@@ -12,5 +12,6 @@ keiyoushi {
     source {
         lang = "en"
         baseUrl = "https://mangabolt.com"
+        versionId = 2
     }
 }
