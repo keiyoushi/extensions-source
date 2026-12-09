@@ -5,6 +5,8 @@ import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.time.Instant
 
 @Serializable
@@ -50,6 +52,9 @@ class MangaDto(
         url = slug
         title = this@MangaDto.title
         thumbnailUrl = cover
+        memo = buildJsonObject {
+            put("id", id)
+        }
     }
 
     fun toSMangaDetails() = toSManga().apply {
