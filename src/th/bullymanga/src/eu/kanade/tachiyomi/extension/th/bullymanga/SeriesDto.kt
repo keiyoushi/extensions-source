@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 class SeriesDto(
-    val name: String? = null,
-    val image: String? = null,
-    val description: String? = null,
+    val name: String?,
+    val image: String?,
+    val description: String?,
 )
