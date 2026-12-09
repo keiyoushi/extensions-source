@@ -455,22 +455,26 @@ abstract class YuriGarden :
 
         val html = client.get(baseUrl, headers, Fetch.DOCUMENT).use { it.body.string() }
 
-        val mainScript = mainScriptRegex.find(html)?.groupValues?.get(1)
-            ?: throw IOException("Không tìm thấy bundle chính")
-        val mainScriptUrl = mainScript.toHttpUrlOrNull()?.toString() ?: "$baseUrl$mainScript"
-        val mainScriptBody = client.get(mainScriptUrl, headers, Fetch.SCRIPT).use { it.body.string() }
-
-        val routeIndex = mainScriptBody.indexOf(chapterRoutePath)
-        val searchBody = if (routeIndex > 0) {
-            mainScriptBody.substring(0, routeIndex).takeLast(20_000)
-        } else {
-            mainScriptBody
+        val scriptUrls = buildList {
+            addAll(moduleScriptRegex.findAll(html).map { it.groupValues[1] }.toList())
+            addAll(assetScriptRegex.findAll(html).map { it.groupValues[1] }.toList())
         }
-        val serverFn = serverFnRegex.findAll(searchBody)
-            .lastOrNull()
-            ?.groupValues
-            ?.get(1)
-            ?: throw IOException("Không tìm thấy khóa server function")
+            .mapNotNull { it.toHttpUrlOrNull() ?: "$baseUrl$it".toHttpUrlOrNull() }
+            .filter { it.host == baseHost }
+            .distinct()
+            .take(maxScriptBundles)
+        if (scriptUrls.isEmpty()) throw IOException("Không tìm thấy bundle chính")
+
+        val serverFn = scriptUrls.firstNotNullOfOrNull { scriptUrl ->
+            val body = client.get(scriptUrl, headers, Fetch.SCRIPT).use { it.body.string() }
+            val routeIndex = body.indexOf(chapterRoutePath)
+            val searchBody = if (routeIndex > 0) {
+                body.substring(0, routeIndex).takeLast(20_000)
+            } else {
+                body
+            }
+            serverFnRegex.findAll(searchBody).lastOrNull()?.groupValues?.get(1)
+        } ?: throw IOException("Không tìm thấy khóa server function")
 
         cachedMangaTokenServerFn = serverFn
         serverFn
@@ -533,8 +537,10 @@ abstract class YuriGarden :
     private val prefShowR18 = "pref_show_r18"
     private val prefShowR18Default = false
 
-    private val mainScriptRegex = Regex("""(?:src|href)="([^"]*/assets/main-[^"]+\.js)"""")
+    private val moduleScriptRegex = Regex("""<script[^>]+type="module"[^>]+src="([^"]+\.js)"""")
+    private val assetScriptRegex = Regex("""<(?:script|link)[^>]+(?:src|href)="([^"]*/assets/[^"]+\.js)"""")
     private val serverFnRegex = Regex(
         """(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*[A-Za-z_$][\w$]*\(\{method:"GET"\}\)\.handler\([A-Za-z_$][\w$]*\("([A-Za-z0-9]+)"\)\)""",
     )
+    private val maxScriptBundles = 5
 }
