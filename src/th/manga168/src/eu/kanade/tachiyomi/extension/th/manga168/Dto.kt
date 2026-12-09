@@ -36,9 +36,12 @@ class ApiMangaDto(
     }
 }
 
+// v=2 answers with `p`: base64, XOR-ed with "mf7:<mangaId>:<number>", wrapping a JSON
+// array of URLs. The site's reader still accepts a plain `data` list, so do we.
 @Serializable
 class ImagesDto(
-    val data: List<String> = emptyList(),
+    val data: List<String>? = null,
+    val p: String? = null,
 )
 
 // --- Next.js page data (/manga catalog for search, /manga/$slug details) ---

@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.th.manga168
 
+import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -155,12 +156,22 @@ abstract class Manga168 : KeiSource() {
         val number = chapter.memo["number"]?.jsonPrimitive?.doubleOrNull
             ?: error("Refresh chapter list")
 
-        val imageUrls = client.get("$baseUrl/api/manga/mangas/$mangaId/${number.toDisplayString()}/images", Fetch.XHR)
+        val chapterNumber = number.toDisplayString()
+        val dto = client.get("$baseUrl/api/manga/mangas/$mangaId/$chapterNumber/images?v=2", Fetch.XHR)
             .parseAs<ImagesDto>()
-            .data
+        val imageUrls = (dto.data ?: dto.p?.decodeImages("mf7:$mangaId:$chapterNumber").orEmpty())
             .filter { it.isNotBlank() }
 
         return imageUrls.mapIndexed { index, url -> Page(index, imageUrl = url) }
+    }
+
+    private fun String.decodeImages(key: String): List<String> {
+        val keyBytes = key.toByteArray()
+        val bytes = Base64.decode(this, Base64.DEFAULT)
+        for (i in bytes.indices) {
+            bytes[i] = (bytes[i].toInt() xor keyBytes[i % keyBytes.size].toInt()).toByte()
+        }
+        return bytes.decodeToString().parseAs<List<String>>()
     }
 
     private fun Double.toDisplayString(): String = if (this % 1.0 == 0.0) toInt().toString() else toString()
