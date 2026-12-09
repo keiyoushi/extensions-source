@@ -7,7 +7,7 @@ plugins {
 keiyoushi {
     name = "Ruby Comics"
     theme = "madara"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.NSFW
 
     source {
