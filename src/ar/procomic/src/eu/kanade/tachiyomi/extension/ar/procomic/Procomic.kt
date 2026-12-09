@@ -185,7 +185,7 @@ abstract class Procomic :
 
     private val seriesUrl get() = "$baseUrl/$lang/series"
 
-    private fun listHeaders(token: String?) = token?.let { headers.newBuilder().set("x-turnstile-token", it).build() } ?: headers
+    private fun listHeaders(token: String?) = token?.let { headersBuilder().set("x-turnstile-token", it).build() } ?: headers
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host !in hosts) return null
