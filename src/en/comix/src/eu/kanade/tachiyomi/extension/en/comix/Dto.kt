@@ -36,41 +36,40 @@ class TagSearchHit(val id: Int, val label: String)
 class Manga(
     private val title: String,
     private val altTitles: List<String> = emptyList(),
-    private val synopsis: String? = null,
+    private val synopsis: String?,
     private val type: String = "",
-    private val poster: Poster? = null,
+    private val poster: Poster?,
     private val status: String = "",
     private val contentRating: String = "safe",
-    private val authors: List<Term>? = null,
-    private val artists: List<Term>? = null,
-    private val genres: List<Term>? = null,
-    private val tags: List<Term>? = null,
-    private val demographics: List<Term>? = null,
-    private val formats: List<Term>? = null,
-    private val publishers: List<Term>? = null,
+    private val authors: List<Term>?,
+    private val artists: List<Term>?,
+    private val genres: List<Term>?,
+    private val tags: List<Term>?,
+    private val demographics: List<Term>?,
+    private val formats: List<Term>?,
+    private val publishers: List<Term>?,
     private val ratedAvg: Double = 0.0,
     private val ratedCount: Long = 0L,
     private val followsTotal: Long = 0L,
     private val rank: Int = 0,
-    private val year: Int? = null,
-    private val originalLanguage: String? = null,
-    private val links: Map<String, String?>? = null,
+    private val year: Int?,
+    private val originalLanguage: String?,
+    private val links: Map<String, String?>?,
     private val url: String,
 ) {
     @Serializable
     class Poster(
-        private val medium: String? = null,
-        private val large: String? = null,
+        private val medium: String?,
+        private val large: String?,
     ) {
         fun from(baseUrl: HttpUrl) = (large ?: medium)?.let { baseUrl.resolve(it)?.toString() }
     }
 
-    fun toSManga(baseUrl: HttpUrl) = SManga.create().apply {
-        url = this@Manga.url.substringAfter("/title")
-        title = this@Manga.title
-
-        author = authors?.joinToString { it.title }
-        artist = artists?.joinToString { it.title }
+    fun toSManga(baseUrl: HttpUrl) = SManga(
+        url = url.substringAfter("/title"),
+        title = title,
+        author = authors?.joinToString { it.title },
+        artist = artists?.joinToString { it.title },
         description = MarkdownDescription.Builder().apply {
             rating(ratedAvg.takeIf { it > 0 })
             markdown(synopsis)
@@ -83,19 +82,19 @@ class Manga(
             field("Rated by", ratedCount.takeIf { it > 0 }?.toString())
             field("Followed by", followsTotal.takeIf { it > 0 }?.toString())
             links(getTrackerLinks(), label = "Trackers")
-        }.build()
-        initialized = true
-        status = parseStatus()
-        thumbnailUrl = this@Manga.poster?.from(baseUrl)
-        genre = getGenres()
-    }
+        }.build(),
+        initialized = true,
+        status = parseStatus(),
+        thumbnailUrl = poster?.from(baseUrl),
+        genre = getGenres(),
+    )
 
-    fun toBasicSManga(baseUrl: HttpUrl) = SManga.create().apply {
-        url = this@Manga.url.substringAfter("/title")
-        title = this@Manga.title
-        status = parseStatus()
-        thumbnailUrl = this@Manga.poster?.from(baseUrl)
-    }
+    fun toBasicSManga(baseUrl: HttpUrl) = SManga(
+        url = url.substringAfter("/title"),
+        title = title,
+        status = parseStatus(),
+        thumbnailUrl = poster?.from(baseUrl),
+    )
 
     private fun parseStatus() = when (status) {
         "releasing" -> SManga.Status.ONGOING
@@ -158,8 +157,8 @@ class ChapterItems(
 
 @Serializable
 class ApiRefusal(
-    val code: JsonPrimitive? = null,
-    val error: String? = null,
+    val code: JsonPrimitive?,
+    val error: String?,
 )
 
 @Serializable
@@ -168,37 +167,37 @@ class Chapter(
     private val url: String,
     private val number: Double,
     private val volume: Int = 0,
-    private val name: String? = null,
+    private val name: String?,
     private val votes: Int = 0,
     private val createdAtFormatted: String = "",
-    private val group: Uploader? = null,
-    private val creator: Uploader? = null,
+    private val group: Uploader?,
+    private val creator: Uploader?,
     private val isOfficial: Boolean = false,
 ) {
     @Serializable
     class Uploader(
-        val id: Int? = null,
-        val name: String? = null,
+        val id: Int?,
+        val name: String?,
     )
 
-    fun toSChapter() = SChapter.create().apply {
-        url = this@Chapter.url.removePrefix("/")
+    fun toSChapter() = SChapter(
+        url = url.removePrefix("/"),
+        name = buildString {
+            if (volume > 0) append("Vol. $volume ")
+            append("Chapter ")
+            append(number.toString().removeSuffix(".0"))
+            name?.takeUnless { it.isEmpty() }?.let { append(": $it") }
+        },
+        chapterNumber = number.toFloat(),
+        scanlator = group?.name ?: creator?.name ?: if (isOfficial) "Official" else "Unknown",
+        dateUpload = parseRelativeDate(createdAtFormatted),
         memo = buildJsonObject {
             put(CHAPTER_ID_MEMO, id)
             put(CHAPTER_VOTES_MEMO, votes)
             put(CHAPTER_OFFICIAL_MEMO, isOfficial)
             group?.id?.let { put(CHAPTER_GROUP_ID_MEMO, it) }
-        }
-        name = buildString {
-            if (this@Chapter.volume > 0) append("Vol. ${this@Chapter.volume} ")
-            append("Chapter ")
-            append(this@Chapter.number.toString().removeSuffix(".0"))
-            this@Chapter.name?.takeUnless { it.isEmpty() }?.let { append(": $it") }
-        }
-        dateUpload = parseRelativeDate(this@Chapter.createdAtFormatted)
-        chapterNumber = this@Chapter.number.toFloat()
-        scanlator = group?.name ?: creator?.name ?: if (isOfficial) "Official" else "Unknown"
-    }
+        },
+    )
 }
 
 @Serializable
@@ -208,8 +207,8 @@ class ChapterPagesResult(val pages: ChapterPages)
 class ChapterPages(
     val items: List<PageDto>,
     private val alt: List<String> = emptyList(),
-    private val alt2: JsonPrimitive? = null,
-    @SerialName("alt_node") private val altNode: JsonPrimitive? = null,
+    private val alt2: JsonPrimitive?,
+    @SerialName("alt_node") private val altNode: JsonPrimitive?,
 ) {
     fun altHosts(host: String, index: Int): List<String> {
         val label = host.substringBefore('.')
