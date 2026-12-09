@@ -160,7 +160,9 @@ abstract class EbookRenta :
         private const val PAGE_SIZE = 60
         private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy/MM/dd")
         private val DATE_ZONE = ZoneId.of("America/New_York")
-        private val URL_BASE_REGEX = Regex("""\bvar url_base = "([^"]+)"""")
+
+        // The viewer script also keeps a commented-out `var url_base = "<URL_BASE>"` template
+        private val URL_BASE_REGEX = Regex("""\bvar url_base = "(https?:[^"]+)"""")
         private val KEY_REGEX = Regex("""\beKey = "([0-9a-f]+)"""")
         private val MAX_PAGE_REGEX = Regex("""\bmax_page = parseInt\((\d+)\)""")
     }
