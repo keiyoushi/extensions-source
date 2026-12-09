@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 class SeriesDto(
     val name: String,
-    val alternateName: List<String>,
+    val alternateName: List<String> = emptyList(),
     val description: String?,
     val image: String?,
     val genre: List<String>,
