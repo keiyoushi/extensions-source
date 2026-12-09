@@ -8,7 +8,6 @@ abstract class ReadTokyoGhoulReTokyoGhoulMangaOnline : MangaCatalog() {
     override val sourceList = listOf(
         Pair("Tokyo Ghoul", "$baseUrl/manga/tokyo-ghoul/"),
         Pair("Tokyo Ghoul Jack", "$baseUrl/manga/tokyo-ghoul-jack/"),
-        Pair("Tokyo Ghoul: re Colored", "$baseUrl/manga/tokyo-ghoulre-colored/"),
         Pair("Gorilla", "$baseUrl/manga/this-gorilla-will-die-in-1-day/"),
         Pair("Zakki", "$baseUrl/manga/tokyo-ghoul-zakki/"),
         Pair("Light Novel", "$baseUrl/manga/tokyo-ghoul-re-light-novels/"),

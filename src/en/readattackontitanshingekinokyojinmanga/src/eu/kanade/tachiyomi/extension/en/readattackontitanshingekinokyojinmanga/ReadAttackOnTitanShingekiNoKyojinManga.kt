@@ -2,8 +2,6 @@ package eu.kanade.tachiyomi.extension.en.readattackontitanshingekinokyojinmanga
 
 import eu.kanade.tachiyomi.multisrc.mangacatalog.MangaCatalog
 import keiyoushi.annotation.Source
-import keiyoushi.source.model.SChapter
-import org.jsoup.nodes.Element
 
 @Source
 abstract class ReadAttackOnTitanShingekiNoKyojinManga : MangaCatalog() {
@@ -23,15 +21,4 @@ abstract class ReadAttackOnTitanShingekiNoKyojinManga : MangaCatalog() {
         Pair("BTF Light Novel", "$baseUrl/manga/attack-on-titan-before-the-fall-light-novel/"),
         Pair("Best of SNK", "$baseUrl/manga/the-best-of-attack-on-titan-in-color/"),
     )
-
-    override fun chapterListSelector(): String = "div.w-full div.grid div.col-span-4"
-
-    override fun chapterFromElement(element: Element): SChapter = SChapter.create().apply {
-        val urlElement = element.selectFirst("a")!!
-        name = listOfNotNull(
-            urlElement.text(),
-            element.selectFirst("div.text-xs")?.text()?.takeIf { it.isNotEmpty() },
-        ).joinToString(" - ")
-        url = urlElement.attr("abs:href")
-    }
 }
