@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.mangademon
 
+import androidx.preference.PreferenceScreen
+import androidx.preference.SwitchPreferenceCompat
+import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -12,6 +15,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.getPreferences
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -23,11 +27,15 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Source
-abstract class MangaDemon : KeiSource() {
+abstract class MangaDemon :
+    KeiSource(),
+    ConfigurableSource {
     override fun OkHttpClient.Builder.configureClient() = apply {
         rateLimit(6) { it.toString().contains("images/thumbnails") }
         rateLimit(2)
     }
+
+    private val preferences = getPreferences()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = mangaList("$baseUrl/advanced.php?list=$page&status=all&orderby=VIEWS%20DESC".toHttpUrl())
 
@@ -122,11 +130,15 @@ abstract class MangaDemon : KeiSource() {
             }
         }
 
-        val chapterList = document.select("div#chapters-list a.chplinks").map { element ->
+        val showLocked = preferences.getBoolean(SHOW_LOCKED_PREF, false)
+        val chapterList = document.select("div#chapters-list a.chplinks").mapNotNull { element ->
+            val locked = element.selectFirst("span:containsOwn(EARLY ACCESS)") != null
+            if (!showLocked && locked) return@mapNotNull null
             SChapter.create().apply {
                 setUrlWithoutDomain(element.encodedAttr("href"))
-                name = element.ownText()
-                dateUpload = DATE_FORMATTER.tryParseDate(element.selectFirst("span")?.ownText())
+                val title = element.ownText()
+                name = if (locked) "🔒 $title" else title
+                dateUpload = DATE_FORMATTER.tryParseDate(element.selectFirst("span:last-of-type")?.ownText())
             }
         }
 
@@ -154,7 +166,17 @@ abstract class MangaDemon : KeiSource() {
 
     private fun Element.encodedAttr(attribute: String) = URLEncoder.encode(attr(attribute), "UTF-8")
 
+    override fun setupPreferenceScreen(screen: PreferenceScreen) {
+        SwitchPreferenceCompat(screen.context).apply {
+            key = SHOW_LOCKED_PREF
+            title = "Show locked chapters"
+            summary = "Early access chapters that require No-Ads membership"
+            setDefaultValue(false)
+        }.also(screen::addPreference)
+    }
+
     companion object {
+        private const val SHOW_LOCKED_PREF = "show_locked"
         private val DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ENGLISH)
     }
 }
