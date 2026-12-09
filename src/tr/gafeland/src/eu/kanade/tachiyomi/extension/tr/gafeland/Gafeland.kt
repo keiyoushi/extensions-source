@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.tr.gafeland
 
-import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -139,10 +138,7 @@ abstract class Gafeland : KeiSource() {
         .select("#ymkReaderPages img.ymk-chapter-img")
         .mapIndexed { i, img -> Page(i, imageUrl = img.attrOrNull("data-src") ?: img.absUrl("src")) }
 
-    override fun getFilterList(data: JsonElement?) = FilterList(
-        Filter.Header("Arama metni türü yok sayar"),
-        GenreFilter(),
-    )
+    override fun getFilterList(data: JsonElement?) = getFilters()
 
     // LiteSpeed lazy-loads covers: src may be a placeholder, and srcset ends with the full-size cover
     private fun Element.cover(): String? = (attrOrNull("data-srcset") ?: attrOrNull("srcset"))

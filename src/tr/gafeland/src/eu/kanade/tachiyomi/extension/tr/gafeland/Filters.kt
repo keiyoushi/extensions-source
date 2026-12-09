@@ -1,6 +1,12 @@
 package eu.kanade.tachiyomi.extension.tr.gafeland
 
 import eu.kanade.tachiyomi.source.model.Filter
+import eu.kanade.tachiyomi.source.model.FilterList
+
+fun getFilters() = FilterList(
+    Filter.Header("Arama metni türü yok sayar"),
+    GenreFilter(),
+)
 
 class GenreFilter : Filter.Select<String>("Tür", GENRES.map { it.first }.toTypedArray()) {
     val value get() = GENRES[state].second
