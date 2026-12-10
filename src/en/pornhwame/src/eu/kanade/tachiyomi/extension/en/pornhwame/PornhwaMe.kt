@@ -73,9 +73,7 @@ abstract class PornhwaMe : KeiSource() {
                 .joinToString()
                 .ifEmpty { null }
             val synopsis = document.select("script[type=application/ld+json]")
-                .map { it.data().parseAs<SeriesLdDto>() }
-                .firstOrNull { it.type == "CreativeWorkSeries" }
-                ?.description
+                .firstNotNullOfOrNull { it.data().parseAs<SeriesLdDto>().description }
             val altTitle = document.info("Alternative Title")?.removeSurrounding("(", ")")
                 ?.takeUnless { it.contains(title, ignoreCase = true) }
             description = MarkdownDescription.Builder()
@@ -109,11 +107,13 @@ abstract class PornhwaMe : KeiSource() {
 
     private suspend fun getMangaList(url: HttpUrl): MangasPage {
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-        val mangas = document.select("#komikbaru [itemtype$=ComicSeries]").map { card ->
+        val mangas = document.select("#komikbaru [itemtype$=ComicSeries]").mapNotNull { card ->
+            val link = card.selectFirst("a[itemprop=url][title]")!!
+            // The A-Z list starts with an untitled entry linking to /read//, a 404
+            val title = link.selectFirst("[itemprop=name]")!!.text().ifEmpty { return@mapNotNull null }
             SManga.create().apply {
-                val link = card.selectFirst("a[itemprop=url][title]")!!
                 setUrlWithoutDomain(link.absUrl("href"))
-                title = link.selectFirst("[itemprop=name]")!!.text()
+                this.title = title
                 thumbnailUrl = card.selectFirst("img")?.absUrl("src")?.let(::originalImage)
             }
         }
