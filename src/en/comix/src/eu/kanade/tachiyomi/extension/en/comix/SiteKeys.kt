@@ -22,9 +22,10 @@ class SiteKeys(
     private var rereadFor: String? = null
 
     suspend fun current(): SiteKey = mutex.withLock {
-        cached?.let { return@withLock it.siteKey }
+        val homeUrl = baseUrl().toHttpUrl()
+        cached?.takeIf { it.host == homeUrl.host }?.let { return@withLock it.siteKey }
         if (retryAt?.hasNotPassedNow() == true) throw Exception(KEY_ERROR)
-        val key = extract()
+        val key = extract(homeUrl)
         if (key == null) {
             retryAt = TimeSource.Monotonic.markNow() + READ_RETRY
             throw Exception(KEY_ERROR)
@@ -48,8 +49,7 @@ class SiteKeys(
         }
     }
 
-    private suspend fun extract(): Key? {
-        val homeUrl = baseUrl().toHttpUrl()
+    private suspend fun extract(homeUrl: HttpUrl): Key? {
         val mainUrl = fetchText(homeUrl, Fetch.DOCUMENT).asJsoup(homeUrl.toString())
             .selectFirst("script[src*='/dist/main-']")
             ?.absUrl("src")
@@ -59,10 +59,10 @@ class SiteKeys(
         val secureName = SECURE_IMPORT.find(fetchText(mainUrl, Fetch.SCRIPT))?.groupValues?.get(1) ?: return null
         val secureUrl = mainUrl.resolve(secureName) ?: return null
         val siteKey = SecureKey.read(homeUrl.toString(), fetchText(secureUrl, Fetch.SCRIPT)) ?: return null
-        return Key(siteKey, build)
+        return Key(siteKey, build, homeUrl.host)
     }
 
-    private class Key(val siteKey: SiteKey, val build: String)
+    private class Key(val siteKey: SiteKey, val build: String, val host: String)
 
     companion object {
         private val SECURE_IMPORT = Regex("""\./(secure-[\w-]+\.js)""")
