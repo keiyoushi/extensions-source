@@ -1,6 +1,9 @@
 package eu.kanade.tachiyomi.extension.es.mangacrab
 
-import eu.kanade.tachiyomi.source.model.Filter
+import androidx.preference.PreferenceScreen
+import androidx.preference.SwitchPreferenceCompat
+import eu.kanade.tachiyomi.network.HttpException
+import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -11,309 +14,223 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.asJsoup
+import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.utils.long
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonElement
+import okhttp3.Headers
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
-import kotlin.time.Instant
+import okhttp3.Response
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Source
-abstract class MangaCrab : KeiSource() {
+abstract class MangaCrab :
+    KeiSource(),
+    ConfigurableSource {
 
-    override fun getMangaUrl(manga: SManga): String = baseUrl + manga.url
+    private val preferences by getPreferencesLazy()
 
-    private suspend fun getMangasPage(
+    private val apiUrl get() = "$baseUrl/api/mv"
+
+    private val mvClientMutex = Mutex()
+
+    @Volatile
+    private var scannedMvClient: String? = null
+
+    private suspend fun apiGet(url: HttpUrl): Response {
+        val mvClient = preferences.getString(PREF_MV_CLIENT, null) ?: fetchMvClient(null)
+        return try {
+            client.get(url, apiHeaders(mvClient), Fetch.XHR)
+        } catch (e: HttpException) {
+            if (e.code != 403 || mvClient == scannedMvClient) throw e
+            val freshMvClient = fetchMvClient(mvClient)
+            if (freshMvClient == mvClient) throw e
+            client.get(url, apiHeaders(freshMvClient), Fetch.XHR)
+        }
+    }
+
+    private fun apiHeaders(mvClient: String): Headers = headersBuilder()
+        .set("x-mv-client", mvClient)
+        .build()
+
+    private suspend fun fetchMvClient(stale: String?): String = mvClientMutex.withLock {
+        preferences.getString(PREF_MV_CLIENT, null)?.takeIf { it != stale }?.let { return it }
+        val mvClient = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
+            .select("link[rel=modulepreload]")
+            .firstNotNullOfOrNull { chunk ->
+                val script = client.get(chunk.absUrl("href"), Fetch.SCRIPT).body.string()
+                MV_CLIENT_REGEX.find(script)?.groupValues?.get(1)
+            }
+            ?: throw Exception("No se encontró el cliente de la API")
+        scannedMvClient = mvClient
+        preferences.edit().putString(PREF_MV_CLIENT, mvClient).apply()
+        mvClient
+    }
+
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangas(page, feed = "discover")
+
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangas(page, feed = "updated")
+
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
+        val genres = filters.firstInstanceOrNull<GenreFilter>()
+        return getMangas(
+            page = page,
+            query = query,
+            genres = genres?.included.orEmpty(),
+            excludedGenres = genres?.excluded.orEmpty(),
+            status = filters.firstInstanceOrNull<StatusFilter>()?.selected.orEmpty(),
+            origin = filters.firstInstanceOrNull<OriginFilter>()?.selected.orEmpty(),
+            ranking = filters.firstInstanceOrNull<RankingFilter>()?.selected.orEmpty(),
+            feed = filters.firstInstanceOrNull<FeedFilter>()?.selected ?: "discover",
+        )
+    }
+
+    private suspend fun getMangas(
         page: Int,
         query: String = "",
         genres: String = "",
-        feed: String = "discover",
-        ranking: String = "",
+        excludedGenres: String = "",
         status: String = "",
         origin: String = "",
+        ranking: String = "",
+        feed: String,
     ): MangasPage {
-        val url = "$baseUrl/api/mv/mangas"
-            .toHttpUrl()
-            .newBuilder()
+        val url = "$apiUrl/mangas".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .addQueryParameter("per_page", PER_PAGE.toString())
             .addQueryParameter("search", query)
-            .addQueryParameter("genres", genres)
+            .apply {
+                if (genres.isNotEmpty()) addQueryParameter("genres", genres)
+                if (excludedGenres.isNotEmpty()) addQueryParameter("exclude_genres", excludedGenres)
+            }
             .addQueryParameter("status", status)
             .addQueryParameter("origin", origin)
+            .addQueryParameter("chapter_type", "")
             .addQueryParameter("ranking", ranking)
             .addQueryParameter("feed", feed)
             .addQueryParameter("nsfw", "false")
             .addQueryParameter("nsfw_only", "false")
             .build()
 
-        val dto = client
-            .get(url, Fetch.XHR)
-            .parseAs<MangaCrabMangasDto>()
-
-        return MangasPage(
-            mangas = dto.items.map { it.asSManga() },
-            hasNextPage = dto.pagination.has_next,
-        )
+        val dto = apiGet(url).parseAs<MangasDto>()
+        return MangasPage(dto.items.map { it.toSManga() }, dto.pagination.hasNext)
     }
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangasPage(
-        page = page,
-        feed = "discover",
-    )
-
-    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangasPage(
-        page = page,
-        feed = "updated",
-    )
-
-    override suspend fun getSearchMangaList(
-        page: Int,
-        query: String,
-        filters: FilterList,
-    ): MangasPage {
-        val genres = filters
-            .filterIsInstance<GenreFilter>()
-            .firstOrNull()
-            ?.selectedValue
-            .orEmpty()
-
-        val feed = filters
-            .filterIsInstance<FeedFilter>()
-            .firstOrNull()
-            ?.selectedValue
-            ?: "discover"
-
-        val ranking = filters
-            .filterIsInstance<RankingFilter>()
-            .firstOrNull()
-            ?.selectedValue
-            .orEmpty()
-
-        val status = filters
-            .filterIsInstance<StatusFilter>()
-            .firstOrNull()
-            ?.selectedValue
-            .orEmpty()
-
-        val origin = filters
-            .filterIsInstance<OriginFilter>()
-            .firstOrNull()
-            ?.selectedValue
-            .orEmpty()
-
-        return getMangasPage(
-            page = page,
-            query = query,
-            genres = genres,
-            feed = feed,
-            ranking = ranking,
-            status = status,
-            origin = origin,
-        )
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.topPrivateDomain() != baseUrl.toHttpUrl().topPrivateDomain()) return null
+        if (url.pathSegments.getOrNull(0) != "series") return null
+        val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
+        return getMangaDto(slug).toSManga().apply { initialized = true }
     }
-
-    override fun getFilterList(
-        data: kotlinx.serialization.json.JsonElement?,
-    ) = FilterList(
-        Filter.Header("Usa los filtros para limitar el catálogo"),
-        Filter.Separator(),
-        GenreFilter(),
-        FeedFilter(),
-        RankingFilter(),
-        StatusFilter(),
-        OriginFilter(),
-    )
 
     override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val slug = manga.url
-            .removePrefix("/series/")
-            .removeSuffix("/")
-            .substringBefore("/")
-
-        val savedMangaId = manga.memo["mangaId"]
-            ?.jsonPrimitive
-            ?.content
-            ?.toLongOrNull()
-
-        val detailsDto = if (savedMangaId == null) {
-            client
-                .get("$baseUrl/api/mv/mangas/by-slug/$slug", Fetch.XHR)
-                .parseAs<MangaCrabMangaDto>()
-        } else {
-            null
-        }
-
-        val mangaId = detailsDto?.id ?: savedMangaId
-
-        val detailsDeferred = if (savedMangaId != null && fetchDetails) {
-            async {
-                client
-                    .get("$baseUrl/api/mv/mangas/by-slug/$slug", Fetch.XHR)
-                    .parseAs<MangaCrabMangaDto>()
-            }
-        } else {
-            null
-        }
-
-        val chaptersDeferred = if (fetchChapters) {
-            async {
-                client
-                    .get(
-                        "$baseUrl/api/mv/mangas/$mangaId/chapters?per_page=$CHAPTERS_PER_PAGE",
-                        Fetch.XHR,
-                    )
-                    .parseAs<MangaCrabChaptersDto>()
-            }
-        } else {
-            null
-        }
-
-        val updatedDetailsDto = detailsDeferred?.await() ?: detailsDto
-        val chaptersDto = chaptersDeferred?.await()
-
-        SMangaUpdate(
-            manga = if (updatedDetailsDto != null) {
-                if (fetchDetails) {
-                    updatedDetailsDto.asSManga().apply {
-                        memo = JsonObject(
-                            mapOf(
-                                "mangaId" to JsonPrimitive(updatedDetailsDto.id),
-                            ),
-                        )
-                    }
-                } else {
-                    manga.apply {
-                        memo = JsonObject(
-                            mapOf(
-                                "mangaId" to JsonPrimitive(updatedDetailsDto.id),
-                            ),
-                        )
-                    }
+    ): SMangaUpdate {
+        val slug = getMangaUrl(manga).toHttpUrl().pathSegments[1]
+        val savedId = manga.memo["mangaId"]?.long
+        val details = if (savedId == null) getMangaDto(slug) else null
+        val mangaId = savedId ?: details!!.id
+        return SMangaUpdate(
+            manga = {
+                when {
+                    details != null -> details.toSManga()
+                    fetchDetails -> getMangaDto(slug).toSManga()
+                    else -> manga
                 }
-            } else {
-                manga
             },
-            chapters = if (fetchChapters) {
-                chaptersDto
-                    ?.items
-                    ?.map { chapter ->
-                        chapter.asSChapter(requireNotNull(mangaId))
-                    }
-                    .orEmpty()
-            } else {
-                chapters
-            },
+            chapters = { if (fetchChapters) getChapters(mangaId) else chapters },
         )
+    }
+
+    private suspend fun getMangaDto(slug: String): MangaDto = apiGet("$apiUrl/mangas/by-slug/$slug".toHttpUrl()).parseAs()
+
+    private suspend fun getChapters(mangaId: Long): List<SChapter> {
+        val showLocked = preferences.getBoolean(PREF_SHOW_LOCKED, false)
+        val url = "$apiUrl/mangas/$mangaId/chapters".toHttpUrl().newBuilder()
+            .addQueryParameter("per_page", CHAPTERS_PER_PAGE.toString())
+            .build()
+        return apiGet(url)
+            .parseAs<ChaptersDto>()
+            .items
+            .filter { showLocked || !it.isLocked }
+            .map { it.toSChapter(mangaId) }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val mangaId = chapter.memo["mangaId"]
-            ?.jsonPrimitive
-            ?.content
-            ?: throw Exception("No se pudo obtener la información del capítulo")
+        val mangaId = chapter.memo["mangaId"]?.long
+            ?: throw Exception("Actualiza la lista de capítulos")
 
-        val url = "$baseUrl/api/mv/mangas/$mangaId/chapter"
-            .toHttpUrl()
-            .newBuilder()
-            .addQueryParameter("chapter_slug", chapter.url.substringAfterLast('/'))
+        val url = "$apiUrl/mangas/$mangaId/chapter".toHttpUrl().newBuilder()
+            .addQueryParameter("chapter_slug", getChapterUrl(chapter).toHttpUrl().pathSegments.last())
             .build()
+        val dto = apiGet(url).parseAs<ChapterContentDto>()
 
-        val chapterDto = client
-            .get(url, Fetch.XHR)
-            .parseAs<MangaCrabChapterDto>()
-
-        if (chapterDto.is_locked || chapterDto.is_vip_chapter || !chapterDto.can_download) {
-            throw Exception("Este capítulo está bloqueado o requiere VIP")
+        if (dto.isLocked) {
+            throw Exception(
+                if (dto.scheduleTs == 0L) {
+                    "Capítulo VIP bloqueado"
+                } else {
+                    "Capítulo VIP bloqueado hasta el ${Instant.ofEpochSecond(dto.scheduleTs).atZone(ZoneId.systemDefault()).format(UNLOCK_FORMAT)}"
+                },
+            )
         }
 
-        val securityHeader = chapterDto.security
-            ?.takeIf { it.enabled == 1 }
-            ?.header
-            .orEmpty()
-
-        return chapterDto.content
-            ?.pages
-            ?.mapIndexed { index, imageUrl ->
-                val imageUrlWithHeader = if (securityHeader.isBlank()) {
-                    imageUrl
-                } else {
-                    "$imageUrl#nodeHeader=$securityHeader"
-                }
-
-                Page(
-                    index = index,
-                    imageUrl = imageUrlWithHeader,
-                )
-            }
-            .orEmpty()
+        val securityHeader = dto.security?.takeIf { it.enabled == 1 }?.header
+        val content = dto.content ?: return emptyList()
+        if (!content.text.isNullOrEmpty()) throw Exception("Los capítulos de novela no son compatibles")
+        return (content.pages + content.images).mapIndexed { index, imageUrl ->
+            Page(index, imageUrl = if (securityHeader == null) imageUrl else "$imageUrl#$securityHeader")
+        }
     }
 
     override fun getImageRequest(page: Page): Request {
-        val pageUrl = page.imageUrl.orEmpty()
-        val imageUrl = pageUrl.substringBefore("#nodeHeader=")
-        val securityHeader = pageUrl.substringAfter("#nodeHeader=", "")
-
-        return Request.Builder()
-            .url(imageUrl)
-            .apply {
-                if (securityHeader.isNotBlank()) {
-                    header("fansy", securityHeader)
-                }
-            }
-            .build()
+        val request = super.getImageRequest(page)
+        val securityHeader = request.url.fragment ?: return request
+        return request.newBuilder().header("fansy", securityHeader).build()
     }
 
-    private fun MangaCrabMangaDto.asSManga(): SManga = SManga.create().apply {
-        title = this@asSManga.title
-        setUrlWithoutDomain(this@asSManga.permalink)
-        thumbnailUrl = this@asSManga.cover
+    override val supportsFilterFetching: Boolean get() = true
 
-        description = this@asSManga.description
-            .replace("\r\n", "\n")
-            .replace("&quot;", "\"")
+    override suspend fun fetchFilterData(): JsonElement = apiGet("$apiUrl/mangas/filters".toHttpUrl()).parseAs<JsonElement>()
 
-        genre = this@asSManga.genres
-            .joinToString(", ") { it.name }
-
-        status = when (this@asSManga.status?.raw) {
-            "on-going", "en curso" -> SManga.Status.ONGOING
-            "end", "finalizado" -> SManga.Status.COMPLETED
-            "canceled" -> SManga.Status.CANCELLED
-            "on-hold", "hiato" -> SManga.Status.ON_HIATUS
-            else -> SManga.Status.UNKNOWN
-        }
-    }
-
-    private fun MangaCrabChapterDto.asSChapter(mangaId: Long): SChapter = SChapter.create().apply {
-        name = buildString {
-            if (is_locked || is_vip_chapter || !can_download) {
-                append("🔒 ")
-            }
-            append(title.ifBlank { label })
-        }
-        setUrlWithoutDomain(link)
-        memo = JsonObject(
-            mapOf(
-                "mangaId" to JsonPrimitive(mangaId),
-            ),
+    override fun getFilterList(data: JsonElement?): FilterList {
+        val filters = data?.parseAs<FiltersDto>() ?: return FilterList()
+        return FilterList(
+            FeedFilter(filters.feeds),
+            RankingFilter(filters.rankings),
+            StatusFilter(filters.statuses),
+            OriginFilter(filters.origins),
+            GenreFilter(filters.genres),
         )
-        dateUpload = Instant
-            .parseOrNull("${date.replace(" ", "T")}Z")
-            ?.toEpochMilliseconds()
-            ?: 0L
     }
 
-    companion object {
-        private const val PER_PAGE = 24
-        private const val CHAPTERS_PER_PAGE = 5000
+    override fun setupPreferenceScreen(screen: PreferenceScreen) {
+        SwitchPreferenceCompat(screen.context).apply {
+            key = PREF_SHOW_LOCKED
+            title = "Mostrar capítulos bloqueados"
+            summary = "Muestra con 🔒 los capítulos VIP de acceso anticipado."
+            setDefaultValue(false)
+        }.also(screen::addPreference)
+    }
+
+    private companion object {
+        const val PER_PAGE = 24
+        const val CHAPTERS_PER_PAGE = 5000
+        const val PREF_MV_CLIENT = "pref_mv_client"
+        val MV_CLIENT_REGEX = Regex(""""x-mv-client":\s*[`"']([A-Za-z0-9_-]+)[`"']""")
+        const val PREF_SHOW_LOCKED = "pref_show_locked"
+        val UNLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.ROOT)
     }
 }
