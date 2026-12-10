@@ -6,13 +6,16 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
+import keiyoushi.network.setMobileUserAgent
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
@@ -20,112 +23,49 @@ import okhttp3.FormBody
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.Interceptor
 import okhttp3.OkHttpClient
-import okhttp3.Protocol
-import okhttp3.Response
 import org.jsoup.nodes.Document
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
 
-/**
- * 爱看漫 (ymcdnyfqdapp.ikmmh.com)
- *
- * 站点特征：
- * - 仅移动 UA 可访问（桌面 UA 返回 404）；Mihon 默认 UA 即移动端，仅默认 UA 非移动时回退硬编码移动 UA
- * - WAF 对非浏览器形态请求敏感：需锁定 HTTP/1.1、显式 Accept/Accept-Language、去除 Origin，
- *   否则可能触发封禁出口 IP（connection closed 后浏览器也无法访问）
- * - 热门/分类共用 /booklists/{area}/{tag}/{status}/{page}.html，站点按 1 起始分页
- * - 最新 /update/{page}.html：分页大小不固定（整周更新合排，页间 370/181/0 条），
- *   站点第 3 页起为空，沿用 app 约定 7 页上限防呆
- * - 搜索 /search?searchkey=...（无分页，恒 hasNextPage=false）
- * - 详情 og: meta；作者字段含 "\," 转义（如 "Son Yua\,RAKO"），还原为 ","
- * - 章节 /api/comic/zyz/chapters?zpid={bookId}&orderby=desc（desc 由站点原生支持，返回新→旧）
- * - 正文 POST /api/comic/read/pics 分批读取（limit=10，offset 递增，超界返回空 pic 数组）
- *
- * name / lang / id / baseUrl 由 build.gradle.kts 的 keiyoushi 块注入。
- */
 @Source
 abstract class Ikmmh : KeiSource() {
 
-    // 站点对无 Cookie 的请求会在每次响应中轮换下发新 PHPSESSID（实测），
-    // 固定回传同一会话可避免"WAF 会话不连贯"特征；缺失或异常时静默跳过，不影响可用性
-    @Volatile
-    private var sessionCookie: String? = null
-
-    // 站点桌面端返回 404，桌面 UA 会触发站点 WAF 封禁出口 IP，必须使用移动 UA。
-    // Mihon 默认 UA 即移动端，仅当默认 UA 非移动时才替换为硬编码移动 UA（保留用户在应用设置里的自定义）
-    override fun Headers.Builder.configureHeaders(): Headers.Builder = this
-        .apply {
-            // headersBuilder 已预置默认 UA（Mihon 设置 → Default user agent）
-            val defaultUserAgent = build()["User-Agent"]
-            if (defaultUserAgent == null || !defaultUserAgent.contains("Mobile")) {
-                set("User-Agent", MOBILE_UA)
-            }
-        }
-        .set("Accept-Language", "zh-CN,zh;q=0.9")
+    // Non-Android/iOS user agents get a not-found page
+    override fun Headers.Builder.configureHeaders(): Headers.Builder = setMobileUserAgent()
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = this
-        .protocols(listOf(Protocol.HTTP_1_1))
         .rateLimit(permits = 2, period = 500.milliseconds) { it.host == baseUrl.toHttpUrl().host }
-        .addInterceptor(SessionInterceptor({ sessionCookie }, { sessionCookie = it }))
 
-    // 所有入口（热门/最新/搜索/详情/读图）先确保已取得 PHPSESSID，失败不阻塞主流程
-    protected suspend fun warmupSession() {
-        if (sessionCookie == null) {
-            runCatching {
-                client.get("$baseUrl/", Fetch.DOCUMENT).asJsoup()
-            }
-        }
-    }
-
-    // ---- 热门（与分类浏览共用 booklists） ----
-
-    override suspend fun getPopularMangaList(page: Int): MangasPage {
-        warmupSession()
-        val document = client.get("$baseUrl/booklists/9/全部/3/$page.html", Fetch.DOCUMENT).asJsoup()
-        return MangasPage(parseListItemMangas(document), document.hasNextPage())
-    }
-
-    // ---- 最新 ----
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
-        warmupSession()
         val document = client.get("$baseUrl/update/$page.html", Fetch.DOCUMENT).asJsoup()
-        return MangasPage(parseListItemMangas(document), page < LATEST_MAX_PAGES)
+        return MangasPage(document.toMangas(), page < LATEST_MAX_PAGES)
     }
 
-    // ---- 搜索与分类浏览 ----
-
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        warmupSession()
         if (query.isNotBlank()) {
-            // 站点搜索接口无分页
             val url = "$baseUrl/search".toHttpUrl().newBuilder()
                 .addQueryParameter("searchkey", query)
                 .build()
             val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-            return MangasPage(parseListItemMangas(document), hasNextPage = false)
+            return MangasPage(document.toMangas(), hasNextPage = false)
         }
 
-        var area = "9"
-        var tag = "全部"
-        var status = "3"
-        filters.forEach { filter ->
-            when (filter) {
-                is AreaFilter -> area = filter.selected().first
-                is TagFilter -> tag = filter.selected().first
-                is StatusFilter -> status = filter.toString()
-                else -> {}
-            }
-        }
-
-        val document = client.get("$baseUrl/booklists/$area/$tag/$status/$page.html", Fetch.DOCUMENT).asJsoup()
-        return MangasPage(parseListItemMangas(document), document.hasNextPage())
+        val url = baseUrl.toHttpUrl().newBuilder()
+            .addPathSegment("booklists")
+            .addPathSegment(filters.firstInstanceOrNull<AreaFilter>()?.selected() ?: "9")
+            .addPathSegment(filters.firstInstanceOrNull<TagFilter>()?.selected() ?: "全部")
+            .addPathSegment(filters.firstInstanceOrNull<StatusFilter>()?.selected() ?: "3")
+            .addPathSegment("$page.html")
+            .build()
+        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
+        val mangas = document.toMangas()
+        return MangasPage(mangas, mangas.size == PAGE_SIZE)
     }
-
-    // ---- 详情与章节（不同端点，按 flags 并发获取） ----
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -135,8 +75,7 @@ abstract class Ikmmh : KeiSource() {
     ): SMangaUpdate = SMangaUpdate(
         manga = {
             if (fetchDetails) {
-                warmupSession()
-                client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup().parseDetails(manga)
+                client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup().parseDetails(manga.url)
             } else {
                 manga
             }
@@ -144,139 +83,94 @@ abstract class Ikmmh : KeiSource() {
         chapters = { if (fetchChapters) fetchChapterList(manga) else chapters },
     )
 
-    private fun Document.parseDetails(manga: SManga): SManga = manga.apply {
-        title = selectFirst("meta[property=og:title]")?.attr("content") ?: title
-        thumbnailUrl = selectFirst("meta[property=og:image]")?.attr("content")
-        description = selectFirst("meta[property=og:description]")?.attr("content")
-        genre = selectFirst("meta[property=og:cartoon:category]")?.attr("content")
-        // 作者字段形如 "Son Yua\,RAKO"，站点用 "\," 转义逗号
-        val authorMeta = selectFirst("meta[property=og:cartoon:author]")?.attr("content")?.replace("\\,", ",")
-        author = authorMeta
-        artist = authorMeta
-        status = when (selectFirst("meta[property=og:cartoon:status]")?.attr("content")?.trim()) {
-            "完结" -> SManga.Status.COMPLETED
-            "连载" -> SManga.Status.ONGOING
-            else -> SManga.Status.UNKNOWN
-        }
+    private fun Document.parseDetails(url: String): SManga {
+        // Authors are joined with an escaped comma: "Son Yua\,RAKO"
+        val authors = meta("og:novel:author")?.replace("\\,", ",")
+        return SManga(
+            url = url,
+            title = meta("og:title")!!,
+            thumbnailUrl = meta("og:image"),
+            author = authors,
+            artist = authors,
+            status = when (meta("og:novel:status")) {
+                "完结" -> SManga.Status.COMPLETED
+                "连载" -> SManga.Status.ONGOING
+                else -> SManga.Status.UNKNOWN
+            },
+            description = MarkdownDescription.Builder()
+                .description(selectFirst("#js_desc_content"))
+                .build(),
+            genre = meta("og:novel:category")?.split(',')?.filter { it.isNotEmpty() }?.joinToString(),
+        )
     }
+
+    private fun Document.meta(property: String): String? = selectFirst("meta[property=$property]")?.attr("content")
 
     private suspend fun fetchChapterList(manga: SManga): List<SChapter> {
-        // manga.url 形如 /book/71097/
-        val bookId = manga.url.trim().trimEnd('/').substringAfterLast('/')
-        val chapters = client.get(
-            "$baseUrl/api/comic/zyz/chapters?ph=1&tempid=3&zpid=$bookId&page=0&line=48&orderby=desc",
-            Fetch.XHR,
-        ).parseAs<ChapterListDto> {
-            it.replace("\\,", ",")
-        }
-
-        return chapters.length.mapIndexed { index, dto ->
-            SChapter.create().apply {
-                url = dto.url
-                name = dto.name
-                // orderby=desc 返回新→旧，编号按站点原顺序（旧→新）反向计算
-                chapterNumber = (chapters.length.size - index).toFloat()
-                dateUpload = DATE_FORMAT.tryParseDate(dto.stime)
-            }
+        val url = "$baseUrl/api/comic/zyz/chapters".toHttpUrl().newBuilder()
+            .addQueryParameter("ph", "1")
+            .addQueryParameter("tempid", "3")
+            .addQueryParameter("zpid", getMangaUrl(manga).toHttpUrl().pathSegments[1])
+            .addQueryParameter("page", "0")
+            .addQueryParameter("line", "48")
+            .addQueryParameter("orderby", "desc")
+            .build()
+        // The API escapes commas in names as "\,", which isn't valid JSON
+        return client.get(url, Fetch.XHR).parseAs<ChapterListDto> { it.replace("\\,", ",") }.length.map {
+            SChapter(
+                url = it.url,
+                name = it.name,
+                chapterNumber = it.num,
+                dateUpload = DATE_FORMAT.tryParseDate(it.stime, SITE_ZONE),
+            )
         }
     }
-
-    // ---- URL 搜索（在搜索框粘贴站点链接） ----
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "book") return null
+        val bookUrl = "/book/${url.pathSegments.getOrNull(1) ?: return null}/"
 
-        return client.get(url, Fetch.DOCUMENT).asJsoup().parseDetails(SManga.create()).apply {
-            this.url = url.encodedPath
-        }
+        return client.get(baseUrl + bookUrl, Fetch.DOCUMENT).asJsoup().parseDetails(bookUrl).apply { initialized = true }
     }
 
-    // ---- 正文 ----
-
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        // chapter.url 形如 /chapter/71097/2332470.html
-        val parts = chapter.url.trim('/').split('/')
-        require(parts.size == 3 && parts[0] == "chapter") {
-            "Unexpected chapter URL: ${chapter.url}"
-        }
-        val aid = parts[1]
-        val cid = parts[2].substringBefore('.')
+        val chapterUrl = getChapterUrl(chapter)
+        // /chapter/{aid}/{cid}.html
+        val (aid, file) = chapterUrl.toHttpUrl().pathSegments.drop(1)
+        val cid = file.substringBefore('.')
+        val ctok = client.get(chapterUrl, Fetch.DOCUMENT).use { it.header("x-mk-ctok") }
+            ?: throw Exception("未获取到章节令牌，请重试")
 
-        warmupSession()
         val pages = mutableListOf<Page>()
-        var offset = 0
-        while (pages.size < MAX_PAGES) {
+        do {
             val body = FormBody.Builder()
                 .add("id", cid)
                 .add("aid", aid)
-                .add("offset", offset.toString())
+                .add("offset", pages.size.toString())
                 .add("limit", "10")
+                .add("ctok", ctok)
                 .build()
-
-            val data = client.post("$baseUrl/api/comic/read/pics", Fetch.XHR, body).parseAs<PicsDto>().data
-            val batch = data.pic
-            if (batch.isEmpty()) break
-
-            batch.forEach { pic ->
-                pages.add(Page(index = pages.size, imageUrl = pic.pic))
-            }
-            offset += batch.size
-            if (data.total > 0 && offset >= data.total) break
-        }
+            val data = client.post("$baseUrl/api/comic/read/pics", Fetch.XHR.from(chapterUrl), body).parseAs<PicsDto>().data
+            data.pic.mapTo(pages) { Page(index = pages.size, imageUrl = it.pic) }
+        } while (data.pic.isNotEmpty() && pages.size < data.total)
         return pages
     }
-
-    // ---- 筛选器 ----
 
     override fun getFilterList(data: JsonElement?) = buildFilterList()
 
     private companion object {
+        // One page per day of the past week
         const val LATEST_MAX_PAGES = 7
-        const val MAX_PAGES = 1000
-        const val MOBILE_UA = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
-
-        val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy/MM/dd", Locale.ENGLISH)
+        const val PAGE_SIZE = 48
+        val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy/MM/dd", Locale.ROOT)
+        val SITE_ZONE: ZoneId = ZoneId.of("Asia/Shanghai")
     }
 }
 
-/** 列表卡片：li.item.comic-item > a[href]（书链）、p.title（标题）、img.img（封面） */
-private fun Ikmmh.parseListItemMangas(document: Document): List<SManga> = document
-    .select("li.item.comic-item")
-    .mapNotNull { item ->
-        val link = item.selectFirst("a[href]") ?: return@mapNotNull null
-        SManga.create().apply {
-            url = link.attr("href")
-            title = item.selectFirst("p.title")?.text()
-                ?: link.attr("title").substringBefore(',')
-            thumbnailUrl = item.selectFirst("img.img")?.absUrl("src")
-        }
-    }
-
-/** 分类浏览每页条数（实测 48，末页 33 条、空页 0 条） */
-private const val PAGE_SIZE = 48
-
-/** 分类浏览按 48 条/页整页判定下一页（末页 33 条、空页 0 条实测收敛） */
-private fun Document.hasNextPage(): Boolean = select("li.item.comic-item").size == PAGE_SIZE
-
-/**
- * 自管 PHPSESSID：请求前回传已缓存的会话 Cookie，响应中捕获站点新下发的 PHPSESSID。
- * 站点（PHP 后端 + WAF）依赖会话连贯性；不带 Cookie 时每次响应都轮换新 ID，易被判定为异常客户端。
- */
-private class SessionInterceptor(
-    private val getSessionCookie: () -> String?,
-    private val setSessionCookie: (String) -> Unit,
-) : Interceptor {
-
-    override fun intercept(chain: Interceptor.Chain): Response {
-        val cookie = getSessionCookie()
-        val request = cookie?.let {
-            chain.request().newBuilder().header("Cookie", it).build()
-        } ?: chain.request()
-
-        val response = chain.proceed(request)
-        response.headers("Set-Cookie")
-            .firstOrNull { it.startsWith("PHPSESSID=") }
-            ?.let { setSessionCookie(it.substringBefore(';')) }
-        return response
-    }
+private fun Document.toMangas(): List<SManga> = select("li.item.comic-item").map { item ->
+    SManga(
+        url = item.selectFirst("a")!!.attr("href"),
+        title = item.selectFirst("p.title")!!.text(),
+        thumbnailUrl = item.selectFirst("img.img")?.absUrl("src"),
+    )
 }
