@@ -89,7 +89,7 @@ abstract class GalaxScanlator :
 
     companion object {
         private const val PREF_PASSWORDS = "pref_reader_passwords"
-        private val PASSWORDS = listOf("728243", "7354744")
+        private val PASSWORDS = listOf("728243", "7354744", "56837", "101419")
         private val WHITESPACE_REGEX = Regex("""\s""")
         private val BASE64_REGEX = Regex("""[A-Za-z0-9+/]+={0,2}""")
     }
