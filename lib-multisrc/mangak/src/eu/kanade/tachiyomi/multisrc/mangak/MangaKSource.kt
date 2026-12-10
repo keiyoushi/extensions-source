@@ -121,12 +121,12 @@ abstract class MangaKSource :
                             }
                         }
                     }
-                    is SortFilter -> if (filter.selected.isNotBlank()) addQueryParameter("sort", filter.selected)
-                    is ContentRatingFilter -> if (filter.selected.isNotBlank()) addQueryParameter("content_rating", filter.selected)
-                    is StatusFilter -> if (filter.selected.isNotBlank()) addQueryParameter("status", filter.selected)
-                    is TypeFilter -> if (filter.selected.isNotBlank()) addQueryParameter("type", filter.selected)
-                    is DemographicFilter -> if (filter.selected.isNotBlank()) addQueryParameter("demographic", filter.selected)
-                    is FormatFilter -> if (filter.selected.isNotBlank()) addQueryParameter("format", filter.selected)
+                    is SortFilter -> filter.selected?.let { addQueryParameter("sort", it) }
+                    is ContentRatingFilter -> filter.selected?.let { addQueryParameter("content_rating", it) }
+                    is StatusFilter -> filter.selected?.let { addQueryParameter("status", it) }
+                    is TypeFilter -> filter.selected?.let { addQueryParameter("type", it) }
+                    is DemographicFilter -> filter.selected?.let { addQueryParameter("demographic", it) }
+                    is FormatFilter -> filter.selected?.let { addQueryParameter("format", it) }
                     is TagFilter -> if (filter.state.isNotBlank()) addQueryParameter("tag", filter.state.toSlug())
                     is AuthorFilter -> if (filter.state.isNotBlank()) addQueryParameter("author", filter.state.toSlug())
                     is MinChapterFilter -> if (filter.state.isNotBlank()) addQueryParameter("min_ch", filter.state)
@@ -144,18 +144,16 @@ abstract class MangaKSource :
     }
 
     // Entries migrated from MangaBuddy keep their old "#id" suffix
-    override fun getMangaUrl(manga: SManga): String {
-        val path = manga.url.substringBefore("#")
-        return baseUrl.toHttpUrl().resolve(path)?.toString() ?: (baseUrl + path)
-    }
+    override fun getMangaUrl(manga: SManga): String = baseUrl.toHttpUrl().resolve(manga.url)!!
+        .newBuilder().fragment(null).build().toString()
 
-    override fun getChapterUrl(chapter: SChapter): String = baseUrl.toHttpUrl().resolve(chapter.url)?.toString() ?: (baseUrl + chapter.url)
+    override fun getChapterUrl(chapter: SChapter): String = baseUrl.toHttpUrl().resolve(chapter.url)!!.toString()
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val slug = url.pathSegments.first().ifEmpty { return null }
         val titleUrl = baseUrl.toHttpUrl().newBuilder().addPathSegment(slug).build()
-        return fetchTitle(titleUrl.toString())?.toSManga(includeTags = includeTags)?.apply { initialized = true }
+        return fetchTitle(titleUrl.toString())?.toSManga(includeTags)?.apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -178,7 +176,7 @@ abstract class MangaKSource :
             null
         }
 
-        SMangaUpdate(title?.await()?.toSManga(manga.url, includeTags) ?: manga, chapterList?.await() ?: chapters)
+        SMangaUpdate(title?.await()?.toSManga(includeTags, manga.url) ?: manga, chapterList?.await() ?: chapters)
     }
 
     private suspend fun fetchTitle(url: String): InitialMangaDto? = client.get(url, Fetch.DOCUMENT)
