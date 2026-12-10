@@ -374,7 +374,7 @@ internal fun chromeVersion(userAgent: String): Int? = CHROME_VERSION_REGEX.find(
 
 private fun firefoxVersion(userAgent: String): Int? = FIREFOX_VERSION_REGEX.find(userAgent)?.groupValues?.get(1)?.toIntOrNull()
 
-private fun platform(userAgent: String) = when {
+internal fun platform(userAgent: String) = when {
     "Android" in userAgent -> "Android"
     "CrOS" in userAgent -> "Chrome OS"
     "Macintosh" in userAgent -> "macOS"

@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Alpha Manga"
-    versionCode = 3
+    versionCode = 4
     contentWarning = ContentWarning.SAFE
 
     source {

@@ -9,6 +9,8 @@ import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.network.setDesktopUserAgent
+import keiyoushi.network.setMobileUserAgent
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
@@ -97,12 +99,12 @@ abstract class AlphaManga :
 
     // load desktop selectors
     private val desktopHeaders get() = headersBuilder()
-        .set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36")
+        .setDesktopUserAgent()
         .build()
 
     // force mobile ua for high resolution images
     private val mobileHeaders get() = headersBuilder()
-        .set("User-Agent", "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36")
+        .setMobileUserAgent()
         .build()
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
