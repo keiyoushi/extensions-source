@@ -10,6 +10,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstance
@@ -88,10 +89,10 @@ abstract class Gafeland : KeiSource() {
             artist = info?.infoValue("Çizer"),
             status = parseStatus(document.selectFirst(".ymk-qm-item:has(.ymk-qm-label:contains(Durum)) .ymk-qm-value")?.text()),
             genre = document.select(".ymk-series-genre-pill span").joinToString { it.text() },
-            description = buildString {
-                document.select(".ymk-series-synopsis-content p").joinTo(this, "\n\n") { it.text() }
-                if (alternative != null) append("\n\nAlternatif isim: ").append(alternative)
-            }.trim(),
+            description = MarkdownDescription.Builder()
+                .description(document.selectFirst(".ymk-series-synopsis-content"))
+                .altTitles(listOfNotNull(alternative), "Alternatif isim")
+                .build(),
         )
     }
 
