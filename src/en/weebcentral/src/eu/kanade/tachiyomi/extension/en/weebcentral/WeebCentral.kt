@@ -297,7 +297,7 @@ abstract class WeebCentral :
 
         private val excludedSearchCharacters = "[!#:(),-]".toRegex()
 
-        private val seasonRegex = Regex("""(Season|S)\s*\d+""", RegexOption.IGNORE_CASE)
+        private val seasonRegex = Regex("""\b(Season|S)\s*\d+""", RegexOption.IGNORE_CASE)
 
         private val BRACKET_REGEX = Regex("""(\([^()]*\)|\[[^\[\]]*])\s*$""")
 
