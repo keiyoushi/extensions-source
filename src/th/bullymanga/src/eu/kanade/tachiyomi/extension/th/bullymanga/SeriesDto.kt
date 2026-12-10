@@ -8,3 +8,8 @@ class SeriesDto(
     val image: String?,
     val description: String?,
 )
+
+@Serializable
+class ReaderDto(
+    val images: List<String>,
+)

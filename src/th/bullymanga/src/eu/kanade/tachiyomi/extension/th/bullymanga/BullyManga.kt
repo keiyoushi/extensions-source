@@ -12,9 +12,11 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -88,13 +90,11 @@ abstract class BullyManga : KeiSource() {
 
     // ========================= Pages =========================
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        // the reader fills its <img> tags from the Next.js flight payload, where the list sits as escaped JSON
-        val html = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).body.string()
-        val images = IMAGES_REGEX.find(html)?.groupValues?.get(1).orEmpty()
+        // the reader's <img> tags only hold a placeholder, the real list is in the flight payload
+        val reader = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
+            .extractNextJs<ReaderDto> { it is JsonObject && "images" in it && "latestHref" in it }!!
 
-        return IMAGE_URL_REGEX.findAll(images)
-            .mapIndexed { index, match -> Page(index, imageUrl = baseUrl + match.groupValues[1]) }
-            .toList()
+        return reader.images.mapIndexed { index, path -> Page(index, imageUrl = baseUrl + path) }
     }
 
     // ========================= Parsers =========================
@@ -143,8 +143,6 @@ abstract class BullyManga : KeiSource() {
 
     companion object {
         private val CHAPTER_PATH_REGEX = Regex("""^(/.+)-ep\d+$""")
-        private val IMAGES_REGEX = Regex("""\\"images\\":\[(.*?)]""")
-        private val IMAGE_URL_REGEX = Regex("""\\"(/[^"\\]+)\\"""")
         private val CHAPTER_NUMBER_REGEX = Regex("""\d+(?:\.\d+)?""")
     }
 }
