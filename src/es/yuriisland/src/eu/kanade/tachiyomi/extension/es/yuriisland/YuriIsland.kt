@@ -1,0 +1,121 @@
+package eu.kanade.tachiyomi.extension.es.yuriisland
+
+import eu.kanade.tachiyomi.source.model.FilterList
+import keiyoushi.annotation.Source
+import keiyoushi.network.Fetch
+import keiyoushi.network.get
+import keiyoushi.source.KeiSource
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.getArray
+import keiyoushi.utils.parseAs
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+@Source
+abstract class YuriIsland : KeiSource() {
+
+    private var catalog: CatalogDto? = null
+    private var catalogFetchedAt = 0L
+    private val catalogMutex = Mutex()
+
+    private suspend fun fetchCatalog(): CatalogDto = catalogMutex.withLock {
+        val now = System.currentTimeMillis()
+
+        if (catalog != null && now - catalogFetchedAt < 10 * 60 * 1000) {
+            return@withLock catalog!!
+        }
+
+        client.get("$baseUrl/api/library", Fetch.XHR.from("/"))
+            .parseAs<CatalogDto>()
+            .also {
+                catalog = it
+                catalogFetchedAt = System.currentTimeMillis()
+            }
+    }
+
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
+        val mangaList = fetchCatalog().works.sortedByDescending { it.views }.map { it.toSManga(baseUrl) }
+        return MangasPage(mangaList, false)
+    }
+
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
+        val mangaList = fetchCatalog().works.sortedByDescending { it.updated }.map { it.toSManga(baseUrl) }
+        return MangasPage(mangaList, false)
+    }
+
+    override suspend fun getSearchMangaList(
+        page: Int,
+        query: String,
+        filters: FilterList,
+    ): MangasPage {
+        val catalog = fetchCatalog()
+
+        val chaptersByWork = catalog.chapters
+            .groupBy { it.workId }
+            .mapValues { (_, chapters) -> chapters.maxOfOrNull { it.number } ?: 0f }
+
+        val mangaList = catalog.works
+            .asSequence()
+            .filter { work ->
+                query.isBlank() || with(work) {
+                    title.contains(query, ignoreCase = true) ||
+                        altTitle.contains(query, ignoreCase = true) ||
+                        author.contains(query, ignoreCase = true) ||
+                        genres.any { it.contains(query, ignoreCase = true) }
+                }
+            }
+            .filter { work ->
+                val statusFilter = filters.filterIsInstance<StatusFilter>()
+                    .firstOrNull()
+
+                when (statusFilter?.state) {
+                    1 -> work.status.equals("en emisión", ignoreCase = true)
+                    2 -> work.status.equals("finalizada", ignoreCase = true)
+                    3 -> work.status.equals("pausada", ignoreCase = true)
+                    else -> true
+                }
+            }
+            .toList()
+
+        val orderFilter = filters.firstInstanceOrNull<OrderByFilter>()
+
+        val sortedList = when (orderFilter?.state) {
+            1 -> mangaList.sortedBy { it.title }
+            2 -> mangaList.sortedByDescending { chaptersByWork[it.id] ?: 0f }
+            else -> mangaList
+        }
+
+        return MangasPage(sortedList.map { it.toSManga(baseUrl) }, false)
+    }
+
+    override suspend fun getMangaUpdate(
+        manga: SManga,
+        chapters: List<SChapter>,
+        fetchDetails: Boolean,
+        fetchChapters: Boolean,
+    ): SMangaUpdate {
+        val catalog = fetchCatalog()
+
+        val manga = catalog.works.firstOrNull { it.id == manga.url }
+            ?: throw Exception("No se pudo encontrar información del manga")
+
+        val chapters = catalog.chapters.filter { it.workId == manga.id }
+            .sortedByDescending { it.number }
+            .map { it.toSChapter() }
+
+        return SMangaUpdate(manga = manga.toSManga(baseUrl), chapters = chapters)
+    }
+
+    override fun getMangaUrl(manga: SManga) = "$baseUrl/#obra=${manga.url}"
+
+    override fun getChapterUrl(chapter: SChapter) = "$baseUrl/#leer=${chapter.url}"
+
+    override suspend fun getPageList(chapter: SChapter): List<Page> = chapter.memo.getArray("pages").parseAs<List<String>>().mapIndexed { index, pageId ->
+        Page(index, imageUrl = "$baseUrl/api/media/$pageId")
+    }
+}
