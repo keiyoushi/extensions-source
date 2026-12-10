@@ -15,6 +15,7 @@ import keiyoushi.utils.getArray
 import keiyoushi.utils.parseAs
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonElement
 
 @Source
 abstract class YuriIsland : KeiSource() {
@@ -118,4 +119,9 @@ abstract class YuriIsland : KeiSource() {
     override suspend fun getPageList(chapter: SChapter): List<Page> = chapter.memo.getArray("pages").parseAs<List<String>>().mapIndexed { index, pageId ->
         Page(index, imageUrl = "$baseUrl/api/media/$pageId")
     }
+
+    override fun getFilterList(data: JsonElement?): FilterList = FilterList(
+        StatusFilter(),
+        OrderByFilter(),
+    )
 }
