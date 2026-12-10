@@ -37,9 +37,9 @@ abstract class Atsumaru :
     KeiSource(),
     ConfigurableSource {
 
-    override fun OkHttpClient.Builder.configureClient() = apply {
-        rateLimit(2)
-    }
+    private val baseUrlHost get() = baseUrl.toHttpUrl().host
+
+    override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == baseUrlHost }
 
     private val prefs by getPreferencesLazy {
         if (!contains(PREF_SEARCH_ADULT)) {
@@ -159,7 +159,7 @@ abstract class Atsumaru :
     private fun List<String>.quoted() = joinToString(",") { "`$it`" }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.host != baseUrl.toHttpUrl().host) return null
+        if (url.host != baseUrlHost) return null
         if (url.pathSegments.getOrNull(0) !in listOf("manga", "read")) return null
         val id = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
 
