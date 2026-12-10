@@ -100,23 +100,6 @@ abstract class OreManga : KeiSource() {
 
     private suspend fun getSeries(slug: String): SeriesDto = client.get("$baseUrl/api/v1/series/$slug", Fetch.XHR).parseAs()
 
-    private fun SeriesDto.toSManga() = SManga.create().apply {
-        url = "/manga/$slug"
-        title = titleTh
-        thumbnailUrl = cover
-        genre = (genres.map { it.name } + type.replaceFirstChar(Char::uppercase)).distinct().joinToString()
-        status = when (this@toSManga.status) {
-            "ongoing" -> SManga.Status.ONGOING
-            "completed" -> SManga.Status.COMPLETED
-            else -> SManga.Status.UNKNOWN
-        }
-        val altTitles = listOfNotNull(titleEn, titleOriginal).filter { it.isNotBlank() && it != titleTh }.distinct()
-        description = listOfNotNull(
-            synopsis?.takeIf(String::isNotBlank),
-            altTitles.takeIf { it.isNotEmpty() }?.joinToString("\n", prefix = "ชื่ออื่น:\n"),
-        ).joinToString("\n\n")
-    }
-
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val slug = chapter.url.substringAfter("/manga/").substringBefore('/')
         val number = chapter.url.substringAfterLast("/chapter-")

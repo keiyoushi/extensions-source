@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.extension.th.oremanga
 
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -31,16 +32,32 @@ class SeriesItemDto(
 @Serializable
 class SeriesDto(
     val slug: String,
-    val titleTh: String,
-    val titleEn: String?,
-    val titleOriginal: String?,
-    val type: String,
-    val status: String,
-    val cover: String?,
-    val synopsis: String?,
-    val genres: List<GenreDto>,
+    private val titleTh: String,
+    private val titleEn: String?,
+    private val titleOriginal: String?,
+    private val type: String,
+    private val status: String,
+    private val cover: String?,
+    private val synopsis: String?,
+    private val genres: List<GenreDto>,
     val chapters: List<ChapterDto>,
-)
+) {
+    fun toSManga() = SManga.create().apply {
+        url = "/manga/$slug"
+        title = titleTh
+        thumbnailUrl = cover
+        genre = (genres.map { it.name } + type.replaceFirstChar(Char::uppercase)).distinct().joinToString()
+        status = when (this@SeriesDto.status) {
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
+        }
+        description = MarkdownDescription.Builder()
+            .description(synopsis)
+            .altTitles(listOfNotNull(titleEn, titleOriginal).filter { it != titleTh }, "ชื่ออื่น")
+            .build()
+    }
+}
 
 @Serializable
 class GenreDto(
