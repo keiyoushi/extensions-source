@@ -11,6 +11,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.tryParseDate
@@ -100,11 +101,15 @@ abstract class Astratoons : KeiSource() {
     private fun parseDetails(manga: SManga, document: Document) = manga.apply {
         title = document.selectFirst("h1")!!.text()
         thumbnailUrl = document.selectFirst("img[alt$=Capa]")?.absUrl("src")
-        description = document.selectFirst("[data-sinopse-texto] > div")?.wholeText()?.trim()
+        description = document.selectFirst("[data-sinopse-texto]")?.let { synopsis ->
+            // The only div is the fade-out overlay over the collapsed text
+            synopsis.select("> div").remove()
+            MarkdownDescription.Builder().description(synopsis).build()
+        }
         genre = document.select("h1 ~ div a[href*='genero=']").joinToString { it.text() }
         val labels = document.select("div:has(+ h1) span.etiqueta").map { it.text().lowercase() }
         status = when {
-            "em andamento" in labels -> SManga.Status.ONGOING
+            "em andamento" in labels || "em dia" in labels -> SManga.Status.ONGOING
             "completo" in labels -> SManga.Status.COMPLETED
             "hiato" in labels -> SManga.Status.ON_HIATUS
             "cancelado" in labels -> SManga.Status.CANCELLED
