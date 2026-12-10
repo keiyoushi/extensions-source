@@ -6,6 +6,7 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
+import keiyoushi.network.setMobileUserAgent
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
@@ -32,10 +33,8 @@ import kotlin.time.Duration.Companion.milliseconds
 @Source
 abstract class Ikmmh : KeiSource() {
 
-    override fun Headers.Builder.configureHeaders(): Headers.Builder = apply {
-        // Non-Android/iOS user agents get a not-found page
-        set("User-Agent", get("User-Agent")!!.toMobileUserAgent())
-    }
+    // Non-Android/iOS user agents get a not-found page
+    override fun Headers.Builder.configureHeaders(): Headers.Builder = setMobileUserAgent()
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = this
         .rateLimit(permits = 2, period = 500.milliseconds) { it.host == baseUrl.toHttpUrl().host }
@@ -175,8 +174,3 @@ private fun Document.toMangas(): List<SManga> = select("li.item.comic-item").map
         thumbnailUrl = item.selectFirst("img.img")?.absUrl("src"),
     )
 }
-
-// The app's user agent on Chrome's reduced Android platform, unless it already names Android or iPhone
-private fun String.toMobileUserAgent() = if ("Android" in this || "iPhone" in this) this else replaceFirst(PLATFORM_REGEX, "(Linux; Android 10; K)")
-
-private val PLATFORM_REGEX = Regex("""\([^)]*\)""")
