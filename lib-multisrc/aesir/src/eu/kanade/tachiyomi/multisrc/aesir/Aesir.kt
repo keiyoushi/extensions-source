@@ -98,7 +98,6 @@ abstract class Aesir : KeiSource() {
         }
     }
 
-    // Cloudflare blocks /api/reader/media unless the Referer is the chapter's reader page
     override fun getImageRequest(page: Page): Request = Request.Builder()
         .url(page.imageUrl!!)
         .headers(headers)

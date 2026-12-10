@@ -100,8 +100,6 @@ class ChallengeDto(
     private val salt: String,
     private val difficulty: Int,
 ) {
-    // Proof of work from the site's reader: the first base-36 counter whose SHA-256 of "salt:counter" starts with
-    // `difficulty` zero hex digits
     fun solve(): String = (0 until 200_000).asSequence().map { it.toString(36) }.first { nonce ->
         val digest = "$salt:$nonce".sha256()
         (0 until difficulty).all { digit ->
