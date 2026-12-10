@@ -23,7 +23,6 @@ import okhttp3.OkHttpClient
 abstract class SekteDoujin : KeiSource() {
     override fun OkHttpClient.Builder.configureClient() = rateLimit(4)
 
-    // The site has no sortable popular listing, only the eight titles of its "all time" sidebar.
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val bootstrap = client.get("$baseUrl/api/bootstrap", Fetch.XHR).parseAs<BootstrapDto>()
         return MangasPage(bootstrap.popularSidebar.all.map { it.toSManga(baseUrl) }, false)
