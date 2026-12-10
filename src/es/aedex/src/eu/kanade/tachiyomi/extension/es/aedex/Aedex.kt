@@ -257,7 +257,7 @@ abstract class Aedex : Catharsis() {
         private const val FNV_PRIME = 0x01000193
         private const val XORSHIFT_FALLBACK_SEED = 0x9e3779b9.toInt()
         private const val MAX_ATTEMPTS = 3
-        private const val OPEN_FAILED = "No se pudo abrir el lector; vuelve a intentarlo"
+        internal const val OPEN_FAILED = "No se pudo abrir el lector; vuelve a intentarlo"
         private val HEX_32_REGEX = Regex("^[0-9a-f]{32}$")
         private val LECTOR_REGEX = Regex("""window\.(?:readerContext|__BV_CTX__)\s*=\s*JSON\.parse\(atob\("([^"]+)"\)\)""")
     }
