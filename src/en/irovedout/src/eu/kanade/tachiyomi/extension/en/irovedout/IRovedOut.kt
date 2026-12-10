@@ -12,6 +12,8 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -20,7 +22,7 @@ abstract class IRovedOut : KeiSource() {
 
     override val supportsLatest = false
     private val archiveUrl get() = "$baseUrl/archive"
-    private val thumbnailUrl = "https://i.ibb.co/2g7Htwq/irovedout.png"
+    private val coverUrl = "https://i.ibb.co/2g7Htwq/irovedout.png"
     private val seriesTitle = "I Roved Out in Search of Truth and Love"
     private val authorName = "Alexis Flower"
     private val seriesGenre = "Fantasy"
@@ -79,22 +81,23 @@ abstract class IRovedOut : KeiSource() {
         }
     }
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage {
-        val manga = SManga.create().apply {
-            url = ""
-            thumbnailUrl = thumbnailUrl
-            title = seriesTitle
-            author = authorName
-            artist = authorName
-            description = seriesDescription
-            genre = seriesGenre
-            status = SManga.Status.ONGOING
-            initialized = true
-        }
-        return MangasPage(listOf(manga), false)
+    private fun createManga() = SManga.create().apply {
+        url = "/"
+        thumbnailUrl = coverUrl
+        title = seriesTitle
+        author = authorName
+        artist = authorName
+        description = seriesDescription
+        genre = seriesGenre
+        status = SManga.Status.ONGOING
+        initialized = true
     }
 
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(listOf(createManga()), false)
+
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = MangasPage(listOf(createManga()).filter { it.title.contains(query, ignoreCase = true) }, false)
+
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? = createManga().takeIf { url.host == baseUrl.toHttpUrl().host }
 }
 
 private val dateFormat = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
