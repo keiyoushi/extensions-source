@@ -19,6 +19,7 @@ class Episode(
     val episodeTitle: String,
     val viewerLink: String,
     val exposureDateMillis: Long,
+    val thumbnail: String?,
     val hasBgm: Boolean = false,
 ) {
     var chapterNumber = -1f

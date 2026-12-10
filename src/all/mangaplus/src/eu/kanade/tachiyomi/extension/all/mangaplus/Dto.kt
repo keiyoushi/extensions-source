@@ -200,6 +200,7 @@ class Chapter(
     @ProtoNumber(2) val chapterId: Int,
     @ProtoNumber(3) val name: String,
     @ProtoNumber(4) val subTitle: String? = null,
+    @ProtoNumber(5) val thumbnailUrl: String? = null,
     @ProtoNumber(6) val startTimeStamp: Int = 0,
 ) {
     val isExpired: Boolean
@@ -215,6 +216,7 @@ class Chapter(
         url = "#/viewer/$chapterId"
         chapterNumber = this@Chapter.name.substringAfter("#").toFloatOrNull() ?: -1f
         scanlator = "MANGA Plus"
+        thumbnail = thumbnailUrl?.let { SChapter.Thumbnail(it, 450.0 / 250) }
     }
 }
 
