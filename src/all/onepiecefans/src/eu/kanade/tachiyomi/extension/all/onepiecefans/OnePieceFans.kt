@@ -84,8 +84,11 @@ abstract class OnePieceFans :
         val images = client.get("$baseUrl/server.php?lang=$internalLang&folderName=$folderName&chapter=$chapterNumber", Fetch.XHR)
             .parseAs<List<String>>()
 
-        return images.mapIndexed { index, fileName ->
-            Page(index, imageUrl = "$baseUrl/mangafiles/$internalLang/$folderName/$chapterNumber/$fileName")
+        return images.mapIndexed { index, image ->
+            // Newer chapters are hosted externally and the API returns absolute URLs
+            val imageUrl = image.toHttpUrlOrNull()?.toString()
+                ?: "$baseUrl/mangafiles/$internalLang/$folderName/$chapterNumber/$image"
+            Page(index, imageUrl = imageUrl)
         }
     }
 
