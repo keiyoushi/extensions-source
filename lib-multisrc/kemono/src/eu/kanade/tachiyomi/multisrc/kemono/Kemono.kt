@@ -91,7 +91,7 @@ abstract class Kemono :
         )
         addInterceptor(::zipEntryInterceptor)
         addInterceptor(::apiAcceptInterceptor)
-        addInterceptor(::thumbnailFallbackInterceptor)
+        addInterceptor(::thumbnailInterceptor)
         addInterceptor(::adaptiveRateLimitInterceptor)
         cache(
             Cache(
@@ -218,10 +218,18 @@ abstract class Kemono :
         throw IOException("Rate limit retries exhausted")
     }
 
-    private fun thumbnailFallbackInterceptor(chain: Interceptor.Chain): Response {
+    private fun thumbnailInterceptor(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val fallbackUrl = request.url.toThumbnailUrl()
             ?: return chain.proceed(request)
+
+        // Some images in post text have no thumbnail
+        if (preferences.getBoolean(USE_LOW_RES_IMG, false)) {
+            val thumbnailResponse = chain.proceed(request.newBuilder().url(fallbackUrl).build())
+            if (thumbnailResponse.isSuccessful || thumbnailResponse.code == 429) return thumbnailResponse
+            thumbnailResponse.close()
+            return chain.proceed(request)
+        }
 
         if (!preferences.getBoolean(FALLBACK_LOW_RES_IMG, true)) {
             return chain.proceed(request)
@@ -244,6 +252,10 @@ abstract class Kemono :
         val fallbackResponse = chain.proceed(request.newBuilder().url(fallbackUrl).build())
         if (isFileServer && failedWithIo && fallbackResponse.isSuccessful) {
             fileServersUnreachable = true
+        }
+        if (isFileServer && (failedWithIo || fileServersUnreachable) && fallbackResponse.code == 404) {
+            fallbackResponse.close()
+            throw IOException("Image server unreachable, try another network")
         }
         return fallbackResponse
     }
@@ -526,6 +538,7 @@ abstract class Kemono :
                         memo + mapOf(
                             FETCHED_PAGES_MEMO to JsonPrimitive(chapterResult.fetchedPages),
                             FETCHED_DATE_MEMO to JsonPrimitive(datePref),
+                            FETCHED_VERSION_MEMO to JsonPrimitive(CHAPTER_LIST_VERSION),
                         ),
                     )
                 }
@@ -573,7 +586,10 @@ abstract class Kemono :
 
         // Once the configured pages are loaded for the current date preference, subsequent updates
         // only fetch posts newer than the newest known one; changing either setting reloads its pages.
-        val newOnly = fetchedPages == pages && fetchedDatePref == datePref && postChapters.isNotEmpty()
+        val newOnly = fetchedPages == pages &&
+            fetchedDatePref == datePref &&
+            manga.memo.getIntOrNull(FETCHED_VERSION_MEMO) == CHAPTER_LIST_VERSION &&
+            postChapters.isNotEmpty()
         val known = postChapters.mapTo(HashSet()) { it.url }
 
         val fancardsDeferred = if (showFancards) async { fetchFancardsChapter(user) } else null
@@ -628,11 +644,11 @@ abstract class Kemono :
             .filter { it.isValidImage }
         if (fancards.isEmpty()) return null
 
-        return SChapter.create().apply {
-            url = "/fanbox/user/$user/fancards"
-            name = "Fancards"
-            dateUpload = fancards.maxOfOrNull { it.addedDate } ?: 0L
-        }
+        return SChapter(
+            url = "/fanbox/user/$user/fancards",
+            name = "Fancards",
+            dateUpload = fancards.maxOf { it.addedDate },
+        )
     }
 
     private suspend fun fetchCreatorOrNull(service: String, user: String): KemonoCreatorDto? {
@@ -699,7 +715,9 @@ abstract class Kemono :
 
         val postData = fetchPost(chapter.url)
         val fallbackToThumbnail = preferences.getBoolean(FALLBACK_LOW_RES_IMG, true)
-        val imageUrls = postData.images.map { it.imageUrl(imgUrl, postData.hasFull, fallbackToThumbnail) }
+        // Post text comes before files on the site
+        val imageUrls = postData.contentImageUrls(baseUrl) +
+            postData.images.map { it.imageUrl(imgUrl, postData.hasFull, fallbackToThumbnail) }
         val zipImageUrls = if (includeZips) fetchZipImageUrls(postData) else emptyList()
         return (imageUrls + zipImageUrls).mapIndexed { i, imageUrl -> Page(i, imageUrl = imageUrl) }
     }
@@ -755,13 +773,8 @@ abstract class Kemono :
     }
 
     override fun getImageRequest(page: Page): Request {
-        val request = super.getImageRequest(page)
         // Page images are cached by the app; keep them out of OkHttp's cache so they don't evict /creators
-        val builder = request.newBuilder().cacheControl(NO_STORE_CACHE_CONTROL)
-        if (preferences.getBoolean(USE_LOW_RES_IMG, false)) {
-            request.url.toThumbnailUrl()?.let { builder.url(it) }
-        }
-        return builder.build()
+        return super.getImageRequest(page).newBuilder().cacheControl(NO_STORE_CACHE_CONTROL).build()
     }
 
     override fun getFilterList(data: JsonElement?): FilterList = getDefaultFilterList(getTypes)
@@ -835,6 +848,10 @@ abstract class Kemono :
 
         private const val FETCHED_PAGES_MEMO = "fetchedPages"
         private const val FETCHED_DATE_MEMO = "fetchedDatePref"
+        private const val FETCHED_VERSION_MEMO = "fetchedVersion"
+
+        // Bump when the posts that count as chapters change, so library entries reload their pages once
+        private const val CHAPTER_LIST_VERSION = 2
 
         private const val USE_LOW_RES_IMG = "USE_LOW_RES_IMG"
         private const val FALLBACK_LOW_RES_IMG = "FALLBACK_LOW_RES_IMG"
