@@ -21,13 +21,17 @@ import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
 import keiyoushi.utils.textOrNull
-import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Source
 abstract class EbookRenta :
@@ -40,36 +44,32 @@ abstract class EbookRenta :
         addCookie(listOf("r18" to "1", "rbc" to "1002"))
     }
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 3 }))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter()))
 
-    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter()))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 1 }))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val url = "$baseUrl/renta/sc/frm/search".toHttpUrl().newBuilder().apply {
+        val url = "$baseUrl/ext/search/".toHttpUrl().newBuilder().apply {
             addQueryParameter("word", query)
-            addQueryParameter("sort", filters.firstInstance<SortFilter>().value)
-            addFilter("rsi", filters.firstInstanceOrNull<FormatFilter>())
-            addFilter("genm", filters.firstInstanceOrNull<GenreFilter>())
-            addFilter("gend", filters.firstInstanceOrNull<CategoryFilter>())
-            addFilter("keyword", filters.firstInstanceOrNull<KeywordFilter>())
-            addFilter("deals", filters.firstInstanceOrNull<DealsFilter>())
-            addFilter("keyword_sales", filters.firstInstanceOrNull<OnSaleFilter>())
-            addQueryParameter("type", "desc")
+            addQueryParameter("per_page", PAGE_SIZE.toString())
             addQueryParameter("page", page.toString())
+            addQueryParameter("sort", filters.firstInstance<SortFilter>().value)
+            filters.firstInstanceOrNull<GenreFilter>()?.value?.takeIf(String::isNotEmpty)?.let { addQueryParameter("genre_main", it) }
+            if (filters.firstInstanceOrNull<CompletedFilter>()?.state == true) addQueryParameter("is_completed", "1")
         }.build()
 
-        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-        val mangas = document.select(".search-typeDesc-listItem").map {
-            SManga.create().apply {
-                val link = it.selectFirst("a.search-typeDesc-titleLink")!!
-                this.url = link.absUrl("href").toHttpUrl().pathSegments[4]
-                title = link.text()
-                thumbnailUrl = it.selectFirst("img")?.absUrl("src")
-            }
+        val data = client.get(url, Fetch.XHR).parseAs<SearchResponse>()
+        return MangasPage(data.items.map { it.toSManga() }, page * PAGE_SIZE < data.total)
+    }
+
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        val segments = url.pathSegments
+        if (segments.size < 2 || segments[0] != "item") return null
+        val id = segments[1]
+        return parseDetails(client.get("$baseUrl/item/$id", Fetch.DOCUMENT).asJsoup()).apply {
+            this.url = id
+            initialized = true
         }
-        val pager = document.selectFirst("#ja-search-Pn-wrap")
-        val hasNextPage = pager != null && pager.attr("data-now") != pager.attr("data-max")
-        return MangasPage(mangas, hasNextPage)
     }
 
     override suspend fun getMangaUpdate(
@@ -79,85 +79,73 @@ abstract class EbookRenta :
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        val details = SManga.create().apply {
-            title = document.selectFirst("h1.fvSeries-desc-title")!!.text()
-            author = document.select("#js-productDetailsSection [data-schema-attribute=author] a").joinToString { it.text() }
-            description = document.selectFirst("[data-text-type=textViewMore_toggle]")?.textOrNull()
-            genre = document.select(".item-tags_wrap a:not([href*=price])").joinToString { it.text().replace('_', ' ') }
-            status = if (document.selectFirst(".item-tags_wrap a[href$=\"keyword=Completed\"]") != null) SManga.Status.COMPLETED else SManga.Status.ONGOING
-            thumbnailUrl = document.selectFirst("img.fvSeries-cover-image")?.absUrl("src")
-        }
-
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        val script = document.selectFirst("script:containsData(ItemStore.set)")!!.data()
-        val items = script.substringAfter("JSON.parse(`").substringBefore("`);")
-            .replace(UNESCAPE_REGEX, "$1")
-            .parseAs<Map<String, Item>>()
-
-        val chapterList = items.values
-            .filter { !it.isFuture && !(hideLocked && it.isLocked) }
-            .map { it.toSChapter() }
+        val chapterList = document.select("li.prd-card")
+            .map(::parseChapter)
+            .filter { !(hideLocked && it.second) }
+            .map { it.first }
             .reversed()
-
-        return SMangaUpdate(
-            details,
-            chapterList,
-        )
+        return SMangaUpdate(parseDetails(document), chapterList)
     }
 
-    override fun getMangaUrl(manga: SManga): String = "$baseUrl/renta/sc/frm/item/${manga.url}"
+    private fun parseDetails(document: Document) = SManga.create().apply {
+        title = document.selectFirst("h1.series-summary__title")!!.text()
+        author = document.select(".series-summary__author-list a").joinToString { it.text() }
+        description = document.selectFirst(".series_description p")?.textOrNull()
+        genre = document.select(".series-summary__genre a").joinToString { it.text().replace('_', ' ') }
+        status = when (document.selectFirst(".series-summary__badge--complete")?.attr("data-complete")) {
+            "1" -> SManga.Status.COMPLETED
+            "0" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
+        }
+        thumbnailUrl = document.selectFirst("img.series-cover__img")?.absUrl("data-src")
+    }
 
-    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/renta/sc/jump/viewer?type=${chapter.memo["type"]!!.string}&prd_tid=9-${chapter.url}&style=ch"
+    // Returns the chapter and whether it is locked.
+    private fun parseChapter(card: Element): Pair<SChapter, Boolean> {
+        fun flag(name: String) = card.selectFirst("[data-$name]")?.attr("data-$name") == "1"
+        val isLocked = !flag("free") && !flag("menfree") && !flag("read")
+        val isPreview = isLocked && flag("sml")
+        val ser = card.selectFirst("a[href*=/read/?ser=]")!!.absUrl("href").toHttpUrl().queryParameter("ser")!!
+        val chapter = SChapter.create().apply {
+            url = ser
+            name = when {
+                !isLocked -> ""
+                isPreview -> "🔒 (Preview) "
+                else -> "🔒 "
+            } + card.selectFirst(".prd-card__title")!!.text()
+            dateUpload = DATE_FORMAT.tryParseDate(card.selectFirst("time[data-unidate]")?.attr("data-unidate"), DATE_ZONE)
+            memo = buildJsonObject { put("type", if (isPreview) "smpl" else "read") }
+        }
+        return chapter to isLocked
+    }
+
+    override fun getMangaUrl(manga: SManga): String = "$baseUrl/item/${manga.url}"
+
+    override fun getChapterUrl(chapter: SChapter): String {
+        val sample = if (chapter.memo["type"]?.string == "smpl") "&smpl=1" else ""
+        return "$baseUrl/read/?ser=${chapter.url}$sample"
+    }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        var document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        document.selectFirst("meta[http-equiv=refresh]")?.let {
-            document = client.get(it.attr("content").substringAfter("URL="), Fetch.DOCUMENT).asJsoup()
-        }
-        if ("/view_strm/" in document.location()) throw Exception("AniComix videos are not supported!")
+        // A chapter the user cannot read redirects to the login page, which has no viewer script.
+        val script = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
+            .selectFirst("script:containsData(eKey)")?.data()
+            ?: return emptyList()
 
-        val script = document.selectFirst("script:containsData(url_base2)")?.data()
-            ?: throw Exception("Log in via WebView and purchase this chapter to read.")
-
-        val vars = VIEWER_VAR_REGEX.findAll(script).associate { it.groupValues[1] to it.groupValues[2] }
-        val imageUrl = vars["url_base2"]!!.toHttpUrl()
-        return (1..vars["max_page"]!!.toInt()).map {
-            val url = imageUrl.newBuilder()
-                .addPathSegment(it.toString())
-                .encodedQuery(vars["auth_key"]!!)
-                .fragment(vars["prd_ser"]!!)
-                .build()
-            Page(it - 1, imageUrl = url.toString())
+        val urlBase = URL_BASE_REGEX.find(script)!!.groupValues[1].replace("\\/", "/")
+        val key = KEY_REGEX.find(script)!!.groupValues[1]
+        val maxPage = MAX_PAGE_REGEX.find(script)!!.groupValues[1].toInt()
+        return (1..maxPage).map {
+            Page(it - 1, imageUrl = "$urlBase${it.toString().padStart(4, '0')}.bin#$key")
         }
     }
 
-    override val supportsFilterFetching = true
-
-    override suspend fun fetchFilterData(): JsonElement = coroutineScope {
-        val (genres, categories, keywords, deals, onSale) = FACETS.map { column ->
-            async {
-                val url = "$baseUrl/renta/sc/get_search_data_en.php".toHttpUrl().newBuilder()
-                    .addQueryParameter("target_column", column)
-                    .addQueryParameter("mode", "facet")
-                    .build()
-                client.get(url, Fetch.XHR).parseAs<FacetResponse>().response
-            }
-        }.awaitAll()
-        FilterData(genres, categories, keywords, deals, onSale).toJsonElement()
-    }
-
-    override fun getFilterList(data: JsonElement?): FilterList {
-        val filters = data?.parseAs<FilterData>() ?: return FilterList(SortFilter(), FormatFilter())
-        return FilterList(
-            SortFilter(),
-            FormatFilter(),
-            GenreFilter(filters.genres),
-            CategoryFilter(filters.categories),
-            KeywordFilter(filters.keywords),
-            DealsFilter(filters.deals),
-            OnSaleFilter(filters.onSale),
-        )
-    }
+    override fun getFilterList(data: JsonElement?): FilterList = FilterList(
+        SortFilter(),
+        GenreFilter(),
+        CompletedFilter(),
+    )
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         SwitchPreferenceCompat(screen.context).apply {
@@ -169,7 +157,13 @@ abstract class EbookRenta :
 
     companion object {
         private const val HIDE_LOCKED_PREF_KEY = "hide_locked"
-        private val UNESCAPE_REGEX = Regex("""\\(.)""")
-        private val VIEWER_VAR_REGEX = Regex("""(\w+)\s*=\s*(?:parseInt\()?"([^"]*)"""")
+        private const val PAGE_SIZE = 60
+        private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy/MM/dd")
+        private val DATE_ZONE = ZoneId.of("America/New_York")
+
+        // The viewer script also keeps a commented-out `var url_base = "<URL_BASE>"` template
+        private val URL_BASE_REGEX = Regex("""\bvar url_base = "(https?:[^"]+)"""")
+        private val KEY_REGEX = Regex("""\beKey = "([0-9a-f]+)"""")
+        private val MAX_PAGE_REGEX = Regex("""\bmax_page = parseInt\((\d+)\)""")
     }
 }
