@@ -8,6 +8,7 @@ class ProtectionConfig(
     val imagePrefix: String,
     val siteKey: String,
     val action: String,
+    val scheme: String,
 )
 
 @Serializable
@@ -18,9 +19,11 @@ class AccessResponse(
 
 @Serializable
 class AccessData(
-    val verificationRequired: Boolean = false,
+    val turnstileRequired: Boolean = false,
+    val retryChallenge: Boolean = false,
     val challenge: String?,
     val grant: String?,
+    val scheme: Int?,
     val serverTime: Long?,
     val expiresAt: Long?,
     val pages: List<List<String>>?,

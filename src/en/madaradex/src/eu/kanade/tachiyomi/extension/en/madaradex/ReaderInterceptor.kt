@@ -11,6 +11,7 @@ import keiyoushi.utils.aesGcm
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getTurnstileToken
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.sha256
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -106,16 +107,17 @@ internal class ReaderInterceptor(
             .parseAs<ProtectionConfig>()
         val claim = document.selectFirst("img[data-mdx-chapter-claim]")!!.attr("data-mdx-chapter-claim")
 
-        suspend fun access(token: String = "", challenge: String = ""): AccessResponse {
+        val origin = getBaseUrl().toHttpUrl().run { "$scheme://$host" }
+
+        suspend fun access(step: String, vararg fields: Pair<String, String>): AccessResponse {
             val body = FormBody.Builder()
                 .add("chapter_claim", claim)
                 .add("reader_public_key", keys.public.encoded.base64Url())
-                .add("chapter_challenge", challenge)
-                .add("cf-turnstile-response", token)
-                .add("manual_verification", "0")
+                .add("reader_step", step)
+                .apply { fields.forEach { (name, value) -> add(name, value) } }
                 .build()
             val response = client.post(config.refreshUrl, readerHeaders().build(), Fetch.XHR.from(chapterUrl), body, ensureSuccess = false)
-            // The Turnstile challenge comes as a JSON 403
+            // A refused grant comes as a JSON 403
             if (!response.isSuccessful && (response.code != 403 || response.body.contentType()?.subtype != "json")) {
                 response.close()
                 throw HttpException(response.code)
@@ -123,14 +125,27 @@ internal class ReaderInterceptor(
             return response.parseAs()
         }
 
-        var result = access()
-        val challenge = result.data?.challenge
-        if (result.data?.verificationRequired == true && challenge != null) {
-            val token = getTurnstileToken(chapterUrl, config.siteKey, action = config.action, cData = challenge)
-            result = access(token, challenge)
+        // A refused proof gets one fresh challenge, as the site's reader does
+        repeat(2) { attempt ->
+            val begin = access("challenge", "manual_verification" to if (attempt > 0) "1" else "0").data
+            val challenge = begin?.challenge ?: throw IOException(ERROR)
+            val signature = sign(CHALLENGE_LABEL, origin, claim, challenge)
+            val token = if (begin.turnstileRequired) {
+                getTurnstileToken(chapterUrl, config.siteKey, action = config.action, cData = signature.sha256().base64Url())
+            } else {
+                ""
+            }
+            val result = access(
+                "grant",
+                "chapter_challenge" to challenge,
+                "reader_signature" to signature,
+                "cf-turnstile-response" to token,
+            )
+            if (result.data?.retryChallenge == true && attempt == 0) return@repeat
+            val data = result.data?.takeIf { result.success && it.scheme.toString() == config.scheme } ?: throw IOException(ERROR)
+            return Grant(chapterUrl, config.imagePrefix, data).also { grants.put(chapterUrl, it) }
         }
-        val data = result.data?.takeIf { result.success } ?: throw IOException(ERROR)
-        return Grant(chapterUrl, config.imagePrefix, data).also { grants.put(chapterUrl, it) }
+        throw IOException(ERROR)
     }
 
     private suspend fun Grant.page(index: Int): Response? = coroutineScope {
@@ -172,14 +187,14 @@ internal class ReaderInterceptor(
     private fun Grant.proof(path: String, ticket: String, asset: String): String {
         val timestamp = now
         val nonce = ByteArray(12).also(SecureRandom()::nextBytes).toHexString()
-        val payload = listOf(PROOF_LABEL, id, timestamp, nonce, path, asset).joinToString("|")
-        val signature = Signature.getInstance("SHA256withECDSA").run {
-            initSign(keys.private)
-            update(payload.toByteArray())
-            sign()
-        }
-        return listOf(timestamp, nonce, ticket, signature.base64Url()).joinToString(".")
+        return listOf(timestamp, nonce, ticket, sign(PROOF_LABEL, id, timestamp, nonce, path, asset)).joinToString(".")
     }
+
+    private fun sign(vararg parts: Any): String = Signature.getInstance("SHA256withECDSA").run {
+        initSign(keys.private)
+        update(parts.joinToString("|").encodeToByteArray())
+        sign()
+    }.base64Url()
 
     private class Grant(val chapterUrl: String, val imagePrefix: String, data: AccessData) {
         val token = data.grant!!
@@ -201,6 +216,7 @@ internal class ReaderInterceptor(
         private const val PAGE_HOST = "madaradex.invalid"
         private const val CIPHER_PREFIX = "/mdx-reader-cipher/v1/"
         private const val PROOF_LABEL = "reader-cipher-key-v1"
+        private const val CHALLENGE_LABEL = "reader-document-challenge-v1"
         private const val IV_SIZE = 12
         private const val ERROR = "Chapter access refused, retry"
         private val EMPTY_BODY = ByteArray(0).toRequestBody()
