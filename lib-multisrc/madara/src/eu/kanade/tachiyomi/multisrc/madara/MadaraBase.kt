@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.madara
 
 import android.util.Base64
+import android.webkit.WebResourceResponse
 import eu.kanade.tachiyomi.network.HttpException
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
@@ -13,9 +14,11 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.runWebView
 import keiyoushi.utils.toMarkdown
 import keiyoushi.utils.tryParseDate
 import kotlinx.coroutines.async
@@ -36,9 +39,12 @@ import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.security.MessageDigest
+import java.time.Instant
 import java.time.LocalDate
+import java.time.MonthDay
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -47,6 +53,7 @@ import java.util.Locale
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import kotlin.coroutines.cancellation.CancellationException
 
 abstract class MadaraBase : KeiSource() {
 
@@ -113,6 +120,9 @@ abstract class MadaraBase : KeiSource() {
     protected open fun searchCardSelector() = ".c-tabs-item__content"
     protected open val archiveTitleSelector: String? = null
     protected open val archiveUrlSelector = ".post-title a"
+
+    // Details titles ending in the series type, "Title >> MANHWA"
+    protected open val titleHasTypeSuffix = false
     protected open val mangaDetailsSelectorTitle = "div.post-title h3, div.post-title h1, #manga-title > h1"
     protected open val mangaDetailsSelectorAuthor = "div.author-content > a, div.manga-authors > a"
     protected open val mangaDetailsSelectorArtist = "div.artist-content > a"
@@ -226,6 +236,7 @@ abstract class MadaraBase : KeiSource() {
             mangaPath
         }
         title = document.selectFirst(mangaDetailsSelectorTitle)!!.ownText()
+            .let { if (titleHasTypeSuffix) it.replace(TYPE_SUFFIX_REGEX, "") else it }
         author = document.select(mangaDetailsSelectorAuthor).eachText().filterNot(::isUpdating).joinToString().ifBlank { null }
         artist = document.select(mangaDetailsSelectorArtist).eachText().filterNot(::isUpdating).joinToString().ifBlank { null }
         val alternative = document.selectFirst(altNameSelector)?.ownText()?.takeIf { it != title && !isUpdating(it) }
@@ -365,7 +376,23 @@ abstract class MadaraBase : KeiSource() {
         SearchCard(title, href.toHttpUrl().encodedPath, element.selectFirst("img")?.let { processThumbnail(imageFromElement(it), true) })
     }
 
-    protected open fun parseChapterList(document: Document, mangaPath: String): List<SChapter> = document.select(chapterListSelector()).mapNotNull { chapterFromElement(it, mangaPath) }
+    protected open fun parseChapterList(document: Document, mangaPath: String): List<SChapter> {
+        val chapters = document.select(chapterListSelector()).mapNotNull { chapterFromElement(it, mangaPath) }
+        if (chapterDatesWithoutYear) chapters.placeDatesInYears()
+        return chapters
+    }
+
+    // Newest first: an older chapter whose day falls after the newer one's is from an earlier year
+    private fun List<SChapter>.placeDatesInYears() {
+        var newer: LocalDate? = null
+        for (chapter in this) {
+            if (chapter.dateUpload == 0L) continue
+            var date = Instant.ofEpochMilli(chapter.dateUpload).atZone(ZoneOffset.UTC).toLocalDate()
+            while (newer != null && date > newer) date = date.minusYears(1)
+            chapter.dateUpload = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            newer = date
+        }
+    }
 
     protected open fun chapterFromElement(element: Element, mangaPath: String): SChapter? {
         val link = element.selectFirst(chapterUrlSelector) ?: return null
@@ -405,6 +432,36 @@ abstract class MadaraBase : KeiSource() {
     }
 
     protected open suspend fun fetchChapterDocument(chapterUrl: String): Document = client.get(chapterUrl, Fetch.DOCUMENT).asJsoup()
+
+    /** The chapter page after its inline scripts ran, every subresource blocked, once [pageListParseSelector] matches a stable count */
+    protected suspend fun renderChapterDocument(chapterUrl: String): Document {
+        val html = client.get(chapterUrl, Fetch.DOCUMENT).body.string()
+        val rendered = try {
+            runWebView<String> {
+                interceptRequest { request ->
+                    if (request.url.host == null) null else WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                }
+                var lastCount = 0
+                poll {
+                    evaluateJs("document.querySelectorAll('$pageListParseSelector').length") { result ->
+                        val count = result.toInt()
+                        if (count > 0 && count == lastCount) {
+                            evaluateJs("document.documentElement.outerHTML") { resolve(it.parseAs()) }
+                        }
+                        lastCount = count
+                    }
+                }
+                loadData(chapterUrl, html)
+            }
+        } catch (_: WebViewTimeoutException) {
+            throw IOException(intl["pages_render_error"])
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            throw IOException(e.message, e)
+        }
+        return rendered.asJsoup(chapterUrl)
+    }
 
     private fun enqueueViewCount(document: Document) {
         if (!sendViewCount) return
@@ -594,8 +651,12 @@ abstract class MadaraBase : KeiSource() {
 
     protected open val chapterDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH)
 
+    // Dates shown as MM/dd without a year
+    protected open val chapterDatesWithoutYear = false
+
     protected open fun parseChapterDate(date: String?): Long {
         var value = date ?: return 0
+        if (chapterDatesWithoutYear) parseMonthDay(value)?.let { return it }
 
         ARABIC_DUALS.forEach { (dual, replacement) ->
             if (value.contains(dual)) {
@@ -628,6 +689,14 @@ abstract class MadaraBase : KeiSource() {
         return chapterDateFormat.tryParseDate(value, ZoneOffset.UTC)
     }
 
+    private fun parseMonthDay(date: String): Long? {
+        val today = LocalDate.now(ZoneOffset.UTC)
+        val match = MONTH_DAY_REGEX.matchEntire(date) ?: return null
+        return MonthDay.of(match.groupValues[1].toInt(), match.groupValues[2].toInt()).atYear(today.year)
+            .let { if (it.isAfter(today)) it.minusYears(1) else it }
+            .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    }
+
     protected fun isUpdating(value: String) = updatingRegex.containsMatchIn(value)
 
     protected class SearchCard(val title: String, val path: String, val thumbnail: String?)
@@ -638,6 +707,8 @@ abstract class MadaraBase : KeiSource() {
         private val WHITESPACE_REGEX = Regex("""\s+""")
         private val IMAGE_DESCRIPTOR_REGEX = Regex("""^(\d+|\d+\.\d+)[wx]$""")
         private val NUMBER_REGEX = Regex("""\d+""")
+        private val MONTH_DAY_REGEX = Regex("""(\d{2})/(\d{2})""")
+        private val TYPE_SUFFIX_REGEX = Regex("""\s*>>\s*\S+$""")
         private val WORDPRESS_SIZE_REGEX = Regex("""-\d+x\d+(?=\.\w+$)""")
 
         // Keywords must not be preceded by a letter, otherwise "ay" matches inside "mayıs", "may" and "days"
