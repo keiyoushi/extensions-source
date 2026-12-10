@@ -64,7 +64,11 @@ class DetailDto(
     val totalPages: Int = 1,
 ) {
     companion object {
-        fun nextJsFilter(element: JsonElement): Boolean = element is JsonObject && "series" in element && "chapters" in element
+        // A linked novel can have its own detail payload on the comic page.
+        fun nextJsFilter(element: JsonElement): Boolean = element is JsonObject &&
+            "series" in element &&
+            "chapters" in element &&
+            (element["series"] as? JsonObject)?.getStringOrNull("type")?.contains("NOVEL", ignoreCase = true) != true
     }
 }
 
@@ -244,6 +248,9 @@ class ChapterDto(
     val isLocked: Boolean = false,
     private val coinPrice: Int = if (isLocked) 1 else 0,
 ) {
+    val chapterNumber: Float
+        get() = number.toFloat()
+
     fun toSChapter(manga: SManga, team: String?): SChapter = SChapter.create().apply {
         val numberString = this@ChapterDto.number.toString().removeSuffix(".0")
         name = if (title.isNullOrBlank() || title == numberString) "Chapter $numberString" else title
@@ -254,7 +261,7 @@ class ChapterDto(
         }
         dateUpload = Instant.tryParse(publishedAt)
         scanlator = team
-        chapterNumber = this@ChapterDto.number.toFloat()
+        this.chapterNumber = this@ChapterDto.chapterNumber
         val mangaSlug = manga.memo["slug"]?.string.orEmpty()
         url = id
         memo = buildJsonObject {
