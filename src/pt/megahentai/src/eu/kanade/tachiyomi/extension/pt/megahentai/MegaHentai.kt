@@ -140,9 +140,19 @@ abstract class MegaHentai : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/ler/${chapter.url}/"
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        .select("#content.cap > img")
-        .mapIndexed { index, img -> Page(index, imageUrl = img.absUrl("src")) }
+    override suspend fun getPageList(chapter: SChapter): List<Page> {
+        var document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
+        // The images sit behind an ad-shortener link whose target is the chapter with ?token=N;
+        // the site accepts that token on a direct request.
+        document.selectFirst("#content.cap > a[href*=token]")?.let { unlock ->
+            val target = unlock.absUrl("href").toHttpUrl().queryParameter("a")!!
+            val token = baseUrl.toHttpUrl().resolve(target)!!.queryParameter("token")!!
+            val url = getChapterUrl(chapter).toHttpUrl().newBuilder().addQueryParameter("token", token).build()
+            document = client.get(url, Fetch.DOCUMENT).asJsoup()
+        }
+        return document.select("#content.cap > img")
+            .mapIndexed { index, img -> Page(index, imageUrl = img.absUrl("src")) }
+    }
 
     override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/$LIST_PATH/", Fetch.DOCUMENT).asJsoup()
         .select("#filter_form select[name=genero] option")
