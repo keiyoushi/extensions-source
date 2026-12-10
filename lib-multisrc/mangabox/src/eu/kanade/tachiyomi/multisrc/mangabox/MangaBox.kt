@@ -438,8 +438,8 @@ abstract class MangaBox :
 
     private fun parseStatus(status: String?) = when {
         status == null -> SManga.Status.UNKNOWN
-        status.contains("Ongoing") -> SManga.Status.ONGOING
-        status.contains("Completed") -> SManga.Status.COMPLETED
+        status.contains("Ongoing", ignoreCase = true) -> SManga.Status.ONGOING
+        status.contains("Completed", ignoreCase = true) -> SManga.Status.COMPLETED
         else -> SManga.Status.UNKNOWN
     }
 
