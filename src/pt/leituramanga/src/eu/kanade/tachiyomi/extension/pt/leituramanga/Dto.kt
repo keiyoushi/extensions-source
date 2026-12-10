@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.pt.leituramanga
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -26,40 +27,51 @@ class PaginationDto(
 
 @Serializable
 class MangaDto(
-    val _id: String,
-    val title: String,
+    @SerialName("_id") val id: String,
+    private val title: String,
     val slug: String,
-    val author: String? = null,
-    val description: String? = null,
-    val status: Int? = null,
-    val genres: List<GenreDto>? = emptyList(),
-    val alternativeTitles: List<String>? = emptyList(),
+    private val authors: List<NameDto>?,
+    private val description: String?,
+    private val status: Int?,
+    private val genres: List<NameDto>?,
+    private val alternativeTitles: List<String>?,
+    private val coverImage: String?,
+    val contentType: String?,
 ) {
-    fun toSManga(cdnUrl: String) = SManga.create().apply {
-        title = this@MangaDto.title
-        url = "/manga/$slug"
-        thumbnailUrl = "$cdnUrl/$slug/cover-md.webp"
-        author = this@MangaDto.author
-        description = buildString {
-            this@MangaDto.description?.let { append(it) }
-            this@MangaDto.alternativeTitles?.takeIf { it.isNotEmpty() }?.let {
-                if (isNotEmpty()) append("\n\n")
-                append("Títulos alternativos: ${it.joinToString()}")
-            }
-        }
-        status = when (this@MangaDto.status) {
+    fun toSManga(cdnUrl: String) = SManga(
+        url = "/manga/$slug",
+        title = title,
+        thumbnailUrl = coverImage?.let { "$cdnUrl/$it" },
+        author = authors?.joinToString { it.name },
+        description = MarkdownDescription.Builder()
+            .description(description)
+            .altTitles(alternativeTitles.orEmpty(), "Títulos alternativos")
+            .build(),
+        genre = genres?.joinToString { it.name },
+        status = when (status) {
             0, 1 -> SManga.Status.ONGOING
             2 -> SManga.Status.COMPLETED
             3 -> SManga.Status.CANCELLED
             4 -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
-        }
-        genre = this@MangaDto.genres?.joinToString { it.name }
-    }
+        },
+    )
 }
 
 @Serializable
 class GenreDto(
+    @SerialName("_id") val id: String,
+    val name: String,
+    val slug: String,
+)
+
+@Serializable
+class GenreListDto(
+    val data: List<GenreDto>,
+)
+
+@Serializable
+class NameDto(
     val name: String,
 )
 
@@ -70,15 +82,18 @@ class ChapterListDto(
 
 @Serializable
 class ChapterDto(
-    val chapterNumber: Double,
-    val title: String? = null,
-    val releaseDate: String,
+    private val chapterNumber: Double,
+    private val title: String?,
+    private val releaseDate: String,
 ) {
-    fun toSChapter(mangaSlug: String): SChapter = SChapter.create().apply {
-        val numberStr = this@ChapterDto.chapterNumber.toString().removeSuffix(".0")
-        name = title ?: "Capítulo $numberStr"
-        url = "/manga/$mangaSlug/chapter/$numberStr"
-        dateUpload = Instant.tryParse(releaseDate)
+    fun toSChapter(mangaSlug: String): SChapter {
+        val number = chapterNumber.toString().removeSuffix(".0")
+        return SChapter(
+            url = "/manga/$mangaSlug/chapter/$number",
+            name = title ?: "Capítulo $number",
+            chapterNumber = chapterNumber.toFloat(),
+            dateUpload = Instant.tryParse(releaseDate),
+        )
     }
 }
 
@@ -94,22 +109,5 @@ class ChapterImagesDto(
 
 @Serializable
 class ImageDto(
-    private val url: String,
-) {
-    fun absUrl(cdnUrl: String) = "$cdnUrl/$url"
-}
-
-@Serializable
-class MangaPagePropsDto(
-    val manga: MangaIdOnlyDto,
-)
-
-@Serializable
-class MangaIdOnlyDto(
-    @SerialName("_id") val id: String,
-)
-
-@Serializable
-class NextJsMangaIdDto(
-    val mangaId: String,
+    val url: String,
 )
