@@ -12,6 +12,10 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.parseAs
+import keiyoushi.utils.toJsonElement
+import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
@@ -29,12 +33,41 @@ abstract class HentaiArchive : KeiSource() {
 
     // =============================== Search ===============================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
+        // WordPress search takes the category too, and lists the whole category for an empty query
         val url = "$baseUrl/page/$page/".toHttpUrl().newBuilder()
             .addQueryParameter("s", query)
+            .apply { filters.firstInstanceOrNull<CategoryFilter>()?.slug?.let { addQueryParameter("category_name", it) } }
             .build()
 
         return client.get(url, Fetch.DOCUMENT).asJsoup().parseMangasPage()
     }
+
+    // =============================== Filters ==============================
+    override val supportsFilterFetching = true
+
+    // Every category outside the video tree, whose posts have no comic pages
+    override suspend fun fetchFilterData(): JsonElement {
+        val categories = mutableListOf<CategoryDto>()
+        var page = 1
+        do {
+            val url = "$baseUrl/wp-json/wp/v2/categories".toHttpUrl().newBuilder()
+                .addQueryParameter("per_page", "100")
+                .addQueryParameter("page", page++.toString())
+                .addQueryParameter("hide_empty", "true")
+                .addQueryParameter("_fields", "name,slug,link")
+                .build()
+            val batch = client.get(url, Fetch.XHR).parseAs<List<CategoryDto>>()
+            categories += batch
+        } while (batch.size == 100)
+        return categories
+            .filterNot { "/category/hentai-video/" in it.link }
+            .sortedBy { it.name.lowercase() }
+            .toJsonElement()
+    }
+
+    override fun getFilterList(data: JsonElement?): FilterList = FilterList(
+        listOfNotNull(data?.let { CategoryFilter(it.parseAs()) }),
+    )
 
     private fun Document.parseMangasPage(): MangasPage {
         val mangas = select("article.post-card").map { element ->
