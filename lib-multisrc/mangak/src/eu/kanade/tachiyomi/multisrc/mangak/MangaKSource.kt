@@ -28,6 +28,8 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Response
+import java.io.IOException
 import kotlin.time.Clock
 
 abstract class MangaKSource :
@@ -41,21 +43,30 @@ abstract class MangaKSource :
 
     protected open val preferences: SharedPreferences by getPreferencesLazy()
 
-    // Failed qvzr images are retried on the fallback host, like the site's reader
-    private val imageFallbackInterceptor = Interceptor { chain ->
+    // qvzr image retries in the site reader's order
+    private fun imageRetryInterceptor(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val response = chain.proceed(request)
+        if (!request.url.host.matches(IMAGE_RETRY_HOST_REGEX)) return chain.proceed(request)
 
-        if (!response.isSuccessful && request.url.host.matches(IMAGE_FALLBACK_REGEX)) {
+        val urls = listOf(
+            request.url,
+            request.url.newBuilder().setQueryParameter("v", "1").build(),
+            request.url.newBuilder().host(FALLBACK_IMAGE_HOST).build(),
+        )
+        for (url in urls.dropLast(1)) {
+            val response = try {
+                chain.proceed(request.newBuilder().url(url).build())
+            } catch (e: IOException) {
+                if (chain.call().isCanceled()) throw e
+                continue
+            }
+            if (response.isSuccessful) return response
             response.close()
-            val newUrl = request.url.newBuilder().host(FALLBACK_IMAGE_HOST).build()
-            return@Interceptor chain.proceed(request.newBuilder().url(newUrl).build())
         }
-
-        response
+        return chain.proceed(request.newBuilder().url(urls.last()).build())
     }
 
-    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = this.addInterceptor(imageFallbackInterceptor)
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = this.addInterceptor(::imageRetryInterceptor)
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$apiUrl/titles/search".toHttpUrl().newBuilder().apply {
@@ -284,7 +295,7 @@ abstract class MangaKSource :
         private const val SORT_VIEWS_TODAY = "views_today"
         private const val SORT_LATEST = "latest"
 
-        private val IMAGE_FALLBACK_REGEX = """rx\.qvzr[a-z]\.org""".toRegex()
+        private val IMAGE_RETRY_HOST_REGEX = """rx\.qvzr[a-z]\.org""".toRegex()
         private val SLUG_DROP_REGEX = """[^a-z0-9\s-]""".toRegex()
         private val WHITESPACE_REGEX = """\s+""".toRegex()
     }
