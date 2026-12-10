@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "MadaraDex"
-    versionCode = 10
+    versionCode = 11
     contentWarning = ContentWarning.MIXED
     theme = "madara"
 
