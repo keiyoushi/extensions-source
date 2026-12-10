@@ -4,7 +4,7 @@ import eu.kanade.tachiyomi.source.model.Filter
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
 
-class Genre(name: String, val value: String, state: Int = Filter.TriState.STATE_IGNORE) : Filter.TriState(name, state)
+class Genre(name: String, val value: String, state: Int) : Filter.TriState(name, state)
 
 class GenreList(genres: List<Genre>) : Filter.Group<Genre>("Genres", genres)
 
@@ -15,18 +15,17 @@ class TagFilter : Filter.Text("Tag")
 
 open class SelectFilter(
     displayName: String,
-    private val vals: Array<Pair<String, String>>,
-    defaultValue: Int = 0,
-) : Filter.Select<String>(displayName, vals.map { it.first }.toTypedArray(), defaultValue) {
-    val selected: String
-        get() = vals.getOrNull(state)?.second ?: ""
+    private val vals: Array<Pair<String, String?>>,
+) : Filter.Select<String>(displayName, vals.map { it.first }.toTypedArray()) {
+    val selected: String?
+        get() = vals[state].second
 }
 
 class SortFilter :
     SelectFilter(
         "Sort By",
         arrayOf(
-            "Best Match" to "",
+            "Best Match" to null,
             "Most Followed" to "popular",
             "Latest Updated" to "latest",
             "Recently Added" to "newest",
@@ -46,7 +45,7 @@ class ContentRatingFilter :
     SelectFilter(
         "Content Rating",
         arrayOf(
-            "Any" to "",
+            "Any" to null,
             "Safe" to "safe",
             "Suggestive" to "suggestive",
             "Erotica" to "erotica",
@@ -58,7 +57,7 @@ class StatusFilter :
     SelectFilter(
         "Status",
         arrayOf(
-            "Any" to "",
+            "Any" to null,
             "Ongoing" to "ongoing",
             "Completed" to "completed",
         ),
@@ -68,7 +67,7 @@ class TypeFilter :
     SelectFilter(
         "Type",
         arrayOf(
-            "Any" to "",
+            "Any" to null,
             "Manga" to "manga",
             "Manhwa" to "manhwa",
             "Manhua" to "manhua",
@@ -79,7 +78,7 @@ class FormatFilter :
     SelectFilter(
         "Format",
         arrayOf(
-            "Any" to "",
+            "Any" to null,
             "Oneshot" to "oneshot",
             "Adaptation" to "adaptation",
         ),
@@ -89,7 +88,7 @@ class DemographicFilter :
     SelectFilter(
         "Demographics",
         arrayOf(
-            "Any" to "",
+            "Any" to null,
             "Boy (Shounen + Seinen)" to "shounen,seinen",
             "Girl (Shoujo + Josei)" to "shoujo,josei",
             "Shounen" to "shounen",
@@ -99,7 +98,7 @@ class DemographicFilter :
         ),
     )
 
-fun getGenreList(data: JsonElement? = null, excludedGenres: Set<String> = emptySet()): List<Genre> {
+fun getGenreList(data: JsonElement?, excludedGenres: Set<String>): List<Genre> {
     val items = data?.parseAs<DataDto<GenreDataDto>>()?.data?.items.orEmpty()
 
     return items.map { item ->

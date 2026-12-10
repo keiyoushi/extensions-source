@@ -25,17 +25,15 @@ class SearchDataDto(
 class MangaItemDto(
     private val id: String,
     private val name: String,
-    private val cover: String? = null,
+    private val cover: String?,
     private val url: String,
 ) {
-    fun toSManga() = SManga.create().apply {
-        title = name
-        thumbnailUrl = cover
-        url = this@MangaItemDto.url
-        memo = buildJsonObject {
-            put("id", id)
-        }
-    }
+    fun toSManga() = SManga(
+        url = url,
+        title = name,
+        thumbnailUrl = cover,
+        memo = buildJsonObject { put("id", id) },
+    )
 }
 
 @Serializable
@@ -52,13 +50,13 @@ class ChapterDataDto(
 class ChapterItemDto(
     private val url: String,
     private val name: String,
-    @SerialName("updated_at") private val updatedAt: String? = null,
+    @SerialName("updated_at") private val updatedAt: String?,
 ) {
-    fun toSChapter() = SChapter.create().apply {
-        url = this@ChapterItemDto.url
-        name = this@ChapterItemDto.name
-        dateUpload = Instant.tryParse(updatedAt)
-    }
+    fun toSChapter() = SChapter(
+        url = url,
+        name = name,
+        dateUpload = Instant.tryParse(updatedAt),
+    )
 }
 
 @Serializable
@@ -68,7 +66,7 @@ class MangaPageDto(
 
 @Serializable
 class MangaPagePropsDto(
-    val initialManga: InitialMangaDto? = null,
+    val initialManga: InitialMangaDto?,
 )
 
 @Serializable
@@ -78,7 +76,7 @@ class ChapterPageDto(
 
 @Serializable
 class ChapterPagePropsDto(
-    val initialChapter: InitialChapterDto? = null,
+    val initialChapter: InitialChapterDto?,
 )
 
 @Serializable
@@ -86,54 +84,52 @@ class InitialMangaDto(
     val id: String,
     private val name: String,
     private val url: String,
-    private val cover: String? = null,
-    private val summary: String? = null,
-    private val status: String? = null,
-    private val rating: Double? = null,
-    private val ratingsCount: Int? = null,
-    private val releaseDate: String? = null,
-    private val contentRating: String? = null,
-    private val type: EntityDto? = null,
-    private val authors: List<EntityDto>? = null,
-    private val artists: List<EntityDto>? = null,
-    private val demographics: List<EntityDto>? = null,
-    private val formats: List<EntityDto>? = null,
-    private val genres: List<EntityDto>? = null,
-    private val tags: List<EntityDto>? = null,
-    private val altNames: List<EntityDto>? = null,
-    private val trackers: List<TrackerDto>? = null,
+    private val cover: String?,
+    private val summary: String?,
+    private val status: String?,
+    private val rating: Double?,
+    private val ratingsCount: Int?,
+    private val releaseDate: String?,
+    private val contentRating: String?,
+    private val type: EntityDto?,
+    private val authors: List<EntityDto>?,
+    private val artists: List<EntityDto>?,
+    private val demographics: List<EntityDto>?,
+    private val formats: List<EntityDto>?,
+    private val genres: List<EntityDto>?,
+    private val tags: List<EntityDto>?,
+    private val altNames: List<EntityDto>?,
+    private val trackers: List<TrackerDto>?,
 ) {
-    fun toSManga(mangaUrl: String = url, includeTags: Boolean = true) = SManga.create().apply {
-        url = mangaUrl
-        title = name
-        thumbnailUrl = cover
-        author = authors.orEmpty().joinToString { it.name }.ifEmpty { null }
-        artist = artists.orEmpty().joinToString { it.name }.ifEmpty { null }
+    fun toSManga(includeTags: Boolean, mangaUrl: String = url) = SManga(
+        url = mangaUrl,
+        title = name,
+        thumbnailUrl = cover,
+        author = authors.orEmpty().joinToString { it.name }.ifEmpty { null },
+        artist = artists.orEmpty().joinToString { it.name }.ifEmpty { null },
         genre = buildList {
             type?.name?.takeIf { it != "other" }?.let { add(it.replaceFirstChar(Char::uppercase)) }
-            addAll((demographics.orEmpty() + formats.orEmpty() + this@InitialMangaDto.genres.orEmpty()).map { it.name })
+            addAll((demographics.orEmpty() + formats.orEmpty() + genres.orEmpty()).map { it.name })
             if (includeTags) {
                 addAll(tags.orEmpty().map { it.name })
             }
-        }.distinctBy { it.lowercase() }.joinToString().ifEmpty { null }
-        status = when (this@InitialMangaDto.status?.lowercase()) {
+        }.distinctBy { it.lowercase() }.joinToString().ifEmpty { null },
+        status = when (status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "hiatus" -> SManga.Status.ON_HIATUS
             "cancelled" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
-        }
+        },
         description = MarkdownDescription.Builder()
-            .rating(this@InitialMangaDto.rating.takeIf { (ratingsCount ?: 0) > 0 }, max = 5, votes = ratingsCount)
-            .info(releaseDate, this@InitialMangaDto.contentRating?.replaceFirstChar(Char::uppercase))
+            .rating(rating.takeIf { (ratingsCount ?: 0) > 0 }, max = 5, votes = ratingsCount)
+            .info(releaseDate, contentRating?.replaceFirstChar(Char::uppercase))
             .markdown(summary)
             .altTitles(altNames.orEmpty().map { it.name }.filter { it != name })
-            .links(this@InitialMangaDto.trackers.orEmpty().map { (TRACKER_NAMES[it.slug] ?: it.slug) to it.url })
-            .build()
-        memo = buildJsonObject {
-            put("id", id)
-        }
-    }
+            .links(trackers.orEmpty().map { (TRACKER_NAMES[it.slug] ?: it.slug) to it.url })
+            .build(),
+        memo = buildJsonObject { put("id", id) },
+    )
 }
 
 @Serializable
