@@ -16,7 +16,6 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Response
-import org.jsoup.Jsoup
 import org.jsoup.parser.Parser
 
 private const val PAGE_SIZE = 25
@@ -122,7 +121,7 @@ abstract class MadaraNoAjax : MadaraBase() {
     }
 
     private fun parseRss(response: Response): Map<String, SearchCard> {
-        val document = Jsoup.parse(response.body.string(), baseUrl, Parser.xmlParser())
+        val document = response.asJsoup(Parser.xmlParser())
         return document.select("item").mapNotNull { item ->
             val link = item.selectFirst("link")?.text()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
             val id = item.selectFirst("guid")?.text()?.toHttpUrlOrNull()?.queryParameter("p") ?: return@mapNotNull null
