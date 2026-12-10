@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
+import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -16,16 +17,19 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 @Source
@@ -33,38 +37,22 @@ abstract class Danbooru :
     KeiSource(),
     ConfigurableSource {
 
-    // Make image requests mimic a standard browser <img> fetch to bypass CF 403s on the CDN
-    private val cdnInterceptor = Interceptor { chain ->
-        val request = chain.request()
-        if (request.url.host == "cdn.donmai.us") {
-            val newRequest = request.newBuilder()
-                .removeHeader("Cookie") // CF flags CDN requests containing main-domain session cookies
-                .header("Accept", "image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5")
-                .header("Sec-Fetch-Dest", "image")
-                .header("Sec-Fetch-Mode", "no-cors")
-                .header("Sec-Fetch-Site", "same-site")
-                .build()
-            return@Interceptor chain.proceed(newRequest)
-        }
-        chain.proceed(request)
-    }
-
-    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(cdnInterceptor)
-        .rateLimit(2)
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(4) { it.host == baseUrl.toHttpUrl().host }
+        .rateLimit(30, 15.seconds) { it.encodedPath.startsWith("/original/") }
 
     private val preference by getPreferencesLazy()
 
-    // ============================== Popular ==============================
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
-
-    // ============================== Latest ===============================
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(filterOrder("created_at")))
 
-    // ============================== Search ===============================
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = if (filters.firstInstanceOrNull<FilterType>()?.isArtists == true) {
+        searchArtists(page, query, filters.firstInstanceOrNull<FilterOrder>()?.selected)
+    } else {
+        searchPools(page, query, filters)
+    }
 
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
+    private suspend fun searchPools(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/pools/gallery".toHttpUrl().newBuilder()
 
         url.setEncodedQueryParameter("search[category]", "series")
@@ -106,29 +94,58 @@ abstract class Danbooru :
         return MangasPage(entries, hasNextPage)
     }
 
-    private fun searchMangaFromElement(element: Element) = SManga.create().apply {
-        url = element.selectFirst(".post-preview-link")!!.attr("href")
-        title = element.selectFirst("div.text-center")!!.text()
+    private suspend fun searchArtists(page: Int, query: String, order: String?): MangasPage {
+        val url = "$baseUrl/artists.json".toHttpUrl().newBuilder()
+            .addQueryParameter("search[is_deleted]", "false")
+            .addQueryParameter("only", "id,name")
+            .addQueryParameter("limit", ARTIST_LIMIT.toString())
+            .addQueryParameter("page", page.toString())
 
-        thumbnailUrl = element.selectFirst("source")?.attr("srcset")
-            ?.substringAfterLast(',')?.trim()
-            ?.substringBeforeLast(' ')?.trimStart()
+        if (order != null) {
+            url.addQueryParameter("search[order]", order)
+        }
+        if (query.isNotBlank()) {
+            url.addQueryParameter("search[any_name_matches]", "*${query.trim()}*")
+        }
+
+        val artists = client.get(url.build(), Fetch.XHR).parseAs<List<Artist>>()
+
+        return MangasPage(artists.map { it.toSManga() }, artists.size == ARTIST_LIMIT)
     }
+
+    private fun searchMangaFromElement(element: Element) = SManga(
+        url = element.selectFirst(".post-preview-link")!!.absUrl("href").toHttpUrl().encodedPath,
+        title = element.selectFirst("div.text-center")!!.text(),
+        thumbnailUrl = element.previewUrl(),
+    )
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
 
-        val path = url.pathSegments
-        if (path.size < 2 || path[0] != "pools") return null
+        val type = url.pathSegments[0]
+        val id = url.pathSegments.getOrNull(1)?.toIntOrNull()
+        val tags = url.queryParameter("tags")
 
-        return mangaDetails(
-            SManga.create().apply {
-                this.url = "/pools/${path[1]}"
-            },
-        )
+        val manga = when {
+            id != null && type in ENTRY_PATHS -> SManga(url = "/$type/$id", title = "")
+            type == "posts" && !tags.isNullOrEmpty() -> findArtist(tags)
+            else -> null
+        } ?: return null
+
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga().apply {
+            initialized = true
+        }
     }
 
-    // ============================== Details ==============================
+    // A posts search for an artist's tag is that artist's page
+    private suspend fun findArtist(tag: String): SManga? {
+        val url = "$baseUrl/artists.json".toHttpUrl().newBuilder()
+            .addQueryParameter("search[name]", tag)
+            .addQueryParameter("only", "id,name")
+            .build()
+
+        return client.get(url, Fetch.XHR).parseAs<List<Artist>>().firstOrNull()?.toSManga()
+    }
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -144,99 +161,141 @@ abstract class Danbooru :
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
 
         return manga.apply {
-            title = document.selectFirst(".pool-category-series, .pool-category-collection")?.text()
-                ?: document.selectFirst("h1")!!.text()
-            description = document.getElementById("description")?.wholeText()
-            author = document.selectFirst("#description a[href*=artists]")?.ownText()
-            artist = author
-            updateStrategy = if (!preference.splitChaptersPref) {
-                UpdateStrategy.ONLY_FETCH_ONCE
-            } else {
-                UpdateStrategy.ALWAYS_UPDATE
+            when (type) {
+                "pools" -> poolDetails(document)
+                "artists" -> artistDetails(document)
+                else -> postDetails(document)
             }
         }
     }
 
-    // ============================= Chapters ==============================
+    private fun SManga.poolDetails(document: Document) {
+        title = document.selectFirst(".pool-category-series, .pool-category-collection")?.text()
+            ?: document.selectFirst("h1")!!.text()
+        description = MarkdownDescription.Builder()
+            .description(document.getElementById("description"))
+            .build()
+        author = document.selectFirst("#description a[href*=artists]")?.ownText()
+        artist = author
+        updateStrategy = if (preference.splitChaptersPref) UpdateStrategy.ALWAYS_UPDATE else UpdateStrategy.ONLY_FETCH_ONCE
+    }
 
-    private suspend fun chapterList(manga: SManga): List<SChapter> {
-        val data = client.get("$baseUrl${manga.url}.json", Fetch.XHR).parseAs<Pool>()
+    private fun SManga.artistDetails(document: Document) {
+        title = document.selectFirst("#a-show a.heading")!!.text()
+        author = title
+        artist = title
+        description = MarkdownDescription.Builder()
+            .altTitles(document.select("a.artist-other-name:not([href*=group_name])").map { it.text() })
+            .field("Group", document.selectFirst("strong:containsOwn(Group) ~ a")?.text())
+            .description(document.selectFirst(".artist-wiki"))
+            .links(document.select("h6:containsOwn(URLs) + ul a:last-child:not(.inactive-artist-url)").map { it.text() to it.absUrl("href") })
+            .build()
+        thumbnailUrl = document.selectFirst("article.post-preview")?.previewUrl()
+    }
 
-        return if (preference.splitChaptersPref) {
-            data.postIds.mapIndexed { index, id ->
-                SChapter.create().apply {
-                    url = "/posts/$id"
-                    name = "Post ${index + 1}"
-                    chapterNumber = index + 1f
-                }
-            }.reversed().apply {
-                if (isNotEmpty()) {
-                    this[0].dateUpload = Instant.tryParse(data.updatedAt)
-                }
-            }
-        } else {
-            listOf(
-                SChapter.create().apply {
-                    url = "/pools/${data.id}"
-                    name = "Oneshot"
-                    dateUpload = Instant.tryParse(data.updatedAt)
-                    chapterNumber = 0F
-                },
-            )
+    private fun SManga.postDetails(document: Document) {
+        val source = document.selectFirst("#post-info-source a")
+
+        title = document.title().removeSuffix(" | Danbooru")
+        author = document.select("ul.artist-tag-list a.search-tag").joinToString { it.text() }.ifEmpty { null }
+        artist = author
+        genre = document.select("#tag-list ul:not(.artist-tag-list) a.search-tag").joinToString { it.text() }.ifEmpty { null }
+        description = MarkdownDescription.Builder()
+            .field("Rating", document.selectFirst("#post-info-rating")?.ownText()?.substringAfter(": "))
+            .links(listOfNotNull(source?.let { it.text() to it.absUrl("href") }), label = "Source")
+            .build()
+        thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+    }
+
+    private suspend fun chapterList(manga: SManga): List<SChapter> = if (manga.type == "pools") {
+        poolChapters(manga)
+    } else {
+        postChapters(postSearch(getMangaUrl(manga)))
+    }
+
+    private suspend fun poolChapters(manga: SManga): List<SChapter> {
+        val pool = client.get(jsonUrl(manga.url).build(), Fetch.XHR).parseAs<Pool>()
+
+        if (!preference.splitChaptersPref) {
+            return listOf(SChapter(url = manga.url, name = "Oneshot", dateUpload = Instant.tryParse(pool.updatedAt)))
+        }
+
+        return pool.postIds.mapIndexed { index, id ->
+            SChapter(url = "/posts/$id", name = "Post ${index + 1}")
+        }.reversed().apply {
+            firstOrNull()?.dateUpload = Instant.tryParse(pool.updatedAt)
         }
     }
 
-    // =============================== Pages ===============================
+    // Posts the site hides from anonymous users come without any file
+    private suspend fun postChapters(tags: String): List<SChapter> = fetchPosts(tags, "id,created_at,file_url")
+        .filter { it.fileUrl != null }
+        .map { SChapter(url = "/posts/${it.id}", name = "Post #${it.id}", dateUpload = Instant.tryParse(it.createdAt)) }
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val url = "$baseUrl${chapter.url}.json"
+    override suspend fun getPageList(chapter: SChapter): List<Page> = fetchPosts(postSearch(getChapterUrl(chapter)), "id,media_asset[variants]").mapNotNull { it.imageUrl }.mapIndexed { index, imageUrl ->
+        Page(index, imageUrl = imageUrl)
+    }
 
-        return if (chapter.url.contains("/posts/")) {
-            listOf(
-                Page(index = 0, imageUrl = fetchImageUrl(url)),
-            )
-        } else {
-            val data = client.get(url, Fetch.XHR).parseAs<Pool>()
-
-            data.postIds.mapIndexed { index, id ->
-                Page(index, url = "/posts/$id")
-            }
+    // The posts an entry or chapter stands for, as a tag search
+    private suspend fun postSearch(url: String): String {
+        val (type, id) = url.toHttpUrl().pathSegments
+        return when (type) {
+            "pools" -> "ordpool:$id"
+            "artists" -> client.get(jsonUrl("/artists/$id").addQueryParameter("only", "id,name").build(), Fetch.XHR).parseAs<Artist>().name
+            else -> "id:$id"
         }
     }
 
-    override suspend fun getImageUrl(page: Page): String = fetchImageUrl("$baseUrl${page.url}.json")
-
-    private suspend fun fetchImageUrl(url: String): String {
-        val imageUrl = client.get(url, Fetch.XHR).parseAs<Post>().bestUrl
-        return if (imageUrl.startsWith("http")) imageUrl else "$baseUrl$imageUrl"
+    // Every post of a search, in the site's order
+    private suspend fun fetchPosts(tags: String, fields: String): List<Post> = buildList {
+        var page = 1
+        do {
+            val url = "$baseUrl/posts.json".toHttpUrl().newBuilder()
+                .addQueryParameter("tags", tags)
+                .addQueryParameter("limit", POST_LIMIT.toString())
+                .addQueryParameter("page", (page++).toString())
+                .addQueryParameter("only", fields)
+                .build()
+            val batch = client.get(url, Fetch.XHR).parseAs<List<Post>>()
+            addAll(batch)
+        } while (batch.size == POST_LIMIT)
     }
 
-    // ============================== Filters ==============================
+    private fun jsonUrl(path: String) = "$baseUrl$path.json".toHttpUrl().newBuilder()
+
+    private val SManga.type: String get() = getMangaUrl(this).toHttpUrl().pathSegments[0]
 
     override fun getFilterList(data: JsonElement?) = FilterList(
+        FilterType(),
+        FilterOrder(),
+        Filter.Separator(),
+        Filter.Header("Pools only"),
         FilterDescription(),
         FilterTags(),
         FilterIsDeleted(),
         FilterCategory(),
-        FilterOrder(),
     )
-
-    // ============================= Utilities =============================
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         SwitchPreferenceCompat(screen.context).apply {
             key = CHAPTER_LIST_PREF
             title = "Split posts into individual chapters"
-            summary = """
-                Instead of showing one 'OneShot' chapter,
-                each post will be it's own chapter
-            """.trimIndent()
+            summary = "Each post of a pool becomes its own chapter"
             setDefaultValue(false)
         }.also(screen::addPreference)
     }
+
+    // Largest size in the preview's srcset
+    private fun Element.previewUrl(): String? = selectFirst("source")?.attr("srcset")
+        ?.substringAfterLast(',')?.trim()
+        ?.substringBeforeLast(' ')
 
     private val SharedPreferences.splitChaptersPref: Boolean
         get() = getBoolean(CHAPTER_LIST_PREF, false)
 }
 
 private const val CHAPTER_LIST_PREF = "prefChapterList"
+private const val ARTIST_LIMIT = 50
+private const val POST_LIMIT = 200
+private val ENTRY_PATHS = setOf("pools", "artists", "posts")

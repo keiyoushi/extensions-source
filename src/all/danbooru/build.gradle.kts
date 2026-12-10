@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Danbooru"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.NSFW
 
     source {
@@ -15,7 +15,9 @@ keiyoushi {
     }
 
     deeplink {
-        host("danbooru.donmai.us")
         path("/pools/..*")
+        path("/artists/..*")
+        path("/posts/..*")
+        path("/posts")
     }
 }
