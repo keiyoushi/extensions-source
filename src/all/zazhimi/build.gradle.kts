@@ -6,12 +6,14 @@ plugins {
 
 keiyoushi {
     name = "Zazhimi"
-    versionCode = 2
+    pkgName = "zh.zazhimi"
+    versionCode = 3
     contentWarning = ContentWarning.SAFE
 
     source {
         name = "杂志迷"
-        lang = "zh"
+        lang = "all"
         baseUrl = "https://www.zazhimi.net"
+        id = 6466445276541048432
     }
 }
