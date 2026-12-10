@@ -6,11 +6,12 @@ plugins {
 
 keiyoushi {
     name = "MangaBolt"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.SAFE
 
     source {
         lang = "en"
         baseUrl = "https://mangabolt.com"
+        versionId = 2
     }
 }
