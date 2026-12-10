@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.ar.procomic
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -52,32 +53,29 @@ class ContentDto(
         return genres.containsAll(included) && genres.none { it in excluded }
     }
 
-    private fun toSManga(siteHost: String) = SManga.create().apply {
-        url = id.toString()
-        title = this@ContentDto.title
+    private fun toSManga(siteHost: String) = SManga(
+        url = id.toString(),
+        title = title,
         thumbnailUrl = (coverImage ?: metadata?.coverImage ?: thumbnail)?.let { cover ->
             if (cover.startsWith("/")) {
                 HttpUrl.Builder().scheme("https").host("$cdnPath.$siteHost").encodedPath(cover).build().toString()
             } else {
                 cover
             }
-        }
+        },
         memo = buildJsonObject {
             put("slug", slug)
             put("type", type)
-        }
-    }
+        },
+    )
 
     fun toDetails(siteHost: String) = toSManga(siteHost).apply {
         author = metadata?.author
         artist = metadata?.artist
-        description = buildString {
-            this@ContentDto.description?.let { append(it.trim(), "\n\n") }
-            listOfNotNull(metadata?.originalTitle).plus(metadata?.altTitles.orEmpty()).distinct().takeIf { it.isNotEmpty() }?.let {
-                append("عناوين بديلة\n")
-                it.forEach { append("- ", it, "\n") }
-            }
-        }.trim().takeIf { it.isNotEmpty() }
+        description = MarkdownDescription.Builder()
+            .description(this@ContentDto.description)
+            .altTitles(listOfNotNull(metadata?.originalTitle) + metadata?.altTitles.orEmpty(), "عناوين بديلة")
+            .build()
         genre = buildList {
             add(type.replaceFirstChar(Char::titlecase))
             metadata?.let { meta ->
@@ -113,7 +111,7 @@ class MetadataDto(
 @Serializable
 class GenreDto(
     val en: String,
-    val ar: String? = null,
+    @SerialName("ar") val arabic: String? = null,
 )
 
 @Serializable
@@ -138,22 +136,22 @@ class ChapterDto(
     val isArabic get() = language == "AR"
     val isLocked get() = lockedForever || lockedByCoins || lockedByShortlink || lockedByExclusive
 
-    fun toSChapter(seriesSlug: String) = SChapter.create().apply {
-        url = id.toString()
-        memo = buildJsonObject {
-            put("slug", seriesSlug)
-            put("number", this@ChapterDto.number)
-        }
+    fun toSChapter(seriesSlug: String) = SChapter(
+        url = id.toString(),
         name = buildString {
             append("\u200F")
             if (isLocked) append("🔒 ")
-            append("الفصل ", this@ChapterDto.number)
-            title?.takeIf { it.isNotBlank() && it != this@ChapterDto.number }?.let { append(" \u200F- ", it) }
-        }
-        chapterNumber = this@ChapterDto.number.toFloatOrNull() ?: -1f
-        scanlator = translator
-        dateUpload = Instant.tryParse(publishedAt)
-    }
+            append("الفصل ", number)
+            title?.takeIf { it.isNotBlank() && it != number }?.let { append(" \u200F- ", it) }
+        },
+        chapterNumber = number.toFloatOrNull() ?: -1f,
+        scanlator = translator,
+        dateUpload = Instant.tryParse(publishedAt),
+        memo = buildJsonObject {
+            put("slug", seriesSlug)
+            put("number", number)
+        },
+    )
 }
 
 @Serializable

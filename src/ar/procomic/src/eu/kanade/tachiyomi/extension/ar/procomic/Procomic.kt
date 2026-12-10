@@ -185,7 +185,7 @@ abstract class Procomic :
 
     private val seriesUrl get() = "$baseUrl/$lang/series"
 
-    private fun listHeaders(token: String?) = token?.let { headers.newBuilder().set("x-turnstile-token", it).build() } ?: headers
+    private fun listHeaders(token: String?) = token?.let { headersBuilder().set("x-turnstile-token", it).build() } ?: headers
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host !in hosts) return null
@@ -405,8 +405,8 @@ abstract class Procomic :
         private fun WebViewScope<Unit>.share(request: WebResourceRequest): WebResourceResponse? {
             val url = request.url
             val path = url.path.orEmpty()
-            if (path.startsWith(PROBE_PATH)) return null
-            if (request.method != "GET" || url.host?.endsWith(IMAGE_DOMAIN) != true || IMAGE_PATHS.none(path::startsWith)) return null
+            // The reader's CORS loads must come from the WebView itself.
+            if (request.method != "GET" || "Origin" in request.requestHeaders || url.host?.endsWith(IMAGE_DOMAIN) != true || IMAGE_PATHS.none(path::startsWith)) return null
             // A failed load (a cancelled deferred) starts over.
             val image = images.compute(url.toString()) { _, old -> old?.takeUnless { it.isCancelled } ?: CompletableDeferred() }!!
             return proxyRequest(request, client) { tag(SharedImage::class.java, SharedImage(image)) }
@@ -598,10 +598,7 @@ abstract class Procomic :
         // Paths of the reader's page images, older chapters use /api/cdn-image.
         private val IMAGE_PATHS = listOf("/i/", "/chapters/", "/api/cdn-image")
 
-        // The reader's probe images, which the site expects from the WebView itself.
-        private const val PROBE_PATH = "/i/reader/"
-
-        // Kept from the versions that stitched pieces here, so page lists cached by the app still load.
+        // Host of the page urls, unchanged so page lists cached by the app still load.
         private const val PAGE_HOST = "procomic.pieces"
         private const val BRIDGE = "procomicReader"
         private const val WORLD = "procomic"
