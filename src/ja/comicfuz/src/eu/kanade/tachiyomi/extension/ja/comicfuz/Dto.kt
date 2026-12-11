@@ -6,7 +6,9 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Serializable
 class MangaListResponse(
@@ -26,14 +28,16 @@ class Manga(
     @ProtoNumber(4) private val cover: String = "",
     @ProtoNumber(14) private val description: String = "",
 ) {
-    fun toSManga(cdnUrl: String): SManga = SManga.create().apply {
-        url = "/manga/$id"
-        title = this@Manga.title
-        thumbnailUrl = cover.ifEmpty { null }?.let { cdnUrl + it }
+    fun toSManga(cdnUrl: String, author: String? = null, genre: String? = null) = SManga(
+        url = "/manga/$id",
+        title = title,
+        author = author,
+        genre = genre,
+        thumbnailUrl = cover.ifEmpty { null }?.let { cdnUrl + it },
         description = MarkdownDescription.Builder()
-            .description(this@Manga.description)
-            .build()
-    }
+            .description(description)
+            .build(),
+    )
 }
 
 @Serializable
@@ -43,10 +47,11 @@ class MangaDetailsResponse(
     @ProtoNumber(4) private val authors: List<Author>,
     @ProtoNumber(7) private val tags: List<Name>,
 ) {
-    fun toSManga(cdnUrl: String) = manga.toSManga(cdnUrl).apply {
-        genre = tags.ifEmpty { null }?.joinToString { it.name }
-        author = authors.ifEmpty { null }?.joinToString { it.author.name }
-    }
+    fun toSManga(cdnUrl: String) = manga.toSManga(
+        cdnUrl,
+        author = authors.ifEmpty { null }?.joinToString { it.author.name },
+        genre = tags.ifEmpty { null }?.joinToString { it.name },
+    )
 }
 
 @Serializable
@@ -68,21 +73,25 @@ class ChapterGroup(
 class Chapter(
     @ProtoNumber(1) private val id: Int,
     @ProtoNumber(2) private val title: String,
+    @ProtoNumber(3) private val subTitle: String = "",
     @ProtoNumber(5) private val points: Point,
     @ProtoNumber(8) private val date: String = "",
 ) {
-    fun toSChapter() = SChapter.create().apply {
-        url = "/manga/viewer/$id"
-        name = if (points.amount > 0) {
-            "\uD83D\uDD12 $title" // lock emoji
-        } else {
-            title
-        }
-        dateUpload = dateFormat.tryParseDate(date)
-    }
+    val isLocked get() = points.amount > 0
+
+    fun toSChapter() = SChapter(
+        url = "/manga/viewer/$id",
+        name = buildString {
+            if (isLocked) append("🔒 ")
+            append(title)
+            if (subTitle.isNotEmpty()) append(" ", subTitle)
+        },
+        dateUpload = dateFormat.tryParseDate(date, zone),
+    )
 }
 
-private val dateFormat = DateTimeFormatter.ofPattern("yyyy/M/d")
+private val dateFormat = DateTimeFormatter.ofPattern("yyyy/M/d", Locale.ROOT)
+private val zone = ZoneId.of("Asia/Tokyo")
 
 @Serializable
 class Point(
@@ -90,8 +99,13 @@ class Point(
 )
 
 @Serializable
-class MangaViewerResponse(
-    @ProtoNumber(3) val pages: List<ViewerPage>,
+class WebMangaViewerResponse(
+    @ProtoNumber(2) val viewerData: ViewerData,
+)
+
+@Serializable
+class ViewerData(
+    @ProtoNumber(2) val pages: List<ViewerPage> = emptyList(),
 )
 
 @Serializable
