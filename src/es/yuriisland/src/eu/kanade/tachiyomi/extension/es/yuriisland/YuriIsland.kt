@@ -10,34 +10,38 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.applicationContext
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getArray
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
+import okhttp3.Cache
+import okhttp3.OkHttpClient
 
 @Source
 abstract class YuriIsland : KeiSource() {
 
-    private var catalog: CatalogDto? = null
-    private var catalogFetchedAt = 0L
-    private val catalogMutex = Mutex()
-
-    private suspend fun fetchCatalog(): CatalogDto = catalogMutex.withLock {
-        val now = System.currentTimeMillis()
-
-        if (catalog != null && now - catalogFetchedAt < 10 * 60 * 1000) {
-            return@withLock catalog!!
-        }
-
-        client.get("$baseUrl/api/library", Fetch.XHR.from("/"))
-            .parseAs<CatalogDto>()
-            .also {
-                catalog = it
-                catalogFetchedAt = System.currentTimeMillis()
+    private val cacheDir = applicationContext.cacheDir.resolve("source_$id").apply { mkdirs() }
+    private val cache = Cache(cacheDir, 10 * 1024 * 1024)
+    override fun OkHttpClient.Builder.configureClient() = apply {
+        cache(cache)
+        addNetworkInterceptor { chain ->
+            val request = chain.request()
+            if (request.url.encodedPath != "/api/library") {
+                return@addNetworkInterceptor chain.proceed(request)
             }
+            val response = chain.proceed(request)
+            response.newBuilder()
+                .removeHeader("Cache-Control")
+                .removeHeader("Pragma")
+                .removeHeader("Vary")
+                .header("Cache-Control", "public, max-age=600")
+                .build()
+        }
     }
+
+    private suspend fun fetchCatalog(): CatalogDto = client.get("$baseUrl/api/library", Fetch.XHR.from("/"))
+        .parseAs<CatalogDto>()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mangaList = fetchCatalog().works.sortedByDescending { it.views }.map { it.toSManga(baseUrl) }
