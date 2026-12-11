@@ -5,6 +5,8 @@ import kotlinx.serialization.json.JsonObject
 /**
  * A chapter as sources build it. [KeiSource][keiyoushi.source.KeiSource] hands it to the app as the lib's
  * `SChapter`. See the lib's `SChapter` for what each member means.
+ *
+ * Apps without a tachiyomix 1.7 member don't get it.
  */
 class SChapter(
     var url: String,
@@ -12,6 +14,7 @@ class SChapter(
     var chapterNumber: Float = -1.0f,
     var scanlator: String? = null,
     var dateUpload: Long = 0,
+    var thumbnail: Thumbnail? = null,
     var memo: JsonObject = JsonObject(emptyMap()),
 ) {
 
@@ -19,6 +22,14 @@ class SChapter(
     fun setUrlWithoutDomain(url: String) {
         this.url = urlWithoutDomain(url)
     }
+
+    /**
+     * A chapter's thumbnail image.
+     *
+     * @property url absolute URL of the image.
+     * @property aspectRatio width divided by height; the app clamps it between 0.5 and 2.
+     */
+    class Thumbnail(val url: String, val aspectRatio: Double = 1.0)
 
     companion object {
         @Deprecated("Use SChapter(url, name, ...), which requires the url and name")

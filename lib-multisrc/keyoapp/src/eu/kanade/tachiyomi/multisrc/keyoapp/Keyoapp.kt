@@ -173,6 +173,7 @@ abstract class Keyoapp : KeyoappBase() {
         if (element.select(paidChapterSelector).isNotEmpty()) {
             name = "🔒 $name"
         }
+        thumbnail = element.getImageUrl("*[style*=background-image]")?.let { SChapter.Thumbnail(it) }
     }
 
     // =============================== Pages ===============================

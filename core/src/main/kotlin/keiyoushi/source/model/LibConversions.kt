@@ -1,5 +1,6 @@
 package keiyoushi.source.model
 
+import keiyoushi.source.internal.AppSupport
 import eu.kanade.tachiyomi.source.model.MangasPage as LibMangasPage
 import eu.kanade.tachiyomi.source.model.Page as LibPage
 import eu.kanade.tachiyomi.source.model.SChapter as LibSChapter
@@ -41,6 +42,7 @@ internal fun SChapter.toLib(): LibSChapter = LibSChapter.create().also {
     it.scanlator = scanlator
     it.date_upload = dateUpload
     it.memo = memo
+    if (AppSupport.chapterThumbnail) it.thumbnail = thumbnail?.toLib()
 }
 
 internal fun LibSChapter.toCore(): SChapter = SChapter(
@@ -49,6 +51,7 @@ internal fun LibSChapter.toCore(): SChapter = SChapter(
     chapterNumber = chapter_number,
     scanlator = scanlator,
     dateUpload = date_upload,
+    thumbnail = if (AppSupport.chapterThumbnail) thumbnail?.toCore() else null,
     memo = memo,
 )
 
@@ -59,6 +62,10 @@ internal fun LibPage.toCore(): Page = Page(index, url, imageUrl)
 internal fun MangasPage.toLib(): LibMangasPage = LibMangasPage(mangas.map { it.toLib() }, hasNextPage)
 
 internal fun LibMangasPage.toCore(): MangasPage = MangasPage(mangas.map { it.toCore() }, hasNextPage)
+
+private fun SChapter.Thumbnail.toLib(): LibSChapter.Thumbnail = LibSChapter.Thumbnail(url, aspectRatio)
+
+private fun LibSChapter.Thumbnail.toCore(): SChapter.Thumbnail = SChapter.Thumbnail(url, aspectRatio)
 
 private fun UpdateStrategy.toLib(): LibUpdateStrategy = when (this) {
     UpdateStrategy.ALWAYS_UPDATE -> LibUpdateStrategy.ALWAYS_UPDATE
