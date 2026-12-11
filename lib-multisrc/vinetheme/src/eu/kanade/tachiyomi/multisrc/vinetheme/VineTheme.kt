@@ -143,7 +143,7 @@ abstract class VineTheme :
         }
         val fetched = allChapters
             .filter { !(it.isLocked && hideLocked) }
-            .map { it.toSChapter(manga, details.series.team?.name) }
+            .map { it.toSChapter(manga, details.series.team?.name, baseUrl) }
         val retained = if (isPartialFetch) {
             // Only page one is fetched on a paginated refresh, and it holds the newest chapters.
             val newest = details.chapters.maxOfOrNull { it.chapterNumber } ?: Float.MAX_VALUE

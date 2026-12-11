@@ -65,7 +65,7 @@ abstract class ZeistManga : KeiSource() {
     open fun parsePopularManga(response: Response): MangasPage {
         val mangas = response.asJsoup().select(popularMangaSelector).map { element ->
             SManga.create().apply {
-                thumbnailUrl = element.selectFirst("img")!!.attr("abs:src")
+                thumbnailUrl = element.selectFirst("img")?.attr("abs:src")
                 title = element.selectFirst(popularMangaSelectorTitle)!!.text()
                 setUrlWithoutDomain(element.selectFirst(popularMangaSelectorUrl)!!.attr("href"))
             }

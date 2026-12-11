@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Webtoons.com"
-    versionCode = 5
+    versionCode = 6
     contentWarning = ContentWarning.SAFE
 
     listOf("en", "id", "th", "es", "fr", "zh-Hant", "de").forEach { langCode ->

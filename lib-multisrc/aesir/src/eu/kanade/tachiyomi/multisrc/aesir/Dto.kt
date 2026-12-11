@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.multisrc.aesir
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.sha256
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -94,13 +95,31 @@ class ChapterDto(
 }
 
 @Serializable
-class ReaderPropsDto(
-    val readerTicket: String,
+class ChallengeDto(
+    val challenge: String,
+    private val salt: String,
+    private val difficulty: Int,
+) {
+    fun solve(): String = (0 until 200_000).asSequence().map { it.toString(36) }.first { nonce ->
+        val digest = "$salt:$nonce".sha256()
+        (0 until difficulty).all { digit ->
+            val byte = digest[digit / 2].toInt() and 0xFF
+            (if (digit % 2 == 0) byte ushr 4 else byte and 0x0F) == 0
+        }
+    }
+}
+
+@Serializable
+class ManifestRequestDto(
+    private val chapterId: String,
+    private val challenge: String,
+    private val powNonce: String,
 )
 
 @Serializable
 class ReaderDto(
     val locked: Boolean,
+    val readerTicket: String,
     val pages: List<PageDto>,
 )
 

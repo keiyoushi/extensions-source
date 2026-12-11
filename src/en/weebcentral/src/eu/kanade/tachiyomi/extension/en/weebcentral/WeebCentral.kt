@@ -70,7 +70,7 @@ abstract class WeebCentral :
         val mangas = document.select("article > section > a").map { element ->
             SManga.create().apply {
                 thumbnailUrl = element.sourceImg()
-                title = element.selectFirst("div:not([class]):last-child")!!.text()
+                title = cleanTitleIfNeeded(element.selectFirst("div:not([class]):last-child")!!.text())
                 setUrlWithoutDomain(element.attr("abs:href"))
             }
         }
@@ -178,7 +178,7 @@ abstract class WeebCentral :
         val relatedSeries = document.select("li:has(strong:contains(Related Series)) li > a").map { element ->
             SManga.create().apply {
                 val seriesId = element.attr("abs:href").toHttpUrl().pathSegments[1]
-                title = element.text()
+                title = cleanTitleIfNeeded(element.text())
                 thumbnailUrl = coverTemplate?.replace(currentId, seriesId)
                 setUrlWithoutDomain(element.attr("abs:href"))
             }
@@ -187,7 +187,7 @@ abstract class WeebCentral :
         val recommendations = document.select("section:has(> h2 strong:contains(Recommendations)) li.glide__slide > a").map { element ->
             SManga.create().apply {
                 thumbnailUrl = element.sourceImg()
-                title = element.selectFirst("div.truncate")!!.text()
+                title = cleanTitleIfNeeded(element.selectFirst("div.truncate")!!.text())
                 setUrlWithoutDomain(element.attr("abs:href"))
             }
         }
@@ -211,11 +211,11 @@ abstract class WeebCentral :
 
         // Descending
         val chapters = document.select("div[x-data] > a")
-
-        var useIndexing = false
+        val names = chapters.map { it.selectFirst("span.flex > span")!!.text() }
+        val useIndexing = names.any { seasonRegex.containsMatchIn(it) }
         return chapters.mapIndexed { index, element ->
             SChapter.create().apply {
-                name = element.selectFirst("span.flex > span")!!.text().also { useIndexing = seasonRegex.find(it) != null }
+                name = names[index]
                 setUrlWithoutDomain(element.attr("abs:href"))
                 element.selectFirst("time[datetime]")?.also {
                     dateUpload = Instant.parseOrNull(it.attr("datetime"))?.toEpochMilliseconds() ?: 0L
@@ -297,7 +297,7 @@ abstract class WeebCentral :
 
         private val excludedSearchCharacters = "[!#:(),-]".toRegex()
 
-        private val seasonRegex = Regex("""(Season|S)\s*\d+""", RegexOption.IGNORE_CASE)
+        private val seasonRegex = Regex("""\b(Season|S)\s*\d+""", RegexOption.IGNORE_CASE)
 
         private val BRACKET_REGEX = Regex("""(\([^()]*\)|\[[^\[\]]*])\s*$""")
 

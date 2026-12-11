@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Weeb Central"
-    versionCode = 27
+    versionCode = 28
     contentWarning = ContentWarning.MIXED
 
     source {

@@ -141,7 +141,7 @@ abstract class StoneScape : KeiSource() {
                         .parseAs<ChapterListResponse>()
                         .chapters
                         .map {
-                            it.toSChapter(slug)
+                            it.toSChapter(slug, baseUrl)
                         }
                         .reversed()
                 } else {

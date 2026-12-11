@@ -6,12 +6,12 @@ plugins {
 
 keiyoushi {
     name = "Astratoons"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.SAFE
 
     source {
         lang = "pt-BR"
-        baseUrl = "https://new.astratoons.com"
+        baseUrl = "https://astratoons.com"
         versionId = 2
     }
 }

@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "gafeland"
-    versionCode = 0
+    versionCode = 3
     contentWarning = ContentWarning.SAFE
-    theme = "mangathemesia"
 
     source {
         lang = "tr"

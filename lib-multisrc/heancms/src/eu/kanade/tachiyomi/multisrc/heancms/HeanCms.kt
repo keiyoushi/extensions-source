@@ -303,7 +303,7 @@ abstract class HeanCms :
 
         return chapterList
             .filter { it.price == 0 || showPaidChapters }
-            .map { it.toSChapter(seriesSlug, mangaSubDirectory) }
+            .map { it.toSChapter(seriesSlug, mangaSubDirectory, cdnUrl, coverPath) }
             .filter { it.dateUpload <= currentTimestamp }
     }
 

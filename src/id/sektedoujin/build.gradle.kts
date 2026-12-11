@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "Sekte Doujin"
-    versionCode = 6
+    versionCode = 9
     contentWarning = ContentWarning.NSFW
-    theme = "mangathemesia"
 
     source {
         lang = "id"

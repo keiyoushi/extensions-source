@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "OreManga"
-    versionCode = 1
+    versionCode = 8
     contentWarning = ContentWarning.MIXED
-    theme = "zmanga"
 
     source {
         lang = "th"

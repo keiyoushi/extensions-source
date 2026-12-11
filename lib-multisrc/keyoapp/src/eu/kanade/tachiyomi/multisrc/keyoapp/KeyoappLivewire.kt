@@ -4,6 +4,7 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.Serializable
@@ -65,6 +66,11 @@ abstract class KeyoappLivewire : Keyoapp() {
     override val authorSelector = "dt:contains(Author) + dd"
     override val artistSelector = "dt:contains(Artist) + dd"
     override val paidChapterSelector = "img[alt~=Coin], img[src*=star-circle]"
+
+    override fun chapterFromElement(element: Element): SChapter = super.chapterFromElement(element).apply {
+        thumbnail = element.selectFirst("img[class*=aspect-]")?.absUrl("src")?.ifEmpty { null }
+            ?.let { SChapter.Thumbnail(it, 4.0 / 3) }
+    }
 
     // =============================== Pages ===============================
 

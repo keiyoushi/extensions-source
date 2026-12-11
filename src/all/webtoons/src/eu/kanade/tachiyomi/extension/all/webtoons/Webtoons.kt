@@ -409,6 +409,7 @@ abstract class Webtoons :
                 }
                 dateUpload = episode.exposureDateMillis
                 chapterNumber = episode.chapterNumber
+                thumbnail = episode.thumbnail?.let { SChapter.Thumbnail("$THUMBNAIL_HOST$it?type=f160_151", 160.0 / 151) }
             }
         }.asReversed()
     }
@@ -508,3 +509,6 @@ abstract class Webtoons :
 private const val SHOW_AUTHORS_NOTES_KEY = "showAuthorsNotes"
 private const val USE_MAX_QUALITY_KEY = "useMaxQuality"
 private const val USE_SEQUENTIAL_NUMBERING_KEY = "useSequentialNumbering"
+
+// Episode thumbnails as the site's own episode list loads them: 160x151, cropped to fill
+private const val THUMBNAIL_HOST = "https://webtoon-phinf.pstatic.net"

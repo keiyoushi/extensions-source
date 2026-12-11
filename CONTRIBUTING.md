@@ -1676,6 +1676,10 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
   - The app will overwrite the dates of existing chapters **UNLESS** `0L` is returned.
   - If the source only provides the manga's update date, assign it to the latest chapter only.
 
+- If the source has a thumbnail image per chapter, set `SChapter.thumbnail` to
+  `SChapter.Thumbnail(url, aspectRatio)`, where `aspectRatio` is the image's width divided by its height
+  (defaults to `1.0`). Apps without tachiyomix 1.7 don't show it.
+
 - `getChapterUrl` is called when the user taps "Open in WebView" in the reader. Like `getMangaUrl`,
   it defaults to `baseUrl + chapter.url`; override it only when that doesn't resolve to the chapter's
   page on the website.
