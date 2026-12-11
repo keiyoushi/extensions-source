@@ -21,7 +21,15 @@ interface SChapter {
 
     var chapter_number: Float
 
+    @Deprecated("Provide SChapter.scanlators instead")
     var scanlator: String?
+
+    /**
+     * Scanlators of the chapter.
+     *
+     * @since tachiyomix 1.7
+     */
+    var scanlators: List<String>
 
     var date_upload: Long
 

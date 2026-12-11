@@ -14,7 +14,7 @@ class SManga(
     var author: String? = null,
     var status: Status = Status.UNKNOWN,
     var description: String? = null,
-    var genre: String? = null,
+    var genres: List<String> = emptyList(),
     var updateStrategy: UpdateStrategy = UpdateStrategy.ALWAYS_UPDATE,
     var memo: JsonObject = JsonObject(emptyMap()),
     var initialized: Boolean = false,

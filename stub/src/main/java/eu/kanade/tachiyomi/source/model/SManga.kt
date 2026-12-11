@@ -19,7 +19,15 @@ interface SManga {
 
     var description: String?
 
+    @Deprecated("Provide SManga.genres instead")
     var genre: String?
+
+    /**
+     * Genres of the manga.
+     *
+     * @since tachiyomix 1.7
+     */
+    var genres: List<String>
 
     var update_strategy: UpdateStrategy
 

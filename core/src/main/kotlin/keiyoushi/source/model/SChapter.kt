@@ -12,7 +12,7 @@ class SChapter(
     var url: String,
     var name: String,
     var chapterNumber: Float = -1.0f,
-    var scanlator: String? = null,
+    var scanlators: List<String> = emptyList(),
     var dateUpload: Long = 0,
     var thumbnail: Thumbnail? = null,
     var memo: JsonObject = JsonObject(emptyMap()),

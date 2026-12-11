@@ -1645,9 +1645,9 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
 - `fetchDetails = true` asks for updated manga details.
   - `SManga.initialized` tells the app whether details need fetching. You do not need to set it
       yourself: `KeiSource` always sets it to `true` on the returned manga.
-  - `SManga.genre` is a string containing a list of all genres separated by `", "`.
+  - `SManga.genres` is a list with one entry per genre or tag (`elements.map { it.text() }`, no `joinToString`).
   - `SManga.status` is an `SManga.Status` value, `SManga.Status.UNKNOWN` by default.
-  - Backups store nearly all known manga fields (author, genre, description, thumbnail, chapters,
+  - Backups store nearly all known manga fields (author, genres, description, thumbnail, chapters,
       etc.), not just `url`/`title` - restoring a backup writes that stored data straight into the
       local library without a fresh network fetch. Fill in every field you can during
       `getMangaUpdate` (details), since there's no guarantee of another automatic re-fetch beyond
@@ -1675,6 +1675,8 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
       instead.
   - The app will overwrite the dates of existing chapters **UNLESS** `0L` is returned.
   - If the source only provides the manga's update date, assign it to the latest chapter only.
+
+- `SChapter.scanlators` lists the chapter's groups, one entry each (`listOfNotNull(group)` for one).
 
 - If the source has a thumbnail image per chapter, set `SChapter.thumbnail` to
   `SChapter.Thumbnail(url, aspectRatio)`, where `aspectRatio` is the image's width divided by its height
