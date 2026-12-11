@@ -19,3 +19,8 @@ keiyoushi {
         path("/manga/..*")
     }
 }
+
+dependencies {
+    implementation(project(":lib:aessiv"))
+    implementation(project(":lib:ece"))
+}
