@@ -26,6 +26,7 @@ import keiyoushi.utils.decodeHex
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonRequestBody
@@ -35,6 +36,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
@@ -150,25 +153,37 @@ abstract class InitManga :
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val mangaUrl = getMangaUrl(manga)
-        val document = client.get(mangaUrl, Fetch.DOCUMENT).asJsoup()
-        val chapterList = if (fetchChapters) getChapterList(document, mangaUrl) else chapters
-        return SMangaUpdate(document.toSManga(manga.url), chapterList)
+        val postId = manga.memo[POST_ID_MEMO]?.stringOrNull
+            ?: return client.get(mangaUrl, Fetch.DOCUMENT).asJsoup().let { document ->
+                SMangaUpdate(document.toSManga(manga.url)) {
+                    if (fetchChapters) getChapterListById(document.postId(), mangaUrl) else chapters
+                }
+            }
+        return SMangaUpdate(
+            manga = { if (fetchDetails) client.get(mangaUrl, Fetch.DOCUMENT).asJsoup().toSManga(manga.url) else manga },
+            chapters = { if (fetchChapters) getChapterListById(postId, mangaUrl) else chapters },
+        )
     }
 
-    private fun Document.toSManga(url: String) = SManga(
-        url = url,
-        title = selectFirst("h1")!!.text(),
-        thumbnailUrl = selectFirst("meta[property=og:image]")?.attrOrNull("content")
-            ?: selectFirst("a.story-cover img")?.imgAttr(),
-        author = infoValue(authorLabel),
-        artist = infoValue(artistLabel),
-        status = parseStatus(this),
-        description = MarkdownDescription.Builder()
-            .description(selectFirst("div#manga-description"))
-            .field(altTitleLabel, selectFirst("span#comic-othername")?.textOrNull())
-            .build(),
-        genre = select("div#genre-tags a:not(.uk-disabled)").joinToString { it.text() }.ifEmpty { null },
-    )
+    private fun Document.toSManga(url: String): SManga {
+        val postId = postId()
+        return SManga(
+            url = url,
+            title = selectFirst("h1")!!.text(),
+            thumbnailUrl = selectFirst("meta[property=og:image]")?.attrOrNull("content")
+                ?: selectFirst("a.story-cover img")?.imgAttr(),
+            author = infoValue(authorLabel),
+            artist = infoValue(artistLabel),
+            status = parseStatus(this),
+            description = MarkdownDescription.Builder()
+                .description(selectFirst("div#manga-description"))
+                .altTitles(selectFirst("span#comic-othername")?.text()?.split("; ", ", ", " | ", " / ").orEmpty(), altTitleLabel)
+                .build(),
+            genre = select("div#genre-tags a:not(.uk-disabled)").joinToString { it.text() }.ifEmpty { null },
+        ).apply { memo = buildJsonObject { put(POST_ID_MEMO, postId) } }
+    }
+
+    private fun Document.postId() = POST_ID_REGEX.find(body().className())!!.groupValues[1]
 
     override val supportsRelatedMangas = true
 
@@ -203,8 +218,7 @@ abstract class InitManga :
         }
     }
 
-    private suspend fun getChapterList(document: Document, mangaUrl: String): List<SChapter> {
-        val mangaId = POST_ID_REGEX.find(document.body().className())!!.groupValues[1]
+    private suspend fun getChapterListById(mangaId: String, mangaUrl: String): List<SChapter> {
         val mangaPath = mangaUrl.toHttpUrl().encodedPath.trimEnd('/')
         val hideLocked = preferences.getBoolean(PREF_HIDE_LOCKED_KEY, PREF_HIDE_LOCKED_DEFAULT)
 
@@ -410,6 +424,7 @@ abstract class InitManga :
         private const val PREF_HIDE_LOCKED_KEY = "pref_hide_locked_chapters"
         private const val PREF_HIDE_LOCKED_DEFAULT = false
         private const val SEARCH_PAGE_SIZE = 10
+        private const val POST_ID_MEMO = "postId"
         private const val IMAGE_KEY_FRAGMENT = "imip="
         private val POST_ID_REGEX = Regex("""postid-(\d+)""")
         private val LD_STATUS_REGEX = Regex(""""name":"status","value":"([a-z_]+)"""")
