@@ -41,16 +41,17 @@ abstract class EbookRenta :
 
     override fun OkHttpClient.Builder.configureClient() = apply {
         addInterceptor(ImageInterceptor())
-        addCookie(listOf("r18" to "1", "rbc" to "1002"))
+        addCookie(listOf("r_gate" to "1", "rbc" to "1002"))
     }
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter()))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 1 }))
 
-    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 1 }))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 2 }))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/ext/search/".toHttpUrl().newBuilder().apply {
             addQueryParameter("word", query)
+            addQueryParameter("include_adult", "1")
             addQueryParameter("per_page", PAGE_SIZE.toString())
             addQueryParameter("page", page.toString())
             addQueryParameter("sort", filters.firstInstance<SortFilter>().value)
