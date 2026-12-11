@@ -2,12 +2,12 @@
     if (window !== window.top) return;
 
     // Turn off the reader's prefetch so each decoded image follows its fetch
-    localStorage.setItem("rdr_diag_ovr", JSON.stringify({ prefetch: false }));
+    localStorage.setItem('rdr_diag_ovr', JSON.stringify({ prefetch: false }));
 
     window.Blob = new Proxy(window.Blob, {
         construct(target, args) {
             const [parts, options] = args;
-            if (Array.isArray(parts) && typeof parts[0] === "string" && /javascript/.test((options && options.type) || "")) {
+            if (Array.isArray(parts) && typeof parts[0] === 'string' && /javascript/.test((options && options.type) || '')) {
                 return Reflect.construct(target, [[workerHook, ...parts], options]);
             }
             return Reflect.construct(target, args);
@@ -42,14 +42,14 @@
     new BroadcastChannel(channelName).onmessage = ({ data }) => {
         if (data.count) {
             count = data.count;
-            bridge.postMessage("count:" + count);
+            bridge.postMessage(`count:${count}`);
             return;
         }
         if (captured.has(data.index)) return;
         captured.add(data.index);
-        localStorage.removeItem("rdr_diag_ovr");
+        localStorage.removeItem('rdr_diag_ovr');
         const reader = new FileReader();
-        reader.onload = () => bridge.postMessage("page:" + data.index + "," + reader.result);
+        reader.onload = () => bridge.postMessage(`page:${data.index},${reader.result}`);
         reader.readAsDataURL(data.image);
     };
 
@@ -59,7 +59,7 @@
     let since = 0;
     setInterval(() => {
         if (!count) return;
-        const pages = document.querySelectorAll("[data-reader-page]");
+        const pages = document.querySelectorAll('[data-reader-page]');
         const wanted = [];
         for (let i = 0; i < count && wanted.length < 4; i++) {
             if (!captured.has(i)) wanted.push(i);
@@ -75,7 +75,7 @@
         for (const i of wanted) {
             if (now - (visible.get(i) || 0) < 10000) continue;
             if (!pages[i]) {
-                bridge.postMessage("error:Page " + (i + 1) + " is missing from the reader");
+                bridge.postMessage(`error:Sayfa ${i + 1} okuyucuda bulunamadı`);
                 return;
             }
             setVisible(pages[i], true);
@@ -85,7 +85,7 @@
             first = wanted[0];
             since = now;
         } else if (now - since > 30000) {
-            bridge.postMessage("error:Page " + (first + 1) + " did not load");
+            bridge.postMessage(`error:Sayfa ${first + 1} yüklenemedi`);
         }
     }, 250);
 }

@@ -1,55 +1,57 @@
 package eu.kanade.tachiyomi.extension.tr.golgebahcesi
 
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.Serializable
 
 @Serializable
 class SeriesDto(
     val slug: String,
     val title: String,
-    val description: String? = null,
-    val coverImage: String? = null,
-    val cover: String? = null,
-    val type: String? = null,
-    val status: String? = null,
-    val genres: List<String> = emptyList(),
-    val author: String? = null,
-    val artist: String? = null,
+    val alternativeTitles: List<String> = emptyList(),
+    val description: String?,
+    val coverImage: String?,
+    val cover: String?,
+    val rating: Float?,
+    val ratingCount: Int?,
+    val type: String?,
+    val status: String?,
+    val genres: List<String>,
+    val author: String?,
+    val artist: String?,
 ) {
-    fun toSManga(): SManga = SManga.create().apply {
-        url = slug
-        title = this@SeriesDto.title
-        thumbnailUrl = coverImage ?: cover
-        author = this@SeriesDto.author?.takeIf { it.isNotBlank() }
-        artist = this@SeriesDto.artist?.takeIf { it.isNotBlank() }
-        status = parseStatus(this@SeriesDto.status)
-        genre = buildGenre(this@SeriesDto.genres, this@SeriesDto.type)
-        description = this@SeriesDto.description
-    }
+    fun toSManga() = SManga(
+        url = slug,
+        title = title,
+        thumbnailUrl = coverImage ?: cover,
+        author = author?.ifEmpty { null },
+        artist = artist?.ifEmpty { null },
+        status = parseStatus(status),
+        genre = buildGenre(genres, type),
+        description = MarkdownDescription.Builder()
+            .rating(rating?.takeIf { ratingCount != 0 }, votes = ratingCount)
+            .description(description)
+            .altTitles(alternativeTitles, "Alternatif Adlar")
+            .build(),
+    )
 
     private fun parseStatus(status: String?): SManga.Status = when (status) {
         "ONGOING" -> SManga.Status.ONGOING
         "COMPLETED" -> SManga.Status.COMPLETED
         "HIATUS" -> SManga.Status.ON_HIATUS
+        "DROPPED" -> SManga.Status.CANCELLED
         else -> SManga.Status.UNKNOWN
     }
 
-    private fun buildGenre(genres: List<String>, type: String?): String {
-        val list = genres.toMutableList()
-        type?.takeIf { it.isNotBlank() }?.let {
-            val formattedType = it.lowercase().replaceFirstChar { c -> c.uppercase() }
-            if (formattedType.lowercase() !in list.map { g -> g.lowercase() }) {
-                list.add(formattedType)
-            }
-        }
-        return list.joinToString()
-    }
+    private fun buildGenre(genres: List<String>, type: String?) = (genres + listOfNotNull(type?.lowercase()?.replaceFirstChar { it.uppercase() }))
+        .distinctBy { it.lowercase() }
+        .joinToString()
 }
 
 @Serializable
 class SeriesListResponse(
-    val data: List<SeriesDto> = emptyList(),
-    val pagination: PaginationDto? = null,
+    val data: List<SeriesDto>,
+    val pagination: PaginationDto,
 )
 
 @Serializable
@@ -65,11 +67,11 @@ class ChapterDto(
     val number: Float,
     val title: String,
     val slug: String,
-    val pages: List<PageDto>? = null,
-    val deliverySystem: String,
+    val pages: List<PageDto>?,
+    val deliverySystem: String?,
     val isLocked: Boolean,
-    val releaseDate: String? = null,
-    val createdAt: String? = null,
+    val releaseDate: String?,
+    val createdAt: String?,
 )
 
 @Serializable
