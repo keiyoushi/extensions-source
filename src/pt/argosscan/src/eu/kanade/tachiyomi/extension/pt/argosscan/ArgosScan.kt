@@ -11,8 +11,6 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -76,22 +74,11 @@ abstract class ArgosScan : KeiSource() {
         val slug = manga.url.substringAfterLast("/")
         val projectId = manga.memo["projectId"]?.string
 
-        if (projectId == null) {
-            val project = fetchDetails(slug)
-            return SMangaUpdate(
-                project.toSManga(),
-                if (fetchChapters) fetchChapters(project.id) else chapters,
-            )
-        }
-        return coroutineScope {
-            val updatedManga = async {
-                if (fetchDetails) fetchDetails(slug).toSManga() else manga
-            }
-            val updatedChapters = async {
-                if (fetchChapters) fetchChapters(projectId) else chapters
-            }
-            SMangaUpdate(updatedManga.await(), updatedChapters.await())
-        }
+        val project = if (projectId == null) fetchDetails(slug) else null
+        return SMangaUpdate(
+            manga = { project?.toSManga() ?: if (fetchDetails) fetchDetails(slug).toSManga() else manga },
+            chapters = { if (fetchChapters) fetchChapters(projectId ?: project!!.id) else chapters },
+        )
     }
 
     private suspend fun fetchDetails(slug: String) = client.get("$apiUrl/projects/slug/$slug", Fetch.XHR).parseAs<Project>()

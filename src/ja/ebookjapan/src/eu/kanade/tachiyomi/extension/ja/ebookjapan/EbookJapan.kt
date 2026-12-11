@@ -97,25 +97,25 @@ abstract class EbookJapan :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val detail = async {
-            val url = "$apiUrl/books/titleV2/sync".toHttpUrl().newBuilder()
+    ): SMangaUpdate {
+        val detail = client.get(
+            "$apiUrl/books/titleV2/sync".toHttpUrl().newBuilder()
                 .addQueryParameter("titleId", manga.url)
-                .build()
-            client.get(url, Fetch.XHR).parseAs<DetailResponse>()
-        }
+                .build(),
+            Fetch.XHR,
+        ).parseAs<DetailResponse>()
 
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            val volumes = async { getVolumes(manga.url, hideLocked) }
-            val stories = detail.await().serialStory?.let { async { getStories(it.serialStoryId, hideLocked) } }
-            stories?.await().orEmpty() + volumes.await()
-        }
-
-        SMangaUpdate(
-            detail.await().toSManga(),
-            chapterList.await(),
+        return SMangaUpdate(
+            manga = detail.toSManga(),
+            chapters = chapterList@{
+                if (!fetchChapters) return@chapterList chapters
+                coroutineScope {
+                    val volumes = async { getVolumes(manga.url, hideLocked) }
+                    val stories = detail.serialStory?.let { async { getStories(it.serialStoryId, hideLocked) } }
+                    stories?.await().orEmpty() + volumes.await()
+                }
+            },
         )
     }
 

@@ -104,58 +104,56 @@ abstract class DreComics :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val details = async {
-            if (!fetchDetails) return@async manga
-            client.get("$apiUrl/series/${manga.url}", Fetch.XHR).parseAs<DetailsResponse>().toSManga()
-        }
-
+    ): SMangaUpdate {
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            val authHeaders = apiHeaders()
+        return SMangaUpdate(
+            manga = details@{
+                if (!fetchDetails) return@details manga
+                client.get("$apiUrl/series/${manga.url}", Fetch.XHR).parseAs<DetailsResponse>().toSManga()
+            },
+            chapters = chapterList@{
+                if (!fetchChapters) return@chapterList chapters
+                val authHeaders = apiHeaders()
 
-            val episodes = async {
-                buildList {
-                    var page = 1
-                    do {
-                        val url = "$apiUrl/episodes".toHttpUrl().newBuilder()
+                coroutineScope {
+                    val episodes = async {
+                        buildList {
+                            var page = 1
+                            do {
+                                val url = "$apiUrl/episodes".toHttpUrl().newBuilder()
+                                    .addQueryParameter("series_code", manga.url)
+                                    .addQueryParameter("page", page.toString())
+                                    .addQueryParameter("limit", "200")
+                                    .addQueryParameter("sort", "episode_number")
+                                    .addQueryParameter("order", "desc")
+                                    .build()
+
+                                val result = client.get(url, authHeaders, Fetch.XHR).parseAs<ChapterResponse>()
+                                result.items
+                                    .filter { !hideLocked || !it.isLocked }
+                                    .mapTo(this) { it.toSChapter(manga.url, "episodes") }
+                                page++
+                            } while (result.pagination.hasNextPage())
+                        }
+                    }
+
+                    val volumes = async {
+                        val url = "$apiUrl/volumes".toHttpUrl().newBuilder()
                             .addQueryParameter("series_code", manga.url)
-                            .addQueryParameter("page", page.toString())
+                            .addQueryParameter("page", "1")
                             .addQueryParameter("limit", "200")
-                            .addQueryParameter("sort", "episode_number")
+                            .addQueryParameter("sort", "volume_number")
                             .addQueryParameter("order", "desc")
                             .build()
 
-                        val result = client.get(url, authHeaders, Fetch.XHR).parseAs<ChapterResponse>()
-                        result.items
-                            .filter { !hideLocked || !it.isLocked }
-                            .mapTo(this) { it.toSChapter(manga.url, "episodes") }
-                        page++
-                    } while (result.pagination.hasNextPage())
+                        client.get(url, authHeaders, Fetch.XHR).parseAs<ChapterResponse>().items
+                            .filter { !hideLocked || (!it.isLocked && !it.isPreview) }
+                            .map { it.toSChapter(manga.url, "volumes") }
+                    }
+
+                    episodes.await() + volumes.await()
                 }
-            }
-
-            val volumes = async {
-                val url = "$apiUrl/volumes".toHttpUrl().newBuilder()
-                    .addQueryParameter("series_code", manga.url)
-                    .addQueryParameter("page", "1")
-                    .addQueryParameter("limit", "200")
-                    .addQueryParameter("sort", "volume_number")
-                    .addQueryParameter("order", "desc")
-                    .build()
-
-                client.get(url, authHeaders, Fetch.XHR).parseAs<ChapterResponse>().items
-                    .filter { !hideLocked || (!it.isLocked && !it.isPreview) }
-                    .map { it.toSChapter(manga.url, "volumes") }
-            }
-
-            episodes.await() + volumes.await()
-        }
-
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
+            },
         )
     }
 

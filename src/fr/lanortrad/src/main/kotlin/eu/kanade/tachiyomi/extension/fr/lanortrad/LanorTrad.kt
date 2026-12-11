@@ -17,8 +17,6 @@ import keiyoushi.utils.obj
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
 import keiyoushi.utils.tryParseDate
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
@@ -50,23 +48,17 @@ abstract class LanorTrad : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         // Series data is needed for chapters too: the series type drives oneshot collapsing in buildChapters.
-        val seriesDeferred = if (fetchDetails || fetchChapters) async { fetchSeries() } else null
-        val indexDeferred = if (fetchChapters) async { fetchChapterData() } else null
-        val dto = seriesDeferred?.await()?.find { it.id == manga.url }
-        val updatedManga = if (fetchDetails) {
-            dto?.toSManga(baseUrl) ?: throw Exception("Manga not found")
-        } else {
-            manga
-        }
-        val updatedChapters = if (fetchChapters) {
-            val chapterData = indexDeferred?.await() ?: throw Exception("Chapters not found")
-            buildChapters(manga.url, chapterData.index, dto?.type)
-        } else {
-            chapters
-        }
-        SMangaUpdate(updatedManga, updatedChapters)
+        val dto = fetchSeries().find { it.id == manga.url }
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) dto?.toSManga(baseUrl) ?: throw Exception("Manga not found") else manga
+            },
+            chapters = {
+                if (fetchChapters) buildChapters(manga.url, fetchChapterData().index, dto?.type) else chapters
+            },
+        )
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

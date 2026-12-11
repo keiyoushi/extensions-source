@@ -11,8 +11,6 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
@@ -43,17 +41,19 @@ abstract class ArknightsComics : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val name = comicName(manga.url)
-        val details = if (fetchDetails) async { fetchComics().first { it.name == name }.toSManga() } else null
-        val chapterList = if (fetchChapters) {
-            // row order differs between comics, so sort by the chapter number instead
-            async { fetchChapters(name).map { it.toSChapter() }.sortedByDescending { it.chapterNumber } }
-        } else {
-            null
-        }
-
-        SMangaUpdate(details?.await() ?: manga, chapterList?.await() ?: chapters)
+        return SMangaUpdate(
+            manga = { if (fetchDetails) fetchComics().first { it.name == name }.toSManga() else manga },
+            chapters = {
+                if (fetchChapters) {
+                    // row order differs between comics, so sort by the chapter number instead
+                    fetchChapters(name).map { it.toSChapter() }.sortedByDescending { it.chapterNumber }
+                } else {
+                    chapters
+                }
+            },
+        )
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

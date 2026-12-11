@@ -141,46 +141,54 @@ abstract class Webnex :
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asDocument()
-        val details = SManga.create().apply {
-            url = manga.url
-            title = document.selectFirst("h1.series-title")!!.text()
-            thumbnailUrl = document.selectFirst(".series-top-cover img")?.absUrl("src")
-            author = document.select(".series-credits a[href*=author=]").joinToString { it.text() }.ifEmpty { null }
-            artist = document.select(".series-credits a[href*=artist=]").joinToString { it.text() }.ifEmpty { null }
-            // Every genre and tag, including those behind the tag cloud's "+N more"
-            val tags = document.extractNextJs<TagsDto> { it is JsonObject && "genres" in it && "tags" in it }!!
-            genres = (document.select(".series-badges a[href*=kind=], .series-badges a[href*=demographic=]").map { it.text() } + tags.genres + tags.tags)
-                .distinct()
-            status = when (document.selectFirst(".series-badges li:has(.dot)")?.text()?.lowercase()) {
-                "ongoing" -> SManga.Status.ONGOING
-                "completed" -> SManga.Status.COMPLETED
-                "hiatus" -> SManga.Status.ON_HIATUS
-                "dropped" -> SManga.Status.CANCELLED
-                else -> SManga.Status.UNKNOWN
-            }
-            // Year, original language and content rating; type and demographic are in genres
-            val facts = document.select(".series-badges > li:not(:has(.dot, a[href*=kind=], a[href*=demographic=]))").map { it.text() }
-            description = MarkdownDescription.Builder().apply {
-                rating(document.selectFirst(".cover-score strong")?.text()?.toDoubleOrNull())
-                info(*facts.toTypedArray())
-                document.select(".series-desc p").forEach { description(it) }
-                altTitles(document.select(".series-alt-name").map { it.text() }.filter { it != title }.distinct())
-                links(document.select(".tracker-row a").map { it.attr("title") to it.absUrl("href") })
-            }.build()
-        }
-        if (!fetchChapters) return SMangaUpdate(details, chapters)
+        return SMangaUpdate(
+            manga = {
+                SManga.create().apply {
+                    url = manga.url
+                    title = document.selectFirst("h1.series-title")!!.text()
+                    thumbnailUrl = document.selectFirst(".series-top-cover img")?.absUrl("src")
+                    author = document.select(".series-credits a[href*=author=]").joinToString { it.text() }.ifEmpty { null }
+                    artist = document.select(".series-credits a[href*=artist=]").joinToString { it.text() }.ifEmpty { null }
+                    // Every genre and tag, including those behind the tag cloud's "+N more"
+                    val tags = document.extractNextJs<TagsDto> { it is JsonObject && "genres" in it && "tags" in it }!!
+                    genres = (document.select(".series-badges a[href*=kind=], .series-badges a[href*=demographic=]").map { it.text() } + tags.genres + tags.tags)
+                        .distinct()
+                    status = when (document.selectFirst(".series-badges li:has(.dot)")?.text()?.lowercase()) {
+                        "ongoing" -> SManga.Status.ONGOING
+                        "completed" -> SManga.Status.COMPLETED
+                        "hiatus" -> SManga.Status.ON_HIATUS
+                        "dropped" -> SManga.Status.CANCELLED
+                        else -> SManga.Status.UNKNOWN
+                    }
+                    // Year, original language and content rating; type and demographic are in genres
+                    val facts = document.select(".series-badges > li:not(:has(.dot, a[href*=kind=], a[href*=demographic=]))").map { it.text() }
+                    description = MarkdownDescription.Builder().apply {
+                        rating(document.selectFirst(".cover-score strong")?.text()?.toDoubleOrNull())
+                        info(*facts.toTypedArray())
+                        document.select(".series-desc p").forEach { description(it) }
+                        altTitles(document.select(".series-alt-name").map { it.text() }.filter { it != title }.distinct())
+                        links(document.select(".tracker-row a").map { it.attr("title") to it.absUrl("href") })
+                    }.build()
+                }
+            },
+            chapters = {
+                if (!fetchChapters) {
+                    chapters
+                } else {
+                    val lastPage = document.select(".pagination-page a[href$=#chapters]").mapNotNull { it.text().toIntOrNull() }.maxOrNull() ?: 1
+                    val mangaUrl = getMangaUrl(manga).toHttpUrl()
+                    val otherPages = coroutineScope {
+                        (2..lastPage).map { page ->
+                            async { client.get(mangaUrl.newBuilder().addQueryParameter("page", page.toString()).build(), Fetch.DOCUMENT).asDocument() }
+                        }.awaitAll()
+                    }
 
-        val lastPage = document.select(".pagination-page a[href$=#chapters]").mapNotNull { it.text().toIntOrNull() }.maxOrNull() ?: 1
-        val mangaUrl = getMangaUrl(manga).toHttpUrl()
-        val otherPages = coroutineScope {
-            (2..lastPage).map { page ->
-                async { client.get(mangaUrl.newBuilder().addQueryParameter("page", page.toString()).build(), Fetch.DOCUMENT).asDocument() }
-            }.awaitAll()
-        }
-
-        // Dropdown uploads only have a relative time, so keep the date estimated when they were first seen.
-        val knownDates = chapters.associate { it.url to it.dateUpload }
-        return SMangaUpdate(details, (listOf(document) + otherPages).flatMap { parseChapters(it, knownDates) })
+                    // Dropdown uploads only have a relative time, so keep the date estimated when they were first seen.
+                    val knownDates = chapters.associate { it.url to it.dateUpload }
+                    (listOf(document) + otherPages).flatMap { parseChapters(it, knownDates) }
+                }
+            },
+        )
     }
 
     // Each row is one chapter: the upload the site picked, plus the other groups' uploads in its dropdown.

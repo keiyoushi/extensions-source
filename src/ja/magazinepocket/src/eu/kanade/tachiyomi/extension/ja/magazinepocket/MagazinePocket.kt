@@ -20,8 +20,6 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.sha256
 import keiyoushi.utils.sha512
 import keiyoushi.utils.string
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -133,54 +131,47 @@ abstract class MagazinePocket :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val titleId = manga.url.substringAfterLast("/") // for old url compatibility
-        val title = async {
-            val url = "$apiUrl/title/list".toHttpUrl().newBuilder()
-                .addQueryParameter("title_id_list", titleId)
-                .build()
-            hashedGet(url).parseAs<DetailResponse>().titleList.first()
-        }
-
-        val details = async {
-            if (!fetchDetails) return@async manga
-            val result = title.await()
-            if (result.genreIdList.isNullOrEmpty()) return@async result.toSManga(emptyList())
-            val url = "$apiUrl/genre/list".toHttpUrl().newBuilder()
-                .addQueryParameter("genre_id_list", result.genreIdList.joinToString(","))
-                .build()
-
-            val genres = hashedGet(url).parseAs<GenreListResponse>().genreList.map { it.genreName }
-            result.toSManga(genres)
-        }
+        val titleUrl = "$apiUrl/title/list".toHttpUrl().newBuilder()
+            .addQueryParameter("title_id_list", titleId)
+            .build()
+        val title = hashedGet(titleUrl).parseAs<DetailResponse>().titleList.first()
 
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            val episodeIds = title.await().episodeIdList
-            if (episodeIds.isNullOrEmpty()) return@async emptyList()
-
-            val clientId = getClientId()
-            val episodes = mutableListOf<Episode>()
-            for (ids in episodeIds.chunked(50)) {
-                val episodeIdList = ids.joinToString(",")
-                val body = FormBody.Builder()
-                    .add("episode_id_list", episodeIdList)
+        return SMangaUpdate(
+            manga = details@{
+                if (!fetchDetails) return@details manga
+                if (title.genreIdList.isNullOrEmpty()) return@details title.toSManga(emptyList())
+                val url = "$apiUrl/genre/list".toHttpUrl().newBuilder()
+                    .addQueryParameter("genre_id_list", title.genreIdList.joinToString(","))
                     .build()
 
-                episodes += client.post("$apiUrl/episode/list", hashedHeaders(mapOf("episode_id_list" to episodeIdList), clientId), Fetch.XHR, body)
-                    .parseAs<EpisodeListResponse>().episodeList
-            }
+                val genres = hashedGet(url).parseAs<GenreListResponse>().genreList.map { it.genreName }
+                title.toSManga(genres)
+            },
+            chapters = chapterList@{
+                if (!fetchChapters) return@chapterList chapters
+                val episodeIds = title.episodeIdList
+                if (episodeIds.isNullOrEmpty()) return@chapterList emptyList()
 
-            episodes
-                .filter { !hideLocked || !it.isLocked }
-                .map { it.toSChapter() }
-                .reversed()
-        }
+                val clientId = getClientId()
+                val episodes = mutableListOf<Episode>()
+                for (ids in episodeIds.chunked(50)) {
+                    val episodeIdList = ids.joinToString(",")
+                    val body = FormBody.Builder()
+                        .add("episode_id_list", episodeIdList)
+                        .build()
 
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
+                    episodes += client.post("$apiUrl/episode/list", hashedHeaders(mapOf("episode_id_list" to episodeIdList), clientId), Fetch.XHR, body)
+                        .parseAs<EpisodeListResponse>().episodeList
+                }
+
+                episodes
+                    .filter { !hideLocked || !it.isLocked }
+                    .map { it.toSChapter() }
+                    .reversed()
+            },
         )
     }
 

@@ -18,8 +18,6 @@ import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -104,28 +102,30 @@ abstract class YnJn :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, true)
-        val details = async {
-            if (!fetchDetails) return@async manga
-            client.get("$apiUrl/book/${manga.url}", Fetch.XHR).parseAs<TitleDetails>().data.book!!.toSManga()
-        }
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    client.get("$apiUrl/book/${manga.url}", Fetch.XHR).parseAs<TitleDetails>().data.book!!.toSManga()
+                } else {
+                    manga
+                }
+            },
+            chapters = {
+                if (fetchChapters) {
+                    val url = "$apiUrl/title/${manga.url}/episode".toHttpUrl().newBuilder()
+                        .addQueryParameter("isGetAll", "true")
+                        .build()
 
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            val url = "$apiUrl/title/${manga.url}/episode".toHttpUrl().newBuilder()
-                .addQueryParameter("isGetAll", "true")
-                .build()
-
-            client.get(url, Fetch.XHR).parseAs<ChapterDetails>().data.episodes
-                .filter { !hideLocked || !it.isLocked }
-                .map { it.toSChapter(manga.url) }
-                .reversed()
-        }
-
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
+                    client.get(url, Fetch.XHR).parseAs<ChapterDetails>().data.episodes
+                        .filter { !hideLocked || !it.isLocked }
+                        .map { it.toSChapter(manga.url) }
+                        .reversed()
+                } else {
+                    chapters
+                }
+            },
         )
     }
 

@@ -18,8 +18,6 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
 import okhttp3.HttpUrl
@@ -161,45 +159,29 @@ abstract class WebdexScans :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val seriesDeferred = if (fetchDetails) {
-            async {
-                val url = "$supabaseUrl/series".toHttpUrl().newBuilder()
-                    .addQueryParameter("id", "eq.${manga.url}")
-                    .addQueryParameter("select", "*,genres(name)")
-                    .build()
-                client.get(url, supabaseHeaders, Fetch.XHR).parseAs<List<SeriesInfo>>().firstOrNull()
-            }
-        } else {
-            null
-        }
+    ): SMangaUpdate = SMangaUpdate(
+        manga = details@{
+            if (!fetchDetails) return@details manga
+            val url = "$supabaseUrl/series".toHttpUrl().newBuilder()
+                .addQueryParameter("id", "eq.${manga.url}")
+                .addQueryParameter("select", "*,genres(name)")
+                .build()
+            client.get(url, supabaseHeaders, Fetch.XHR).parseAs<List<SeriesInfo>>().firstOrNull()?.toSManga(baseUrl) ?: manga
+        },
+        chapters = chapters@{
+            if (!fetchChapters) return@chapters chapters
+            val url = "$supabaseUrl/chapters".toHttpUrl().newBuilder()
+                .addQueryParameter("series_id", "eq.${manga.url}")
+                .addQueryParameter("select", "id,chapter_number,title,slug,created_at,is_premium,free_at,series(slug)")
+                .addQueryParameter("order", "chapter_number.desc")
+                .build()
+            val chapterInfos = client.get(url, supabaseHeaders, Fetch.XHR).parseAs<List<ChapterInfo>>()
+            if (chapterInfos.isEmpty()) return@chapters emptyList()
 
-        val chaptersDeferred = if (fetchChapters) {
-            async {
-                val url = "$supabaseUrl/chapters".toHttpUrl().newBuilder()
-                    .addQueryParameter("series_id", "eq.${manga.url}")
-                    .addQueryParameter("select", "id,chapter_number,title,slug,created_at,is_premium,free_at,series(slug)")
-                    .addQueryParameter("order", "chapter_number.desc")
-                    .build()
-                client.get(url, supabaseHeaders, Fetch.XHR).parseAs<List<ChapterInfo>>()
-            }
-        } else {
-            null
-        }
+            val seriesSlug = chapterInfos.first().seriesSlug
+                ?: manga.memo["slug"]?.string
+                ?: throw Exception("Failed to resolve series slug (try refreshing)")
 
-        val series = seriesDeferred?.await()
-        val chapterInfos = chaptersDeferred?.await()
-
-        val seriesSlug = series?.slug
-            ?: chapterInfos?.firstOrNull()?.seriesSlug
-            ?: manga.memo["slug"]?.string
-            ?: throw Exception("Failed to resolve series slug (try refreshing)")
-
-        val newManga = (series?.toSManga(baseUrl) ?: manga).apply {
-            updateSeriesSlug(seriesSlug)
-        }
-
-        val updatedChapters = if (fetchChapters && chapterInfos != null) {
             val showPremium = preferences.getBoolean(PREF_SHOW_PREMIUM, false)
             val filtered = if (showPremium) {
                 chapterInfos
@@ -207,15 +189,8 @@ abstract class WebdexScans :
                 chapterInfos.filterNot { it.isPremium() }
             }
             filtered.map { it.toSChapter(seriesSlug) }
-        } else {
-            chapters
-        }
-
-        SMangaUpdate(
-            manga = newManga,
-            chapters = updatedChapters,
-        )
-    }
+        },
+    )
 
     // =============================== Pages ===============================
 

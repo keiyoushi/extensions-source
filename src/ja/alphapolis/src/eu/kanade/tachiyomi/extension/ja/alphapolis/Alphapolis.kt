@@ -23,8 +23,6 @@ import keiyoushi.utils.int
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.readUShortLittleEndian
 import keiyoushi.utils.toJsonRequestBody
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
 import okhttp3.HttpUrl.Builder
@@ -99,9 +97,9 @@ abstract class Alphapolis :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val mangas = async {
-            if (!fetchDetails) return@async manga
+    ): SMangaUpdate = SMangaUpdate(
+        manga = manga@{
+            if (!fetchDetails) return@manga manga
             val document = client.get(getMangaUrl(manga), desktopHeaders, Fetch.DOCUMENT).asJsoup()
             SManga.create().apply {
                 title = document.selectFirst(".manga-detail-description > .title > h1")!!.text()
@@ -122,22 +120,16 @@ abstract class Alphapolis :
                 }
                 thumbnailUrl = document.selectFirst(".manga-bigbanner img")?.absUrl("src")
             }
-        }
-
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
+        },
+        chapters = chapters@{
+            if (!fetchChapters) return@chapters chapters
             val mangaId = (baseUrl + manga.url).toHttpUrl().pathSegments.last().toInt()
             val body = ChapterRequestBody(mangaId).toJsonRequestBody()
             val result = client.post("$baseUrl/manga/official/episodes.json", xsrfHeaders(), Fetch.XHR, body).parseAs<ChapterResponse>()
             val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
             result.episodes.filter { !hideLocked || !it.isLocked }.map { it.toSChapter(baseUrl) }.reversed()
-        }
-
-        SMangaUpdate(
-            mangas.await(),
-            chapterList.await(),
-        )
-    }
+        },
+    )
 
     override fun getChapterUrl(chapter: SChapter): String {
         val mangaId = chapter.memo["mangaId"]?.int ?: throw Exception("Refresh Chapter List")

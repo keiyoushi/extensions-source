@@ -11,8 +11,6 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Entities
@@ -45,11 +43,10 @@ abstract class TibiuComics : MCCMS() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val chapterList = async { if (fetchChapters) fetchChapterList(manga) else chapters }
-        val details = super.getMangaUpdate(manga, chapters, fetchDetails, fetchChapters = false).manga()
-        SMangaUpdate(details, chapterList.await())
-    }
+    ): SMangaUpdate = SMangaUpdate(
+        manga = { super.getMangaUpdate(manga, chapters, fetchDetails, fetchChapters = false).manga() },
+        chapters = { if (fetchChapters) fetchChapterList(manga) else chapters },
+    )
 
     private suspend fun fetchChapterList(manga: SManga): List<SChapter> {
         val id = manga.url.substringAfterLast('/')

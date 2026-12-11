@@ -24,8 +24,6 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getObjectOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -170,32 +168,15 @@ abstract class DeviantArt :
         if (!manga.url.contains("/gallery/")) {
             val document = client.get(link, Fetch.DOCUMENT).asJsoup()
             return SMangaUpdate(
-                manga = parseArtDetails(document),
-                chapters = parseArtChapterList(document, link),
+                manga = { parseArtDetails(document) },
+                chapters = { parseArtChapterList(document, link) },
             )
         }
 
-        var updatedManga = manga
-        var updatedChapters = chapters
-
-        coroutineScope {
-            val mangaDeferred = if (fetchDetails) {
-                async { parseGalleryDetails(client.get(link, Fetch.DOCUMENT).asJsoup(), link) }
-            } else {
-                null
-            }
-
-            val chaptersDeferred = if (fetchChapters) {
-                async { fetchGalleryChapterList(manga) }
-            } else {
-                null
-            }
-
-            mangaDeferred?.let { updatedManga = it.await() }
-            chaptersDeferred?.let { updatedChapters = it.await() }
-        }
-
-        return SMangaUpdate(updatedManga, updatedChapters)
+        return SMangaUpdate(
+            manga = { if (fetchDetails) parseGalleryDetails(client.get(link, Fetch.DOCUMENT).asJsoup(), link) else manga },
+            chapters = { if (fetchChapters) fetchGalleryChapterList(manga) else chapters },
+        )
     }
 
     private fun parseGalleryDetails(document: Document, link: String): SManga {

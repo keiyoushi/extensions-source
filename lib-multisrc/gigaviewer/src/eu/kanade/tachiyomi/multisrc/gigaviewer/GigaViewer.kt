@@ -136,24 +136,28 @@ abstract class GigaViewer :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val seriesId = if (manga.url.startsWith("/")) fetchSeriesId(baseUrl + manga.url) else manga.url // for old url compatibility
         val series = fetchSeries(seriesId)
-        val details = series.toSManga()
 
-        if (!fetchChapters) return@coroutineScope SMangaUpdate(details, chapters)
-
-        val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        val hideUnavailable = preferences.getBoolean(HIDE_UNAVAILABLE_PREF_KEY, false)
-        val episodes = async { fetchReadableProducts(seriesId, "episode", series.episodes.totalCount) }
-        val volumes = async { fetchReadableProducts(seriesId, "volume", series.volumes.totalCount) }
-        val chapterList = (episodes.await() + volumes.await())
-            .filterNot { (hideLocked && it.isLocked) || (hideUnavailable && it.isUnavailable()) }
-            .map { it.toSChapter(it.isUnavailable()) }
-
-        SMangaUpdate(
-            details,
-            chapterList,
+        return SMangaUpdate(
+            manga = { series.toSManga() },
+            chapters = {
+                if (fetchChapters) {
+                    val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
+                    val hideUnavailable = preferences.getBoolean(HIDE_UNAVAILABLE_PREF_KEY, false)
+                    val products = coroutineScope {
+                        val episodes = async { fetchReadableProducts(seriesId, "episode", series.episodes.totalCount) }
+                        val volumes = async { fetchReadableProducts(seriesId, "volume", series.volumes.totalCount) }
+                        episodes.await() + volumes.await()
+                    }
+                    products
+                        .filterNot { (hideLocked && it.isLocked) || (hideUnavailable && it.isUnavailable()) }
+                        .map { it.toSChapter(it.isUnavailable()) }
+                } else {
+                    chapters
+                }
+            },
         )
     }
 

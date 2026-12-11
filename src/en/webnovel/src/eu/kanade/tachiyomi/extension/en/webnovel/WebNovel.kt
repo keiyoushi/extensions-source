@@ -14,8 +14,6 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -109,15 +107,10 @@ abstract class WebNovel : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate {
-        val (manga, chapters) = coroutineScope {
-            val mangaD = async { if (fetchDetails) getMangaDetails(manga) else manga }
-            val chaptersD = async { if (fetchChapters) getChapterList(manga) else chapters }
-            mangaD.await() to chaptersD.await()
-        }
-
-        return SMangaUpdate(manga, chapters)
-    }
+    ): SMangaUpdate = SMangaUpdate(
+        manga = { if (fetchDetails) getMangaDetails(manga) else manga },
+        chapters = { if (fetchChapters) getChapterList(manga) else chapters },
+    )
 
     private suspend fun getMangaDetails(manga: SManga): SManga {
         val response = client.get("$baseApiUrl/comic/getComicDetailPage?comicId=${manga.getId}", Fetch.XHR)

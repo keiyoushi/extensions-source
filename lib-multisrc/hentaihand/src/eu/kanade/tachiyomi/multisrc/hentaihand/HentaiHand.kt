@@ -19,8 +19,6 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
@@ -202,11 +200,10 @@ abstract class HentaiHand :
             )
         }
 
-        return coroutineScope {
-            val details = async { if (fetchDetails) client.get("$baseUrl/api/comics/$slug", Fetch.XHR).parseAs<MangaDetailsResponseDto>().toSMangaDetails() else manga }
-            val chapterList = async { if (fetchChapters) client.get("$baseUrl/api/comics/$slug/chapters", Fetch.XHR).parseAs<ChapterListResponseDto>().map { it.toSChapter(slug) } else chapters }
-            SMangaUpdate(details.await(), chapterList.await())
-        }
+        return SMangaUpdate(
+            manga = { if (fetchDetails) client.get("$baseUrl/api/comics/$slug", Fetch.XHR).parseAs<MangaDetailsResponseDto>().toSMangaDetails() else manga },
+            chapters = { if (fetchChapters) client.get("$baseUrl/api/comics/$slug/chapters", Fetch.XHR).parseAs<ChapterListResponseDto>().map { it.toSChapter(slug) } else chapters },
+        )
     }
 
     // Pages

@@ -214,63 +214,59 @@ abstract class Inkr :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         auth.ensureLoaded()
         val showPaid = preferences.getBoolean(SHOW_PAID_PREF_KEY, false)
-        val titleDeferred = async {
-            if (!fetchDetails && !fetchChapters) return@async null
-            fetchContentMap(listOf(manga.url), TITLE_DETAIL_FIELDS)[manga.url]
-                ?.parseAs<TitleDto>()
-                ?: throw Exception("Title not found")
-        }
+        val titleDto = fetchContentMap(listOf(manga.url), TITLE_DETAIL_FIELDS)[manga.url]
+            ?.parseAs<TitleDto>()
+            ?: throw Exception("Title not found")
 
-        val detailsDeferred = async {
-            if (!fetchDetails) return@async manga
-            val title = titleDeferred.await()!!
-            val image = title.thumbnailImage?.let { fetchNamedMap(listOf(it))[it]?.url }
-            val creators = fetchNamedMap(title.titleCreators.map { it.creator }.distinct())
-            val authors = title.titleCreators
-                .mapNotNull { creators[it.creator]?.name }
-                .distinct()
-                .joinToString()
-                .takeIf { it.isNotEmpty() }
-            val genres = fetchNamedMap(title.keyGenreList)
-            title.toSManga(
-                thumbnailUrl = image,
-                authors = authors,
-                genres = title.keyGenreList.mapNotNull { genres[it]?.name },
-            )
-        }
-
-        val chaptersDeferred = async {
-            if (!fetchChapters) return@async chapters
-            val title = titleDeferred.await()!!
-            if (title.chapterList.isEmpty()) return@async emptyList()
-
-            val chapterMap = coroutineScope {
-                title.chapterList.chunked(BATCH_SIZE).map { chunk ->
-                    async {
-                        fetchContentMap(chunk, CHAPTER_FIELDS).mapValues { (_, element) ->
-                            element.parseAs<ChapterDto>()
-                        }
-                    }
-                }.awaitAll()
-            }.flatMap { it.entries }.associate { it.key to it.value }
-
-            val isSubscriber = auth.isSubscriber
-            title.chapterList.mapNotNull { oid ->
-                val chapter = chapterMap[oid] ?: return@mapNotNull null
-                val accessible = chapter.isAccessible(isSubscriber)
-                if (!accessible && !showPaid) return@mapNotNull null
-                chapter.toSChapter(
-                    titleOid = title.oid,
-                    showPaidMarker = showPaid,
-                    isSubscriber = isSubscriber,
+        return SMangaUpdate(
+            manga = details@{
+                if (!fetchDetails) return@details manga
+                val title = titleDto
+                val image = title.thumbnailImage?.let { fetchNamedMap(listOf(it))[it]?.url }
+                val creators = fetchNamedMap(title.titleCreators.map { it.creator }.distinct())
+                val authors = title.titleCreators
+                    .mapNotNull { creators[it.creator]?.name }
+                    .distinct()
+                    .joinToString()
+                    .takeIf { it.isNotEmpty() }
+                val genres = fetchNamedMap(title.keyGenreList)
+                title.toSManga(
+                    thumbnailUrl = image,
+                    authors = authors,
+                    genres = title.keyGenreList.mapNotNull { genres[it]?.name },
                 )
-            }.sortedByDescending { it.chapterNumber }
-        }
+            },
+            chapters = chapterList@{
+                if (!fetchChapters) return@chapterList chapters
+                val title = titleDto
+                if (title.chapterList.isEmpty()) return@chapterList emptyList()
 
-        SMangaUpdate(detailsDeferred.await(), chaptersDeferred.await())
+                val chapterMap = coroutineScope {
+                    title.chapterList.chunked(BATCH_SIZE).map { chunk ->
+                        async {
+                            fetchContentMap(chunk, CHAPTER_FIELDS).mapValues { (_, element) ->
+                                element.parseAs<ChapterDto>()
+                            }
+                        }
+                    }.awaitAll()
+                }.flatMap { it.entries }.associate { it.key to it.value }
+
+                val isSubscriber = auth.isSubscriber
+                title.chapterList.mapNotNull { oid ->
+                    val chapter = chapterMap[oid] ?: return@mapNotNull null
+                    val accessible = chapter.isAccessible(isSubscriber)
+                    if (!accessible && !showPaid) return@mapNotNull null
+                    chapter.toSChapter(
+                        titleOid = title.oid,
+                        showPaidMarker = showPaid,
+                        isSubscriber = isSubscriber,
+                    )
+                }.sortedByDescending { it.chapterNumber }
+            },
+        )
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

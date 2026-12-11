@@ -21,8 +21,6 @@ import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.toJsonString
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
 import okhttp3.Headers
@@ -262,7 +260,7 @@ abstract class HeanCms :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         if (!manga.url.contains("#")) {
             throw Exception("The URL of the series has changed. Migrate from $name to $name to update the URL")
         }
@@ -270,14 +268,10 @@ abstract class HeanCms :
         val slug = manga.url.substringAfterLast("/").substringBefore("#")
         val seriesId = manga.url.substringAfterLast("#")
 
-        val mangaDeferred = async {
-            if (fetchDetails) fetchMangaDetails(slug, manga.memo[FORMAT_MEMO]?.stringOrNull) else manga
-        }
-        val chaptersDeferred = async {
-            if (fetchChapters) fetchChapters(seriesId, slug) else chapters
-        }
-
-        SMangaUpdate(mangaDeferred.await(), chaptersDeferred.await())
+        return SMangaUpdate(
+            manga = { if (fetchDetails) fetchMangaDetails(slug, manga.memo[FORMAT_MEMO]?.stringOrNull) else manga },
+            chapters = { if (fetchChapters) fetchChapters(seriesId, slug) else chapters },
+        )
     }
 
     private suspend fun fetchChapters(seriesId: String, seriesSlug: String): List<SChapter> {

@@ -164,11 +164,10 @@ abstract class LunarAnime :
     ): SMangaUpdate {
         val slug = manga.url.substringAfterLast("/")
 
-        return coroutineScope {
-            val details = async { if (fetchDetails) fetchMangaDetails(slug) else manga }
-            val chapterList = async { if (fetchChapters) fetchChapterList(slug) else chapters }
-            SMangaUpdate(manga = details.await(), chapters = chapterList.await())
-        }
+        return SMangaUpdate(
+            manga = { if (fetchDetails) fetchMangaDetails(slug) else manga },
+            chapters = { if (fetchChapters) fetchChapterList(slug) else chapters },
+        )
     }
 
     private suspend fun fetchMangaDetails(slug: String): SManga {

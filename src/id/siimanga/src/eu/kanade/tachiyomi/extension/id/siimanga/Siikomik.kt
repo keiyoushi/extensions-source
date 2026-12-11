@@ -21,8 +21,6 @@ import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -82,22 +80,29 @@ abstract class Siikomik :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val path = manga.path
         val comicUrl = comicUrl(path.slug())
         val page = getMangaUrl(manga)
-        val detailsDeferred = if (fetchDetails) async { client.get(comicUrl, Fetch.XHR.from(page)).parseAs<ComicDto>() } else null
-        val chaptersDeferred = if (fetchChapters) {
-            async {
-                client.get(comicUrl.newBuilder().addPathSegment("chapters").build(), Fetch.XHR.from(page))
-                    .parseAs<ChapterListDto>().items
-                    .filter { showLocked || !it.isLocked }
-                    .map { it.toSChapter(path) }
-            }
-        } else {
-            null
-        }
-        SMangaUpdate(detailsDeferred?.await()?.applyTo(manga, baseUrl) ?: manga, chaptersDeferred?.await() ?: chapters)
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    client.get(comicUrl, Fetch.XHR.from(page)).parseAs<ComicDto>().applyTo(manga, baseUrl)
+                } else {
+                    manga
+                }
+            },
+            chapters = {
+                if (fetchChapters) {
+                    client.get(comicUrl.newBuilder().addPathSegment("chapters").build(), Fetch.XHR.from(page))
+                        .parseAs<ChapterListDto>().items
+                        .filter { showLocked || !it.isLocked }
+                        .map { it.toSChapter(path) }
+                } else {
+                    chapters
+                }
+            },
+        )
     }
 
     override fun getMangaUrl(manga: SManga): String = baseUrl.toHttpUrl().resolve(manga.path)!!.toString()

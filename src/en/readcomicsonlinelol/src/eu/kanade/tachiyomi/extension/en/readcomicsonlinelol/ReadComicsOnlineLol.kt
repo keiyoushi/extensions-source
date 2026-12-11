@@ -94,13 +94,15 @@ abstract class ReadComicsOnlineLol : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val status = if (fetchDetails) async { getStatus(manga.url) } else null
+    ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val issues = document.extractNextJs<IssuesDto> { it is JsonObject && it["issues"] is JsonArray }!!.issues
-        SMangaUpdate(
-            document.series()!!.toSManga(status?.await() ?: manga.status),
-            issues.map { it.toSChapter(manga.url) },
+        return SMangaUpdate(
+            manga = {
+                val status = if (fetchDetails) getStatus(manga.url) else null
+                document.series()!!.toSManga(status ?: manga.status)
+            },
+            chapters = { issues.map { it.toSChapter(manga.url) } },
         )
     }
 

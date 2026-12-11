@@ -16,8 +16,6 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.sha256
 import keiyoushi.utils.sha512
 import keiyoushi.utils.string
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
 import okhttp3.Headers
@@ -115,50 +113,42 @@ abstract class CiaoPlus : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val titleId = manga.url.substringAfterLast("/") // for old url compatibility
-        val title = async {
-            val url = "$apiUrl/title/list".toHttpUrl().newBuilder()
-                .addQueryParameter("platform", "3")
-                .addQueryParameter("title_id_list", titleId)
-                .build()
-            hashedGet(url).parseAs<DetailResponse>().titleList.first()
-        }
+        val titleUrl = "$apiUrl/title/list".toHttpUrl().newBuilder()
+            .addQueryParameter("platform", "3")
+            .addQueryParameter("title_id_list", titleId)
+            .build()
+        val result = hashedGet(titleUrl).parseAs<DetailResponse>().titleList.first()
 
-        val details = async {
-            if (!fetchDetails) return@async manga
-            val result = title.await()
-            if (result.genreIdList.isNullOrEmpty()) return@async result.toSManga(emptyList())
+        return SMangaUpdate(
+            manga = manga@{
+                if (!fetchDetails) return@manga manga
+                if (result.genreIdList.isNullOrEmpty()) return@manga result.toSManga(emptyList())
 
-            val url = "$apiUrl/genre/list".toHttpUrl().newBuilder()
-                .addQueryParameter("platform", "3")
-                .addQueryParameter("genre_id_list", result.genreIdList.joinToString(","))
-                .build()
-            val genres = hashedGet(url).parseAs<GenreListResponse>().genreList?.map { it.genreName }.orEmpty()
-            result.toSManga(genres)
-        }
+                val url = "$apiUrl/genre/list".toHttpUrl().newBuilder()
+                    .addQueryParameter("platform", "3")
+                    .addQueryParameter("genre_id_list", result.genreIdList.joinToString(","))
+                    .build()
+                val genres = hashedGet(url).parseAs<GenreListResponse>().genreList?.map { it.genreName }.orEmpty()
+                result.toSManga(genres)
+            },
+            chapters = chapters@{
+                if (!fetchChapters) return@chapters chapters
+                if (result.episodeIdList.isNullOrEmpty()) return@chapters emptyList()
 
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            val result = title.await()
-            if (result.episodeIdList.isNullOrEmpty()) return@async emptyList()
+                val episodeIdList = result.episodeIdList.joinToString(",")
+                val body = FormBody.Builder()
+                    .add("platform", "3")
+                    .add("episode_id_list", episodeIdList)
+                    .build()
 
-            val episodeIdList = result.episodeIdList.joinToString(",")
-            val body = FormBody.Builder()
-                .add("platform", "3")
-                .add("episode_id_list", episodeIdList)
-                .build()
-
-            val params = mapOf("platform" to "3", "episode_id_list" to episodeIdList)
-            client.post("$apiUrl/episode/list", hashedHeaders(params), Fetch.XHR, body)
-                .parseAs<EpisodeListResponse>().episodeList
-                .map { it.toSChapter(result.titleName) }
-                .reversed()
-        }
-
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
+                val params = mapOf("platform" to "3", "episode_id_list" to episodeIdList)
+                client.post("$apiUrl/episode/list", hashedHeaders(params), Fetch.XHR, body)
+                    .parseAs<EpisodeListResponse>().episodeList
+                    .map { it.toSChapter(result.titleName) }
+                    .reversed()
+            },
         )
     }
 

@@ -78,41 +78,46 @@ abstract class TheWanderingInn :
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val comic = Comic.entries.first { it.url == manga.url }
-        if (!fetchChapters) return SMangaUpdate(comic.toSManga(), chapters)
+        return SMangaUpdate(
+            manga = { comic.toSManga() },
+            chapters = {
+                if (!fetchChapters) {
+                    chapters
+                } else {
+                    val postsUrl = apiUrl("posts").newBuilder()
+                        .addQueryParameter("categories", comic.categoryId.toString())
+                        .addQueryParameter("_fields", "date_gmt,title,class_list")
+                        .build()
+                    val termsUrl = apiUrl(comic.taxonomy).newBuilder()
+                        .addQueryParameter("_fields", "id,name,slug")
+                        .build()
+                    val (terms, posts) = coroutineScope {
+                        val terms = async { fetchAll<TermDto>(termsUrl) }
+                        val posts = async { fetchAll<PostDto>(postsUrl) }
+                        terms.await() to posts.await()
+                    }
 
-        val postsUrl = apiUrl("posts").newBuilder()
-            .addQueryParameter("categories", comic.categoryId.toString())
-            .addQueryParameter("_fields", "date_gmt,title,class_list")
-            .build()
-        val termsUrl = apiUrl(comic.taxonomy).newBuilder()
-            .addQueryParameter("_fields", "id,name,slug")
-            .build()
-        val (terms, posts) = coroutineScope {
-            val terms = async { fetchAll<TermDto>(termsUrl) }
-            val posts = async { fetchAll<PostDto>(postsUrl) }
-            terms.await() to posts.await()
-        }
-
-        // Each page post is titled "<term name>: Page N"
-        val termsByName = terms.associateBy { it.name.unescape() }
-        val showLocked = preferences.getBoolean(PREF_SHOW_LOCKED, false)
-        val chapterList = posts
-            .groupBy { post -> termsByName[post.title.rendered.unescape().substringBefore(":").trim()] }
-            .mapNotNull { (term, pages) ->
-                if (term == null) return@mapNotNull null
-                val locked = pages.any { it.isLocked }
-                if (locked && !showLocked) return@mapNotNull null
-                val name = term.name.unescape()
-                SChapter.create().apply {
-                    url = "/${comic.termPath}/${term.slug}/"
-                    this.name = if (locked) "🔒 $name" else name
-                    dateUpload = pages.minOf { it.date }
-                    memo = buildJsonObject { put("id", term.id) }
+                    // Each page post is titled "<term name>: Page N"
+                    val termsByName = terms.associateBy { it.name.unescape() }
+                    val showLocked = preferences.getBoolean(PREF_SHOW_LOCKED, false)
+                    posts
+                        .groupBy { post -> termsByName[post.title.rendered.unescape().substringBefore(":").trim()] }
+                        .mapNotNull { (term, pages) ->
+                            if (term == null) return@mapNotNull null
+                            val locked = pages.any { it.isLocked }
+                            if (locked && !showLocked) return@mapNotNull null
+                            val name = term.name.unescape()
+                            SChapter.create().apply {
+                                url = "/${comic.termPath}/${term.slug}/"
+                                this.name = if (locked) "🔒 $name" else name
+                                dateUpload = pages.minOf { it.date }
+                                memo = buildJsonObject { put("id", term.id) }
+                            }
+                        }
+                        .sortedByDescending { it.dateUpload }
                 }
-            }
-            .sortedByDescending { it.dateUpload }
-
-        return SMangaUpdate(comic.toSManga(), chapterList)
+            },
+        )
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

@@ -23,8 +23,6 @@ import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.readUShortLittleEndian
 import keiyoushi.utils.string
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -59,41 +57,37 @@ abstract class AlphaManga :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        val mangas = async {
-            if (!fetchDetails) return@async manga
-            val document = client.get(getMangaUrl(manga), desktopHeaders, Fetch.DOCUMENT).asJsoup()
-            SManga.create().apply {
-                title = document.selectFirst("h1.c-h1")!!.text()
-                author = document.select("h3.p-manga-detail__about-label")
-                    .filter { it.text().contains("Author") }
-                    .joinToString { it.text().substringBeforeLast("/").trim() }
-                artist = document.select("h3.p-manga-detail__about-label")
-                    .filter { it.text().contains("Illustrator") }
-                    .joinToString { it.text().substringBeforeLast("/").trim() }
-                description = document.selectFirst("p.p-manga-detail__about-overview-text")?.text()
-                genres = document.select(".p-manga-detail__tags .c-tag").map { it.text() }
-                status = when (document.selectFirst(".p-manga-detail__status p")?.text()) {
-                    "Ongoing" -> SManga.Status.ONGOING
-                    "Completed" -> SManga.Status.COMPLETED
-                    "Suspended" -> SManga.Status.ON_HIATUS
-                    else -> SManga.Status.UNKNOWN
+        return SMangaUpdate(
+            manga = details@{
+                if (!fetchDetails) return@details manga
+                val document = client.get(getMangaUrl(manga), desktopHeaders, Fetch.DOCUMENT).asJsoup()
+                SManga.create().apply {
+                    title = document.selectFirst("h1.c-h1")!!.text()
+                    author = document.select("h3.p-manga-detail__about-label")
+                        .filter { it.text().contains("Author") }
+                        .joinToString { it.text().substringBeforeLast("/").trim() }
+                    artist = document.select("h3.p-manga-detail__about-label")
+                        .filter { it.text().contains("Illustrator") }
+                        .joinToString { it.text().substringBeforeLast("/").trim() }
+                    description = document.selectFirst("p.p-manga-detail__about-overview-text")?.text()
+                    genres = document.select(".p-manga-detail__tags .c-tag").map { it.text() }
+                    status = when (document.selectFirst(".p-manga-detail__status p")?.text()) {
+                        "Ongoing" -> SManga.Status.ONGOING
+                        "Completed" -> SManga.Status.COMPLETED
+                        "Suspended" -> SManga.Status.ON_HIATUS
+                        else -> SManga.Status.UNKNOWN
+                    }
+                    thumbnailUrl = document.selectFirst("img.p-manga-detail__banner-image")?.absUrl("src")
                 }
-                thumbnailUrl = document.selectFirst("img.p-manga-detail__banner-image")?.absUrl("src")
-            }
-        }
-
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            client.get("$baseUrl/manga/${manga.url}/episodes.json", Fetch.XHR).parseAs<ChapterResponse>().episodes
-                .filter { !hideLocked || !it.isLocked }
-                .map { it.toSChapter(manga.url) }
-        }
-
-        SMangaUpdate(
-            mangas.await(),
-            chapterList.await(),
+            },
+            chapters = episodes@{
+                if (!fetchChapters) return@episodes chapters
+                client.get("$baseUrl/manga/${manga.url}/episodes.json", Fetch.XHR).parseAs<ChapterResponse>().episodes
+                    .filter { !hideLocked || !it.isLocked }
+                    .map { it.toSChapter(manga.url) }
+            },
         )
     }
 

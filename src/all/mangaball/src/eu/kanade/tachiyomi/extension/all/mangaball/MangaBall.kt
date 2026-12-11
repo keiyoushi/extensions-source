@@ -22,8 +22,6 @@ import keiyoushi.utils.getString
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonString
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Call
 import okhttp3.Callback
@@ -200,27 +198,14 @@ abstract class MangaBall :
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val titleId = manga.memo.getStringOrNull("id")
+        // Entries saved by older versions have no id in memo, so one details fetch is needed to
+        // resolve it. Returning that manga persists the id, saving the fetch on later refreshes.
+        val resolved = if (titleId == null) getMangaDetails(manga.url) else null
 
-        return if (fetchChapters && titleId != null) {
-            coroutineScope {
-                val mangaDeferred = async { if (fetchDetails) getMangaDetails(titleId) else manga }
-                val chaptersDeferred = async { getChapterList(titleId) }
-
-                SMangaUpdate(mangaDeferred.await(), chaptersDeferred.await())
-            }
-        } else {
-            // Entries saved by older versions have no id in memo, so one details fetch is needed to
-            // resolve it. Returning that manga persists the id, saving the fetch on later refreshes.
-            val updatedManga = if (titleId == null || fetchDetails) getMangaDetails(titleId ?: manga.url) else manga
-
-            val updatedChapters = if (fetchChapters) {
-                getChapterList(updatedManga.memo.getString("id"))
-            } else {
-                chapters
-            }
-
-            SMangaUpdate(updatedManga, updatedChapters)
-        }
+        return SMangaUpdate(
+            manga = { resolved ?: if (fetchDetails) getMangaDetails(manga.memo.getString("id")) else manga },
+            chapters = { if (fetchChapters) getChapterList(titleId ?: resolved!!.memo.getString("id")) else chapters },
+        )
     }
 
     private suspend fun getChapterList(titleId: String): List<SChapter> {

@@ -17,8 +17,6 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
 import okhttp3.Headers
@@ -113,19 +111,21 @@ abstract class MeTruyen18 : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val page = async {
-            val url = getMangaUrl(manga).toHttpUrl().newBuilder().addQueryParameter("order", "desc").build()
-            client.get(url, Fetch.DOCUMENT).asJsoup()
-        }
-        val chapterList = async { if (fetchChapters) fetchChapterList(manga) else null }
-        val document = page.await()
+    ): SMangaUpdate {
+        val url = getMangaUrl(manga).toHttpUrl().newBuilder().addQueryParameter("order", "desc").build()
+        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         val dates = document.select(".chapter-list a[data-chapter-id]").associate {
             it.attr("data-chapter-id") to parseRelativeDate(it.selectFirst("time")?.text())
         }
-        SMangaUpdate(
-            parseDetails(document).apply { url = manga.url },
-            chapterList.await()?.map { it.toSChapter(dates[it.id.toString()] ?: 0L) } ?: chapters,
+        return SMangaUpdate(
+            manga = { parseDetails(document).apply { this.url = manga.url } },
+            chapters = {
+                if (fetchChapters) {
+                    fetchChapterList(manga).map { it.toSChapter(dates[it.id.toString()] ?: 0L) }
+                } else {
+                    chapters
+                }
+            },
         )
     }
 

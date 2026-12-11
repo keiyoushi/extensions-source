@@ -20,8 +20,6 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
@@ -84,19 +82,18 @@ abstract class PhiliaScans :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val detailsDeferred = async {
-            if (!fetchDetails) return@async manga
-            client.get("$apiUrl/manga/${manga.url}", Fetch.XHR).parseAs<DetailsResponse>().toSManga(baseUrl).apply {
-                url = manga.url
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (fetchDetails) {
+                client.get("$apiUrl/manga/${manga.url}", Fetch.XHR).parseAs<DetailsResponse>().toSManga(baseUrl).apply {
+                    url = manga.url
+                }
+            } else {
+                manga
             }
-        }
-        val chaptersDeferred = async {
-            if (!fetchChapters) return@async chapters
-            getChapterList(manga.url)
-        }
-        SMangaUpdate(detailsDeferred.await(), chaptersDeferred.await())
-    }
+        },
+        chapters = { if (fetchChapters) getChapterList(manga.url) else chapters },
+    )
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/series/${manga.url}"
 

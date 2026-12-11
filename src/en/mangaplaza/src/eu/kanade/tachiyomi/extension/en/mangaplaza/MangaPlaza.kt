@@ -81,62 +81,60 @@ abstract class MangaPlaza :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val details = async {
-            if (!fetchDetails) return@async manga
-            val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-            SManga.create().apply {
-                title = document.selectFirst(".detailBlock h1")!!.text()
-                author = document.select(".detailBlock .authorName a").joinToString { it.text() }
-                description = document.selectFirst(".titleInfo .storytext")?.textOrNull()
-                genres = document.select(".titleInfo .infoList a[href*=genre]").map { it.text() }
-                val label = document.selectFirst(".detailTopBlock .number")?.textOrNull()?.lowercase().orEmpty()
-                status = when {
-                    label.startsWith("ongoing") -> SManga.Status.ONGOING
-                    label.startsWith("complete") -> SManga.Status.COMPLETED
-                    else -> SManga.Status.UNKNOWN
-                }
-                thumbnailUrl = document.selectFirst(".detailBlock .thumBlock img")?.absUrl("src")
-            }
-        }
-
+    ): SMangaUpdate {
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            val listUrl = "$apiUrl/title/content_list".toHttpUrl().newBuilder()
-                .addQueryParameter("title_id", manga.url)
-                .addQueryParameter("order", "down")
+        return SMangaUpdate(
+            manga = details@{
+                if (!fetchDetails) return@details manga
+                val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+                SManga.create().apply {
+                    title = document.selectFirst(".detailBlock h1")!!.text()
+                    author = document.select(".detailBlock .authorName a").joinToString { it.text() }
+                    description = document.selectFirst(".titleInfo .storytext")?.textOrNull()
+                    genres = document.select(".titleInfo .infoList a[href*=genre]").map { it.text() }
+                    val label = document.selectFirst(".detailTopBlock .number")?.textOrNull()?.lowercase().orEmpty()
+                    status = when {
+                        label.startsWith("ongoing") -> SManga.Status.ONGOING
+                        label.startsWith("complete") -> SManga.Status.COMPLETED
+                        else -> SManga.Status.UNKNOWN
+                    }
+                    thumbnailUrl = document.selectFirst(".detailBlock .thumBlock img")?.absUrl("src")
+                }
+            },
+            chapters = chapterList@{
+                if (!fetchChapters) return@chapterList chapters
+                val listUrl = "$apiUrl/title/content_list".toHttpUrl().newBuilder()
+                    .addQueryParameter("title_id", manga.url)
+                    .addQueryParameter("order", "down")
 
-            val firstPage = client.get(listUrl.setQueryParameter("page", "1").build(), Fetch.XHR).parseAs<ApiResponse<ContentList>>().data
-            val lastPage = Jsoup.parseBodyFragment(firstPage.htmlPage).select("a[data-page]").maxOfOrNull { it.attr("data-page").toInt() } ?: 1
-            val otherPages = (2..lastPage).map { page ->
-                val pageUrl = listUrl.setQueryParameter("page", page.toString()).build()
-                async { client.get(pageUrl, Fetch.XHR).parseAs<ApiResponse<ContentList>>().data }
-            }
+                val firstPage = client.get(listUrl.setQueryParameter("page", "1").build(), Fetch.XHR).parseAs<ApiResponse<ContentList>>().data
+                val lastPage = Jsoup.parseBodyFragment(firstPage.htmlPage).select("a[data-page]").maxOfOrNull { it.attr("data-page").toInt() } ?: 1
+                val otherPages = coroutineScope {
+                    (2..lastPage).map { page ->
+                        val pageUrl = listUrl.setQueryParameter("page", page.toString()).build()
+                        async { client.get(pageUrl, Fetch.XHR).parseAs<ApiResponse<ContentList>>().data }
+                    }.awaitAll()
+                }
 
-            (listOf(firstPage) + otherPages.awaitAll()).flatMap { page ->
-                Jsoup.parseBodyFragment(page.htmlContent).select("ul.detailBox > li:not(:has(.nextUpdateBlock))").mapNotNull {
-                    val isLocked = it.selectFirst(".btnBox a[href*=/reader/]:not([href*=/preview/])") == null
-                    if (hideLocked && isLocked) return@mapNotNull null
-                    val isPreview = isLocked && it.selectFirst(".btnBox a[href*=/preview/]") != null
-                    SChapter.create().apply {
-                        url = it.id().removePrefix("_content_area_")
-                        name = when {
-                            !isLocked -> ""
-                            isPreview -> "🔒 (Preview) "
-                            else -> "🔒 "
-                        } + it.selectFirst(".titleName")!!.text()
-                        memo = buildJsonObject {
-                            put("preview", isPreview)
+                (listOf(firstPage) + otherPages).flatMap { page ->
+                    Jsoup.parseBodyFragment(page.htmlContent).select("ul.detailBox > li:not(:has(.nextUpdateBlock))").mapNotNull {
+                        val isLocked = it.selectFirst(".btnBox a[href*=/reader/]:not([href*=/preview/])") == null
+                        if (hideLocked && isLocked) return@mapNotNull null
+                        val isPreview = isLocked && it.selectFirst(".btnBox a[href*=/preview/]") != null
+                        SChapter.create().apply {
+                            url = it.id().removePrefix("_content_area_")
+                            name = when {
+                                !isLocked -> ""
+                                isPreview -> "🔒 (Preview) "
+                                else -> "🔒 "
+                            } + it.selectFirst(".titleName")!!.text()
+                            memo = buildJsonObject {
+                                put("preview", isPreview)
+                            }
                         }
                     }
                 }
-            }
-        }
-
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
+            },
         )
     }
 

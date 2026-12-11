@@ -16,8 +16,6 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -76,16 +74,17 @@ abstract class MangaMukai : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val id = mangaId(manga)
-        val details = async {
-            if (fetchDetails) client.get("$apiUrl/manga/$id", Fetch.XHR).parseAs<DetailsDto>().toSManga(manga.url) else manga
-        }
-        val chapterList = async {
-            if (fetchChapters) client.get("$apiUrl/series/$id/chapters", Fetch.XHR).parseAs<ChaptersDto>().chapters.asReversed().map { it.toSChapter() } else chapters
-        }
-
-        SMangaUpdate(details.await().apply { memo = buildJsonObject { put(MANGA_ID, id) } }, chapterList.await())
+        return SMangaUpdate(
+            manga = {
+                val details = if (fetchDetails) client.get("$apiUrl/manga/$id", Fetch.XHR).parseAs<DetailsDto>().toSManga(manga.url) else manga
+                details.apply { memo = buildJsonObject { put(MANGA_ID, id) } }
+            },
+            chapters = {
+                if (fetchChapters) client.get("$apiUrl/series/$id/chapters", Fetch.XHR).parseAs<ChaptersDto>().chapters.asReversed().map { it.toSChapter() } else chapters
+            },
+        )
     }
 
     override fun getChapterUrl(chapter: SChapter): String = if (chapter.url.startsWith("/")) baseUrl + chapter.url else "$baseUrl/read/${chapter.url}"

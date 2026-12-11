@@ -14,8 +14,6 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.toJsonString
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -75,27 +73,26 @@ abstract class MangaTime : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val mangaUrl = getMangaUrl(manga).toHttpUrl()
         val mangaPath = mangaUrl.encodedPath
 
-        val mangaDeferred = async {
-            if (!fetchDetails) return@async manga
-            trpcQuery<SeriesSlug, SeriesDto>(
-                "content.getSeriesBySlug",
-                SeriesSlug(mangaUrl.pathSegments[1]),
-            ).toSManga()
-        }
-
-        val chaptersDeferred = async {
-            if (!fetchChapters) return@async chapters
-            trpcQuery<ChaptersQuery, ChaptersDto>(
-                "content.getChapters",
-                ChaptersQuery(mangaUrl.fragment!!, -1),
-            ).chapters.map { it.toSChapter(mangaPath) }
-        }
-
-        SMangaUpdate(mangaDeferred.await(), chaptersDeferred.await())
+        return SMangaUpdate(
+            manga = manga@{
+                if (!fetchDetails) return@manga manga
+                trpcQuery<SeriesSlug, SeriesDto>(
+                    "content.getSeriesBySlug",
+                    SeriesSlug(mangaUrl.pathSegments[1]),
+                ).toSManga()
+            },
+            chapters = chapters@{
+                if (!fetchChapters) return@chapters chapters
+                trpcQuery<ChaptersQuery, ChaptersDto>(
+                    "content.getChapters",
+                    ChaptersQuery(mangaUrl.fragment!!, -1),
+                ).chapters.map { it.toSChapter(mangaPath) }
+            },
+        )
     }
 
     // Pages

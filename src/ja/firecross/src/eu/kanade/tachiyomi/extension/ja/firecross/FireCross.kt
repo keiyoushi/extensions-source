@@ -101,44 +101,46 @@ abstract class FireCross :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val seriesUrl = (baseUrl + manga.url).toHttpUrl().newBuilder().addQueryParameter("sort", "latest").build()
         val firstPage = client.get(seriesUrl, Fetch.DOCUMENT).asJsoup()
         val details = parseDetails(firstPage)
 
-        if (!fetchChapters) return@coroutineScope SMangaUpdate(details, chapters)
+        if (!fetchChapters) return SMangaUpdate(details, chapters)
 
         val lastPage = firstPage.select("ul.ebookSeries_paginationLinks a").mapNotNull {
             it.absUrl("href").toHttpUrl().queryParameter("page")?.toIntOrNull()
         }.maxOrNull() ?: 1
 
-        val otherPages = (2..lastPage).map { page ->
-            async { client.get(seriesUrl.newBuilder().addQueryParameter("page", page.toString()).build(), Fetch.DOCUMENT).asJsoup() }
-        }
-
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        val chapterList = (listOf(firstPage) + otherPages.awaitAll()).flatMap {
-            it.select("div.shop-item--episode").mapNotNull { element ->
-                val token = element.selectFirst("form[data-api=reader] input[name=_token]")?.attr("value")
-                val isLocked = token == null
-                if (hideLocked && isLocked) return@mapNotNull null
+        return SMangaUpdate(
+            manga = details,
+            chapters = {
+                val otherPages = coroutineScope {
+                    (2..lastPage).map { page ->
+                        async { client.get(seriesUrl.newBuilder().addQueryParameter("page", page.toString()).build(), Fetch.DOCUMENT).asJsoup() }
+                    }.awaitAll()
+                }
 
-                val title = element.selectFirst("span.shop-item-info-name")!!.text()
-                val releaseDate = element.selectFirst("span.shop-item-info-release")?.textOrNull()?.substringAfter("公開：")
-                SChapter.create().apply {
-                    url = element.attr("data-id")
-                    name = if (isLocked) "🔒 $title" else title
-                    dateUpload = dateFormat.tryParseDate(releaseDate)
-                    memo = buildJsonObject {
-                        if (isLocked) put("locked", true) else put("token", token)
+                (listOf(firstPage) + otherPages).flatMap {
+                    it.select("div.shop-item--episode").mapNotNull { element ->
+                        val token = element.selectFirst("form[data-api=reader] input[name=_token]")?.attr("value")
+                        val isLocked = token == null
+                        if (hideLocked && isLocked) return@mapNotNull null
+
+                        val title = element.selectFirst("span.shop-item-info-name")!!.text()
+                        val releaseDate = element.selectFirst("span.shop-item-info-release")?.textOrNull()?.substringAfter("公開：")
+                        SChapter.create().apply {
+                            url = element.attr("data-id")
+                            name = if (isLocked) "🔒 $title" else title
+                            dateUpload = dateFormat.tryParseDate(releaseDate)
+                            memo = buildJsonObject {
+                                if (isLocked) put("locked", true) else put("token", token)
+                            }
+                        }
                     }
                 }
-            }
-        }
-
-        SMangaUpdate(
-            details,
-            chapterList,
+            },
         )
     }
 

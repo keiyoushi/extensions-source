@@ -19,8 +19,6 @@ import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonString
 import keiyoushi.utils.tryParse
 import keiyoushi.utils.tryParseDateTime
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
@@ -160,7 +158,7 @@ abstract class NatsuId : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val mangaId = manga.id() ?: run {
             // Network fallback
             client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
@@ -169,9 +167,10 @@ abstract class NatsuId : KeiSource() {
                 .substringBefore("&")
         }
 
-        val mangaDeferred = async { if (fetchDetails) getMangaDetails(mangaId) else manga }
-        val chaptersDeferred = async { if (fetchChapters) getChapterList(mangaId) else chapters }
-        SMangaUpdate(mangaDeferred.await(), chaptersDeferred.await())
+        return SMangaUpdate(
+            manga = { if (fetchDetails) getMangaDetails(mangaId) else manga },
+            chapters = { if (fetchChapters) getChapterList(mangaId) else chapters },
+        )
     }
 
     protected open suspend fun getMangaDetails(mangaId: String): SManga {

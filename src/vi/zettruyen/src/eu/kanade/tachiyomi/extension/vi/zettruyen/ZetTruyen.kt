@@ -113,47 +113,45 @@ abstract class ZetTruyen : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val slug = manga.url.substringAfterLast("/")
 
-        val detailsDeferred = if (fetchDetails) {
-            async {
-                client.get(getMangaUrl(manga), Fetch.DOCUMENT).use { response ->
-                    parseMangaDetails(response.asJsoup())
-                }
-            }
-        } else {
-            null
-        }
-
-        val chaptersDeferred = if (fetchChapters) {
-            async {
-                val firstPageResponse = fetchChapterPage(slug, 1)
-                val firstPageData = firstPageResponse.data ?: return@async emptyList()
-
-                if (firstPageData.lastPage <= 1) {
-                    return@async parseChapterList(firstPageData, slug)
-                }
-
-                val allChapters = parseChapterList(firstPageData, slug).toMutableList()
-
-                val remainingChapters = (2..firstPageData.lastPage).map { page ->
-                    async {
-                        val response = fetchChapterPage(slug, page)
-                        response.data?.let { parseChapterList(it, slug) } ?: emptyList()
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    client.get(getMangaUrl(manga), Fetch.DOCUMENT).use { response ->
+                        parseMangaDetails(response.asJsoup())
                     }
-                }.awaitAll().flatten()
+                } else {
+                    manga
+                }
+            },
+            chapters = {
+                if (fetchChapters) {
+                    coroutineScope {
+                        val firstPageResponse = fetchChapterPage(slug, 1)
+                        val firstPageData = firstPageResponse.data ?: return@coroutineScope emptyList()
 
-                allChapters.addAll(remainingChapters)
-                allChapters
-            }
-        } else {
-            null
-        }
+                        if (firstPageData.lastPage <= 1) {
+                            return@coroutineScope parseChapterList(firstPageData, slug)
+                        }
 
-        SMangaUpdate(
-            manga = detailsDeferred?.await() ?: manga,
-            chapters = chaptersDeferred?.await() ?: chapters,
+                        val allChapters = parseChapterList(firstPageData, slug).toMutableList()
+
+                        val remainingChapters = (2..firstPageData.lastPage).map { page ->
+                            async {
+                                val response = fetchChapterPage(slug, page)
+                                response.data?.let { parseChapterList(it, slug) } ?: emptyList()
+                            }
+                        }.awaitAll().flatten()
+
+                        allChapters.addAll(remainingChapters)
+                        allChapters
+                    }
+                } else {
+                    chapters
+                }
+            },
         )
     }
 

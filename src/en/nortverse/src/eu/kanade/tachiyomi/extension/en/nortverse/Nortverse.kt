@@ -58,22 +58,24 @@ abstract class Nortverse : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate {
-        if (!fetchChapters) return SMangaUpdate(comic(), chapters)
+    ): SMangaUpdate = SMangaUpdate(
+        manga = { comic() },
+        chapters = chapterList@{
+            if (!fetchChapters) return@chapterList chapters
 
-        val firstPage = client.get(comicListUrl(1), Fetch.XHR)
-        val totalPages = firstPage.header("X-WP-TotalPages")!!.toInt()
-        val firstStrips = firstPage.parseAs<List<ComicDto>>()
-        val strips = coroutineScope {
-            val otherPages = (2..totalPages).map { page ->
-                async { client.get(comicListUrl(page), Fetch.XHR).parseAs<List<ComicDto>>() }
+            val firstPage = client.get(comicListUrl(1), Fetch.XHR)
+            val totalPages = firstPage.header("X-WP-TotalPages")!!.toInt()
+            val firstStrips = firstPage.parseAs<List<ComicDto>>()
+            val strips = coroutineScope {
+                val otherPages = (2..totalPages).map { page ->
+                    async { client.get(comicListUrl(page), Fetch.XHR).parseAs<List<ComicDto>>() }
+                }
+                firstStrips + otherPages.awaitAll().flatten()
             }
-            firstStrips + otherPages.awaitAll().flatten()
-        }
-        // Numbered like the site's homepage list, #1 being the oldest strip
-        val chapterList = strips.mapIndexed { index, strip -> strip.toSChapter(index + 1) }.reversed()
-        return SMangaUpdate(comic(), chapterList)
-    }
+            // Numbered like the site's homepage list, #1 being the oldest strip
+            strips.mapIndexed { index, strip -> strip.toSChapter(index + 1) }.reversed()
+        },
+    )
 
     private fun comicListUrl(page: Int) = "$baseUrl/wp-json/wp/v2/comic".toHttpUrl().newBuilder()
         .addQueryParameter("order", "asc")

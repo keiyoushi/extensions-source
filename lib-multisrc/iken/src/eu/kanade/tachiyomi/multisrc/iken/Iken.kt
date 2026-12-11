@@ -22,8 +22,6 @@ import keiyoushi.utils.int
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
 import keiyoushi.utils.toJsonRequestBody
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
@@ -284,54 +282,38 @@ abstract class Iken :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val slug = manga.url.substringBeforeLast("#")
         val id = manga.url.substringAfterLast("#")
 
-        if (useChaptersApi) {
-            var mangaChapters: List<SChapter> = emptyList()
+        val details = if (fetchDetails || !useChaptersApi) getMangaDetails(slug) else null
 
-            val mangaDeferred = async {
-                if (fetchDetails) {
-                    val details = getMangaDetails(slug)
-                    mangaChapters = details.post.chapters.getVisible(slug)
-                    details.post.toSManga()
-                } else {
-                    manga
-                }
-            }
-            val chaptersDeferred = async {
-                if (fetchChapters) {
+        // Switch to chapters endpoint if mismatch detected
+        val total = details?.totalChapterCount
+        if (!useChaptersApi && details != null && total != null && total > details.post.chapters.size) useChaptersApi = true
+        val chaptersApi = useChaptersApi
+
+        return SMangaUpdate(
+            manga = { details?.post?.toSManga() ?: manga },
+            chapters = {
+                if (!chaptersApi) {
+                    details!!.post.chapters.getVisible(slug)
+                } else if (fetchChapters) {
                     val response = client.get("$apiUrl/api/chapters?postId=$id", Fetch.XHR)
-                    val chapterData = response.parseAs<ChapterDto>().post
-                    chapterData.chapters.getVisible(slug)
+                    val chaptersResult = response.parseAs<ChapterDto>().post.chapters.getVisible(slug)
+                    val mangaChapters = details?.post?.chapters?.getVisible(slug).orEmpty()
+                    // Revert to manga object chapters just in case
+                    if (chaptersResult.size <= mangaChapters.size) {
+                        useChaptersApi = false
+                        mangaChapters
+                    } else {
+                        chaptersResult
+                    }
                 } else {
                     chapters
                 }
-            }
-            val updatedManga = mangaDeferred.await()
-            val chaptersResult = chaptersDeferred.await()
-            // Revert to manga object chapters just in case
-            val updatedChapters = if (chaptersResult.size <= mangaChapters.size) {
-                useChaptersApi = false
-                mangaChapters
-            } else {
-                chaptersResult
-            }
-            SMangaUpdate(updatedManga, updatedChapters)
-        } else {
-            val details = getMangaDetails(slug)
-            val updatedManga = details.post.toSManga()
-
-            // Switch to chapters endpoint if mismatch detected
-            if (!useChaptersApi && details.totalChapterCount?.let { it > details.post.chapters.size } ?: false) {
-                useChaptersApi = true
-                getMangaUpdate(updatedManga, chapters, fetchDetails, fetchChapters)
-            } else {
-                val updatedChapters = details.post.chapters.getVisible(slug)
-                SMangaUpdate(updatedManga, updatedChapters)
-            }
-        }
+            },
+        )
     }
 
     // ========================= Related Manga =========================

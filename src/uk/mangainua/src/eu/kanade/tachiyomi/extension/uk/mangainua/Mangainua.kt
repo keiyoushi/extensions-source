@@ -23,8 +23,6 @@ import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -118,57 +116,56 @@ abstract class Mangainua :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val newUrl = manga.url
         val mangaId = manga.memo.getStringOrNull("id") ?: newUrl.getMangaId()
 
-        val mangaNew = async {
-            if (fetchDetails) {
-                val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-                SManga.create().apply {
-                    url = newUrl
-                    title = document.selectFirst(".mt-title")!!.ownText()
-                    description = MarkdownDescription.Builder().apply {
-                        rating(
-                            document.selectFirst(".mgr-total .mgr-total__val")?.text()?.toDoubleOrNull(),
-                            votes = document.selectFirst(".mgr-summary__meta span[^data-votes]")?.text()?.toIntOrNull(),
-                        )
-                        description(document.selectFirst(".mt-desc")?.text())
-                    }.build()
-                    thumbnailUrl = document.selectFirst(".mt-cover img")?.imgAttr()
-                    status = when (document.selectFirst(".mt-status a")?.text()) {
-                        "Триває" -> SManga.Status.ONGOING
-                        "Заморожено" -> SManga.Status.ON_HIATUS
-                        "Покинуто" -> SManga.Status.CANCELLED
-                        "Закінчений" -> SManga.Status.COMPLETED
-                        else -> SManga.Status.UNKNOWN
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+                    SManga.create().apply {
+                        url = newUrl
+                        title = document.selectFirst(".mt-title")!!.ownText()
+                        description = MarkdownDescription.Builder().apply {
+                            rating(
+                                document.selectFirst(".mgr-total .mgr-total__val")?.text()?.toDoubleOrNull(),
+                                votes = document.selectFirst(".mgr-summary__meta span[^data-votes]")?.text()?.toIntOrNull(),
+                            )
+                            description(document.selectFirst(".mt-desc")?.text())
+                        }.build()
+                        thumbnailUrl = document.selectFirst(".mt-cover img")?.imgAttr()
+                        status = when (document.selectFirst(".mt-status a")?.text()) {
+                            "Триває" -> SManga.Status.ONGOING
+                            "Заморожено" -> SManga.Status.ON_HIATUS
+                            "Покинуто" -> SManga.Status.CANCELLED
+                            "Закінчений" -> SManga.Status.COMPLETED
+                            else -> SManga.Status.UNKNOWN
+                        }
+                        genres = buildList {
+                            document.selectFirst(".mt-tag--type")?.text()?.let(::add)
+                            addAll(document.select(".mt-genres a").eachText())
+                        }
+                        memo = buildJsonObject {
+                            put("id", mangaId)
+                        }
                     }
-                    genres = buildList {
-                        document.selectFirst(".mt-tag--type")?.text()?.let(::add)
-                        addAll(document.select(".mt-genres a").eachText())
-                    }
-                    memo = buildJsonObject {
-                        put("id", mangaId)
-                    }
+                } else {
+                    manga
                 }
-            } else {
-                manga
-            }
-        }
-
-        val chaptersNew = async {
-            if (fetchChapters) {
-                val body = FormBody.Builder()
-                    .add("news_id", mangaId)
-                    .build()
-                val data = client.post("$baseUrl/engine/ajax/controller.php?mod=mgchapters", Fetch.XHR, body).parseAs<ChaptersWrapper>()
-                data.chapters.map { it.toSChapter(baseUrl) }.asReversed()
-            } else {
-                chapters
-            }
-        }
-
-        SMangaUpdate(mangaNew.await(), chaptersNew.await())
+            },
+            chapters = {
+                if (fetchChapters) {
+                    val body = FormBody.Builder()
+                        .add("news_id", mangaId)
+                        .build()
+                    val data = client.post("$baseUrl/engine/ajax/controller.php?mod=mgchapters", Fetch.XHR, body).parseAs<ChaptersWrapper>()
+                    data.chapters.map { it.toSChapter(baseUrl) }.asReversed()
+                } else {
+                    chapters
+                }
+            },
+        )
     }
 
     private fun String.getMangaId() = mangaIdRegex.find(this.substringAfterLast("/"))!!.value

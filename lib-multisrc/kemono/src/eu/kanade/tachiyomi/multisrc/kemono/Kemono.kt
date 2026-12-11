@@ -493,30 +493,32 @@ abstract class Kemono :
         val datePref = preferences.getString(POST_DATE_PREF, POST_DATE_PUBLISHED)!!
 
         if (segments.size == 5 && segments[3] == "post") {
-            return coroutineScope {
-                val creatorDeferred = if (fetchDetails) async { fetchCreatorOrNull(service, user) } else null
-                val post = fetchPost(manga.url)
-                val updatedManga = if (fetchDetails) {
-                    post.toSManga(creatorDeferred?.await()?.name ?: manga.author, baseUrl, imgUrl, iconUrl, datePref)
-                } else {
-                    manga
-                }
-                val updatedChapters = if (fetchChapters) {
-                    if (post.hasContent(includeZips)) {
-                        listOf(
-                            post.toSChapter(datePref).apply {
-                                name = "Post"
-                                chapterNumber = 1f
-                            },
-                        )
+            val post = fetchPost(manga.url)
+            return SMangaUpdate(
+                manga = {
+                    if (fetchDetails) {
+                        post.toSManga(fetchCreatorOrNull(service, user)?.name ?: manga.author, baseUrl, imgUrl, iconUrl, datePref)
                     } else {
-                        emptyList()
+                        manga
                     }
-                } else {
-                    chapters
-                }
-                SMangaUpdate(updatedManga, updatedChapters)
-            }
+                },
+                chapters = {
+                    if (fetchChapters) {
+                        if (post.hasContent(includeZips)) {
+                            listOf(
+                                post.toSChapter(datePref).apply {
+                                    name = "Post"
+                                    chapterNumber = 1f
+                                },
+                            )
+                        } else {
+                            emptyList()
+                        }
+                    } else {
+                        chapters
+                    }
+                },
+            )
         }
 
         return coroutineScope {

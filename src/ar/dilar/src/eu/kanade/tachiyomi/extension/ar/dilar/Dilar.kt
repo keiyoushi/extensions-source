@@ -16,8 +16,6 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonRequestBody
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
@@ -99,24 +97,21 @@ abstract class Dilar : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val mangaDeferred = async {
-            if (!fetchDetails) return@async manga
+    ): SMangaUpdate = SMangaUpdate(
+        manga = manga@{
+            if (!fetchDetails) return@manga manga
             client.get("$baseUrl/api/series/${manga.getMangaId()}", Fetch.XHR)
                 .parseAs<SeriesDto>()
                 .toSManga()
-        }
-
-        val chaptersDeferred = async {
-            if (!fetchChapters) return@async chapters
+        },
+        chapters = chapters@{
+            if (!fetchChapters) return@chapters chapters
             val response = client.get("$baseUrl/api/series/${manga.getMangaId()}/chapters", Fetch.XHR)
             response.parseAs<ChapterListDto>().chapters.flatMap { chapter ->
                 chapter.releases.map { it.toSChapter(chapter, manga.url) }
             }.sortedByDescending { it.chapterNumber }
-        }
-
-        SMangaUpdate(mangaDeferred.await(), chaptersDeferred.await())
-    }
+        },
+    )
 
     // Pages
 

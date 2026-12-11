@@ -97,25 +97,31 @@ abstract class MangaKo : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val titleId = manga.url.substringAfterLast('/')
         val title = client.post(API_URL.resolve("title")!!, Fetch.XHR, form("dataId" to titleId)).parseAs<TitleDto>()
-        val chapterList = if (fetchChapters) {
-            val firstPage = title.chapters.chapters
-            val otherPages = (2..firstPage.pagination.totalPages).map { page ->
-                async {
-                    client.post(
-                        API_URL.resolve("title/chapters")!!,
-                        Fetch.XHR,
-                        form("dataId" to titleId, "page" to page, "order" to "DESC"),
-                    ).parseAs<TitleChaptersDto>().chapters.chapters
+        return SMangaUpdate(
+            manga = title.toSManga(manga.url),
+            chapters = {
+                if (fetchChapters) {
+                    coroutineScope {
+                        val firstPage = title.chapters.chapters
+                        val otherPages = (2..firstPage.pagination.totalPages).map { page ->
+                            async {
+                                client.post(
+                                    API_URL.resolve("title/chapters")!!,
+                                    Fetch.XHR,
+                                    form("dataId" to titleId, "page" to page, "order" to "DESC"),
+                                ).parseAs<TitleChaptersDto>().chapters.chapters
+                            }
+                        }.awaitAll()
+                        (listOf(firstPage) + otherPages).flatMap { it.volume }.flatMap { it.chapters }.map { it.toSChapter() }
+                    }
+                } else {
+                    chapters
                 }
-            }.awaitAll()
-            (listOf(firstPage) + otherPages).flatMap { it.volume }.flatMap { it.chapters }.map { it.toSChapter() }
-        } else {
-            chapters
-        }
-        SMangaUpdate(title.toSManga(manga.url), chapterList)
+            },
+        )
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

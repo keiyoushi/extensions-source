@@ -21,8 +21,6 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.tryParseDate
 import keiyoushi.utils.tryParseDateTime
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -135,14 +133,14 @@ abstract class ComicFury :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val archiveUrl = "$baseUrl/read/${manga.url.substringAfter("?url=")}/archive"
         val detailsUrl = baseUrl + manga.url
 
-        val newChapters = if (fetchChapters) async { getChapterList(archiveUrl) } else null
-        val newManga = if (fetchDetails) getMangaDetails(manga, detailsUrl) else manga
-
-        SMangaUpdate(newManga, newChapters?.await() ?: chapters)
+        return SMangaUpdate(
+            manga = { if (fetchDetails) getMangaDetails(manga, detailsUrl) else manga },
+            chapters = { if (fetchChapters) getChapterList(archiveUrl) else chapters },
+        )
     }
 
     private suspend fun getMangaDetails(manga: SManga, url: String): SManga {

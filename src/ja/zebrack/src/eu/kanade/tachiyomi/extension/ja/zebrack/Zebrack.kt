@@ -165,21 +165,28 @@ abstract class Zebrack :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val isMagazine = manga.isMagazine
 
-        val details = async {
-            if (!fetchDetails) return@async manga
-            if (isMagazine) getMagazineDetails(manga.url) else getTitleDetails(manga.url)
-        }
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            if (isMagazine) getMagazineChapters(manga.url) else getTitleChapters(manga.url)
-        }
-
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
+        return SMangaUpdate(
+            manga = {
+                if (!fetchDetails) {
+                    manga
+                } else if (isMagazine) {
+                    getMagazineDetails(manga.url)
+                } else {
+                    getTitleDetails(manga.url)
+                }
+            },
+            chapters = {
+                if (!fetchChapters) {
+                    chapters
+                } else if (isMagazine) {
+                    getMagazineChapters(manga.url)
+                } else {
+                    getTitleChapters(manga.url)
+                }
+            },
         )
     }
 

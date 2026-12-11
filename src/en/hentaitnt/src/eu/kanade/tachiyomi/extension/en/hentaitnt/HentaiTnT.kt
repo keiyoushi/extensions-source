@@ -21,8 +21,6 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -92,29 +90,21 @@ abstract class HentaiTnT :
     ): SMangaUpdate {
         val mangaId = manga.memo.getStringOrNull("id")
 
-        if (!fetchChapters) {
-            val updatedManga = if (fetchDetails) fetchMangaDetails(manga) else manga
-            return SMangaUpdate(updatedManga, chapters)
-        }
+        val resolved = if (fetchChapters && mangaId == null) fetchMangaDetails(manga) else null
 
-        if (mangaId == null) {
-            val updatedManga = fetchMangaDetails(manga)
-            val mangaId = updatedManga.memo.getStringOrNull("id")
-                ?: throw Exception("Failed to get chapter id")
-            val updatedChapters = fetchChapters(mangaId)
-            return SMangaUpdate(updatedManga, updatedChapters)
-        }
-
-        if (!fetchDetails) {
-            return SMangaUpdate(manga, fetchChapters(mangaId))
-        }
-
-        return coroutineScope {
-            // `mangaId` is stale but stable, requesting both at the same time for performance
-            val mangaDeferred = async { fetchMangaDetails(manga) }
-            val chaptersDeferred = async { fetchChapters(mangaId) }
-            SMangaUpdate(mangaDeferred.await(), chaptersDeferred.await())
-        }
+        return SMangaUpdate(
+            manga = { resolved ?: if (fetchDetails) fetchMangaDetails(manga) else manga },
+            chapters = {
+                if (fetchChapters) {
+                    fetchChapters(
+                        mangaId ?: resolved!!.memo.getStringOrNull("id")
+                            ?: throw Exception("Failed to get chapter id"),
+                    )
+                } else {
+                    chapters
+                }
+            },
+        )
     }
 
     private suspend fun fetchMangaDetails(manga: SManga): SManga {

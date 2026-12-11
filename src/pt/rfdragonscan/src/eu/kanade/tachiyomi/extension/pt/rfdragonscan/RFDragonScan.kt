@@ -71,7 +71,7 @@ abstract class RFDragonScan : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ) = coroutineScope {
+    ): SMangaUpdate {
         if (!UUID_REGEX.matches(manga.url)) {
             throw Exception("Migrar mangá de $name para $name (mesma extensão)")
         }
@@ -84,37 +84,36 @@ abstract class RFDragonScan : KeiSource() {
         val body = listOf(mangaId, mangaSlug)
             .toJsonRequestBody()
 
-        val updatedManga = async {
-            if (fetchDetails) {
-                val response = mangaUrl.postAction("getOne", body)
-                val dto = response.extractNextJs<MangaDetailsDto> {
-                    it is JsonObject && "synopsis" in it && "title" in it
-                } ?: throw IOException("Manga details not found")
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    val response = mangaUrl.postAction("getOne", body)
+                    val dto = response.extractNextJs<MangaDetailsDto> {
+                        it is JsonObject && "synopsis" in it && "title" in it
+                    } ?: throw IOException("Manga details not found")
 
-                dto.toSManga()
-            } else {
-                manga
-            }
-        }
+                    dto.toSManga()
+                } else {
+                    manga
+                }
+            },
+            chapters = {
+                if (fetchChapters) {
+                    val response = mangaUrl.postAction("getAllChapters", body)
+                    val seasonList = response.extractNextJs<SeasonListDto> {
+                        it is JsonObject && "groups" in it
+                    } ?: throw IOException("Chapters not found")
 
-        val updatedChapters = async {
-            if (fetchChapters) {
-                val response = mangaUrl.postAction("getAllChapters", body)
-                val seasonList = response.extractNextJs<SeasonListDto> {
-                    it is JsonObject && "groups" in it
-                } ?: throw IOException("Chapters not found")
-
-                seasonList.groups.orEmpty()
-                    .flatMap { it.chapters.orEmpty() }
-                    .filter { it.isUpcoming != true && it.hasRestriction != true }
-                    .map { it.toSChapter(mangaId, mangaSlug) }
-                    .sortedByDescending { it.name.substringAfter("Capítulo ").toFloatOrNull() ?: 0f }
-            } else {
-                chapters
-            }
-        }
-
-        SMangaUpdate(updatedManga.await(), updatedChapters.await())
+                    seasonList.groups.orEmpty()
+                        .flatMap { it.chapters.orEmpty() }
+                        .filter { it.isUpcoming != true && it.hasRestriction != true }
+                        .map { it.toSChapter(mangaId, mangaSlug) }
+                        .sortedByDescending { it.name.substringAfter("Capítulo ").toFloatOrNull() ?: 0f }
+                } else {
+                    chapters
+                }
+            },
+        )
     }
 
     // =============================== Pages ===============================

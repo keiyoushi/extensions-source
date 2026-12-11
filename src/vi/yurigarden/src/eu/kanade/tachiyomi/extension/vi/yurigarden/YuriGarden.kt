@@ -20,8 +20,6 @@ import keiyoushi.utils.obj
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.stringOrNull
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
@@ -327,29 +325,27 @@ abstract class YuriGarden :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         loadAuthToken()
         val comicId = mangaId(manga)
-        val details = if (fetchDetails) {
-            async {
-                authenticatedGet("$apiUrl/comics/$comicId").parseAs<ComicDetail>().toSManga()
-            }
-        } else {
-            null
-        }
-        val chapterList = if (fetchChapters) {
-            async {
-                authenticatedGet("$apiUrl/chapters/comic/$comicId")
-                    .parseAs<List<ChapterData>>()
-                    .toSChapters(comicId)
-            }
-        } else {
-            null
-        }
 
-        SMangaUpdate(
-            manga = details?.await() ?: manga,
-            chapters = chapterList?.await() ?: chapters,
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    authenticatedGet("$apiUrl/comics/$comicId").parseAs<ComicDetail>().toSManga()
+                } else {
+                    manga
+                }
+            },
+            chapters = {
+                if (fetchChapters) {
+                    authenticatedGet("$apiUrl/chapters/comic/$comicId")
+                        .parseAs<List<ChapterData>>()
+                        .toSChapters(comicId)
+                } else {
+                    chapters
+                }
+            },
         )
     }
 

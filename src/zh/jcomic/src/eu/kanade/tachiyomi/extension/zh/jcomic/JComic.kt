@@ -15,9 +15,6 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.longOrNull
 import keiyoushi.utils.tryParse
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.async
-import kotlinx.coroutines.supervisorScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -121,20 +118,19 @@ abstract class JComic : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ) = supervisorScope {
-        val asyncManga = if (fetchDetails) {
-            async {
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (fetchDetails) {
                 val doc = client.get(baseUrl + manga.url.replace("/page", "/eps"), Fetch.DOCUMENT).asJsoup()
                 SManga.create().apply {
                     thumbnailUrl = doc.selectFirst(".col-md-6:nth-child(1) img")?.absUrl("src")
                 }
+            } else {
+                manga
             }
-        } else {
-            CompletableDeferred(manga)
-        }
-
-        val asyncChapters = if (fetchChapters) {
-            async {
+        },
+        chapters = {
+            if (fetchChapters) {
                 val time = manga.memo["time"]?.longOrNull ?: 0L
                 if (manga.url.contains("/page")) {
                     listOf(
@@ -154,13 +150,11 @@ abstract class JComic : KeiSource() {
                         }
                     }.reversed()
                 }
+            } else {
+                chapters
             }
-        } else {
-            CompletableDeferred(chapters)
-        }
-
-        SMangaUpdate(asyncManga.await(), asyncChapters.await())
-    }
+        },
+    )
 
     // Page
     override suspend fun getPageList(chapter: SChapter): List<Page> {

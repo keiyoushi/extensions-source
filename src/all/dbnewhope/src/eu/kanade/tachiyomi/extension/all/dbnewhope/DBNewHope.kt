@@ -67,11 +67,10 @@ abstract class DBNewHope : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val entry = languages.firstOrNull { it.listPath == manga.url } ?: languages.first()
-        return coroutineScope {
-            val details = async { parseMangaDetails(client.get(baseUrl + entry.landingPath, Fetch.DOCUMENT).asJsoup(), entry) }
-            val chapterList = async { parseChapterList(client.get(baseUrl + entry.listPath, Fetch.DOCUMENT).asJsoup()) }
-            SMangaUpdate(details.await(), chapterList.await())
-        }
+        return SMangaUpdate(
+            manga = { parseMangaDetails(client.get(baseUrl + entry.landingPath, Fetch.DOCUMENT).asJsoup(), entry) },
+            chapters = { parseChapterList(client.get(baseUrl + entry.listPath, Fetch.DOCUMENT).asJsoup()) },
+        )
     }
 
     private fun parseMangaDetails(document: Document, entry: LangEntry): SManga = SManga.create().apply {

@@ -20,8 +20,6 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
@@ -150,7 +148,7 @@ abstract class MangaKSource :
         if (url.host != baseUrl.toHttpUrl().host) return null
         val slug = url.pathSegments.first().ifEmpty { return null }
         val titleUrl = baseUrl.toHttpUrl().newBuilder().addPathSegment(slug).build()
-        return fetchTitle(titleUrl.toString())?.toSManga(includeTags)?.apply { initialized = true }
+        return fetchTitle(titleUrl.toString()).toSManga(includeTags)?.apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -158,27 +156,26 @@ abstract class MangaKSource :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val memoId = manga.memo["id"]?.stringOrNull
-        val title = if (fetchDetails || memoId == null) {
-            async {
-                fetchTitle(getMangaUrl(manga)) ?: throw Exception("Could not find manga details")
-            }
-        } else {
-            null
-        }
-        val chapterList = if (fetchChapters) {
-            async { fetchChaptersByApiId(memoId ?: title!!.await().id) }
-        } else {
-            null
-        }
+        val resolved = if (memoId == null) fetchTitle(getMangaUrl(manga)) else null
 
-        SMangaUpdate(title?.await()?.toSManga(includeTags, manga.url) ?: manga, chapterList?.await() ?: chapters)
+        return SMangaUpdate(
+            manga = {
+                when {
+                    resolved != null -> resolved.toSManga(includeTags, manga.url)
+                    fetchDetails -> fetchTitle(getMangaUrl(manga)).toSManga(includeTags, manga.url)
+                    else -> manga
+                }
+            },
+            chapters = { if (fetchChapters) fetchChaptersByApiId(memoId ?: resolved!!.id) else chapters },
+        )
     }
 
-    private suspend fun fetchTitle(url: String): InitialMangaDto? = client.get(url, Fetch.DOCUMENT)
+    private suspend fun fetchTitle(url: String): InitialMangaDto = client.get(url, Fetch.DOCUMENT)
         .extractNextJs<MangaPageDto> { it is JsonObject && "pageProps" in it }
         ?.pageProps?.initialManga
+        ?: throw Exception("Could not find manga details")
 
     private suspend fun fetchChaptersByApiId(id: String): List<SChapter> {
         val url = apiUrl.toHttpUrl().newBuilder().apply {
@@ -191,8 +188,7 @@ abstract class MangaKSource :
 
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val id = manga.memo["id"]?.stringOrNull
-            ?: fetchTitle(getMangaUrl(manga))?.id
-            ?: throw Exception("Could not find manga details")
+            ?: fetchTitle(getMangaUrl(manga)).id
         val url = "$apiUrl/recommendations".toHttpUrl().newBuilder().apply {
             addPathSegment(id)
             addExcludedGenres()

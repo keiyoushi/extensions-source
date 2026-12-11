@@ -17,8 +17,6 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
 import okhttp3.HttpUrl
@@ -412,12 +410,10 @@ abstract class Pixiv :
         val target = PixivTarget.fromUri(baseUrl + manga.url)
             ?: return SMangaUpdate(manga, if (fetchChapters) emptyList() else chapters)
 
-        return coroutineScope {
-            val details = async { if (fetchDetails) updateMangaDetails(manga, target) else manga }
-            val chapterList = async { if (fetchChapters) getChapterList(target) else chapters }
-
-            SMangaUpdate(details.await(), chapterList.await())
-        }
+        return SMangaUpdate(
+            manga = { if (fetchDetails) updateMangaDetails(manga, target) else manga },
+            chapters = { if (fetchChapters) getChapterList(target) else chapters },
+        )
     }
 
     private suspend fun updateMangaDetails(manga: SManga, target: PixivTarget): SManga {

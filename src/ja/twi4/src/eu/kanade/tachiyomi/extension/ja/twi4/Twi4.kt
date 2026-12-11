@@ -11,8 +11,6 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
@@ -93,18 +91,22 @@ abstract class Twi4 : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        // While the status can be obtained at the home page, there is no such info at the details page
-        val status = async {
-            if (!fetchDetails) return@async manga.status
-            parseStatus(client.get(baseUrl, Fetch.DOCUMENT).asJsoup(), manga.url)
-        }
+    ): SMangaUpdate {
         val document = client.get(hostRoot + manga.url, Fetch.DOCUMENT).asJsoup()
-        val details = mangaDetailsParse(document)
 
-        SMangaUpdate(
-            details.apply { this.status = status.await() },
-            chapterListParse(document),
+        return SMangaUpdate(
+            // While the status can be obtained at the home page, there is no such info at the details page
+            manga = {
+                val details = mangaDetailsParse(document)
+                details.apply {
+                    status = if (fetchDetails) {
+                        parseStatus(client.get(baseUrl, Fetch.DOCUMENT).asJsoup(), manga.url)
+                    } else {
+                        manga.status
+                    }
+                }
+            },
+            chapters = { chapterListParse(document) },
         )
     }
 

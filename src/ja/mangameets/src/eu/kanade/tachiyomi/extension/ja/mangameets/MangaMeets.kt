@@ -66,24 +66,18 @@ abstract class MangaMeets : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val details = async {
-            if (!fetchDetails) return@async manga
+    ): SMangaUpdate = SMangaUpdate(
+        manga = details@{
+            if (!fetchDetails) return@details manga
             client.get("$apiUrl/comics/${manga.url}.json", Fetch.XHR).parseAs<DetailsResponse>().toSManga()
-        }
-
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
+        },
+        chapters = chapterList@{
+            if (!fetchChapters) return@chapterList chapters
             client.get("$apiUrl/comics/${manga.url}/episodes.json", Fetch.XHR).parseAs<ChapterResponse>().data
                 .map { it.attributes.toSChapter(manga.url) }
                 .reversed()
-        }
-
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
-        )
-    }
+        },
+    )
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/comics/${manga.url}"
 

@@ -21,8 +21,6 @@ import keiyoushi.utils.booleanOrNull
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
@@ -85,17 +83,19 @@ abstract class Dashtoon :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val details = if (fetchDetails) async { fetchDetails(manga.url) } else null
-        val episodes = if (fetchChapters) async { fetchEpisodes(manga.url.substringAfterLast('_').substringAfterLast('/')) } else null
-        SMangaUpdate(
-            details?.await()?.apply {
-                url = manga.url
-                thumbnailUrl = manga.thumbnailUrl ?: thumbnailUrl
-            } ?: manga,
-            episodes?.await() ?: chapters,
-        )
-    }
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (fetchDetails) {
+                fetchDetails(manga.url).apply {
+                    url = manga.url
+                    thumbnailUrl = manga.thumbnailUrl ?: thumbnailUrl
+                }
+            } else {
+                manga
+            }
+        },
+        chapters = { if (fetchChapters) fetchEpisodes(manga.url.substringAfterLast('_').substringAfterLast('/')) else chapters },
+    )
 
     private suspend fun fetchDetails(path: String): SManga {
         val document = client.get(baseUrl + path, Fetch.DOCUMENT).asJsoup()

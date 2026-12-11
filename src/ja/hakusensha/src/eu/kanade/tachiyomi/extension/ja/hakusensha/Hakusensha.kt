@@ -22,8 +22,6 @@ import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
 import keiyoushi.utils.toJsonString
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -77,34 +75,33 @@ abstract class Hakusensha :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val purchased = async {
-            val auth = getAuth() ?: return@async emptyList()
-            val url = "https://order.api.hakusensha-e.net/v1/users/${auth.userId}/purchasedJdcns".toHttpUrl().newBuilder()
-                .addQueryParameter("title_name", manga.url)
-                .build()
-            val response = client.get(url, userHeaders(auth), Fetch.XHR, ensureSuccess = false)
-            if (response.code == 403) {
-                response.close()
-                expireAuth(auth)
-                return@async emptyList()
-            }
-            response.parseAs<PurchasedResponse>().purchasedList
-        }
-        val products = async { client.get("$apiUrl/products/group/${manga.url}", apiHeaders, Fetch.XHR).parseAs<ProductsResponse>() }
-
+    ): SMangaUpdate {
+        val result = client.get("$apiUrl/products/group/${manga.url}", apiHeaders, Fetch.XHR).parseAs<ProductsResponse>()
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        val result = products.await()
-        val purchasedSet = purchased.await().toSet()
-        val now = System.currentTimeMillis()
-        val chapterList = result.products
-            .filter { (it.releaseAt ?: 0L) <= now && (!hideLocked || !it.isLocked(purchasedSet)) }
-            .map { it.toSChapter(purchasedSet) }
-            .sortedByDescending { it.chapterNumber }
 
-        SMangaUpdate(
-            result.toSManga(),
-            chapterList,
+        return SMangaUpdate(
+            manga = result.toSManga(),
+            chapters = {
+                val purchased = run purchased@{
+                    val auth = getAuth() ?: return@purchased emptyList()
+                    val url = "https://order.api.hakusensha-e.net/v1/users/${auth.userId}/purchasedJdcns".toHttpUrl().newBuilder()
+                        .addQueryParameter("title_name", manga.url)
+                        .build()
+                    val response = client.get(url, userHeaders(auth), Fetch.XHR, ensureSuccess = false)
+                    if (response.code == 403) {
+                        response.close()
+                        expireAuth(auth)
+                        return@purchased emptyList()
+                    }
+                    response.parseAs<PurchasedResponse>().purchasedList
+                }
+                val purchasedSet = purchased.toSet()
+                val now = System.currentTimeMillis()
+                result.products
+                    .filter { (it.releaseAt ?: 0L) <= now && (!hideLocked || !it.isLocked(purchasedSet)) }
+                    .map { it.toSChapter(purchasedSet) }
+                    .sortedByDescending { it.chapterNumber }
+            },
         )
     }
 

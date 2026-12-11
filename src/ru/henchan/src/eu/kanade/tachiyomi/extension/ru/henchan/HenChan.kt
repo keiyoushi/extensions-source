@@ -14,8 +14,6 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.tryParseDate
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
@@ -79,36 +77,39 @@ abstract class HenChan : MultiChan() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val isExHentai = manga.thumbnailUrl?.endsWith("#") == true
-        val related = if (fetchChapters && !isExHentai) {
-            async { client.get(sectionUrl("related", manga.url), Fetch.DOCUMENT, ensureSuccess = false) }
-        } else {
-            null
-        }
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        val relatedResponse = related?.await()
-        val chapterList = when {
-            isExHentai -> chapterListParse(document, document)
-            relatedResponse == null -> chapters
-            relatedResponse.isSuccessful -> chapterListParse(document, relatedResponse.asJsoup())
-            // Error message for exceeding last page
-            relatedResponse.code == 404 -> {
-                relatedResponse.close()
-                listOf(
-                    SChapter.create().apply {
-                        url = manga.url
-                        name = "Chapter"
-                        chapterNumber = 1f
-                    },
-                )
-            }
-            else -> {
-                relatedResponse.close()
-                throw HttpException(relatedResponse.code)
-            }
-        }
-        SMangaUpdate(mangaDetailsParse(document), chapterList)
+        return SMangaUpdate(
+            manga = { mangaDetailsParse(document) },
+            chapters = {
+                val relatedResponse = if (fetchChapters && !isExHentai) {
+                    client.get(sectionUrl("related", manga.url), Fetch.DOCUMENT, ensureSuccess = false)
+                } else {
+                    null
+                }
+                when {
+                    isExHentai -> chapterListParse(document, document)
+                    relatedResponse == null -> chapters
+                    relatedResponse.isSuccessful -> chapterListParse(document, relatedResponse.asJsoup())
+                    // Error message for exceeding last page
+                    relatedResponse.code == 404 -> {
+                        relatedResponse.close()
+                        listOf(
+                            SChapter.create().apply {
+                                url = manga.url
+                                name = "Chapter"
+                                chapterNumber = 1f
+                            },
+                        )
+                    }
+                    else -> {
+                        relatedResponse.close()
+                        throw HttpException(relatedResponse.code)
+                    }
+                }
+            },
+        )
     }
 
     override fun chapterListSelector() = ".related"

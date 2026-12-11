@@ -13,8 +13,6 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -98,15 +96,10 @@ abstract class BanchanScan : KeiSource() {
         val webtoonId = manga.url
         val slug = manga.title.toSlug()
 
-        return coroutineScope {
-            val detailsDeferred = if (fetchDetails) async { fetchWebtoonDetails(webtoonId) } else null
-            val chaptersDeferred = if (fetchChapters) async { fetchChapterList(webtoonId, slug) } else null
-
-            SMangaUpdate(
-                detailsDeferred?.await()?.toSManga() ?: manga,
-                chaptersDeferred?.await() ?: chapters,
-            )
-        }
+        return SMangaUpdate(
+            manga = { if (fetchDetails) fetchWebtoonDetails(webtoonId).toSManga() else manga },
+            chapters = { if (fetchChapters) fetchChapterList(webtoonId, slug) else chapters },
+        )
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

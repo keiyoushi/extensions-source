@@ -21,8 +21,6 @@ import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.string
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.tryParseDate
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -133,7 +131,7 @@ abstract class Yanmaga :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         if (manga.isGravureBook) {
             val segments = getMangaUrl(manga).toHttpUrl().pathSegments
             val chapter = SChapter.create().apply {
@@ -143,69 +141,71 @@ abstract class Yanmaga :
                     put("name", segments[2])
                 }
             }
-            return@coroutineScope SMangaUpdate(manga, listOf(chapter))
+            return SMangaUpdate(manga, listOf(chapter))
         }
 
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        val details = async {
-            if (!fetchDetails) return@async manga
-            val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-            SManga.create().apply {
-                if (isGravure) {
-                    title = document.selectFirst(".detail-header-title")!!.text()
-                    genres = document.select(".ga-tag").map { it.text() }
-                    thumbnailUrl = document.selectFirst(".detail-header-image img")?.absUrl("src")?.toThumbnail()
-                } else {
-                    title = document.selectFirst(".detailv2-outline-title")!!.text()
-                    author = document.select(".detailv2-outline-author-item a").joinToString { it.text() }
-                    description = document.selectFirst(".detailv2-description")?.textOrNull()
-                    genres = document.select(".detailv2-tag .ga-tag").map { it.text() }
-                    thumbnailUrl = document.selectFirst(".detailv2-thumbnail-image img")?.absUrl("src")?.toThumbnail()
-                    status = if (document.selectFirst(".detailv2-link-note") != null) {
-                        SManga.Status.ONGOING
-                    } else {
-                        SManga.Status.COMPLETED
-                    }
-                }
-            }
-        }
-
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            val episodesUrl = "${getMangaUrl(manga)}/${if (isGravure) "more" else "episodes"}".toHttpUrl()
-            var offset = 0
-            buildList {
-                do {
-                    val pageUrl = episodesUrl.newBuilder()
-                        .addQueryParameter("offset", offset.toString())
-                        .build()
-
-                    val episodes = client.get(pageUrl, xhrHeaders, Fetch.XHR).parseInsertAdjacentHtml().select("li.mod-episode-item")
-                    episodes.mapNotNullTo(this) {
-                        val link = it.selectFirst("a.mod-episode-link") ?: return@mapNotNullTo null
-                        val isLocked = it.hasClass("js-modal") || it.selectFirst(".mod-episode-price:not(:has(.mod-episode-point--free))") != null
-
-                        if (hideLocked && isLocked) return@mapNotNullTo null
-
-                        SChapter.create().apply {
-                            val segments = link.absUrl("href").toHttpUrl().pathSegments
-                            val title = it.selectFirst(".mod-episode-title")!!.text()
-                            url = segments[workNameIndex + 1]
-                            name = if (isLocked) "🔒 $title" else title
-                            dateUpload = dateFormat.tryParseDate(it.selectFirst(".mod-episode-date")?.textOrNull())
-                            memo = buildJsonObject {
-                                put("name", segments[workNameIndex])
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+                    SManga.create().apply {
+                        if (isGravure) {
+                            title = document.selectFirst(".detail-header-title")!!.text()
+                            genres = document.select(".ga-tag").map { it.text() }
+                            thumbnailUrl = document.selectFirst(".detail-header-image img")?.absUrl("src")?.toThumbnail()
+                        } else {
+                            title = document.selectFirst(".detailv2-outline-title")!!.text()
+                            author = document.select(".detailv2-outline-author-item a").joinToString { it.text() }
+                            description = document.selectFirst(".detailv2-description")?.textOrNull()
+                            genres = document.select(".detailv2-tag .ga-tag").map { it.text() }
+                            thumbnailUrl = document.selectFirst(".detailv2-thumbnail-image img")?.absUrl("src")?.toThumbnail()
+                            status = if (document.selectFirst(".detailv2-link-note") != null) {
+                                SManga.Status.ONGOING
+                            } else {
+                                SManga.Status.COMPLETED
                             }
                         }
                     }
-                    offset += episodes.size
-                } while (episodes.size == 150)
-            }
-        }
+                } else {
+                    manga
+                }
+            },
+            chapters = {
+                if (fetchChapters) {
+                    val episodesUrl = "${getMangaUrl(manga)}/${if (isGravure) "more" else "episodes"}".toHttpUrl()
+                    var offset = 0
+                    buildList {
+                        do {
+                            val pageUrl = episodesUrl.newBuilder()
+                                .addQueryParameter("offset", offset.toString())
+                                .build()
 
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
+                            val episodes = client.get(pageUrl, xhrHeaders, Fetch.XHR).parseInsertAdjacentHtml().select("li.mod-episode-item")
+                            episodes.mapNotNullTo(this) {
+                                val link = it.selectFirst("a.mod-episode-link") ?: return@mapNotNullTo null
+                                val isLocked = it.hasClass("js-modal") || it.selectFirst(".mod-episode-price:not(:has(.mod-episode-point--free))") != null
+
+                                if (hideLocked && isLocked) return@mapNotNullTo null
+
+                                SChapter.create().apply {
+                                    val segments = link.absUrl("href").toHttpUrl().pathSegments
+                                    val title = it.selectFirst(".mod-episode-title")!!.text()
+                                    url = segments[workNameIndex + 1]
+                                    name = if (isLocked) "🔒 $title" else title
+                                    dateUpload = dateFormat.tryParseDate(it.selectFirst(".mod-episode-date")?.textOrNull())
+                                    memo = buildJsonObject {
+                                        put("name", segments[workNameIndex])
+                                    }
+                                }
+                            }
+                            offset += episodes.size
+                        } while (episodes.size == 150)
+                    }
+                } else {
+                    chapters
+                }
+            },
         )
     }
 

@@ -20,8 +20,6 @@ import keiyoushi.utils.graphQLBody
 import keiyoushi.utils.parseGraphQLAs
 import keiyoushi.utils.persistedQueryExtension
 import keiyoushi.utils.string
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -142,42 +140,38 @@ abstract class Ganma :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        val details = async {
-            if (!fetchDetails) return@async manga
-            client.post(
-                apiUrl,
-                desktopHeaders,
-                Fetch.XHR,
-                graphQLBody(
-                    operationName = "magazineDetail",
-                    variables = MagazineDetailVariables(manga.url),
-                    extensions = persistedQueryExtension(HASH_MAGAZINE_DETAIL),
-                ),
-            ).parseGraphQLAs<DetailsResponse>().magazine.toSManga()
-        }
-
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            client.post(
-                apiUrl,
-                desktopHeaders,
-                Fetch.XHR,
-                graphQLBody(
-                    operationName = "storyInfoList",
-                    variables = ChapterListVariables(manga.url, 9999, null),
-                    extensions = persistedQueryExtension(HASH_STORY_INFO_LIST),
-                ),
-            ).parseGraphQLAs<ChapterResponse>().magazine.storyInfos.edges
-                .filter { !hideLocked || !it.node.isLocked }
-                .map { it.node.toSChapter(manga.url) }
-                .reversed()
-        }
-
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
+        return SMangaUpdate(
+            manga = details@{
+                if (!fetchDetails) return@details manga
+                client.post(
+                    apiUrl,
+                    desktopHeaders,
+                    Fetch.XHR,
+                    graphQLBody(
+                        operationName = "magazineDetail",
+                        variables = MagazineDetailVariables(manga.url),
+                        extensions = persistedQueryExtension(HASH_MAGAZINE_DETAIL),
+                    ),
+                ).parseGraphQLAs<DetailsResponse>().magazine.toSManga()
+            },
+            chapters = chapterList@{
+                if (!fetchChapters) return@chapterList chapters
+                client.post(
+                    apiUrl,
+                    desktopHeaders,
+                    Fetch.XHR,
+                    graphQLBody(
+                        operationName = "storyInfoList",
+                        variables = ChapterListVariables(manga.url, 9999, null),
+                        extensions = persistedQueryExtension(HASH_STORY_INFO_LIST),
+                    ),
+                ).parseGraphQLAs<ChapterResponse>().magazine.storyInfos.edges
+                    .filter { !hideLocked || !it.node.isLocked }
+                    .map { it.node.toSChapter(manga.url) }
+                    .reversed()
+            },
         )
     }
 

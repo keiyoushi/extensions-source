@@ -119,28 +119,26 @@ abstract class CoTruyenDay : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val base = apiBase()
-        val detailsDeferred = async {
-            if (fetchDetails) {
-                client.get("$base/manga/${manga.url}", Fetch.XHR)
-                    .use { it.parseAs<DetailResponse>() }.data.toSManga(manga.url)
-            } else {
-                manga
-            }
-        }
-        val chaptersDeferred = async {
-            if (fetchChapters) fetchAllChapters(base, manga.url) else emptyList()
-        }
-        val updatedManga = detailsDeferred.await()
-        val chapterDtos = chaptersDeferred.await()
-        val mangaSlug = updatedManga.memo["mangaSlug"]?.stringOrNull ?: "x-${manga.url}"
-        val updatedChapters = if (fetchChapters) {
-            chapterDtos.map { it.toSChapter(mangaSlug) }.sortedByDescending { it.chapterNumber }
-        } else {
-            chapters
-        }
-        SMangaUpdate(manga = updatedManga, chapters = updatedChapters)
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    client.get("$base/manga/${manga.url}", Fetch.XHR)
+                        .use { it.parseAs<DetailResponse>() }.data.toSManga(manga.url)
+                } else {
+                    manga
+                }
+            },
+            chapters = {
+                if (fetchChapters) {
+                    val mangaSlug = manga.memo["mangaSlug"]?.stringOrNull ?: "x-${manga.url}"
+                    fetchAllChapters(base, manga.url).map { it.toSChapter(mangaSlug) }.sortedByDescending { it.chapterNumber }
+                } else {
+                    chapters
+                }
+            },
+        )
     }
 
     private suspend fun fetchAllChapters(base: String, mangaId: String): List<ChapterDto> = coroutineScope {

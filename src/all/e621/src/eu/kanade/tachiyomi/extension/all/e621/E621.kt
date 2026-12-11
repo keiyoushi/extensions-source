@@ -18,8 +18,6 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Credentials
 import okhttp3.Headers
@@ -214,11 +212,10 @@ abstract class E621 :
     ): SMangaUpdate {
         val pool = client.get("$baseUrl/pools/${manga.url}.json", apiHeaders(), Fetch.XHR).parseAs<Pool>()
 
-        return coroutineScope {
-            val details = async { if (fetchDetails) mangaDetailsParse(manga, pool) else manga }
-            val chapterList = async { if (fetchChapters) chapterListParse(pool) else chapters }
-            SMangaUpdate(details.await(), chapterList.await())
-        }
+        return SMangaUpdate(
+            manga = { if (fetchDetails) mangaDetailsParse(manga, pool) else manga },
+            chapters = { if (fetchChapters) chapterListParse(pool) else chapters },
+        )
     }
 
     private suspend fun mangaDetailsParse(manga: SManga, pool: Pool): SManga {

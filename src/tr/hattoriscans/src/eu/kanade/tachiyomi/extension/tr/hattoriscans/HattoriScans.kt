@@ -120,18 +120,23 @@ abstract class HattoriScans : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val details = async {
-            if (!fetchDetails) return@async manga
-            client.get("$baseUrl/api/manga/${manga.url}", Fetch.XHR).parseAs<MangaDetailsDto>().toSManga(baseUrl)
-        }
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            client.get("$baseUrl/api/manga/${manga.url}/chapters", Fetch.XHR).parseAs<ChapterListDto>()
-                .chapters.map { it.toSChapter(manga.url) }
-        }
-        SMangaUpdate(details.await(), chapterList.await())
-    }
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (fetchDetails) {
+                client.get("$baseUrl/api/manga/${manga.url}", Fetch.XHR).parseAs<MangaDetailsDto>().toSManga(baseUrl)
+            } else {
+                manga
+            }
+        },
+        chapters = {
+            if (fetchChapters) {
+                client.get("$baseUrl/api/manga/${manga.url}/chapters", Fetch.XHR).parseAs<ChapterListDto>()
+                    .chapters.map { it.toSChapter(manga.url) }
+            } else {
+                chapters
+            }
+        },
+    )
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val chapterUrl = getChapterUrl(chapter)

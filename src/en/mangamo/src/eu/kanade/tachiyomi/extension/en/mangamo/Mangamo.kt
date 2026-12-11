@@ -126,19 +126,27 @@ abstract class Mangamo :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val seriesId = getMangaUrl(manga).toHttpUrl().queryParameter(SERIES_QUERY_PARAM)!!.toInt()
         val mask = buildList {
             if (fetchDetails) addAll(SERIES_FIELDS)
             if (fetchChapters) addAll(SERIES_ACCESS_FIELDS)
         }
-        val series = async { getSeries(seriesId, mask) }
-        val user = async { if (fetchChapters) getUser() else null }
-        val chapterList = if (fetchChapters) getChapters(seriesId) else null
+        val series = getSeries(seriesId, mask)
 
-        SMangaUpdate(
-            manga = if (fetchDetails) series.await().fieldsAs<SeriesDto>().toSManga() else manga,
-            chapters = chapterList?.toSChapters(series.await().fieldsAs(), user.await()?.isSubscribed == true) ?: chapters,
+        return SMangaUpdate(
+            manga = { if (fetchDetails) series.fieldsAs<SeriesDto>().toSManga() else manga },
+            chapters = {
+                if (fetchChapters) {
+                    coroutineScope {
+                        val user = async { getUser() }
+                        val chapterList = getChapters(seriesId)
+                        chapterList.toSChapters(series.fieldsAs(), user.await().isSubscribed == true)
+                    }
+                } else {
+                    chapters
+                }
+            },
         )
     }
 

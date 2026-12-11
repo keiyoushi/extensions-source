@@ -102,36 +102,33 @@ abstract class Dmm :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val firstPage = async { fetchVolumeBooks(manga.url, 1) }
-
-        val details = async {
-            if (!fetchDetails) return@async manga
-            val url = "$apiUrl/product_volume/".toHttpUrl().newBuilder()
-                .addQueryParameter("shop_name", shopName)
-                .addQueryParameter("series_id", manga.url)
-                .addQueryParameter("content_id", firstPage.await().volumeBooks.first().contentId)
-                .addQueryParameter("device_type", "sp")
-                .addQueryParameter("format_webp", "1")
-                .build()
-            client.get(url, Fetch.XHR).parseAs<DetailsResponse>().toSManga()
-        }
-
+    ): SMangaUpdate {
+        val firstPage = fetchVolumeBooks(manga.url, 1)
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            val first = firstPage.await()
-            val pageCount = (first.pager.totalCount + PER_PAGE - 1) / PER_PAGE
-            val otherPages = (2..pageCount).map { page -> async { fetchVolumeBooks(manga.url, page) } }
-            (first.volumeBooks + otherPages.awaitAll().flatMap { it.volumeBooks })
-                .distinctBy { it.contentId }
-                .filter { !hideLocked || !it.isLocked || it.isPreview }
-                .map { it.toSChapter(manga.url) }
-        }
 
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
+        return SMangaUpdate(
+            manga = details@{
+                if (!fetchDetails) return@details manga
+                val url = "$apiUrl/product_volume/".toHttpUrl().newBuilder()
+                    .addQueryParameter("shop_name", shopName)
+                    .addQueryParameter("series_id", manga.url)
+                    .addQueryParameter("content_id", firstPage.volumeBooks.first().contentId)
+                    .addQueryParameter("device_type", "sp")
+                    .addQueryParameter("format_webp", "1")
+                    .build()
+                client.get(url, Fetch.XHR).parseAs<DetailsResponse>().toSManga()
+            },
+            chapters = chapterList@{
+                if (!fetchChapters) return@chapterList chapters
+                val pageCount = (firstPage.pager.totalCount + PER_PAGE - 1) / PER_PAGE
+                val otherPages = coroutineScope {
+                    (2..pageCount).map { page -> async { fetchVolumeBooks(manga.url, page) } }.awaitAll()
+                }
+                (firstPage.volumeBooks + otherPages.flatMap { it.volumeBooks })
+                    .distinctBy { it.contentId }
+                    .filter { !hideLocked || !it.isLocked || it.isPreview }
+                    .map { it.toSChapter(manga.url) }
+            },
         )
     }
 

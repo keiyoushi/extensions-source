@@ -17,8 +17,6 @@ import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonString
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerializationException
@@ -144,20 +142,19 @@ abstract class OlympusScanlation : KeiSource() {
         val mangaId = manga.url
         val slug = preferences.slugMap[mangaId.toInt()]!!
 
-        return coroutineScope {
-            val details = async {
+        return SMangaUpdate(
+            manga = {
                 if (fetchDetails) {
                     client.get("$baseUrl/api/series/$slug?type=comic", Fetch.XHR)
                         .parseAs<MangaDetailDto>().data.toSMangaDetails()
                 } else {
                     manga
                 }
-            }
-            val chapterList = async {
+            },
+            chapters = {
                 if (fetchChapters) fetchChapterList(slug, mangaId) else chapters
-            }
-            SMangaUpdate(details.await(), chapterList.await())
-        }
+            },
+        )
     }
 
     private suspend fun fetchChapterList(mangaSlug: String, mangaId: String): List<SChapter> {

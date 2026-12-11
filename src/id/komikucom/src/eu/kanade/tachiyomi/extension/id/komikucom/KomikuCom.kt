@@ -12,8 +12,6 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
 import okhttp3.HttpUrl
@@ -104,24 +102,30 @@ abstract class KomikuCom : KeiSource() {
 
     // ------------------------- Detail + Chapters -------------------------
 
+    private suspend fun getComic(slug: String): ComicDto = client.get("$apiUrl/comics/$slug", Fetch.XHR).parseAs<ComicDto>()
+
     override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         // Library entries added before the /api/v2 rewrite have no memo id and a trailing slash in the url
         val slug = manga.url.substringAfter("/manga/").trimEnd('/')
         val memoId = manga.memo["id"]?.stringOrNull
-        val details = if (fetchDetails || memoId == null) async { client.get("$apiUrl/comics/$slug", Fetch.XHR).parseAs<ComicDto>() } else null
-        val comicId = memoId ?: details!!.await().id.toString()
-        val chapterList = if (fetchChapters) async { client.get("$apiUrl/comics/$comicId/chapters", Fetch.XHR) } else null
-
-        val comicDto = details?.await()
-        val chapterDtos = chapterList?.await()?.parseAs<List<ChapterDto>>()
-        SMangaUpdate(
-            manga = comicDto?.toSManga() ?: manga,
-            chapters = chapterDtos?.map { it.toSChapter(comicId.toInt(), slug) } ?: chapters,
+        val resolved = if (fetchChapters && memoId == null) getComic(slug) else null
+        return SMangaUpdate(
+            manga = { (resolved ?: if (fetchDetails) getComic(slug) else null)?.toSManga() ?: manga },
+            chapters = {
+                if (fetchChapters) {
+                    val comicId = memoId ?: resolved!!.id.toString()
+                    client.get("$apiUrl/comics/$comicId/chapters", Fetch.XHR)
+                        .parseAs<List<ChapterDto>>()
+                        .map { it.toSChapter(comicId.toInt(), slug) }
+                } else {
+                    chapters
+                }
+            },
         )
     }
 

@@ -194,26 +194,33 @@ abstract class DLsite : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val page = if (fetchDetails) async { client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup() } else null
+    ): SMangaUpdate {
         val product = fetchProduct(manga.url) ?: throw Exception("This work isn't on sale anymore")
         val editionUrl = { workno: String -> workUrl(workno, product.siteId) }
-        val updatedChapters = if (fetchChapters) {
-            val owned = async { ownedChapters(product) }
-            val trialFiles = product.trialFiles
-            val trials = trialFiles.mapIndexed { index, trial ->
-                async { trialChapters(product, trial, if (trialFiles.size > 1) "Trial ${index + 1}" else "Trial") }
-            }
-            owned.await() + listOfNotNull(product.toFreeChapter()) + trials.awaitAll().flatten() + listOfNotNull(product.toSampleChapter(baseUrl))
-        } else {
-            chapters
-        }
-        val details = if (page != null) {
-            product.toSManga(baseUrl, editionUrl).apply { description = product.description(page.await().selectFirst("[itemprop=description]"), editionUrl) }
-        } else {
-            manga
-        }
-        SMangaUpdate(details, updatedChapters)
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    val page = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+                    product.toSManga(baseUrl, editionUrl).apply { description = product.description(page.selectFirst("[itemprop=description]"), editionUrl) }
+                } else {
+                    manga
+                }
+            },
+            chapters = {
+                if (fetchChapters) {
+                    coroutineScope {
+                        val owned = async { ownedChapters(product) }
+                        val trialFiles = product.trialFiles
+                        val trials = trialFiles.mapIndexed { index, trial ->
+                            async { trialChapters(product, trial, if (trialFiles.size > 1) "Trial ${index + 1}" else "Trial") }
+                        }
+                        owned.await() + listOfNotNull(product.toFreeChapter()) + trials.awaitAll().flatten() + listOfNotNull(product.toSampleChapter(baseUrl))
+                    }
+                } else {
+                    chapters
+                }
+            },
+        )
     }
 
     private suspend fun fetchProduct(workno: String): ProductDto? {

@@ -12,8 +12,6 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -74,24 +72,22 @@ abstract class AriaToon : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val detailsDeferred = async {
-            if (!fetchDetails) return@async manga
+    ): SMangaUpdate = SMangaUpdate(
+        manga = manga@{
+            if (!fetchDetails) return@manga manga
             val response = client.get("$apiUrl/mangas/${manga.url}", Fetch.XHR)
             response.parseAs<ItemResponseDto<MangaDto>>().data.toSManga(cdnUrl)
-        }
-        val chaptersDeferred = async {
-            if (!fetchChapters) return@async chapters
+        },
+        chapters = chapters@{
+            if (!fetchChapters) return@chapters chapters
             val response = client.get(
                 "$apiUrl/mangas/${manga.url}/episodes?direction=desc&publishStatus=published&limit=100&page=1",
                 Fetch.XHR,
             )
             val dto = response.parseAs<PaginatedResponseDto<ChapterDto>>()
             dto.data.orEmpty().map { it.toSChapter() }
-        }
-
-        SMangaUpdate(detailsDeferred.await(), chaptersDeferred.await())
-    }
+        },
+    )
 
     // =============================== Pages ===============================
 

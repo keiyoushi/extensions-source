@@ -17,8 +17,6 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.CacheControl
 import okhttp3.HttpUrl
@@ -196,48 +194,49 @@ abstract class HentaiZone : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val slug = manga.url.trim('/')
-        // The post page is only needed for the chapter list.
-        val (found, page) = coroutineScope {
-            val post = async { fetchPost(slug, details = true) }
-            val page = async { if (fetchChapters) client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup() else null }
-            post.await() to page.await()
-        }
-        val post = found ?: throw IOException("Titolo non trovato su Hentai Zone.")
+        val post = fetchPost(slug, details = true) ?: throw IOException("Titolo non trovato su Hentai Zone.")
         if (!isAllowed(post.classList, post.plainTitle)) {
             throw IOException("Questo titolo è escluso dall'estensione.")
         }
         val premium = "category-$PREMIUM_CATEGORY_SLUG" in post.classList
+        // The post page is only needed for the chapter list.
+        val series = if (fetchChapters) seriesChapters(client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup(), post) else null
 
-        if (fetchDetails) {
-            manga.apply {
-                title = post.plainTitle
-                post.thumbnail?.let { thumbnailUrl = it }
-                genres = post.terms
-                    .filter { it.slug !in HIDDEN_GENRES }
-                    .map { it.plainName }
-                description = listOfNotNull(
-                    post.contentText.takeIf { it.length >= MIN_DESCRIPTION },
-                    PREMIUM_DESCRIPTION.takeIf { premium },
-                ).joinToString("\n\n").ifEmpty { null }
-                status = SManga.Status.COMPLETED
-            }
-        }
-        if (page == null) return SMangaUpdate(manga, chapters)
-
-        val series = seriesChapters(page, post)
-        // A series gets new chapters; a one-shot never changes.
-        manga.updateStrategy = if (series.isEmpty()) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
-        val newChapters = series.ifEmpty {
-            listOf(
-                SChapter.create().apply {
-                    url = "/${post.slug}/"
-                    name = if (premium) "Capitolo unico (Premium)" else "Capitolo unico"
-                    chapterNumber = 1f
-                    dateUpload = post.uploadDate
-                },
-            )
-        }
-        return SMangaUpdate(manga, newChapters)
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    manga.apply {
+                        title = post.plainTitle
+                        post.thumbnail?.let { thumbnailUrl = it }
+                        genres = post.terms
+                            .filter { it.slug !in HIDDEN_GENRES }
+                            .map { it.plainName }
+                        description = listOfNotNull(
+                            post.contentText.takeIf { it.length >= MIN_DESCRIPTION },
+                            PREMIUM_DESCRIPTION.takeIf { premium },
+                        ).joinToString("\n\n").ifEmpty { null }
+                        status = SManga.Status.COMPLETED
+                    }
+                }
+                if (series != null) {
+                    // A series gets new chapters; a one-shot never changes.
+                    manga.updateStrategy = if (series.isEmpty()) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
+                }
+                manga
+            },
+            chapters = {
+                series?.ifEmpty {
+                    listOf(
+                        SChapter.create().apply {
+                            url = "/${post.slug}/"
+                            name = if (premium) "Capitolo unico (Premium)" else "Capitolo unico"
+                            chapterNumber = 1f
+                            dateUpload = post.uploadDate
+                        },
+                    )
+                } ?: chapters
+            },
+        )
     }
 
     private fun galleryImages(doc: Document): List<String> = doc.select("div.gff-gallery[data-images]")

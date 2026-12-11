@@ -121,16 +121,12 @@ abstract class Baozinho :
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val knownId = manga.memo["id"]?.stringOrNull?.toIntOrNull()
-        if (knownId == null) {
-            // Entries saved by older versions have no id in memo yet.
-            val work = fetchWork(manga.url)
-            return SMangaUpdate(work.toSManga(), if (fetchChapters) fetchChapterList(work.id, manga.url) else chapters)
-        }
-        return coroutineScope {
-            val details = if (needsDetails(fetchDetails, knownId)) async { fetchWork(manga.url).toSManga() } else null
-            val newChapters = if (fetchChapters) fetchChapterList(knownId, manga.url) else chapters
-            SMangaUpdate(details?.await() ?: manga, newChapters)
-        }
+        // Entries saved by older versions have no id in memo yet.
+        val work = if (knownId == null) fetchWork(manga.url) else null
+        return SMangaUpdate(
+            manga = { work?.toSManga() ?: if (fetchDetails) fetchWork(manga.url).toSManga() else manga },
+            chapters = { if (fetchChapters) fetchChapterList(knownId ?: work!!.id, manga.url) else chapters },
+        )
     }
 
     private suspend fun fetchChapterList(workId: Int, slug: String): List<SChapter> = coroutineScope {

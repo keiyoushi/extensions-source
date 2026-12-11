@@ -104,79 +104,76 @@ abstract class Honto :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        val details = async {
-            if (!fetchDetails) return@async manga
-            val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-            SManga.create().apply {
-                title = document.selectFirst("h1.stTitle")!!.text()
-                author = document.select("p.stAuthor a").joinToString { it.text() }
-                description = document.selectFirst("p.accordion-more-info__content")?.textOrNull()
-                genres = document.select("#stTopicPath a[href*=/ebook/gr/]").map { it.text() }
-                status = if (document.selectFirst(".product-info-icon-area__conclusion-icon") != null) SManga.Status.COMPLETED else SManga.Status.ONGOING
-                thumbnailUrl = document.selectFirst("#product-detail__main-image img")?.absUrl("src")
-            }
-        }
-
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            val volumesUrl = "$baseUrl/ebook/search_0750_09-srsdspodr.html".toHttpUrl().newBuilder()
-                .addQueryParameter("srsid", manga.url)
-                .addQueryParameter("adtDisp", "1")
-                .build()
-
-            val firstPage = client.get(volumesUrl, Fetch.DOCUMENT).asJsoup()
-            val lastPage = firstPage.select("ul.stPager li a").mapNotNull { it.text().toIntOrNull() }.maxOrNull() ?: 1
-            val otherPages = (2..lastPage).map { page ->
-                async {
-                    val pageUrl = volumesUrl.newBuilder().addQueryParameter("pgno", page.toString()).build()
-                    client.get(pageUrl, Fetch.DOCUMENT).asJsoup()
+        return SMangaUpdate(
+            manga = details@{
+                if (!fetchDetails) return@details manga
+                val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+                SManga.create().apply {
+                    title = document.selectFirst("h1.stTitle")!!.text()
+                    author = document.select("p.stAuthor a").joinToString { it.text() }
+                    description = document.selectFirst("p.accordion-more-info__content")?.textOrNull()
+                    genres = document.select("#stTopicPath a[href*=/ebook/gr/]").map { it.text() }
+                    status = if (document.selectFirst(".product-info-icon-area__conclusion-icon") != null) SManga.Status.COMPLETED else SManga.Status.ONGOING
+                    thumbnailUrl = document.selectFirst("#product-detail__main-image img")?.absUrl("src")
                 }
-            }
-
-            val owned = async {
-                if (firstPage.selectFirst("a[href*=reg/logout]") == null) return@async emptySet()
-                val ownedUrl = "$baseUrl/my/account/downloadlist.html".toHttpUrl().newBuilder()
-                    .addQueryParameter("pmd", "search")
-                    .addQueryParameter("freeWord", manga.title)
-                    .addQueryParameter("dispNum", "100")
+            },
+            chapters = chapterList@{
+                if (!fetchChapters) return@chapterList chapters
+                val volumesUrl = "$baseUrl/ebook/search_0750_09-srsdspodr.html".toHttpUrl().newBuilder()
+                    .addQueryParameter("srsid", manga.url)
+                    .addQueryParameter("adtDisp", "1")
                     .build()
-                client.get(ownedUrl, Fetch.DOCUMENT).asJsoup().select("a[onclick^=OD.browserViewer]")
-                    .mapTo(HashSet()) { ARGUMENT_REGEX.findAll(it.attr("onclick")).last().groupValues[1] }
-            }
 
-            val pages = listOf(firstPage) + otherPages.awaitAll()
-            val ownedIds = owned.await()
+                val firstPage = client.get(volumesUrl, Fetch.DOCUMENT).asJsoup()
+                val lastPage = firstPage.select("ul.stPager li a").mapNotNull { it.text().toIntOrNull() }.maxOrNull() ?: 1
+                val (pages, ownedIds) = coroutineScope {
+                    val otherPages = (2..lastPage).map { page ->
+                        async {
+                            val pageUrl = volumesUrl.newBuilder().addQueryParameter("pgno", page.toString()).build()
+                            client.get(pageUrl, Fetch.DOCUMENT).asJsoup()
+                        }
+                    }
 
-            pages.flatMap {
-                it.select("div.stBoxLine01 > div.stProduct02").mapNotNull { element ->
-                    val link = element.selectFirst("a.dyTitle")!!
-                    val id = link.absUrl("href").toHttpUrl().pathSegments.last().removePrefix("pd_").removeSuffix(".html")
-                    val isOwned = id in ownedIds
-                    val isBrowser = element.select("ul.stIcon01 li").any { device -> device.text() == "ブラウザ" }
-                    val isFree = !isOwned && isBrowser && element.selectFirst("span.dyPrice")?.textOrNull() == "0"
-                    if (hideLocked && !isOwned && !isFree) return@mapNotNull null
+                    val owned = async {
+                        if (firstPage.selectFirst("a[href*=reg/logout]") == null) return@async emptySet()
+                        val ownedUrl = "$baseUrl/my/account/downloadlist.html".toHttpUrl().newBuilder()
+                            .addQueryParameter("pmd", "search")
+                            .addQueryParameter("freeWord", manga.title)
+                            .addQueryParameter("dispNum", "100")
+                            .build()
+                        client.get(ownedUrl, Fetch.DOCUMENT).asJsoup().select("a[onclick^=OD.browserViewer]")
+                            .mapTo(HashSet()) { ARGUMENT_REGEX.findAll(it.attr("onclick")).last().groupValues[1] }
+                    }
 
-                    val releaseDate = element.selectFirst("ul.stData li:contains(販売開始日)")?.textOrNull()?.substringAfter("：")
-                    SChapter.create().apply {
-                        url = id
-                        name = if (isOwned || isFree) link.text() else "🔒 ${link.text()}"
-                        dateUpload = dateFormat.tryParseDate(releaseDate)
-                        memo = buildJsonObject {
-                            when {
-                                isOwned -> put("owned", true)
-                                isFree -> put("free", true)
+                    (listOf(firstPage) + otherPages.awaitAll()) to owned.await()
+                }
+
+                pages.flatMap {
+                    it.select("div.stBoxLine01 > div.stProduct02").mapNotNull { element ->
+                        val link = element.selectFirst("a.dyTitle")!!
+                        val id = link.absUrl("href").toHttpUrl().pathSegments.last().removePrefix("pd_").removeSuffix(".html")
+                        val isOwned = id in ownedIds
+                        val isBrowser = element.select("ul.stIcon01 li").any { device -> device.text() == "ブラウザ" }
+                        val isFree = !isOwned && isBrowser && element.selectFirst("span.dyPrice")?.textOrNull() == "0"
+                        if (hideLocked && !isOwned && !isFree) return@mapNotNull null
+
+                        val releaseDate = element.selectFirst("ul.stData li:contains(販売開始日)")?.textOrNull()?.substringAfter("：")
+                        SChapter.create().apply {
+                            url = id
+                            name = if (isOwned || isFree) link.text() else "🔒 ${link.text()}"
+                            dateUpload = dateFormat.tryParseDate(releaseDate)
+                            memo = buildJsonObject {
+                                when {
+                                    isOwned -> put("owned", true)
+                                    isFree -> put("free", true)
+                                }
                             }
                         }
                     }
                 }
-            }
-        }
-
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
+            },
         )
     }
 

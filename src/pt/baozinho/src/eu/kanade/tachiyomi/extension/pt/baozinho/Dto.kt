@@ -197,8 +197,6 @@ fun Response.orThrow(): Response {
 // null = unknown: with credentials but no session yet, nothing should be hidden.
 fun unlockedWithoutSession(hasCredentials: Boolean): Set<Int>? = if (hasCredentials) null else emptySet()
 
-fun needsDetails(fetchDetails: Boolean, knownId: Int?) = fetchDetails || knownId == null
-
 // Free chapters never log in: only a chapter that came back empty, with no valid session, and with saved credentials does.
 fun shouldLoginForPages(pagesEmpty: Boolean, hadSession: Boolean, hasCredentials: Boolean) = pagesEmpty && !hadSession && hasCredentials
 

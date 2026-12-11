@@ -20,8 +20,6 @@ import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonRequestBody
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Cookie
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -265,8 +263,8 @@ abstract class HanaBook :
             .parseAs<ProduitResponse>(transform = ::stripXssi).ebook
             ?: if (fetchDetails) throw Exception("Ebook introuvable") else return SMangaUpdate(manga, emptyList())
 
-        return coroutineScope {
-            val details = async {
+        return SMangaUpdate(
+            manga = {
                 if (fetchDetails) {
                     val idSerie = ebook.idSerie.takeIf { it != 0 }
 
@@ -284,12 +282,11 @@ abstract class HanaBook :
                 } else {
                     manga
                 }
-            }
-            val chapterList = async {
+            },
+            chapters = {
                 if (fetchChapters) getChapterList(ebook) else chapters
-            }
-            SMangaUpdate(details.await(), chapterList.await())
-        }
+            },
+        )
     }
 
     private suspend fun fetchDossier(idSerie: Int): Dossier? = client.get("$apiUrl/licence-dossier/?id_licence=$idSerie", Fetch.XHR)

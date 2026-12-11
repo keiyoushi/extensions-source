@@ -150,7 +150,7 @@ abstract class MangaKingdom :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), desktopHeaders, Fetch.DOCUMENT).asJsoup()
         val bookTitle = document.selectFirst("h1.book-info--title span[itemprop=name]")!!.text()
         val details = SManga.create().apply {
@@ -163,41 +163,43 @@ abstract class MangaKingdom :
             thumbnailUrl = document.selectFirst("img.book-info--img")?.absUrl("src")
         }
 
-        if (!fetchChapters) return@coroutineScope SMangaUpdate(details, chapters)
+        if (!fetchChapters) return SMangaUpdate(details, chapters)
 
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
         val lastPage = document.select(".paging__title .paging--item").maxOfOrNull { it.text().toInt() } ?: 1
-        val otherPages = (2..lastPage).map { page ->
-            async { client.get("$baseUrl/title/${manga.url}/pv/$page", desktopHeaders, Fetch.DOCUMENT).asJsoup() }
-        }
-
-        val chapterList = (listOf(document) + otherPages.awaitAll()).flatMap {
-            it.select("ul.book-chapter li.book-chapter--target").mapNotNull {
-                val btn = it.selectFirst(".x-invoke-viewer--btn__selector")
-                val isSample = btn?.hasClass("book-chapter--btn__sample") == true
-                val isLocked = btn == null || isSample
-
-                if (hideLocked && isLocked) return@mapNotNull null
-                val prefix = when {
-                    isSample -> "🔒 (Preview) "
-                    isLocked -> "🔒 "
-                    else -> ""
+        return SMangaUpdate(
+            manga = details,
+            chapters = {
+                val otherPages = coroutineScope {
+                    (2..lastPage).map { page ->
+                        async { client.get("$baseUrl/title/${manga.url}/pv/$page", desktopHeaders, Fetch.DOCUMENT).asJsoup() }
+                    }.awaitAll()
                 }
 
-                SChapter.create().apply {
-                    url = it.selectFirst(".book-chapter--item")!!.attr("chapter-exid")
-                    name = prefix + it.selectFirst(".book-chapter--title a")!!.text().replace(bookTitle, "").trim()
-                    memo = buildJsonObject {
-                        put("book", manga.url)
-                        put("readType", btn?.attr("data-chapter-readtype") ?: "0")
+                (listOf(document) + otherPages).flatMap {
+                    it.select("ul.book-chapter li.book-chapter--target").mapNotNull {
+                        val btn = it.selectFirst(".x-invoke-viewer--btn__selector")
+                        val isSample = btn?.hasClass("book-chapter--btn__sample") == true
+                        val isLocked = btn == null || isSample
+
+                        if (hideLocked && isLocked) return@mapNotNull null
+                        val prefix = when {
+                            isSample -> "🔒 (Preview) "
+                            isLocked -> "🔒 "
+                            else -> ""
+                        }
+
+                        SChapter.create().apply {
+                            url = it.selectFirst(".book-chapter--item")!!.attr("chapter-exid")
+                            name = prefix + it.selectFirst(".book-chapter--title a")!!.text().replace(bookTitle, "").trim()
+                            memo = buildJsonObject {
+                                put("book", manga.url)
+                                put("readType", btn?.attr("data-chapter-readtype") ?: "0")
+                            }
+                        }
                     }
-                }
-            }
-        }
-
-        SMangaUpdate(
-            details,
-            chapterList.sortedByDescending { it.url.toInt() },
+                }.sortedByDescending { it.url.toInt() }
+            },
         )
     }
 

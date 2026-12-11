@@ -17,8 +17,6 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
 import okhttp3.HttpUrl
@@ -107,12 +105,10 @@ abstract class HattoriManga : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ) = coroutineScope {
-        SMangaUpdate(
-            async { if (fetchDetails) getDetails(manga) else manga }.await(),
-            async { if (fetchChapters) getChapterList(manga) else chapters }.await(),
-        )
-    }
+    ): SMangaUpdate = SMangaUpdate(
+        manga = { if (fetchDetails) getDetails(manga) else manga },
+        chapters = { if (fetchChapters) getChapterList(manga) else chapters },
+    )
 
     private suspend fun getDetails(manga: SManga) = SManga.create().apply {
         val doc = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()

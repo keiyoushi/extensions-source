@@ -21,8 +21,6 @@ import keiyoushi.utils.get
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -137,50 +135,46 @@ abstract class AmebaManga :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val details = async {
-            if (!fetchDetails) return@async manga
-            client.get("$apiUrl/titles/${manga.url}?ac=1", Fetch.XHR).parseAs<DetailsResponse>().toSManga()
-        }
-
+    ): SMangaUpdate {
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            val url = "$apiUrl/books/by_title/v3".toHttpUrl().newBuilder()
-                .addQueryParameter("ac", "1")
-                .addQueryParameter("title_id", manga.url)
-                .addQueryParameter("sales_status", "IN_RESERVATION")
-                .addQueryParameter("sales_status", "ON_SALE")
-                .addQueryParameter("sort", "VOL_DESC")
-                .addQueryParameter("offset", "0")
-                .addQueryParameter("limit", "1000")
-                .build()
+        return SMangaUpdate(
+            manga = manga@{
+                if (!fetchDetails) return@manga manga
+                client.get("$apiUrl/titles/${manga.url}?ac=1", Fetch.XHR).parseAs<DetailsResponse>().toSManga()
+            },
+            chapters = chapters@{
+                if (!fetchChapters) return@chapters chapters
+                val url = "$apiUrl/books/by_title/v3".toHttpUrl().newBuilder()
+                    .addQueryParameter("ac", "1")
+                    .addQueryParameter("title_id", manga.url)
+                    .addQueryParameter("sales_status", "IN_RESERVATION")
+                    .addQueryParameter("sales_status", "ON_SALE")
+                    .addQueryParameter("sort", "VOL_DESC")
+                    .addQueryParameter("offset", "0")
+                    .addQueryParameter("limit", "1000")
+                    .build()
 
-            val books = client.get(url, Fetch.XHR).parseAs<ChapterResponse>().books
-            val lockedBooks = books.filter { it.isLocked }
-            val ownedUrl = "$apiUrl/user_books/me/by_book/v2".toHttpUrl().newBuilder()
-                .apply { lockedBooks.forEach { addQueryParameter("book_id", it.id.toString()) } }
-                .build()
+                val books = client.get(url, Fetch.XHR).parseAs<ChapterResponse>().books
+                val lockedBooks = books.filter { it.isLocked }
+                val ownedUrl = "$apiUrl/user_books/me/by_book/v2".toHttpUrl().newBuilder()
+                    .apply { lockedBooks.forEach { addQueryParameter("book_id", it.id.toString()) } }
+                    .build()
 
-            val isLoggedIn = client.cookieJar.loadForRequest(ownedUrl).any { it.name == "AM_SESSION" }
-            val ownedIds = if (lockedBooks.isEmpty() || !isLoggedIn) {
-                emptySet()
-            } else {
-                val ownedResponse = client.get(ownedUrl, Fetch.XHR, ensureSuccess = false)
-                if (ownedResponse.isSuccessful) {
-                    ownedResponse.parseAs<OwnedResponse>().userBooks.filter { it.isOwned }.map { it.bookId }.toSet()
-                } else {
-                    ownedResponse.close()
+                val isLoggedIn = client.cookieJar.loadForRequest(ownedUrl).any { it.name == "AM_SESSION" }
+                val ownedIds = if (lockedBooks.isEmpty() || !isLoggedIn) {
                     emptySet()
+                } else {
+                    val ownedResponse = client.get(ownedUrl, Fetch.XHR, ensureSuccess = false)
+                    if (ownedResponse.isSuccessful) {
+                        ownedResponse.parseAs<OwnedResponse>().userBooks.filter { it.isOwned }.map { it.bookId }.toSet()
+                    } else {
+                        ownedResponse.close()
+                        emptySet()
+                    }
                 }
-            }
 
-            books.filter { !hideLocked || !it.isLockedFor(ownedIds) }.map { it.toSChapter(ownedIds) }
-        }
-
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
+                books.filter { !hideLocked || !it.isLockedFor(ownedIds) }.map { it.toSChapter(ownedIds) }
+            },
         )
     }
 

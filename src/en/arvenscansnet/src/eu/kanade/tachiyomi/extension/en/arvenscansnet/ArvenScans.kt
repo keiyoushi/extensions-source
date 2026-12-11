@@ -96,19 +96,20 @@ abstract class ArvenScans :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val details = if (fetchDetails) {
-            async {
-                val genres = async { client.get("$apiUrl/works/${manga.url}/genres", Fetch.XHR).parseAs<DataDto<List<GenreDto>>>().data }
-                val work = client.get("$apiUrl/works/${manga.url}", Fetch.XHR).parseAs<WorkDto>()
-                work.toSManga(apiUrl, genres.await())
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (fetchDetails) {
+                coroutineScope {
+                    val genres = async { client.get("$apiUrl/works/${manga.url}/genres", Fetch.XHR).parseAs<DataDto<List<GenreDto>>>().data }
+                    val work = client.get("$apiUrl/works/${manga.url}", Fetch.XHR).parseAs<WorkDto>()
+                    work.toSManga(apiUrl, genres.await())
+                }
+            } else {
+                manga
             }
-        } else {
-            null
-        }
-        val chapterList = if (fetchChapters) async { fetchChapters(manga.url) } else null
-        SMangaUpdate(details?.await() ?: manga, chapterList?.await() ?: chapters)
-    }
+        },
+        chapters = { if (fetchChapters) fetchChapters(manga.url) else chapters },
+    )
 
     private suspend fun fetchChapters(workId: String): List<SChapter> = coroutineScope {
         fun pageUrl(page: Int) = "$apiUrl/works/$workId/chapters".toHttpUrl().newBuilder()

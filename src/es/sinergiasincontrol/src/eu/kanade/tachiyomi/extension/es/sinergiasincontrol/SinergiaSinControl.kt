@@ -39,19 +39,23 @@ abstract class SinergiaSinControl : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate {
-        val details = if (fetchDetails) comic() else manga
-        if (!fetchChapters) return SMangaUpdate(details, chapters)
-
-        // The feed gives at most 150 posts at a time
-        val first = feed(1)
-        val rest = coroutineScope {
-            (1 + PAGE_SIZE..first.totalResults step PAGE_SIZE).map { async { feed(it) } }.awaitAll()
-        }
-        val posts = (first.entry + rest.flatMap { it.entry }).filter { it.hasImage }
-        // Posts are numbered in order: the strip numbers in titles skip some, have typos and leave out the extras
-        return SMangaUpdate(details, posts.mapIndexed { i, post -> post.toSChapter(posts.size - i) })
-    }
+    ): SMangaUpdate = SMangaUpdate(
+        manga = { if (fetchDetails) comic() else manga },
+        chapters = {
+            if (fetchChapters) {
+                // The feed gives at most 150 posts at a time
+                val first = feed(1)
+                val rest = coroutineScope {
+                    (1 + PAGE_SIZE..first.totalResults step PAGE_SIZE).map { async { feed(it) } }.awaitAll()
+                }
+                val posts = (first.entry + rest.flatMap { it.entry }).filter { it.hasImage }
+                // Posts are numbered in order: the strip numbers in titles skip some, have typos and leave out the extras
+                posts.mapIndexed { i, post -> post.toSChapter(posts.size - i) }
+            } else {
+                chapters
+            }
+        },
+    )
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()

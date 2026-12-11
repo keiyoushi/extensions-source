@@ -134,12 +134,4 @@ class PageInfo(
     @SerialName("image_url") val imageUrl: String,
 )
 
-fun SManga.updateSeriesSlug(slug: String) {
-    if (slug.isNotEmpty()) {
-        this.memo = buildJsonObject {
-            put("slug", slug)
-        }
-    }
-}
-
 fun String.toAbsoluteUrl(baseUrl: String) = if (this.startsWith("/")) baseUrl + this else this

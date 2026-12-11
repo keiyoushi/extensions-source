@@ -12,8 +12,6 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import okhttp3.OkHttpClient
 import kotlin.time.Duration.Companion.minutes
 
@@ -47,22 +45,27 @@ abstract class BH3 : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val details = async {
-            if (!fetchDetails) return@async manga
-            val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-            manga.apply {
-                thumbnailUrl = document.selectFirst("img.cover")?.attr("abs:src")
-                description = document.selectFirst("div.detail_info1")?.text()
-                title = document.selectFirst("div.title")?.text().orEmpty()
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (fetchDetails) {
+                val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+                manga.apply {
+                    thumbnailUrl = document.selectFirst("img.cover")?.attr("abs:src")
+                    description = document.selectFirst("div.detail_info1")?.text()
+                    title = document.selectFirst("div.title")?.text().orEmpty()
+                }
+            } else {
+                manga
             }
-        }
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            client.get(baseUrl + manga.url + "/get_chapter", Fetch.XHR).parseAs<List<Dto>>().map { it.toSChapter() }
-        }
-        SMangaUpdate(details.await(), chapterList.await())
-    }
+        },
+        chapters = {
+            if (fetchChapters) {
+                client.get(baseUrl + manga.url + "/get_chapter", Fetch.XHR).parseAs<List<Dto>>().map { it.toSChapter() }
+            } else {
+                chapters
+            }
+        },
+    )
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup().select("img.lazy.comic_img").mapIndexed { i, el ->
         Page(i, imageUrl = el.attr("data-original"))

@@ -15,8 +15,6 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -157,11 +155,11 @@ abstract class DaoMeoDen : KeiSource() {
         val id = mangaId(manga)
             ?: return SMangaUpdate(manga = manga, chapters = chapters)
 
-        return coroutineScope {
-            val detailDeferred = async {
+        return SMangaUpdate(
+            manga = {
                 if (fetchDetails) fetchMangaDetail(manga).toSManga(manga.url) else manga
-            }
-            val chaptersDeferred = async {
+            },
+            chapters = {
                 if (fetchChapters) {
                     client.get("$apiUrl/api/manga/$id/chapters", Fetch.XHR.from(getMangaUrl(manga)))
                         .parseAs<ChapterListResponse>()
@@ -171,9 +169,8 @@ abstract class DaoMeoDen : KeiSource() {
                 } else {
                     chapters
                 }
-            }
-            SMangaUpdate(manga = detailDeferred.await(), chapters = chaptersDeferred.await())
-        }
+            },
+        )
     }
 
     // ============================== Pages =================================

@@ -12,8 +12,6 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import kotlin.time.Duration.Companion.seconds
@@ -52,23 +50,22 @@ abstract class SnafuComic : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val updatedManga = async {
-            if (!fetchDetails) return@async manga
-            val entry = catalogEntries()[manga.url]
-                ?: throw IllegalStateException("Series not found in catalog: ${manga.url}")
-            manga.apply {
-                title = entry.title
-                author = entry.author
-                thumbnailUrl = entry.thumbnailUrl
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (!fetchDetails) {
+                manga
+            } else {
+                val entry = catalogEntries()[manga.url]
+                    ?: throw IllegalStateException("Series not found in catalog: ${manga.url}")
+                manga.apply {
+                    title = entry.title
+                    author = entry.author
+                    thumbnailUrl = entry.thumbnailUrl
+                }
             }
-        }
-        val updatedChapters = async {
-            if (!fetchChapters) return@async chapters
-            parseChapters(manga.url)
-        }
-        SMangaUpdate(updatedManga.await(), updatedChapters.await())
-    }
+        },
+        chapters = { if (!fetchChapters) chapters else parseChapters(manga.url) },
+    )
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = try {
         client.get("$baseUrl${chapter.url}", Fetch.DOCUMENT).asJsoup()

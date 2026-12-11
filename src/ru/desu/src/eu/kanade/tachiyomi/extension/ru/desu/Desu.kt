@@ -21,8 +21,6 @@ import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.ratingStars
 import keiyoushi.utils.string
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -245,18 +243,17 @@ abstract class Desu :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val mangaDeferred = if (fetchDetails) {
-            async {
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (fetchDetails) {
                 val responseManga = client.get("$baseUrl$API_URL${manga.url}/", Fetch.XHR)
                 responseManga.parseAs<InfoWrapperDto<MangaDetDto>>().manga.toSManga()
+            } else {
+                manga
             }
-        } else {
-            null
-        }
-
-        val chaptersDeferred = if (fetchChapters) {
-            async {
+        },
+        chapters = {
+            if (fetchChapters) {
                 val responseChapter = client.get("$baseUrl$API_URL${manga.url}/chapters", Fetch.XHR)
                 val objChapter = responseChapter.parseAs<SeriesWrapperDto<List<ChaptersDto>>>().chapters
                 objChapter.map { chapter ->
@@ -272,16 +269,11 @@ abstract class Desu :
                         dateUpload = chapter.publish_date.times(1000L)
                     }
                 }
+            } else {
+                chapters
             }
-        } else {
-            null
-        }
-
-        val finalManga = mangaDeferred?.await() ?: manga
-        val finalChapters = chaptersDeferred?.await() ?: chapters
-
-        SMangaUpdate(finalManga, finalChapters)
-    }
+        },
+    )
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga${manga.url}"
 

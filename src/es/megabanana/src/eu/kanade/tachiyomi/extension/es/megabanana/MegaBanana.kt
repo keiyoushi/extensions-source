@@ -15,8 +15,6 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -112,23 +110,22 @@ abstract class MegaBanana : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val post = if (fetchDetails) {
-            async {
-                val url = "$apiUrl/wp/v2/posts/${manga.url}".toHttpUrl().newBuilder()
-                    .addQueryParameter("_embed", "wp:featuredmedia,wp:term")
-                    .addQueryParameter("_fields", "id,title,content,_links,_embedded")
-                    .build()
-                client.get(url, Fetch.XHR).parseAs<PostDto>()
-            }
-        } else {
-            null
-        }
+    ): SMangaUpdate {
         val reader = client.get(readerUrl(manga.url), Fetch.XHR.from(getMangaUrl(manga))).parseAs<ReaderDto>()
 
-        SMangaUpdate(
-            post?.await()?.toSManga(baseUrl, reader) ?: manga,
-            reader.chapters.map { it.toSChapter(manga.url) }.reversed(),
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    val url = "$apiUrl/wp/v2/posts/${manga.url}".toHttpUrl().newBuilder()
+                        .addQueryParameter("_embed", "wp:featuredmedia,wp:term")
+                        .addQueryParameter("_fields", "id,title,content,_links,_embedded")
+                        .build()
+                    client.get(url, Fetch.XHR).parseAs<PostDto>().toSManga(baseUrl, reader)
+                } else {
+                    manga
+                }
+            },
+            chapters = { reader.chapters.map { it.toSChapter(manga.url) }.reversed() },
         )
     }
 

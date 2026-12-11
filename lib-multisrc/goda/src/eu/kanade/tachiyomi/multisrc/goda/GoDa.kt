@@ -15,8 +15,6 @@ import keiyoushi.utils.getString
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -88,25 +86,12 @@ abstract class GoDa : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val mangaId = manga.memo.getStringOrNull("id")
+        val resolved = if (mangaId == null) getMangaDetails(manga) else null
 
-        return if (fetchChapters && mangaId != null) {
-            coroutineScope {
-                val deferredChapters = async { fetchChapterList(mangaId) }
-                val deferredManga = async { if (fetchDetails) getMangaDetails(manga) else manga }
-
-                SMangaUpdate(deferredManga.await(), deferredChapters.await())
-            }
-        } else {
-            val updatedManga = if (mangaId == null || fetchDetails) getMangaDetails(manga) else manga
-
-            val updatedChapters = if (fetchChapters) {
-                val mangaId = updatedManga.memo.getString("id")
-                fetchChapterList(mangaId)
-            } else {
-                chapters
-            }
-            SMangaUpdate(updatedManga, updatedChapters)
-        }
+        return SMangaUpdate(
+            manga = { resolved ?: if (fetchDetails) getMangaDetails(manga) else manga },
+            chapters = { if (fetchChapters) fetchChapterList(mangaId ?: resolved!!.memo.getString("id")) else chapters },
+        )
     }
 
     open suspend fun getMangaDetails(manga: SManga) = parseMangaDetails(client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup())

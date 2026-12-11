@@ -16,8 +16,6 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import okhttp3.Headers
@@ -85,18 +83,21 @@ abstract class AfterToon : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val status = async {
-            if (fetchDetails) {
-                getCatalog().allSeries.firstOrNull { it.slug == manga.url.substringAfterLast('/') }?.status.toStatus()
-            } else {
-                manga.status
-            }
-        }
+    ): SMangaUpdate {
         val page = getRsc(manga.url).use { it.body.string() }
         val series = page.extractNextJsRsc<SeriesDto>()!!
         val author = page.extractNextJsRsc<JsonLdScriptDto> { it is JsonObject && "ComicSeries" in it["__html"]?.stringOrNull.orEmpty() }?.author()
-        SMangaUpdate(series.toSManga(author, status.await()), series.chapters.map { it.toSChapter(series.slug) })
+        return SMangaUpdate(
+            manga = {
+                val status = if (fetchDetails) {
+                    getCatalog().allSeries.firstOrNull { it.slug == manga.url.substringAfterLast('/') }?.status.toStatus()
+                } else {
+                    manga.status
+                }
+                series.toSManga(author, status)
+            },
+            chapters = { series.chapters.map { it.toSChapter(series.slug) } },
+        )
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = getRsc(chapter.url).extractNextJs<ChapterPagesDto>()!!.imageUrls()

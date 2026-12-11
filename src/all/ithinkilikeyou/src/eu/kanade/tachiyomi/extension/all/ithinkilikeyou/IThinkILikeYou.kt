@@ -13,8 +13,6 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Element
@@ -55,22 +53,23 @@ abstract class IThinkILikeYou : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val slug = manga.url.trim('/').substringAfterLast('/')
-        val details = async { if (fetchDetails) getSeries(slug).first().toSManga(baseUrl) else manga }
-        val comics = async {
-            if (!fetchChapters) return@async emptyList()
-            val list = mutableListOf<SChapter>()
-            var page: HttpUrl? = getMangaUrl(manga).toHttpUrl()
-            while (page != null) {
-                val document = client.get(page, Fetch.DOCUMENT).asJsoup()
-                list += document.select("#comic-list li.comic").mapNotNull { it.toSChapter() }
-                page = document.selectFirst("nav.pagination a.next")?.absUrl("href")?.toHttpUrl()
-            }
-            // Titles are free text: comics are numbered in order, so that numbers in titles aren't taken for chapter numbers
-            list.onEachIndexed { index, chapter -> chapter.chapterNumber = (list.size - index).toFloat() }
-        }
-        SMangaUpdate(details.await(), comics.await())
+        return SMangaUpdate(
+            manga = { if (fetchDetails) getSeries(slug).first().toSManga(baseUrl) else manga },
+            chapters = chapters@{
+                if (!fetchChapters) return@chapters chapters
+                val list = mutableListOf<SChapter>()
+                var page: HttpUrl? = getMangaUrl(manga).toHttpUrl()
+                while (page != null) {
+                    val document = client.get(page, Fetch.DOCUMENT).asJsoup()
+                    list += document.select("#comic-list li.comic").mapNotNull { it.toSChapter() }
+                    page = document.selectFirst("nav.pagination a.next")?.absUrl("href")?.toHttpUrl()
+                }
+                // Titles are free text: comics are numbered in order, so that numbers in titles aren't taken for chapter numbers
+                list.onEachIndexed { index, chapter -> chapter.chapterNumber = (list.size - index).toFloat() }
+            },
+        )
     }
 
     // The comic's page shows no images for a comic for patrons only (the API gives some of them), and adds a

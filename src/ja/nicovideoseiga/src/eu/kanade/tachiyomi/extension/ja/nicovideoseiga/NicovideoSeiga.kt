@@ -11,8 +11,6 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -62,14 +60,14 @@ abstract class NicovideoSeiga : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val details = async {
-            if (!fetchDetails) return@async manga
+    ): SMangaUpdate = SMangaUpdate(
+        manga = details@{
+            if (!fetchDetails) return@details manga
             client.get("$apiUrl/contents/${manga.url}", Fetch.XHR).parseAs<ApiResponse<Manga>>()
                 .data.result.first().toSManga()
-        }
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
+        },
+        chapters = chapterList@{
+            if (!fetchChapters) return@chapterList chapters
             client.get("$apiUrl/contents/${manga.url}/episodes", Fetch.XHR).parseAs<ApiResponse<Chapter>>()
                 .data.result
                 // Chapter is unpublished by publishers from Niconico
@@ -77,9 +75,8 @@ abstract class NicovideoSeiga : KeiSource() {
                 .filter { it.ownership.sellStatus != "publication_finished" }
                 .map { it.toSChapter() }
                 .sortedByDescending { it.chapterNumber }
-        }
-        SMangaUpdate(details.await(), chapterList.await())
-    }
+        },
+    )
 
     override fun getMangaUrl(manga: SManga): String {
         // Return functionality to WebView

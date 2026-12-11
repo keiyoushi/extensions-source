@@ -129,27 +129,15 @@ abstract class Shinigami : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         if (manga.url.startsWith("/series/")) {
             throw Exception("Migrate dari $name ke $name (ekstensi yang sama)")
         }
 
-        val detailsDeferred = if (fetchDetails) {
-            async { fetchMangaDetails(manga) }
-        } else {
-            null
-        }
-
-        val chaptersDeferred = if (fetchChapters) {
-            async { fetchChapterList(manga) }
-        } else {
-            null
-        }
-
-        val updatedManga = detailsDeferred?.await() ?: manga
-        val updatedChapters = chaptersDeferred?.await() ?: chapters
-
-        SMangaUpdate(updatedManga, updatedChapters)
+        return SMangaUpdate(
+            manga = { if (fetchDetails) fetchMangaDetails(manga) else manga },
+            chapters = { if (fetchChapters) fetchChapterList(manga) else chapters },
+        )
     }
 
     private suspend fun fetchMangaDetails(manga: SManga): SManga {

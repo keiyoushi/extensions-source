@@ -15,8 +15,6 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -61,20 +59,25 @@ abstract class BoyLove : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val details = async {
-            if (!fetchDetails) return@async manga
-            val id = manga.url.toInt()
-            client.get(textSearchUrl(1, manga.title), Fetch.XHR)
-                .parseAs<ResultDto<ListPageDto<MangaDto>>>().result.list.find { it.id == id }!!.toSManga()
-        }
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            client.get("$baseUrl/home/api/chapter_list/tp/${manga.url}", Fetch.XHR)
-                .parseAs<ResultDto<ListPageDto<ChapterDto>>>().result.list.map { it.toSChapter() }.reversed()
-        }
-        SMangaUpdate(details.await(), chapterList.await())
-    }
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (fetchDetails) {
+                val id = manga.url.toInt()
+                client.get(textSearchUrl(1, manga.title), Fetch.XHR)
+                    .parseAs<ResultDto<ListPageDto<MangaDto>>>().result.list.find { it.id == id }!!.toSManga()
+            } else {
+                manga
+            }
+        },
+        chapters = {
+            if (fetchChapters) {
+                client.get("$baseUrl/home/api/chapter_list/tp/${manga.url}", Fetch.XHR)
+                    .parseAs<ResultDto<ListPageDto<ChapterDto>>>().result.list.map { it.toSChapter() }.reversed()
+            } else {
+                chapters
+            }
+        },
+    )
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val chapterUrl = chapter.url

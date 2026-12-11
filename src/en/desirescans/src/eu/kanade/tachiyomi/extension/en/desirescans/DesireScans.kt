@@ -59,12 +59,22 @@ abstract class DesireScans : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val first = getSeriesPage(manga.url, 1)
         val details = first.series.toSManga(baseUrl).apply { url = manga.url }
-        if (!fetchChapters) return@coroutineScope SMangaUpdate(details, chapters)
-        val others = (2..first.totalPages).map { page -> async { getSeriesPage(manga.url, page).chapters } }.awaitAll()
-        SMangaUpdate(details, (first.chapters + others.flatten()).map { it.toSChapter(manga.url) }.reversed())
+        return SMangaUpdate(
+            manga = details,
+            chapters = {
+                if (fetchChapters) {
+                    val others = coroutineScope {
+                        (2..first.totalPages).map { page -> async { getSeriesPage(manga.url, page).chapters } }.awaitAll()
+                    }
+                    (first.chapters + others.flatten()).map { it.toSChapter(manga.url) }.reversed()
+                } else {
+                    chapters
+                }
+            },
+        )
     }
 
     private suspend fun getSeriesPage(slug: String, page: Int): SeriesPageDto {

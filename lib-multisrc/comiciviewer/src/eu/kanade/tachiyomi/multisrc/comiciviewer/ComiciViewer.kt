@@ -18,8 +18,6 @@ import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -103,35 +101,29 @@ abstract class ComiciViewer :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val hash = manga.url.substringAfter("/series/") // for old url compatibility
-        val seriesAsync = async {
-            client.get(seriesApiUrl("episodes", hash), Fetch.XHR, CacheControl.FORCE_NETWORK)
-                .parseAs<ApiResponse>().series
-        }
-        val accessAsync = async {
-            client.get(seriesApiUrl("series/access", hash), Fetch.XHR, CacheControl.FORCE_NETWORK)
-                .parseAs<AccessApiResponse>().seriesAccess.episodeAccesses.associateBy { it.episodeId }
-        }
+        val series = client.get(seriesApiUrl("episodes", hash), Fetch.XHR, CacheControl.FORCE_NETWORK)
+            .parseAs<ApiResponse>().series
 
-        val series = seriesAsync.await()
-        val accesses = accessAsync.await()
-        val showLocked = preferences.getBoolean(SHOW_LOCKED_PREF_KEY, true)
-        val showCampaignLocked = preferences.getBoolean(SHOW_CAMPAIGN_LOCKED_PREF_KEY, true)
-        val chapterList = series.episodes.mapNotNull {
-            val access = accesses[it.id]
-            val isVisible = when {
-                access == null || !access.isLocked -> true
-                access.needsLogin -> showCampaignLocked
-                else -> showLocked
-            }
+        return SMangaUpdate(
+            manga = { series.summary.toSManga() },
+            chapters = {
+                val accesses = client.get(seriesApiUrl("series/access", hash), Fetch.XHR, CacheControl.FORCE_NETWORK)
+                    .parseAs<AccessApiResponse>().seriesAccess.episodeAccesses.associateBy { it.episodeId }
+                val showLocked = preferences.getBoolean(SHOW_LOCKED_PREF_KEY, true)
+                val showCampaignLocked = preferences.getBoolean(SHOW_CAMPAIGN_LOCKED_PREF_KEY, true)
+                series.episodes.mapNotNull {
+                    val access = accesses[it.id]
+                    val isVisible = when {
+                        access == null || !access.isLocked -> true
+                        access.needsLogin -> showCampaignLocked
+                        else -> showLocked
+                    }
 
-            it.toSChapter(access).takeIf { isVisible }
-        }.reversed()
-
-        SMangaUpdate(
-            series.summary.toSManga(),
-            chapterList,
+                    it.toSChapter(access).takeIf { isVisible }
+                }.reversed()
+            },
         )
     }
 

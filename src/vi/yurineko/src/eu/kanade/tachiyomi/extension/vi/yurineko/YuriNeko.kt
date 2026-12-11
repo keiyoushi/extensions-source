@@ -296,19 +296,18 @@ abstract class YuriNeko : KeiSource() {
             ?: "$baseUrl${manga.url}".toHttpUrl().mangaIdOrNull()
             ?: extractMangaIdFromDocument(client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup())
             ?: throw IllegalArgumentException("Không tìm thấy manga id từ URL: ${manga.url}")
-        return coroutineScope {
-            val updatedManga = async {
+        return SMangaUpdate(
+            manga = {
                 when {
                     fetchDetails -> fetchMangaDetails(mangaId, "/manga/$mangaId", manga.memo)
                     cachedMangaId == null -> manga.apply { memo = memo.withMangaId(mangaId) }
                     else -> manga
                 }
-            }
-            val updatedChapters = async {
+            },
+            chapters = {
                 if (fetchChapters) fetchAllChapters(mangaId) else chapters
-            }
-            SMangaUpdate(updatedManga.await(), updatedChapters.await())
-        }
+            },
+        )
     }
 
     private fun List<MangaDto>.excludingNovels() = filter { it.type != "NOVEL" }

@@ -17,8 +17,6 @@ import keiyoushi.utils.decodeHex
 import keiyoushi.utils.getLocalStorage
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.sha512
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -136,22 +134,27 @@ abstract class Creativecomic : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val details = async {
-            if (!fetchDetails) return@async manga
-            client.get("$apiUrl/book/${manga.url}/info", getApiHeaders(), Fetch.XHR)
-                .parseAs<DetailsResponseDto>().data.toSManga()
-                .apply { url = manga.url }
-        }
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            client.get("$apiUrl/book/${manga.url}/chapter", getApiHeaders(), Fetch.XHR)
-                .parseAs<ChapterListResponseDto>().data.chapters
-                .map { it.toSChapter() }
-                .reversed()
-        }
-        SMangaUpdate(details.await(), chapterList.await())
-    }
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (fetchDetails) {
+                client.get("$apiUrl/book/${manga.url}/info", getApiHeaders(), Fetch.XHR)
+                    .parseAs<DetailsResponseDto>().data.toSManga()
+                    .apply { url = manga.url }
+            } else {
+                manga
+            }
+        },
+        chapters = {
+            if (fetchChapters) {
+                client.get("$apiUrl/book/${manga.url}/chapter", getApiHeaders(), Fetch.XHR)
+                    .parseAs<ChapterListResponseDto>().data.chapters
+                    .map { it.toSChapter() }
+                    .reversed()
+            } else {
+                chapters
+            }
+        },
+    )
 
     // Pages
 

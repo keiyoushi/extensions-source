@@ -28,9 +28,6 @@ import keiyoushi.utils.runWebView
 import keiyoushi.utils.selectLast
 import keiyoushi.utils.tryParseDate
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
 import okhttp3.HttpUrl
@@ -136,26 +133,21 @@ abstract class BiliManga :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ) = coroutineScope {
-        val asyncManga = if (fetchDetails) {
-            async { parseManga(client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()) }
-        } else {
-            CompletableDeferred(manga)
-        }
-
-        val asyncChapters = if (fetchChapters) {
-            async {
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (fetchDetails) parseManga(client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()) else manga
+        },
+        chapters = {
+            if (fetchChapters) {
                 val url = baseUrl.toHttpUrl().newBuilder()
                     .addPathSegments("read/${manga.id}/catalog")
                     .build()
                 parseChapters(client.get(url, Fetch.DOCUMENT).asJsoup())
+            } else {
+                chapters
             }
-        } else {
-            CompletableDeferred(chapters)
-        }
-
-        SMangaUpdate(asyncManga.await(), asyncChapters.await())
-    }
+        },
+    )
 
     override val supportsRelatedMangas = true
 

@@ -23,8 +23,6 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.ratingStars
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -104,20 +102,21 @@ abstract class WebtoonClub :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         // The chapter list API takes the numeric id, found only on the series page
         val knownId = manga.memo[COMIC_ID]?.intOrNull
-        val details = async {
-            if (fetchDetails || knownId == null) parseDetails(manga, client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()) else manga
-        }
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            val comicId = knownId ?: details.await().memo[COMIC_ID]!!.int
-            client.get("$baseUrl/api/comics/$comicId/chapters", Fetch.XHR).parseAs<ChaptersDto>().chapters.map { it.toSChapter(manga.url) }
-        }
-
-        SMangaUpdate(details.await(), chapterList.await())
+        val resolved = if (fetchChapters && knownId == null) getDetails(manga) else null
+        return SMangaUpdate(
+            manga = { resolved ?: if (fetchDetails) getDetails(manga) else manga },
+            chapters = chapters@{
+                if (!fetchChapters) return@chapters chapters
+                val comicId = knownId ?: resolved!!.memo[COMIC_ID]!!.int
+                client.get("$baseUrl/api/comics/$comicId/chapters", Fetch.XHR).parseAs<ChaptersDto>().chapters.map { it.toSChapter(manga.url) }
+            },
+        )
     }
+
+    private suspend fun getDetails(manga: SManga): SManga = parseDetails(manga, client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup())
 
     private fun parseDetails(manga: SManga, document: Document): SManga = manga.apply {
         val book = document.selectFirst("script[type=application/ld+json]")!!.data().parseAs<LdGraphDto>().graph.first { it.type == "Book" }

@@ -95,9 +95,9 @@ abstract class Piccoma :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val details = async {
-            if (!fetchDetails) return@async manga
+    ): SMangaUpdate = SMangaUpdate(
+        manga = details@{
+            if (!fetchDetails) return@details manga
             val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
             val statusText = document.selectFirst("ul.PCM-productStatus")?.text()
 
@@ -113,21 +113,18 @@ abstract class Piccoma :
                     else -> SManga.Status.UNKNOWN
                 }
             }
-        }
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
+        },
+        chapters = chapterList@{
+            if (!fetchChapters) return@chapterList chapters
             val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-            val volumes = async { getVolumes(manga, hideLocked) }
-            val episodes = async { getEpisodes(manga, hideLocked) }
+            coroutineScope {
+                val volumes = async { getVolumes(manga, hideLocked) }
+                val episodes = async { getEpisodes(manga, hideLocked) }
 
-            (volumes.await() + episodes.await()).reversed()
-        }
-
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
-        )
-    }
+                (volumes.await() + episodes.await()).reversed()
+            }
+        },
+    )
 
     private suspend fun getEpisodes(manga: SManga, hideLocked: Boolean): List<SChapter> {
         val document = client.get("${getMangaUrl(manga)}/episodes?etype=E", Fetch.DOCUMENT).asJsoup()

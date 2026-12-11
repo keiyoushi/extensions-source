@@ -173,51 +173,47 @@ abstract class IkigaiMangas : KeiSource() {
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val mainContent = document.selectFirst("main")!!
-        val updatedManga = SManga.create().apply {
-            title = mainContent.selectFirst(".card-body .card-title")!!.text()
-            thumbnailUrl = mainContent.selectFirst("article.card figure > img")?.attr("abs:src")
-            description = mainContent.selectFirst(".card-body > p")?.text()
-            status = parseStatus(mainContent.selectFirst("figure > ul a[href*=?estados]")?.text())
-            genres = mainContent.select(".card-body > ul > li > a[href*=?generos]").map { it.text() }
-        }
-
-        if (!fetchChapters) {
-            return SMangaUpdate(
-                manga = updatedManga,
-                chapters = chapters,
-            )
-        }
-
-        val firstPageChapters = document
-            .select("section.card > ul.grid a.card")
-            .map(::chapterFromElement)
-
-        val lastPage = document.select("nav[aria-label=pagination] > a[q:key^=page-]").lastOrNull()
-            ?.attr("q:key")?.let {
-                it.substringAfter("-").toIntOrNull()
-            } ?: 1
-
-        val remainingChapters = coroutineScope {
-            (2..lastPage).map { page ->
-                async {
-                    val url = getMangaUrl(manga)
-                        .toHttpUrl()
-                        .newBuilder()
-                        .addQueryParameter("pagina", page.toString())
-                        .build()
-
-                    client.get(url, Fetch.DOCUMENT).asJsoup()
-                        .select("section.card > ul.grid a.card")
-                        .map(::chapterFromElement)
-                }
-            }.awaitAll()
-        }.flatten()
-
-        val chapterList = firstPageChapters + remainingChapters
 
         return SMangaUpdate(
-            manga = updatedManga,
-            chapters = chapterList,
+            manga = SManga.create().apply {
+                title = mainContent.selectFirst(".card-body .card-title")!!.text()
+                thumbnailUrl = mainContent.selectFirst("article.card figure > img")?.attr("abs:src")
+                description = mainContent.selectFirst(".card-body > p")?.text()
+                status = parseStatus(mainContent.selectFirst("figure > ul a[href*=?estados]")?.text())
+                genres = mainContent.select(".card-body > ul > li > a[href*=?generos]").map { it.text() }
+            },
+            chapters = {
+                if (!fetchChapters) {
+                    chapters
+                } else {
+                    val firstPageChapters = document
+                        .select("section.card > ul.grid a.card")
+                        .map(::chapterFromElement)
+
+                    val lastPage = document.select("nav[aria-label=pagination] > a[q:key^=page-]").lastOrNull()
+                        ?.attr("q:key")?.let {
+                            it.substringAfter("-").toIntOrNull()
+                        } ?: 1
+
+                    val remainingChapters = coroutineScope {
+                        (2..lastPage).map { page ->
+                            async {
+                                val url = getMangaUrl(manga)
+                                    .toHttpUrl()
+                                    .newBuilder()
+                                    .addQueryParameter("pagina", page.toString())
+                                    .build()
+
+                                client.get(url, Fetch.DOCUMENT).asJsoup()
+                                    .select("section.card > ul.grid a.card")
+                                    .map(::chapterFromElement)
+                            }
+                        }.awaitAll()
+                    }.flatten()
+
+                    firstPageChapters + remainingChapters
+                }
+            },
         )
     }
 

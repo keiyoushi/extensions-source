@@ -174,7 +174,7 @@ abstract class PixivComic :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
         if (manga.memo["store"]?.stringOrNull == "1") {
             val product = try {
@@ -182,44 +182,43 @@ abstract class PixivComic :
             } catch (_: Exception) {
                 throw Exception("Log in via WebView and enable R-18 content at https://www.pixiv.net/settings/viewing")
             }
-            val updatedManga = product.product.toSManga()
-            val updatedChapters = product.variants
-                .filter { !hideLocked || !it.isLocked }
-                .map { it.toSChapter() }
-            return@coroutineScope SMangaUpdate(updatedManga, updatedChapters)
-        }
-
-        val officialWork = async { fetchOfficialWork(manga.url) }
-
-        val details = async {
-            if (!fetchDetails) return@async manga
-            officialWork.await().toSManga()
-        }
-
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            val episodes = async {
-                fetchEpisodes(manga.url)
+            return SMangaUpdate(
+                product.product.toSManga(),
+                product.variants
                     .filter { !hideLocked || !it.isLocked }
-                    .map { it.toSChapter() }
-            }
-            val volumes = async {
-                val storeProductKey = officialWork.await().storeProductKey
-                if (storeProductKey.isNullOrEmpty()) return@async emptyList()
-                try {
-                    fetchVolumes(storeProductKey)
-                        .filter { !hideLocked || !it.isLocked }
-                        .map { it.toSChapter() }
-                } catch (_: Exception) {
-                    emptyList()
-                }
-            }
-            episodes.await() + volumes.await()
+                    .map { it.toSChapter() },
+            )
         }
 
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
+        val officialWork = fetchOfficialWork(manga.url)
+
+        return SMangaUpdate(
+            manga = { if (fetchDetails) officialWork.toSManga() else manga },
+            chapters = {
+                if (fetchChapters) {
+                    coroutineScope {
+                        val episodes = async {
+                            fetchEpisodes(manga.url)
+                                .filter { !hideLocked || !it.isLocked }
+                                .map { it.toSChapter() }
+                        }
+                        val volumes = async {
+                            val storeProductKey = officialWork.storeProductKey
+                            if (storeProductKey.isNullOrEmpty()) return@async emptyList()
+                            try {
+                                fetchVolumes(storeProductKey)
+                                    .filter { !hideLocked || !it.isLocked }
+                                    .map { it.toSChapter() }
+                            } catch (_: Exception) {
+                                emptyList()
+                            }
+                        }
+                        episodes.await() + volumes.await()
+                    }
+                } else {
+                    chapters
+                }
+            },
         )
     }
 

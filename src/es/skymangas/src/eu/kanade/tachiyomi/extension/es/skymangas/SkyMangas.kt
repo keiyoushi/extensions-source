@@ -82,13 +82,13 @@ abstract class SkyMangas : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val storedId = manga.memo[MEMO_ID]?.stringOrNull
-        val details = async { if (fetchDetails || storedId == null) fetchDetails(manga.url) else null }
-        val chapterList = async {
-            if (fetchChapters) fetchChapters(storedId ?: details.await()!!.id, manga.url) else chapters
-        }
-        SMangaUpdate(details.await()?.toSManga() ?: manga, chapterList.await())
+        val resolved = if (fetchChapters && storedId == null) fetchDetails(manga.url) else null
+        return SMangaUpdate(
+            manga = { (resolved ?: if (fetchDetails) fetchDetails(manga.url) else null)?.toSManga() ?: manga },
+            chapters = { if (fetchChapters) fetchChapters(storedId ?: resolved!!.id, manga.url) else chapters },
+        )
     }
 
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {

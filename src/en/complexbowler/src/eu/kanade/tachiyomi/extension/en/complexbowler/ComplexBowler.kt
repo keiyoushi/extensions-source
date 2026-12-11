@@ -15,8 +15,6 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Element
@@ -74,23 +72,26 @@ abstract class ComplexBowler : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        // The project's title, cover and status are on the home page; its own page only shows its newest chapter
-        val listed = if (fetchDetails) async { getProjects().firstOrNull { it.url == manga.url } } else null
+    ): SMangaUpdate {
         val section = getProjectSection(manga)
-        val project = listed?.await() ?: manga
-        val details = SManga.create().apply {
-            url = manga.url
-            title = project.title
-            description = MarkdownDescription.Builder()
-                .apply { section.select("> p").forEach { description(it) } }
-                .altTitles(listOf(section.selectFirst("h2")!!.text()).filter { it != project.title })
-                .build()
-            thumbnailUrl = project.thumbnailUrl
-            status = project.status
-            updateStrategy = if (status == SManga.Status.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
-        }
-        SMangaUpdate(details, section.select(CHAPTER_SELECTOR).map { it.toSChapter() })
+        return SMangaUpdate(
+            manga = {
+                // The project's title, cover and status are on the home page; its own page only shows its newest chapter
+                val project = (if (fetchDetails) getProjects().firstOrNull { it.url == manga.url } else null) ?: manga
+                SManga.create().apply {
+                    url = manga.url
+                    title = project.title
+                    description = MarkdownDescription.Builder()
+                        .apply { section.select("> p").forEach { description(it) } }
+                        .altTitles(listOf(section.selectFirst("h2")!!.text()).filter { it != project.title })
+                        .build()
+                    thumbnailUrl = project.thumbnailUrl
+                    status = project.status
+                    updateStrategy = if (status == SManga.Status.COMPLETED) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
+                }
+            },
+            chapters = { section.select(CHAPTER_SELECTOR).map { it.toSChapter() } },
+        )
     }
 
     private suspend fun getProjectSection(manga: SManga) = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup().selectFirst(".project-section")!!

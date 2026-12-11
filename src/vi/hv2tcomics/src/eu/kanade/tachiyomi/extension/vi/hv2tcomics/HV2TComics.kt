@@ -152,13 +152,13 @@ abstract class HV2TComics : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         loadAuthToken()
         val detailResponse = client.get("$baseUrl/api/comics/${manga.url}", Fetch.XHR).parseAs<ComicDetailResponse>()
 
-        SMangaUpdate(
-            manga = detailResponse.data.toSManga(),
-            chapters = detailResponse.data.chapters.map { it.toSChapter(manga.url) },
+        return SMangaUpdate(
+            manga = { detailResponse.data.toSManga() },
+            chapters = { detailResponse.data.chapters.map { it.toSChapter(manga.url) } },
         )
     }
 

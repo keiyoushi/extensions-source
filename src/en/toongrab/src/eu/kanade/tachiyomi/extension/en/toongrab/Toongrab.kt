@@ -79,30 +79,34 @@ abstract class Toongrab : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val detailsDeferred = async {
-            if (fetchDetails) client.get("$baseUrl/api/manga/${manga.url}", Fetch.XHR).parseAs<MangaDetails>() else null
-        }
-
-        val chapterList = if (fetchChapters) {
-            // Chapter API is paginated, capped at 100 per page server-side
-            val first = client.get("$baseUrl/api/manga/${manga.url}/chapters?limit=100", Fetch.XHR)
-                .parseAs<ChapterListResponse>()
-            val rest = (2..first.totalPages).map { page ->
-                async {
-                    client.get("$baseUrl/api/manga/${manga.url}/chapters?limit=100&page=$page", Fetch.XHR)
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (fetchDetails) {
+                client.get("$baseUrl/api/manga/${manga.url}", Fetch.XHR).parseAs<MangaDetails>().toSManga(manga.url)
+            } else {
+                manga
+            }
+        },
+        chapters = {
+            if (fetchChapters) {
+                coroutineScope {
+                    // Chapter API is paginated, capped at 100 per page server-side
+                    val first = client.get("$baseUrl/api/manga/${manga.url}/chapters?limit=100", Fetch.XHR)
                         .parseAs<ChapterListResponse>()
-                        .chapters
+                    val rest = (2..first.totalPages).map { page ->
+                        async {
+                            client.get("$baseUrl/api/manga/${manga.url}/chapters?limit=100&page=$page", Fetch.XHR)
+                                .parseAs<ChapterListResponse>()
+                                .chapters
+                        }
+                    }.awaitAll().flatten()
+                    (first.chapters + rest).map { it.toSChapter(manga.url) }
                 }
-            }.awaitAll().flatten()
-            (first.chapters + rest).map { it.toSChapter(manga.url) }
-        } else {
-            chapters
-        }
-
-        val details = detailsDeferred.await()
-        SMangaUpdate(details?.toSManga(manga.url) ?: manga, chapterList)
-    }
+            } else {
+                chapters
+            }
+        },
+    )
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null

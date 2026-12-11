@@ -17,8 +17,6 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseAsProto
 import keiyoushi.utils.string
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -158,18 +156,18 @@ abstract class MangaMillion : KeiSource() {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val mangas = async {
-            if (!fetchDetails) return@async manga
+    ): SMangaUpdate = SMangaUpdate(
+        manga = manga@{
+            if (!fetchDetails) return@manga manga
             val url = "$apiUrl/title_detail".toHttpUrl().newBuilder()
                 .addQueryParameter("service_language", serviceLang)
                 .addQueryParameter("avif_enable", "true")
                 .addQueryParameter("original_title_id", manga.url)
                 .build()
             client.get(url, Fetch.XHR).parseAsProto<DetailsResponse>().detailsEntry.details.toSManga()
-        }
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
+        },
+        chapters = chapters@{
+            if (!fetchChapters) return@chapters chapters
             val url = "$apiUrl/chapter_list".toHttpUrl().newBuilder()
                 .addQueryParameter("service_language", serviceLang)
                 .addQueryParameter("avif_enable", "true")
@@ -183,13 +181,8 @@ abstract class MangaMillion : KeiSource() {
                 .map { it.toSChapter(manga.url) }
                 .fixExtraChapterNumbers()
                 .reversed()
-        }
-
-        SMangaUpdate(
-            mangas.await(),
-            chapterList.await(),
-        )
-    }
+        },
+    )
 
     private fun List<SChapter>.fixExtraChapterNumbers(): List<SChapter> = apply {
         for (i in indices) {

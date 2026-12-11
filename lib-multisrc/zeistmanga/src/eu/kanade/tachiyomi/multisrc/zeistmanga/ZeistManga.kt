@@ -16,8 +16,6 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParse
 import keiyoushi.utils.tryParseDate
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -194,38 +192,38 @@ abstract class ZeistManga : KeiSource() {
     ): SMangaUpdate {
         val feedUrl = manga.memo["feedUrl"]?.parseAs<FeedUrl>()
         return if (feedUrl?.isValid() == true && supportsChapterFeed) {
-            coroutineScope {
-                val mangaDeferred = async {
+            SMangaUpdate(
+                manga = {
                     if (fetchDetails) {
                         val doc = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
                         mangaDetailsParse(doc).apply { memo = manga.memo }
                     } else {
                         manga
                     }
-                }
-                val chaptersDeferred = async { if (fetchChapters) getChapterList(feedUrl.url) else chapters }
-                SMangaUpdate(mangaDeferred.await(), chaptersDeferred.await())
-            }
+                },
+                chapters = { if (fetchChapters) getChapterList(feedUrl.url) else chapters },
+            )
         } else {
             val doc = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
             val url = getChapterFeedUrl(doc, manga.title)
 
-            val updatedManga = mangaDetailsParse(doc).apply {
-                memo = buildJsonObject {
-                    put(
-                        "feedUrl",
-                        FeedUrl(
-                            url,
-                            useOldChapterFeed,
-                            useNewChapterFeed,
-                            chapterCategory,
-                        ).toJsonElement(),
-                    )
-                }
-            }
             SMangaUpdate(
-                manga = updatedManga,
-                chapters = if (fetchChapters) getChapterList(url, doc) else chapters,
+                manga = {
+                    mangaDetailsParse(doc).apply {
+                        memo = buildJsonObject {
+                            put(
+                                "feedUrl",
+                                FeedUrl(
+                                    url,
+                                    useOldChapterFeed,
+                                    useNewChapterFeed,
+                                    chapterCategory,
+                                ).toJsonElement(),
+                            )
+                        }
+                    }
+                },
+                chapters = { if (fetchChapters) getChapterList(url, doc) else chapters },
             )
         }
     }

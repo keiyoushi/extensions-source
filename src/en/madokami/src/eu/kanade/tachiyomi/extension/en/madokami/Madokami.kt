@@ -24,8 +24,6 @@ import keiyoushi.zip.dataRange
 import keiyoushi.zip.range
 import keiyoushi.zip.readEntry
 import keiyoushi.zip.zipDirectory
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonArray
 import net.greypanther.natsort.CaseInsensitiveSimpleNaturalComparator
 import okhttp3.Credentials
@@ -301,14 +299,14 @@ abstract class Madokami :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val detailsUrl = getMangaDetailsUrl(manga)
         val chaptersUrl = (baseUrl + "/" + manga.url.trimStart('/')).toHttpUrl()
 
         if (fetchDetails && fetchChapters && detailsUrl == chaptersUrl) {
             client.get(detailsUrl, Fetch.DOCUMENT).use { response ->
                 val document = response.asJsoup()
-                return@coroutineScope SMangaUpdate(
+                return SMangaUpdate(
                     manga = parseMangaDetails(document).apply {
                         this.url = manga.url
                         initialized = true
@@ -318,30 +316,25 @@ abstract class Madokami :
             }
         }
 
-        val detailsDeferred = if (fetchDetails) {
-            async {
-                client.get(detailsUrl, Fetch.DOCUMENT).use { parseMangaDetails(it.asJsoup()) }
-            }
-        } else {
-            null
-        }
-
-        val chaptersDeferred = if (fetchChapters) {
-            async {
-                client.get(chaptersUrl, Fetch.DOCUMENT).use { parseChapterList(it.asJsoup()) }
-            }
-        } else {
-            null
-        }
-
-        val updatedManga = detailsDeferred?.await()?.apply {
-            this.url = manga.url
-            initialized = true
-        } ?: manga
-
-        val updatedChapters = chaptersDeferred?.await() ?: chapters
-
-        SMangaUpdate(updatedManga, updatedChapters)
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    client.get(detailsUrl, Fetch.DOCUMENT).use { parseMangaDetails(it.asJsoup()) }.apply {
+                        this.url = manga.url
+                        initialized = true
+                    }
+                } else {
+                    manga
+                }
+            },
+            chapters = {
+                if (fetchChapters) {
+                    client.get(chaptersUrl, Fetch.DOCUMENT).use { parseChapterList(it.asJsoup()) }
+                } else {
+                    chapters
+                }
+            },
+        )
     }
 
     private fun getMangaDetailsUrl(manga: SManga): HttpUrl {

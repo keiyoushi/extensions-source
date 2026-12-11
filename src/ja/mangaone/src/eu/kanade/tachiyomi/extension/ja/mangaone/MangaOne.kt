@@ -21,8 +21,6 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseAsProto
 import keiyoushi.utils.string
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -83,33 +81,32 @@ abstract class MangaOne :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        val details = async {
-            if (!fetchDetails) return@async manga
-            val url = apiUrl.toHttpUrl().newBuilder()
-                .addQueryParameter("rq", "viewer_v2")
-                .addQueryParameter("title_id", manga.url)
-                .build()
-            client.post(url, Fetch.XHR, EMPTY_BODY).parseAsProto<DetailResponse>().detailEntry.details.toSManga()
-        }
-
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            val url = apiUrl.toHttpUrl().newBuilder()
-                .addQueryParameter("rq", "viewer/chapter_list")
-                .addQueryParameter("title_id", manga.url)
-                .addQueryParameter("page", "1")
-                .addQueryParameter("limit", "9999")
-                .addQueryParameter("sort_type", "desc")
-                .addQueryParameter("type", "chapter")
-                .build()
-            client.get(url, Fetch.XHR).parseAsProto<ChapterResponse>().chapters.chapterList
-                .filter { !hideLocked || !it.isLocked }
-                .map { it.toSChapter(manga.url) }
-        }
-
-        SMangaUpdate(details.await(), chapterList.await())
+        return SMangaUpdate(
+            manga = details@{
+                if (!fetchDetails) return@details manga
+                val url = apiUrl.toHttpUrl().newBuilder()
+                    .addQueryParameter("rq", "viewer_v2")
+                    .addQueryParameter("title_id", manga.url)
+                    .build()
+                client.post(url, Fetch.XHR, EMPTY_BODY).parseAsProto<DetailResponse>().detailEntry.details.toSManga()
+            },
+            chapters = chapterList@{
+                if (!fetchChapters) return@chapterList chapters
+                val url = apiUrl.toHttpUrl().newBuilder()
+                    .addQueryParameter("rq", "viewer/chapter_list")
+                    .addQueryParameter("title_id", manga.url)
+                    .addQueryParameter("page", "1")
+                    .addQueryParameter("limit", "9999")
+                    .addQueryParameter("sort_type", "desc")
+                    .addQueryParameter("type", "chapter")
+                    .build()
+                client.get(url, Fetch.XHR).parseAsProto<ChapterResponse>().chapters.chapterList
+                    .filter { !hideLocked || !it.isLocked }
+                    .map { it.toSChapter(manga.url) }
+            },
+        )
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

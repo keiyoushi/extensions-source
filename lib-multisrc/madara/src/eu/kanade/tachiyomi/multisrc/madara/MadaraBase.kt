@@ -21,8 +21,6 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.toMarkdown
 import keiyoushi.utils.tryParseDate
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -186,24 +184,25 @@ abstract class MadaraBase : KeiSource() {
         val id = if (supportsPostId) mangaId(manga) else ""
         val path = memoPath(manga)
         val endpointCanUseMemo = chapterMode != ChapterMode.MangaPage && id != null && path != null
-        if (fetchChapters && endpointCanUseMemo && !fetchDetails) {
-            return SMangaUpdate(manga, fetchChapters(path, id))
-        }
-        if (fetchChapters && endpointCanUseMemo && fetchDetails) {
-            return coroutineScope {
-                val details = async { getDetailsDocument(manga) }
-                val chapterList = async { fetchChapters(path, id) }
-                val document = details.await()
-                SMangaUpdate(parseDetails(document, id, manga.url), chapterList.await())
-            }
-        }
+        val document = if (fetchChapters && !endpointCanUseMemo) getDetailsDocument(manga) else null
 
-        val document = getDetailsDocument(manga)
-        val resolvedId = id ?: document.mangaId() ?: error("Missing Madara post ID")
-        val resolvedPath = document.location().toHttpUrl().encodedPath
-        val updated = parseDetails(document, resolvedId, manga.url)
-        val updatedChapters = if (fetchChapters) fetchChapters(resolvedPath, resolvedId, document) else chapters
-        return SMangaUpdate(updated, updatedChapters)
+        fun postId(document: Document) = id ?: document.mangaId() ?: error("Missing Madara post ID")
+
+        return SMangaUpdate(
+            manga = details@{
+                val detailsDocument = document ?: if (fetchDetails) getDetailsDocument(manga) else return@details manga
+                parseDetails(detailsDocument, postId(detailsDocument), manga.url)
+            },
+            chapters = {
+                if (!fetchChapters) {
+                    chapters
+                } else if (document != null) {
+                    fetchChapters(document.location().toHttpUrl().encodedPath, postId(document), document)
+                } else {
+                    fetchChapters(path!!, id!!)
+                }
+            },
+        )
     }
 
     private suspend fun getDetailsDocument(manga: SManga): Document = getDetailsResponse(manga).asJsoup().also(::enqueueViewCount)

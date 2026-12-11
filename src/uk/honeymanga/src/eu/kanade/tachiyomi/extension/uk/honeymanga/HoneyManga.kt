@@ -164,49 +164,50 @@ abstract class HoneyManga :
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val mangaId = if (manga.url.contains("/book/")) { // old url compatibility
             manga.url.substringAfterLast('/')
         } else {
             manga.url
         }
 
-        val mangaAsync = async {
-            if (fetchDetails) {
-                val url = "$apiUrl/manga/$mangaId"
-                val data = client.get(url, Fetch.XHR).use { it.parseAs<CompleteMangaDto>() }
-                data.toSManga(imgUrl)
-            } else {
-                manga
-            }
-        }
-
-        val chaptersAsync = async {
-            if (fetchChapters) {
-                val fetchedChapters = mutableListOf<SChapter>()
-                val chaptersUrl = "$apiUrl/v3/comics/$mangaId/chapters?sortOrder=DESC&page=1&pageSize=$DEFAULT_CHAPTERS_REQUEST_SIZE"
-                val hideLocked = hideLocked()
-
-                val data = client.get(chaptersUrl, Fetch.XHR).parseAs<ChapterResponse>()
-                fetchedChapters.addAll(data.data.mapNotNull { it.toSChapter(hideLocked) })
-
-                if (data.total > DEFAULT_CHAPTERS_REQUEST_SIZE) {
-                    val totalPages = ceil(data.total.toDouble() / DEFAULT_CHAPTERS_REQUEST_SIZE).toInt().coerceAtLeast(2)
-                    val extra = (2..totalPages).map { page ->
-                        async {
-                            val url = "$apiUrl/v3/comics/$mangaId/chapters?sortOrder=DESC&page=$page&pageSize=$DEFAULT_CHAPTERS_REQUEST_SIZE"
-                            client.get(url, Fetch.XHR).parseAs<ChapterResponse>().data
-                        }
-                    }.awaitAll().flatten().mapNotNull { it.toSChapter(hideLocked) }
-                    fetchedChapters.addAll(extra)
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    val url = "$apiUrl/manga/$mangaId"
+                    val data = client.get(url, Fetch.XHR).use { it.parseAs<CompleteMangaDto>() }
+                    data.toSManga(imgUrl)
+                } else {
+                    manga
                 }
-                fetchedChapters
-            } else {
-                chapters
-            }
-        }
+            },
+            chapters = {
+                if (fetchChapters) {
+                    coroutineScope {
+                        val fetchedChapters = mutableListOf<SChapter>()
+                        val chaptersUrl = "$apiUrl/v3/comics/$mangaId/chapters?sortOrder=DESC&page=1&pageSize=$DEFAULT_CHAPTERS_REQUEST_SIZE"
+                        val hideLocked = hideLocked()
 
-        SMangaUpdate(mangaAsync.await(), chaptersAsync.await())
+                        val data = client.get(chaptersUrl, Fetch.XHR).parseAs<ChapterResponse>()
+                        fetchedChapters.addAll(data.data.mapNotNull { it.toSChapter(hideLocked) })
+
+                        if (data.total > DEFAULT_CHAPTERS_REQUEST_SIZE) {
+                            val totalPages = ceil(data.total.toDouble() / DEFAULT_CHAPTERS_REQUEST_SIZE).toInt().coerceAtLeast(2)
+                            val extra = (2..totalPages).map { page ->
+                                async {
+                                    val url = "$apiUrl/v3/comics/$mangaId/chapters?sortOrder=DESC&page=$page&pageSize=$DEFAULT_CHAPTERS_REQUEST_SIZE"
+                                    client.get(url, Fetch.XHR).parseAs<ChapterResponse>().data
+                                }
+                            }.awaitAll().flatten().mapNotNull { it.toSChapter(hideLocked) }
+                            fetchedChapters.addAll(extra)
+                        }
+                        fetchedChapters
+                    }
+                } else {
+                    chapters
+                }
+            },
+        )
     }
 
     // =============================== Pages ================================
