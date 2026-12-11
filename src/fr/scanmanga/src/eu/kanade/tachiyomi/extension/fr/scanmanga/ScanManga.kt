@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.network.setDesktopUserAgent
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
@@ -65,13 +66,15 @@ abstract class ScanManga : KeiSource() {
 
     // Popular
     override suspend fun getPopularMangaList(page: Int): MangasPage {
-        val mangas = client.get("$baseUrl/TOP-Manga-Webtoon-47.html", Fetch.DOCUMENT).asJsoup().select("#carouselTOPContainer div.top").map { element ->
+        // The mobile TOP page only has 130x45 banners; the desktop one has the actual covers but redirects mobile user agents
+        val desktopHeaders = headers.newBuilder().setDesktopUserAgent().build()
+        val mangas = client.get("https://www.$domain/TOP-Manga-Webtoon-47.html", desktopHeaders, Fetch.DOCUMENT).asJsoup().select("#liste_series div.image_manga a:has(img)").map { element ->
             SManga.create().apply {
-                val titleElement = element.selectFirst("a.atop")!!
+                val img = element.selectFirst("img")!!
 
-                title = titleElement.text()
-                setUrlWithoutDomain(titleElement.attr("href"))
-                thumbnailUrl = element.selectFirst("img")?.attr("data-original")
+                title = img.attr("title")
+                setUrlWithoutDomain(element.absUrl("href"))
+                thumbnailUrl = img.attr("data-original")
             }
         }
 
