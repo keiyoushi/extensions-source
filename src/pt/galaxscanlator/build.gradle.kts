@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "GALAX Scans"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.MIXED
     theme = "zeistmanga"
 
