@@ -1,9 +1,12 @@
 package eu.kanade.tachiyomi.extension.pt.xxxyaoi
 
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
+import keiyoushi.network.get
+import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
@@ -17,27 +20,39 @@ import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getStringOrNull
+import keiyoushi.utils.getTurnstileToken
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.toJsonString
 import keiyoushi.utils.tryParseDate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okhttp3.Cookie
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.io.IOException
-import java.time.ZoneOffset
-import java.time.ZonedDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 @Source
 abstract class XXXYaoi : KeiSource() {
@@ -47,32 +62,29 @@ abstract class XXXYaoi : KeiSource() {
     override val supportsRelatedMangas = true
 
     override fun OkHttpClient.Builder.configureClient() = apply {
+        addInterceptor(::imageInterceptor)
         rateLimit(3, 1.seconds)
     }
-
-    private val sitePages by lazy { SitePages({ baseUrl }) { headers["User-Agent"]!! } }
 
     override fun getHomeUrl() = "$baseUrl/biblioteca/"
 
     override suspend fun getPopularMangaList(page: Int) = libraryPage(page)
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
-        val document = sitePages.document(pageUrl(page), "loaded.js")
+        val url = baseUrl.toHttpUrl().newBuilder().apply {
+            if (page > 1) addPathSegment("page").addPathSegment(page.toString()).addPathSegment("")
+        }.build()
+        val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".page-item-detail").mapNotNull { card ->
             val link = card.selectFirst("h3 a[href]") ?: return@mapNotNull null
-            val path = link.absUrl("href").toHttpUrl().encodedPath.takeIf(SERIES_PATH::matches) ?: return@mapNotNull null
             SManga(
-                url = path,
+                url = link.seriesPath() ?: return@mapNotNull null,
                 title = link.textOrNull() ?: return@mapNotNull null,
                 thumbnailUrl = card.selectFirst("img")?.cover(),
             )
         }
-        return MangasPage(mangas, document.selectFirst("a[href=\"${pageUrl(page + 1)}\"]") != null)
+        return MangasPage(mangas, document.selectFirst("a[rel=next]") != null)
     }
-
-    private fun pageUrl(page: Int) = baseUrl.toHttpUrl().newBuilder().apply {
-        if (page > 1) addPathSegment("page").addPathSegment(page.toString()).addPathSegment("")
-    }.build().toString()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = libraryPage(
         page = page,
@@ -83,41 +95,84 @@ abstract class XXXYaoi : KeiSource() {
     )
 
     private suspend fun libraryPage(page: Int, orderby: String? = null, search: String = "", status: String? = null, genre: String? = null): MangasPage {
-        val url = getHomeUrl().toHttpUrl().newBuilder().apply {
-            if (page > 1) addQueryParameter("pg", page.toString())
-            if (orderby != null) addQueryParameter("orderby", orderby)
+        val libraryUrl = getHomeUrl().toHttpUrl().newBuilder().apply {
             if (search.isNotEmpty()) addQueryParameter("search", search)
-            if (status != null) addQueryParameter("status", status)
             if (genre != null) addQueryParameter("genre", genre)
         }.build()
-        val replaced = page > 1 || orderby != null || status != null
-        val document = sitePages.document(url.toString(), "library.js", replaced.toString())
-        val mangas = document.select("a[href]:has(img[alt])").mapNotNull { link ->
-            val path = link.absUrl("href").toHttpUrl().encodedPath.takeIf(SERIES_PATH::matches) ?: return@mapNotNull null
-            val image = link.selectFirst("img[alt]")!!
-            SManga(
-                url = path,
-                title = image.attrOrNull("alt")!!,
-                thumbnailUrl = image.cover(),
-                status = link.selectFirst("[class*=status]")?.text().toStatus(),
-            )
-        }.distinctBy { it.url }
-        val hasNextPage = document.select("button").any { (it.ownText().toIntOrNull() ?: 0) > page }
-        return MangasPage(mangas, hasNextPage)
+        if (page == 1 && orderby == null && status == null) {
+            val document = client.get(libraryUrl, Fetch.DOCUMENT).asJsoup()
+            val totalPages = document.selectFirst("[data-total-pages]")?.attrOrNull("data-total-pages")?.toIntOrNull() ?: 1
+            return MangasPage(parseCards(document), totalPages > 1)
+        }
+
+        val result = libraryConfig?.let { cached ->
+            try {
+                libraryPost(cached, libraryUrl, page, orderby, search, status, genre)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                null
+            }
+        } ?: try {
+            val config = client.get(libraryUrl, Fetch.DOCUMENT).asJsoup().libraryConfig().also { libraryConfig = it }
+            libraryPost(config, libraryUrl, page, orderby, search, status, genre)
+        } catch (e: Exception) {
+            libraryConfig = null
+            throw e
+        }
+        return MangasPage(parseCards(result.html.asJsoup(libraryUrl.toString())), result.currentPage < result.totalPages)
     }
 
+    private suspend fun libraryPost(config: LibraryConfig, libraryUrl: HttpUrl, page: Int, orderby: String?, search: String, status: String?, genre: String?): LibraryResult {
+        val ajaxUrl = baseUrl.toHttpUrl().newBuilder().addPathSegments("wp-admin/admin-ajax.php").build()
+        val cookieExpiry = Clock.System.now() + 7.days
+        client.cookieJar.saveFromResponse(
+            ajaxUrl,
+            listOf(Cookie.Builder().hostOnlyDomain(ajaxUrl.host).path("/").name(config.cookieName).value(config.cookieValue).expiresAt(cookieExpiry.toEpochMilliseconds()).build()),
+        )
+        val statusValue = status.orEmpty()
+        val genreValue = genre.orEmpty()
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("action", "xyaoi_library_filter")
+            .addFormDataPart(config.tokenName, config.tokenValue)
+            .addFormDataPart(config.checksumName, config.checksum(page, search, statusValue, genreValue).toString())
+            .addFormDataPart("search", search)
+            .addFormDataPart("status", statusValue)
+            .addFormDataPart("genre", genreValue)
+            .addFormDataPart("orderby", orderby ?: "latest")
+            .addFormDataPart("criador", "0")
+            .addFormDataPart("page", page.toString())
+            .build()
+        val response = try {
+            client.post(ajaxUrl, Fetch.XHR.from(libraryUrl), body).parseAs<LibraryResponse>()
+        } catch (e: HttpException) {
+            throw IOException(LIBRARY_REFUSED, e)
+        }
+        return response.data?.takeIf { response.success } ?: throw IOException(LIBRARY_REFUSED)
+    }
+
+    @Volatile
+    private var libraryConfig: LibraryConfig? = null
+
+    private fun parseCards(document: Document) = document.select("a[href]:has(img[alt])").mapNotNull { link ->
+        val image = link.selectFirst("img[alt]")!!
+        SManga(
+            url = link.seriesPath() ?: return@mapNotNull null,
+            title = image.attrOrNull("alt")!!,
+            thumbnailUrl = image.cover(),
+            status = link.selectFirst("[class*=status]")?.text().toStatus(),
+        )
+    }.distinctBy { it.url }
+
     override suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
-        val document = seriesDocument(getMangaUrl(manga))
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return SMangaUpdate(parseDetails(document).apply { url = manga.url }, parseChapters(document))
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "bl" || url.pathSegments.size < 2) return null
         val seriesUrl = url.newBuilder().encodedPath("/").addPathSegment("bl").addPathSegment(url.pathSegments[1]).addPathSegment("").query(null).build()
-        return parseDetails(seriesDocument(seriesUrl.toString())).apply { initialized = true }
+        return parseDetails(client.get(seriesUrl, Fetch.DOCUMENT).asJsoup()).apply { initialized = true }
     }
-
-    private suspend fun seriesDocument(url: String) = sitePages.document(url, "loaded.js")
 
     private fun parseDetails(document: Document) = SManga(
         url = document.location().toHttpUrl().encodedPath,
@@ -131,7 +186,7 @@ abstract class XXXYaoi : KeiSource() {
             .field("Lançamento", document.property("LANÇAMENTO"))
             .field("Classificação", document.property("CLASSIFICAÇÃO"))
             .field("Info", document.property("INFO"))
-            .altTitles(document.selectFirst("#xyaoi-alt-content")?.text()?.split(", ").orEmpty(), "Nomes alternativos")
+            .altTitles(document.selectFirst("#xyaoi-alt-content")?.text()?.split(ALT_TITLE_SEPARATOR)?.map(String::trim)?.filter(String::isNotEmpty).orEmpty(), "Nomes alternativos")
             .build(),
         genre = buildList {
             document.property("TIPO")?.let(::add)
@@ -140,67 +195,129 @@ abstract class XXXYaoi : KeiSource() {
     )
 
     private fun parseChapters(document: Document): List<SChapter> {
-        val mangaPath = document.location().toHttpUrl().encodedPath
+        val mangaUrl = document.location().toHttpUrl()
+        val mangaPath = mangaUrl.encodedPath
         val scan = document.property("SCAN")
-        return document.select("li > a[href]").mapNotNull { link ->
-            val path = link.absUrl("href").toHttpUrl().encodedPath
-            if (!path.startsWith(mangaPath)) return@mapNotNull null
-            val slug = path.removePrefix(mangaPath).trimEnd('/')
-            if (slug.isEmpty() || '/' in slug) return@mapNotNull null
+        val rows = document.select("a.xyaoi-chapter-row")
+        val chapters = rows.mapNotNull { row ->
+            val chapterUrl = row.attributes().firstNotNullOfOrNull { it.value.decodeReversed()?.toHttpUrlOrNull()?.takeIf { url -> url.host == mangaUrl.host } }
+                ?: return@mapNotNull null
             SChapter(
-                url = slug,
-                name = link.selectFirst("header > *")!!.text(),
-                dateUpload = parseDate(link.selectFirst("time")?.text()),
+                url = chapterUrl.encodedPath.removePrefix(mangaPath).trimEnd('/'),
+                name = row.select("header > span")
+                    .filterNot { span -> span.classNames().any { it.startsWith("xyaoi-chap-") } || span.text() == "NOVO" }
+                    .joinToString(" ") { it.text() }
+                    .ifEmpty { return@mapNotNull null },
+                dateUpload = parseDate(row.selectFirst("time")?.text()),
                 scanlator = scan,
+                thumbnail = row.selectFirst(".xyaoi-chapter-thumb-wrapper:not(.has-fallback) img")?.attrOrNull("abs:src")?.let { SChapter.Thumbnail(it) },
                 memo = buildJsonObject { put("mangaPath", mangaPath) },
             )
-        }.distinctBy { it.url }
-    }
-
-    override fun getChapterUrl(chapter: SChapter): String {
-        val mangaPath = chapter.memo.getStringOrNull("mangaPath") ?: throw IOException("Atualize a lista de capítulos")
-        return baseUrl.toHttpUrl().newBuilder().encodedPath(mangaPath).addPathSegment(chapter.url).addPathSegment("").build().toString()
-    }
-
-    override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val chapterUrl = getChapterUrl(chapter)
-        val seriesUrl = chapterUrl.toHttpUrl().resolve("..")!!.toString()
-        val load = suspend { sitePages.read(chapterUrl, "reader.js", ReaderList.IMAGE_PATH.toJsonString(), carrySession = true, referer = seriesUrl) }
-        val read = load().let { if (it.document.reload) load() else it }
-        val reader = read.document
-        val pageUrl = reader.pageUrl
-        if (pageUrl == null) {
-            val document = reader.html.asJsoup(reader.url)
-            if (document.selectFirst("iframe[src*=player]") != null) return emptyList()
-            if (document.selectFirst("iframe[src*=challenges.cloudflare.com], input[name=cf-turnstile-response]:not([value~=.])") != null) {
-                throw IOException(SitePages.SOLVE_IN_WEBVIEW)
-            }
-            throw IOException(PAGES_NOT_LOADED)
         }
-        val imageUrls = ReaderList.pageUrls(reader.lists, reader.url, pageUrl) ?: throw IOException(PAGES_NOT_LOADED)
-        val siteHeaders = read.imageHeaders[pageUrl].orEmpty().toJsonString()
-        val pageListUrl = reader.url.toHttpUrl().newBuilder().fragment(siteHeaders).build().toString()
-        return imageUrls.mapIndexed { index, imageUrl -> Page(index, url = pageListUrl, imageUrl = imageUrl) }
+        if (rows.isNotEmpty() && chapters.isEmpty()) throw IOException("Não foi possível ler a lista de capítulos, atualize a extensão")
+        return chapters
     }
 
-    override fun getImageRequest(page: Page): Request {
-        val siteHeaders = page.url.toHttpUrl().fragment?.parseAs<Map<String, String>>().orEmpty()
-        return super.getImageRequest(page).newBuilder()
-            .apply { siteHeaders.forEach { (name, value) -> header(name, value) } }
-            .fetch(Fetch.XHR.from(page.url))
-            .build()
-    }
-
-    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = seriesDocument(getMangaUrl(manga))
-        .select("a.xyaoi-scan-work-item")
-        .mapNotNull { link ->
-            val path = link.absUrl("href").toHttpUrl().encodedPath.takeIf(SERIES_PATH::matches) ?: return@mapNotNull null
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        val sameCreators = document.select(".related-manga .related-reading-wrap").mapNotNull { item ->
+            val link = item.selectFirst(".widget-title a") ?: return@mapNotNull null
             SManga(
-                url = path,
+                url = link.seriesPath() ?: return@mapNotNull null,
+                title = link.textOrNull() ?: return@mapNotNull null,
+                thumbnailUrl = item.selectFirst("img")?.cover(),
+            )
+        }
+        val scanWorks = document.select("a.xyaoi-scan-work-item").mapNotNull { link ->
+            SManga(
+                url = link.seriesPath() ?: return@mapNotNull null,
                 title = link.attrOrNull("title") ?: return@mapNotNull null,
                 thumbnailUrl = link.selectFirst("img")?.cover(),
             )
         }
+        return (sameCreators + scanWorks).distinctBy { it.url }
+    }
+
+    override fun getChapterUrl(chapter: SChapter): String = chapterUrl(chapter).toString()
+
+    private fun chapterUrl(chapter: SChapter): HttpUrl = seriesUrl(chapter).newBuilder().addEncodedPathSegments(chapter.url).addPathSegment("").build()
+
+    private fun seriesUrl(chapter: SChapter): HttpUrl {
+        val mangaPath = chapter.memo.getStringOrNull("mangaPath") ?: throw IOException("Atualize a lista de capítulos")
+        return baseUrl.toHttpUrl().newBuilder().encodedPath(mangaPath).build()
+    }
+
+    override suspend fun getPageList(chapter: SChapter): List<Page> {
+        val chapterUrl = chapterUrl(chapter)
+        val document = client.get(chapterUrl, Fetch.DOCUMENT.from(seriesUrl(chapter))).asJsoup()
+        val reader = Reader.of(document)
+        if (reader == null) {
+            // Video chapters embed a player; chapters without pages are served the series page
+            if (document.selectFirst("iframe[src*=player]") != null || document.selectFirst("#wp-manga-current-chap") == null) return emptyList()
+            throw IOException(READER_CHANGED)
+        }
+        val pageUrl = chapterUrl.newBuilder().fragment(ReaderImages(reader.siteKey, reader.imageHeaders).toJsonString()).build().toString()
+        return reader.pageUrls(baseUrl).mapIndexed { index, imageUrl -> Page(index, url = pageUrl, imageUrl = imageUrl) }
+    }
+
+    override fun getImageRequest(page: Page): Request {
+        val pageUrl = page.url.toHttpUrl()
+        val chapterUrl = pageUrl.newBuilder().fragment(null).build()
+        val reader = pageUrl.fragment!!.parseAs<ReaderImages>()
+        return super.getImageRequest(page).newBuilder()
+            .apply { reader.headers.forEach { (name, value) -> header(name, value) } }
+            .fetch(Fetch.XHR.from(chapterUrl))
+            .tag(ReaderChapter::class.java, ReaderChapter(chapterUrl.toString(), reader.siteKey))
+            .build()
+    }
+
+    private class ReaderChapter(val url: String, val siteKey: String)
+
+    private class FailedSession(val at: Instant, val error: IOException)
+
+    private val sessionLock = Any()
+
+    private var failedSession: FailedSession? = null
+
+    private fun imageInterceptor(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val chapter = request.tag(ReaderChapter::class.java) ?: return chain.proceed(request)
+        val sent = imageSession(chain, chapter, rejected = null)
+        val response = chain.proceed(request)
+        if (response.code != 403 || response.header("cf-mitigated") != null) return response
+        response.close()
+        imageSession(chain, chapter, rejected = sent)
+        return chain.proceed(request)
+    }
+
+    // The reader's image cookies, reused until shortly before they expire; a failed solve replays for 10 s
+    private fun imageSession(chain: Interceptor.Chain, chapter: ReaderChapter, rejected: Long?): Long = synchronized(sessionLock) {
+        val now = Clock.System.now()
+        sessionExpiry()?.takeIf { it != rejected && Instant.fromEpochSeconds(it) - now > SESSION_MARGIN }?.let { return it }
+        failedSession?.takeIf { now - it.at < 10.seconds }?.let { throw it.error }
+
+        try {
+            val token = runBlocking { getTurnstileToken(chapter.url, chapter.siteKey) }
+            val gateRequest = Request.Builder()
+                .url(baseUrl.toHttpUrl().newBuilder().addPathSegment("xy-gate").build())
+                .headers(headers)
+                .post(GateRequest(token).toJsonRequestBody())
+                .fetch(Fetch.XHR.from(chapter.url))
+                .build()
+            val gate = chain.proceed(gateRequest).use { response ->
+                response.takeIf { it.isSuccessful }?.parseAs<GateResponse>()
+            }
+            if (gate?.ok != true) throw IOException(GATE_REFUSED)
+            sessionExpiry() ?: throw IOException(GATE_REFUSED)
+        } catch (e: Exception) {
+            val error = e as? IOException ?: IOException(e.message, e)
+            if (e !is CancellationException) failedSession = FailedSession(now, error)
+            throw error
+        }
+    }
+
+    private fun sessionExpiry(): Long? = client.cookieJar.loadForRequest(baseUrl.toHttpUrl())
+        .firstOrNull { it.name == SESSION_COOKIE }?.value?.toLongOrNull()
 
     override fun getFilterList(data: JsonElement?): FilterList {
         val genres = data?.parseAs<List<Genre>>().orEmpty()
@@ -213,7 +330,7 @@ abstract class XXXYaoi : KeiSource() {
         )
     }
 
-    override suspend fun fetchFilterData(): JsonElement = sitePages.document(getHomeUrl(), "library.js", "false")
+    override suspend fun fetchFilterData(): JsonElement = client.get(getHomeUrl(), Fetch.DOCUMENT).asJsoup()
         .select("[data-genre]")
         .mapNotNull { element ->
             val slug = element.attrOrNull("data-genre") ?: return@mapNotNull null
@@ -224,7 +341,9 @@ abstract class XXXYaoi : KeiSource() {
 
     private fun Document.property(label: String) = selectFirst(":matchesOwn(^$label$) + *:not(:containsOwn(Não informado))")?.textOrNull()
 
-    private fun Element.cover() = absUrl("src").ifEmpty { null }?.replace(RESIZED_REGEX, "")
+    private fun Element.seriesPath() = attrOrNull("abs:href")?.toHttpUrlOrNull()?.encodedPath?.takeIf(SERIES_PATH::matches)
+
+    private fun Element.cover() = attrOrNull("abs:src")?.replace(RESIZED_REGEX, "")
 
     private fun String?.toStatus(): SManga.Status {
         val status = this?.lowercase() ?: return SManga.Status.UNKNOWN
@@ -238,21 +357,26 @@ abstract class XXXYaoi : KeiSource() {
 
     private fun parseDate(date: String?): Long {
         val value = date?.lowercase() ?: return 0
-        val amount = AGO_REGEX.find(value)?.groupValues?.get(1)?.toLongOrNull() ?: return DATE_FORMAT.tryParseDate(value, ZoneOffset.UTC)
-        val unit = when {
-            "minuto" in value -> ChronoUnit.MINUTES
-            "hora" in value -> ChronoUnit.HOURS
-            "dia" in value -> ChronoUnit.DAYS
+        val amount = AGO_REGEX.find(value)?.groupValues?.get(1)?.toLongOrNull() ?: return DATE_FORMAT.tryParseDate(value)
+        val ago = when {
+            "minuto" in value -> amount.minutes
+            "hora" in value -> amount.hours
+            "dia" in value -> amount.days
             else -> return 0
         }
-        return ZonedDateTime.now(ZoneOffset.UTC).minus(amount, unit).toInstant().toEpochMilli()
+        return (Clock.System.now() - ago).toEpochMilliseconds()
     }
 
     companion object {
-        private const val PAGES_NOT_LOADED = "As páginas do capítulo não carregaram, tente novamente"
+        private const val SESSION_COOKIE = "xy_sl_exp"
+        private const val LIBRARY_REFUSED = "A biblioteca do site recusou o pedido, tente novamente"
+        private const val GATE_REFUSED = "O site não liberou as imagens do capítulo, tente novamente"
+        private val SESSION_MARGIN = 2.minutes
         private val SERIES_PATH = Regex("""^/bl/[^/]+/$""")
         private val RESIZED_REGEX = Regex("""-\d+x\d+(?=\.\w+$)""")
+        private val ALT_TITLE_SEPARATOR = Regex("[,;]")
         private val AGO_REGEX = Regex("""^(\d+) .+ atrás$""")
-        private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT)
+        private val SITE_ZONE = ZoneId.of("America/Sao_Paulo")
+        private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT).withZone(SITE_ZONE)
     }
 }
