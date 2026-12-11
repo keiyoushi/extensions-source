@@ -2,6 +2,10 @@ package eu.kanade.tachiyomi.extension.all.danbooru
 
 import eu.kanade.tachiyomi.source.model.Filter
 
+internal class FilterType : Filter.Select<String>("Type", arrayOf("Pools", "Artists")) {
+    val isArtists: Boolean get() = state == 1
+}
+
 internal class FilterTags : Filter.Text("Tags")
 internal class FilterDescription : Filter.Text("Description")
 internal class FilterIsDeleted : Filter.CheckBox("Deleted")
