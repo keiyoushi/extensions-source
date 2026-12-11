@@ -44,7 +44,7 @@ class QuerySearchItem(
     override fun toSManga(coverUrl: (id: String, coverUpdatedAt: Long) -> String): SManga = SManga.create().also {
         it.url = id
         it.title = title
-        it.genre = genre
+        it.genres = listOf(genre)
         it.thumbnailUrl = coverUrl(id, coverUpdatedAt)
     }
 }
@@ -63,7 +63,7 @@ class FilterSearchItem(
         it.title = title
         it.author = author
         it.description = description
-        it.genre = genre
+        it.genres = listOf(genre)
         it.thumbnailUrl = coverUrl(id, coverUpdatedAt)
     }
 }
@@ -97,7 +97,7 @@ data class ComicDetailInfo(
                 append("\n• ${updateCycle.replaceFirstChar { c -> c.uppercase(Locale.ENGLISH) }}")
             }
         }
-        it.genre = genre
+        it.genres = listOf(genre)
         it.status = when (status) {
             ONGOING -> SManga.Status.ONGOING
             COMPLETED -> SManga.Status.COMPLETED

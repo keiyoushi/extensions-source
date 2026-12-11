@@ -106,7 +106,7 @@ abstract class SilentQuill : KeiSource() {
             author = authorLine?.substringBefore(" · art by ")
             artist = authorLine?.substringAfter(" · art by ", "")?.takeIf(String::isNotEmpty)
             description = document.selectFirst("div.reader-content")?.textOrNull()
-            genre = document.select("a[href^=/search/?genre=]").eachText().joinToString()
+            genres = document.select("a[href^=/search/?genre=]").eachText()
             status = when (state?.lowercase()) {
                 "ongoing" -> SManga.Status.ONGOING
                 "completed" -> SManga.Status.COMPLETED

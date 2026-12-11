@@ -70,7 +70,7 @@ abstract class JComic : KeiSource() {
                     ""
                 }
                 author = tags.firstOrNull()?.text()
-                genre = tags.drop(1).joinToString(transform = Element::text)
+                genres = tags.drop(1).map(Element::text)
                 memo = buildJsonObject { put("time", time) }
                 initialized = true
             }

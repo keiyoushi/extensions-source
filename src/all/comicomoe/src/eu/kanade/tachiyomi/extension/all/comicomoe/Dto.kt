@@ -45,9 +45,8 @@ class MangaDto(
         // The site shows the metadata provider's fields when the title's own record lacks them
         val tagNames = tags.map { it.name }.ifEmpty { metadata?.genres?.map { it.name }.orEmpty() }
         val extraTags = comickTags.ifEmpty { metadata?.tags?.map { it.name }.orEmpty() }
-        genre = (listOfNotNull(format, demographic ?: metadata?.demographic).map { it.replaceFirstChar(Char::uppercase) } + tagNames + extraTags)
+        genres = (listOfNotNull(format, demographic ?: metadata?.demographic).map { it.replaceFirstChar(Char::uppercase) } + tagNames + extraTags)
             .distinct()
-            .joinToString()
         author = authors.filter { it.role == "author" }.joinToString { it.name }.ifEmpty { null }
         artist = authors.filter { it.role == "artist" }.joinToString { it.name }.ifEmpty { null }
         val mangaDexLink = sourceMangaId?.takeIf { sourceId == "mangadex" }?.let {
@@ -173,7 +172,7 @@ class ChapterDto(
         }.trim()
         this@ChapterDto.number?.toFloatOrNull()?.let { chapterNumber = it }
         dateUpload = Instant.tryParse(publishedAt)
-        scanlator = listOfNotNull(scanlationGroup?.trim(), provider).distinct().joinToString(" · ")
+        scanlators = listOfNotNull(scanlationGroup?.trim(), provider).distinct()
     }
 }
 

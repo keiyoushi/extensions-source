@@ -144,10 +144,9 @@ abstract class Nekopost : KeiSource() {
         description = p.info
         status = getStatus(p.status)
         thumbnailUrl = buildCoverUrl(p.projectId)
-        genre =
+        genres =
             info.info.category
-                ?.joinToString(", ") { it.categoryName }
-                .orEmpty()
+                ?.map { it.categoryName }.orEmpty()
         initialized = true
     }
 
@@ -244,7 +243,7 @@ abstract class Nekopost : KeiSource() {
                 name = it.chapterName
                 chapterNumber = it.chapterNo.toFloat()
                 dateUpload = Instant.tryParse(it.publishDate.value)
-                scanlator = it.providerName
+                scanlators = listOf(it.providerName)
             }
         }
     }

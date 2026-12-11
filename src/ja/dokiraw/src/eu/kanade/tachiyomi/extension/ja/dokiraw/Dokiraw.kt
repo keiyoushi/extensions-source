@@ -131,7 +131,7 @@ abstract class Dokiraw : KeiSource() {
     private fun mangaDetailsParse(document: Document, manga: SManga): SManga = manga.apply {
         title = document.selectFirst("div[class*=manga-detail_boxInfo] h1")?.text() ?: manga.title
         description = document.select("div.work-break p").lastOrNull()?.text()
-        genre = document.select("tr:contains(ジャンル) a[href*=genre]").eachText().joinToString()
+        genres = document.select("tr:contains(ジャンル) a[href*=genre]").eachText()
 
         status = when {
             document.selectFirst("div:contains(連載中)") != null -> SManga.Status.ONGOING

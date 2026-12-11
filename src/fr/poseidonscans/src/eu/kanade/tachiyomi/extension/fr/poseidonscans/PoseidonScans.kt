@@ -102,7 +102,7 @@ abstract class PoseidonScans :
             author = mangaDto.author
             artist = mangaDto.artist
 
-            genre = mangaDto.categories.mapNotNull { it.name.trim().takeIf { name -> name.isNotBlank() } }.joinToString {
+            genres = mangaDto.categories.mapNotNull { it.name.trim().takeIf { name -> name.isNotBlank() } }.map {
                 it.replaceFirstChar { char -> char.titlecase(Locale.FRENCH) }
             }
 

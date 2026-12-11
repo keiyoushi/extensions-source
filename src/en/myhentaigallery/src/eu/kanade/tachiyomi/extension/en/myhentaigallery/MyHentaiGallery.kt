@@ -135,11 +135,11 @@ abstract class MyHentaiGallery : KeiSource() {
 
         return manga.apply {
             title = info.selectFirst("h1")!!.text()
-            genre = (
+            genres = (
                 categories +
                     artists.map { "$ARTIST_GENRE_PREFIX$it" } +
                     parodies.map { "$PARODY_GENRE_PREFIX$it" }
-                ).joinToString()
+                )
             artist = artists.joinToString()
             thumbnailUrl = document.selectFirst(".comic-listing .comic-inner img")?.absUrl("src")?.encodeSpaces()
             status = SManga.Status.COMPLETED

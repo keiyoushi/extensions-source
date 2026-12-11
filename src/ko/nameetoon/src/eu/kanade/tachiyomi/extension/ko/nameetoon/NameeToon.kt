@@ -117,13 +117,11 @@ abstract class NameeToon : KeiSource() {
                 .description(document.selectFirst(".list_p_detail, .td_txt, .list_page_head_content p"))
                 .build()
             // 머니툰's series page has no genres
-            genre = (document.selectFirst(".cate_type span:last-child, .toon_cate_btn")?.text() ?: entry?.genre)
+            genres = (document.selectFirst(".cate_type span:last-child, .toon_cate_btn")?.text() ?: entry?.genre)
                 ?.split(GENRE_SEPARATOR)
                 ?.map { it.trim() }
                 ?.filter { it.isNotEmpty() }
-                ?.distinct()
-                ?.joinToString()
-                ?.ifEmpty { null }
+                ?.distinct().orEmpty()
             status = entry?.status ?: SManga.Status.UNKNOWN
         }
     }

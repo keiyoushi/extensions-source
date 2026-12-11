@@ -47,7 +47,7 @@ abstract class SandraAndWoo : KeiSource() {
             artist = illustrator
             author = writer
             description = synopsis
-            genre = this@SandraAndWoo.genres
+            genres = listOf(this@SandraAndWoo.genres)
             status = state
             thumbnailUrl = thumbnail
             setUrlWithoutDomain(archive)

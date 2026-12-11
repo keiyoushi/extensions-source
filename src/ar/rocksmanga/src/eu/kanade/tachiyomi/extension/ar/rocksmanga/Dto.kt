@@ -40,7 +40,7 @@ class DetailsDto(val manga: MangaDto) {
                     append("أسماء أخرى:\n", it.joinToString("\n"))
                 }
             }.ifEmpty { null }
-            genre = this@MangaDto.genres.joinToString { it.name }.ifEmpty { null }
+            genres = this@MangaDto.genres.map { it.name }
             thumbnailUrl = coverUrl?.let { "$apiUrl$it" }
             status = when (this@MangaDto.status) {
                 "RELEASING" -> SManga.Status.ONGOING

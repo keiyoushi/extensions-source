@@ -87,7 +87,7 @@ abstract class HentaiComics : KeiSource() {
             title = rawTitle
             thumbnailUrl = document.selectFirst("div.single-post img[src*=\"/wp-content/uploads/\"]")
                 ?.attrOrNull("abs:src")
-            genre = document.select("div.video-category a[rel~=tag]").joinToString { it.text() }.ifEmpty { null }
+            genres = document.select("div.video-category a[rel~=tag]").map { it.text() }
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
 

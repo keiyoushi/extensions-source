@@ -309,11 +309,11 @@ abstract class MangaBuff :
                 }
         }
 
-        genre = buildList {
+        genres = buildList {
             addAll(document.select(".manga__middle-links > a:not(:last-child)").eachText())
             addAll(document.select(".manga-mobile__info > a:not(:last-child)").eachText())
             addAll(document.select(".tags > .tags__item").eachText())
-        }.takeIf { it.isNotEmpty() }?.joinToString()
+        }
 
         status = document
             .select(".manga__middle-links > a:last-child, .manga-mobile__info > a:last-child")

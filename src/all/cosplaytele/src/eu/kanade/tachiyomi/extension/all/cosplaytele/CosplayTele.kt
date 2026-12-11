@@ -145,7 +145,7 @@ abstract class CosplayTele : KeiSource() {
     private fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst(".entry-title")?.text() ?: throw Exception("Title is mandatory")
         description = title
-        genre = getTags(document).joinToString(", ") { it.first }
+        genres = getTags(document).map { it.first }
         status = SManga.Status.COMPLETED
     }
 

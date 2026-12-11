@@ -150,7 +150,7 @@ abstract class Pam :
             val info = serie.info!!
             author = info.author.joinToString().ifEmpty { null }
             artist = info.artist.joinToString().ifEmpty { null }
-            genre = (serie.types + info.genres).distinct().joinToString().ifEmpty { null }
+            genres = (serie.types + info.genres).distinct()
             status = when (info.status) {
                 "ongoing", "upcoming" -> SManga.Status.ONGOING
                 "finished" -> SManga.Status.COMPLETED

@@ -128,13 +128,13 @@ abstract class CiaoPlus : KeiSource() {
         val details = async {
             if (!fetchDetails) return@async manga
             val result = title.await()
-            if (result.genreIdList.isNullOrEmpty()) return@async result.toSManga(null)
+            if (result.genreIdList.isNullOrEmpty()) return@async result.toSManga(emptyList())
 
             val url = "$apiUrl/genre/list".toHttpUrl().newBuilder()
                 .addQueryParameter("platform", "3")
                 .addQueryParameter("genre_id_list", result.genreIdList.joinToString(","))
                 .build()
-            val genres = hashedGet(url).parseAs<GenreListResponse>().genreList?.joinToString { it.genreName }
+            val genres = hashedGet(url).parseAs<GenreListResponse>().genreList?.map { it.genreName }.orEmpty()
             result.toSManga(genres)
         }
 

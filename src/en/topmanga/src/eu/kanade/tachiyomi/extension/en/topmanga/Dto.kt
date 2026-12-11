@@ -83,7 +83,7 @@ class SeriesDto(
         title = this@SeriesDto.title
         thumbnailUrl = cover
         author = authors.joinToString().ifEmpty { null }
-        genre = (listOfNotNull(type?.replaceFirstChar { it.uppercase() }) + this@SeriesDto.genres.map { it.toGenreName() }).joinToString()
+        genres = (listOfNotNull(type?.replaceFirstChar { it.uppercase() }) + this@SeriesDto.genres.map { it.toGenreName() })
         status = when (this@SeriesDto.status.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

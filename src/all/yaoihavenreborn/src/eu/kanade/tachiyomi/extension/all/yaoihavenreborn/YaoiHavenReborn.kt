@@ -109,7 +109,7 @@ abstract class YaoiHavenReborn : KeiSource() {
         url = path
         title = document.selectFirst("h1.text-h5")!!.text()
         author = document.info("Artist:")
-        genre = document.select("v-chip[href*=tags=]").map { it.text() }.ifEmpty { null }?.joinToString()
+        genres = document.select("v-chip[href*=tags=]").map { it.text() }
         thumbnailUrl = document.pageImages().firstOrNull()
         description = MarkdownDescription.Builder()
             .field("Language", document.info("Language:"))

@@ -92,7 +92,7 @@ abstract class EveriaClubCom : KeiSource() {
         if (fetchDetails) {
             val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
             manga.apply {
-                genre = document.select("div.end span:contains(Tags:) ~ a > p.tags").joinToString {
+                genres = document.select("div.end span:contains(Tags:) ~ a > p.tags").map {
                     it.ownText()
                 }
                 status = SManga.Status.COMPLETED

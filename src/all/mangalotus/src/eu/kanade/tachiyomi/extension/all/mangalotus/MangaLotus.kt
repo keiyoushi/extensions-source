@@ -107,9 +107,8 @@ abstract class MangaLotus : KeiSource() {
             .build()
         // The first category is the post's own, the next ones belong to the related posts
         val categories = document.selectFirst(".meta-category")?.select("a").orEmpty()
-        genre = (categories + document.select(".meta-tags > a"))
-            .joinToString { it.text() }
-            .ifEmpty { null }
+        genres = (categories + document.select(".meta-tags > a"))
+            .map { it.text() }
         status = if (document.selectFirst("article.herald-single.tag-completed-yaoi-manga") != null) SManga.Status.COMPLETED else SManga.Status.UNKNOWN
     }
 

@@ -111,8 +111,7 @@ abstract class MultiChan : KeiSource() {
 
         title = document.selectFirst("title")!!.text().substringBefore(" »")
         author = info["Автор"]?.cleanText()
-        genre = (listOfNotNull(info["Тип"]?.cleanText()) + document.select(".sidetags ul a:last-child").eachText())
-            .joinToString()
+        genres = (listOfNotNull(info["Тип"]?.cleanText()) + document.select(".sidetags ul a:last-child").eachText())
         status = parseStatus(info["Загружено"]?.text())
         description = MarkdownDescription.Builder()
             .description(

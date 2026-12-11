@@ -98,7 +98,7 @@ abstract class Docomo : KeiSource() {
             author = document.select(".p-information__author-list li a").joinToString { it.text() }
             description = document.selectFirst(".o-product-information__summary-text")?.textOrNull()
             thumbnailUrl = document.selectFirst(".p-cover__image img")?.absUrl("src")
-            genre = document.select(".m-data-list__name:contains(ジャンル) + .m-data-list__data a").joinToString { it.text() }
+            genres = document.select(".m-data-list__name:contains(ジャンル) + .m-data-list__data a").map { it.text() }
         }
 
         if (!fetchChapters) return SMangaUpdate(details, chapters)

@@ -104,12 +104,10 @@ abstract class HentaiFusion : KeiSource() {
         description = (listOf(synopsis).filter { it.isNotEmpty() } + meta)
             .joinToString("\n\n")
             .ifEmpty { null }
-        genre = document.select("ul.post-itens a[href*='/category/'], ul.post-itens a[href*='/tag/']")
+        genres = document.select("ul.post-itens a[href*='/category/'], ul.post-itens a[href*='/tag/']")
             .map { it.text().trim() }
             .filter { it.isNotEmpty() }
             .distinct()
-            .joinToString(", ")
-            .ifEmpty { null }
     }
 
     private fun parseChapterList(document: Document): List<SChapter> {

@@ -105,10 +105,10 @@ abstract class BookLive :
             title = mangaTitle
             author = document.select("#product_detail_area dl.author a").joinToString { it.text() }
             description = document.selectFirst("#product_summary .product_description")?.textOrNull()
-            genre = buildList {
-                document.selectFirst("#product_field")?.select("a[href*=/g_ids/]")?.mapTo(this) { it.textOrNull() }
-                document.select("#product_tag_area .tags_list a").mapTo(this) { it.textOrNull() }
-            }.joinToString()
+            genres = buildList {
+                document.selectFirst("#product_field")?.select("a[href*=/g_ids/]")?.mapNotNullTo(this) { it.textOrNull() }
+                document.select("#product_tag_area .tags_list a").mapNotNullTo(this) { it.textOrNull() }
+            }
             status = if (document.select("ul.product_topic li").any { it.textOrNull() == "完結" }) SManga.Status.COMPLETED else SManga.Status.ONGOING
             thumbnailUrl = document.selectFirst("#product_detail_area .product_image img")?.absUrl("src")?.toHttpUrl()?.resolve("X.jpg")?.toString()
         }

@@ -52,7 +52,7 @@ class MangaDetailResponseDto(
         title = detail.mangaName
         thumbnailUrl = detail.mangaCoverImgFull ?: detail.mangaCoverImg
         author = authors.joinToString { it.authorName }.ifEmpty { null }
-        genre = tags.joinToString { it.tagName.toTitleCase() }.ifEmpty { null }
+        genres = tags.map { it.tagName.toTitleCase() }
         status = if (detail.mangaStatus) SManga.Status.COMPLETED else SManga.Status.ONGOING
         description = MarkdownDescription.Builder()
             .description(detail.mangaDescription)

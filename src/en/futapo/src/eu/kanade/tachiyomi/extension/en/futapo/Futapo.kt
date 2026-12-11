@@ -168,11 +168,12 @@ abstract class Futapo : KeiSource() {
             if (isComic) {
                 artist = ARTIST_REGEX.matchEntire(title)?.groupValues?.get(1)?.split(" and ")?.joinToString()
                 // Parody and section labels the site puts in front of comic titles
-                genre = TITLE_LABELS_REGEX.find(title)?.value
-                    ?.let { labels -> TITLE_LABEL_REGEX.findAll(labels).map { it.groupValues[1] }.joinToString() }
+                genres = TITLE_LABELS_REGEX.find(title)?.value
+                    ?.let { labels -> TITLE_LABEL_REGEX.findAll(labels).map { it.groupValues[1] }.toList() }
+                    .orEmpty()
             } else {
                 artist = artistTags.map { it.removePrefix(ARTIST_TAG) }.takeIf { it.isNotEmpty() }?.joinToString()
-                genre = tags.takeIf { it.isNotEmpty() }?.joinToString()
+                genres = tags
             }
             author = artist
             description = MarkdownDescription.Builder().apply {

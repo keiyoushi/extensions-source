@@ -218,7 +218,7 @@ abstract class MangaPlus :
     override val supportsRelatedMangas get() = true
 
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
-        val genres = manga.genre?.split(", ")?.filter(String::isNotEmpty)?.toSet().orEmpty()
+        val genres = manga.genres.filter(String::isNotEmpty).toSet()
         if (genres.isEmpty()) return emptyList()
 
         val titleId = manga.url.substringAfterLast("/")

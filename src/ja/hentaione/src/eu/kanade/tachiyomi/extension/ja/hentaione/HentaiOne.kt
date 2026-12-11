@@ -100,7 +100,7 @@ abstract class HentaiOne : KeiSource() {
             title = info.selectFirst("h1")!!.text()
             artist = artists
             author = names("groups").joinToString().ifEmpty { null } ?: artists
-            genre = (names("categories") + names("tags")).joinToString().ifEmpty { null }
+            genres = (names("categories") + names("tags"))
             description = MarkdownDescription.Builder()
                 .info("${document.select("a[href^='/viewer'] > div[role=button]").size}ページ")
                 .field("原作", names("parodies"))

@@ -151,9 +151,8 @@ abstract class Dilib : KeiSource() {
         thumbnailUrl = document.selectFirst("div#primary .size-shop_catalog img")
             ?.absUrl("src")
             ?.normalizeImageUrl()
-        genre = document.select("fieldset#pdf a.button2")
-            .joinToString { it.text() }
-            .ifEmpty { null }
+        genres = document.select("fieldset#pdf a.button2")
+            .map { it.text() }
         author = document.selectFirst("div#primary h1 + p")?.text()
         description = listOfNotNull(updateTime, subtitle, intro)
             .joinToString("\n\n")

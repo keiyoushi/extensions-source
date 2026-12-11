@@ -60,9 +60,7 @@ class MangaInfoDto(
         title = name
         thumbnailUrl = thumbnail?.let { baseUrl.resolve(it)?.toString() }
         author = this@MangaInfoDto.author?.takeIf { it.isNotBlank() }
-        genre = (this@MangaInfoDto.genres.map { it.name } + listOfNotNull(type?.takeIf { it.isNotBlank() }))
-            .joinToString()
-            .takeIf { it.isNotEmpty() }
+        genres = (this@MangaInfoDto.genres.map { it.name } + listOfNotNull(type?.takeIf { it.isNotBlank() }))
         status = when (translateState?.trim()?.lowercase()) {
             "překládá se" -> SManga.Status.ONGOING
             "dokončeno" -> SManga.Status.COMPLETED

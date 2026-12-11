@@ -83,9 +83,8 @@ abstract class RawDEX : KeiSource() {
             }
         }
 
-        genre = document.select(".rdx-manga-tags a")
-            .joinToString { it.text() }
-            .takeIf { it.isNotEmpty() }
+        genres = document.select(".rdx-manga-tags a")
+            .map { it.text() }
 
         val altNames = document.selectFirst(".rdx-manga-alternative")?.text()
             ?.split('/', ';')

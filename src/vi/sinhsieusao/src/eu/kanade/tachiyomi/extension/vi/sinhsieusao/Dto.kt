@@ -52,7 +52,7 @@ class WorkDto(
         author = authorName
         description = this@WorkDto.description
         thumbnailUrl = this@WorkDto.coverUrl
-        genre = tags?.joinToString { it.name }.orEmpty()
+        genres = tags?.map { it.name }.orEmpty()
         status = when {
             this@WorkDto.status == "completed" -> SManga.Status.COMPLETED
             metadata?.chaptersCount != null || metadata?.photosCount != null -> SManga.Status.ONGOING

@@ -123,10 +123,8 @@ abstract class PieComics : KeiSource() {
         author = selectFirst(".p-work_author")?.textOrNull()
         thumbnailUrl = selectFirst(".p-work_image img")?.absUrl("src")
         // Tags repeat the title and the author's name
-        genre = select(".p-work_tags li").map { it.text().removePrefix("#").trim() }
+        genres = select(".p-work_tags li").map { it.text().removePrefix("#").trim() }
             .filter { it.isNotEmpty() && it != title && it != author }
-            .joinToString()
-            .ifEmpty { null }
         description = MarkdownDescription.Builder()
             .description(selectFirst(".p-work_desc"))
             .field("編集部コメント", selectFirst(".p-work_commentBody")?.textOrNull())

@@ -34,7 +34,7 @@ class MangaDto(
         // most covers are absolute CDN URLs, a few are paths on the site
         thumbnailUrl = imagem?.let { if (it.startsWith("/")) "$baseUrl$it" else it }
         description = descricao?.takeIf { it.isNotBlank() }
-        genre = tags.joinToString().takeIf { it.isNotEmpty() }
+        genres = tags
         status = parseStatus(this@MangaDto.status)
     }
 

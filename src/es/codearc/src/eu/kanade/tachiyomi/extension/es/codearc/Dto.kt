@@ -70,7 +70,7 @@ class DetailsResponseDto(
         title = titulo
         description = sipnosis
         thumbnailUrl = "$CDN_HOST${portadaUrl.removePrefix("/uploads")}"
-        genre = tagsData.joinToString { it.name }.ifEmpty { null }
+        genres = tagsData.map { it.name }
 
         artist = artistaData.joinToString { it.name }.ifEmpty { null }
         author = artistaData.joinToString { it.name }.ifEmpty { null }

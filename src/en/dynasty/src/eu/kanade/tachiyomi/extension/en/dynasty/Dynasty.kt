@@ -408,7 +408,7 @@ abstract class Dynasty :
                 }
                 .altTitles(data.aliases, "Aliases")
                 .build()
-            genre = tags.joinToString()
+            genres = tags.toList()
             status = when {
                 publishingStatus.contains("Ongoing") -> SManga.Status.ONGOING
 
@@ -476,7 +476,7 @@ abstract class Dynasty :
                 }
                 .field("Released", data.releasedOn)
                 .build()
-            genre = tags.joinToString()
+            genres = tags.toList()
             thumbnailUrl = buildCoverUrl(data.pages.first().url)
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
@@ -506,7 +506,7 @@ abstract class Dynasty :
                 SChapter.create().apply {
                     url = "/$CHAPTERS_DIR/$permalink"
                     name = chapterName
-                    scanlator = tags.filter { it.type == "Scanlator" }.joinToString { it.name }
+                    scanlators = tags.filter { it.type == "Scanlator" }.map { it.name }
                     dateUpload = dateFormat.tryParseDate(releasedOn)
                 }.also(chapterList::add)
             }
@@ -522,7 +522,7 @@ abstract class Dynasty :
     private fun individualChapterParse(data: ChapterResponse): SChapter = SChapter.create().apply {
         url = "/$CHAPTERS_DIR/${data.permalink}"
         name = "Chapter"
-        scanlator = data.tags.filter { it.type == "Scanlator" }.joinToString { it.name }
+        scanlators = data.tags.filter { it.type == "Scanlator" }.map { it.name }
         dateUpload = dateFormat.tryParseDate(data.releasedOn)
     }
 

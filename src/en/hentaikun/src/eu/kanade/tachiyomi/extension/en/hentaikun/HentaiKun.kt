@@ -103,10 +103,10 @@ abstract class HentaiKun : KeiSource() {
         val category = document.selectFirst("h2:has(strong:contains(Category)) a")?.text()
         val tags = document.select("div.desc a[href*='/tag/'] span.label-danger")
             .map { it.text() }
-        genre = buildList {
+        genres = buildList {
             if (category != null) add(category)
             addAll(tags)
-        }.joinToString().ifEmpty { null }
+        }
 
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

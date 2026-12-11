@@ -27,7 +27,7 @@ abstract class WebtoonScan : Madara() {
         preserveUrl: String?,
     ): SManga = super.parseDetails(document, id, preserveUrl).apply {
         val type = document.summaryRow("Type")?.textOrNull()
-        genre = genre?.split(", ")?.filterNot { it == type }?.joinToString()?.ifBlank { null }
+        genres = genres.filterNot { it == type }
 
         description = MarkdownDescription.Builder().apply {
             val score = document.selectFirst("#averagerate")?.text()?.toDoubleOrNull()

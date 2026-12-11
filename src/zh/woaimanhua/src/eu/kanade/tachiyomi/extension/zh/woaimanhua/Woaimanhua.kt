@@ -102,7 +102,7 @@ abstract class Woaimanhua : KeiSource() {
         title = selectFirst("p.detail-main-info-title")!!.text()
         thumbnailUrl = selectFirst("div.detail-main-cover img")?.absUrl("src")
         author = info("作者")
-        genre = (listOfNotNull(info("地区")) + select("p.detail-main-info-class a").map { it.text() }).joinToString().ifEmpty { null }
+        genres = (listOfNotNull(info("地区")) + select("p.detail-main-info-class a").map { it.text() })
         status = when (selectFirst("span.detail-list-title-1")?.text()) {
             "连载中" -> SManga.Status.ONGOING
             "已完结" -> SManga.Status.COMPLETED

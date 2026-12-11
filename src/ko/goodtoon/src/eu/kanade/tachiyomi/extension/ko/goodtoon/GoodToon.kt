@@ -89,7 +89,7 @@ abstract class GoodToon : MadaraNoAjax() {
 
     override fun parseDetails(document: Document, id: String, preserveUrl: String?): SManga = super.parseDetails(document, id, preserveUrl).apply {
         status = document.selectFirst(mangaDetailsSelectorStatus)?.text()?.toStatus() ?: SManga.Status.UNKNOWN
-        genre = document.selectFirst("div.manga-summary-genres")?.textOrNull()
+        genres = document.selectFirst("div.manga-summary-genres")?.text()?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
     }
 
     override fun chapterFromElement(element: Element, mangaPath: String): SChapter? = super.chapterFromElement(element, mangaPath)?.apply {

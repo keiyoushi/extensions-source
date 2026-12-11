@@ -106,10 +106,10 @@ abstract class AreaKomik : KeiSource() {
         title = document.selectFirst("h1")!!.text()
         thumbnailUrl = document.selectFirst(".series-thumb > img")?.absUrl("src")
         author = document.metaValue("Author")
-        genre = buildList {
+        genres = buildList {
             document.select(".genre-list a.genre-tag").mapTo(this) { it.text() }
             document.metaValue("Type")?.let(::add)
-        }.joinToString()
+        }
         status = when (document.metaValue("Status")?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

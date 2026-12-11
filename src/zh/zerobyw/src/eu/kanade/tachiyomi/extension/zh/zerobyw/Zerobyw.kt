@@ -89,7 +89,7 @@ abstract class Zerobyw : KeiSource() {
             title = getTitle(document.selectFirst("main h1")!!.text())
             thumbnailUrl = document.selectFirst("main img.object-contain")?.absUrl("src")
             author = labs.firstOrNull()?.removePrefix("作者: ")
-            genre = labs.joinToString()
+            genres = labs
             description = document.selectFirst("p[x-ref=summaryText]")?.html()?.replace("<br>", "")
             status = when {
                 labs.any { it == "连载中" } -> SManga.Status.ONGOING

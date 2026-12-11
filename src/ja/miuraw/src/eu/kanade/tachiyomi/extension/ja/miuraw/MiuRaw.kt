@@ -69,7 +69,7 @@ abstract class MiuRaw : KeiSource() {
         title = document.selectFirst(".md-title")!!.text().replace(TITLE_SUFFIX, "")
         author = document.select(".md-meta-row:has(.fa-user) .md-meta-val").text().takeIf { it != "更新中" }
         status = parseStatus(document.selectFirst(".md-meta-row:has(.fa-rss) .md-meta-val")?.text())
-        genre = document.select(".md-tag").joinToString { it.text() }
+        genres = document.select(".md-tag").map { it.text() }
         description = document.selectFirst(".md-desc-content")?.text()
         thumbnailUrl = document.selectFirst(".md-cover img")?.absUrl("src")
     }

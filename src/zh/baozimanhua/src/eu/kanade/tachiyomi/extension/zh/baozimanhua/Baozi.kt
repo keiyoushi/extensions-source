@@ -162,7 +162,7 @@ abstract class Baozi :
             "已完结", "已完結" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
-        genre = tags.drop(1).joinToString().ifEmpty { null }
+        genres = tags.drop(1)
     }
 
     private fun chapterListParse(document: Document): List<SChapter> {

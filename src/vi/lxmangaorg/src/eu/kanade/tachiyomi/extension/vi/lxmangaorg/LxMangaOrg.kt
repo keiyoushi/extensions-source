@@ -131,7 +131,7 @@ abstract class LxMangaOrg : KeiSource() {
         setUrlWithoutDomain(manga.url)
         title = document.selectFirst("h1.comic-title")!!.text()
         author = document.detailLinks("Tác giả").joinToString { it.text() }.ifBlank { null }
-        genre = metadata.joinToString().ifBlank { null }
+        genres = metadata
         thumbnailUrl = document.selectFirst("img.img-thumbnail[alt]")?.absUrl("src")
         status = when {
             "đã hoàn thành" in statusText -> SManga.Status.COMPLETED

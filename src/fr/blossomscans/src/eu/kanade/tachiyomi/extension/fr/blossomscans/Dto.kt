@@ -55,7 +55,7 @@ class SeriesDetailsDto(
         description = synopsis
         author = this@SeriesDetailsDto.author
         artist = this@SeriesDetailsDto.artist
-        genre = this@SeriesDetailsDto.genres.map { it.name }.joinToString().ifBlank { null }
+        genres = this@SeriesDetailsDto.genres.map { it.name }
         status = when (this@SeriesDetailsDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

@@ -77,7 +77,7 @@ abstract class XyzComics : KeiSource() {
             manga.thumbnailUrl = doc.selectFirst(".pswp-gallery .pswp-gallery__item a[href]")
                 ?.attr("abs:href")
             val tags = doc.select("a.post-tag-button")
-            manga.genre = tags.joinToString(", ") { it.text().trim() }.ifEmpty { "" }
+            manga.genres = tags.map { it.text() }
             manga.status = SManga.Status.UNKNOWN
         }
 

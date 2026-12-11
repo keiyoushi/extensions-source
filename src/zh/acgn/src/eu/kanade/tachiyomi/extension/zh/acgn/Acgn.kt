@@ -191,13 +191,11 @@ abstract class Acgn : KeiSource() {
                 "已完結" -> SManga.Status.COMPLETED
                 else -> SManga.Status.UNKNOWN
             }
-            genre = listOfNotNull(field("漫畫類型")?.textOrNull())
+            genres = listOfNotNull(field("漫畫類型")?.textOrNull())
                 .plus(field("漫畫分類")?.select("a")?.map { it.text() }.orEmpty())
                 .plus(field("漫畫標籤")?.text()?.split(",").orEmpty().map { it.trim() })
                 .filter { it.isNotEmpty() }
                 .distinct()
-                .joinToString()
-                .takeIf { it.isNotEmpty() }
             // Synopses open with "　　<title>漫畫 ，"
             description = selectFirst(".gameshows dd:last-of-type")?.text()
                 ?.trimStart('　')

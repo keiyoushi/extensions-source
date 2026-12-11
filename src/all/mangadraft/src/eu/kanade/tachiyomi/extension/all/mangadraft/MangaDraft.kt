@@ -55,7 +55,7 @@ abstract class MangaDraft : KeiSource() {
                     title = it.name
                     thumbnailUrl = it.avatar
                     description = it.description
-                    genre = it.genres
+                    genres = it.genres?.split(",")?.map { genre -> genre.trim() }?.filter { genre -> genre.isNotEmpty() }.orEmpty()
                 }
             },
             // if there is less than 20 received there won't be a next page
@@ -155,9 +155,8 @@ abstract class MangaDraft : KeiSource() {
             description = project.description
             author = doc.select("[title=Auteur]").text()
             artist = doc.select("[title=créateur]").text()
-            genre =
-                project.genres.joinToString(", ") { it.name }
-                    .orEmpty()
+            genres =
+                project.genres.map { it.name }
             status = parseStatus(project.projectStatusId)
         }
     }

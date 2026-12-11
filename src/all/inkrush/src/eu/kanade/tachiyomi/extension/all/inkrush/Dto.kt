@@ -22,7 +22,7 @@ class ChapterDto(
         url = id,
         name = name,
         chapterNumber = number,
-        scanlator = scanlator,
+        scanlators = listOfNotNull(scanlator),
         dateUpload = uploadedAt ?: 0L,
     )
 }

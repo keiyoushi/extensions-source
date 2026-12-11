@@ -56,7 +56,7 @@ class SeriesDto(
         title = name
         thumbnailUrl = image
         author = this@SeriesDto.author?.takeUnless { it.isBlank() }
-        genre = (this@SeriesDto.genre + themes + demographic).distinct().joinToString().ifEmpty { null }
+        genres = (this@SeriesDto.genre + themes + demographic).distinct()
         status = when (this@SeriesDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

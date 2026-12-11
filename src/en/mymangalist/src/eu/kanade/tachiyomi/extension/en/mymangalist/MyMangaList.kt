@@ -94,7 +94,7 @@ abstract class MyMangaList : KeiSource() {
     private fun mangaDetailsParse(document: Document) = SManga.create().apply {
         title = document.selectFirst("h1.page-heading")!!.text()
         thumbnailUrl = document.selectFirst("section.hero img")?.absUrl("src")
-        genre = document.select(".genre-cluster .chip").joinToString { it.text() }.ifEmpty { null }
+        genres = document.select(".genre-cluster .chip").map { it.text() }
         author = document.metaValue("Author")
         artist = document.metaValue("Artist")
         status = when (document.metaValue("Status")?.lowercase()) {

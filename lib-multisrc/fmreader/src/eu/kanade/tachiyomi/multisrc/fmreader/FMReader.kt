@@ -190,7 +190,7 @@ abstract class FMReader : KeiSource() {
             author = infoElement.select(mangaDetailsSelectorAuthor).eachText().filter {
                 it.equals("Updating", true).not()
             }.joinToString().takeIf { it.isNotBlank() }
-            genre = infoElement.select(mangaDetailsSelectorGenre).joinToString { it.text() }
+            genres = infoElement.select(mangaDetailsSelectorGenre).map { it.text() }
             status = parseStatus(infoElement.select(mangaDetailsSelectorStatus).first()?.text())
             description = document.select(mangaDetailsSelectorDescription).text().trim()
             thumbnailUrl = infoElement.select(mangaDetailsSelectorThumbnail).imgAttr()

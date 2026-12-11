@@ -97,7 +97,7 @@ abstract class HentaiClub : KeiSource() {
 
             val tagLinks = contentEl?.select("a[href*=/tag/]") ?: emptyList()
             author = tagLinks.firstOrNull()?.text()
-            genre = tagLinks.joinToString { it.text() }
+            genres = tagLinks.map { it.text() }
 
             val viewsMatch = VIEWS_REGEX.find(contentEl?.text() ?: "")
             description = viewsMatch?.let { "浏览量：${it.groupValues[1]}次" }

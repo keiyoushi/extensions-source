@@ -47,7 +47,7 @@ class DetailsResponse(
     fun toSManga() = SManga.create().apply {
         title = this@DetailsResponse.title
         description = this@DetailsResponse.description
-        genre = tags?.joinToString()
+        genres = tags.orEmpty()
         status = when (this@DetailsResponse.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

@@ -53,7 +53,7 @@ data class EZManhwaSeriesDto(
                 append("\n\nAlternative Titles: $alternativeTitles")
             }
         }.trim().takeIf { it.isNotBlank() }
-        genre = this@EZManhwaSeriesDto.genres?.joinToString { it.name }
+        genres = this@EZManhwaSeriesDto.genres?.map { it.name }.orEmpty()
         status = when (this@EZManhwaSeriesDto.status) {
             "ONGOING", "MASS_RELEASED" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED

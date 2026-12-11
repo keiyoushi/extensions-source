@@ -29,7 +29,7 @@ abstract class TheDuckWebcomics : KeiSource() {
                 title = titleEl.text()
                 setUrlWithoutDomain(titleEl.absUrl("href"))
 
-                genre = element.selectFirst(".size10")?.text()?.substringBefore(",")
+                genres = listOfNotNull(element.selectFirst(".size10")?.text()?.substringBefore(","))
                 description = element.selectFirst(".comicdescparagraphs")?.text()
                 thumbnailUrl = element.selectFirst("img")?.absUrl("src")
                 author = element.selectFirst(".size18")?.text()

@@ -16,7 +16,7 @@ abstract class ReuoManga : ZeistManga() {
         title = document.selectFirst("#post-title")!!.text()
         thumbnailUrl = document.selectFirst("[data-separator] img")?.absUrl("src")
         author = document.selectFirst("#tauther")?.text()
-        genre = document.select("a[rel=tag]").eachText().joinToString().ifEmpty { null }
+        genres = document.select("a[rel=tag]").eachText()
         // Only finished series have a status badge
         status = if (document.select("span.capitalize").any { it.text() == "Completed" }) SManga.Status.COMPLETED else SManga.Status.UNKNOWN
         description = MarkdownDescription.Builder()

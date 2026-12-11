@@ -65,7 +65,7 @@ class PicaSearchComic(
         author = this@PicaSearchComic.author
         artist = this@PicaSearchComic.artist
         description = this@PicaSearchComic.description
-        genre = this@PicaSearchComic.genres.distinct().takeIf { it.isNotEmpty() }?.joinToString()
+        genres = this@PicaSearchComic.genres.distinct()
         thumbnailUrl = thumb.url
         url = "$apiUrl/comics/$id"
         status = if (finished) SManga.Status.COMPLETED else SManga.Status.ONGOING

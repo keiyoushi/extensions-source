@@ -372,7 +372,7 @@ abstract class Akaya : KeiSource() {
 
             author = authors.joinToString(", ")
 
-            genre = genres.joinToString(", ")
+            this.genres = genres
 
             status = when {
                 statusText.contains("finalizada", ignoreCase = true) ->

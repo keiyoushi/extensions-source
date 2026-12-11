@@ -18,7 +18,7 @@ class MangaDto(
         title = this@MangaDto.title
         thumbnailUrl = cover
         author = authors?.joinToString()?.ifEmpty { null }
-        genre = tags?.joinToString()?.ifEmpty { null }
+        genres = tags.orEmpty()
         status = when (this@MangaDto.status) {
             "连载中" -> SManga.Status.ONGOING
             "已完结" -> SManga.Status.COMPLETED

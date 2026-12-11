@@ -62,12 +62,12 @@ class WebTitle(
     @SerialName("thumbnail_rect_image_url") private val thumbnailRectImageUrl: String?,
     @SerialName("banner_image_url") private val bannerImageUrl: String?,
 ) {
-    fun toSManga(genres: String?): SManga = SManga.create().apply {
+    fun toSManga(genres: List<String>): SManga = SManga.create().apply {
         url = titleId.toString().padStart(5, '0')
         title = titleName
         author = authorText
         description = introductionText
-        genre = genres
+        this.genres = genres
         thumbnailUrl = thumbnailImageUrl ?: bannerImageUrl ?: thumbnailRectImageUrl
     }
 }

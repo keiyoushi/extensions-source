@@ -37,10 +37,10 @@ class MangaDto(
         thumbnailUrl = coverUrl
         author = this@MangaDto.author?.ifBlank { null }
         artist = this@MangaDto.artist?.ifBlank { null }
-        genre = buildList {
+        genres = buildList {
             type?.let(::add)
             addAll(this@MangaDto.genres)
-        }.joinToString().ifBlank { null }
+        }
         description = buildString {
             this@MangaDto.description?.let { append(it.trim()) }
             if (this@MangaDto.altTitles.isNotEmpty()) {

@@ -87,7 +87,7 @@ class Manga(
         author = this@Manga.author?.takeUnless { it.isEmpty() }
         artist = this@Manga.artist?.takeUnless { it.isEmpty() }
         description = getDescription(postContent)
-        genre = getGenres()
+        genres = getGenres()
         status = getStatus()
         memo = buildJsonObject {
             put("id", id)
@@ -121,7 +121,7 @@ class Manga(
             else -> {}
         }
         genres.forEach { add(it.name) }
-    }.distinct().joinToString()
+    }.distinct()
 }
 
 @Serializable

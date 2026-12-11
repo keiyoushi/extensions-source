@@ -107,16 +107,14 @@ abstract class ArabsHentai : KeiSource() {
                 author = info.names("الكاتب")
                 artist = info.names("الرسام")
             }
-            genre = (info?.field("نوع العمل")?.select("a").orEmpty() + content.select(".data .sgeneros a"))
+            genres = (info?.field("نوع العمل")?.select("a").orEmpty() + content.select(".data .sgeneros a"))
                 .map { it.text() }
                 .distinct()
-                .joinToString()
-                .ifEmpty { null }
         }
 
-        val translators = info?.names("اسم المترجم")
+        val translators = info?.nameList("اسم المترجم").orEmpty()
         val chapterList = document.select("#chapter-list:not(.oneshot-reader) a[href*='/manga/'], .oneshot-reader .image-item a[href$='style=paged']")
-            .map { it.toChapter().apply { scanlator = translators } }
+            .map { it.toChapter().apply { scanlators = translators } }
             .distinctBy { it.url }
 
         return SMangaUpdate(updatedManga, chapterList)
@@ -124,7 +122,9 @@ abstract class ArabsHentai : KeiSource() {
 
     private fun Element.field(label: String): Element? = selectFirst(".custom_fields b:containsOwn($label) + span")
 
-    private fun Element.names(label: String): String? = field(label)?.select("a")?.eachText()?.joinToString()?.ifEmpty { null }
+    private fun Element.nameList(label: String): List<String> = field(label)?.select("a")?.eachText().orEmpty()
+
+    private fun Element.names(label: String): String? = nameList(label).joinToString().ifEmpty { null }
 
     private fun String?.parseStatus() = when {
         this == null -> SManga.Status.UNKNOWN

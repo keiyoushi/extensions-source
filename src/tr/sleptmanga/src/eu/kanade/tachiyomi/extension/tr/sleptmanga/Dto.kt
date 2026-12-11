@@ -29,7 +29,7 @@ class SeriesDto(
             "Ara Verildi" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
-        genre = this@SeriesDto.genres.joinToString()
+        genres = this@SeriesDto.genres
         author = owner?.username
         initialized = true
     }

@@ -25,7 +25,7 @@ class Dto(
         author = this@Dto.author
         artist = this@Dto.artist
         description = this@Dto.description
-        genre = this@Dto.genres.filterNot { it == "Collaboration" }.joinToString()
+        genres = this@Dto.genres.filterNot { it == "Collaboration" }
         status = when (this@Dto.status.lowercase()) {
             "en cours" -> SManga.Status.ONGOING
             "terminé" -> SManga.Status.COMPLETED

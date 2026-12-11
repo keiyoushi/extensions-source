@@ -61,14 +61,14 @@ class LunarMangaDto(
             else -> SManga.Status.UNKNOWN
         }
 
-        genre = buildList {
+        genres = buildList {
             demographic?.takeIf { it.isNotBlank() }?.let { d ->
                 add(d.replaceFirstChar { it.titlecase(Locale.ROOT) })
             }
 
             this@LunarMangaDto.genres?.let { addAll(it.parseAs<List<String>>()) }
             themes?.let { addAll(it.parseAs<List<String>>()) }
-        }.filter { it.isNotBlank() }.distinct().joinToString().ifEmpty { null }
+        }.filter { it.isNotBlank() }.distinct()
     }
 }
 
@@ -106,11 +106,13 @@ class LunarChapterDto(
         dateUpload = Instant.tryParse(uploadedAt)
         val languageCode = this@LunarChapterDto.language.uppercase(Locale.ROOT)
         val uploader = uploaderProfile?.username?.takeIf { it.isNotBlank() }
-        scanlator = when {
-            uploader == null -> languageCode
-            showLanguage -> "$uploader ($languageCode)"
-            else -> uploader
-        }
+        scanlators = listOf(
+            when {
+                uploader == null -> languageCode
+                showLanguage -> "$uploader ($languageCode)"
+                else -> uploader
+            },
+        )
     }
 }
 

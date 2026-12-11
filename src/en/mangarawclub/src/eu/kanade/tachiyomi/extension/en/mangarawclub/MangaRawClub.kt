@@ -180,7 +180,7 @@ abstract class MangaRawClub :
             }
         }
 
-        genre = document.select(".categories a[href*=genre]").joinToString {
+        genres = document.select(".categories a[href*=genre]").map {
             it.ownText().split(" ").joinToString(" ") { word ->
                 word.lowercase().replaceFirstChar { c -> c.uppercase() }
             }

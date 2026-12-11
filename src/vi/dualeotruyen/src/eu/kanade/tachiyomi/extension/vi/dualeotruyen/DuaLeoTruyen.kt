@@ -102,9 +102,8 @@ abstract class DuaLeoTruyen : KeiSource() {
         url = manga.url,
         title = document.selectFirst(".box_info_right h1")!!.text(),
     ).apply {
-        genre = document.select(".list-tag-story a")
-            .joinToString { it.text() }
-            .ifEmpty { null }
+        genres = document.select(".list-tag-story a")
+            .map { it.text() }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".story-detail-info"))
             .field("Nhóm dịch", document.infoItem("Nhóm dịch"))

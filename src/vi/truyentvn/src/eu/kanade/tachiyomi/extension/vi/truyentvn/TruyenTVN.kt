@@ -164,7 +164,7 @@ abstract class TruyenTVN : KeiSource() {
             title = document.selectFirst("h1")!!.text()
             thumbnailUrl = thumbnailFromFirstChapter ?: fallbackThumbnail
             author = parseAuthor(document)
-            genre = document.select("#genres-tags-container a[href]").joinToString { it.text() }
+            genres = document.select("#genres-tags-container a[href]").map { it.text() }
             status = parseStatus(document.selectFirst("span:has(i[title='Trạng thái'])")?.text())
             description = document.selectFirst("#synopsisText")?.text()
             mangaId?.let { memo = manga.memo.withMangaId(it) }

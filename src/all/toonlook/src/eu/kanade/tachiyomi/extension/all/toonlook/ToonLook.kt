@@ -145,7 +145,7 @@ abstract class ToonLook : KeiSource() {
             }
         }
 
-        genre = document.select(".manga-genres a").joinToString { it.text() }.ifEmpty { null }
+        genres = document.select(".manga-genres a").map { it.text() }
         author = document.select("div.items-start a[rel=tag][href*='/manga-author/'] > span:first-child").joinToString { it.text() }.ifEmpty { null }
         artist = document.select("div.items-start a[rel=tag][href*='/artist/'] > span:first-child").joinToString { it.text() }.ifEmpty { null }
 

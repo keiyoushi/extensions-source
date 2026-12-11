@@ -80,7 +80,7 @@ abstract class TopTruyen :
         author = document.select("li.author p.col-sm-8").text()
         description = document.select("p.detail-summary").joinToString("\n") { it.wholeText().trim() }
         status = document.selectFirst("li.status p.detail-info span")?.text().toStatus()
-        genre = document.select("li.category p.detail-info a").joinToString { it.text() }
+        genres = document.select("li.category p.detail-info a").map { it.text() }
         thumbnailUrl = imageOrNull(document.selectFirst("img.image-comic")!!)
     }
 

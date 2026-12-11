@@ -26,7 +26,7 @@ class BloggerEntry(
         name = title.text.trim() + "\u200F"
         url = link.first { it.rel == "alternate" }.href.toHttpUrl().encodedPath
         dateUpload = Instant.parseOrNull(published.text)?.toEpochMilliseconds() ?: 0L
-        scanlator = author.firstOrNull()?.name?.text
+        scanlators = listOfNotNull(author.firstOrNull()?.name?.text)
     }
 }
 

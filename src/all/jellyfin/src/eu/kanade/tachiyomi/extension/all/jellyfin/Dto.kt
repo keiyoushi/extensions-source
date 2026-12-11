@@ -79,7 +79,7 @@ class ItemDto(
         title = name
         author = people.namesOf("Author")
         artist = people.namesOf("Penciller", "Inker")
-        genre = all.flatMap { it.genres + it.tags }.distinct().joinToString().ifEmpty { null }
+        genres = all.flatMap { it.genres + it.tags }.distinct()
         thumbnailUrl = all.firstNotNullOfOrNull { it.cover(baseUrl) }
         description = MarkdownDescription.Builder()
             .rating(communityRating)
@@ -101,7 +101,7 @@ class ItemDto(
         url = id
         name = listOfNotNull(prefix, this@ItemDto.name).joinToString(" / ")
         indexNumber?.let { chapterNumber = it.toFloat() }
-        scanlator = people.namesOf("Translator")
+        scanlators = people.nameListOf("Translator")
         dateUpload = Instant.tryParse(premiereDate ?: dateCreated)
     }
 }
@@ -121,7 +121,9 @@ class ExternalUrlDto(
     val url: String,
 )
 
-private fun List<PersonDto>.namesOf(vararg types: String) = filter { it.type in types }.map { it.name }.distinct().joinToString().ifEmpty { null }
+private fun List<PersonDto>.nameListOf(vararg types: String) = filter { it.type in types }.map { it.name }.distinct()
+
+private fun List<PersonDto>.namesOf(vararg types: String) = nameListOf(*types).joinToString().ifEmpty { null }
 
 @Serializable
 class FiltersDto(

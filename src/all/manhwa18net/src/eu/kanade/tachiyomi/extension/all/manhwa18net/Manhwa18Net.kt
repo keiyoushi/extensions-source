@@ -122,7 +122,7 @@ abstract class Manhwa18Net : KeiSource() {
 
                 thumbnailUrl = fixImageUrl(mangaDto.coverUrl ?: mangaDto.thumbUrl)
 
-                genre = mangaDto.genres?.joinToString { it.name }
+                genres = mangaDto.genres?.map { it.name }.orEmpty()
 
                 author = mangaDto.artists?.joinToString { it.name }?.ifEmpty { null }
 

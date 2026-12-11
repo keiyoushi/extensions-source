@@ -162,7 +162,7 @@ abstract class ZetTruyen : KeiSource() {
         thumbnailUrl = document.selectFirst("img[src*=/thumb/]")?.absUrl("src")
         author = document.getInfoValue("Tác giả")
         status = parseStatus(document.getInfoValue("Trạng thái"))
-        genre = document.getGenres()
+        genres = document.getGenres()
         description = document.selectFirst("p.comic-content")?.wholeText()?.trim()
     }
 
@@ -172,13 +172,14 @@ abstract class ZetTruyen : KeiSource() {
         return element.nextElementSibling()?.text()
     }
 
-    private fun Document.getGenres(): String? {
+    private fun Document.getGenres(): List<String> {
         val genreLabel = select("div, span").firstOrNull {
             it.ownText() == "Thể loại" && it.closest("header") == null
-        } ?: return null
+        } ?: return emptyList()
         return genreLabel.nextElementSibling()
             ?.select("a")
-            ?.joinToString { it.text() }
+            ?.eachText()
+            .orEmpty()
     }
 
     private fun parseStatus(status: String?): SManga.Status = when {

@@ -141,7 +141,7 @@ abstract class SimplyHentai :
         val chapter = SChapter.create().apply {
             name = "Chapter"
             url = "${album.path}/all-pages"
-            scanlator = album.translators.joinToString { it.title }
+            scanlators = album.translators.map { it.title }
             dateUpload = Instant.tryParse(album.createdAt)
         }
 

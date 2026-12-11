@@ -150,7 +150,7 @@ abstract class PandaSuki : KeiSource() {
             thumbnailUrl = post.selectFirst(".elementor-widget-theme-post-featured-image img")?.imageUrl()
             author = infos.valueOf("Roteiro")
             artist = infos.valueOf("Arte")
-            genre = post.select("a[href*=/genero/]").eachText().joinToString().ifEmpty { null }
+            genres = post.select("a[href*=/genero/]").eachText()
             status = when (post.selectFirst(".status-manhwa")?.text()?.lowercase()) {
                 "lançamento" -> SManga.Status.ONGOING
                 // The site's tooltip: finished in the original, still being translated

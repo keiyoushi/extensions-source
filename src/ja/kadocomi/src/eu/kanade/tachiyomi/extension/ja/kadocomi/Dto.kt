@@ -67,9 +67,8 @@ class Work(
         }
         author = authors.orEmpty().filter { it.role in AUTHOR_ROLES }.joinToString { it.name }.ifEmpty { null }
         artist = authors.orEmpty().filter { it.role in ARTIST_ROLES }.joinToString { it.name }.ifEmpty { null }
-        genre = listOfNotNull(this@Work.genre?.name, subGenre?.name)
+        genres = listOfNotNull(this@Work.genre?.name, subGenre?.name)
             .plus(tags.orEmpty().map { it.name })
-            .joinToString()
         status = when (serializationStatus?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "finished" -> SManga.Status.COMPLETED

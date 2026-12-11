@@ -46,7 +46,7 @@ class SeriesDto(
             if (!description.isNullOrBlank()) description += "\n\n"
             description += "${intl["alternative_names"]}: $alternativeName"
         }
-        genre = genders.joinToString { it.gender.name }
+        genres = genders.map { it.gender.name }
         author = authors.joinToString { it.author.name }
         artist = artists.joinToString { it.artist.name }
     }

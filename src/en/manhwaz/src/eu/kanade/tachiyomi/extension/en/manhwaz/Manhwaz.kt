@@ -116,8 +116,7 @@ abstract class Manhwaz : KeiSource() {
             .let { it.ownText().trim().ifEmpty { it.text().trim() } }
         author = facts["author(s)"]?.text()?.trim()
         description = document.selectFirst("p.series-summary")?.text()?.trim()
-        genre = facts["genre(s)"]?.select("a")?.joinToString(", ") { it.text().trim() }
-            .takeUnless { it.isNullOrEmpty() }
+        genres = facts["genre(s)"]?.select("a")?.map { it.text() }.orEmpty()
         val statusText = facts["status"]?.text().orEmpty()
         status = when {
             statusText.contains("ongoing", ignoreCase = true) -> SManga.Status.ONGOING

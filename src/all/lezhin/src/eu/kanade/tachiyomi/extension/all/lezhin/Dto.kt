@@ -84,7 +84,7 @@ class ContentDto(
         title = this@ContentDto.title
         author = creators.filter { it.type != "ARTIST" }.joinToString { it.name }.ifEmpty { null }
         artist = creators.filter { it.type == "ARTIST" }.joinToString { it.name }.ifEmpty { null }
-        genre = tags.joinToString { it.name }.ifEmpty { null }
+        genres = tags.map { it.name }
         description = MarkdownDescription.Builder().description(synopsis).build()
         status = when (this@ContentDto.status) {
             "SCHEDULED" -> SManga.Status.ONGOING

@@ -32,10 +32,8 @@ class SeriesDto(
         title = this@SeriesDto.title
         thumbnailUrl = coverImageUrl
         description = this@SeriesDto.description?.trim()?.ifBlank { null }
-        genre = (this@SeriesDto.genres.map { it.genre.name } + tags.map { it.tag.name })
+        genres = (this@SeriesDto.genres.map { it.genre.name } + tags.map { it.tag.name })
             .distinct()
-            .joinToString()
-            .ifBlank { null }
         status = when (this@SeriesDto.status) {
             "ONGOING", "CURRENT" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED

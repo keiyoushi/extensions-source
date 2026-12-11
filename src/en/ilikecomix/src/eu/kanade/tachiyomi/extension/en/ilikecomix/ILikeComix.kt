@@ -94,8 +94,7 @@ abstract class ILikeComix : KeiSource() {
             ?.attr("content")?.ifEmpty { null }
         description = document.selectFirst("meta[property='og:description']")
             ?.attr("content")?.ifEmpty { null }
-        genre = document.select("a[rel='tag']").eachText()
-            .joinToString(", ").ifEmpty { null }
+        genres = document.select("a[rel='tag']").eachText()
         status = SManga.Status.COMPLETED
     }
 

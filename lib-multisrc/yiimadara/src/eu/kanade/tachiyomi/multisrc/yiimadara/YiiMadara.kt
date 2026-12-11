@@ -163,9 +163,7 @@ abstract class YiiMadara : KeiSource() {
         thumbnailUrl = document.selectFirst(".summary_image img")?.imgUrl()
         author = document.info("Author")?.names()
         artist = document.info("Artist")?.names()
-        genre = listOfNotNull(document.info("Genre")?.names(), document.info("Type")?.value())
-            .joinToString()
-            .ifEmpty { null }
+        genres = document.info("Genre")?.nameList().orEmpty() + listOfNotNull(document.info("Type")?.value())
         status = when (document.info("Status")?.text()?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -194,11 +192,13 @@ abstract class YiiMadara : KeiSource() {
 
     private fun Elements.value(): String? = text().takeUnless { it.isEmpty() || it == "Updating" || it == "N/A" }
 
-    private fun Elements.names(): String? {
+    private fun Elements.nameList(): List<String> {
         val links = select("a")
         val names = if (links.isEmpty()) listOfNotNull(value()) else links.eachText()
-        return names.filter { it.isNotEmpty() && it != "Updating" }.joinToString().ifEmpty { null }
+        return names.filter { it.isNotEmpty() && it != "Updating" }
     }
+
+    private fun Elements.names(): String? = nameList().joinToString().ifEmpty { null }
 
     // ============================== Related ===============================
 

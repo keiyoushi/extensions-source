@@ -105,7 +105,7 @@ abstract class CrunchyScanSt : KeiSource() {
         artist = info["Artiste"]
         description = series?.description
         // The type comes with a flag emoji, e.g. "🇰🇷 Manhwa".
-        genre = (listOfNotNull(info["Type"]?.substringAfter(' ')) + series?.genres.orEmpty()).joinToString()
+        genres = (listOfNotNull(info["Type"]?.substringAfter(' ')) + series?.genres.orEmpty())
         status = when (info["Statut"]) {
             "En Cours" -> SManga.Status.ONGOING
             "Terminé" -> SManga.Status.COMPLETED

@@ -64,7 +64,8 @@ private fun createManga(
     this.artist = artist
     this.author = author
     this.description = description?.substringBefore("Tags: ")?.replace(STATUS_REGEX, "")?.trim()?.ifEmpty { null }
-    genre = description?.takeIf { "Tags: " in it }?.substringAfter("Tags: ")
+    genres = description?.takeIf { "Tags: " in it }?.substringAfter("Tags: ")?.substringBefore('\n')
+        ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
     status = when (description?.let { STATUS_REGEX.find(it) }?.groupValues?.get(1)?.trim()?.lowercase()) {
         "ongoing" -> SManga.Status.ONGOING
         "completed" -> SManga.Status.COMPLETED

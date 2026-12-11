@@ -171,6 +171,6 @@ abstract class TencentComics : KeiSource() {
         title = element.select("div > strong").text()
         thumbnailUrl = element.select("div > img").attr("src")
         description = element.select("div > small.comic-desc").text()
-        genre = element.select("div > small.comic-tag").text().replace(" ", ", ")
+        genres = element.select("div > small.comic-tag").text().split(" ").filter { it.isNotEmpty() }
     }
 }

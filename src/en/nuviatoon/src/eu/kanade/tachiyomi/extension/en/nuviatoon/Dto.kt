@@ -69,9 +69,8 @@ internal class ComicDto(
                 this@ComicDto.altTitles.forEach { append("- $it\n") }
             }
         }.trim().ifEmpty { null }
-        genre = (listOfNotNull(type?.lowercase()) + this@ComicDto.genres.orEmpty().map { it.name })
-            .joinToString { it.toTitleCase() }
-            .ifEmpty { null }
+        genres = (listOfNotNull(type?.lowercase()) + this@ComicDto.genres.orEmpty().map { it.name })
+            .map { it.toTitleCase() }
         status = parseStatus(seriesStatus)
     }
 

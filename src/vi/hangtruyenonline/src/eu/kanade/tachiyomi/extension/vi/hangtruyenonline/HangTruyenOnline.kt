@@ -122,9 +122,8 @@ abstract class HangTruyenOnline : KeiSource() {
             ?: document.selectFirst(".info-group .author p")?.text()
                 ?.takeIf { it.isNotBlank() }
 
-        genre = detail?.genres?.joinToString { it.name }?.takeIf { it.isNotEmpty() }
-            ?: document.select(".m-tags a").joinToString { it.text() }
-                .takeIf { it.isNotEmpty() }
+        genres = detail?.genres?.map { it.name }?.takeIf { it.isNotEmpty() }
+            ?: document.select(".m-tags a").map { it.text() }
 
         description = detail?.overview?.takeIf { it.isNotBlank() }
             ?: document.selectFirst(".sort-des .line-clamp")?.text()

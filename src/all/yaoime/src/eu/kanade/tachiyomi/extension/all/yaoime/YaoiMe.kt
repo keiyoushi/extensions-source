@@ -137,7 +137,7 @@ abstract class YaoiMe :
         author = authors.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
 
-        genre = select("a[href^=/genre/], a[href^=/tag/]").joinToString { it.text() }
+        genres = select("a[href^=/genre/], a[href^=/tag/]").map { it.text() }
         status = when (selectFirst("dt:containsOwn(Status) + dd")?.text()?.lowercase()) {
             "completed" -> SManga.Status.COMPLETED
             "releasing" -> SManga.Status.ONGOING

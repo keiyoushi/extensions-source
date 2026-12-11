@@ -69,7 +69,7 @@ abstract class Hanime1 : KeiSource() {
             thumbnailUrl =
                 brief?.parent()?.select("div.col-md-4 img")?.attr("data-srcset")?.extraSrc()
             author = selectInfo("作者：", brief) ?: selectInfo("社團：", brief)
-            genre = selectInfo("分類：", brief)
+            genres = brief?.select(":containsOwn(分類：)")?.select("div.no-select")?.eachText().orEmpty()
         }
 
         val chapterList =

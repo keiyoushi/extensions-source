@@ -117,11 +117,9 @@ abstract class TheHentai : KeiSource() {
         thumbnailUrl = selectFirst("meta[property=og:image]")?.absUrl("content")
         artist = select(".tdArtist a").joinToString { it.tagText() }.ifEmpty { null }
         author = artist
-        genre = select(".tdCategory a, .tdTag a").map { it.tagText() }
+        genres = select(".tdCategory a, .tdTag a").map { it.tagText() }
             .filter { it.isNotEmpty() }
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
         description = MarkdownDescription.Builder()
             .description(selectFirst(".description"))
             .apply {

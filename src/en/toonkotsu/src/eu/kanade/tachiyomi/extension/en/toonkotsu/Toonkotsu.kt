@@ -187,8 +187,8 @@ abstract class Toonkotsu :
         val cover = rsc.extractNextJsRsc<CoverDto> { it is JsonObject && it["mangaId"]?.stringOrNull == id && it["editions"] is JsonObject }
         val showSpoilers = preferences.getBoolean(PREF_SPOILER_TAGS, false)
         return card.toSManga(baseUrl, englishCovers, cover?.editions).apply {
-            genre = (card.genres() + tags?.tags.orEmpty().filter { showSpoilers || !it.spoiler }.map { it.name })
-                .distinctBy { it.lowercase() }.joinToString().ifEmpty { null }
+            genres = (card.genres() + tags?.tags.orEmpty().filter { showSpoilers || !it.spoiler }.map { it.name })
+                .distinctBy { it.lowercase() }
             description = MarkdownDescription.Builder().apply {
                 rating(card.rating)
                 info(card.year?.toString())

@@ -53,7 +53,7 @@ class ChapterListDto(
         name = label
         chapterNumber = number
         dateUpload = date
-        scanlator = names[s.toString()] ?: sources[s.toString()]
+        scanlators = listOfNotNull(names[s.toString()] ?: sources[s.toString()])
         memo = buildJsonObject { put(MEMO_SOURCE, s) }
     }
 }

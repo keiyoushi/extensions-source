@@ -80,7 +80,7 @@ abstract class DoroToons :
         url = cover.absUrl("href").toHttpUrl().pathSegments[1]
         title = card.selectFirst(".card-body h3")!!.text()
         thumbnailUrl = cover.selectFirst("img")?.absUrl("src")
-        genre = cover.selectFirst(".cov-kind")?.textOrNull()?.replaceFirstChar(Char::uppercase)
+        genres = listOfNotNull(cover.selectFirst(".cov-kind")?.textOrNull()?.replaceFirstChar(Char::uppercase))
         status = parseStatus(cover.selectFirst(".cov-status")?.text())
     }
 
@@ -118,8 +118,8 @@ abstract class DoroToons :
         val main = document.selectFirst(".sp-main")!!
         title = main.selectFirst("h1")!!.text()
         thumbnailUrl = document.selectFirst(".sp-cover img")?.absUrl("src")
-        genre = (listOfNotNull(document.fact("Type")) + main.select(".genres a.tag").map { it.text() })
-            .distinct().joinToString().ifEmpty { null }
+        genres = (listOfNotNull(document.fact("Type")) + main.select(".genres a.tag").map { it.text() })
+            .distinct()
         status = parseStatus(document.fact("Status"))
         val score = main.selectFirst(".sp-stat-score b")?.text()?.removePrefix("★")?.trim()?.toDoubleOrNull()
         val votes = main.selectFirst(".sp-stat-score span")?.text()?.substringBefore(' ')?.replace(",", "")?.toIntOrNull()

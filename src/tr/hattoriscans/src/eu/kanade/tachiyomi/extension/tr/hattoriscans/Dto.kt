@@ -67,10 +67,10 @@ class MangaDetailsDto(
         thumbnailUrl = coverImage?.let { baseUrl + it }
         author = authors.joinToString { it.name }.ifBlank { this@MangaDetailsDto.author }
         artist = artists.joinToString { it.name }.ifBlank { this@MangaDetailsDto.artist }
-        genre = buildList {
+        genres = buildList {
             type?.let { add(it.replaceFirstChar(Char::uppercase)) }
             this@MangaDetailsDto.genres.mapTo(this) { it.name }
-        }.joinToString().ifBlank { null }
+        }
         description = MarkdownDescription.Builder()
             .rating(ratingAverage?.takeIf { ratingCount != 0 }, max = 5, votes = ratingCount)
             .description(this@MangaDetailsDto.description)

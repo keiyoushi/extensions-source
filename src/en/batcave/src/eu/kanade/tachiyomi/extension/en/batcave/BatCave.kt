@@ -189,10 +189,10 @@ abstract class BatCave : KeiSource() {
         author = doc.getPageListItem("Writer")
         artist = doc.getPageListItem("Artist")
 
-        genre = buildList {
+        genres = buildList {
             doc.select("div.page__tags a").mapTo(this) { it.text() }
             add("Comic")
-        }.joinToString()
+        }
         status = when (doc.selectFirst(".page__list > li:has(> div:contains(Release type))")?.ownText()?.trim()) {
             "Ongoing" -> SManga.Status.ONGOING
             "Completed" -> SManga.Status.COMPLETED

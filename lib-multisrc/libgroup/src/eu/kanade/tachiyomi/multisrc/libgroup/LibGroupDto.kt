@@ -155,8 +155,8 @@ class Manga(
         author = authors.joinToString { it.name }
         artist = artists.joinToString { it.name }
         status = parseStatus(isLicensed, scanlateStatus.label, this@Manga.status.label)
-        genre = type.label.ifBlank { "Манга" } + ", " + ageRestriction.label + ", " +
-            this@Manga.genres.joinToString { it.name.trim() } + ", " + tags.joinToString { it.name.trim() }
+        genres = listOf(type.label.ifBlank { "Манга" }, ageRestriction.label) +
+            this@Manga.genres.map { it.name.trim() } + tags.map { it.name.trim() }
         description = getOppositeLanguage(isEng, rusName, engName) + ratingStars(this@Manga.rating.average.toDouble()) + " " + this@Manga.rating.average +
             " (голосов: " + this@Manga.rating.votes + ")\n" + otherNames.joinAltNames() + summary.parseSummary()
     }
@@ -294,7 +294,7 @@ class Chapter(
             name = if (this@Chapter.name.isNullOrBlank()) chapterName else "$chapterName - ${this@Chapter.name}"
             val branchStr = if (branchId != null) "&branch_id=$branchId" else ""
             url = "/$slugUrl/chapter?$branchStr&volume=${this@Chapter.volume}&number=${this@Chapter.number}"
-            scanlator = getTeamName(branchId) ?: if (isScanUser) getUserName(branchId) else null
+            scanlators = listOfNotNull(getTeamName(branchId) ?: if (isScanUser) getUserName(branchId) else null)
             dateUpload = Instant.tryParse(first(branchId)?.createdAt)
             chapterNumber = this@Chapter.number.toFloat()
         }

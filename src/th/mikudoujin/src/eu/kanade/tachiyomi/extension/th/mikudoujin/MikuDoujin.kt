@@ -117,7 +117,7 @@ abstract class MikuDoujin : KeiSource() {
         title = document.title().ifEmpty { throw Exception("Missing title") }
         author = infoElement.select("div.col-md-8 p a.badge-secondary").getOrNull(2)?.ownText()
         artist = author
-        genre = infoElement.select("div.col-md-8 div.tags a").joinToString { it.text() }
+        genres = infoElement.select("div.col-md-8 div.tags a").map { it.text() }
         description = infoElement.selectFirst("div.col-md-8")?.ownText()
         thumbnailUrl = infoElement.selectFirst("div.col-md-4 img")?.attr("abs:src")
 

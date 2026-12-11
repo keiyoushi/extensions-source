@@ -37,7 +37,7 @@ abstract class HentaiFull : KeiSource() {
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mangas = client.get(baseUrl, Fetch.DOCUMENT).asJsoup().select(".ep-sidebar .list-sidebar li").map { element ->
             element.toSManga(".tit a").apply {
-                genre = element.select(".caption a.tag").joinToString { it.text() }.ifEmpty { null }
+                genres = element.select(".caption a.tag").map { it.text() }
             }
         }.distinctBy { it.url }
         return MangasPage(mangas, false)
@@ -104,7 +104,7 @@ abstract class HentaiFull : KeiSource() {
         val artists = info.links("Artists")
         artist = artists.joinToString().ifEmpty { null }
         author = info.links("Groups").ifEmpty { artists }.joinToString().ifEmpty { null }
-        genre = (info.links("Category") + info.links("Tags")).distinct().joinToString().ifEmpty { null }
+        genres = (info.links("Category") + info.links("Tags")).distinct()
         status = when (info.selectFirst(".line:has(.line-text:containsOwn(Status:)) .line-content")?.text()?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

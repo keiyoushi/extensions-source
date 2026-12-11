@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "BigSolo"
-    versionCode = 7
+    versionCode = 8
     contentWarning = ContentWarning.SAFE
 
     source {

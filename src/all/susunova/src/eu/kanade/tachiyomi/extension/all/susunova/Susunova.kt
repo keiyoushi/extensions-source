@@ -94,7 +94,7 @@ abstract class Susunova : KeiSource() {
         title = heading.text()
         thumbnailUrl = document.selectFirst("img[alt$=cover]")?.absUrl("src")
         author = document.infoValue("Author")
-        genre = document.select("div.mt-4.flex-wrap > span.rounded-full").joinToString { it.text() }.ifEmpty { null }
+        genres = document.select("div.mt-4.flex-wrap > span.rounded-full").map { it.text() }
         val badges = heading.previousElementSibling()?.select("span").orEmpty().map { it.text().lowercase() }
         status = when {
             "ongoing" in badges -> SManga.Status.ONGOING

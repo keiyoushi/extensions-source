@@ -167,7 +167,7 @@ abstract class Webcomics : KeiSource() {
             thumbnailUrl = dto.cover
             description = dto.description
             author = dto.author
-            genre = dto.category.joinToString()
+            genres = dto.category
             status = if (dto.status == statuses[1]) SManga.Status.ONGOING else SManga.Status.COMPLETED
             memo = manga.memo
         }

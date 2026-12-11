@@ -320,11 +320,11 @@ abstract class GroupLe :
             .select(tagsSelector)
             .map { it.text() }
 
-        genre = buildList {
+        genres = buildList {
             add(category)
             add(age)
             addAll(tags)
-        }.filter { it.isNotBlank() }.map { it.lowercase(Locale.ROOT) }.distinct().joinToString()
+        }.filter { it.isNotBlank() }.map { it.lowercase(Locale.ROOT) }.distinct()
 
         val altNames = document.select("#alt-names-dialog .modal-body .py-1")
             .mapNotNull { it.text().takeIf(String::isNotEmpty) }
@@ -385,7 +385,7 @@ abstract class GroupLe :
 
                 setUrlWithoutDomain(urlElement.absUrl("href") + chapterSearchParams)
 
-                scanlator = chapterScanlatorFromElement(urlElement, element)
+                scanlators = chapterScanlatorsFromElement(urlElement, element)
 
                 chapterNumber = chapterInf.attr("data-num").toFloat() / 10
 
@@ -437,15 +437,10 @@ abstract class GroupLe :
         } ?: "?mtr=true"
     }
 
-    protected open fun chapterScanlatorFromElement(chapterLinkElement: Element, chapterRowElement: Element): String {
-        val translatorElement = chapterLinkElement.attr("title")
-        return translatorElement.takeIf { it.isNotBlank() }
-            ?.replace("(Переводчик),", "&")
-            ?.replace("Переводчик,", "&")
-            ?.removeSuffix(" (Переводчик)")
-            ?.removeSuffix(" Переводчик")
-            ?: ""
-    }
+    protected open fun chapterScanlatorsFromElement(chapterLinkElement: Element, chapterRowElement: Element): List<String> = chapterLinkElement.attr("title")
+        .split(TRANSLATOR_ROLE_REGEX)
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
 
     // ============================== Pages ===============================
     override suspend fun getPageList(chapter: SChapter): List<Page> {
@@ -715,6 +710,7 @@ abstract class GroupLe :
         private const val AUTO_AUTH_PASS_TITLE = "Пароль для авторизации"
         private val USER_HASH_REGEX = "user_hash.+'(.+)'".toRegex()
         private val EXTRA_REGEX = Regex("""\s*([0-9]+\sЭкстра)\s*""")
+        private val TRANSLATOR_ROLE_REGEX = Regex("""\s*\(?Переводчик\)?\s*(?:,|$)""")
         private val SINGLE_REGEX = Regex("""\s*Сингл\s*""")
         private val FILTERS_REGEX = """window\.__FILTERS\.(\w+)\s*=\s*([{].*?[}]);""".toRegex()
         private val PAGES_REGEX = """\[['"](.*?)['"],['"](.*?)['"],['"](.*?)['"].*?]""".toRegex()

@@ -109,8 +109,7 @@ abstract class Kumanga : KeiSource() {
             .description(document.selectFirst("#idesc")?.textOrNull()?.takeIf { it != "Sin descripción." })
             .altTitles(document.selectFirst(".media-name__alt")?.text()?.split(", ").orEmpty(), "Nombres alternativos")
             .build()
-        genre = (listOfNotNull(document.infoValue("Tipo")) + document.select(".media-cats a").map { it.text() })
-            .joinToString().ifEmpty { null }
+        genres = (listOfNotNull(document.infoValue("Tipo")) + document.select(".media-cats a").map { it.text() })
         status = when (document.infoValue("Estado")?.lowercase()) {
             "en emisión" -> SManga.Status.ONGOING
             "finalizado" -> SManga.Status.COMPLETED

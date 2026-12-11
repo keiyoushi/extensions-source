@@ -20,7 +20,7 @@ abstract class Onma : MMRCMS() {
 
                 in detailArtist -> artist = element.selectFirst("div.text")?.textOrNull()
 
-                in detailGenre -> genre = element.select("div.text a").joinToString { it.text() }.ifEmpty { null }
+                in detailGenre -> genres = element.select("div.text a").map { it.text() }
 
                 in detailStatus -> status = when (element.selectFirst("div.text")?.text()) {
                     in detailStatusComplete -> SManga.Status.COMPLETED

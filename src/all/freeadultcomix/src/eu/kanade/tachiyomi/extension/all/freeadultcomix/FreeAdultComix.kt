@@ -94,7 +94,7 @@ abstract class FreeAdultComix : KeiSource() {
 
     private fun mangaDetailsParse(document: Document) = SManga.create().apply {
         title = document.selectFirst(".post-conteudo h1")!!.text()
-        genre = document.select(".post-tags a").eachText().joinToString().ifEmpty { null }
+        genres = document.select(".post-tags a").eachText()
         // The text above the gallery starts with the title again
         description = MarkdownDescription.Builder()
             .description(document.select(".post-texto > :not(.dgwt-jg-gallery)").eachText().filterNot { it == title }.joinToString("\n\n"))

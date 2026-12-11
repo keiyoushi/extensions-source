@@ -215,7 +215,7 @@ abstract class Senkuro : KeiSource() {
                 name = "${chapter.volume}. Глава ${chapter.number} " + (chapter.name ?: "")
                 url = "${manga.url},,${chapter.id},,${chapter.slug}"
                 dateUpload = dateFormat.tryParseZonedDateTime(chapter.updatedAt ?: chapter.createdAt)
-                scanlator = chapter.teamIds.mapNotNull { teamsMap[it]?.name }.joinToString().takeIf { it.isNotEmpty() }
+                scanlators = chapter.teamIds.mapNotNull { teamsMap[it]?.name }
             }
         }
     }

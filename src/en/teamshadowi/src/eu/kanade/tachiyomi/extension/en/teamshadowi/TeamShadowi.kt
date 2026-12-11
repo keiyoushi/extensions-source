@@ -122,7 +122,7 @@ abstract class TeamShadowi : KeiSource() {
                 "completed" -> SManga.Status.COMPLETED
                 else -> SManga.Status.UNKNOWN
             }
-            genre = (seriesData.genres.orEmpty() + seriesData.tags.orEmpty()).distinct().joinToString()
+            genres = (seriesData.genres.orEmpty() + seriesData.tags.orEmpty()).distinct()
         }
 
         val chaptersData = data.chapters

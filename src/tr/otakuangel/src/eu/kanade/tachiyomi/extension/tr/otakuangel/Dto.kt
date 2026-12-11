@@ -135,7 +135,7 @@ class MangaDto(
 
     fun toSMangaDetails() = toSManga().apply {
         author = writerIllustrator?.ifBlank { null }
-        genre = categories.joinToString().ifEmpty { null }
+        genres = categories
         status = when (uploadstatus) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -168,7 +168,7 @@ class ChapterDto(
                 url = if (index == 0) path else "$path?version=${version.id}"
                 name = if (chapterTitle.isNullOrBlank()) "Bölüm $number" else "Bölüm $number: $chapterTitle"
                 chapterNumber = this@ChapterDto.chapterNumber.float
-                scanlator = version.user?.username
+                scanlators = listOfNotNull(version.user?.username)
                 dateUpload = Instant.tryParse(createdAt)
             }
         }

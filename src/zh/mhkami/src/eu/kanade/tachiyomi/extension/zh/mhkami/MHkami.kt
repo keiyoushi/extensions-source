@@ -99,7 +99,7 @@ abstract class MHkami : KeiSource() {
             title = document.selectFirst("#js_comic-title")!!.text()
             author = document.selectFirst("span.author")?.text()?.replace("\\,", ", ")
             description = document.selectFirst("#js_desc_content")?.text()
-            genre = document.select(".types a.type").joinToString { it.text() }
+            genres = document.select(".types a.type").map { it.text() }
             status = when (document.selectFirst("span.origin")?.text()) {
                 "连载" -> SManga.Status.ONGOING
                 "完结" -> SManga.Status.COMPLETED

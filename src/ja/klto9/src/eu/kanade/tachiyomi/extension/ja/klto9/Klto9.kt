@@ -159,7 +159,7 @@ abstract class Klto9 : KeiSource() {
                 document.selectFirst("span.alt-value")?.textOrNull()?.takeUnless { it == PLACEHOLDER }
                     ?.split(", ")?.joinToString("\n", "**Other Names:**\n\n") { "- $it" },
             ).joinToString("\n\n").ifEmpty { null }
-            genre = document.select("a.cinema-genre-pill").joinToString { it.text() }.ifEmpty { null }
+            genres = document.select("a.cinema-genre-pill").map { it.text() }
             status = when (document.selectFirst("span.poster-status-chip")?.text()?.lowercase()) {
                 "ongoing" -> SManga.Status.ONGOING
                 "completed" -> SManga.Status.COMPLETED

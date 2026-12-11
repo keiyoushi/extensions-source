@@ -100,7 +100,7 @@ abstract class Ikmmh : KeiSource() {
             description = MarkdownDescription.Builder()
                 .description(selectFirst("#js_desc_content"))
                 .build(),
-            genre = meta("og:novel:category")?.split(',')?.filter { it.isNotEmpty() }?.joinToString(),
+            genres = meta("og:novel:category")?.split(',')?.filter { it.isNotEmpty() }.orEmpty(),
         )
     }
 

@@ -93,7 +93,7 @@ abstract class HentaiYaoi : KeiSource() {
     private fun mangaDetailsParse(document: Document) = SManga.create().apply {
         title = document.selectFirst("h1.post-titulo")!!.text()
         thumbnailUrl = document.selectFirst(".post-capa img")?.absUrl("src")
-        genre = (document.postItem("Categorias") + document.postItem("Tags")).joinToString().ifEmpty { null }
+        genres = (document.postItem("Categorias") + document.postItem("Tags"))
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".post-texto > p"))
             .field("Paródia", document.postItem("Paródia"))

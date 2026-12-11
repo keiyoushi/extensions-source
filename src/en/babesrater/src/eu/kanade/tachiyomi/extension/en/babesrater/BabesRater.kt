@@ -95,7 +95,7 @@ abstract class BabesRater : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 name = link.text()
-                scanlator = "Galleries"
+                scanlators = listOf("Galleries")
             }
         }
         // Galleries are listed oldest first, picture lists best rated first
@@ -132,7 +132,7 @@ abstract class BabesRater : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(mangaUrl.newBuilder().addQueryParameter(pageParameter, page.toString()).build().toString())
                 name = "$label, page $page"
-                scanlator = label
+                scanlators = listOf(label)
             }
         }
     }

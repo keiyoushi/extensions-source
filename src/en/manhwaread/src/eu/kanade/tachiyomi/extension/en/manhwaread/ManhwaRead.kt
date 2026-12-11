@@ -167,7 +167,7 @@ abstract class ManhwaRead : KeiSource() {
 
             val siteGenres = document.select("#mangaSummary .manga-genres a").map { it.text() }
             val siteTags = document.select("#mangaSummary .text-primary:contains(Tags:) + .flex a span:first-child").map { it.text() }
-            genre = (siteGenres + siteTags).joinToString()
+            genres = (siteGenres + siteTags)
 
             val statusText = document.selectFirst("#mangaSummary .manga-status")?.attr("data-status")
             status = when (statusText) {

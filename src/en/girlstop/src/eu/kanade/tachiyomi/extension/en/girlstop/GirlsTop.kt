@@ -112,7 +112,7 @@ abstract class GirlsTop : KeiSource() {
         } else {
             title = document.selectFirst("h1")?.text()!!
             author = document.selectFirst(".ps-desc a[href*='user.php']")?.text()
-            genre = document.select(".ps-tags a").joinToString(", ") { it.text() }
+            genres = document.select(".ps-tags a").map { it.text() }
             description = buildString {
                 document.select(".ps-desc").not(".ps-tags").forEach {
                     append(it.text()).append("\n")

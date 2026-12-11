@@ -107,7 +107,7 @@ abstract class HDPornComics : KeiSource() {
     private fun comicDetailsParse(document: Document) = SManga.create().apply {
         title = document.selectFirst("h1")!!.text().cleanTitle()
         author = document.select("a[href*='/artist/'][rel=tag]").eachText().distinct().joinToString()
-        genre = document.select("a[href*='/tag/'][rel=tag]").eachText().joinToString()
+        genres = document.select("a[href*='/tag/'][rel=tag]").eachText()
         thumbnailUrl = document.selectFirst("figure[itemprop=associatedMedia] img")?.absUrl("src")
         val ongoing = title.lowercase().let { "ongoing" in it || "updated" in it }
         status = if (ongoing) SManga.Status.ONGOING else SManga.Status.COMPLETED

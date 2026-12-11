@@ -128,7 +128,7 @@ abstract class AnimeGDRClub : KeiSource() {
                 infoElement.text().contains("Interrotto") -> SManga.Status.ON_HIATUS
                 else -> SManga.Status.UNKNOWN
             }
-            genre = infoElement.select("span.generi > a").joinToString(", ") {
+            genres = infoElement.select("span.generi > a").map {
                 it.text()
             }
             description = document.selectFirst("span.trama")?.text()?.substringAfter("Trama: ")

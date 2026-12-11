@@ -196,9 +196,9 @@ abstract class MangaDar : KeiSource() {
             statusText.contains("مكتمل") -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
-        genre = doc.select("a[href*=/genre/]")
+        genres = doc.select("a[href*=/genre/]")
             .distinctBy { it.text() }
-            .joinToString(", ") { it.text() }
+            .map { it.text() }
         val infoRows = doc.select("aside div:has(> span)")
         infoRows.forEach { row ->
             val spans = row.select("span")

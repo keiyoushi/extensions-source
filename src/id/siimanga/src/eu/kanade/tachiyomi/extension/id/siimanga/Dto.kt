@@ -51,7 +51,7 @@ class ComicDto(
     private fun SManga.applyListFields() {
         title = this@ComicDto.title
         thumbnailUrl = coverUrl?.toHttpUrl()?.newBuilder()?.fragment(slug)?.build()?.toString()
-        genre = (listOfNotNull(type?.lowercase()?.replaceFirstChar(Char::titlecase)) + this@ComicDto.genres).distinct().takeIf { it.isNotEmpty() }?.joinToString()
+        genres = (listOfNotNull(type?.lowercase()?.replaceFirstChar(Char::titlecase)) + this@ComicDto.genres).distinct()
         status = when (this@ComicDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED

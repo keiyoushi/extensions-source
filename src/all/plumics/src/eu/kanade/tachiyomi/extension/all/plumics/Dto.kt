@@ -65,9 +65,8 @@ class ProjectDetailsDto(
             .description(this@ProjectDetailsDto.description)
             .field("Publisher", user?.name?.takeIf { it != creator })
             .build()
-        genre = (listOf(CATEGORIES[category] ?: category) + this@ProjectDetailsDto.genre.orEmpty().split(","))
+        genres = (listOf(CATEGORIES[category] ?: category) + this@ProjectDetailsDto.genre.orEmpty().split(","))
             .filter { it.isNotBlank() }
-            .joinToString()
         status = when (this@ProjectDetailsDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

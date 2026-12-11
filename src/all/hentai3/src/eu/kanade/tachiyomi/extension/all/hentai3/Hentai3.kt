@@ -268,7 +268,7 @@ abstract class Hentai3 :
                 links(getCodes(document, baseUrl), label = "Code")
                 altTitles(listOfNotNull(fullTitle.takeIf { it != title }), label = "Full Title")
             }.build()
-            genre = getTags(document)
+            genres = getTags(document)
 
             thumbnailUrl = document.selectFirst("#main-info img")?.getImage()
             status = SManga.Status.COMPLETED

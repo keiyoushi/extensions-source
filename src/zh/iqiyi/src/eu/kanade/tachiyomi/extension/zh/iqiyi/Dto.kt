@@ -74,7 +74,7 @@ class ComicDetailDto(
         thumbnailUrl = pic
         author = authorsName
         artist = authorsName
-        genre = comicTags.filter { it.isNotBlank() }.joinToString()
+        genres = comicTags.filter { it.isNotBlank() }
         description = brief
         status = when (serializeStatus) {
             1 -> SManga.Status.ONGOING

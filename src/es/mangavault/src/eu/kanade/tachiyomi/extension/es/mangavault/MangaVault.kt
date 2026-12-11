@@ -91,7 +91,7 @@ abstract class MangaVault : KeiSource() {
             "Pausado" in tags -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
-        genre = tags.filterNot { it in STATUSES }.joinToString().ifEmpty { null }
+        genres = tags.filterNot { it in STATUSES }
         description = MarkdownDescription.Builder()
             .description(selectFirst("main details > p"))
             .altTitles(byline?.nextElementSibling()?.text()?.split(" · ").orEmpty())

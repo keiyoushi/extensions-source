@@ -122,12 +122,10 @@ abstract class Mangastash :
             artist = credits.firstOrNull { it.startsWith("Art by ") }?.removePrefix("Art by ")
             val badges = page.select(".series-badges .badge:not(.lang-badge)").map { it.text() }
             status = badges.firstNotNullOfOrNull { STATUSES[it.lowercase()] } ?: SManga.Status.UNKNOWN
-            genre = page.select(".series-tags .tag-group")
+            genres = page.select(".series-tags .tag-group")
                 .sortedBy { TAG_GROUP_ORDER.indexOf(it.selectFirst(".tag-category")?.text()).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE }
                 .flatMap { group -> group.select("a.tag-chip").map { it.text() } }
                 .distinct()
-                .joinToString()
-                .ifEmpty { null }
             val rating = page.selectFirst(".rating-average")?.text()?.let(RATING_REGEX::find)
             description = MarkdownDescription.Builder()
                 .rating(rating?.groupValues?.get(1)?.toDoubleOrNull(), max = 5, votes = rating?.groupValues?.get(2)?.toIntOrNull())

@@ -95,12 +95,12 @@ class MangaPageDto(
         thumbnailUrl = cdnUrl(baseUrl, poster.largeImage)
         author = authors.filter { it.type != "Artist" }.joinToString { it.name }.ifEmpty { null }
         artist = authors.filter { it.type == "Artist" }.joinToString { it.name }.ifEmpty { null }
-        genre = buildList {
+        genres = buildList {
             // The site's data spells Manhwa "Manwha"
             type?.let { add(if (it == "Manwha") "Manhwa" else it) }
             this@MangaPageDto.genres.mapTo(this) { it.name }
             tags.mapTo(this) { it.name }
-        }.distinct().joinToString()
+        }.distinct()
         status = when (this@MangaPageDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -201,7 +201,7 @@ class ChapterDto(
         url = "$slug/$id"
         chapterNumber = this@ChapterDto.number
         name = title
-        scanlator = scanlatorName
+        scanlators = listOfNotNull(scanlatorName)
         date?.let { dateUpload = dateUploadMillis() }
     }
 }

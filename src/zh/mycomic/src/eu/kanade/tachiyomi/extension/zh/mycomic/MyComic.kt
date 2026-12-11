@@ -155,7 +155,7 @@ abstract class MyComic :
             }
             detailElement.selectFirst("div[data-flux-badge] + div")?.let { element ->
                 author = element.selectFirst(":first-child a")?.text()
-                genre = element.select("> div:nth-child(2) ~ div a").joinToString { it.text() }
+                genres = element.select("> div:nth-child(2) ~ div a").map { it.text() }
             }
             description =
                 detailElement.selectFirst("div[data-flux-badge] + div + div div[x-show=show]")

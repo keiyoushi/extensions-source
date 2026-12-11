@@ -150,7 +150,7 @@ abstract class Mangatown : KeiSource() {
             } else {
                 parseStatus(infoElement.selectFirst("li:has(b:containsOwn(status))")?.textOrNull())
             }
-            genre = infoElement.select("li:has(b:containsOwn(genre)) a").joinToString { it.text() }.ifEmpty { null }
+            genres = infoElement.select("li:has(b:containsOwn(genre)) a").map { it.text() }
             description = document.selectFirst("span#show")?.textOrNull()?.removeSuffix("HIDE")
             thumbnailUrl = document.selectFirst("div.detail_info img")?.absUrl("src")
         }

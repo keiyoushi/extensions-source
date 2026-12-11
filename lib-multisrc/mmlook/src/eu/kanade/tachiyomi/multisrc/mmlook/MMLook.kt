@@ -152,7 +152,7 @@ abstract class MMLook : KeiSource() {
 
                 "更新时间" -> updated = value.removePrefix("：")
 
-                "标 签：" -> genre = value.replace(" ", ", ")
+                "标 签：" -> genres = value.split(" ").filter { it.isNotEmpty() }
 
                 "状 态：" -> status = when (value) {
                     "连载中" -> SManga.Status.ONGOING

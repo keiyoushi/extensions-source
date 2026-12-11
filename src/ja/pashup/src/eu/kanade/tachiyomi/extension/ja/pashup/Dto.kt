@@ -35,7 +35,7 @@ class Content(
         thumbnailUrl = images?.series
         author = writers?.joinToString { "${it.roleName}: ${it.name}" }
         description = explain?.let { Jsoup.parseBodyFragment(it).text() }
-        genre = tags?.joinToString()
+        genres = tags.orEmpty()
         tags?.let { status = if (it.contains("完結")) SManga.Status.COMPLETED else SManga.Status.ONGOING }
     }
 }

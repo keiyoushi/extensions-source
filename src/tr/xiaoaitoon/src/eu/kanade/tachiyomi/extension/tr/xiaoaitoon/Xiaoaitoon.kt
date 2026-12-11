@@ -91,7 +91,7 @@ abstract class Xiaoaitoon : KeiSource() {
             ?.select("a")
             ?.joinToString { it.text() }
             ?.ifEmpty { null }
-        genre = document.select(".series-genres a.genre-tag").joinToString { it.text().removePrefix("#") }.ifEmpty { null }
+        genres = document.select(".series-genres a.genre-tag").map { it.text().removePrefix("#") }
         status = when (document.selectFirst(".series-stats .st-item")?.text()) {
             "Devam Ediyor" -> SManga.Status.ONGOING
             "Tamamlandı" -> SManga.Status.COMPLETED

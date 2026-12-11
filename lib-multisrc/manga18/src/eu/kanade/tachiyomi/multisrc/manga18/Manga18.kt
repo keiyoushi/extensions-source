@@ -148,7 +148,7 @@ abstract class Manga18 : KeiSource() {
         }
         author = info.selectFirst(authorSelector)?.text()?.takeIf { it != "Updating" }
         artist = info.selectFirst(artistSelector)?.text()?.takeIf { it != "Updating" }
-        genre = info.select(genreSelector).eachText().joinToString()
+        genres = info.select(genreSelector).eachText()
         thumbnailUrl = document.selectFirst(thumbnailSelector)?.absUrl("src")
     }
 

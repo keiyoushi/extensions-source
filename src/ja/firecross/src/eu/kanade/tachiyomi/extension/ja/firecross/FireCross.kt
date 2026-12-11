@@ -146,7 +146,7 @@ abstract class FireCross :
         title = document.selectFirst("h1.ebook-series-title")!!.text()
         author = document.select("ul.ebook-series-author li").joinToString { it.text() }
         description = document.selectFirst("p.ebook-series-synopsis")?.textOrNull()
-        genre = document.select("div.book-genre a").joinToString { it.text() }
+        genres = document.select("div.book-genre a").map { it.text() }
         thumbnailUrl = document.selectFirst("img.ebook-series-img")?.absUrl("src")
     }
 

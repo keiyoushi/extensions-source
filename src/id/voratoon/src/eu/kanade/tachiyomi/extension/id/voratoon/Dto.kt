@@ -42,7 +42,7 @@ class SeriesItem(
         thumbnailUrl = data.coverImage
         author = data.author
         description = data.synopsis
-        genre = data.genres?.joinToString { it.data.name } ?: ""
+        genres = data.genres?.map { it.data.name }.orEmpty()
         status = when (data.status?.lowercase()) {
             "ongoing", "on going" -> SManga.Status.ONGOING
             "completed", "complete" -> SManga.Status.COMPLETED

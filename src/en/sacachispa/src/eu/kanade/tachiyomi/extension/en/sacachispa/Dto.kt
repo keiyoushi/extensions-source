@@ -23,8 +23,6 @@ private fun String?.toStatus() = when (this) {
 }
 
 private fun genreList(demographic: String?, genres: List<String>) = (listOfNotNull(demographic?.takeIf { it != "NONE" }) + genres)
-    .joinToString()
-    .ifEmpty { null }
 
 @Serializable
 class Data<T>(
@@ -54,7 +52,7 @@ class MangaListDto(
         title = this@MangaListDto.title
         thumbnailUrl = cover?.toCoverUrl()
         author = authors.joinToString().ifEmpty { null }
-        genre = genreList(demographic, this@MangaListDto.genres)
+        genres = genreList(demographic, this@MangaListDto.genres)
         status = this@MangaListDto.status.toStatus()
     }
 }
@@ -84,7 +82,7 @@ class MangaDetailDto(
         thumbnailUrl = cover?.toCoverUrl()
         author = authors.joinToString { it.name }.ifEmpty { null }
         artist = artists.joinToString { it.name }.ifEmpty { null }
-        genre = genreList(demographic, this@MangaDetailDto.genres.map { it.name })
+        genres = genreList(demographic, this@MangaDetailDto.genres.map { it.name })
         description = buildList {
             synopses.firstOrNull()?.let { add(it.synopsis) }
             val altTitles = titles.map { it.title }.distinct() - this@MangaDetailDto.title

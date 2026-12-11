@@ -136,10 +136,10 @@ class GetTitle(
                 append("\n\n18+")
             }
         }
-        genre = buildList {
+        genres = buildList {
             this@GetTitle.genre?.name?.let { add(it) }
             tags?.mapTo(this) { it.name }
-        }.joinToString()
+        }
         status = if (isFinished == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = "$cdnUrl/${titleCover?.originKey}"
     }

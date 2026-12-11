@@ -96,7 +96,7 @@ abstract class WebtoonOku : KeiSource() {
         thumbnailUrl = document.selectFirst(".manga-cover-img")?.absUrl("data-src")
         author = document.infoValue("Yazar")
         artist = document.infoValue("Sanatçı")
-        genre = document.select(".manga-genres a").joinToString { it.text() }
+        genres = document.select(".manga-genres a").map { it.text() }
         description = document.selectFirst(".synopsis-content")?.wholeText()?.trim()
         status = when (document.infoValue("Durum")?.lowercase()) {
             "devam ediyor" -> SManga.Status.ONGOING

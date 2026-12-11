@@ -99,8 +99,7 @@ abstract class Manwame : KeiSource() {
         title = profile.selectFirst("h1")!!.text()
         thumbnailUrl = profile.selectFirst(".profile-cover img")?.absUrl("src")
         author = profile.info("作者")?.takeIf { it != "未知" }
-        genre = (listOfNotNull(profile.info("地区")) + document.select(".tag-strip a").map { it.text() })
-            .joinToString().ifEmpty { null }
+        genres = (listOfNotNull(profile.info("地区")) + document.select(".tag-strip a").map { it.text() })
         status = when (profile.info("状态")) {
             "连载中" -> SManga.Status.ONGOING
             "已完结" -> SManga.Status.COMPLETED

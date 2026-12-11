@@ -64,7 +64,7 @@ internal class WorkDto(
         thumbnailUrl = coverUrl
         author = this@WorkDto.author?.takeIf(String::isNotBlank)
         artist = this@WorkDto.artist?.takeIf(String::isNotBlank)
-        genre = (listOfNotNull(format) + this@WorkDto.genres.orEmpty()).distinct().joinToString().ifEmpty { null }
+        genres = (listOfNotNull(format) + this@WorkDto.genres.orEmpty()).distinct()
         status = this@WorkDto.status.toStatus()
         description = buildDescription()
     }

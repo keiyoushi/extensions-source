@@ -82,7 +82,7 @@ abstract class Zing : ZingBase() {
     override fun parseDetails(document: Document) = SManga.create().apply {
         title = document.selectFirst(".z-single-mg h1.name")!!.text().removeTitleSuffix()
         thumbnailUrl = document.selectFirst(".z-single-mg .main-thumb img")?.absUrl("src")
-        genre = document.select(".z-single-mg .genres:not(.grid-related .genres) a").joinToString { it.text() }.ifEmpty { null }
+        genres = document.select(".z-single-mg .genres:not(.grid-related .genres) a").map { it.text() }
         val altTitles = document.selectFirst(".z-single-mg p:containsOwn(Other Names:)")?.ownText()
             ?.substringAfter(':')
             ?.split(';')
@@ -133,7 +133,7 @@ abstract class Zing : ZingBase() {
         setUrlWithoutDomain(link.absUrl("href"))
         title = link.text().removeTitleSuffix()
         thumbnailUrl = element.selectFirst(".thumb img")?.absUrl("src")
-        genre = element.select(".genres a").joinToString { it.text() }.ifEmpty { null }
+        genres = element.select(".genres a").map { it.text() }
     }
 
     companion object {

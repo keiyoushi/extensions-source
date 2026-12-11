@@ -41,7 +41,7 @@ class THComic(
         author = authors.joinToString("、")
         thumbnailUrl = cover
         description = getDescription()
-        genre = (getType() + keywords.orEmpty()).joinToString(", ").replace("，", ", ")
+        genres = getType() + keywords.orEmpty().flatMap { it.split("，") }.map { it.trim() }.filter { it.isNotEmpty() }
         memo = TerraHistoricus.buildMemo(topicKey)
     }
 

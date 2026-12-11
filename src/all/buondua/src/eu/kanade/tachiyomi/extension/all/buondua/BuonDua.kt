@@ -135,9 +135,8 @@ abstract class BuonDua :
             }
         }.toString().trim()
 
-        genre = document.selectFirst(".article-tags")?.select(".tags > .tag")
-            ?.joinToString { it.text().substringAfter("#") }
-            ?.takeIf { it.isNotBlank() }
+        genres = document.selectFirst(".article-tags")?.select(".tags > .tag")
+            ?.map { it.text().substringAfter("#") }.orEmpty()
     }
 
     // Chapters

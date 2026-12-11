@@ -121,8 +121,8 @@ abstract class PlotTwistNoFansub : KeiSource() {
         description = document.selectFirst(".mn-detail-synopsis")?.text()
             ?: document.selectFirst(".summary__content")?.text()
 
-        genre = document.select(".mn-detail-genres-desktop a").joinToString { it.text() }
-            .ifEmpty { document.select(".genres-content a").joinToString { it.text() } }
+        genres = document.select(".mn-detail-genres-desktop a").eachText()
+            .ifEmpty { document.select(".genres-content a").eachText() }
 
         author = document.selectFirst(".mn-detail-pill-label:contains(Autor) + .mn-detail-pill-value")?.text()
             ?: document.selectFirst(".author-content a")?.text()

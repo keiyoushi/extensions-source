@@ -87,7 +87,7 @@ abstract class MHScans : KeiSource() {
             title = document.selectFirst(".comic-hero h1")!!.text()
             thumbnailUrl = document.selectFirst(".comic-hero__cover img")?.absUrl("src")
             description = document.selectFirst("#comic-description")?.text()
-            genre = document.select(".comic-chips li").joinToString { it.text() }
+            genres = document.select(".comic-chips li").map { it.text() }
             status = when (document.selectFirst(".comic-meta__status")?.text()?.lowercase()) {
                 "en emisión" -> SManga.Status.ONGOING
                 "completado" -> SManga.Status.COMPLETED

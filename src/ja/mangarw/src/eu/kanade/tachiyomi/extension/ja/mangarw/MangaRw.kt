@@ -77,7 +77,7 @@ abstract class MangaRw : KeiSource() {
                     description = MarkdownDescription.Builder()
                         .description(document.selectFirst("div.description, p.synopsis"))
                         .build()
-                    genre = document.select("a[href*=genre]").joinToString { it.text() }.ifEmpty { null }
+                    genres = document.select("a[href*=genre]").map { it.text() }
                 }
             } else {
                 manga

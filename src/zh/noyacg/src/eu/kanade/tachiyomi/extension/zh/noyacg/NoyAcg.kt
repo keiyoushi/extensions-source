@@ -207,7 +207,7 @@ abstract class NoyAcg :
                         name = "${it.name}（${it.count}P）"
                         dateUpload = it.createdAt * 1000
                         // chapterNumber = it.sort.toFloat()
-                        scanlator = category.key
+                        scanlators = listOf(category.key)
                         memo = buildJsonObject { put("size", it.count) }
                     }
                 }.reversed()

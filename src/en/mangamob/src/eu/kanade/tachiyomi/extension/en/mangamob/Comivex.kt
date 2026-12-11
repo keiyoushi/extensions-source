@@ -117,7 +117,7 @@ abstract class Comivex :
             title = document.selectFirst(".md-title")?.text() ?: throw Exception("Title not found")
             author = document.selectFirst(".md-author span")?.text()
             description = document.selectFirst("#synopsis")?.text()
-            genre = document.select(".md-genres a.md-genre-pill").joinToString(", ") { it.text() }
+            genres = document.select(".md-genres a.md-genre-pill").map { it.text() }
             thumbnailUrl = document.selectFirst(".md-cover-wrap img.md-cover")?.attr("abs:src")
             status = parseStatus(document.selectFirst(".md-status")?.text())
         }

@@ -137,7 +137,7 @@ abstract class Bacami : KeiSource() {
         thumbnailUrl = content.selectFirst("figure .image-wrap img")?.imgAttr()
         author = content.selectFirst(".info-item:contains(Author) .info-value")?.text()
             ?.ifEmpty { content.selectFirst("div > div > div:nth-child(3) > span.info-value")?.text() }
-        genre = content.select("nav > span > a").joinToString { it.text() }
+        genres = content.select("nav > span > a").map { it.text() }
         status = parseStatus(document)
 
         val altTitle = content.select("p.manga-altname").text()

@@ -147,7 +147,7 @@ abstract class Honeytoon :
         title = document.selectFirst("h1")!!.text()
         author = document.select(".comic-book__story-art a").joinToString { it.text() }
         description = document.selectFirst(".comic-book__desc")?.text()
-        genre = document.select(".comic-book-content a[href*=genre], .comic-tag").joinToString { it.text() }
+        genres = document.select(".comic-book-content a[href*=genre], .comic-tag").map { it.text() }
         status = when {
             document.selectFirst(".comic-book-content .label__item--complete") != null -> SManga.Status.COMPLETED
             document.selectFirst(".comic-book-content .label__item--dayofpublication") != null -> SManga.Status.ONGOING

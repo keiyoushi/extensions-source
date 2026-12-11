@@ -85,7 +85,7 @@ class TitleDetailsDto(
             keywords?.forEach { it.displayName?.let(::add) }
         }.distinct()
         if (allGenres.isNotEmpty()) {
-            genre = allGenres.joinToString()
+            genres = allGenres
         }
         val authorNames = credits
             ?.filter { it.pivot?.department.equals("writing", ignoreCase = true) || it.knownFor.equals("writing", ignoreCase = true) }
@@ -132,7 +132,7 @@ class EpisodeDto(
         dateUpload = releaseDate?.let { Instant.tryParse(it) } ?: 0L
         val scanlators = translators?.mapNotNull { it.translatorDetails?.name?.ifBlank { null } }?.distinct()
         if (!scanlators.isNullOrEmpty()) {
-            scanlator = scanlators.joinToString()
+            this.scanlators = scanlators
         }
     }
 }

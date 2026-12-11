@@ -77,7 +77,7 @@ class SeriesDetailsDto(
         url = "/detay/$pathKey"
         title = shown
         thumbnailUrl = coverImage
-        genre = this@SeriesDetailsDto.genres.joinToString().ifEmpty { null }
+        genres = this@SeriesDetailsDto.genres
         status = when (this@SeriesDetailsDto.status) {
             "RELEASING" -> SManga.Status.ONGOING
             "FINISHED" -> SManga.Status.COMPLETED
@@ -107,7 +107,7 @@ class EpisodeDto(
         url = "/oku/$pathKey/$number"
         name = title ?: "Bölüm $number"
         chapterNumber = episodeNum.toFloat()
-        scanlator = translator
+        scanlators = listOfNotNull(translator)
         dateUpload = Instant.tryParse(createdAt)
     }
 }

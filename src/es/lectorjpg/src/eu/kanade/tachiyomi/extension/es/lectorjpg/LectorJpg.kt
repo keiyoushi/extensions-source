@@ -115,7 +115,7 @@ abstract class LectorJpg : KeiSource() {
         thumbnailUrl = document.selectFirst("div.bg_main.bg-cover")?.imageFromStyle()
         description = document.select("div.grid > div.container > p").text()
         status = document.selectFirst("div.grid:has(span:contains(Status)) > button").parseStatus()
-        genre = document.select("a[href*=/series?genres] > span").joinToString { it.text() }
+        genres = document.select("a[href*=/series?genres] > span").map { it.text() }
     }
 
     private fun chapterListParse(document: Document): List<SChapter> = document.select("div.grid > a.group").map { element ->

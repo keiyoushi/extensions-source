@@ -50,7 +50,7 @@ class BookDto(
         title = this@BookDto.title
         thumbnailUrl = cover.takeIf(String::isNotBlank)?.let { baseUrl.resolve(it)?.toString() }
         author = this@BookDto.author.ifBlank { null }
-        genre = (this@BookDto.genres + listOfNotNull("+18".takeIf { adult })).joinToString().ifEmpty { null }
+        genres = (this@BookDto.genres + listOfNotNull("+18".takeIf { adult }))
         status = when (this@BookDto.status) {
             "En emisión" -> SManga.Status.ONGOING
             "Finalizada" -> SManga.Status.COMPLETED

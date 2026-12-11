@@ -96,7 +96,7 @@ fun ComicDetailDto.toSManga(): SManga = SManga.create().apply {
     title = this@toSManga.title
     thumbnailUrl = coverImage
     author = this@toSManga.author
-    genre = tags.joinToString { it.name }
+    genres = tags.map { it.name }
     description = this@toSManga.description
     status = when (this@toSManga.status) {
         "ONGOING" -> SManga.Status.ONGOING

@@ -22,7 +22,7 @@ class HentaraComicDto(
         url = "/manhwa/$slug"
         title = this@HentaraComicDto.title
         thumbnailUrl = this@HentaraComicDto.thumbnailUrl
-        genre = this@HentaraComicDto.genres.joinToString { it.name }
+        genres = this@HentaraComicDto.genres.map { it.name }
     }
 }
 
@@ -50,7 +50,7 @@ class HentaraComicFullDto(
         title = this@HentaraComicFullDto.title
         thumbnailUrl = this@HentaraComicFullDto.thumbnailUrl
         description = this@HentaraComicFullDto.description
-        genre = this@HentaraComicFullDto.genres.joinToString { it.name }
+        genres = this@HentaraComicFullDto.genres.map { it.name }
     }
 }
 

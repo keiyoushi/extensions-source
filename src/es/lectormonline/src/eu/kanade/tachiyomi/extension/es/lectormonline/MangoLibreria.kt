@@ -175,7 +175,7 @@ abstract class MangoLibreria : KeiSource() {
                 if (url.startsWith(proxy)) URLDecoder.decode(url.removePrefix(proxy), "UTF-8") else url
             }
             description = doc.selectFirst("div.mt-6 > p")?.text()
-            genre = doc.select("a[href*=\"genres=\"]").joinToString { it.text() }
+            genres = doc.select("a[href*=\"genres=\"]").map { it.text() }
             status = parseStatus(doc.selectFirst("p.text-xs.uppercase")?.text())
         }
     }
@@ -216,7 +216,7 @@ abstract class MangoLibreria : KeiSource() {
                         chapterNumber = number?.toFloatOrNull() ?: -1f
                         dateUpload = Instant.tryParse(c["releaseDate"].asText()).takeIf { it != 0L }
                             ?: Instant.tryParse(c["createdAt"].asText())
-                        scanlator = groupName
+                        scanlators = listOfNotNull(groupName)
                     }
                 }
             }

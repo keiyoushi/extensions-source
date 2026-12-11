@@ -218,10 +218,8 @@ abstract class ZonatmoTo : KeiSource() {
             title = mangaTitle
             thumbnailUrl = cover.toThumbnailUrl()
             description = overview?.trim().orEmpty().ifEmpty { null }
-            genre = this@toSManga.genres
-                ?.mapNotNull { id -> GENRES.firstOrNull { it.second == id.toString() }?.first }
-                ?.joinToString()
-                ?.ifEmpty { null }
+            genres = this@toSManga.genres
+                ?.mapNotNull { id -> GENRES.firstOrNull { it.second == id.toString() }?.first }.orEmpty()
             author = this@toSManga.author
                 .orEmpty()
                 .map { it.name.trim() }

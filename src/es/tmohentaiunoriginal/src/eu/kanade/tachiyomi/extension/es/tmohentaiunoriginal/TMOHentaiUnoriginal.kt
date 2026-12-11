@@ -112,11 +112,10 @@ abstract class TMOHentaiUnoriginal : KeiSource() {
                 ?.text()
                 ?.trim()
                 ?.ifBlank { null }
-        genre =
+        genres =
             document
                 .select("#md-tags-list span.label-info")
-                .joinToString { it.text().trim() }
-                .ifBlank { null }
+                .map { it.text() }
         author = document.select(".md-badge--author").joinToString { it.text().trim() }.ifBlank { null }
         artist = author
         status = when {

@@ -51,7 +51,7 @@ class SeriesDto(
             metadata.status == "HIATUS" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
-        genre = (metadata.genres + metadata.tags + booksMetadata.tags).sorted().distinct().joinToString()
+        genres = (metadata.genres + metadata.tags + booksMetadata.tags).sorted().distinct()
         description = metadata.summary.ifBlank { booksMetadata.summary }
         booksMetadata.authors.groupBy({ it.role }, { it.name }).let { map ->
             author = map["writer"]?.distinct()?.joinToString()
@@ -140,7 +140,7 @@ class BookDto(
         url = "$baseUrl/api/v1/books/$id"
         thumbnailUrl = "$url/thumbnail"
         status = SManga.Status.UNKNOWN
-        genre = metadata.tags.distinct().joinToString()
+        genres = metadata.tags.distinct()
         description = metadata.summary
         author = metadata.authors.joinToString { it.name }
         artist = author

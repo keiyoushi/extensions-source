@@ -161,8 +161,8 @@ abstract class Multporn : KeiSource() {
             .distinct().joinToString()
         author = artist
 
-        genre = listOf("Tags", "Section", "Characters")
-            .flatMap { infoMap.getValue(it) }.distinct().joinToString()
+        genres = listOf("Tags", "Section", "Characters")
+            .flatMap { infoMap.getValue(it) }.distinct()
 
         status = infoMap["Section"]?.firstOrNull { it == "Ongoings" }?.let { SManga.Status.ONGOING } ?: SManga.Status.COMPLETED
 

@@ -275,8 +275,8 @@ abstract class ZeistManga : KeiSource() {
                     append(it)
                 }
             }.trim()
-            genre = profileManga.select(mangaDetailsSelectorGenres)
-                .joinToString { it.text() }
+            genres = profileManga.select(mangaDetailsSelectorGenres)
+                .map { it.text() }
             author = profileManga.selectFirst(mangaDetailsSelectorAuthor)?.text()
             artist = profileManga.selectFirst(mangaDetailsSelectorArtist)?.text()
             status = parseStatus(profileManga.selectFirst(mangaDetailsSelectorStatus)?.text() ?: "")

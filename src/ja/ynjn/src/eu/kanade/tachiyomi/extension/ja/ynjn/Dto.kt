@@ -98,7 +98,7 @@ class TitleBook(
         title = name
         author = this@TitleBook.author?.joinToString()
         description = summary
-        genre = tags?.joinToString { it.value }
+        genres = tags?.map { it.value }.orEmpty()
         thumbnailUrl = imageUrl
     }
 }

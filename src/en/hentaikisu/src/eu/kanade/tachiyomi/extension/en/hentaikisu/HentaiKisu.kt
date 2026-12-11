@@ -67,8 +67,8 @@ abstract class HentaiKisu : KeiSource() {
             title = document.selectFirst("div#info h1")!!.text()
             thumbnailUrl = document.selectFirst("div#cover img")?.attr("abs:src")
             artist = document.selectFirst("div.tag-container:contains(Artist:) span.tags")?.text()
-            genre = document.select("div.tag-container:contains(Categories:) span.tags a.tag")
-                .joinToString { it.ownText() }
+            genres = document.select("div.tag-container:contains(Categories:) span.tags a.tag")
+                .map { it.ownText() }
             author = document.selectFirst("div.tag-container:contains(Group:) span.tags")?.text()
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

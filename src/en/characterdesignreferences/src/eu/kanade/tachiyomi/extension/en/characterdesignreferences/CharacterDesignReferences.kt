@@ -136,7 +136,7 @@ abstract class CharacterDesignReferences : KeiSource() {
                     .map { it.captionText() }.distinct().joinToString().ifEmpty { null }
                 else -> null
             }
-            genre = (listOf(section.title) + item.categories + item.tags).distinct().joinToString()
+            genres = (listOf(section.title) + item.categories + item.tags).distinct()
             description = MarkdownDescription.Builder()
                 .info("${body.imageUrls().size} images")
                 .apply { intro.forEach { description(it) } }

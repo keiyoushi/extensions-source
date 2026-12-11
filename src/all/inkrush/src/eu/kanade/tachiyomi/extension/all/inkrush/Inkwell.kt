@@ -109,11 +109,11 @@ abstract class Inkwell : KeiSource() {
             description = MarkdownDescription.Builder()
                 .description(selectFirst(".title-details details p"), keepNewlines = true)
                 .build(),
-            genre = (
+            genres = (
                 // Badges: language, format, status
                 listOfNotNull(identity.select("span:not(:containsOwn(●))").getOrNull(1)?.text()) +
                     select(".title-details ul[aria-label=Genres] li").map { it.text() }
-                ).joinToString(),
+                ),
             initialized = true,
         )
     }

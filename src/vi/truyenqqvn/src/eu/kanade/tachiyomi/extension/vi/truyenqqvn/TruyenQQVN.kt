@@ -126,7 +126,7 @@ abstract class TruyenQQVN : KeiSource() {
         description = document.selectFirst("[itemprop=description]")?.text()
         // The site writes this placeholder into the author field when it has no real value.
         author = document.metaResult("Tác giả")?.text()?.takeIf { it.isNotEmpty() && it != "Đang cập nhật" }
-        genre = document.select(".book-meta a[href*=/the-loai/]").joinToString { it.text() }
+        genres = document.select(".book-meta a[href*=/the-loai/]").map { it.text() }
         status = when (document.selectFirst(".label-status")?.text()?.lowercase()) {
             "đang ra" -> SManga.Status.ONGOING
             "hoàn thành" -> SManga.Status.COMPLETED

@@ -91,7 +91,7 @@ abstract class MangAdventure : KeiSource() {
                 }
                 chapterNumber = chapter.number
                 dateUpload = chapter.published.toLong()
-                scanlator = chapter.groups.joinToString()
+                scanlators = chapter.groups
             }
         }
 
@@ -127,7 +127,7 @@ abstract class MangAdventure : KeiSource() {
         }
         author = series.authors?.joinToString()
         artist = series.artists?.joinToString()
-        genre = series.categories?.joinToString()
+        genres = series.categories.orEmpty()
         status = if (series.licensed == true) {
             SManga.Status.LICENSED
         } else {

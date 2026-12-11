@@ -270,9 +270,8 @@ abstract class Nexusscanlation : KeiSource() {
         title = series.titulo
         thumbnailUrl = resolveCoverUrl(series.portadaUrl, series.id)
         description = series.descripcion
-        genre = series.generos
-            ?.mapNotNull { it.nombre.takeIf { name -> name.isNotBlank() } }
-            ?.joinToString()
+        genres = series.generos
+            ?.mapNotNull { it.nombre.takeIf { name -> name.isNotBlank() } }.orEmpty()
 
         status = when (series.estado.lowercase(Locale.ROOT)) {
             "en_emision" -> SManga.Status.ONGOING

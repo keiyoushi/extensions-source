@@ -116,8 +116,9 @@ abstract class YagamiProject : KeiSource() {
                 "завершён" -> SManga.Status.COMPLETED
                 else -> SManga.Status.UNKNOWN
             }
-            genre = infoElement.select("li:contains(Жанры:)").first()?.text()
+            genres = infoElement.selectFirst("li:contains(Жанры:)")?.text()
                 ?.substringAfter("Жанры: ")
+                ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
 
             val altName = infoElement.selectFirst("li:contains(Название:)")?.textNodes()?.let { text ->
                 text.filter { it.text() != ":" }.joinToString { "\n- ${it.text()}" }
@@ -144,8 +145,7 @@ abstract class YagamiProject : KeiSource() {
                 ?: -1f
             setUrlWithoutDomain(chapter.absUrl("href"))
             dateUpload = parseDate(chapterScanDate.text().substringAfter(", "))
-            scanlator = chapterScanDate.select("a").takeIf { it.isNotEmpty() }
-                ?.joinToString(" / ") { it.text() }
+            scanlators = chapterScanDate.select("a").map { it.text() }
         }
     }
 

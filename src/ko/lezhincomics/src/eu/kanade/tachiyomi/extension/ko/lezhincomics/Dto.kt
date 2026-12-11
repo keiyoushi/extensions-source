@@ -32,7 +32,7 @@ class ContentDto(
         thumbnailUrl = thumbnailUrl(id, updatedAt)
         author = artists.authors()
         artist = artists.painters()
-        genre = tags.ifEmpty { null }?.joinToString()
+        genres = tags
         status = parseStatus(contentsState)
     }
 }
@@ -77,7 +77,7 @@ class ComicPageDto(
         thumbnailUrl = thumbnailUrl(content.id, content.updatedAt)
         author = content.artists.authors()
         artist = content.artists.painters()
-        genre = content.properties.tags.ifEmpty { null }?.joinToString()
+        genres = content.properties.tags
         status = parseStatus(content.state)
         description = MarkdownDescription.Builder()
             .info(

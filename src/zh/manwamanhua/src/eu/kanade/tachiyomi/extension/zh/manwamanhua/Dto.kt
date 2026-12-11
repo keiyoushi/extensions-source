@@ -62,7 +62,7 @@ private fun listingManga(id: String, title: String, cover: String, author: Strin
     this.title = title.unescape()
     thumbnailUrl = cover
     this.author = author.toAuthors()
-    genre = tags.toTagList().joinToString().ifEmpty { null }
+    genres = tags.toTagList()
 }
 
 @Serializable
@@ -83,7 +83,7 @@ class ComicDto(
         thumbnailUrl = cover
         author = this@ComicDto.author?.toAuthors()
         val tagList = tags?.toTagList().orEmpty()
-        genre = (listOfNotNull(areaId?.let(AREAS::get)?.takeIf { it !in tagList }) + tagList).joinToString().ifEmpty { null }
+        genres = (listOfNotNull(areaId?.let(AREAS::get)?.takeIf { it !in tagList }) + tagList)
         status = when (this@ComicDto.status) {
             1 -> SManga.Status.ONGOING
             0 -> SManga.Status.COMPLETED
@@ -116,7 +116,7 @@ class ChapterDto(
     fun toSChapter() = SChapter.create().apply {
         url = "/comic/$comicId/$id"
         name = title.unescape()
-        scanlator = TAIWAN_EDITION.takeIf { it in name }
+        scanlators = listOfNotNull(TAIWAN_EDITION.takeIf { it in name })
         dateUpload = createTime * 1000
     }
 }

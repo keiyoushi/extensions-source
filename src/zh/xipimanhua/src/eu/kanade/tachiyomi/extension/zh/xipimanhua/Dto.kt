@@ -74,7 +74,7 @@ class MangaDto(
             .altTitles(altTitles.filter { it.trim() != title.trim() }, "別名")
             .build(),
         author = authors.joinToString { it.name.trim() }.ifEmpty { null },
-        genre = (categories + genres + tags).map { it.name.trim() }.distinct().joinToString().ifEmpty { null },
+        genres = (categories + genres + tags).map { it.name.trim() }.distinct(),
         status = when (status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

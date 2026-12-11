@@ -119,7 +119,7 @@ abstract class RevistasEQuadrinhos : KeiSource() {
             url = manga.url
             title = document.selectFirst(".post-conteudo h1")?.text() ?: throw Exception("Manga title is mandatory")
             description = document.select(".post-texto p").joinToString("\n") { it.text() }
-            genre = document.select(".post-tags a").joinToString { it.text() }
+            genres = document.select(".post-tags a").map { it.text() }
             thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
 
             // Site treats each post/comic as a single entity, usually completed once uploaded.

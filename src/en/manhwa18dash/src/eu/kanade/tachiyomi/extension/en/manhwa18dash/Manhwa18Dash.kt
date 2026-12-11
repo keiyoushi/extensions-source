@@ -149,7 +149,7 @@ abstract class Manhwa18Dash : KeiSource() {
         thumbnailUrl = selectFirst("#mangaCoverImg")?.absUrl("src")
         // The site shows this when a series has no author
         author = selectFirst("#mangaAuthor")?.textOrNull()?.takeUnless { it == "Unknown Author" }
-        genre = select("#mangaGenres a.tag").joinToString { it.text() }.ifEmpty { null }
+        genres = select("#mangaGenres a.tag").map { it.text() }
         // Status and release year follow the genres
         val tags = select("#mangaGenres span.tag").map { it.text().lowercase() }
         status = when {

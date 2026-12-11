@@ -41,7 +41,7 @@ class MangaDto(
         description = MarkdownDescription.Builder()
             .description(description?.let { Jsoup.parseBodyFragment(it).body() }, keepNewlines = true)
             .build(),
-        genre = genres.joinToString { it.name },
+        genres = genres.map { it.name },
         status = when (status?.raw) {
             "on-going", "en curso" -> SManga.Status.ONGOING
             "end", "finalizado" -> SManga.Status.COMPLETED

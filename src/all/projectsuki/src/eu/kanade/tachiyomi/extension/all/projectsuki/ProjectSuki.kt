@@ -323,7 +323,8 @@ abstract class ProjectSuki :
                 else -> UpdateStrategy.ALWAYS_UPDATE
             }
 
-            genre = data.details[DataExtractor.BookDetail.Genre]!!.detailData
+            genres = data.details[DataExtractor.BookDetail.Genre]!!.detailData
+                .split(",").map { it.trim() }.filter { it.isNotEmpty() }
         }
     }
 
@@ -350,7 +351,7 @@ abstract class ProjectSuki :
                     url = bookChapter.chapterUrl.rawRelative ?: reportErrorToUser { "Could not relativize ${bookChapter.chapterUrl}" }
                     name = bookChapter.chapterTitle
                     dateUpload = bookChapter.chapterDateAdded
-                    scanlator = """${bookChapter.chapterGroup} | ${bookChapter.chapterLanguage.replaceFirstChar(Char::uppercaseChar)}"""
+                    scanlators = listOf("""${bookChapter.chapterGroup} | ${bookChapter.chapterLanguage.replaceFirstChar(Char::uppercaseChar)}""")
                     chapterNumber = bookChapter.chapterNumber!!.let { (main, sub) ->
                         if (sub == 0u) return@let main.toFloat()
 

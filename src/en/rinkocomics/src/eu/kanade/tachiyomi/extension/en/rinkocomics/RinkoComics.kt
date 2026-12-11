@@ -105,10 +105,10 @@ abstract class RinkoComics :
         title = document.selectFirst("main h1")!!.text()
         thumbnailUrl = document.selectFirst("main aside img")?.largestImage()
         status = parseStatus(document.info("Status"))
-        genre = buildList {
+        genres = buildList {
             document.info("Type")?.let(::add)
             document.select("main a[href*=/comics_genres/]").mapTo(this) { it.text() }
-        }.joinToString()
+        }
 
         val altTitles = document.selectFirst("main p:has(> span:containsOwn(Also known as))")
             ?.ownText()

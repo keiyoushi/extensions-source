@@ -132,7 +132,7 @@ abstract class DoujinHentai : KeiSource() {
         val tags = main.select("a[rel=tag][href*='/tag/']").mapNotNull {
             it.text().trimStart('#').takeIf { t -> t.isNotBlank() }
         }
-        manga.genre = (categories + tags).distinct().joinToString(", ").ifEmpty { null }
+        manga.genres = (categories + tags).distinct()
 
         val statusText = main.selectFirst("span[aria-label^=Estado]")?.text()
             ?: main.selectFirst("div.absolute span")?.text() ?: ""
@@ -188,8 +188,7 @@ abstract class DoujinHentai : KeiSource() {
         val subTitle = element.selectFirst("div.flex-1 div.text-sm.font-medium")?.text() ?: ""
         chapter.name = if (subTitle.isNotEmpty() && subTitle != baseName) "$baseName: $subTitle" else baseName
 
-        chapter.scanlator = element.select("div.text-sm.text-right a[href*='/user/']")
-            .firstOrNull()?.text()
+        chapter.scanlators = listOfNotNull(element.selectFirst("div.text-sm.text-right a[href*='/user/']")?.text())
 
         val dateText = element.select("div.text-sm.text-right span.font-medium")
             .lastOrNull()?.text()

@@ -130,7 +130,7 @@ abstract class Bbato : KeiSource() {
                     description = (
                         document.selectFirst("#synopsisModal p") ?: document.selectFirst(".mt-comic-synopsis p")
                         )?.text()
-                    genre = document.select(".mt-comic-badges a, .mt-hero-genres a").joinToString { it.text() }
+                    genres = document.select(".mt-comic-badges a, .mt-hero-genres a").map { it.text() }
                     status = document.selectFirst(".mt-status-tag")?.text().toStatus()
                     thumbnailUrl = document.selectFirst(".mt-comic-poster img")?.getImageUrl()
                 }

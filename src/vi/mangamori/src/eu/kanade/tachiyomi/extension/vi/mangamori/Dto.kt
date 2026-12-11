@@ -51,7 +51,7 @@ class ChapterDto(
             title?.takeIf(String::isNotBlank)?.let { append(" - ", it) }
         }
         chapterNumber = this@ChapterDto.chapterNumber
-        scanlator = language
+        scanlators = listOf(language)
         dateUpload = Instant.tryParse(createdAt)
     }
 }

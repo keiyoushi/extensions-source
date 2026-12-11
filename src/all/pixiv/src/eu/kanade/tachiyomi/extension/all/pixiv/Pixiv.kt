@@ -448,7 +448,7 @@ abstract class Pixiv :
                 }
 
                 val tags = illusts.flatMap { it.tags ?: emptyList() }.toSet()
-                if (tags.isNotEmpty()) manga.genre = tags.joinToString()
+                if (tags.isNotEmpty()) manga.genres = tags.toList()
 
                 val coverImage = series.coverImage?.let { if (it.isString) it.content else null }
                 (coverImage ?: illusts.firstOrNull()?.url)?.let { manga.thumbnailUrl = it }
@@ -464,7 +464,7 @@ abstract class Pixiv :
                 }
 
                 illust.comment?.let { manga.description = it }
-                illust.tags?.let { manga.genre = it.joinToString() }
+                illust.tags?.let { manga.genres = it }
                 illust.url?.let { manga.thumbnailUrl = it }
             }
         }

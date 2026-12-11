@@ -247,7 +247,7 @@ abstract class Akuma :
             thumbnailUrl = document.selectFirst(".img-thumbnail")?.attrOrNull("abs:src"),
             author = document.select(".group~.value").eachText().joinToString().ifEmpty { null },
             artist = document.select(".artist~.value").eachText().joinToString().ifEmpty { null },
-            genre = (males + females + others).joinToString().ifEmpty { null },
+            genres = (males + females + others),
             description = MarkdownDescription.Builder()
                 .altTitles(listOfNotNull(fullTitle, document.selectFirst(".entry-title + span")?.text()), label = "Full titles")
                 .field("Language", document.select(".language~.value").eachText())

@@ -109,13 +109,11 @@ abstract class NavyTeam : KeiSource() {
         title = document.selectFirst(".info-title h2")!!.text()
         thumbnailUrl = document.selectFirst(".info-cover img")?.absUrl("src")
         author = document.findValue("Tác giả")
-        genre = document.selectFirst(".tags")?.select("a[href*=/the-loai/]")
+        genres = document.selectFirst(".tags")?.select("a[href*=/the-loai/]")
             .orEmpty()
             .map { it.text().removePrefix("#").trim() }
             .filter(String::isNotBlank)
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
         description = document.selectFirst(".pop-description, .description, .story-description")?.text()
         status = when (document.findValue("Tình trạng")?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING

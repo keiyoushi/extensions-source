@@ -150,7 +150,7 @@ abstract class AstralManga : KeiSource() {
                     name = "Chapitre ${ch.orderIdString}"
                     chapterNumber = ch.orderId
                     dateUpload = Instant.tryParse(ch.publishDate)
-                    scanlator = "Astral Manga"
+                    scanlators = listOf("Astral Manga")
                 }
             }
 

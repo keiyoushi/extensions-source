@@ -111,9 +111,7 @@ abstract class MyNimeku : KeiSource() {
         title = document.selectFirst("h1.komik-series-hero__title")!!.text()
         thumbnailUrl = document.selectFirst(".komik-series-hero__cover img")?.imageUrl()
         author = document.tableValue("Author")
-        genre = (document.select(".komik-series-taxonomy__terms a").map { it.text() } + listOfNotNull(document.tableValue("Type")))
-            .joinToString()
-            .ifEmpty { null }
+        genres = (document.select(".komik-series-taxonomy__terms a").map { it.text() } + listOfNotNull(document.tableValue("Type")))
         status = when (document.tableValue("Status")?.lowercase()) {
             "on-going" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

@@ -45,7 +45,7 @@ class Story(
         title = this@Story.title
         author = authors.joinToString { it.name }
         artist = artists.joinToString { it.name }
-        genre = this@Story.genres.joinToString { it.name }
+        genres = this@Story.genres.map { it.name }
         status = when (this@Story.status?.name) {
             "Concluído" -> SManga.Status.COMPLETED
             "Em Andamento" -> SManga.Status.ONGOING
@@ -91,7 +91,7 @@ class Release(
             (if (this@Release.title.isNullOrEmpty().not()) " - ${this@Release.title}" else "")
         chapterNumber = chapter.toFloatOrNull() ?: -1f
         dateUpload = Instant.tryParse(publishedAt)
-        scanlator = "Saikai Scan"
+        scanlators = listOf("Saikai Scan")
         url = "/ler/comics/$storySlug/$id/$slug"
     }
 }

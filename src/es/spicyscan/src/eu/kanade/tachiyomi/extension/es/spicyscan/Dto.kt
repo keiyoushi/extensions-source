@@ -66,7 +66,7 @@ class MangaDto(
     fun toSMangaDetails() = toSManga().apply {
         description = synopsis
         status = stateId.toSMangaStatus()
-        genre = this@MangaDto.genres?.joinToString(", ") { it.name }
+        genres = this@MangaDto.genres?.map { it.name }.orEmpty()
         updateStrategy = status.toUpdateStrategy()
     }
 

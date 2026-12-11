@@ -155,7 +155,7 @@ abstract class EveriaClub : KeiSource() {
         manga.apply {
             title = document.select(".entry-title").text()
             description = document.select(".entry-title").text()
-            genre = document.select(".post-tags > a").joinToString { it.text() }
+            genres = document.select(".post-tags > a").map { it.text() }
             status = SManga.Status.COMPLETED
         }
 
@@ -175,9 +175,8 @@ abstract class EveriaClub : KeiSource() {
 
     // TODO: After converting the whole extension to use API, we can request list of tags' ID directly then use them to build queries.
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
-        val genres = manga.genre?.split(",")?.map { it.trim() } ?: return emptyList()
         val tags = getFilterList().firstInstanceOrNull<TagGroup>()?.state.orEmpty()
-        return genres.parallelCatchingFlatMap { genre ->
+        return manga.genres.parallelCatchingFlatMap { genre ->
             val tag = tags.firstOrNull { it.name.equals(genre, ignoreCase = true) }
             if (tag != null) {
                 getSearchMangaList(

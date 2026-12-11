@@ -94,7 +94,7 @@ abstract class ManhwaShot :
         url = path
         title = selectFirst("h1.series-title")!!.text()
         thumbnailUrl = selectFirst(".series-cover img")?.absUrl("src")?.toFullSizeCover()
-        genre = select(".series-genres a.genre-tag").joinToString { it.text() }.ifEmpty { null }
+        genres = select(".series-genres a.genre-tag").map { it.text() }
         status = when (selectFirst(".series-badges a[href*=estado=]")?.absUrl("href")?.toHttpUrl()?.queryParameter("estado")) {
             "on-going" -> SManga.Status.ONGOING
             "end" -> SManga.Status.COMPLETED

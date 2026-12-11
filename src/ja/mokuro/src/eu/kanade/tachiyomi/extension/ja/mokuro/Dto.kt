@@ -70,7 +70,7 @@ class CatalogSeriesDto(
 
     fun fillDetails(manga: SManga, pref: String = "native", coverUrl: String? = null) {
         manga.title = displayTitle(pref)
-        manga.genre = tag
+        manga.genres = listOfNotNull(tag)
         coverUrl?.let { manga.thumbnailUrl = it }
         manga.description = buildString {
             titles?.english?.takeIf { it.isNotBlank() && it != manga.title }?.let {

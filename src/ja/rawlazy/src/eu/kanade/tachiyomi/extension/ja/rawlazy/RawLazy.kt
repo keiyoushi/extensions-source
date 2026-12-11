@@ -83,7 +83,7 @@ abstract class RawLazy : ZingBase() {
     override fun parseDetails(document: Document) = SManga.create().apply {
         title = document.selectFirst("h1:not(.blog-name)")!!.text().removeTitleSuffix()
         thumbnailUrl = document.selectFirst("img.thumb")?.absUrl("src")
-        genre = document.select(".genres-wrap a").joinToString { it.text() }.ifEmpty { null }
+        genres = document.select(".genres-wrap a").map { it.text() }
         description = MarkdownDescription.Builder()
             .field("Views", document.selectFirst("div:has(> strong:containsOwn(Views:))")?.ownText())
             .description(document.selectFirst(".content-text"))
@@ -171,7 +171,7 @@ abstract class RawLazy : ZingBase() {
         setUrlWithoutDomain(link.absUrl("href"))
         title = link.text().removeTitleSuffix()
         thumbnailUrl = element.selectFirst("img")?.absUrl("src")
-        genre = element.select("h3 a").joinToString { it.text() }.ifEmpty { null }
+        genres = element.select("h3 a").map { it.text() }
     }
 
     companion object {

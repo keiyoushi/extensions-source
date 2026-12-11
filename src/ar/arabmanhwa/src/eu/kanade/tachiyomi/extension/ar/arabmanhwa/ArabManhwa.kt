@@ -81,7 +81,7 @@ abstract class ArabManhwa : KeiSource() {
         title = document.selectFirst("h1.thead__title")!!.text()
         thumbnailUrl = document.selectFirst(".thead__cover img")?.absUrl("src")
         description = document.selectFirst("#syn-body")?.text()
-        genre = document.select(".tgenres a").joinToString { it.text() }
+        genres = document.select(".tgenres a").map { it.text() }
         status = when {
             document.selectFirst(".thead__badges .badge--ongoing") != null -> SManga.Status.ONGOING
             document.selectFirst(".thead__badges .badge--completed") != null -> SManga.Status.COMPLETED

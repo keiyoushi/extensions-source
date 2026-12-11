@@ -537,8 +537,9 @@ abstract class MangaDot :
                                 url = ChapterUrl(volume.id.toString(), volume.source, true).toJsonString()
                                 name = "Volume ${(volume.volume ?: 0f).toString().removeSuffix(".0")}"
                                 chapterNumber = 0f
-                                scanlator = volume.groups.map { it.name }.takeIf { it.isNotEmpty() }?.joinToString(" • ")
-                                    ?: (volume.group ?: volume.scanlator)?.takeIf { it.isNotBlank() }
+                                scanlators = volume.groups.map { it.name }.ifEmpty {
+                                    listOfNotNull((volume.group ?: volume.scanlator)?.takeIf { it.isNotBlank() })
+                                }
                                 dateUpload = Instant.tryParse(volume.date?.replace(" ", "T"))
                             }
                         }
@@ -583,7 +584,7 @@ abstract class MangaDot :
 
                 for (pattern in fullPriorityPatterns) {
                     val match = chapterGroup.find { ch ->
-                        ch.scanlator?.lowercase()?.let { s -> pattern.containsMatchIn(s) } == true
+                        ch.scanlators.any { s -> pattern.containsMatchIn(s.lowercase()) }
                     }
                     if (match != null) {
                         selectedChapter = match
@@ -602,9 +603,9 @@ abstract class MangaDot :
             allChapters
         }
 
-        val hasScanlator = finalChapters.any { it.scanlator != null }
+        val hasScanlator = finalChapters.any { it.scanlators.isNotEmpty() }
         if (hasScanlator) {
-            finalChapters.forEach { it.scanlator = it.scanlator ?: "\u200B" }
+            finalChapters.forEach { it.scanlators = it.scanlators.ifEmpty { listOf("\u200B") } }
         }
 
         finalChapters
@@ -627,8 +628,9 @@ abstract class MangaDot :
                             append(name.trim())
                         }
                         chapterNumber = chapter.number ?: 0f
-                        scanlator = chapter.groups.map { it.name }.takeIf { it.isNotEmpty() }?.joinToString(" • ")
-                            ?: (chapter.group ?: chapter.scanlator)?.takeIf { it.isNotBlank() }
+                        scanlators = chapter.groups.map { it.name }.ifEmpty {
+                            listOfNotNull((chapter.group ?: chapter.scanlator)?.takeIf { it.isNotBlank() })
+                        }
                         dateUpload = Instant.tryParse(chapter.date?.replace(" ", "T"))
                     }
                 }

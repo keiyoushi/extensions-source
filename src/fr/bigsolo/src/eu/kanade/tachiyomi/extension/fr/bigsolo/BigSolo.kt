@@ -106,7 +106,7 @@ abstract class BigSolo : KeiSource() {
                 name = baseName
                 setUrlWithoutDomain("$baseUrl/${serie.slug}/$chapterNumber")
                 this.chapterNumber = chapterNumber.toFloatOrNull() ?: -1f
-                scanlator = chapterData.teams.joinToString(" & ")
+                scanlators = chapterData.teams
                 dateUpload = chapterData.timestamp * 1000L
             }
             chapterList.add(chapter)

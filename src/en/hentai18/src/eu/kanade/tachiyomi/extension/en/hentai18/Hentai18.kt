@@ -89,10 +89,8 @@ abstract class Hentai18 : KeiSource() {
             ?: document.selectFirst(".hx-detail-poster img")?.largestImage()
         author = info.select("a.hx-pill-artist").eachText().joinToString().ifEmpty { null }
         artist = author
-        genre = (info.select(".hx-pills a[href^=/category/]").eachText() + info.select(".hx-genres a.hx-genre").eachText())
+        genres = (info.select(".hx-pills a[href^=/category/]").eachText() + info.select(".hx-genres a.hx-genre").eachText())
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
         status = when (info.selectFirst(".hx-pill-status, .hx-pill-done")?.text()?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

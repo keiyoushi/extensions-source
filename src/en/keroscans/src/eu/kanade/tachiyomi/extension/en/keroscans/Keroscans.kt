@@ -115,13 +115,13 @@ abstract class Keroscans :
         author = details["Author"]
         artist = details["Artist"]
         status = details["Status"].toSMangaStatus()
-        genre = buildList {
+        genres = buildList {
             details["Type"]?.let(::add)
             details["Language"]?.let(::add)
             details["Demographic"]?.let(::add)
             document.select("ul[aria-label=\"Genres\"] li").forEach { add(it.text().trim()) }
             document.select("ul[aria-label=\"Tags\"] li").forEach { add(it.text().substringAfter('#').trim()) }
-        }.distinct().joinToString()
+        }.distinct()
         description = MarkdownDescription.Builder().apply {
             info(
                 // Currently, no manga has ratings, so the format is unknown. Use .rating() when format is known.

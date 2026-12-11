@@ -45,7 +45,7 @@ class ItemDto(
         thumbnailUrl = thumbSquare?.let { baseUrl + it }
         author = tags?.author?.names()
         artist = tags?.artist?.names()
-        genre = tags?.type
+        genres = listOfNotNull(tags?.type)
         description = tags?.description?.takeIf { it.isNotBlank() }
         status = when (tags?.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING

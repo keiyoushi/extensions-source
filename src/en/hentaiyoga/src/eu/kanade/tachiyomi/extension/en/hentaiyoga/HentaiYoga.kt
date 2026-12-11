@@ -76,7 +76,7 @@ abstract class HentaiYoga : KeiSource() {
         thumbnailUrl = document.selectFirst(".manga-thumbnail-large img")?.absUrl("src")
         author = document.info("author")
         artist = document.info("artist")
-        genre = document.select("dl.manhwa-info dd.manhwa-genres a").eachText().joinToString().ifEmpty { null }
+        genres = document.select("dl.manhwa-info dd.manhwa-genres a").eachText()
         status = when (document.info("Status")?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

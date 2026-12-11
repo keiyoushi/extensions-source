@@ -154,10 +154,10 @@ abstract class SolarisScans :
             }?.selectFirst("strong")?.textOrNull()
         }
         status = sideValue("Statut").toStatus()
-        genre = buildList {
+        genres = buildList {
             addAll(document.select(".sz-ri-main-genres span").eachText())
             sideValue("Type")?.takeIf { it.isNotBlank() }?.let(::add)
-        }.distinctBy { it.lowercase() }.joinToString().ifBlank { null }
+        }.distinctBy { it.lowercase() }
     }
 
     private fun String?.toStatus(): SManga.Status {

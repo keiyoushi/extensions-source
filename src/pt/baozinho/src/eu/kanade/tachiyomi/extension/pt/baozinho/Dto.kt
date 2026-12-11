@@ -99,7 +99,7 @@ class WorkDto(
         .altTitles(alternativeTitles.orEmpty().split("|"), "Nomes alternativos")
         .build()
 
-    fun genres() = (listOfNotNull(format) + tags).joinToString { it.name }
+    fun genres() = (listOfNotNull(format) + tags).map { it.name }
 
     fun toSManga() = SManga.create().apply {
         url = slug
@@ -108,7 +108,7 @@ class WorkDto(
         author = authorInfo?.name
         artist = artistName
         description = descriptionMarkdown()
-        genre = genres()
+        genres = genres()
         status = parseStatus(statusText)
         // Chapters are listed by this numeric id, so keep it instead of refetching the details.
         memo = buildJsonObject { put("id", id.toString()) }

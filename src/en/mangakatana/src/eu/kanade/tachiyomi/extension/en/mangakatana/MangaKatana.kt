@@ -178,7 +178,7 @@ abstract class MangaKatana :
         description = document.select(".summary > p").text() +
             (document.select(".alt_name").text().takeIf { it.isNotEmpty() }?.let { "\n\nAlt name(s): $it" } ?: "")
         status = parseStatus(document.selectFirst(".value.status")?.text())
-        genre = document.select(".genres > a").joinToString { it.text() }
+        genres = document.select(".genres > a").map { it.text() }
         thumbnailUrl = parseThumbnail(document)
     }
 

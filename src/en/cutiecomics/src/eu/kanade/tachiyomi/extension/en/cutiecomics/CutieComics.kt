@@ -105,7 +105,7 @@ abstract class CutieComics : KeiSource() {
 
         title = document.selectFirst("h1#page-title")!!.text()
         thumbnailUrl = document.selectFirst("div.galery > img")?.absUrl("src")
-        genre = document.select("h3.field-label ~ span").joinToString { it.text() }
+        genres = document.select("h3.field-label ~ span").map { it.text() }
     }
 
     // =============================== Pages ================================

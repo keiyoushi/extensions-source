@@ -117,11 +117,9 @@ abstract class LorangeTeam : KeiSource() {
         url = mangaUrl
         title = selectFirst("main h1")!!.text()
         thumbnailUrl = selectFirst("main img")?.absUrl("src")
-        genre = select("span:containsOwn(Thể loại) + div a.tag-pill")
+        genres = select("span:containsOwn(Thể loại) + div a.tag-pill")
             .mapNotNull { it.textOrNull() }
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
         status = when (selectFirst("span:containsOwn(Trạng thái) + span")?.text()?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

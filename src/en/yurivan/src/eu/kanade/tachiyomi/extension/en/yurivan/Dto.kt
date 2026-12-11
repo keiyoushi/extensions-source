@@ -54,7 +54,7 @@ class ComicSeriesDto(
         title = name
         thumbnailUrl = image
         author = this@ComicSeriesDto.author?.name
-        genre = keywords
+        genres = keywords?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         status = when (creativeWorkStatus?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

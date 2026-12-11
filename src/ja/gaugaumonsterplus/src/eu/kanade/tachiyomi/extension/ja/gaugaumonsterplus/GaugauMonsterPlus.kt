@@ -80,7 +80,7 @@ abstract class GaugauMonsterPlus : KeiSource() {
             title = document.selectFirst(".mbOff h1")!!.text()
             author = document.select(".list__text span a").joinToString { it.text() }
             description = document.selectFirst("p.mbOff")?.textOrNull()
-            genre = document.select(".list__text .tag__item").joinToString { it.text() }
+            genres = document.select(".list__text .tag__item").map { it.text() }
             thumbnailUrl = document.selectFirst(".list__box .thumbnail .img-books")?.absUrl("src")
         }
 

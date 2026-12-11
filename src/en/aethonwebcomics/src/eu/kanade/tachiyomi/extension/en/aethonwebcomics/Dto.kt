@@ -20,7 +20,7 @@ class Series(
         title = Parser.unescapeEntities(this@Series.title.rendered, false)
         author = embedded.terms("webcomic_writer")
         artist = embedded.terms("webcomic_artist")
-        genre = embedded.terms("webcomic_genre")
+        genres = embedded.termNames("webcomic_genre")
         description = meta.description()
         status = when (meta.status) {
             "ongoing" -> SManga.Status.ONGOING
@@ -63,10 +63,13 @@ class SeriesMeta(
 class Embedded(
     @SerialName("wp:term") private val terms: List<List<Term>>,
 ) {
-    fun terms(taxonomy: String): String? = terms.flatten()
-        .filter { it.taxonomy == taxonomy }
-        .joinToString { it.name }
+    fun terms(taxonomy: String): String? = termNames(taxonomy)
+        .joinToString()
         .takeIf { it.isNotEmpty() }
+
+    fun termNames(taxonomy: String): List<String> = terms.flatten()
+        .filter { it.taxonomy == taxonomy }
+        .map { it.name }
 }
 
 @Serializable

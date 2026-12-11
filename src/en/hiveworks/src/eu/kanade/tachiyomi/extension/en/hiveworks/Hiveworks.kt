@@ -113,7 +113,7 @@ abstract class Hiveworks : KeiSource() {
         manga.artist = element.select("h2").text().removePrefix("by").trim()
         manga.author = manga.artist
         manga.description = element.select("div.description").text()
-        manga.genre = element.select("div.comicrating").text()
+        manga.genres = element.select("div.comicrating").eachText()
         return manga
     }
 

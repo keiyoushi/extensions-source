@@ -98,7 +98,7 @@ abstract class KomikAV : KeiSource() {
         document.selectFirst("meta[property=og:image]")?.attr("content")?.let { thumbnailUrl = it }
         author = document.select("p:containsOwn(Author) ~ p").joinToString { it.text() }
         val type = document.selectFirst("div.rounded-l-full")?.text()
-        genre = (listOfNotNull(type) + document.select("a[href^=\"/tax/genre/\"]").map { it.text() }).joinToString()
+        genres = (listOfNotNull(type) + document.select("a[href^=\"/tax/genre/\"]").map { it.text() })
         status = when (document.selectFirst("div.rounded-r-full")?.text()?.lowercase()) {
             "on-going" -> SManga.Status.ONGOING
             "end" -> SManga.Status.COMPLETED

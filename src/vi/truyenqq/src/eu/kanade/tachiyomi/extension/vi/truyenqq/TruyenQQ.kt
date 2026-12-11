@@ -137,7 +137,7 @@ abstract class TruyenQQ : KeiSource() {
 
         title = document.select("h1").text()
         author = info.select(".org").joinToString { it.text() }
-        genre = document.select(".list01 li").joinToString { it.text() }
+        genres = document.select(".list01 li").map { it.text() }
         description = document.select(".story-detail-info")
             .joinToString("\n\n") { container ->
                 val blocks = container.select("p")

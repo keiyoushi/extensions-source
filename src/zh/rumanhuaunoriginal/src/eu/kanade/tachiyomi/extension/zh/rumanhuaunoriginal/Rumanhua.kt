@@ -88,7 +88,7 @@ abstract class Rumanhua : KeiSource() {
             title = info.selectFirst(".title")!!.text()
             thumbnailUrl = document.selectFirst(".detailTop img.cover")?.absUrl("src")
             author = fields["作者"]?.ifEmpty { null }
-            genre = fields["类型"]?.split(" ")?.filter { it.isNotEmpty() }?.joinToString()?.ifEmpty { null }
+            genres = fields["类型"]?.split(" ")?.filter { it.isNotEmpty() }.orEmpty()
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst(".detailContent > p")?.text())
                 .build()

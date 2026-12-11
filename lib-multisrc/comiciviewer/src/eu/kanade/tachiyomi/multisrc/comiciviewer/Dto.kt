@@ -102,7 +102,7 @@ class SeriesSummary(
             ?.takeIf { it.isNotBlank() }
             ?.parseAs<List<DescriptionNode>>()
             ?.joinToString("\n") { node -> node.children.joinToString("") { it.resolveText().orEmpty() } }
-        genre = tag?.joinToString { it.name }
+        genres = tag?.map { it.name }.orEmpty()
         thumbnailUrl = images?.firstOrNull()?.url
         status = if (isCompleted == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }

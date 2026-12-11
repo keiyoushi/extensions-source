@@ -62,7 +62,7 @@ class ComicDto(
             .field("骑士", creator?.displayName)
             .field("语言", languages.map { LANGUAGES[it] ?: it })
             .build(),
-        genre = (categories + tags).distinct().joinToString().ifEmpty { null },
+        genres = (categories + tags).distinct(),
         status = if (finished) SManga.Status.COMPLETED else SManga.Status.ONGOING,
         memo = buildJsonObject { put("id", id) },
     )

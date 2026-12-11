@@ -142,7 +142,7 @@ abstract class Mangafreak : KeiSource() {
             }
             author = document.select("div.manga_series_data > div:eq(3)").text()
             artist = document.select("div.manga_series_data > div:eq(4)").text()
-            genre = document.select("div.series_sub_genre_list a").joinToString { it.text() }
+            genres = document.select("div.series_sub_genre_list a").map { it.text() }
             description = document.select("div.manga_series_description p").text()
         }
 

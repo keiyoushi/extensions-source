@@ -99,7 +99,7 @@ abstract class ManhuaPlusTop : KeiSource() {
         val info = document.selectFirst("article#item-detail")!!
         title = info.selectFirst("h1.title-detail")!!.text()
         author = info.select("li.author p.col-xs-8 a").joinToString { it.text() }.ifEmpty { null }
-        genre = info.select("li.kind p.col-xs-8 a").joinToString { it.text() }.ifEmpty { null }
+        genres = info.select("li.kind p.col-xs-8 a").map { it.text() }
         status = when (info.selectFirst("li.status p.col-xs-8")?.text()?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

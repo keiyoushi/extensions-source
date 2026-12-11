@@ -124,7 +124,7 @@ abstract class Kanman : KeiSource() {
             title = document.selectFirst("div.description h1.title")!!.text()
             thumbnailUrl = document.selectFirst("meta[property=og:image]")?.absUrl("content")
             author = meta("novel:author")?.ifBlank { null }
-            genre = meta("novel:category")?.split(",")?.filter { it.isNotBlank() }?.joinToString()?.ifEmpty { null }
+            genres = meta("novel:category")?.split(",")?.filter { it.isNotBlank() }.orEmpty()
             status = when (meta("novel:status")) {
                 "连载" -> SManga.Status.ONGOING
                 "完结" -> SManga.Status.COMPLETED

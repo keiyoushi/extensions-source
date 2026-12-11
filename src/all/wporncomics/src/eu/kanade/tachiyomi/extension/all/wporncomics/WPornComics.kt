@@ -123,11 +123,9 @@ abstract class WPornComics : KeiSource() {
         title = heading.cleanTitle()
         thumbnailUrl = selectFirst(".block-images-comix img")?.absUrl("data-src")
         author = info.select("a[href*=/studios/]").joinToString { it.text() }.ifEmpty { null }
-        genre = (info.select("a[href*=/categories/]") + info.select("a[href*=/tag_page/]"))
+        genres = (info.select("a[href*=/categories/]") + info.select("a[href*=/tag_page/]"))
             .map { it.text() }
             .distinctBy { it.lowercase() }
-            .joinToString()
-            .ifEmpty { null }
         // The summary starts with the full title, sometimes after an "updated" note
         description = MarkdownDescription.Builder()
             .description(selectFirst("#block-comix-grid .mini-description")?.text()?.substringAfter(heading))

@@ -62,10 +62,10 @@ class MangaDetailsDto(
         author = this@MangaDetailsDto.author
         artist = this@MangaDetailsDto.artist
         description = parseDescription()
-        genre = buildList {
+        genres = buildList {
             type?.replaceFirstChar { it.uppercase() }?.let { add(it) }
             this@MangaDetailsDto.genres?.map { it.name }?.let { addAll(it) }
-        }.joinToString()
+        }
         status = parseStatus()
         initialized = true
     }

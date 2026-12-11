@@ -81,7 +81,7 @@ abstract class HentaiPaw : KeiSource() {
             thumbnailUrl = details.selectFirst("img")?.absUrl("src")
             author = tags["Artists"]?.joinToString()?.ifEmpty { null }
             artist = author
-            genre = tags["Tags"]?.joinToString()?.ifEmpty { null }
+            genres = tags["Tags"].orEmpty()
             description = MarkdownDescription.Builder()
                 .field("Parodies", tags["Parodies"].orEmpty())
                 .field("Characters", tags["Characters"].orEmpty())

@@ -56,7 +56,7 @@ class ComicItemDto(
         title = name
         thumbnailUrl = thumbnail
         author = this@ComicItemDto.author?.joinToString { it.name }?.ifEmpty { null }
-        genre = genres(this@ComicItemDto.genre.orEmpty(), tag.orEmpty())
+        genres = genres(this@ComicItemDto.genre.orEmpty(), tag.orEmpty())
     }
 }
 
@@ -75,7 +75,7 @@ class ComicDto(
         title = name
         thumbnailUrl = cover
         author = this@ComicDto.author.data.joinToString { it.name }.ifEmpty { null }
-        genre = genres(this@ComicDto.genre.data, tag.data)
+        genres = genres(this@ComicDto.genre.data, tag.data)
         status = if (tag.data.any { it.name == "完結" }) SManga.Status.COMPLETED else SManga.Status.UNKNOWN
         description = MarkdownDescription.Builder()
             .description(this@ComicDto.description?.let { Jsoup.parseBodyFragment(it).body() })
@@ -85,7 +85,7 @@ class ComicDto(
     }
 }
 
-private fun genres(genres: List<NamedDto>, tags: List<NamedDto>) = (genres + tags).map { it.name }.distinct().ifEmpty { null }?.joinToString()
+private fun genres(genres: List<NamedDto>, tags: List<NamedDto>) = (genres + tags).map { it.name }.distinct()
 
 @Serializable
 class ListDto<T>(
@@ -135,7 +135,7 @@ class VolumeDto(
         // The app hides a chapter name equal to the title
         val volumeName = this@VolumeDto.name.takeIf { it != titleName } ?: "1巻"
         name = if (isLocked && !isTrial) "🔒 $volumeName" else volumeName
-        scanlator = if (isTrial) "試し読み" else null
+        scanlators = listOfNotNull(if (isTrial) "試し読み" else null)
     }
 }
 

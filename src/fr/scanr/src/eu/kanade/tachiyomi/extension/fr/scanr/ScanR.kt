@@ -129,7 +129,7 @@ abstract class ScanR : KeiSource() {
                 name = baseName
                 setUrlWithoutDomain("$baseUrl/${serie.slug}/${chapterNumber.replace(".","-")}")
                 this.chapterNumber = chapterNumber.toFloatOrNull() ?: -1f
-                scanlator = chapterData.groups.keys.first()
+                scanlators = listOf(chapterData.groups.keys.first())
                 dateUpload = chapterData.lastUpdated.toLong() * 1000L
             }
             chapterList.add(chapter)

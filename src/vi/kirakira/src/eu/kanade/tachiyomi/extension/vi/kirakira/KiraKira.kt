@@ -128,7 +128,7 @@ abstract class KiraKira :
             thumbnailUrl = payload.thumbnail?.ifBlank { null } ?: payload.bannerImageUrl?.ifBlank { null }
             author = payload.authors
             status = parseStatus(payload.status)
-            genre = payload.genres.mapNotNull { it.name }.joinToString().ifEmpty { null }
+            genres = payload.genres.mapNotNull { it.name }
             description = payload.description
         }
 

@@ -94,7 +94,7 @@ abstract class Jinmantiantang :
         val removedGenres = preferences.blockList
         if (removedGenres.all { it.isBlank() }) return this
         return filterNot { manga ->
-            manga.genre.orEmpty().lowercase().split(", ").any { it in removedGenres }
+            manga.genres.any { it.lowercase() in removedGenres }
         }
     }
 

@@ -234,13 +234,13 @@ class ComicNode(
             author = work?.authors?.takeIf { it.isNotEmpty() }?.joinToString()
             artist = work?.artists?.takeIf { it.isNotEmpty() }?.joinToString()
 
-            genre = buildSet {
+            genres = buildSet {
                 (work?.type ?: work?.typeId ?: type)?.let { add(it.toTitleCase()) }
                 (work?.demographicIds ?: demographics)?.forEach { add(it.toTitleCase()) }
                 (work?.contentRating ?: this@ComicNode.contentRating)?.let { add(it.toTitleCase()) }
                 (work?.genreIds ?: this@ComicNode.genres)?.forEach { add(it.toTitleCase()) }
                 work?.formatIds?.forEach { add(it.toTitleCase()) }
-            }.joinToString()
+            }.toList()
 
             memo = buildJsonObject {
                 (urlPath ?: work?.urlPath)?.let { put("urlPath", it) }
@@ -492,7 +492,7 @@ class ChapterData(
         (chaNum ?: serial)?.let { chapterNumber = it }
         dateUpload = dateModify ?: dateCreate ?: datePublic ?: 0L
 
-        scanlator = scanlatorLabel
+        scanlators = listOfNotNull(scanlatorLabel)
     }
 }
 

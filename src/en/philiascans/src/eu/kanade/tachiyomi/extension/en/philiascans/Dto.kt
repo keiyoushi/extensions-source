@@ -51,7 +51,7 @@ class DetailsResponse(
         }
         author = authors?.joinToString { it.name }
         artist = artists?.joinToString { it.name }
-        genre = this@DetailsResponse.genres?.joinToString { it.name }
+        genres = this@DetailsResponse.genres?.map { it.name }.orEmpty()
         status = when (this@DetailsResponse.status?.lowercase()) {
             "on_going" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

@@ -149,7 +149,7 @@ abstract class StellarSaber : KeiSource() {
             author = meta["المؤلف"],
             artist = meta["الرسّام"],
             status = parseStatus(meta["الحالة"]),
-            genre = (listOfNotNull(type) + genres).joinToString(),
+            genres = (listOfNotNull(type) + genres),
             description = MarkdownDescription.Builder()
                 .rating(element.selectFirst(".detail-rating__score")?.text()?.toDoubleOrNull())
                 .description(element.selectFirst("#detail-desc"))
@@ -190,7 +190,7 @@ abstract class StellarSaber : KeiSource() {
                     append(title)
                 }
                 number?.let { NUMBER_REGEX.find(it) }?.let { chapterNumber = it.value.toFloat() }
-                scanlator = element.selectFirst(".chapter-item__team")?.text()
+                scanlators = listOfNotNull(element.selectFirst(".chapter-item__team")?.text())
                 dateUpload = parseRelativeDate(element.selectFirst(".chapter-item__date")?.text())
             }
         }

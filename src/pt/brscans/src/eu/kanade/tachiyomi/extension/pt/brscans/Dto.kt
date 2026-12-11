@@ -49,7 +49,7 @@ class ChapterDto(
     fun toSChapter(mangaUrl: String, variant: Variant) = SChapter.create().apply {
         url = "$mangaUrl/chapter/$id?variant=${variant.key}"
         name = title
-        scanlator = variant.label
+        scanlators = listOfNotNull(variant.label)
         dateUpload = Instant.tryParse(createdAt)
     }
 }

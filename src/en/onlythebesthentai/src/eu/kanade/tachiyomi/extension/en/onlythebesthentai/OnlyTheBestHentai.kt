@@ -93,9 +93,9 @@ abstract class OnlyTheBestHentai : KeiSource() {
         val details = SManga.create().apply {
             title = doc.selectFirst("h1.manga-title")!!.text()
             thumbnailUrl = doc.selectFirst(".manga-box .manga-img img")?.attr("abs:src")
-            genre = doc.select(
+            genres = doc.select(
                 ".manga-tags-container:has(.manga-tags-label:containsOwn(Tags)) .tag-button",
-            ).joinToString { el: Element -> el.text() }
+            ).map { el: Element -> el.text() }
             author = doc.select(
                 ".manga-tags-container:has(.manga-tags-label:containsOwn(Artist)) .tag-button",
             ).joinToString { el: Element -> el.text() }

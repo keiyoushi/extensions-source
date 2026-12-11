@@ -99,7 +99,7 @@ abstract class YiffComics : KeiSource() {
             thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
             author = artists
             artist = artists
-            genre = article.select("a[href^=/orientation/], a[href^=/genre/]").map { it.text() }.distinct().joinToString().ifEmpty { null }
+            genres = article.select("a[href^=/orientation/], a[href^=/genre/]").map { it.text() }.distinct()
             description = MarkdownDescription.Builder()
                 .info("${reader.pageCount} pages")
                 .build()

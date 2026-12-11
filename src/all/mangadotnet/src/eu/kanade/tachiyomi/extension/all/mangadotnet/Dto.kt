@@ -213,7 +213,7 @@ class Manga(
         artist = artists?.let { it ->
             runCatching { it.parseAs<List<String>>().joinToString() }.getOrNull()?.let { "\u200B\u200B$it" }
         }
-        genre = buildList {
+        genres = buildList {
             when (this@Manga.origin) {
                 "JP" -> add("Manga")
                 "KR" -> add("Manhwa")
@@ -227,7 +227,7 @@ class Manga(
                     .sortedBy { it.lowercase() }
                     .forEach { add(it) }
             }
-        }.joinToString()
+        }
         status = when {
             else -> when (this@Manga.status?.lowercase()) {
                 "ongoing" -> SManga.Status.ONGOING

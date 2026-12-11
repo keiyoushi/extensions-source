@@ -111,7 +111,7 @@ abstract class QtoonUnoriginal : KeiSource() {
         title = document.selectFirst("h1.title")!!.text()
         thumbnailUrl = document.selectFirst("img.image")?.absUrl("src")
         author = document.select("a.detail-author-link").joinToString { it.text() }.ifEmpty { null }
-        genre = document.select(".detail-meta-chip[class*=detail-meta-chip--], ul.tag a").map { it.text() }.distinct().joinToString().ifEmpty { null }
+        genres = document.select(".detail-meta-chip[class*=detail-meta-chip--], ul.tag a").map { it.text() }.distinct()
         status = when {
             document.selectFirst(".detail-meta-chip.chip-ongoing") != null -> SManga.Status.ONGOING
             document.selectFirst(".detail-meta-chip.chip-done") != null -> SManga.Status.COMPLETED

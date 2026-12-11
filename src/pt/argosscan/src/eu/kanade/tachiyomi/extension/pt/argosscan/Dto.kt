@@ -53,7 +53,7 @@ class Project(
         artist = authors.filter { it.role.equals("Artist", true) || it.role.equals("artista", true) }
             .joinToString { it.name }
             .takeIf { it.isNotBlank() }
-        genre = tags.joinToString { it.name }.takeIf { it.isNotBlank() }
+        genres = tags.map { it.name }
         memo = buildJsonObject { put("projectId", id) }
     }
 }

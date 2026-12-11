@@ -80,8 +80,8 @@ abstract class Xiutaku : KeiSource() {
     private fun mangaDetailsParse(document: Document) = SManga.create().apply {
         title = document.selectFirst(".article-header")?.text() ?: throw Exception("Title is mandatory")
         description = document.selectFirst(".article-info:not(:has(small))")?.text()
-        genre = document.selectFirst(".article-tags")
-            ?.select(".tags > .tag")?.joinToString { it.text().removePrefix("#") }
+        genres = document.selectFirst(".article-tags")
+            ?.select(".tags > .tag")?.map { it.text().removePrefix("#") }.orEmpty()
         status = SManga.Status.COMPLETED
         initialized = true
     }

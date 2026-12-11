@@ -32,7 +32,7 @@ class SeriesDto(
         title = titles.localized(lang)!!
         thumbnailUrl = cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         author = authors.joinToString().ifEmpty { null }
-        genre = tags.joinToString().ifEmpty { null }
+        genres = tags
         status = when (this@SeriesDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -66,7 +66,7 @@ class ComicDto(
         title = this@ComicDto.title
         thumbnailUrl = cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         author = authors.joinToString().ifEmpty { null }
-        genre = tags.joinToString().ifEmpty { null }
+        genres = tags
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }

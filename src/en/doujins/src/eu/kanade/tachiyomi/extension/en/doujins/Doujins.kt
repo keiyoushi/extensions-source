@@ -40,12 +40,12 @@ abstract class Doujins : KeiSource() {
             title = document.select(".folder-title a").last()!!.text()
             artist = document.select(".gallery-artist a").joinToString { it.text() }
             author = artist
-            genre = document.select(".tag-area").first()!!.select("a").joinToString { it.text() }
+            genres = document.selectFirst(".tag-area")!!.select("a").map { it.text() }
         }
 
         val chapter = SChapter.create().apply {
             name = "Chapter"
-            scanlator = document.select("div.folder-message:contains(Translated)").text().substringAfter("by:").trim()
+            scanlators = listOfNotNull(document.select("div.folder-message:contains(Translated)").text().substringAfter("by:").trim().ifEmpty { null })
             setUrlWithoutDomain(chapterUrl)
 
             val dateAndPageCountString = document.select(".text-md-right.text-sm-left > .folder-message").text()
@@ -70,7 +70,7 @@ abstract class Doujins : KeiSource() {
                 title = it.name
                 artist = it.artistList
                 author = artist
-                genre = it.tags.joinToString(", ") { it.tag }
+                genres = it.tags.map { it.tag }
                 thumbnailUrl = it.thumbnail2
             }
         }

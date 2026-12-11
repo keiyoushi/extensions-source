@@ -66,7 +66,7 @@ internal class MangaDto(
                     }
                 append(this@MangaDto.description)
             }
-            genre = tags.joinToString()
+            genres = tags
             initialized = true
         }
     }

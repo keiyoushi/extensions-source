@@ -55,7 +55,7 @@ class SeriesDto(
         thumbnailUrl = cover?.let { "http://$LOOPBACK_HOST/series/$uid/cover?v=${it.version}" }
         author = authors.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
-        genre = (listOfNotNull(type) + this@SeriesDto.genres).joinToString()
+        genres = (listOfNotNull(type) + this@SeriesDto.genres)
         status = when (this@SeriesDto.status) {
             "ongoing", "upcoming" -> SManga.Status.ONGOING
             "finished" -> SManga.Status.COMPLETED
@@ -82,7 +82,7 @@ class ChapterDto(
     fun toSChapter(chapterNumber: Float, seriesSlug: String?) = SChapter.create().apply {
         url = uid
         name = title
-        scanlator = seriesTeams.joinToString().ifEmpty { null }
+        scanlators = seriesTeams
         seriesSlug?.let { memo = buildJsonObject { put("slug", it) } }
         this.chapterNumber = chapterNumber
         dateUpload = Instant.tryParse(publishedAt)

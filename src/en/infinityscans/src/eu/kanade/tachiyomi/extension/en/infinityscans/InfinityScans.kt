@@ -166,7 +166,7 @@ abstract class InfinityScans : KeiSource() {
                 }
             }
             author = dto.authors.joinToString { it.name }
-            genre = dto.genres.joinToString { it.name }
+            genres = dto.genres.map { it.name }
             status = dto.status.parseStatus()
             thumbnailUrl = "https://$cdnHost/${dto.cover}"
         }

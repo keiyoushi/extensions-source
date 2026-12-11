@@ -55,10 +55,8 @@ class SeriesDto(
     fun toSMangaDetails(baseUrl: HttpUrl) = toSManga(baseUrl).apply {
         author = creators.names("author")
         artist = creators.names("artist")
-        genre = (listOfNotNull(TYPES[contentType]) + this@SeriesDto.genres.map { it.name } + tags.map { it.name })
+        genres = (listOfNotNull(TYPES[contentType]) + this@SeriesDto.genres.map { it.name } + tags.map { it.name })
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
         status = when (publicationStatus) {
             "current", "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

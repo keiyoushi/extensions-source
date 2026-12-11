@@ -62,7 +62,7 @@ class ComicDetailsDto(
             .description(this@ComicDetailsDto.description)
             .field("Language", Locale.forLanguageTag(locale).getDisplayLanguage(Locale.ENGLISH))
             .build()
-        genre = comic.categories.joinToString { genreName(it) }.ifEmpty { null }
+        genres = comic.categories.map { genreName(it) }
         status = when (this@ComicDetailsDto.status) {
             "published" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

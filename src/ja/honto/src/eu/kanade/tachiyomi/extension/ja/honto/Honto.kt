@@ -113,7 +113,7 @@ abstract class Honto :
                 title = document.selectFirst("h1.stTitle")!!.text()
                 author = document.select("p.stAuthor a").joinToString { it.text() }
                 description = document.selectFirst("p.accordion-more-info__content")?.textOrNull()
-                genre = document.select("#stTopicPath a[href*=/ebook/gr/]").joinToString { it.text() }
+                genres = document.select("#stTopicPath a[href*=/ebook/gr/]").map { it.text() }
                 status = if (document.selectFirst(".product-info-icon-area__conclusion-icon") != null) SManga.Status.COMPLETED else SManga.Status.ONGOING
                 thumbnailUrl = document.selectFirst("#product-detail__main-image img")?.absUrl("src")
             }

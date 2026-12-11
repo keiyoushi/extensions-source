@@ -112,11 +112,11 @@ abstract class OTranslations : KeiSource() {
         title = heading.text()
         author = info("Authors")?.textOrNull()
         artist = info("Artists")?.textOrNull()
-        genre = buildList {
+        genres = buildList {
             info("Type")?.textOrNull()?.let(::add)
             addAll(document.select("main h1 ~ ul > li").eachText())
             info("Tags")?.select("span")?.eachText()?.let(::addAll)
-        }.distinct().takeIf { it.isNotEmpty() }?.joinToString()
+        }.distinct()
         status = when (info("Status")?.text()?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

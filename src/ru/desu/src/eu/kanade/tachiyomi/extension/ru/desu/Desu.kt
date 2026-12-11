@@ -53,7 +53,6 @@ abstract class Desu :
 
     // ============================== Manga Details ===============================
     private fun MangaDetDto.toSManga(
-        genresStr: String? = genres?.joinToString { it.name } ?: "",
         authorsStr: String? = authors?.joinToString { it.name },
     ): SManga {
         val ratingValue = score?.value ?: 0.0f
@@ -95,7 +94,7 @@ abstract class Desu :
                 russian
             } + "\n" + ratingStars(ratingValue.toDouble()) + " " + ratingValue + " (голосов: " +
                 totalVotes + ")\n" + altName + description
-            manga.genre = ("$category, $rawAgeStop, $genresStr").split(", ").filter { it.isNotEmpty() }.joinToString { it.trim() }
+            manga.genres = listOf(category, rawAgeStop).filter { it.isNotEmpty() } + genres?.map { it.name }.orEmpty()
             manga.status = when (trans_status) {
                 "continued" -> SManga.Status.ONGOING
 

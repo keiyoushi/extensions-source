@@ -239,10 +239,6 @@ class Komga(
     private val chapterNameTemplate
         get() = preferences.getString(PREF_CHAPTER_NAME_TEMPLATE, PREF_CHAPTER_NAME_TEMPLATE_DEFAULT)!!
 
-    private val separator
-        get() = preferences.getString(PREF_SCANLATOR_SEP, PREF_SCANLATOR_SEP_DEFAULT)!!
-            .let { if (it == ",") "$it " else " $it " }
-
     override fun getChapterUrl(chapter: SChapter) = chapter.url.replace("/api/v1/books", "/book")
 
     private suspend fun getChapterList(manga: SManga): List<SChapter> {
@@ -259,9 +255,9 @@ class Komga(
                     chapterNumber = 1F
                     this.url = "$baseUrl/api/v1/books/${book.id}"
                     name = book.getChapterName(chapterNameTemplate, isFromReadList = true, manga.title)
-                    scanlator = book.metadata.authors
+                    scanlators = book.metadata.authors
                         .filter { it.role == "translator" }
-                        .joinToString(separator) { it.name }
+                        .map { it.name }
                     dateUpload = parseDate(
                         book.metadata.releaseDate
                             ?: book.created
@@ -283,9 +279,9 @@ class Komga(
                     chapterNumber = if (!isFromReadList) book.metadata.numberSort else index + 1F
                     this.url = "$baseUrl/api/v1/books/${book.id}"
                     name = book.getChapterName(chapterNameTemplate, isFromReadList, manga.title)
-                    scanlator = book.metadata.authors
+                    scanlators = book.metadata.authors
                         .filter { it.role == "translator" }
-                        .joinToString(separator) { it.name }
+                        .map { it.name }
                     // XXX: `Book.fileLastModified` actually uses the server's running timezone,
                     // not UTC, even if the timestamp ends with a Z! We cannot determine the
                     // server's timezone, which is why this is a last resort option.
@@ -539,16 +535,6 @@ class Komga(
             },
             validationMessage = "Invalid chapter title format",
         )
-
-        screen.addEditTextPreference(
-            key = PREF_SCANLATOR_SEP,
-            title = "Scanlator name separator",
-            summary = "Character to use as delimiter for multiple authors",
-            default = PREF_SCANLATOR_SEP_DEFAULT,
-            inputType = InputType.TYPE_CLASS_TEXT,
-            validate = { it.length == 1 },
-            validationMessage = "Only one character",
-        )
     }
 
     @Serializable
@@ -610,7 +596,5 @@ private const val PREF_LIBRARY_LIST = "library_list"
 private const val PREF_DEFAULT_LIBRARIES = "Default libraries"
 private const val PREF_CHAPTER_NAME_TEMPLATE = "Chapter name template"
 private const val PREF_CHAPTER_NAME_TEMPLATE_DEFAULT = "{number} - {title} ({size})"
-private const val PREF_SCANLATOR_SEP = "Scanlator seperator"
-private const val PREF_SCANLATOR_SEP_DEFAULT = ","
 
 private val SUPPORTED_IMAGE_TYPES = listOf("image/jpeg", "image/png", "image/gif", "image/webp", "image/jxl", "image/heif", "image/avif")

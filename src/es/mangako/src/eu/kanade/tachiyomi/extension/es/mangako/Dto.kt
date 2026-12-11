@@ -86,7 +86,7 @@ class InfoTitleDto(
         title = this@InfoTitleDto.title
         thumbnailUrl = cover
         author = this@InfoTitleDto.author?.takeUnless { it == NONE }
-        genre = (listOfNotNull(type) + this@InfoTitleDto.genres).joinToString().ifEmpty { null }
+        genres = (listOfNotNull(type) + this@InfoTitleDto.genres)
         status = when (this@InfoTitleDto.status?.lowercase()) {
             "en emisión" -> SManga.Status.ONGOING
             "terminado" -> SManga.Status.COMPLETED
@@ -142,7 +142,7 @@ class ChapterDto(
             title?.takeUnless { it == NONE }?.let { append(": ", it) }
         }
         dateUpload = DATE_FORMAT.tryParseDateTime(publication, DATE_ZONE)
-        scanlator = scans.joinToString { it.scan }.ifEmpty { null }
+        scanlators = scans.map { it.scan }
     }
 }
 

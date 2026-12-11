@@ -80,7 +80,7 @@ abstract class TempleScan :
                     title = info.selectFirst("> span")!!.textOrNull()!!
                     thumbnailUrl = covers[url]
                     status = parseStatus(tags.getOrNull(0)?.text())
-                    genre = tags.getOrNull(1)?.text()?.withoutRating()
+                    genres = listOfNotNull(tags.getOrNull(1)?.text()?.withoutRating())
                 }
             }
         } ?: cards
@@ -93,7 +93,7 @@ abstract class TempleScan :
         url = "/comic/${link.absUrl("href").toHttpUrl().pathSegments[1]}"
         title = link.textOrNull()!!
         thumbnailUrl = card.selectFirst("img")?.absUrl("src")
-        genre = card.selectFirst("> span")?.text()?.withoutRating()
+        genres = listOfNotNull(card.selectFirst("> span")?.text()?.withoutRating())
     }
 
     override fun getFilterList(data: JsonElement?) = getFilters()
@@ -136,10 +136,10 @@ abstract class TempleScan :
             author = (document.info("Author") ?: series?.author?.name)
                 ?.split('|')?.map(String::trim)?.filter(String::isNotEmpty)?.joinToString()?.ifEmpty { null }
             status = stats.map { parseStatus(it.text()) }.firstOrNull { it != SManga.Status.UNKNOWN } ?: SManga.Status.UNKNOWN
-            genre = buildList {
+            this.genres = buildList {
                 if (genres.any { it.equals("+18", ignoreCase = true) }) add("Adult")
                 addAll(genres.filterNot { it.equals("+18", ignoreCase = true) })
-            }.joinToString().ifEmpty { null }
+            }
             description = MarkdownDescription.Builder().apply {
                 description(document.selectFirst("#series-synopsis-text"))
                 field("Views", stats.selectFirst("span[title$= views]")?.attrOrNull("title")?.removeSuffix(" views"))

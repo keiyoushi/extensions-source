@@ -88,11 +88,9 @@ abstract class Toptoon : KeiSource() {
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst("div.comic_story div.desc"))
                 .build()
-            genre = document.select("section.infoContent div.hashTag a")
+            genres = document.select("section.infoContent div.hashTag a")
                 .map { it.text().removePrefix("#") }
                 .distinct()
-                .joinToString()
-                .ifEmpty { null }
             if (document.selectFirst("div.etc span.comicDayBox") != null) {
                 status = SManga.Status.ONGOING
             }

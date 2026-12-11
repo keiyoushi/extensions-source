@@ -123,7 +123,7 @@ abstract class KingComiX : KeiSource() {
         author = document.selectFirst("meta[name=author]")?.attr("content")
 
         val tags = document.select(".caTotal .tagsPost a.taxLink").map { it.text() }
-        genre = tags.joinToString(", ")
+        genres = tags
 
         thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
             ?: document.selectFirst(".entry-content img")?.attr("abs:src")

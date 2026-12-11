@@ -97,7 +97,7 @@ abstract class EbookRenta :
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".series_description p"))
             .build()
-        genre = document.select(".series-summary__genre a").takeIf { it.isNotEmpty() }?.joinToString { it.text().replace('_', ' ') }
+        genres = document.select(".series-summary__genre a").map { it.text().replace('_', ' ') }
         status = when (document.selectFirst(".series-summary__badge--complete")?.attr("data-complete")) {
             "1" -> SManga.Status.COMPLETED
             "0" -> SManga.Status.ONGOING

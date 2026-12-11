@@ -210,7 +210,7 @@ class LANraragi(
         title = archive.title
         description = if (archive.summary.isNullOrBlank()) archive.title else archive.summary
         thumbnailUrl = getThumbnailUri(archive.arcid)
-        genre = archive.tags?.replace(",", ", ")
+        genres = archive.tags?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         artist = artistName
         author = authorName
         status = SManga.Status.COMPLETED
@@ -264,7 +264,7 @@ class LANraragi(
             return defaultUrl
         }
 
-        val tag = manga.genre?.split(", ")?.find { it.startsWith(namespace) }
+        val tag = manga.genres.find { it.startsWith(namespace) }
         return tag?.substringAfter(namespace) ?: defaultUrl
     }
 

@@ -25,7 +25,7 @@ class SeriesDto(
         thumbnailUrl = "$apiBase/series/${this@SeriesDto.id}/thumbnail"
         description = this@SeriesDto.description
         author = publisherName
-        genre = this@SeriesDto.genres.joinToString()
+        genres = this@SeriesDto.genres
         status = when (this@SeriesDto.status) {
             "Continuing" -> SManga.Status.ONGOING
             "Ended" -> SManga.Status.COMPLETED

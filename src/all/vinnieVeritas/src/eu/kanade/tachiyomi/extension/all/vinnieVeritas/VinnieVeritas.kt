@@ -51,7 +51,7 @@ CCC es el nombre de la segunda ciudad mas grande que hay, no son siglas ni la ab
         } else {
             "$baseUrl/comics/CCCr000.jpg"
         }
-        manga.genre = "webcomic"
+        manga.genres = listOf("webcomic")
 
         return manga
     }

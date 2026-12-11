@@ -231,7 +231,7 @@ abstract class MangaBall :
             .data
             .mapNotNull { it.toSChapter(siteLang) }
 
-        preferences.rememberScanlators(chapters.mapNotNull { it.scanlator })
+        preferences.rememberScanlators(chapters.flatMap { it.scanlators })
 
         return chapters.filterBlacklistedScanlators(preferences.scanlatorBlacklist())
     }

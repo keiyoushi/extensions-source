@@ -68,7 +68,7 @@ class MangaDto(
         url = "$id:$nameEn"
         author = this@MangaDto.author
         description = this@MangaDto.description
-        genre = category?.joinToString()
+        genres = category.orEmpty()
         status = when (statusCode) {
             "PRG" -> SManga.Status.ONGOING
             "END" -> SManga.Status.COMPLETED

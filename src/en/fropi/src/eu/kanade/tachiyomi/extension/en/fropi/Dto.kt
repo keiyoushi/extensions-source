@@ -59,7 +59,7 @@ class SeriesDto(
             .field("Publishers", publishers)
             .altTitles(altTitles)
             .build(),
-        genre = (listOfNotNull(typeLabel(type)) + genres + tags).distinctBy { it.lowercase() }.joinToString().ifEmpty { null },
+        genres = (listOfNotNull(typeLabel(type)) + genres + tags).distinctBy { it.lowercase() },
     )
 }
 
@@ -98,7 +98,7 @@ class ChapterDto(
             title?.let { append(": $it") }
         },
         chapterNumber = number,
-        scanlator = translator,
+        scanlators = listOfNotNull(translator),
         dateUpload = Instant.tryParse(publishedAt),
         thumbnail = thumbnail?.let { SChapter.Thumbnail(it.url) },
     )

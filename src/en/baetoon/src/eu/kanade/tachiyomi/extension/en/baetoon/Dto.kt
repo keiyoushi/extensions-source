@@ -33,7 +33,7 @@ class TitleDto(
         title = this@TitleDto.title
         thumbnailUrl = coverNormal
         author = this@TitleDto.author?.takeUnless { it in PLACEHOLDER_CREATORS }
-        genre = tags.joinToString().ifEmpty { null }
+        genres = tags
         status = parseStatus(this@TitleDto.status)
     }
 }
@@ -63,7 +63,7 @@ class DetailDto(
         thumbnailUrl = coverNormal
         author = this@DetailDto.author?.takeUnless { it in PLACEHOLDER_CREATORS }
         artist = this@DetailDto.artist?.takeUnless { it in PLACEHOLDER_CREATORS }
-        genre = (listOfNotNull(type) + tags + keywords).distinct().joinToString().ifEmpty { null }
+        genres = (listOfNotNull(type) + tags + keywords).distinct()
         status = parseStatus(this@DetailDto.status)
         description = MarkdownDescription.Builder()
             .info(
@@ -94,7 +94,7 @@ class UploadDto(
         url = id
         name = chapter.title
         chapter.number.toFloatOrNull()?.let { chapterNumber = it }
-        scanlator = label
+        scanlators = listOf(label)
         dateUpload = Instant.tryParse(datetime)
     }
 }

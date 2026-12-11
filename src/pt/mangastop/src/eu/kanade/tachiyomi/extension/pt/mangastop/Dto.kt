@@ -87,7 +87,7 @@ internal class ObraDto(
                 append(alternativo)
             }
         }.ifEmpty { null }
-        genre = (generos.map { it.nome } + listOfNotNull(tipo)).joinToString()
+        genres = (generos.map { it.nome } + listOfNotNull(tipo))
         status = when (this@ObraDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

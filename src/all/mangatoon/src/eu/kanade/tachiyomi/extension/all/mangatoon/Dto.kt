@@ -24,7 +24,7 @@ class DetailDto(
         description = MarkdownDescription.Builder()
             .description(contentDescription)
             .build()
-        genre = tags.joinToString { it.name }.ifEmpty { null }
+        genres = tags.map { it.name }
         status = if (isEnd) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = imageUrl?.replace("http://", "https://")
     }

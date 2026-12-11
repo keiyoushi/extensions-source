@@ -105,7 +105,7 @@ abstract class ManhwaZone : KeiSource() {
         manga.title = document.selectFirst("h1.page-title")!!.text()
         manga.description = document.selectFirst("p.page-subtitle")?.text()
         manga.thumbnailUrl = document.selectFirst("img.aspect-\\[7\\/10\\], figure.relative img")?.attr("abs:src")
-        manga.genre = document.select("a.badge-genre").joinToString { it.text() }
+        manga.genres = document.select("a.badge-genre").map { it.text() }
 
         val statusText = document.selectFirst("span.badge-sm, span:contains(On Going), span:contains(Completed)")?.text()?.trim()
         manga.status = when (statusText?.lowercase()) {

@@ -23,7 +23,7 @@ internal fun SharedPreferences.rememberScanlators(names: List<String>) {
     edit().putStringSet(KNOWN_SCANLATORS_PREF, known + new).apply()
 }
 
-internal fun List<SChapter>.filterBlacklistedScanlators(blacklist: Set<String>): List<SChapter> = filterNot { it.scanlator?.trim()?.lowercase()?.let(blacklist::contains) == true }
+internal fun List<SChapter>.filterBlacklistedScanlators(blacklist: Set<String>): List<SChapter> = filterNot { it.scanlators.any { name -> name.trim().lowercase() in blacklist } }
 
 internal fun PreferenceScreen.addScanlatorBlacklistPreference(preferences: SharedPreferences) {
     val scanlators = preferences.knownScanlatorNames().toTypedArray()

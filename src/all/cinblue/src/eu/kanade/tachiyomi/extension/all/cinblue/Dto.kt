@@ -48,7 +48,7 @@ class BookDto(
         thumbnailUrl = images.cover?.t
         artist = tags("artist").joinToString().ifEmpty { null }
         author = artist ?: tags("group").joinToString().ifEmpty { null }
-        genre = tags("tag").joinToString().ifEmpty { null }
+        genres = tags("tag")
         description = MarkdownDescription.Builder()
             .field("Parodies", tags("parody"))
             .field("Characters", tags("character"))
@@ -65,7 +65,7 @@ class BookDto(
     fun toSChapter() = SChapter.create().apply {
         url = id.toString()
         name = "Chapter"
-        scanlator = this@BookDto.scanlator?.ifBlank { null }
+        scanlators = listOfNotNull(this@BookDto.scanlator?.ifBlank { null })
         // Seconds for the galleries the site has just fetched, milliseconds in a string for the others
         dateUpload = uploadDate?.content?.toLongOrNull()?.let { if (it < 10_000_000_000L) it * 1000 else it } ?: 0L
     }

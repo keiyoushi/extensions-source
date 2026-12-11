@@ -175,7 +175,7 @@ abstract class FuzzyDoodle : KeiSource() {
             author = (getInfo("Author") ?: getInfo("الرسام") ?: getInfo("Auteur")).removePlaceHolder()
             (getInfo("Type") ?: getInfo("النوع"))?.also { genres.add(0, it) }
         }
-        genre = genres.joinToString()
+        this.genres = genres
     }
 
     protected open fun String?.parseStatus(): SManga.Status {

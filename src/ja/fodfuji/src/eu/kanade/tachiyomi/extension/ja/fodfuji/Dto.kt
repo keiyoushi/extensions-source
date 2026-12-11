@@ -86,10 +86,10 @@ class BookDetail(
                 append("\n\nPublisher: ${publishers.joinToString { it.name }}")
             }
         }
-        genre = buildList {
+        genres = buildList {
             this@BookDetail.genres?.mapTo(this) { it.name }
             subGenres?.mapTo(this) { it.name }
-        }.joinToString()
+        }
         memo = buildJsonObject {
             put("episodeId", episodeId)
         }

@@ -177,7 +177,7 @@ abstract class OnfMangas :
             .description(document.selectFirst(".manga-description")?.textOrNull()?.takeUnless { it == "Información no completada" })
             .altTitles(document.select(".onf-alt-desktop .mal-alt-titulo").eachText(), "Nombres alternativos")
             .build()
-        genre = document.select(".genre-tag").eachText().joinToString().ifEmpty { null }
+        genres = document.select(".genre-tag").eachText()
         thumbnailUrl = document.selectFirst(".manga-poster")?.attrOrNull("abs:src")
 
         val statusText = document.selectLast(".manga-meta span")?.text().orEmpty().lowercase()

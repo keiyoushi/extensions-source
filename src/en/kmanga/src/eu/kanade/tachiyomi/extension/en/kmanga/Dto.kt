@@ -77,7 +77,7 @@ class WebTitle(
     @SerialName("thumbnail_rect_image_url") private val thumbnailRectImageUrl: String? = null,
     @SerialName("banner_image_url") private val bannerImageUrl: String? = null,
 ) {
-    fun toSManga(titleId: String, genre: String?): SManga = SManga.create().apply {
+    fun toSManga(titleId: String, genre: List<String>?): SManga = SManga.create().apply {
         url = "/title/$titleId"
         title = titleName
         author = authorText
@@ -87,7 +87,7 @@ class WebTitle(
             titleInJapanese?.takeIf { it.isNotEmpty() }?.let { append("\n\nJapanese Title: $it") }
         }
         thumbnailUrl = thumbnailImageUrl ?: bannerImageUrl ?: thumbnailRectImageUrl
-        this.genre = genre
+        this.genres = genre.orEmpty()
     }
 }
 

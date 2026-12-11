@@ -265,7 +265,7 @@ class DetailsDto(
 
         author = byAuthorRoles.sortedBy { it.priority }.distinctBy { it.staffId }.joinToString { it.name }
         artist = byArtistRoles.sortedBy { it.priority }.distinctBy { it.staffId }.joinToString { it.name }
-        genre = this@DetailsDto.genres.map { it.genreName }.joinToString()
+        genres = this@DetailsDto.genres.map { it.genreName }
         status = this@DetailsDto.publicationStatus.toStatus()
     }
 
@@ -393,15 +393,11 @@ class ChapterDto(
             if (useSourceChapterNumber) {
                 chapterNumber = this@Book.number
             }
-            scanlator = buildString {
-                append(groups.joinToString(", ") { it.title })
-
-                // Extract group tags in chapter title
-                CHAPTER_GROUP_REGEX.matchEntire(METADATA_REGEX.replace(title.trim(), ""))?.let { match ->
-                    val groupTag = match.groups[1]?.value ?: match.groups[2]?.value
-                    groupTag?.let { append(" ($it)") }
-                }
+            // Extract group tags in chapter title
+            val groupTag = CHAPTER_GROUP_REGEX.matchEntire(METADATA_REGEX.replace(title.trim(), ""))?.let { match ->
+                match.groups[1]?.value ?: match.groups[2]?.value
             }
+            scanlators = groups.map { it.title } + listOfNotNull(groupTag)
         }
 
         private fun buildChapterName(mode: String = "optional"): String {

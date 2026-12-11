@@ -96,7 +96,7 @@ abstract class MangaBab : KeiSource() {
             .parseStatus()
         author = document.selectFirst("p:contains(المؤلف)")?.selectFirst("span[class]")?.text()
             ?.trim()?.ifBlank { null }
-        genre = document.select("a[href*='genre=']").joinToString { it.text().trim() }
+        genres = document.select("a[href*='genre=']").map { it.text() }
         description = document.selectFirst(
             "article[class*='bg-background-detail'], .description, .synopsis, .about",
         )?.text()

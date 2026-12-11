@@ -69,7 +69,7 @@ class SeriesDetailsDto(
         thumbnailUrl = baseUrl.toHttpUrl().resolve(coverImage).toString(),
         author = author?.takeUnless { it == "-" },
         artist = artist?.takeUnless { it == "-" },
-        genre = listOfNotNull(type, genres?.replace(",", ", ")).joinToString().ifEmpty { null },
+        genres = listOfNotNull(type) + genres?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty(),
         status = when (status) {
             "Ongoing" -> SManga.Status.ONGOING
             "Completed" -> SManga.Status.COMPLETED

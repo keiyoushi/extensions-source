@@ -120,7 +120,7 @@ abstract class Jestful : KeiSource() {
     private fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
         author = metaValue(document, "Author")
         artist = metaValue(document, "Artist")
-        genre = document.select(".genre-tag-pill").joinToString { it.text() }
+        genres = document.select(".genre-tag-pill").map { it.text() }
         status = when (document.selectFirst(".badge-status")?.text()?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

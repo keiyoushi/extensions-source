@@ -117,7 +117,7 @@ abstract class AComics : KeiSource() {
         val article = document.selectFirst("article.common-article")!!
         with(article) {
             title = selectFirst(".page-header-with-menu h1")!!.text()
-            genre = select("p.serial-about-badges a.category").joinToString { it.text() }
+            genres = select("p.serial-about-badges a.category").map { it.text() }
             author = select("p.serial-about-authors a, p:contains(Автор оригинала)").joinToString { it.ownText().trim() }
             description = selectFirst("section.serial-about-text")?.text()
             status = if (selectFirst("p.serial-about-badges span.completed") != null) SManga.Status.COMPLETED else SManga.Status.ONGOING

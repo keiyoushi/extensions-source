@@ -73,11 +73,9 @@ class MangaDetailsDto(
         thumbnailUrl = coverUrl?.let { baseUrl.resolve(it)?.toString() }
         author = this@MangaDetailsDto.author?.takeIf { it.isNotBlank() }
         artist = this@MangaDetailsDto.artist?.takeIf { it.isNotBlank() }
-        genre = (listOfNotNull(TYPE_LABELS[type]) + genre.orEmpty().split(',').map { it.trim() })
+        genres = (listOfNotNull(TYPE_LABELS[type]) + genre.orEmpty().split(',').map { it.trim() })
             .filter { it.isNotEmpty() }
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
         status = when (this@MangaDetailsDto.status) {
             "مستمر" -> SManga.Status.ONGOING
             "مكتمل" -> SManga.Status.COMPLETED
@@ -115,11 +113,13 @@ class ChapterDto(
         chapterNumber = episodeNumber
         dateUpload = Instant.tryParse(publishDate)
         // The site's own Arabic translations, Arabic chapters from MangaDex, and English ones from MangaDex
-        scanlator = when (badgeType) {
-            "translated" -> "مترجم"
-            "arabic" -> "عربي"
-            else -> "إنجليزي"
-        }
+        scanlators = listOf(
+            when (badgeType) {
+                "translated" -> "مترجم"
+                "arabic" -> "عربي"
+                else -> "إنجليزي"
+            },
+        )
         memo = buildJsonObject {
             put("manga", mangaId)
             put("number", number)

@@ -82,9 +82,7 @@ class MangoThemeMangaDto(
         )
         thumbnailUrl = (coverImage ?: bannerImage).toAbsoluteUrl(cdnUrl)
         description = this@MangoThemeMangaDto.description?.takeIf { it.isNotBlank() }
-        genre = tags.map { it.name.trim() }
-            .takeIf { it.isNotEmpty() }
-            ?.joinToString()
+        genres = tags.map { it.name.trim() }
         status = parseStatus(statusName, statusId)
     }
 }

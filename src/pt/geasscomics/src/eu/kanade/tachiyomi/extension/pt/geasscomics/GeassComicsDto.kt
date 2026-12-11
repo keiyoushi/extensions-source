@@ -42,7 +42,7 @@ class WorkDto(
         thumbnailUrl = coverLarge ?: cover
         description = synopsis
         author = this@WorkDto.author?.takeIf { it.isNotBlank() }
-        genre = tags.joinToString()
+        genres = tags
         status = when (this@WorkDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

@@ -142,7 +142,7 @@ abstract class KeyoappV2 : KeyoappBase() {
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst("#series-desc"), keepNewlines = true)
                 .build(),
-            genre = document.select("a[href*=\"?browse&tag\"]").eachText().joinToString().ifBlank { null },
+            genres = document.select("a[href*=\"?browse&tag\"]").eachText(),
         )
     }
 

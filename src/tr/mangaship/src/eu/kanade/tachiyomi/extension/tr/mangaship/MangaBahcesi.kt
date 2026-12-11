@@ -192,7 +192,7 @@ abstract class MangaBahcesi : KeiSource() {
 
         val genres = document.select("div.manga-detail__genres a").map { it.text() }
         if (genres.isNotEmpty()) {
-            genre = genres.joinToString()
+            this.genres = genres
         }
     }
 

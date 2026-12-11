@@ -59,7 +59,7 @@ abstract class Photos18 :
                 url = link.attr("href").stripLang()
                 title = link.ownText()
                 thumbnailUrl = baseUrl + it.selectFirst(Evaluator.Tag("img"))!!.attr("src")
-                genre = cardBody.selectFirst(Evaluator.Tag("label"))!!.ownText()
+                genres = listOf(cardBody.selectFirst(Evaluator.Tag("label"))!!.ownText())
                 status = SManga.Status.COMPLETED
                 initialized = true
             }

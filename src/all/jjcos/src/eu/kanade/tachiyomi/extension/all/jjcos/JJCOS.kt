@@ -97,12 +97,10 @@ abstract class JJCOS : KeiSource() {
 
             thumbnailUrl = document.selectFirst("#post-content img, article img")?.absUrl("src")
 
-            genre = document.select(".tag-container a.tag")
+            genres = document.select(".tag-container a.tag")
                 .map { it.text().removePrefix("#").trim() }
                 .filter { it.isNotEmpty() }
                 .distinct()
-                .joinToString(", ")
-                .takeIf { it.isNotEmpty() }
 
             status = SManga.Status.COMPLETED
 

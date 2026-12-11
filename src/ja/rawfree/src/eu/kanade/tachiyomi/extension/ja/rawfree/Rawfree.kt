@@ -73,7 +73,7 @@ abstract class Rawfree : ZingBase() {
         val info = document.selectFirst(".ma-box")!!
         title = info.selectFirst("h1.name")!!.text().removeTitleSuffix()
         thumbnailUrl = info.selectFirst(".main-thumb img")?.absUrl("src")
-        genre = info.select(".genres-wrap a").joinToString { it.text() }.ifEmpty { null }
+        genres = info.select(".genres-wrap a").map { it.text() }
         status = when (info.selectFirst("h1.name + span")?.text()) {
             "OnGoing" -> SManga.Status.ONGOING
             else -> SManga.Status.UNKNOWN

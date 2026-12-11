@@ -44,7 +44,7 @@ data class HManga(
         title = this@HManga.title.display
         author = this@HManga.author
         description = filterTags("parody") + filterTags("character") + filterTags("group") + "**页数：** $numPages"
-        genre = tags.filter { it.type == "tag" }.joinToString { it.nameZH }
+        genres = tags.filter { it.type == "tag" }.map { it.nameZH }
         thumbnailUrl = "$imgUrl/$source/$mediaId"
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

@@ -34,7 +34,7 @@ class ComicData(
         title = this@ComicData.title
         artist = tagNames["artist"]?.joinToString()
         author = (tagNames["group"] ?: tagNames["artist"])?.joinToString()
-        genre = (category.map { it.name } + GENRE_TYPES.flatMap { tagNames[it].orEmpty() }).joinToString().ifEmpty { null }
+        genres = (category.map { it.name } + GENRE_TYPES.flatMap { tagNames[it].orEmpty() })
         description = MarkdownDescription.Builder()
             .rating(score?.toDoubleOrNull()?.takeIf { votes > 0 }, votes = votes)
             .info(this@ComicData.language.firstOrNull()?.name, "${imgs.size} pages")

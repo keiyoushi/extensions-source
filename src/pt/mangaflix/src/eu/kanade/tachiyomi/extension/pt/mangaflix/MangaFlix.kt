@@ -58,7 +58,7 @@ abstract class MangaFlix : KeiSource() {
                     title = item.name
                     thumbnailUrl = item.poster?.default_url
                     description = item.description
-                    genre = item.genres.mapNotNull { id -> genresList.find { it.id == id }?.name }.joinToString()
+                    genres = item.genres.mapNotNull { id -> genresList.find { it.id == id }?.name }
                     url = "/br/manga/${item._id}"
                 }
             }
@@ -104,7 +104,7 @@ abstract class MangaFlix : KeiSource() {
             title = details.name
             thumbnailUrl = details.poster?.default_url
             description = details.description
-            genre = details.genres.joinToString { it.name }
+            genres = details.genres.map { it.name }
             author = details.chapters.firstOrNull()?.owners?.firstOrNull()?.name
             status = SManga.Status.UNKNOWN
         }
@@ -115,7 +115,7 @@ abstract class MangaFlix : KeiSource() {
                 name = chapter.name?.ifBlank { null } ?: "Capítulo ${chapter.number}"
                 url = "/br/manga/${chapter._id}"
                 dateUpload = dateFormat.tryParseDateTime(chapter.iso_date, ZoneId.of("America/Sao_Paulo"))
-                scanlator = chapter.owners.joinToString(separator = ",", transform = { it.name })
+                scanlators = chapter.owners.map { it.name }
             }
         }
 
@@ -135,7 +135,7 @@ abstract class MangaFlix : KeiSource() {
         title = name
         thumbnailUrl = poster?.default_url
         description = this@toSManga.description
-        genre = this@toSManga.genres.joinToString { it.name }
+        genres = this@toSManga.genres.map { it.name }
         url = "/br/manga/$_id"
     }
 

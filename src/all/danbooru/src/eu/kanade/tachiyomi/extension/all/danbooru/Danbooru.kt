@@ -199,7 +199,7 @@ abstract class Danbooru :
         title = document.title().removeSuffix(" | Danbooru")
         author = document.select("ul.artist-tag-list a.search-tag").joinToString { it.text() }.ifEmpty { null }
         artist = author
-        genre = document.select("#tag-list ul:not(.artist-tag-list) a.search-tag").joinToString { it.text() }.ifEmpty { null }
+        genres = document.select("#tag-list ul:not(.artist-tag-list) a.search-tag").map { it.text() }
         description = MarkdownDescription.Builder()
             .field("Rating", document.selectFirst("#post-info-rating")?.ownText()?.substringAfter(": "))
             .links(listOfNotNull(source?.let { it.text() to it.absUrl("href") }), label = "Source")

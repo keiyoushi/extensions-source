@@ -193,7 +193,7 @@ abstract class LeesinComic : KeiSource() {
             manga = manga.apply {
                 title = comic.title
                 thumbnailUrl = comic.coverImage?.fixImageHost() ?: thumbnailUrl
-                genre = comic.genres.joinToString()
+                genres = comic.genres
                 author = comic.authors.joinToString().takeIf { it.isNotBlank() }
                 description = buildString {
                     comic.altTitles.takeIf { it.isNotEmpty() }

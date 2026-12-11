@@ -167,7 +167,7 @@ abstract class Gensura :
             title = titles[0]
             author = authors.ifEmpty { artists }
             artist = artists
-            genre = document.select("a[href*=/tags/]").eachText().joinToString()
+            genres = document.select("a[href*=/tags/]").eachText()
             description = buildString {
                 titles.getOrNull(1)?.let {
                     append("Alternative Titles: ", "\n", "- $it", "\n")

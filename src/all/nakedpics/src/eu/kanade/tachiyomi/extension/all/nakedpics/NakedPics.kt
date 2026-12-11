@@ -140,7 +140,7 @@ abstract class NakedPics : KeiSource() {
             title = document.selectFirst("h1[itemprop=name]")!!.text()
             author = models.joinToString { it.first }.ifEmpty { null }
             artist = channel?.text()
-            genre = document.select("$TAG_LINK:has(> i.icon-tag2-1)").joinToString { it.text() }.ifEmpty { null }
+            genres = document.select("$TAG_LINK:has(> i.icon-tag2-1)").map { it.text() }
             description = MarkdownDescription.Builder()
                 .info("${photos.size} photos")
                 .links(models, "Models")

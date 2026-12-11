@@ -156,13 +156,13 @@ abstract class Ryukomik : KeiSource() {
         thumbnailUrl = document.selectFirst("div.rk-shell img[alt=Poster], div.rk-shell div.flex-shrink-0 img")?.attr("abs:src")
         author = document.selectFirst("div.rk-shell span.text-white\\/60.truncate")?.text()?.trim()?.takeUnless { it == "-" }
 
-        genre = buildList {
+        genres = buildList {
             document.selectFirst("span.rk-chip")?.text()?.trim()?.takeIf { it.isNotBlank() }?.let(::add)
             document.select("a[href*='/genre/']").forEach {
                 val g = it.text().trim()
                 if (g.isNotBlank() && !contains(g)) add(g)
             }
-        }.joinToString()
+        }
 
         description = document.selectFirst("p.text-sm.leading-relaxed.text-white\\/70")?.text()?.trim()
 

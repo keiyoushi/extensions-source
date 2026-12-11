@@ -131,7 +131,7 @@ abstract class NarasiNinja : KeiSource() {
         thumbnailUrl = document.selectFirst(".thumb img")?.attr("abs:src")
         description = document.selectFirst(".entry-content.entry-content-single p")?.text()
         status = document.selectFirst(".infotable tr:contains(Status) td:last-child")?.text().toStatus()
-        genre = document.select(".seriestugenre a").joinToString { it.text() }
+        genres = document.select(".seriestugenre a").map { it.text() }
         author = document.selectFirst(".infotable tr:contains(Author) td:last-child")
             ?.text().takeUnless { it.isNullOrBlank() || it == "-" }
         artist = document.selectFirst(".infotable tr:contains(Artist) td:last-child")

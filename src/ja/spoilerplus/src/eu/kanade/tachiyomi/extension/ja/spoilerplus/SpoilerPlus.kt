@@ -106,7 +106,7 @@ abstract class SpoilerPlus : KeiSource() {
             "完結" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
-        genre = info.select("li.kind p.col-xs-8 a").map { it.text() }.distinct().joinToString()
+        genres = info.select("li.kind p.col-xs-8 a").map { it.text() }.distinct()
 
         // The synopsis opens with a bold "<romanized title> Raw free" line
         val paragraphs = info.select("div.detail-content > p:not(.shortened)")

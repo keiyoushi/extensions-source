@@ -106,7 +106,7 @@ abstract class Astratoons : KeiSource() {
             synopsis.select("> div").remove()
             MarkdownDescription.Builder().description(synopsis).build()
         }
-        genre = document.select("h1 ~ div a[href*='genero=']").joinToString { it.text() }
+        genres = document.select("h1 ~ div a[href*='genero=']").map { it.text() }
         val labels = document.select("div:has(+ h1) span.etiqueta").map { it.text().lowercase() }
         status = when {
             "em andamento" in labels || "em dia" in labels -> SManga.Status.ONGOING

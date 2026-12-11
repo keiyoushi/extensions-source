@@ -67,7 +67,7 @@ class Story(
             author = this@Story.author?.takeUnless { it.isBlank() }
             artist = this@Story.artist?.takeUnless { it.isBlank() }
             description = this@Story.description?.let { htmlToText(it) }
-            genre = this@Story.genres?.joinToString { it.name }
+            genres = this@Story.genres?.map { it.name }.orEmpty()
             status = parseStatus(this@Story.status)
             memo = buildJsonObject {
                 this@Story.genres?.firstOrNull()?.slug?.let { put("genreSlug", it) }

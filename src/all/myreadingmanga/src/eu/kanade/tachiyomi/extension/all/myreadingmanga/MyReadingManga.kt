@@ -163,7 +163,7 @@ abstract class MyReadingManga : KeiSource() {
         title = cleanTitle(document.selectFirst("h1")?.text() ?: "")
         author = cleanAuthor(document.selectFirst("h1")?.text() ?: "")
         artist = author
-        genre = document.select(".entry-header p a[href*=genre], [href*=tag], span.entry-categories a").joinToString { it.text() }
+        genres = document.select(".entry-header p a[href*=genre], [href*=tag], span.entry-categories a").map { it.text() }
         val basicDescription = document.selectFirst("h1")?.text()
         // too troublesome to achieve 100% accuracy assigning scanlator group during chapterListParse
         val scanlatedBy = document.selectFirst(".entry-terms:has(a[href*=group])")

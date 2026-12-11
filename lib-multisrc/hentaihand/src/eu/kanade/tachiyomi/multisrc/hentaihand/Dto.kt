@@ -113,7 +113,7 @@ class MangaDto(
     fun toSMangaDetails() = toSManga().also { manga ->
         manga.artist = artists?.toNames()
         manga.author = authors?.toNames() ?: manga.artist
-        manga.genre = listOfNotNull(tags, relationships).flatten().toNames()
+        manga.genres = listOfNotNull(tags, relationships).flatten().map { it.name }
         manga.status = when (status) {
             "complete" -> SManga.Status.COMPLETED
             "ongoing" -> SManga.Status.ONGOING

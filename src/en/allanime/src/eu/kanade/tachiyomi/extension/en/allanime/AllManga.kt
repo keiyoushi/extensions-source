@@ -199,7 +199,7 @@ abstract class AllManga :
 
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val related = manga.memo["relatedMangas"]?.parseAs<List<Related>>().orEmpty()
-        val genres = manga.genre?.split(", ").orEmpty().filter { it in genreList }
+        val genres = manga.genres.filter { it in genreList }
         val fewerGenres = genres.shuffled().take(genres.size / 2)
 
         if (related.isEmpty() && genres.isEmpty()) return emptyList()

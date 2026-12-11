@@ -78,7 +78,7 @@ abstract class ComicHubFree : KeiSource() {
             description = seriesDescriptionElement?.text()
             thumbnailUrl = image?.imageAttr()
             author = authorElement?.textOrNull()
-            genre = genreElements?.takeIf { it.isNotEmpty() }?.joinToString { it.text() }
+            genres = genreElements?.map { it.text() }.orEmpty()
             status = parseStatus(statusElement?.text().orEmpty())
         }
     }

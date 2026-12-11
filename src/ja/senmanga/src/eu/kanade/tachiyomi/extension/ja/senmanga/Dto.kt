@@ -30,7 +30,7 @@ class SeriesDto(
         this.url = slug
         this.thumbnailUrl = cover
         this.description = this@SeriesDto.description
-        this.genre = this@SeriesDto.genre
+        this.genres = this@SeriesDto.genre?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         this.status = parseStatus(this@SeriesDto.status)
     }
 

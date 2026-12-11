@@ -89,7 +89,7 @@ class TitleDto(
     fun toSManga(
         thumbnailUrl: String?,
         authors: String?,
-        genres: String?,
+        genres: List<String>,
     ) = SManga.create().apply {
         url = oid
         title = name
@@ -97,10 +97,8 @@ class TitleDto(
         author = authors
         artist = authors
         description = summary.joinToString("\n").takeIf { it.isNotEmpty() }
-        genre = listOfNotNull(
-            styleOrigin?.replace('-', ' ')?.replaceFirstChar { it.uppercase() },
-            genres,
-        ).filter { it.isNotBlank() }.joinToString()
+        this.genres = (listOfNotNull(styleOrigin?.replace('-', ' ')?.replaceFirstChar { it.uppercase() }) + genres)
+            .filter { it.isNotBlank() }
         status = when (releaseStatus?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

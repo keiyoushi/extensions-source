@@ -172,7 +172,7 @@ abstract class ViHentai :
         setUrlWithoutDomain(manga.url)
         title = document.selectFirst("span.grow.text-lg")!!.text()
         author = document.selectFirst("a[href*=/tac-gia/]")?.text()
-        genre = document.select("div.mt-2.flex.flex-wrap.gap-1 a[href*=/the-loai/]").joinToString { it.text() }
+        genres = document.select("div.mt-2.flex.flex-wrap.gap-1 a[href*=/the-loai/]").map { it.text() }
         thumbnailUrl = document.selectFirst("div.cover-frame div.cover, div.cover-frame")?.extractBackgroundImage()
         description = document.selectFirst("div.mg-plot [x-ref=content]")
             ?.wholeText()

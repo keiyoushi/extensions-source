@@ -19,7 +19,7 @@ class CategoryDto(
         title = manga.title
         thumbnailUrl = manga.thumbnailUrl
         // A heroine's category sits in her series' one, a theme's in "Porno Hentai"
-        genre = embedded.up.first().name.removeSuffix(" Hentai")
+        genres = listOf(embedded.up.first().name.removeSuffix(" Hentai"))
         description = MarkdownDescription.Builder()
             .field("Images", count.toString())
             // The site's descriptions end with the shortcode of its ad block

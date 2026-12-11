@@ -89,10 +89,8 @@ abstract class Piescans : KeiSource() {
         title = document.selectFirst("h1.kp-title")!!.ownText()
         thumbnailUrl = document.selectFirst(".kp-poster img")?.fullSize()
         val type = document.selectFirst(".kp-badge-type")?.text()?.substringBefore('·')?.trim()
-        genre = (listOfNotNull(type) + document.select(".kp-meta-genres a.kp-genre-pill").map { it.text() })
+        genres = (listOfNotNull(type) + document.select(".kp-meta-genres a.kp-genre-pill").map { it.text() })
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
         status = when {
             document.selectFirst(".kp-meta-badges .status.publishing") != null -> SManga.Status.ONGOING
             document.selectFirst(".kp-meta-badges .status.finished") != null -> SManga.Status.COMPLETED

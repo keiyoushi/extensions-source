@@ -47,7 +47,7 @@ class EntryDto(
         url = path
         title = this@EntryDto.title.t.trim().removeSuffix(SERIES_SUFFIX).trim()
         thumbnailUrl = thumbnail?.url?.toOriginalSize()
-        genre = labels.filter { it != seriesLabel }.joinToString().ifEmpty { null }
+        genres = labels.filter { it != seriesLabel }
     }
 
     // "<full title> <Arabic title>. التصنيف: <genres>. القصة: <story>", then a link to the chapters

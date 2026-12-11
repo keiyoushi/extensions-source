@@ -59,7 +59,7 @@ class ProjectDetailsDto(
         thumbnailUrl = coverImage
         author = authors.joinToString { it.name }.ifBlank { null }
         artist = artists.joinToString { it.name }.ifBlank { null }
-        genre = genders.joinToString { it.name }.ifBlank { null }
+        genres = genders.map { it.name }
         status = when (this@ProjectDetailsDto.status) {
             "ACTIVE", "UP_TO_DATE" -> SManga.Status.ONGOING
             "FINISHED" -> SManga.Status.COMPLETED

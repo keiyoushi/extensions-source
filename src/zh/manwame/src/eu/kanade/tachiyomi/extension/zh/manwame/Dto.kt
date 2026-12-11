@@ -24,7 +24,7 @@ class ComicDto(
         title = name
         thumbnailUrl = image.ifEmpty { null }
         author = this@ComicDto.author.takeIf { it.isNotEmpty() && it != "未知" }
-        genre = themes.joinToString { it.name }.ifEmpty { null }
+        genres = themes.map { it.name }
         status = when (state) {
             1 -> SManga.Status.ONGOING
             2 -> SManga.Status.COMPLETED

@@ -66,9 +66,8 @@ class SeriesDto(
         thumbnailUrl = info.image?.replace(RESIZED_IMAGE_REGEX, "$1")
         author = info.author?.name
         this.artist = artist
-        genre = (listOf(path.split('/')[1].replaceFirstChar { it.uppercase() }) + tags)
+        genres = (listOf(path.split('/')[1].replaceFirstChar { it.uppercase() }) + tags)
             .distinctBy { it.lowercase() }
-            .joinToString()
         status = when (info.creativeWorkStatus) {
             "ongoing" -> SManga.Status.ONGOING
             "complete" -> SManga.Status.COMPLETED

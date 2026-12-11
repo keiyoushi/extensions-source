@@ -138,8 +138,8 @@ abstract class RagnaScans : KeiSource() {
 
         val metaRows = document.select(".meta-table .meta-row")
 
-        genre = metaRows.find { it.selectFirst(".meta-label")?.text()?.lowercase()?.contains("género") == true }
-            ?.select(".meta-value a")?.joinToString { it.text() }
+        genres = metaRows.find { it.selectFirst(".meta-label")?.text()?.lowercase()?.contains("género") == true }
+            ?.select(".meta-value a")?.map { it.text() }.orEmpty()
 
         val statusText = metaRows.find { it.selectFirst(".meta-label")?.text()?.lowercase()?.contains("estado") == true }
             ?.selectFirst(".meta-value")?.text()?.lowercase()

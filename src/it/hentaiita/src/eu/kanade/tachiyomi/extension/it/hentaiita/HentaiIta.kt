@@ -116,9 +116,9 @@ abstract class HentaiIta : KeiSource() {
         manga.apply {
             title = post.plainTitle
             post.thumbnail?.let { thumbnailUrl = it }
-            genre = post.terms
+            genres = post.terms
                 .filter { it.slug !in HIDDEN_GENRES }
-                .joinToString { it.plainName }
+                .map { it.plainName }
             description = synopsis(post.contentText)
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

@@ -88,7 +88,7 @@ abstract class IRovedOut : KeiSource() {
         author = authorName
         artist = authorName
         description = seriesDescription
-        genre = seriesGenre
+        genres = listOf(seriesGenre)
         status = SManga.Status.ONGOING
         initialized = true
     }

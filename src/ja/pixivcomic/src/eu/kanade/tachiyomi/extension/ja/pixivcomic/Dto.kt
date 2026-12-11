@@ -104,7 +104,7 @@ class OfficialWork(
             }
         }
         author = this@OfficialWork.author
-        genre = categories?.joinToString { it.name } + tags?.joinToString { it.name }
+        genres = categories?.map { it.name }.orEmpty() + tags?.map { it.name }.orEmpty()
         thumbnailUrl = image?.mainBig
     }
 }

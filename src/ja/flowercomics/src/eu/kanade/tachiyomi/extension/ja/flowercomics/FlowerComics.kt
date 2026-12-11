@@ -86,7 +86,7 @@ abstract class FlowerComics :
             title = document.selectFirst("h1")!!.text()
             author = document.select("a[href^=/author/] p").joinToString { it.text() }
             description = document.selectFirst("div.whitespace-pre-wrap p")?.text()
-            genre = document.select("ul[aria-label=ジャンルタグ一覧] p").joinToString { it.text() }
+            genres = document.select("ul[aria-label=ジャンルタグ一覧] p").map { it.text() }
             thumbnailUrl = document.selectFirst("section img.object-cover")?.absUrl("src")
             val statusText = document.select("div.bg-main-blue p").text()
             status = when {

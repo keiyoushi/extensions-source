@@ -152,11 +152,9 @@ abstract class VinaHentai : KeiSource() {
             .joinToString()
             .ifEmpty { null }
 
-        genre = document.select("a[href^=/genres/]")
+        genres = document.select("a[href^=/genres/]")
             .map { it.text() }
             .filter { !it.startsWith("+") }
-            .joinToString()
-            .ifEmpty { null }
 
         thumbnailUrl = document.selectFirst("img[alt*=Bìa]")?.absUrl("src")
             ?: document.selectFirst("img[src*=story-images]")?.absUrl("src")

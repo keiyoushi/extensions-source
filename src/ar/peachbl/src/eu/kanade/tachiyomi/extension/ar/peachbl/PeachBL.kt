@@ -108,7 +108,7 @@ abstract class PeachBL : KeiSource() {
             val value = row.selectFirst(".wt-detail-val") ?: return@mapNotNull null
             key to value
         }.toMap()
-        genre = details["التصنيفات"]?.select("a")?.eachText()?.joinToString()
+        genres = details["التصنيفات"]?.select("a")?.eachText().orEmpty()
         artist = details["الرسّام"]?.text()
         author = details["الكاتب"]?.text()
         status = when (details["الحالة"]?.text()?.lowercase()) {

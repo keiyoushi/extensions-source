@@ -38,11 +38,11 @@ class Comic(
         thumbnailUrl = posterThumbnailUrl
         author = authors.joinToString().ifEmpty { null }
         artist = author
-        genre = buildList {
+        genres = buildList {
             this@Comic.genres.mapTo(this, Name::toString)
             add("Rating: $ageRating")
             if (isSuperHighQualitySupported) add("HD")
-        }.joinToString()
+        }
         status = when {
             isCompleted -> SManga.Status.COMPLETED
             !isHiatus -> SManga.Status.ONGOING

@@ -252,11 +252,11 @@ abstract class MadaraBase : KeiSource() {
             val slug = path.trimEnd('/').substringAfterLast('/').takeIf(String::isNotEmpty) ?: return@mapNotNull null
             GenreRoute(element.text(), slug, path)
         }
-        genre = buildList {
+        this.genres = buildList {
             addAll(genres.map(GenreRoute::name))
             addAll(document.select(mangaDetailsSelectorTag).eachText())
             document.selectFirst(seriesTypeSelector)?.text()?.takeIf(String::isNotEmpty)?.let(::add)
-        }.distinctBy(String::lowercase).joinToString().ifBlank { null }
+        }.distinctBy(String::lowercase)
         memo = mangaMemo(
             path = mangaPath,
             genres = genres,

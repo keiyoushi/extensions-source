@@ -447,9 +447,8 @@ class MangaDex(
             author = relationships.names(AUTHOR)
             artist = relationships.names(ARTIST)
             status = getPublicationStatus(attr, volumes)
-            genre = genreList
+            genres = genreList
                 .filter(String::isNotEmpty)
-                .joinToString()
         }
     }
 
@@ -547,7 +546,7 @@ class MangaDex(
                 .ifEmpty { "Oneshot" }
                 .removeEntities(),
             dateUpload = Instant.tryParse(attr.publishAt),
-            scanlator = languagePrefix + unavailablePrefix + credits,
+            scanlators = listOf(languagePrefix + unavailablePrefix + credits),
         ).apply {
             if (attr.isUnavailable) memo = buildJsonObject { put(MEMO_UNAVAILABLE, true) }
         }

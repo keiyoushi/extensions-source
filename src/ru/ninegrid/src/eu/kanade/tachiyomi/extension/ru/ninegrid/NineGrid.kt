@@ -136,7 +136,7 @@ abstract class NineGrid :
                             .replace(ANNUAL_REGEX, "1000.")
                             .toFloatOrNull() ?: -1f
                         dateUpload = Instant.tryParse(t.createdAt)
-                        scanlator = teamLabel
+                        scanlators = t.teamNames
                     },
                 )
             }

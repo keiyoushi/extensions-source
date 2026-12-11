@@ -55,7 +55,7 @@ class WebTitle(
     @SerialName("new_episode_update_cycle_text") private val newEpisodeUpdateCycleText: String?,
     @SerialName("thumbnail_image_url") private val thumbnailImageUrl: String?,
 ) {
-    fun toSManga(genres: String?): SManga = SManga.create().apply {
+    fun toSManga(genres: List<String>): SManga = SManga.create().apply {
         url = titleId.toString().padStart(5, '0')
         title = titleName
         author = authorText
@@ -63,7 +63,7 @@ class WebTitle(
             introductionText?.let { append(it) }
             newEpisodeUpdateCycleText?.let { append("\n\n$it") }
         }
-        genre = genres
+        this.genres = genres
         thumbnailUrl = thumbnailImageUrl
     }
 }

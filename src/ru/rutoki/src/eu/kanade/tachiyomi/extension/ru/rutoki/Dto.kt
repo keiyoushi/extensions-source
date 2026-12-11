@@ -40,7 +40,7 @@ class LatestItem(
         url = uri,
         title = title,
         thumbnailUrl = posterUri,
-        genre = genres.joinToString { it[1].string }.ifEmpty { null },
+        genres = genres.map { it[1].string },
     )
 }
 

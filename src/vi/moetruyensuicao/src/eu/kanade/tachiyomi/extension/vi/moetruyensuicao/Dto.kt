@@ -38,7 +38,7 @@ class MangaItem(
         thumbnailUrl = coverUrl ?: cover
         author = this@MangaItem.author
         description = this@MangaItem.description
-        genre = this@MangaItem.genres?.joinToString { it.name }
+        genres = this@MangaItem.genres?.map { it.name }.orEmpty()
         status = parseStatus(this@MangaItem.status)
     }
 }
@@ -73,7 +73,7 @@ class ChapterItem(
             ?: throw IllegalArgumentException("Chapter name missing")
         chapterNumber = this@ChapterItem.number?.toFloat() ?: 0F
         dateUpload = date?.let { Instant.parseOrNull(it)?.toEpochMilliseconds() } ?: 0L
-        scanlator = groupName
+        scanlators = listOfNotNull(groupName)
     }
 }
 

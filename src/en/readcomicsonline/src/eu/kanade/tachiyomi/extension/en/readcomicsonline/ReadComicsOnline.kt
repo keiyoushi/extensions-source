@@ -84,7 +84,7 @@ abstract class ReadComicsOnline : MMRCMS() {
                 else -> SManga.Status.UNKNOWN
             }
         }
-        genre = document.select("dl div:contains(Genres:) a").joinToString { it.text() }
+        genres = document.select("dl div:contains(Genres:) a").map { it.text() }
         author = document.select("div:has(span:contains(Author:)) > a").joinToString { it.text() }
     }
 

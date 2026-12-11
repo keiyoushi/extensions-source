@@ -68,7 +68,7 @@ abstract class HComic : KeiSource() {
             url = sManga.url
             name = sManga.title
             dateUpload = sManga.memo["timestamp"]!!.long
-            scanlator = sManga.memo["category"]!!.string
+            scanlators = listOf(sManga.memo["category"]!!.string)
             memo = sManga.memo
         }
 

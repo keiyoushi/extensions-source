@@ -106,7 +106,7 @@ abstract class OmniscientScan : KeiSource() {
         url = mangaUrl
         title = selectFirst("h1.fx-title")!!.text()
         thumbnailUrl = selectFirst(".fx-cover img.cover")?.absUrl("src")
-        genre = detail("Género")?.split(",")?.mapNotNull { it.trim().ifEmpty { null } }?.joinToString()?.ifEmpty { null }
+        genres = detail("Género")?.split(",")?.mapNotNull { it.trim().ifEmpty { null } }.orEmpty()
         status = selectFirst(".fx-dl div:has(dt:containsOwn(Estado)) .ok")?.let {
             when {
                 it.hasClass("end") -> SManga.Status.COMPLETED
@@ -133,7 +133,7 @@ abstract class OmniscientScan : KeiSource() {
             name = if (locked) "🔒 $chapterName" else chapterName
             chapterNumber = element.attr("data-number").toFloatOrNull() ?: -1f
             dateUpload = DATE_FORMAT.tryParseDate(element.selectFirst(".chapter-date")?.attr("title"))
-            scanlator = element.selectFirst(".chapter-by")?.text()?.removePrefix("◈")?.trim()?.ifEmpty { null }
+            scanlators = listOfNotNull(element.selectFirst(".chapter-by")?.text()?.removePrefix("◈")?.trim()?.ifEmpty { null })
             if (locked) memo = buildJsonObject { put("locked", true) }
         }
     }

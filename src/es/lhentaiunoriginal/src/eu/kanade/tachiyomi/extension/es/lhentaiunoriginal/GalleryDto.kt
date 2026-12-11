@@ -22,7 +22,7 @@ class GalleryDto(
     fun toSManga(baseUrl: String, info: String?) = SManga.create().apply {
         title = this@GalleryDto.title
         author = this@GalleryDto.author?.takeUnless { it == UNKNOWN_AUTHOR }
-        genre = this@GalleryDto.genres.joinToString().ifEmpty { null }
+        genres = this@GalleryDto.genres
         status = if (this@GalleryDto.status == "Completed") SManga.Status.COMPLETED else SManga.Status.UNKNOWN
         thumbnailUrl = coverUrl?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         description = MarkdownDescription.Builder()

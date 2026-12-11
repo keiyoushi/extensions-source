@@ -35,7 +35,7 @@ fun MangaDto.toSManga(): SManga = SManga.create().apply {
     url = "/manga/$slug"
     thumbnailUrl = cardImage
     author = this@toSManga.author.takeIf(String::isNotEmpty)
-    genre = (listOf(genreName) + tags).filter(String::isNotEmpty).joinToString().takeIf(String::isNotEmpty)
+    genres = (listOf(genreName) + tags).filter(String::isNotEmpty)
     description = MarkdownDescription.Builder()
         .info(year)
         .description(this@toSManga.description)

@@ -42,7 +42,7 @@ class MangaDto(
         title = this@MangaDto.title
         thumbnailUrl = this@MangaDto.imageUrl
         author = this@MangaDto.authors.joinToString("，") { it.name }
-        genre = this@MangaDto.categories.map(ItemDto::name).plus(warnings).joinToString()
+        genres = this@MangaDto.categories.map(ItemDto::name).plus(warnings)
         description = this@MangaDto.description
         status = when (this@MangaDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
@@ -68,7 +68,7 @@ class ChapterDto(
             "book" -> "第 ${this@ChapterDto.serial} 卷"
             else -> this@ChapterDto.serial
         }
-        scanlator = "${this@ChapterDto.size}P"
+        scanlators = listOf("${this@ChapterDto.size}P")
         dateUpload = Instant.parse(this@ChapterDto.dateCreated).toEpochMilliseconds()
         chapterNumber = this@ChapterDto.serial.toFloatOrNull() ?: -1f
     }

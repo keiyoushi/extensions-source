@@ -71,11 +71,11 @@ class SeriesDetailsDto(
             .altTitles(altTitle?.split(" · ").orEmpty(), label = "Alternatif Adlar")
             .links(listOfNotNull(sourceCredit?.let { it.name to it.url }), label = "Kaynak")
             .build()
-        genre = buildList {
+        genres = buildList {
             type?.let { add(it.replaceFirstChar(Char::uppercase)) }
             formatTags.mapTo(this) { it.label }
             categories.mapTo(this) { it.name }
-        }.joinToString()
+        }
         status = when (this@SeriesDetailsDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -118,7 +118,7 @@ class ChapterDto(
         name = if (seriesIsAi || isAiTranslated) "$title AI" else title
         chapterNumber = sortNumber
         dateUpload = DATE_FORMAT.tryParseDateTime(createdAt, TIME_ZONE)
-        scanlator = group
+        scanlators = listOfNotNull(group)
     }
 }
 

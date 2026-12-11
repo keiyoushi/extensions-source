@@ -87,7 +87,7 @@ class MangaDetailDto(
         thumbnailUrl = images.coverUrl
         status = parseStatus(this@MangaDetailDto.status?.name)
         author = this@MangaDetailDto.author?.takeIf { it.isNotBlank() && it != "Đang cập nhật" }
-        genre = (categories + tags).map { it.name }.distinct().joinToString().ifEmpty { null }
+        genres = (categories + tags).map { it.name }.distinct()
         description = this@MangaDetailDto.description
             ?.let { Jsoup.parseBodyFragment(it).text() }
     }

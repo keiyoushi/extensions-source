@@ -108,7 +108,7 @@ abstract class StashApp :
                 name = "Chapter"
                 dateUpload = Instant.tryParse(gallery.createdAt)
                 chapterNumber = 1f
-                scanlator = gallery.photographer?.takeIf(String::isNotBlank)
+                scanlators = listOfNotNull(gallery.photographer?.takeIf(String::isNotBlank))
             },
         )
     }

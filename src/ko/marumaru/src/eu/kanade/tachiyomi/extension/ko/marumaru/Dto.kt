@@ -46,7 +46,7 @@ class WorkDto(
             .info(platform)
             .description(synopsis)
             .build()
-        genre = this@WorkDto.genres?.joinItems(GENRE_SEPARATOR)
+        genres = this@WorkDto.genres?.splitItems(GENRE_SEPARATOR).orEmpty()
         status = when (this@WorkDto.status) {
             "SERIALIZING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED
@@ -55,10 +55,12 @@ class WorkDto(
         }
     }
 
-    private fun String.joinItems(separator: Regex) = split(separator)
+    private fun String.splitItems(separator: Regex) = split(separator)
         .map { it.trim() }
         .filter { it.isNotEmpty() }
         .distinct()
+
+    private fun String.joinItems(separator: Regex) = splitItems(separator)
         .joinToString()
         .ifEmpty { null }
 

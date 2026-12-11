@@ -63,7 +63,7 @@ class MangaDetailsDto(
             this@MangaDetailsDto.description,
             alternativeTitle?.let { "Alternative Names: $it" },
         ).joinToString("\n\n").ifEmpty { null }
-        genre = this@MangaDetailsDto.genres.joinToString { it.name }.ifEmpty { null }
+        genres = this@MangaDetailsDto.genres.map { it.name }
         status = when (this@MangaDetailsDto.status) {
             1 -> SManga.Status.ONGOING
             2 -> SManga.Status.COMPLETED

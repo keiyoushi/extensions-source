@@ -133,11 +133,9 @@ abstract class YellowNote :
         author = header.select("a[href^=/model/], a[href^=/user-amateurs/]")
             .joinToString { it.text() }
             .ifEmpty { null }
-        genre = header.select("a[href^=/photo-series/]:not([href*=?]), a[href*=?filter=], a[href^=/photos/tag/]")
+        genres = header.select("a[href^=/photo-series/]:not([href*=?]), a[href*=?filter=], a[href^=/photos/tag/]")
             .map { it.text().removePrefix("#") }
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
         description = MarkdownDescription.Builder()
             .info(header.select("span").map { it.ownText() }.firstOrNull(mediaCountRegex::matches))
             .build()

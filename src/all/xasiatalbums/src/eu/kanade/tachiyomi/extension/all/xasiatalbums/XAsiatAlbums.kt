@@ -149,7 +149,7 @@ abstract class XAsiatAlbums : KeiSource() {
                 ?.attr("content").orEmpty()
             thumbnailUrl = document.selectFirst("meta[property=og:image]")
                 ?.attr("content")
-            genre = getTags(document).joinToString()
+            genres = getTags(document)
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }

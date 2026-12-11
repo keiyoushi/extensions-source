@@ -34,7 +34,7 @@ class EntryDto(
         url = this@EntryDto.url
         title = this@EntryDto.title
         thumbnailUrl = cover
-        genre = tags.joinToString().ifEmpty { null }
+        genres = tags
         description = MarkdownDescription.Builder()
             .description(synopsis)
             .altTitles(this@EntryDto.altTitles)

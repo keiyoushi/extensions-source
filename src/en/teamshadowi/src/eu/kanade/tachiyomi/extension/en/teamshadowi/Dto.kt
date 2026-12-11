@@ -34,7 +34,7 @@ class Series(
             else -> SManga.Status.UNKNOWN
         }
         description = this@Series.description
-        genre = this@Series.genres?.joinToString()
+        genres = this@Series.genres.orEmpty()
     }
 }
 

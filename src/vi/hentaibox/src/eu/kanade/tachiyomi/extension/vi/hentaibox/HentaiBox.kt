@@ -120,7 +120,7 @@ abstract class HentaiBox : KeiSource() {
         title = selectFirst(".detail-head h1")!!.text()
         thumbnailUrl = selectFirst(".detail-cover img")?.absUrl("src")
         author = fact("Tác giả")?.takeUnless { it == UNKNOWN_AUTHOR }
-        genre = select(".detail-head a.chip").joinToString { it.text() }.ifEmpty { null }
+        genres = select(".detail-head a.chip").map { it.text() }
         status = when (selectFirst(".detail-head .pill")?.text()?.lowercase()) {
             "đang tiến hành" -> SManga.Status.ONGOING
             "hoàn thành" -> SManga.Status.COMPLETED

@@ -47,7 +47,7 @@ class SeriesDto(
         thumbnailUrl = coverUrl
         author = this@SeriesDto.author?.trim()?.ifEmpty { null }
         artist = this@SeriesDto.artist?.trim()?.ifEmpty { null }
-        genre = (listOfNotNull(TYPE_LABELS[type]) + this@SeriesDto.genres).distinct().joinToString().ifEmpty { null }
+        genres = (listOfNotNull(TYPE_LABELS[type]) + this@SeriesDto.genres).distinct()
         status = when (this@SeriesDto.status) {
             "ongoing", "current" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

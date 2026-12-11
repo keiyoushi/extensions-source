@@ -174,9 +174,8 @@ abstract class ZinMangaArt : KeiSource() {
                     .toJsonElement(),
             )
         }
-        genre = document.select(".tab-summary .genres-content a")
-            .joinToString { it.text() }
-            .ifEmpty { null }
+        genres = document.select(".tab-summary .genres-content a")
+            .map { it.text() }
 
         status = when (document.selectFirst(".post-status .post-content_item:has(.summary-heading h5:containsOwn(Status)) .summary-content")?.text()?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING

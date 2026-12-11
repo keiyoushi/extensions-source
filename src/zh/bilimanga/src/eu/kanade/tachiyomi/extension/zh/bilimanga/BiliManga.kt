@@ -254,7 +254,7 @@ abstract class BiliManga :
             "已完結" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
-        genre = (document.select(".tag-small").map(Element::text) + extra).joinToString()
+        genres = (document.select(".tag-small").map(Element::text) + extra)
         initialized = true
     }
 
@@ -296,7 +296,7 @@ abstract class BiliManga :
     private fun Elements.toChapters(volume: String? = null) = mapIndexed { index, element ->
         SChapter.create().apply {
             name = element.text().toHalfWidthDigits()
-            scanlator = volume
+            scanlators = listOfNotNull(volume)
             val url = element.absUrl("href").takeUnless("javascript:cid(1)"::equals)
             setUrlWithoutDomain(url ?: neighbourUrl(index, this@toChapters))
         }

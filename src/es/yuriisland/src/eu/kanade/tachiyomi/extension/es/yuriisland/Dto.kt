@@ -31,7 +31,7 @@ class WorkDto(
         url = id,
         title = this@WorkDto.title,
         description = this@WorkDto.description,
-        genre = (listOf(type) + genres).joinToString(),
+        genres = listOf(type) + genres,
         status = parseStatus(this@WorkDto.status),
         author = this@WorkDto.author,
         thumbnailUrl = "$baseUrl/api/media/$coverId",

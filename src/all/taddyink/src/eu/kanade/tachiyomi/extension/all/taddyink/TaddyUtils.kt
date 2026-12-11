@@ -11,7 +11,6 @@ object TaddyUtils {
         val sssDescription = comicObj.description
         val genres = comicObj.genres.orEmpty()
             .mapNotNull { genreMap[it] }
-            .joinToString()
 
         val creators = comicObj.creators
             ?.mapNotNull { it.name }
@@ -28,7 +27,7 @@ object TaddyUtils {
             description = sssDescription
             this.thumbnailUrl = thumbnailUrl
             status = SManga.Status.ONGOING
-            genre = genres
+            this.genres = genres
         }
     }
 

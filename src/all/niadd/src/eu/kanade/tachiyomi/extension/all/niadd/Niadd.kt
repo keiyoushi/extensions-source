@@ -149,7 +149,7 @@ abstract class Niadd : KeiSource() {
             title = document.selectFirst("h1.book-headline-name")!!.text()
             author = info?.select("a[href*=author=]")?.eachText()?.joinToString()?.ifEmpty { null }
             artist = info?.select("a[href*=artist=]")?.eachText()?.joinToString()?.ifEmpty { null }
-            genre = document.select("div.bookside-general-cell [itemprop=genre]").eachText().joinToString().ifEmpty { null }
+            genres = document.select("div.bookside-general-cell [itemprop=genre]").eachText()
             status = when (document.selectFirst("span.book-status")?.text()?.lowercase()?.removeSurrounding("(", ")")) {
                 in ONGOING_STATUSES -> SManga.Status.ONGOING
                 in COMPLETED_STATUSES -> SManga.Status.COMPLETED

@@ -153,13 +153,13 @@ abstract class Yanmaga :
             SManga.create().apply {
                 if (isGravure) {
                     title = document.selectFirst(".detail-header-title")!!.text()
-                    genre = document.select(".ga-tag").joinToString { it.text() }
+                    genres = document.select(".ga-tag").map { it.text() }
                     thumbnailUrl = document.selectFirst(".detail-header-image img")?.absUrl("src")?.toThumbnail()
                 } else {
                     title = document.selectFirst(".detailv2-outline-title")!!.text()
                     author = document.select(".detailv2-outline-author-item a").joinToString { it.text() }
                     description = document.selectFirst(".detailv2-description")?.textOrNull()
-                    genre = document.select(".detailv2-tag .ga-tag").joinToString { it.text() }
+                    genres = document.select(".detailv2-tag .ga-tag").map { it.text() }
                     thumbnailUrl = document.selectFirst(".detailv2-thumbnail-image img")?.absUrl("src")?.toThumbnail()
                     status = if (document.selectFirst(".detailv2-link-note") != null) {
                         SManga.Status.ONGOING

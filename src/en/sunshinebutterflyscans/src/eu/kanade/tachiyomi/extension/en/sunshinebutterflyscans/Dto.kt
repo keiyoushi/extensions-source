@@ -33,7 +33,7 @@ class EntryDto(
                 append(altName)
             }
         }
-        genre = projectTags.nonEmpty()?.replace(",", ", ")
+        genres = projectTags.split(",").map { it.trim() }.filter { it.isNotEmpty() }
         status = projectStatus.toStatus()
         author = projectAuthor.nonEmpty()
         artist = projectArtist.nonEmpty()

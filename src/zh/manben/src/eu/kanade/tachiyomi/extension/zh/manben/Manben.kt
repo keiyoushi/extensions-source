@@ -115,8 +115,8 @@ abstract class Manben : KeiSource() {
         thumbnailUrl = details.selectFirst("img.cover")?.absUrl("src")
         author = fields.firstOrNull { it.text().startsWith("作者") }?.wholeText()?.substringAfter('：')
             ?.split(AUTHOR_SEPARATOR)?.filter { it.isNotBlank() }?.joinToString()?.ifEmpty { null }
-        genre = fields.firstOrNull { it.text().startsWith("类型") }?.text()?.substringAfter('：')
-            ?.split('/')?.map { it.trim() }?.filter { it.isNotEmpty() }?.joinToString()?.ifEmpty { null }
+        genres = fields.firstOrNull { it.text().startsWith("类型") }?.text()?.substringAfter('：')
+            ?.split('/')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("div.detailContent > p")?.text())
             .build()
@@ -129,7 +129,7 @@ abstract class Manben : KeiSource() {
                 SChapter.create().apply {
                     setUrlWithoutDomain(it.absUrl("href"))
                     name = it.text()
-                    scanlator = groups.getOrNull(i)
+                    scanlators = listOfNotNull(groups.getOrNull(i))
                 }
             }
         }

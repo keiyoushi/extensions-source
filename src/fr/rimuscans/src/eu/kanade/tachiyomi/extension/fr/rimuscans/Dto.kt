@@ -84,7 +84,7 @@ class ComicSeriesLd(
             "annulé", "annule", "abandonné", "abandonne", "cancelled" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
-        genre = (listOfNotNull(typeLabel.toTypeLabel()) + this@ComicSeriesLd.genre).joinToString()
+        genres = (listOfNotNull(typeLabel.toTypeLabel()) + this@ComicSeriesLd.genre)
     }
 
     private fun String?.toTypeLabel(): String? = when (this?.lowercase()) {
@@ -125,7 +125,7 @@ class NextChapterDto(
             name = "🔒 $name"
         }
         chapterNumber = this@NextChapterDto.number.toFloat()
-        scanlator = "Rimu Scans"
+        scanlators = listOf("Rimu Scans")
         dateUpload = Instant.tryParse(releaseDate)
     }
 }

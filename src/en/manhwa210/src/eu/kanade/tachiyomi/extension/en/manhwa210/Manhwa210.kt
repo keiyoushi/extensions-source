@@ -69,7 +69,7 @@ abstract class Manhwa210 : KeiSource() {
             thumbnailUrl = document.selectFirst(".cover-frame .cover")?.backgroundImage()
             author = document.infoRow("Artist")?.select("a")?.eachText()?.joinToString()?.ifEmpty { null }
             artist = author
-            genre = document.infoRow("Genres")?.select("a")?.eachText()?.joinToString()?.ifEmpty { null }
+            genres = document.infoRow("Genres")?.select("a")?.eachText().orEmpty()
             status = when (document.infoRow("Status")?.selectFirst("a")?.text()?.lowercase()) {
                 "completed" -> SManga.Status.COMPLETED
                 "ongoing" -> SManga.Status.ONGOING

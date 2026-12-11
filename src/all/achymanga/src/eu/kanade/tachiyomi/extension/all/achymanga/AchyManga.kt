@@ -116,7 +116,7 @@ abstract class AchyManga : KeiSource() {
     private fun parseDetails(document: Document) = SManga.create().apply {
         title = document.selectFirst("h1")!!.text()
         author = document.selectFirst("h1 + p")?.text()
-        genre = document.select("a.chip[href*=genero=]").joinToString { it.text() }.ifEmpty { null }
+        genres = document.select("a.chip[href*=genero=]").map { it.text() }
         status = when (document.selectFirst(".chip-active")?.text()?.lowercase()) {
             "en curso", "ongoing" -> SManga.Status.ONGOING
             "finalizada", "completed" -> SManga.Status.COMPLETED

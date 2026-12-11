@@ -87,7 +87,7 @@ abstract class MangaRawJP : KeiSource() {
         val info = document.selectFirst(".manga-detail .info")!!
         title = info.selectFirst("h1")!!.text()
         thumbnailUrl = document.selectFirst(".manga-detail .poster img")?.absUrl("src")
-        genre = document.select(".manga-detail .meta a[href*=/manga-list/]").joinToString { it.text() }.ifEmpty { null }
+        genres = document.select(".manga-detail .meta a[href*=/manga-list/]").map { it.text() }
         status = when (info.selectFirst("> p")?.text()) {
             "放送中" -> SManga.Status.ONGOING
             "完了" -> SManga.Status.COMPLETED

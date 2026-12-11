@@ -93,7 +93,7 @@ abstract class OppaiStream : KeiSource() {
                     author = select("a.red").text()
                     artist = author
                 }
-                genre = info.select(".genres h5").joinToString { it.text() }
+                genres = info.select(".genres h5").map { it.text() }
                 description = info.select(".description").text()
             }
         }

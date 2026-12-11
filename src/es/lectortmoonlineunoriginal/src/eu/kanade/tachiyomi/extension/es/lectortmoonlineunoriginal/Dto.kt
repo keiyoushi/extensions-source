@@ -46,7 +46,7 @@ class MangaDto(
         description = synopsis
         author = this@MangaDto.author
         artist = this@MangaDto.artist
-        genre = (listOfNotNull(type) + this@MangaDto.genres.map { it.name }).joinToString().ifEmpty { null }
+        genres = (listOfNotNull(type) + this@MangaDto.genres.map { it.name })
         status = this@MangaDto.status.orEmpty().lowercase().let {
             when {
                 "curso" in it -> SManga.Status.ONGOING

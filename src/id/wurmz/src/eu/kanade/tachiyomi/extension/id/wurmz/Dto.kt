@@ -26,7 +26,7 @@ class MangaDetailsDto(
         }
         thumbnailUrl = image
         author = this@MangaDetailsDto.author?.name
-        genre = this@MangaDetailsDto.genre?.joinToString()
+        genres = this@MangaDetailsDto.genre.orEmpty()
         initialized = true
     }
 }

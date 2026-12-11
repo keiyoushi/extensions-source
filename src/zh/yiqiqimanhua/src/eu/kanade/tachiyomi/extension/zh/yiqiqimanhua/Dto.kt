@@ -24,7 +24,7 @@ class Post(
 ) {
     fun toSManga(manga: SManga, baseUrl: String) = manga.apply {
         title = Parser.unescapeEntities(postTitle.rendered, false)
-        genre = categories.mapNotNull { id -> CATEGORIES.find { it.id == id }?.name }.joinToString().ifEmpty { null }
+        genres = categories.mapNotNull { id -> CATEGORIES.find { it.id == id }?.name }
         thumbnailUrl = imageUrls(baseUrl).firstOrNull()
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

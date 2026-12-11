@@ -102,7 +102,7 @@ abstract class Tailspace :
             author = first.artists
             artist = first.artists
             description = series.firstNotNullOfOrNull { it.description?.takeIf(String::isNotBlank) }?.let(::parseDescription)
-            genre = genres(series.map { it.category }, series.map { it.isSfw }, series.flatMap { it.tags.orEmpty() })
+            genres = genres(series.map { it.category }, series.map { it.isSfw }, series.flatMap { it.tags.orEmpty() })
             status = parseStatus(series.map { it.state })
         }
 

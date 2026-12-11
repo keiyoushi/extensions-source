@@ -164,7 +164,7 @@ abstract class HentaiVNx : KeiSource() {
         title = document.selectFirst("h1.title-detail")!!.text()
         author = document.selectFirst("li.author .col-xs-8")?.text()
         description = document.select(".detail-content").joinToString { it.wholeText().trim() }
-        genre = document.select("li.kind .col-xs-8 a").joinToString { it.text() }
+        genres = document.select("li.kind .col-xs-8 a").map { it.text() }
         thumbnailUrl = document.selectFirst(".detail-info .col-image img")?.let(::imageElement)
 
         val statusText = document.selectFirst("li.status .col-xs-8")?.text()?.lowercase()

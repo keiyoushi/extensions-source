@@ -115,9 +115,9 @@ abstract class XlecX : KeiSource() {
         val manga = SManga.create().apply {
             url = manga.url
             title = document.selectFirst("h1")!!.text()
-            artist = document.subInfoLinks("Artist:")
-            author = document.subInfoLinks("Group:")
-            genre = document.subInfoLinks("Tags:")
+            artist = document.subInfoLinks("Artist:").joinToString().ifEmpty { null }
+            author = document.subInfoLinks("Group:").joinToString().ifEmpty { null }
+            genres = document.subInfoLinks("Tags:")
             // TODO: document.subInfoLinks("Parody:")
             thumbnailUrl = document.selectFirst("meta[property=og:image]")?.absUrl("content")
         }
@@ -138,8 +138,7 @@ abstract class XlecX : KeiSource() {
         return SMangaUpdate(manga, chapters)
     }
 
-    private fun Element.subInfoLinks(label: String): String? = select(".page__subinfo-item > div:not([class]):contains($label) ~ a")
-        ?.joinToString { it.text() }
+    private fun Element.subInfoLinks(label: String): List<String> = select(".page__subinfo-item > div:not([class]):contains($label) ~ a").map { it.text() }
 
     // Pages
     override suspend fun getPageList(chapter: SChapter): List<Page> {

@@ -65,7 +65,7 @@ class DetailsDto(
         thumbnailUrl = cover?.let { baseUrl.resolve(it)?.toString() }
         author = this@DetailsDto.author?.takeUnless { it.isBlank() || it == "N/A" }
         artist = this@DetailsDto.artist?.takeUnless { it.isBlank() || it == "N/A" }
-        genre = this@DetailsDto.genres.joinToString().ifEmpty { null }
+        genres = this@DetailsDto.genres
         status = when (this@DetailsDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

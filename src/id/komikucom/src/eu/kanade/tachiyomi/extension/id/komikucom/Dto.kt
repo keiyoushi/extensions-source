@@ -42,7 +42,7 @@ class ComicDto(
             thumbnailUrl = comicThumbnail
             author = listOfNotNull(comicAuthor, comicArtist).filter { it.isNotBlank() }.joinToString()
             description = comicSynopsis
-            genre = comicGenres?.joinToString()
+            genres = comicGenres.orEmpty()
             status = when (lowerStatus) {
                 "ongoing" -> SManga.Status.ONGOING
                 "completed" -> SManga.Status.COMPLETED

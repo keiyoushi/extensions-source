@@ -54,7 +54,7 @@ abstract class HattoriManga : KeiSource() {
             SManga.create().apply {
                 title = it.selectFirst("h5")!!.text()
                 thumbnailUrl = it.selectFirst(".img-con")?.absUrl("data-setbg")
-                genre = it.select(".product-card-con ul li").joinToString { it.text() }
+                genres = it.select(".product-card-con ul li").map { it.text() }
                 val script = it.attr("onclick")
                 setUrlWithoutDomain(REGEX_MANGA_URL.find(script)!!.groups[1]!!.value)
             }
@@ -131,11 +131,10 @@ abstract class HattoriManga : KeiSource() {
                 }
             }
 
-            genre = selectFirst(".anime-details-widget li:has(span:contains(Etiketler))")
+            genres = selectFirst(".anime-details-widget li:has(span:contains(Etiketler))")
                 ?.ownText()
                 ?.split(",")
-                ?.map { it.trim() }
-                ?.joinToString()
+                ?.map { it.trim() }.orEmpty()
             setUrlWithoutDomain(location())
         }
     }

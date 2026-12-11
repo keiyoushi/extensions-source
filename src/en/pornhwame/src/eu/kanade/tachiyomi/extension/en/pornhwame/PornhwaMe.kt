@@ -68,10 +68,8 @@ abstract class PornhwaMe : KeiSource() {
                 "completed" -> SManga.Status.COMPLETED
                 else -> SManga.Status.UNKNOWN
             }
-            genre = (document.select("article a[href^=/genre/]").eachText() + listOfNotNull(document.info("Type")))
+            genres = (document.select("article a[href^=/genre/]").eachText() + listOfNotNull(document.info("Type")))
                 .distinct()
-                .joinToString()
-                .ifEmpty { null }
             val synopsis = document.select("script[type=application/ld+json]")
                 .firstNotNullOfOrNull { it.data().parseAs<SeriesLdDto>().description }
             val altTitle = document.info("Alternative Title")?.removeSurrounding("(", ")")

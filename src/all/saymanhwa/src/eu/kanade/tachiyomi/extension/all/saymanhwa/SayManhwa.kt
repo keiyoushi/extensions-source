@@ -130,10 +130,8 @@ abstract class SayManhwa : KeiSource() {
 
         val type = document.selectFirst(".series-v72-meta-pair > div:nth-child(2) strong")?.ownText()
         val genresContent = document.select(".series-v72-genres a").map { it.text() }
-        genre = (listOfNotNull(type) + genresContent)
+        genres = (listOfNotNull(type) + genresContent)
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
 
         val altTitles = document.selectFirst(".series-v72-alt")?.text()?.let { altText ->
             val separator = ALT_TITLE_SEPARATORS.firstOrNull { it in altText } ?: ", "

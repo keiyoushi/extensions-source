@@ -31,7 +31,7 @@ class MangaDto(
         thumbnailUrl = "$baseUrl/api/vault/stream/cover/$slug"
         author = authors.cleanNames()
         artist = artists.cleanNames()
-        genre = this@MangaDto.genres?.withoutTypeTags()?.joinToString()
+        genres = this@MangaDto.genres?.withoutTypeTags().orEmpty()
         status = when (this@MangaDto.status?.lowercase()) {
             "completed" -> SManga.Status.COMPLETED
             "ongoing" -> SManga.Status.ONGOING

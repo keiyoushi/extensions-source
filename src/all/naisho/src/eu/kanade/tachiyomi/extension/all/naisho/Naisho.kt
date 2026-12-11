@@ -160,9 +160,8 @@ abstract class Naisho : KeiSource() {
             author = tags["Group"].orEmpty().ifEmpty { artists }.joinToString().ifEmpty { null }
             artist = artists.joinToString().ifEmpty { null }
             // Named like the site's tag filter, so that a tapped genre searches by its tag
-            genre = tags.filterKeys { it != "Category" && it != "Language" }
+            genres = tags.filterKeys { it != "Category" && it != "Language" }
                 .flatMap { (namespace, names) -> names.map { "${namespace.lowercase()}:$it" } }
-                .joinToString().ifEmpty { null }
             description = MarkdownDescription.Builder()
                 .field("Category", tags["Category"].orEmpty())
                 .field("Language", tags["Language"].orEmpty())

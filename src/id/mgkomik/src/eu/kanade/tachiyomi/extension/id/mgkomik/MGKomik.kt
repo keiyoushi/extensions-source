@@ -136,7 +136,7 @@ abstract class MGKomik : KeiSource() {
         title = document.selectFirst(".manga-title")?.text() ?: manga.title
         thumbnailUrl = document.selectFirst("img.manga-cover-large")?.attr("abs:src") ?: manga.thumbnailUrl
         description = document.selectFirst("#sinopsisContainer p, .manga-description .sinopsis-wrapper p")?.text()
-        genre = document.select(".genre-tag").joinToString { it.text().trim() }
+        genres = document.select(".genre-tag").map { it.text() }
         status = when {
             document.selectFirst(".status-Ongoing, .status-ongoing") != null -> SManga.Status.ONGOING
             document.selectFirst(".status-Completed, .status-completed") != null -> SManga.Status.COMPLETED

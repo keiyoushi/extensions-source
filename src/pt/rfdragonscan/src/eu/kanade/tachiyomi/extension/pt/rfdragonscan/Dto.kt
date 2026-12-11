@@ -56,7 +56,7 @@ class MangaDetailsDto(
         }
         author = authors?.joinToString { it.name ?: "" }?.takeIf { it.isNotBlank() }
         artist = artists?.joinToString { it.name ?: "" }?.takeIf { it.isNotBlank() }
-        genre = genders?.joinToString { it.name ?: "" }?.takeIf { it.isNotBlank() }
+        genres = genders?.map { it.name ?: "" }.orEmpty()
     }
 }
 

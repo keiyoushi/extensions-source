@@ -84,12 +84,12 @@ class ProductDto(
             .joinToString()
             .ifEmpty { makerName }
         artist = credits.illustBy.joinToString { it.name }.ifEmpty { null }
-        genre = buildList {
+        genres = buildList {
             workTypeString?.let(::add)
             bookType?.name?.let(::add)
             addAll(this@ProductDto.genres.map { it.name })
             if (options.orEmpty().split('#').any { it in DLsite.AI_OPTIONS }) add("AI Generated")
-        }.joinToString().ifEmpty { null }
+        }
         description = description(null, workUrl)
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

@@ -68,7 +68,7 @@ abstract class WhyToon : KeiSource() {
         title = selectFirst("h1")!!.text()
         thumbnailUrl = selectFirst("img[src*=/_ndcovers/]")?.absUrl("src")
             ?.let { "$CDN_URL/content/${it.substringAfter("/content/").substringBefore('?')}" }
-        genre = select("h1 + div a[href^=/browse/]").joinToString { it.text() }.ifEmpty { null }
+        genres = select("h1 + div a[href^=/browse/]").map { it.text() }
         status = when (infoValue("สถานะ:")) {
             "กำลังดำเนินการ" -> SManga.Status.ONGOING
             "จบแล้ว" -> SManga.Status.COMPLETED

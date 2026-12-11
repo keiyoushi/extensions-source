@@ -457,7 +457,7 @@ abstract class LectorXd : KeiSource() {
             this.url = original.url
             thumbnailUrl = cover?.imageUrl() ?: original.thumbnailUrl
             this.description = description.ifBlank { original.description }
-            genre = parseGenres(document).ifBlank { original.genre }
+            genres = parseGenres(document).ifEmpty { original.genres }
             status = parseStatus(document)
         }
     }
@@ -510,7 +510,7 @@ abstract class LectorXd : KeiSource() {
 
     private fun parseGenres(
         document: Document,
-    ): String = document
+    ): List<String> = document
         .select(
             """a[href^="/catalogo?tags="]""",
         )
@@ -528,7 +528,6 @@ abstract class LectorXd : KeiSource() {
             }
         }
         .distinct()
-        .joinToString()
 
     private suspend fun fetchCommunityRating(
         document: Document,

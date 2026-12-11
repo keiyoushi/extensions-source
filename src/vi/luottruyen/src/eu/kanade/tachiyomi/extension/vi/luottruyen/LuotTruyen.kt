@@ -94,7 +94,7 @@ abstract class LuotTruyen : WPComics() {
         document.selectFirst("article#item-detail")?.let { infoElement ->
             author = infoElement.selectFirst("li.author p.col-xs-8, li.author p.col-xs-10")?.text()
             status = infoElement.selectFirst("li.status p.col-xs-8, li.status p.col-xs-10")?.text().toStatus()
-            genre = infoElement.select("li.kind p.col-xs-8 a, li.kind p.col-xs-12 a").joinToString { it.text() }.ifEmpty { null }
+            genres = infoElement.select("li.kind p.col-xs-8 a, li.kind p.col-xs-12 a").map { it.text() }
         }
     }
 

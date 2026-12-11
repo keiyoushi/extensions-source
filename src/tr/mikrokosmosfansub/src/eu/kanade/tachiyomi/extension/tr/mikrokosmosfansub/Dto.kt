@@ -38,7 +38,7 @@ class SeriesDto(
         description = synopsis
         author = this@SeriesDto.author
         artist = this@SeriesDto.artist
-        genre = (listOf(type) + this@SeriesDto.genres).joinToString()
+        genres = (listOf(type) + this@SeriesDto.genres)
         status = when (this@SeriesDto.status) {
             "Devam Ediyor" -> SManga.Status.ONGOING
             "Tamamlandı" -> SManga.Status.COMPLETED

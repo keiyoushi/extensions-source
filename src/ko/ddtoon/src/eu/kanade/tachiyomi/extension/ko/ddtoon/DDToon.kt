@@ -90,12 +90,10 @@ abstract class DDToon : KeiSource() {
         description = MarkdownDescription.Builder()
             .description(info.selectFirst(".fmans_txt")?.text()?.takeIf { it != title })
             .build()
-        genre = info.selectFirst(".fmans_sub")?.ownText()
+        genres = info.selectFirst(".fmans_sub")?.ownText()
             ?.split('/')
             ?.map { it.trim() }
-            ?.filter { it.isNotEmpty() }
-            ?.joinToString()
-            ?.ifEmpty { null }
+            ?.filter { it.isNotEmpty() }.orEmpty()
     }
 
     private fun parseChapters(document: Document): List<SChapter> = document.select(".fmans_webtoon-bbs-list li a[href*=mview2.php]").map { link ->

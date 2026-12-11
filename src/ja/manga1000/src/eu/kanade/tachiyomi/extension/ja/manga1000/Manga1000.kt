@@ -111,7 +111,7 @@ abstract class Manga1000 : KeiSource() {
         }
 
         author = document.selectFirst(".entry-content > p:contains(Author:)")?.text()?.replace("Author:", "")?.trim()
-        genre = document.select(".entry-content > p:contains(Category:) a").joinToString { it.text() }
+        genres = document.select(".entry-content > p:contains(Category:) a").map { it.text() }
 
         val descriptionElements = document.select(".entry-content > p").filter {
             val text = it.text()

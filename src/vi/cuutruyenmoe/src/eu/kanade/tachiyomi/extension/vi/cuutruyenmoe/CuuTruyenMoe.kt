@@ -129,7 +129,7 @@ abstract class CuuTruyenMoe :
         url = url,
         title = document.selectFirst("span.grow.text-lg")!!.text(),
         author = document.infoRow("Tác giả:")?.select("a")?.joinTextOrNull(),
-        genre = document.infoRow("Thể loại:")?.select("a")?.joinTextOrNull(),
+        genres = document.infoRow("Thể loại:")?.select("a")?.eachText().orEmpty(),
         thumbnailUrl = document.selectFirst("div.cover-frame div.cover, div.cover-frame")?.extractBackgroundImage(),
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("div.mg-plot")?.apply { selectFirst("> p.font-semibold")?.remove() })

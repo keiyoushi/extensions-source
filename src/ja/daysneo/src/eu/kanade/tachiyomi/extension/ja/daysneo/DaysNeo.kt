@@ -111,7 +111,7 @@ abstract class DaysNeo : KeiSource() {
         title = info.selectFirst("p.f150")!!.text()
         author = info.selectFirst("p.author a")?.text()
         thumbnailUrl = info.selectFirst("div.img img")?.absUrl("src")
-        genre = info.select("ul.dspFbx li a span").eachText().joinToString().ifEmpty { null }
+        genres = info.select("ul.dspFbx li a span").eachText()
         description = MarkdownDescription.Builder()
             .description(info.selectFirst("div.p10:not(#favorite) > div:not([class])"), keepNewlines = true)
             .build()

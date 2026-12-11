@@ -54,7 +54,7 @@ class SeriesDetails(
     fun toSManga(creators: List<Creator>?): SManga = SManga.create().apply {
         title = this@SeriesDetails.title
         description = this@SeriesDetails.description
-        genre = tags?.joinToString()
+        genres = tags.orEmpty()
         status = when (this@SeriesDetails.status) {
             0 -> SManga.Status.ONGOING
             1 -> SManga.Status.COMPLETED

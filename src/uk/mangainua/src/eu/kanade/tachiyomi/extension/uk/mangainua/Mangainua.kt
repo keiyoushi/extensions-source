@@ -143,10 +143,10 @@ abstract class Mangainua :
                         "Закінчений" -> SManga.Status.COMPLETED
                         else -> SManga.Status.UNKNOWN
                     }
-                    genre = buildList {
-                        add(document.selectFirst(".mt-tag--type")?.text())
+                    genres = buildList {
+                        document.selectFirst(".mt-tag--type")?.text()?.let(::add)
                         addAll(document.select(".mt-genres a").eachText())
-                    }.joinToString()
+                    }
                     memo = buildJsonObject {
                         put("id", mangaId)
                     }

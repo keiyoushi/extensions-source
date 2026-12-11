@@ -198,11 +198,10 @@ abstract class MangaHub : KeiSource() {
     private val relatedGenreGroups = setOf("Genre", "Theme", null)
 
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
-        val mangaGenres = manga.genre
-            ?.split(",")
-            ?.map { it.trim().lowercase() }
-            ?.toSet()
-            ?: return emptyList()
+        val mangaGenres = manga.genres
+            .map { it.trim().lowercase() }
+            .toSet()
+            .ifEmpty { return emptyList() }
 
         val genre = getFilterList().firstInstanceOrNull<GenreFilter>()
             ?.genres
@@ -236,7 +235,7 @@ abstract class MangaHub : KeiSource() {
         title = this@toSManga.title!!
         author = this@toSManga.author
         artist = this@toSManga.artist
-        genre = this@toSManga.genres
+        genres = this@toSManga.genres?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         thumbnailUrl = image?.takeIf(String::isNotBlank)?.let { image -> "$baseThumbCdnUrl/$image" }
         status = when (this@toSManga.status) {
             "ongoing" -> SManga.Status.ONGOING

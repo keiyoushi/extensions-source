@@ -76,7 +76,7 @@ abstract class ManhuaManga : MCCMSWeb() {
         title = info.selectFirst("h1")!!.text().removePrefix("《").removeSuffix("》")
         thumbnailUrl = document.selectFirst(".comic-cover-large img")?.absUrl("src")
         author = stats.firstNotNullOfOrNull { it.substringAfter("作者：", "").ifEmpty { null } }
-        genre = tags.firstOrNull()?.split(' ')?.filter(String::isNotEmpty)?.joinToString()?.ifEmpty { null }
+        genres = tags.firstOrNull()?.split(' ')?.filter(String::isNotEmpty).orEmpty()
         status = when (tags.getOrNull(1)) {
             "连载", "连载中" -> SManga.Status.ONGOING
             "完结", "已完结" -> SManga.Status.COMPLETED

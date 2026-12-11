@@ -35,7 +35,7 @@ class SeriesDto(
         this.description = this@SeriesDto.description
         this.author = this@SeriesDto.author
         this.artist = this@SeriesDto.artist
-        this.genre = this@SeriesDto.genres?.mapNotNull { it.genre?.name }?.joinToString()
+        this.genres = this@SeriesDto.genres?.mapNotNull { it.genre?.name }.orEmpty()
         this.status = when (this@SeriesDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED

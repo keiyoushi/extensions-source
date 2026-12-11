@@ -132,9 +132,9 @@ abstract class MangaWorld : KeiSource() {
                 }
             }
 
-            genre = listOf("a[href*='type=']", ".hero-chips a").flatMap {
+            genres = listOf("a[href*='type=']", ".hero-chips a").flatMap {
                 infoElement.select(it)
-            }.joinToString { it.text() }
+            }.map { it.text() }
 
             val statusText = infoElement.selectFirst(".manga-facts a[href*='status=']")?.text()
             status = parseStatus(statusText)

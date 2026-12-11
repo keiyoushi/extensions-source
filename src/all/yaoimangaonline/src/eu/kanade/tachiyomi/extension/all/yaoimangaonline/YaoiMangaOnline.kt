@@ -109,9 +109,8 @@ abstract class YaoiMangaOnline : KeiSource() {
         description = MarkdownDescription.Builder().apply {
             document.select(".entry-content > p:not(:has(img)):not(:contains(You need to login))").forEach(::description)
         }.build()
-        genre = document.select(".meta-category a:not([href*=/mangaka/]):not([href~=/yaoi-webtoons/.+]), .meta-tags > a")
-            .joinToString { it.text() }
-            .ifEmpty { null }
+        genres = document.select(".meta-category a:not([href*=/mangaka/]):not([href~=/yaoi-webtoons/.+]), .meta-tags > a")
+            .map { it.text() }
         author = document.select(".meta-category a[href*=/mangaka/]").joinToString { it.text() }.ifEmpty { null }
         val article = document.selectFirst("article.herald-single")!!
         status = when {

@@ -140,7 +140,7 @@ class BookTitle(
                 append("\n\nMagazine: $it")
             }
         }
-        genre = this@BookTitle.genres?.mapNotNull { it.genre?.name }?.joinToString()
+        genres = this@BookTitle.genres?.mapNotNull { it.genre?.name }.orEmpty()
         status = if (hasLastVolume == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = compressedTitleThumbnailPath
     }

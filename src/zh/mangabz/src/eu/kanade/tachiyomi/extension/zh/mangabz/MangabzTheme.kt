@@ -39,7 +39,7 @@ abstract class MangabzTheme : KeiSource() {
             else -> SManga.Status.UNKNOWN
         }
         author = details[0].children().joinToString { it.ownText() }
-        genre = details[2].children().joinToString { it.ownText() }
+        genres = details[2].children().map { it.ownText() }
         description = parseDescription(document.selectFirst(Evaluator.Class("detail-info-content"))!!, title, details)
     }
 

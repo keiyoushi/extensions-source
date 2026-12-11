@@ -78,7 +78,7 @@ class DetailDto(
         title = mangaName
         this.description = this@DetailDto.description
         thumbnailUrl = coverImage
-        genre = (fullTags.map { it.tagName } + listOfNotNull(genreText, type)).joinToString()
+        genres = (fullTags.map { it.tagName } + listOfNotNull(genreText, type))
         status = when (this@DetailDto.status) {
             "Đang tiến hành" -> SManga.Status.ONGOING
             "Hoàn thành" -> SManga.Status.COMPLETED

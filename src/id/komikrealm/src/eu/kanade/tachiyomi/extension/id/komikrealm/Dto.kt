@@ -70,7 +70,7 @@ class Series(
             .mapValues { (_, list) -> list.distinctBy { it.lowercase() } }
         author = names["author"]?.joinToString()
         artist = names["artist"]?.joinToString()
-        genre = (listOf(type) + names["genre"].orEmpty()).joinToString()
+        genres = (listOf(type) + names["genre"].orEmpty())
         description = MarkdownDescription.Builder()
             .description(synopsis)
             .field("Alternative titles", alter)

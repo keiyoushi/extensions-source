@@ -117,7 +117,7 @@ abstract class MangaTik : KeiSource() {
             this.url = manga.url
             title = data.name
             description = data.description
-            genre = data.genre?.joinToString()
+            genres = data.genre.orEmpty()
             thumbnailUrl = data.image?.url
             author = data.author?.name?.takeUnless {
                 it.isEmpty() || it.equals("unknown", true) || it.equals("updating", true)

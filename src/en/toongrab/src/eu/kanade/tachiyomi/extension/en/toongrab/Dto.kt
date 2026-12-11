@@ -49,7 +49,7 @@ class MangaDetails(
         manga.description = description
         manga.author = author
         manga.artist = artist
-        manga.genre = (genres + listOfNotNull(type)).joinToString()
+        manga.genres = (genres + listOfNotNull(type))
         manga.status = when (status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

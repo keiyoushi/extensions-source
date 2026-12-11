@@ -117,10 +117,10 @@ abstract class ManhwaWeb : KeiSource() {
             chapterNumber = number
             dateUpload = date
             setUrlWithoutDomain(link.replace(id, realId))
-            scanlator = if (joint.isEmpty()) {
-                "ManhwaWeb Bot"
+            scanlators = if (joint.isEmpty()) {
+                listOf("ManhwaWeb Bot")
             } else {
-                joint.map { it.name.trim() }.filter { it.isNotEmpty() }.joinToString().ifEmpty { null }
+                joint.map { it.name.trim() }.filter { it.isNotEmpty() }
             }
         }
     }

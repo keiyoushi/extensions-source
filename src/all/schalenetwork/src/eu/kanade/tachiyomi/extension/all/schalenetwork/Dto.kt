@@ -97,7 +97,7 @@ class MangaDetail(
 
         author = (circles.emptyToNull() ?: artists).joinToString { it.capitalizeEach() }
         artist = artists.joinToString { it.capitalizeEach() }
-        genre = (artists + circles + parodies + magazines + characters + cosplayers + generalTags + females + males + mixed + other).joinToString { it.capitalizeEach() }
+        genres = (artists + circles + parodies + magazines + characters + cosplayers + generalTags + females + males + mixed + other).map { it.capitalizeEach() }
         description = buildString {
             circles.joinAndCapitalizeEach()?.let {
                 append("Circles: ", it, "\n")

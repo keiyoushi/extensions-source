@@ -232,14 +232,13 @@ abstract class DCUniverseInfinite : KeiSource() {
         title = this@toSManga.title
         description = this@toSManga.description
         thumbnailUrl = baseAssetUrl?.let { "$it/box.jpg?w=600&auto=format,compress" }
-        genre = tags.orEmpty()
+        genres = tags.orEmpty()
             .filter { it.categories.orEmpty().none { c -> c.equals("Data Driven", true) } }
             .map { it.name }
             .plus(ageRating?.takeIf { it.isNotBlank() })
             // DC GO! comics are tagged "Vertical"; "Long Strip" lets apps pick the long-strip reader for them.
             .plus("Long Strip".takeIf { tags.orEmpty().any { it.name == "Vertical" } })
             .filterNotNull()
-            .joinToString()
         author = books.creatorNames { it.authors }
         artist = books.creatorNames { it.pencillers }
         status = SManga.Status.UNKNOWN
@@ -268,7 +267,7 @@ abstract class DCUniverseInfinite : KeiSource() {
         val isMainIssue = type == "issue" && title?.removePrefix(seriesTitle)?.trimStart()?.startsWith("#") != false
         chapterNumber = issueNumber?.takeIf { isMainIssue }?.let { ISSUE_NUMBER_REGEX.find(it)?.value?.toFloat() } ?: -2f
         val typeLabel = BOOK_TYPE_LABELS[type] ?: type.replaceFirstChar { it.uppercase() }
-        scanlator = typeLabel
+        scanlators = listOf(typeLabel)
         // Lock books that need a higher tier than the account has; logged out, every book needs at least a free account.
         if (userTier == null || requiredTier() > userTier) name = "🔒 $name"
         // The print date is what the website shows; publish_date is when the book went up on the service and jumps on re-uploads.

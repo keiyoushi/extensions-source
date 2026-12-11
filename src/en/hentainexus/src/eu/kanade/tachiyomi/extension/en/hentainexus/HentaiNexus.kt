@@ -85,9 +85,9 @@ abstract class HentaiNexus :
                 }
             }.trim()
 
-            genre = table.select("span.tag a").joinToString {
+            genres = table.select("span.tag a").map {
                 it.text().replace(tagCountRegex, "")
-            }.takeIf { it.isNotEmpty() }
+            }
 
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             status = SManga.Status.COMPLETED

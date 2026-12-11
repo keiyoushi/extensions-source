@@ -100,7 +100,7 @@ abstract class BaoBua : KeiSource() {
     }
 
     private fun mangaDetailsParse(document: Document, manga: SManga): SManga = manga.apply {
-        genre = document.select(".it-categories a").joinToString { it.text() }
+        genres = document.select(".it-categories a").map { it.text() }
         status = SManga.Status.COMPLETED
     }
 

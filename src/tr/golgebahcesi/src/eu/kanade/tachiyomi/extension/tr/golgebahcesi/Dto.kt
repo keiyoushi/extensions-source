@@ -30,7 +30,7 @@ class SeriesDto(
         author = author?.ifEmpty { null },
         artist = artist?.ifEmpty { null },
         status = parseStatus(status),
-        genre = buildGenre(genres, type),
+        genres = buildGenre(genres, type),
         description = MarkdownDescription.Builder()
             .rating(rating?.takeIf { ratingCount != 0 }, votes = ratingCount)
             .description(description)
@@ -48,7 +48,6 @@ class SeriesDto(
 
     private fun buildGenre(genres: List<String>, type: String?) = (genres + listOfNotNull(type?.lowercase()?.replaceFirstChar { it.uppercase() }))
         .distinctBy { it.lowercase() }
-        .joinToString()
 }
 
 @Serializable

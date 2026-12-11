@@ -75,10 +75,8 @@ abstract class SanyTeam : KeiSource() {
         title = document.selectFirst(".infox h1.entry-title")!!.text()
         thumbnailUrl = document.selectFirst(".infoanime .thumb img")?.absUrl("src")
         author = document.info("Tác Giả")
-        genre = (listOfNotNull(document.info("Type")) + document.select(".infox .genre-info a").map { it.text() })
+        genres = (listOfNotNull(document.info("Type")) + document.select(".infox .genre-info a").map { it.text() })
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
         status = when (document.info("Tình Trạng")?.lowercase()) {
             "đang làm" -> SManga.Status.ONGOING
             "đã hoàn" -> SManga.Status.COMPLETED
@@ -100,7 +98,7 @@ abstract class SanyTeam : KeiSource() {
                 // Side stories are named without their number, which the site keeps next to the name
                 chapterNumber = item.selectFirst(".eps chapter")?.text()?.let { NUMBER_REGEX.find(it)?.value?.toFloat() } ?: -1f
                 dateUpload = DATE_FORMAT.tryParseDate(item.selectFirst(".date")?.text(), ZONE)
-                scanlator = group
+                scanlators = listOfNotNull(group)
             }
         }
     }

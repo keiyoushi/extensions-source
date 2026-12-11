@@ -38,7 +38,7 @@ class SeriesDto(
 
     fun toSMangaDetails() = toSManga().apply {
         author = creators?.joinToString { it.name }
-        genre = tags?.joinToString()
+        genres = tags.orEmpty()
         description = buildString {
             shortDescription?.let { append(it) }
             if (!credits.isNullOrBlank()) append("\n\n", credits)

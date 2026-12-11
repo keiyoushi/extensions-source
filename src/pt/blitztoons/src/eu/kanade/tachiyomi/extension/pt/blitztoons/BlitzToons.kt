@@ -127,7 +127,7 @@ abstract class BlitzToons : KeiSource() {
             url = mangaUrl,
             title = selectFirst(".sbanner-txt h1")!!.text(),
             thumbnailUrl = selectFirst("img.sbanner-cover")?.absUrl("src"),
-            genre = select(".sgenres span").mapNotNull { it.textOrNull() }.distinct().joinToString().ifEmpty { null },
+            genres = select(".sgenres span").mapNotNull { it.textOrNull() }.distinct(),
             status = when (selectFirst(".smeta div:has(dt:containsOwn(Status)) dd")?.text()?.lowercase()) {
                 "em lançamento" -> SManga.Status.ONGOING
                 "completo" -> SManga.Status.COMPLETED

@@ -121,7 +121,7 @@ abstract class Wolf : KeiSource() {
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst(".summary"))
                 .build()
-            genre = document.select(".genre-tags a.gtag").joinToString { it.text().removePrefix("#") }
+            genres = document.select(".genre-tags a.gtag").map { it.text().removePrefix("#") }
         }
 
         if (!fetchChapters) return SMangaUpdate(updatedManga, chapters)

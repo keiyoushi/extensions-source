@@ -45,7 +45,7 @@ class SMangaDto(
         title = name,
         description = this@SMangaDto.description,
         author = authors.joinToString { it.name }.takeIf(String::isNotEmpty),
-        genre = genres.joinToString { it.name }.takeIf(String::isNotEmpty),
+        genres = genres.map { it.name },
         status = when (this@SMangaDto.status) {
             "FINISHED" -> SManga.Status.COMPLETED
             "CONTINUES" -> SManga.Status.ONGOING

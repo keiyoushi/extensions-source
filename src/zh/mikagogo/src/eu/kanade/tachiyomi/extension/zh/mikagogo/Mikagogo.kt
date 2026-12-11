@@ -95,7 +95,7 @@ abstract class Mikagogo : KeiSource() {
         val content = document.selectFirst("#content .content_left")!!
         manga.apply {
             title = document.selectFirst(".kz-single-data h1")!!.text()
-            genre = document.select(".kz-post_tags_list a").map { it.text() }.distinct().joinToString().ifEmpty { null }
+            genres = document.select(".kz-post_tags_list a").map { it.text() }.distinct()
             description = MarkdownDescription.Builder()
                 .description(content.clone().apply { select(NOT_DESCRIPTION).remove() })
                 .build()

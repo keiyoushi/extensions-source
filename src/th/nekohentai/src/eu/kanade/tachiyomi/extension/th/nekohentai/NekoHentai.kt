@@ -164,7 +164,7 @@ abstract class NekoHentai : KeiSource() {
         }.toMap()
         artist = info["ศิลปิน"]?.map { it.text() }?.filterNot { it in PLACEHOLDER_ARTISTS }?.joinToString()?.ifEmpty { null }
         author = artist
-        genre = (info["หมวดหมู่"].orEmpty() + info["ประเภท"].orEmpty()).map { it.text() }.distinct().joinToString().ifEmpty { null }
+        genres = (info["หมวดหมู่"].orEmpty() + info["ประเภท"].orEmpty()).map { it.text() }.distinct()
         description = MarkdownDescription.Builder()
             .field("เผยแพร่ครั้งแรกปี", info["เผยแพร่ครั้งแรกปี"]?.text()?.takeUnless { it == "0" })
             .build()

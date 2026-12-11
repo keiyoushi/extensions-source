@@ -71,7 +71,7 @@ abstract class MangaKoma : Liliana() {
         title = document.selectFirst("article#item-detail h1.title-detail")!!.text()
         thumbnailUrl = document.selectFirst("div.col-image img")?.absUrl("src")
         author = document.selectFirst("li.author p.col-xs-8")?.text()?.takeUnless { it.isEmpty() || it == "未詳" }
-        genre = document.select("li.kind p.col-xs-8 a").joinToString { it.text() }.ifEmpty { null }
+        genres = document.select("li.kind p.col-xs-8 a").map { it.text() }
         status = when (document.selectFirst("li.status p.col-xs-8")?.text()) {
             "進行中" -> SManga.Status.ONGOING
             "完了" -> SManga.Status.COMPLETED

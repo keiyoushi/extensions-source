@@ -67,7 +67,7 @@ class SeriesDetailsDto(
             thumbnailUrl = thumbnailUrl ?: coverPool?.coverPost?.previewUrl
             author = tags.namesOf(TAG_ARTIST)
             artist = author
-            genre = tags.genres()
+            genres = tags.genres()
             status = if (isCompleted) SManga.Status.COMPLETED else SManga.Status.ONGOING
             description = MarkdownDescription.Builder()
                 .info(count, tags.namesOf(TAG_LANGUAGE))
@@ -154,7 +154,7 @@ class PoolDto(
             thumbnailUrl = sampleUrl ?: thumbnailUrl
             author = tags.namesOf(TAG_ARTIST)
             artist = author
-            genre = tags.genres()
+            genres = tags.genres()
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             description = MarkdownDescription.Builder()
                 .info(
@@ -242,8 +242,6 @@ private fun List<Pair<Int, String>>.namesOf(type: Int) = filter { it.first == ty
 private fun List<Pair<Int, String>>.genres() = listOf(TAG_MEDIUM, TAG_GENRE, TAG_COPYRIGHT)
     .flatMap { type -> filter { it.first == type }.map { it.second } }
     .distinct()
-    .joinToString()
-    .ifEmpty { null }
 
 // Sankaku's DText: "text":url links and [[tag]] wiki links
 private fun String.dtextToMarkdown(): String {

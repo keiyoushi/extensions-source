@@ -102,9 +102,7 @@ abstract class VisorMangaUnoriginal : KeiSource() {
         url = slug
         title = selectFirst(".breadcrumb li:last-child")!!.text()
         thumbnailUrl = selectFirst(".front-page-image img")?.absUrl("src")
-        genre = (listOfNotNull(selectFirst(".front-page-image .type-manga")?.text()) + select(".genres-manga-content .genre-entrada").map { it.text() })
-            .joinToString()
-            .ifEmpty { null }
+        genres = (listOfNotNull(selectFirst(".front-page-image .type-manga")?.text()) + select(".genres-manga-content .genre-entrada").map { it.text() })
         // The site escapes its synopses twice
         description = selectFirst(".sinopsis p.content")?.text()?.let { Parser.unescapeEntities(it, false) }
     }

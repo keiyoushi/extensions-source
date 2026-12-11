@@ -120,11 +120,11 @@ abstract class AnimeBbg : KeiSource() {
         }
         author = credits["Guionista"] ?: credits["Autor"]
         artist = credits["Dibujante"]
-        genre = (
+        genres = (
             listOfNotNull(selectFirst(".abbgFicha-badges .abbgFlagWrap")?.attr("title")) +
                 select(".abbgFicha-badges .abbgChip:not(.abbgChip--status)").map { it.text() } +
                 select(".abbgFicha-chips a").map { it.text() }
-            ).filter { it.isNotBlank() }.distinct().joinToString().ifEmpty { null }
+            ).filter { it.isNotBlank() }.distinct()
         status = when (selectFirst(".abbgFicha-badges .abbgChip--status")?.classNames()?.firstOrNull { it.startsWith("is-") }) {
             "is-ongoing" -> SManga.Status.ONGOING
             "is-completed" -> SManga.Status.COMPLETED
@@ -150,7 +150,7 @@ abstract class AnimeBbg : KeiSource() {
         name = if (chapterTitle != null) "$number: $chapterTitle" else number
         chapterNumber = CHAPTER_NUMBER.find(number)?.value?.toFloatOrNull() ?: -1f
         dateUpload = Instant.tryParse(selectFirst("time.abbgChRow-time")?.attr("datetime"))
-        scanlator = selectFirst(".abbgChRow-secondary a[href*=/grupos/]")?.textOrNull()
+        scanlators = listOfNotNull(selectFirst(".abbgChRow-secondary a[href*=/grupos/]")?.textOrNull())
     }
 
     // The site hides works for adults until its +18 switch is on, which it keeps in the session:

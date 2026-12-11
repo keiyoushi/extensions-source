@@ -147,9 +147,7 @@ abstract class Comicaso :
         artist = fact("Artist")
         val (statuses, types) = select(".detail-capsules span").map { it.text() }.partition { it.lowercase() in STATUSES }
         status = STATUSES[statuses.firstOrNull()?.lowercase()] ?: SManga.Status.UNKNOWN
-        genre = (types + select(".detail-genres a").map { it.text() })
-            .joinToString()
-            .ifEmpty { null }
+        genres = (types + select(".detail-genres a").map { it.text() })
         description = MarkdownDescription.Builder()
             .description(selectFirst("p.synopsis"), keepNewlines = true)
             .altTitles(selectFirst(".detail-alternative")?.wholeText()?.lines().orEmpty(), "Judul alternatif")

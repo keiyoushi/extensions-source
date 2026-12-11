@@ -122,7 +122,7 @@ abstract class WeebCentral :
             with(document.select("section[x-data] > section")[0]) {
                 thumbnailUrl = sourceImg()
                 author = select("ul > li:has(strong:contains(Author)) > span > a").joinToString { it.text() }
-                genre = select("ul > li:has(strong:contains(Tag),strong:contains(Type)) a").joinToString { it.text() }
+                genres = select("ul > li:has(strong:contains(Tag),strong:contains(Type)) a").map { it.text() }
                 status = selectFirst("ul > li:has(strong:contains(Status)) > a").parseStatus()
             }
 
@@ -223,7 +223,7 @@ abstract class WeebCentral :
                 if (useIndexing) chapterNumber = (chapters.size - index).toFloat()
 
                 val isOfficial = element.select("img").any { it.attr("src").lowercase().contains("official") }
-                scanlator = if (isOfficial) "Official" else "Unknown"
+                scanlators = listOf(if (isOfficial) "Official" else "Unknown")
             }
         }
     }

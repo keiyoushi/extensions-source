@@ -137,7 +137,7 @@ abstract class MCCMSWeb : KeiSource() {
         title = element.selectFirst(Evaluator.Class("comic-title"))!!.ownText()
         thumbnailUrl = element.selectFirst(Evaluator.Tag("img"))?.attrOrNull("src")
         author = element.selectFirst(Evaluator.Class("name"))?.textOrNull()
-        genre = element.selectFirst(Evaluator.Class("comic-status"))?.select(Evaluator.Tag("a"))?.joinToString { it.ownText() }?.ifEmpty { null }
+        genres = element.selectFirst(Evaluator.Class("comic-status"))?.select(Evaluator.Tag("a"))?.map { it.ownText() }.orEmpty()
         description = MarkdownDescription.Builder().description(element.selectFirst(Evaluator.Class("intro-total"))).build()
     }
 

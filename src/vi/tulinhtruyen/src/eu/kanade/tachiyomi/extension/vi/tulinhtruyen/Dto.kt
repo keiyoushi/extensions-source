@@ -52,8 +52,7 @@ class MangaDto(
             append(attributes.description?.preferred().orEmpty())
         }.trim().ifEmpty { null }
         thumbnailUrl = coverFileName(apiUrl, id)
-        genre = attributes.tags.mapNotNull { it.attributes.name["en"] ?: it.attributes.name["vi"] }
-            .joinToString()
+        genres = attributes.tags.mapNotNull { it.attributes.name["en"] ?: it.attributes.name["vi"] }
         author = relationships.names("author")
         artist = relationships.names("artist")
         status = when (attributes.status) {
@@ -148,7 +147,7 @@ class ChapterDto(
         }
         chapterNumber = number?.toFloatOrNull() ?: -1f
         dateUpload = Instant.tryParse(attributes.publishAt)
-        scanlator = uploaderName()
+        scanlators = listOfNotNull(uploaderName())
     }
 
     private fun uploaderName(): String? {

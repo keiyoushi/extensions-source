@@ -36,7 +36,7 @@ abstract class DarkScience : KeiSource() {
         | And what exactly is Dark Science anyway?\nSupport the comic on
         | Patreon: https://www.patreon.com/dresdencodak
         """.trimMargin()
-        genre = "Science Fiction, Mystery, LGBT+"
+        genres = listOf("Science Fiction", "Mystery", "LGBT+")
         status = SManga.Status.ONGOING
         initialized = true
     }

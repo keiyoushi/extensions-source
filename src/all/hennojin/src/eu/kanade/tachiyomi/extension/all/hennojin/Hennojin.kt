@@ -88,11 +88,11 @@ abstract class Hennojin : KeiSource() {
                         .replace("\\n", "\n")
                         .replace("\n ", "\n")
                 }
-            genre = document.select(
+            genres = document.select(
                 ".tags-list a[href*=/parody/]," +
                     ".tags-list a[href*=/tags/]," +
                     ".tags-list a[href*=/character/]",
-            ).joinToString { it.text() }
+            ).map { it.text() }
             artist = document.selectFirst(".tags-list a[href*=/artist/]")?.text()
             author = document.selectFirst(".tags-list a[href*=/group/]")?.text() ?: artist
             status = SManga.Status.COMPLETED

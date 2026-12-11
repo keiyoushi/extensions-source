@@ -117,10 +117,8 @@ abstract class TruyenHentai18 : KeiSource() {
         title = document.selectFirst("h1")!!.text()
         thumbnailUrl = document.selectFirst("img.manga-cover")?.absUrl("src")
             ?: document.selectFirst(".card img.img-fluid")?.absUrl("src")
-        genre = document.select("a.badge.bg-primary")
+        genres = document.select("a.badge.bg-primary")
             .map(Element::text)
-            .takeIf { it.isNotEmpty() }
-            ?.joinToString()
 
         document.select(".list-group-item, div").forEach { element ->
             val text = element.text()

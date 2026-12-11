@@ -113,7 +113,7 @@ abstract class Milftoon : KeiSource() {
             description = MarkdownDescription.Builder()
                 .description(comic.synopsisHtml?.let { Jsoup.parseBodyFragment(it, baseUrl).body() })
                 .build()
-            genre = (comic.genres + comic.tags).map { it.name }.distinct().joinToString().ifEmpty { null }
+            genres = (comic.genres + comic.tags).map { it.name }.distinct()
             status = when (comic.status) {
                 "ongoing" -> SManga.Status.ONGOING
                 "end" -> SManga.Status.COMPLETED

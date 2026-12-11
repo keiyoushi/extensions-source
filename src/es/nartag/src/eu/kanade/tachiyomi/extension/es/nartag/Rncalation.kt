@@ -110,9 +110,9 @@ abstract class Rncalation : KeiSource() {
                 else -> SManga.Status.UNKNOWN
             }
 
-            genre = document.select("span.inline-flex.items-center.rounded")
+            genres = document.select("span.inline-flex.items-center.rounded")
                 .filter { it.text().lowercase() !in listOf("emisión", "completado", "pausa", "cancelado") }
-                .joinToString(", ") { it.text() }
+                .map { it.text() }
 
             val groupName = document.selectFirst("a[href^='/groups/']")?.text()
             if (!groupName.isNullOrEmpty()) {

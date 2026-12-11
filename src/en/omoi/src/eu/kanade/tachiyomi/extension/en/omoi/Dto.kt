@@ -41,7 +41,7 @@ class DetailsDto(
                 append("\n\n$releaseSchedule")
             }
         }
-        genre = tags?.joinToString { it }
+        genres = tags.orEmpty()
         status = if (isComplete == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }

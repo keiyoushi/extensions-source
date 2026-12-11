@@ -411,17 +411,17 @@ abstract class MangaBox :
                 status = parseStatus(
                     infoElement.select("li:contains(status), td:containsOwn(status) + td").text(),
                 )
-                genre = (
+                genres = (
                     infoElement.selectFirst("div.manga-info-top li:contains(genres)")?.select("a") // kakalot
                         ?: infoElement.select("td:containsOwn(genres) + td a") // nelo
-                    ).joinToString { it.text() }.takeIf { it.isNotEmpty() }
+                    ).map { it.text() }
             } else {
                 author = infoElement.select("aside span:containsOwn(Author) + span")
                     .eachText().joinToString().takeIf { it.isNotEmpty() }
                 status = parseStatus(
                     infoElement.select("aside span:containsOwn(Status) + span").text(),
                 )
-                genre = infoElement.select("a[href^=/genre/]").joinToString { it.text() }.takeIf { it.isNotEmpty() }
+                genres = infoElement.select("a[href^=/genre/]").map { it.text() }
             }
         } else {
             checkForRedirectMessage(document)
@@ -469,7 +469,7 @@ abstract class MangaBox :
                     .replace("__MANGA__", slug)
                     .replace("__CHAPTER__", chapterSlug)
                 apiChapter.chapterNum?.let { chapterNumber = it }
-                scanlator = baseUrl.replace("https://", "")
+                scanlators = listOf(baseUrl.replace("https://", ""))
                 dateUpload = dateFormat.tryParseDateTime(apiChapter.updatedAt, ZoneOffset.UTC)
                     .takeIf { it > 0L }
                     ?: Instant.tryParse(apiChapter.updatedAt)

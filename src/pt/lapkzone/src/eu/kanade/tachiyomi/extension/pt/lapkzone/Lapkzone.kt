@@ -132,10 +132,8 @@ abstract class Lapkzone : KeiSource() {
             .filter { it.isNotEmpty() }
             .joinToString("\n\n")
             .ifEmpty { null }
-        genre = select(".lapk-post-terms a").eachText()
+        genres = select(".lapk-post-terms a").eachText()
             .distinctBy { it.lowercase() }
-            .joinToString()
-            .ifEmpty { null }
         thumbnailUrl = selectFirst("meta[property=og:image]")?.attrOrNull("content")
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }

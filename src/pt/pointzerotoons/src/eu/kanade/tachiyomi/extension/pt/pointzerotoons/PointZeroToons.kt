@@ -98,7 +98,7 @@ abstract class PointZeroToons : KeiSource() {
             thumbnailUrl = document.selectFirst(".inkra-series-cover img")?.absUrl("src")
             description = document.selectFirst(".inkra-series-synopsis")?.textOrNull()
             author = detail("Autor")
-            genre = detail("Tipo")?.replaceFirstChar { it.uppercase() }
+            genres = listOfNotNull(detail("Tipo")?.replaceFirstChar { it.uppercase() })
             status = when (detail("Status")?.lowercase()) {
                 "ongoing", "on-going" -> SManga.Status.ONGOING
                 "completed" -> SManga.Status.COMPLETED

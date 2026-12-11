@@ -215,7 +215,7 @@ abstract class Mangabay : KeiSource() {
         }
         val tagGenres = document.select(".page__list > div:has(> dt:containsOwn(Genres)) > dd > a")
             .map { it.text().replaceFirstChar(Char::uppercaseChar) }
-        genre = (listOfNotNull(type) + tagGenres).joinToString()
+        genres = (listOfNotNull(type) + tagGenres)
 
         status = when (document.infoValue("Status")?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING

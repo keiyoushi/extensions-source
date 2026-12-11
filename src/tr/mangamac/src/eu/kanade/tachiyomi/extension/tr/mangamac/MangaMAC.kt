@@ -109,7 +109,7 @@ abstract class MangaMAC : KeiSource() {
         author = metaItem("fa-pen")
         artist = metaItem("fa-palette")
         status = parseStatus(metaItem("fa-info-circle"))
-        genre = select(".manga-genres-minimal a").joinToString { it.text() }.ifEmpty { null }
+        genres = select(".manga-genres-minimal a").map { it.text() }
         description = MarkdownDescription.Builder()
             .description(selectFirst(".manga-description-minimal"))
             .field("Kaynak", selectFirst(".manga-source-box .source-name")?.text())

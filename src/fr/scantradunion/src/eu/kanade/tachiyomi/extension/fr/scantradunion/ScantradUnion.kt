@@ -137,7 +137,7 @@ abstract class ScantradUnion : KeiSource() {
 
             name = listOf(chapterNumberStrFormatted, chapterName).filter(String::isNotBlank).joinToString(" - ")
             dateUpload = DATE_FORMAT.tryParseDate(dateUploadStr)
-            scanlator = element.select(".btnteam").joinToString(" ") { it.text() }
+            scanlators = element.select(".btnteam").map { it.text() }
             setUrlWithoutDomain(url)
         }
     }

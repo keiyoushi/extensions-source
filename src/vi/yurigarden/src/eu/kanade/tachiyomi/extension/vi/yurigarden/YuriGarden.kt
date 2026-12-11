@@ -301,7 +301,7 @@ abstract class YuriGarden :
         title = this@toSManga.title
         author = authors.joinToString { it.name }
         description = this@toSManga.description
-        genre = this@toSManga.genres.joinToString()
+        genres = this@toSManga.genres
         status = when (this@toSManga.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -376,7 +376,7 @@ abstract class YuriGarden :
                 }
                 dateUpload = chapter.publishedAt
                 chapterNumber = chapter.order.toFloat()
-                scanlator = chapter.team?.name ?: "Unknown"
+                scanlators = listOf(chapter.team?.name ?: "Unknown")
             }
         }
 

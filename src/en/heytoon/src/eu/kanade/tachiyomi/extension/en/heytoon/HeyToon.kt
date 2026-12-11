@@ -127,7 +127,7 @@ abstract class HeyToon : KeiSource() {
         val details = SManga.create().apply {
             title = document.selectFirst("#titleSubWrapper h1.titCon")!!.text()
             description = document.selectFirst("#modal_detail .cont_area p")?.text()
-            genre = document.select("#modal_detail a[href*=genres]").eachText().joinToString()
+            genres = document.select("#modal_detail a[href*=genres]").eachText()
             thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
             status = with(document.select(".badgeArea span").eachText()) {
                 if (contains("Up")) {

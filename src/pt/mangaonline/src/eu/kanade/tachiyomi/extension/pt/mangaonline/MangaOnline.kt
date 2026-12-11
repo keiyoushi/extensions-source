@@ -92,7 +92,7 @@ abstract class MangaOnline : KeiSource() {
                 .description(document.selectFirst(".synopsis-content"))
                 .build()
             // The imported series also carry numeric terms among their genres
-            genre = document.select(".manga-tag").map { it.text() }.filterNot { it.all(Char::isDigit) }.joinToString().ifEmpty { null }
+            genres = document.select(".manga-tag").map { it.text() }.filterNot { it.all(Char::isDigit) }
             status = when (document.selectFirst(".manga-meta-item:has(.meta-label:contains(Status)) .meta-value")?.text()?.lowercase()) {
                 "em andamento" -> SManga.Status.ONGOING
                 "completo" -> SManga.Status.COMPLETED

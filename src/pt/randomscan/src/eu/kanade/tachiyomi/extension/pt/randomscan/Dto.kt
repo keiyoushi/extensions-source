@@ -77,7 +77,7 @@ class MangaDetail(
             .field("Dia de lançamento", dia?.takeUnless { it == "Não Definido" })
             .altTitles(alternativo?.split(", ").orEmpty(), "Alternativo")
             .build(),
-        genre = (listOf(tipo) + generos.map { it.name }).joinToString(),
+        genres = (listOf(tipo) + generos.map { it.name }),
     )
 }
 

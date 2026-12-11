@@ -105,7 +105,7 @@ abstract class DarthsDroids : KeiSource() {
             |Well, for one, the results might actually make a lot more sense,
             |from an out-of-story point of view…
         """.trimMargin()
-        genre = "Campaign Comic, Comedy, Space Opera, Science Fiction"
+        genres = listOf("Campaign Comic", "Comedy", "Space Opera", "Science Fiction")
         status = mangaStatus
         updateStrategy = when (mangaStatus) {
             SManga.Status.COMPLETED -> UpdateStrategy.ONLY_FETCH_ONCE

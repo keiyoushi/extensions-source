@@ -188,10 +188,10 @@ abstract class XXXYaoi : KeiSource() {
             .field("Info", document.property("INFO"))
             .altTitles(document.selectFirst("#xyaoi-alt-content")?.text()?.split(ALT_TITLE_SEPARATOR)?.map(String::trim)?.filter(String::isNotEmpty).orEmpty(), "Nomes alternativos")
             .build(),
-        genre = buildList {
+        genres = buildList {
             document.property("TIPO")?.let(::add)
             addAll(document.select("a[rel=tag][href*='?genre=']").eachText())
-        }.distinct().joinToString().ifEmpty { null },
+        }.distinct(),
     )
 
     private fun parseChapters(document: Document): List<SChapter> {
@@ -209,7 +209,7 @@ abstract class XXXYaoi : KeiSource() {
                     .joinToString(" ") { it.text() }
                     .ifEmpty { return@mapNotNull null },
                 dateUpload = parseDate(row.selectFirst("time")?.text()),
-                scanlator = scan,
+                scanlators = listOfNotNull(scan),
                 thumbnail = row.selectFirst(".xyaoi-chapter-thumb-wrapper:not(.has-fallback) img")?.attrOrNull("abs:src")?.let { SChapter.Thumbnail(it) },
                 memo = buildJsonObject { put("mangaPath", mangaPath) },
             )

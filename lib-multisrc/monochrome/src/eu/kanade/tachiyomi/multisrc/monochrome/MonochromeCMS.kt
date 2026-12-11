@@ -48,7 +48,7 @@ abstract class MonochromeCMS : KeiSource() {
                 url = manga.url + ch.parts
                 chapterNumber = ch.number
                 dateUpload = ch.timestamp
-                scanlator = ch.scanGroup
+                scanlators = listOf(ch.scanGroup)
             }
         }
         return SMangaUpdate(manga, chapterList)

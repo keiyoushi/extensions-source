@@ -86,7 +86,7 @@ abstract class MuitoHentai : KeiSource() {
             url = manga.url
             title = manga.title
             author = document.selectFirst("div:has(strong:contains(Autor))")?.ownText()
-            genre = document.select("a.genero_btn").joinToString {
+            genres = document.select("a.genero_btn").map {
                 it.text().replaceFirstChar { ch -> ch.titlecase(LOCALE) }
             }
             description = document.selectFirst("div.backgroundpost:contains(Sinopse)")?.ownText()

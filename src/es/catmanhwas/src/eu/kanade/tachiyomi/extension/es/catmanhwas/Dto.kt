@@ -52,7 +52,7 @@ class SeriesDto(
         title = name
         thumbnailUrl = coverUrl
         url = slug
-        genre = this@SeriesDto.genres?.joinToString { it.name }
+        genres = this@SeriesDto.genres?.map { it.name }.orEmpty()
     }
 }
 
@@ -103,7 +103,7 @@ class DetailsDto(
     fun getGenres() = buildList {
         type?.let { type -> add(type.replaceFirstChar { it.uppercase() }) }
         genres?.forEach { add(it.name) }
-    }.joinToString()
+    }
 }
 
 @Serializable

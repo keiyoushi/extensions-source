@@ -123,7 +123,7 @@ abstract class VyvyManga : KeiSource() {
                 .description(document.selectFirst(".summary > .content")?.wholeText())
                 .altTitles(document.selectFirst("h1.title + p:not(.text-info)")?.text()?.split(',', ';').orEmpty().filter { it.trim() != title })
                 .build()
-            genre = document.select(".pre-title:contains(Genres) ~ a").eachText().joinToString().ifEmpty { null }
+            genres = document.select(".pre-title:contains(Genres) ~ a").eachText()
             status = when (document.selectFirst(".pre-title:contains(Status) ~ span:not(.space)")?.text()) {
                 "Ongoing" -> SManga.Status.ONGOING
                 "Completed" -> SManga.Status.COMPLETED
@@ -145,7 +145,7 @@ abstract class VyvyManga : KeiSource() {
                 url = stored?.url ?: "$chapterDate:$title".md5().toHexString().takeLast(10)
                 name = title
                 element.id().removePrefix("chapter-").toFloatOrNull()?.let { chapterNumber = it }
-                scanlator = info?.selectFirst("span.font-weight-bold")?.textOrNull()
+                scanlators = listOfNotNull(info?.selectFirst("span.font-weight-bold")?.textOrNull())
                 dateUpload = if (stored != null && dateText?.endsWith("ago") == true) stored.dateUpload else chapterDate
                 memo = buildJsonObject {
                     put("mangaUrl", mangaUrl)

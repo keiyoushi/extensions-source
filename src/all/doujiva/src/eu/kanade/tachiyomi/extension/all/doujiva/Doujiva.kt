@@ -137,13 +137,11 @@ abstract class Doujiva : KeiSource() {
             title = this@toSMangaOrNull.title
             thumbnailUrl = coverUrl?.takeIf { it.isNotBlank() }
             description = buildDescription()
-            genre = tags
+            genres = tags
                 .filter { it.category == "TAG" || it.category == "PARODY" }
                 .map { it.name.trim() }
                 .filter { it.isNotEmpty() }
                 .distinct()
-                .joinToString()
-                .ifBlank { null }
             // ARTIST and GROUP are the verified author-like fields on this API.
             author = tags
                 .filter { it.category == "ARTIST" || it.category == "GROUP" }

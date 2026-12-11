@@ -157,8 +157,8 @@ abstract class ComicFury :
             description = desDiv?.parent()?.ownText()
                 ?: jsp.selectFirst("div.username-and-title em")?.text()
             // Fallback to parsing from the profile page's authorinfo block when description-tags is null.
-            genre = desDiv?.children()?.eachText()?.joinToString(", ")
-                ?: jsp.select("div.authorinfo:contains(Genre) a").eachText().joinToString(", ")
+            genres = desDiv?.children()?.eachText()
+                ?: jsp.select("div.authorinfo:contains(Genre) a").eachText()
             author = jsp.select("a.authorname").eachText().joinToString(", ")
         }
     }

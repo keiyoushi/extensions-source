@@ -78,7 +78,7 @@ class SeriesDetailsDto(
             .links(official.map { it.label to it.url }, label = "Official")
             .build()
         // The API sends genre keys such as "slice-of-life"
-        genre = this@SeriesDetailsDto.genres.joinToString { key -> key.replace('-', ' ').replaceFirstChar { it.uppercase() } }
+        genres = this@SeriesDetailsDto.genres.map { key -> key.replace('-', ' ').replaceFirstChar { it.uppercase() } }
         status = when (this@SeriesDetailsDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -105,7 +105,7 @@ class ChapterDto(
         name = if (title == null) "Chapter ${this@ChapterDto.number}" else "Chapter ${this@ChapterDto.number}: $title"
         chapterNumber = this@ChapterDto.number.toFloat()
         dateUpload = Instant.tryParse(published)
-        scanlator = groups.joinToString()
+        scanlators = groups
     }
 }
 

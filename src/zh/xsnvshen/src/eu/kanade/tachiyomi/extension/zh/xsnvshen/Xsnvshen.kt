@@ -126,7 +126,7 @@ abstract class Xsnvshen : KeiSource() {
         manga.apply {
             title = document.selectFirst(".titlebox h1")!!.text()
             author = document.selectFirst(".position a[href^=/girl/]")?.text()
-            genre = document.select(".poster-nav a[href^=/album/t] span").joinToString { it.text() }.ifEmpty { null }
+            genres = document.select(".poster-nav a[href^=/album/t] span").map { it.text() }
             // The album's photos need the album page as Referer, which a cover can't send: the lists' cover thumbnail doesn't
             thumbnailUrl = document.selectFirst("#arcbox img[datafull]")?.absUrl("datafull")?.toHttpUrlOrNull()
                 ?.let { photo -> photo.resolve("/thumb_205x308" + photo.encodedPath.substringBeforeLast('/') + "/cover.jpg") }

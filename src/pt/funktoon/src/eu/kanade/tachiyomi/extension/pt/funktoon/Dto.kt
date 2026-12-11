@@ -138,7 +138,7 @@ class SerieDetailsDto(
         title = name.trim()
         thumbnailUrl = cover ?: thumb
         author = listOfNotNull(this@SerieDetailsDto.author?.name, coAuthor).joinToString().ifEmpty { null }
-        genre = (this@SerieDetailsDto.genres.map { it.name } + listOfNotNull(stamp?.name)).distinct().joinToString().ifEmpty { null }
+        genres = (this@SerieDetailsDto.genres.map { it.name } + listOfNotNull(stamp?.name)).distinct()
         description = MarkdownDescription.Builder()
             .description(desc?.let { Jsoup.parseBodyFragment(it).body() })
             .build()

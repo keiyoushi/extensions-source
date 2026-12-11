@@ -56,7 +56,7 @@ class MangaDetailDto(
         title = name
         thumbnailUrl = (if (useMobileCover) coverMobileUrl ?: coverUrl else coverUrl).normalizeStorageUrl()
         author = this@MangaDetailDto.author?.name
-        genre = tags.joinToString { it.name }
+        genres = tags.map { it.name }
         description = fullDescription.toPlainText()
         status = tags.toStatus()
     }

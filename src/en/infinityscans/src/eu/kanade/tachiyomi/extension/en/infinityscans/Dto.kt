@@ -105,7 +105,7 @@ class ChapterEntryDto(
         chapterNumber = title.substringAfter("hapter ").toFloatOrNull() ?: sequence.toFloat()
         dateUpload = Instant.parseOrNull(uploaded)?.toEpochMilliseconds() ?: 0L
         url = "$mangaPath/chapter/$id"
-        scanlator = groups?.joinToString { it.name }
+        scanlators = groups?.map { it.name }.orEmpty()
     }
 }
 

@@ -114,9 +114,9 @@ abstract class BlackoutComics : KeiSource() {
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".project-description"))
             .build()
-        genre = document.select(".project-genres .genre-tag")
+        genres = document.select(".project-genres .genre-tag")
             .takeIf { it.isNotEmpty() }
-            ?.joinToString { it.text() }
+            ?.map { it.text() }.orEmpty()
         val statusText = document.selectFirst(".status-pill")?.text()?.lowercase().orEmpty()
         status = when {
             "lançamento" in statusText -> SManga.Status.ONGOING

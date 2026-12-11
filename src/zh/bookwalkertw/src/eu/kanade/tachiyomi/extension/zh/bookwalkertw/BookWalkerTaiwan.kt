@@ -162,7 +162,7 @@ abstract class BookWalkerTaiwan : KeiSource() {
         }
         author = listOfNotNull(credits["作者"], credits["原作"], credits["編劇"]).joinToString().ifEmpty { null }
         artist = listOfNotNull(credits["漫畫"], credits["插畫"]).joinToString().ifEmpty { null }
-        genre = select(".tagKeywordBox a.tagKeyword").joinToString { it.text() }.ifEmpty { null }
+        genres = select(".tagKeywordBox a.tagKeyword").map { it.text() }
         status = when (selectFirst(".bookTags span")?.text()) {
             "連載中" -> SManga.Status.ONGOING
             "已完結" -> SManga.Status.COMPLETED

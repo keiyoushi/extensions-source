@@ -153,7 +153,7 @@ abstract class Japscan :
             when (el.select("span").text()) {
                 "Auteur(s):" -> author = el.text().removePrefix("Auteur(s):").trim()
                 "Artiste(s):" -> artist = el.text().removePrefix("Artiste(s):").trim()
-                "Genre(s):" -> genre = el.text().removePrefix("Genre(s):").trim()
+                "Genre(s):" -> genres = el.text().removePrefix("Genre(s):").split(",").map { it.trim() }.filter { it.isNotEmpty() }
                 "Statut:" -> status = parseStatus(el.text().removePrefix("Statut:"))
             }
         }

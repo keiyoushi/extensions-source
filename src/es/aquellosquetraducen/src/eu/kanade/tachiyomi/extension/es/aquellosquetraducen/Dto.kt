@@ -45,7 +45,7 @@ class WorkDto(
             )
             .description(sinopsis)
             .build()
-        genre = (listOfNotNull(tipo) + this@WorkDto.genres).joinToString().ifEmpty { null }
+        genres = (listOfNotNull(tipo) + this@WorkDto.genres)
         status = when (estado) {
             "emision" -> SManga.Status.ONGOING
             "pausa" -> SManga.Status.ON_HIATUS

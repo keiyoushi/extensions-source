@@ -147,12 +147,10 @@ internal fun Gallery.toMangaDetails(baseUrl: String): SManga? {
         artist = photographer?.takeIf(String::isNotBlank)
         author = artist
         description = details?.takeIf(String::isNotBlank)
-        genre = tags
+        genres = tags
             .orEmpty()
             .mapNotNull(Tag::name)
             .filter(String::isNotBlank)
-            .joinToString()
-            .takeIf(String::isNotBlank)
         status = SManga.Status.UNKNOWN
         thumbnailUrl = cover?.toThumbnailUrl()
         updateStrategy = UpdateStrategy.ALWAYS_UPDATE

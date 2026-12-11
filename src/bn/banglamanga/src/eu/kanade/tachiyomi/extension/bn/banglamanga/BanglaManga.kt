@@ -150,7 +150,7 @@ abstract class BanglaManga : KeiSource() {
         author = this@toSManga.author
         artist = this@toSManga.artist
         description = this@toSManga.synopsisBn
-        genre = this@toSManga.genres?.joinToString(", ")
+        genres = this@toSManga.genres.orEmpty()
         status = this@toSManga.status.toSMangaStatus()
     }
 

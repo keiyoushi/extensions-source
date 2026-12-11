@@ -19,7 +19,7 @@ class PostDto(
         url = id.toString()
         title = Parser.unescapeEntities(this@PostDto.title.rendered, false)
         thumbnailUrl = content.imageUrls(imageBaseUrl).firstOrNull()
-        genre = embedded?.terms?.flatten()?.joinToString { it.name }
+        genres = embedded?.terms?.flatten()?.map { it.name }.orEmpty()
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }

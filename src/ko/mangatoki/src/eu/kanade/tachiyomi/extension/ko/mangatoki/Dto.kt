@@ -39,7 +39,7 @@ class MangaDto(
         val artists = tagValues("artist")
         author = artists.ifEmpty { tagValues("group") }.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
-        genre = tags.mapNotNull { tag ->
+        genres = tags.mapNotNull { tag ->
             val (namespace, value) = tag.split(':', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull tag.readable()
             when (namespace) {
                 "female" -> "${value.readable()} ♀"
@@ -47,7 +47,7 @@ class MangaDto(
                 in DESCRIBED_NAMESPACES -> null
                 else -> value.readable()
             }
-        }.joinToString().ifEmpty { null }
+        }
         description = MarkdownDescription.Builder()
             .field("Series", tagValues("series"))
             .field("Characters", tagValues("character"))
@@ -62,7 +62,7 @@ class MangaDto(
     fun toChapter() = SChapter.create().apply {
         url = id.toString()
         name = "Chapter"
-        scanlator = tagValues("group").joinToString().ifEmpty { null }
+        scanlators = tagValues("group")
         dateUpload = Instant.tryParse(createdAt)
     }
 

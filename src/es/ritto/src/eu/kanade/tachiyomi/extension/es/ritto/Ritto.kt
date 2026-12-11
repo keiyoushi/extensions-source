@@ -104,7 +104,7 @@ abstract class Ritto : KeiSource() {
         thumbnailUrl = selectFirst(".obra-head__cover img")?.absUrl("src")
         author = info["Autor"]
         artist = info["Arte"]
-        genre = (listOfNotNull(info["Tipo"]) + select(".obra-head__generos a").map { it.text() }).joinToString().ifEmpty { null }
+        genres = (listOfNotNull(info["Tipo"]) + select(".obra-head__generos a").map { it.text() })
         status = when (info["Estado"]) {
             "En emisión" -> SManga.Status.ONGOING
             "Finalizado" -> SManga.Status.COMPLETED

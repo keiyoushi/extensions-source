@@ -154,9 +154,8 @@ abstract class Bfang : KeiSource() {
             ?.select("a.inline-link")
             ?.joinToString { it.text() }
             ?.ifEmpty { null }
-        genre = document.select(".manga-detail-genre-chips a.chip")
-            .joinToString { it.text() }
-            .ifEmpty { null }
+        genres = document.select(".manga-detail-genre-chips a.chip")
+            .map { it.text() }
         description = MarkdownDescription.Builder()
             .rating(document.selectFirst(".story-rating-link b")?.text()?.toDoubleOrNull())
             .description(document.selectFirst("[data-description-content]") ?: document.selectFirst(".manga-description__text"))

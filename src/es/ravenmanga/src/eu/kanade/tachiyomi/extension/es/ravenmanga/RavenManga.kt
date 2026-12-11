@@ -129,8 +129,8 @@ abstract class RavenManga : KeiSource() {
         val container = document.selectFirst("section#section-sinopsis")
         if (container != null) {
             description = container.select("p").text()
-            genre = container.select("div.flex:has(div:containsOwn(Géneros)) > div > a > span")
-                .joinToString { it.text() }
+            genres = container.select("div.flex:has(div:containsOwn(Géneros)) > div > a > span")
+                .map { it.text() }
         }
     }
 

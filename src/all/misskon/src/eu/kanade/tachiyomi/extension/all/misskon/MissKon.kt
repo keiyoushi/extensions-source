@@ -94,7 +94,7 @@ abstract class MissKon : KeiSource() {
         val postInnerEl = document.selectFirst("article > .post-inner")!!
         return SManga.create().apply {
             title = postInnerEl.select(".post-title").text()
-            genre = postInnerEl.select(".post-tag > a").joinToString { it.text() }
+            genres = postInnerEl.select(".post-tag > a").map { it.text() }
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }

@@ -96,7 +96,7 @@ abstract class YaoiFlix : KeiSource() {
             title = heading.text(),
             thumbnailUrl = series.image,
             description = series.description,
-            genre = series.genre.joinToString(),
+            genres = series.genre,
             author = info["Yazar"],
             artist = info["Çizer"],
             status = parseStatus(heading.previousElementSibling()?.text()),

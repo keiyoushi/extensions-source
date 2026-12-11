@@ -126,7 +126,7 @@ abstract class HentaiForce : KeiSource() {
         thumbnailUrl = document.selectFirst("#gallery-main-cover img")?.attrOrNull("abs:data-src")
         artist = info.links("Artists").joinToString().ifEmpty { null }
         author = artist
-        genre = (info.links("Category") + info.links("Tags")).distinct().joinToString().ifEmpty { null }
+        genres = (info.links("Category") + info.links("Tags")).distinct()
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         description = MarkdownDescription.Builder()

@@ -107,13 +107,13 @@ class InitialMangaDto(
         thumbnailUrl = cover,
         author = authors.orEmpty().joinToString { it.name }.ifEmpty { null },
         artist = artists.orEmpty().joinToString { it.name }.ifEmpty { null },
-        genre = buildList {
+        genres = buildList {
             type?.name?.takeIf { it != "other" }?.let { add(it.replaceFirstChar(Char::uppercase)) }
             addAll((demographics.orEmpty() + formats.orEmpty() + genres.orEmpty()).map { it.name })
             if (includeTags) {
                 addAll(tags.orEmpty().map { it.name })
             }
-        }.distinctBy { it.lowercase() }.joinToString().ifEmpty { null },
+        }.distinctBy { it.lowercase() },
         status = when (status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

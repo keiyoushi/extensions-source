@@ -122,7 +122,7 @@ abstract class HentaiTnT :
         return SManga.create().apply {
             author = detailsDocument.selectFirst("i[title=Artists] + span a")?.text()
             description = detailsDocument.selectFirst("#synopsisText")?.text()
-            genre = detailsDocument.select(".genre-item").joinToString { it.text() }
+            genres = detailsDocument.select(".genre-item").map { it.text() }
             status = when (detailsDocument.selectFirst("span:has(i[title=Status])")?.text()?.lowercase()) {
                 "completed" -> SManga.Status.COMPLETED
                 "ongoing" -> SManga.Status.ONGOING

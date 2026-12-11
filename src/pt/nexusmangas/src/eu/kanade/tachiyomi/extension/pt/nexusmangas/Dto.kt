@@ -39,11 +39,11 @@ class WorkDto(
             .altTitles(listOfNotNull(alternativeTitle), "Título alternativo")
             .field("Scan", scan?.name)
             .build()
-        genre = buildList {
+        genres = buildList {
             type?.let(::add)
             demographic?.takeIf { it != "NONE" }?.let(::add)
             workGenres.mapNotNullTo(this) { it.genres?.name }
-        }.map(::humanize).distinct().joinToString()
+        }.map(::humanize).distinct()
         status = when (this@WorkDto.status) {
             "RELEASING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED

@@ -89,7 +89,7 @@ abstract class HentaiPill : KeiSource() {
             thumbnailUrl = document.selectFirst("button.js-button-favorite")?.absUrl("data-cover")
             artist = document.tableRow("Artists")
             author = artist
-            genre = document.tableRow("Tags")
+            genres = document.tableLinks("Tags")
             description = buildString {
                 document.tableRow("Parodies")?.let { appendLine("Parodies: $it") }
                 document.tableRow("Characters")?.let { appendLine("Characters: $it") }
@@ -107,9 +107,9 @@ abstract class HentaiPill : KeiSource() {
         return SMangaUpdate(details, listOf(chapter))
     }
 
-    private fun Document.tableRow(label: String): String? = select(".table-row:has(.table-label:containsOwn($label)) .table-value a")
-        .joinToString { it.text() }
-        .ifEmpty { null }
+    private fun Document.tableLinks(label: String): List<String> = select(".table-row:has(.table-label:containsOwn($label)) .table-value a").map { it.text() }
+
+    private fun Document.tableRow(label: String): String? = tableLinks(label).joinToString().ifEmpty { null }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/gallery/${manga.url}"
 

@@ -67,7 +67,7 @@ class Manga(
             "hiatus" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
-        genre = buildList {
+        genres = buildList {
             when (this@Manga.country) {
                 "JP" -> add("Manga")
                 "CN" -> add("Manhua")
@@ -77,7 +77,7 @@ class Manga(
                 add("Colored")
             }
             this@Manga.genres.forEach { add(it.name) }
-        }.joinToString()
+        }
 
         description = MarkdownDescription.Builder()
             .description(this@Manga.synopsis?.let { Jsoup.parseBodyFragment(it, baseUrl).body() }, keepNewlines = true)

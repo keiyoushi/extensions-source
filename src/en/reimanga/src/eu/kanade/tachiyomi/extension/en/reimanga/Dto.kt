@@ -81,13 +81,13 @@ class MangaPage(
                 .build()
             status = if (completed == 1) SManga.Status.COMPLETED else SManga.Status.ONGOING
             author = authors.joinToString { it.name.trim().removeSuffix(",").trim() }.ifEmpty { null }
-            genre = buildList {
+            genres = buildList {
                 if (isAdult == 1) {
                     add("Adult")
                 }
                 this@MangaDetails.genres.mapTo(this) { it.name.trim() }
                 tags.mapTo(this) { it.name.trim() }
-            }.joinToString().ifEmpty { null }
+            }
             memo = buildJsonObject { put("mangaId", id) }
         }
 

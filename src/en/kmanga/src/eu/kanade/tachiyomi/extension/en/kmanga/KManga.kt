@@ -128,11 +128,11 @@ abstract class KManga :
 
     override fun getMangaUrl(manga: SManga): String = baseUrl + manga.url
 
-    private suspend fun fetchGenreNames(genreIds: List<Int>): String? {
+    private suspend fun fetchGenreNames(genreIds: List<Int>): List<String>? {
         val url = "$apiUrl/genre/list".toHttpUrl().newBuilder()
             .addQueryParameter("genre_id_list", genreIds.joinToString())
             .build()
-        return hashedReq(url).parseAs<GenreListResponse>().genreList?.joinToString { it.genreName }
+        return hashedReq(url).parseAs<GenreListResponse>().genreList?.map { it.genreName }
     }
 
     override suspend fun getMangaUpdate(

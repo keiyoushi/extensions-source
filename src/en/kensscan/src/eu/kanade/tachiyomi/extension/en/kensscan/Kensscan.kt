@@ -41,7 +41,7 @@ abstract class Kensscan :
     override fun nextPageSelector() = "a.next.page-numbers"
 
     override fun archiveManga(element: Element, id: String) = super.archiveManga(element, id)?.apply {
-        genre = element.select(".manga-genre-list a, .mg_genres a").eachText().joinToString().ifBlank { null }
+        genres = element.select(".manga-genre-list a, .mg_genres a").eachText()
         element.selectFirst(".mg_status .summary-content")?.text()?.let { status = it.toStatus() }
     }
 
@@ -90,7 +90,7 @@ abstract class Kensscan :
         return SMangaUpdate(
             manga = {
                 update.manga().also { details ->
-                    details.genre = manga.genre
+                    details.genres = manga.genres
                     details.status = manga.status
                     searchCard(details.url, details.title)?.let { details.applySearchCard(it) }
                 }
@@ -152,7 +152,7 @@ abstract class Kensscan :
     private fun SManga.applySearchCard(card: Element) {
         author = card.select(".mg_author .summary-content a").eachText().joinToString().ifBlank { null }
         artist = card.select(".mg_artists .summary-content a").eachText().joinToString().ifBlank { null }
-        card.select(".mg_genres a").eachText().joinToString().ifBlank { null }?.let { genre = it }
+        card.select(".mg_genres a").eachText().takeIf { it.isNotEmpty() }?.let { genres = it }
         card.selectFirst(".mg_status .summary-content")?.text()?.let { status = it.toStatus() }
         val alternative = card.selectFirst(".mg_alternative .summary-content")?.text()?.takeIf { it != title && !isUpdating(it) }
         description = MarkdownDescription.Builder()

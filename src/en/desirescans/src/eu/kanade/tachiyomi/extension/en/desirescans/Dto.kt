@@ -56,7 +56,7 @@ class SeriesDetailsDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         title = this@SeriesDetailsDto.title
         thumbnailUrl = coverImage?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
-        genre = this@SeriesDetailsDto.genres.joinToString { it.name }.ifEmpty { null }
+        genres = this@SeriesDetailsDto.genres.map { it.name }
         description = MarkdownDescription.Builder()
             .description(this@SeriesDetailsDto.description)
             .field("Type", type?.lowercase()?.replaceFirstChar(Char::uppercase))

@@ -94,7 +94,7 @@ class BookDto(
             .joinToString { it.name }.ifEmpty { null }
         artist = authors.filter { it.role in setOf("illustrator", "comic_author") }
             .joinToString { it.name }.ifEmpty { null }
-        genre = categories.joinToString { it.name }
+        genres = categories.map { it.name }
         status = when (series?.property?.isSerialComplete) {
             null, true -> SManga.Status.COMPLETED
             false -> SManga.Status.ONGOING

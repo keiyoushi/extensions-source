@@ -102,7 +102,7 @@ abstract class Yaoihub : KeiSource() {
         url = slug
         title = series.name
         thumbnailUrl = series.image
-        genre = (listOfNotNull(badges?.selectFirst("a")?.text()) + series.genre).joinToString().ifEmpty { null }
+        genres = (listOfNotNull(badges?.selectFirst("a")?.text()) + series.genre)
         status = badges?.select("span")?.firstNotNullOfOrNull { STATUSES[it.text()] } ?: SManga.Status.UNKNOWN
         description = MarkdownDescription.Builder()
             .description(series.description)

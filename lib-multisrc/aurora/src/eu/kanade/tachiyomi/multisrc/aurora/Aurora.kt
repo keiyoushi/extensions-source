@@ -108,7 +108,7 @@ abstract class Aurora : KeiSource() {
                     description = MarkdownDescription.Builder()
                         .description(mangaDetailsDescriptionRegex.find(it)?.groupValues?.last())
                         .build()
-                    genre = mangaDetailsGenreRegex.find(it)?.groupValues?.last()?.parseAs<List<String>>()?.joinToString()
+                    genres = mangaDetailsGenreRegex.find(it)?.groupValues?.last()?.parseAs<List<String>>().orEmpty()
                     author = mangaDetailsAuthorRegex.find(it)?.groupValues?.last()
                 }
         }

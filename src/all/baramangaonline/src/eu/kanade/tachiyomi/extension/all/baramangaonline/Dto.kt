@@ -42,7 +42,7 @@ class PostDetailsDto(
         url = id.toString()
         title = this@PostDetailsDto.title.text()
         author = creators.joinToString { it.name() }.ifEmpty { null }
-        genre = types.joinToString { it.name() }.ifEmpty { null }
+        genres = types.map { it.name() }
         description = MarkdownDescription.Builder()
             .field("Language", languages.map { it.name() })
             .build()

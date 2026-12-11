@@ -43,7 +43,7 @@ class PostDto(
             .filter { it.isNotBlank() }
             .joinToString("\n\n")
             .ifEmpty { null }
-        genre = embedded.terms.flatten().map { Parser.unescapeEntities(it.name, false) }.distinct().joinToString().ifEmpty { null }
+        genres = embedded.terms.flatten().map { Parser.unescapeEntities(it.name, false) }.distinct()
         thumbnailUrl = embedded.featuredMedia?.firstOrNull()?.sourceUrl
         // The site marks a finished comic's last chapter "(Fin)"
         if (reader.chapters.lastOrNull()?.title?.lowercase()?.contains("(fin)") == true) status = SManga.Status.COMPLETED

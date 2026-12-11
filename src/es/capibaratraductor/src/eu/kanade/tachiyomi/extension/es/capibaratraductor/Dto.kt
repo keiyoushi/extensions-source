@@ -80,9 +80,8 @@ class SeriesDto(
                 if (links.isNotEmpty()) append("**Enlaces:**\n", links.joinToString("\n") { "- $it" })
             }
         }.trim().ifEmpty { null }
-        genre = (listOfNotNull(manga.bookType, manga.demography) + this@SeriesDto.genres.orEmpty())
-            .joinToString { it.name }
-            .ifEmpty { null }
+        genres = (listOfNotNull(manga.bookType, manga.demography) + this@SeriesDto.genres.orEmpty())
+            .map { it.name }
         author = manga.authors?.joinToString { it.name }
         artist = if (!members.isNullOrEmpty()) members.joinToString { it.organization.name } else organization!!.name
     }

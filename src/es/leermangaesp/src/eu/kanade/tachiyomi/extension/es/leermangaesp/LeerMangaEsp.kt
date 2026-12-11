@@ -248,16 +248,14 @@ abstract class LeerMangaEsp : KeiSource() {
             title = titleText
             thumbnailUrl = document.selectFirst("img.manga-cover")?.attr("abs:src")
             description = document.selectFirst("#synopsis-text")?.text()?.trim()
-            genre = document.parseGenres()
+            genres = document.parseGenres()
             status = parseStatus(document.selectFirst("#info-block .info-value")?.text().orEmpty())
         }
     }
 
-    private fun Document.parseGenres(): String? = select(".info-generos .genero-item")
-        .map { it.text().trim() }
+    private fun Document.parseGenres(): List<String> = select(".info-generos .genero-item")
+        .map { it.text() }
         .filter { it.isNotBlank() }
-        .joinToString(", ")
-        .takeIf { it.isNotBlank() }
 
     companion object {
         const val PAGE_SIZE = 20

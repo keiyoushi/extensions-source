@@ -32,12 +32,10 @@ class SeriesDto(
         url = "/manhwa_index?id=$id"
         title = this@SeriesDto.title
         thumbnailUrl = covers.firstOrNull()?.let { baseUrl.resolve(it)?.toString() }
-        genre = (listOfNotNull(category) + subtitle?.split("•").orEmpty())
+        genres = (listOfNotNull(category) + subtitle?.split("•").orEmpty())
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
         description = MarkdownDescription.Builder()
             .rating(this@SeriesDto.rating)
             .description(quote)

@@ -41,10 +41,10 @@ class MangaDto(
         title = this@MangaDto.title
         thumbnailUrl = cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
         description = this@MangaDto.description?.let { Jsoup.parseBodyFragment(it, baseUrl).text() }
-        genre = buildList {
+        genres = buildList {
             format?.takeIf(String::isNotBlank)?.let(::add)
             tags.mapTo(this) { it.name }
-        }.distinct().joinToString()
+        }.distinct()
         status = when (this@MangaDto.status?.lowercase()) {
             "ativo", "em andamento", "em-andamento" -> SManga.Status.ONGOING
             "finalizado", "completo" -> SManga.Status.COMPLETED

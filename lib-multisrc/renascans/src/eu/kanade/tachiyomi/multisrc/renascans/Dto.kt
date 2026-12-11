@@ -25,7 +25,7 @@ class MangaDto(
         url = slug
         title = this@MangaDto.title
         thumbnailUrl = cover?.toCoverUrl(baseUrl)
-        genre = genreOf(type, this@MangaDto.genres)
+        genres = genreOf(type, this@MangaDto.genres)
         status = statusOf(this@MangaDto.status)
     }
 }
@@ -51,7 +51,7 @@ class MangaDetailsDto(
         thumbnailUrl = cover?.toCoverUrl(baseUrl)
         author = this@MangaDetailsDto.author?.trim()?.takeIf { it.isNotEmpty() }
         artist = this@MangaDetailsDto.artist?.trim()?.takeIf { it.isNotEmpty() }
-        genre = genreOf(type, this@MangaDetailsDto.genres)
+        genres = genreOf(type, this@MangaDetailsDto.genres)
         status = statusOf(this@MangaDetailsDto.status)
         description = MarkdownDescription.Builder()
             .field("Released", releaseYear?.toString())
@@ -89,7 +89,7 @@ class GenreDto(
     val title: String,
 )
 
-private fun genreOf(type: String?, genres: List<String>) = (listOfNotNull(type?.replaceFirstChar(Char::titlecase)) + genres).takeIf { it.isNotEmpty() }?.joinToString()
+private fun genreOf(type: String?, genres: List<String>) = listOfNotNull(type?.replaceFirstChar(Char::titlecase)) + genres
 
 private fun statusOf(status: String?) = when (status?.lowercase()) {
     "ongoing" -> SManga.Status.ONGOING

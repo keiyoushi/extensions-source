@@ -77,7 +77,7 @@ abstract class AralosBD : KeiSource() {
         title = mainTitle
         author = authors?.joinToString { it.name }
         description = cleanString("${this@toSManga.description}\n\n" + (fulldescription ?: ""))
-        genre = tags?.joinToString { it.tag }
+        genres = tags?.map { it.tag }.orEmpty()
         thumbnailUrl = "$baseUrl/$icon"
     }
 

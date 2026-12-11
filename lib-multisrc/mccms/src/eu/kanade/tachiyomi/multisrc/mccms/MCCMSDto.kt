@@ -30,7 +30,7 @@ class MangaDto(
         title = Entities.unescape(name)
         author = this@MangaDto.author.ifEmpty { null }?.let(Entities::unescape)
         description = MarkdownDescription.Builder().description(Entities.unescape(content)).build()
-        genre = tags.joinToString().ifEmpty { null }?.let(Entities::unescape)
+        genres = tags.map(Entities::unescape)
         status = when (serialize) {
             "连载", "连载中", "連載中", "En cours", "OnGoing" -> SManga.Status.ONGOING
             "完结", "已完结", "已完結", "Terminé", "Complete", "Complété" -> SManga.Status.COMPLETED

@@ -38,7 +38,7 @@ class WebtoonDto(
         thumbnailUrl = coverImagePath?.let { baseUrl.resolve(it)?.toString() }
         author = this@WebtoonDto.author?.takeIf(String::isNotBlank)
         artist = this@WebtoonDto.artist?.takeIf(String::isNotBlank)
-        genre = (listOf(type.replaceFirstChar(Char::uppercase)) + this@WebtoonDto.genres + tags).distinct().joinToString()
+        genres = (listOf(type.replaceFirstChar(Char::uppercase)) + this@WebtoonDto.genres + tags).distinct()
         status = when (this@WebtoonDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

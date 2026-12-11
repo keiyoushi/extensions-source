@@ -178,7 +178,7 @@ abstract class IkigaiMangas : KeiSource() {
             thumbnailUrl = mainContent.selectFirst("article.card figure > img")?.attr("abs:src")
             description = mainContent.selectFirst(".card-body > p")?.text()
             status = parseStatus(mainContent.selectFirst("figure > ul a[href*=?estados]")?.text())
-            genre = mainContent.select(".card-body > ul > li > a[href*=?generos]").joinToString { it.text() }
+            genres = mainContent.select(".card-body > ul > li > a[href*=?generos]").map { it.text() }
         }
 
         if (!fetchChapters) {

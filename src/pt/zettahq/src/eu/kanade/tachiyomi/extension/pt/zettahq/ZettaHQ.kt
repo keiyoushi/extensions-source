@@ -146,7 +146,7 @@ abstract class ZettaHQ : KeiSource() {
         val document = client.get(baseUrl + path, Fetch.DOCUMENT).asJsoup()
         title = document.selectFirst("h1")!!.text()
         thumbnailUrl = document.selectFirst(".content-container article img:first-child")?.absUrl("src")
-        genre = document.select(".tags > a.tag").joinToString { it.text() }
+        genres = document.select(".tags > a.tag").map { it.text() }
         author = document.selectFirst("strong:contains(Autor) + a")?.text()
         status = SManga.Status.COMPLETED
         setUrlWithoutDomain(document.location())

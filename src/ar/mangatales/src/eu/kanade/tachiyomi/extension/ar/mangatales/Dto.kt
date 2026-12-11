@@ -81,11 +81,11 @@ class Manga(
             3 -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
-        genre = buildList {
+        genres = buildList {
             type.title?.let { add(it) }
             add(type.name)
             categories.forEach { add(it.name) }
-        }.joinToString()
+        }
         description = buildString {
             summary.orEmpty()
                 .ifEmpty { "لم يتم اضافة قصة بعد" }
@@ -137,7 +137,7 @@ class ChapterRelease(
         url = "/r/$id"
         chapterNumber = chapter.float
         dateUpload = Instant.parseOrNull(createdAt)?.toEpochMilliseconds() ?: 0L
-        scanlator = teamName
+        scanlators = listOf(teamName)
 
         val chapterName = title.let { if (it.trim() != "") " - $it" else "" }
         name = "${chapterNumber.let { if (it % 1 > 0) it else it.toInt() }}$chapterName"

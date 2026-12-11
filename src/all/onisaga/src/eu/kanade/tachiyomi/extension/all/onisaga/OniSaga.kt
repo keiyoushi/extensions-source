@@ -120,7 +120,7 @@ abstract class OniSaga : KeiSource() {
                 SChapter.create().apply {
                     url = "/read/$slug/${unit.releaseId}"
                     setName(unit.label, unit.title)
-                    scanlator = title.language.uppercase().takeIf { siteLanguage == null }
+                    scanlators = listOfNotNull(title.language.uppercase().takeIf { siteLanguage == null })
                 }
             },
         )
@@ -133,7 +133,7 @@ abstract class OniSaga : KeiSource() {
         thumbnailUrl = selectFirst("section[aria-labelledby=work-title] img[srcset]")?.absUrl("src")?.let { fullSizeCover(it) }
         author = series.author.joinToString { it.name }.ifEmpty { null }
         artist = series.creator.joinToString { it.name }.ifEmpty { null }
-        genre = (listOfNotNull(selectFirst("span[data-medium]:not([aria-hidden])")?.text()) + series.genre).joinToString().ifEmpty { null }
+        genres = (listOfNotNull(selectFirst("span[data-medium]:not([aria-hidden])")?.text()) + series.genre)
         status = when (selectFirst("dt:matchesOwn(^Status$) + dd")?.text()?.lowercase()) {
             "publishing" -> SManga.Status.ONGOING
             "publication finished" -> SManga.Status.COMPLETED
@@ -207,7 +207,7 @@ abstract class OniSaga : KeiSource() {
                 setName(label, title)
                 dateUpload = Instant.tryParse(version.selectFirst("time[datetime]")?.attr("datetime"))
                 val group = version.select("a[href^=/group/]").joinToString { it.text() }.ifEmpty { null }
-                scanlator = listOfNotNull(language?.uppercase(), group).joinToString(" - ").ifEmpty { null }
+                scanlators = listOfNotNull(listOfNotNull(language?.uppercase(), group).joinToString(" - ").ifEmpty { null })
             }
         }
     }

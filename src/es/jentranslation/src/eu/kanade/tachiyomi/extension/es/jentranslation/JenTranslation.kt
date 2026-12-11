@@ -65,7 +65,7 @@ abstract class JenTranslation : ZeistManga() {
             .description(document.selectFirst("#syn_bod"), keepNewlines = true)
             .field("Year", document.selectFirst("#trelease")?.text())
             .build()
-        genre = badges?.select("span[type], a[rel=tag]")?.joinToString { it.text() }?.ifEmpty { null }
+        genres = badges?.select("span[type], a[rel=tag]")?.map { it.text() }.orEmpty()
         status = parseStatus(badges?.selectFirst("span.capitalize")?.text().orEmpty())
     }
 

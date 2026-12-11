@@ -133,7 +133,7 @@ abstract class MeTruyen18 : KeiSource() {
         title = document.selectFirst(".detail-copy h1")!!.text()
         thumbnailUrl = document.selectFirst(".detail-cover img")?.absUrl("src")
         author = document.selectFirst(".detail-credits p:contains(Tác giả) strong")?.text()?.takeUnless { it in UNKNOWN_AUTHORS }
-        genre = document.select(".genre-strip a").joinToString { it.text() }.ifEmpty { null }
+        genres = document.select(".genre-strip a").map { it.text() }
         status = when (document.selectFirst(".status-pill")?.text()) {
             "Đang tiến hành" -> SManga.Status.ONGOING
             "Hoàn thành" -> SManga.Status.COMPLETED

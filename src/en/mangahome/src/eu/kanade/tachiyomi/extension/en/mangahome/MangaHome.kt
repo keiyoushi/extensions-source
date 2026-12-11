@@ -120,7 +120,7 @@ abstract class MangaHome : KeiSource() {
         thumbnailUrl = detail.selectFirst("img.detail-cover")?.absUrl("src")
         author = info.select("p:has(span:containsOwn(Author)) a").joinToString { it.text() }.ifEmpty { null }
         artist = info.select("p:has(span:containsOwn(Artist)) a").joinToString { it.text() }.ifEmpty { null }
-        genre = middle.select("p:has(span:containsOwn(Genre)) a").joinToString { it.text() }.ifEmpty { null }
+        genres = middle.select("p:has(span:containsOwn(Genre)) a").map { it.text() }
         status = if (document.selectFirst(LICENSED_SELECTOR) != null) {
             SManga.Status.LICENSED
         } else {

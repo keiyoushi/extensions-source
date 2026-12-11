@@ -108,14 +108,13 @@ abstract class Duskoryvile :
         val descriptionText = descElement?.text() ?: ""
         description = descriptionText
 
-        genre = if (descriptionText.contains("التصنيف:")) {
+        genres = if (descriptionText.contains("التصنيف:")) {
             descriptionText.substringAfter("التصنيف:")
                 .split("،", ",")
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
-                .joinToString()
         } else {
-            null
+            emptyList()
         }
         status = SManga.Status.UNKNOWN
     }

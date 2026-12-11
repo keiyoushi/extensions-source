@@ -115,7 +115,7 @@ abstract class MangaDemon : KeiSource() {
             with(document.selectFirst("div#manga-info-container")!!) {
                 title = selectFirst("h1.big-fat-titles")!!.ownText()
                 thumbnailUrl = selectFirst("div#manga-page img")!!.attr("abs:src")
-                genre = select("div.genres-list > li").joinToString { it.text() }
+                genres = select("div.genres-list > li").map { it.text() }
                 description = selectFirst("div#manga-info-rightColumn > div > div.white-font")!!.text()
                 author = parseAuthor(select("div#manga-info-stats > div:has(> li:eq(0):contains(Author)) > li:eq(1)").text())
                 status = parseStatus(select("div#manga-info-stats > div:has(> li:eq(0):contains(Status)) > li:eq(1)").text())

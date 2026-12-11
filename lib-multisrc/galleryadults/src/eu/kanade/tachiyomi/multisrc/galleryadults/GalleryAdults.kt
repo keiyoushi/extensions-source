@@ -488,7 +488,7 @@ abstract class GalleryAdults :
             status = SManga.Status.COMPLETED
             mangaTitle("h1")?.let { title = it }
             thumbnailUrl = getCover()
-            genre = getInfo("Tags")
+            genres = getInfoList("Tags")
             author = getInfo("Artists").ifEmpty { getInfo("Groups") }
             description = getDescription(document)
         }
@@ -503,7 +503,9 @@ abstract class GalleryAdults :
     /**
      * Parsing document to extract info related to [tag].
      */
-    protected open fun Element.getInfo(tag: String): String = select(getInfoSelector(tag))
+    protected open fun Element.getInfo(tag: String): String = getInfoList(tag).joinToString()
+
+    protected fun Element.getInfoList(tag: String): List<String> = select(getInfoSelector(tag))
         .flatMap {
             listOf(
                 it.infoTagName(),
@@ -514,7 +516,6 @@ abstract class GalleryAdults :
         }
         .filter(String::isNotBlank)
         .sorted()
-        .joinToString()
 
     protected open fun Element.getDescription(document: Document? = null): String = (
         listOf("Parodies", "Characters", "Groups", "Languages", "Categories", "Category")
@@ -551,8 +552,9 @@ abstract class GalleryAdults :
     protected open fun parseChapterList(document: Document, url: String): List<SChapter> = listOf(
         SChapter.create().apply {
             name = "Chapter"
-            scanlator = document.selectFirst(mangaDetailInfoSelector)
-                ?.getInfo("Groups")
+            scanlators = document.selectFirst(mangaDetailInfoSelector)
+                ?.getInfoList("Groups")
+                .orEmpty()
             dateUpload = document.getTime()
             setUrlWithoutDomain(url)
         },

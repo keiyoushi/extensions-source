@@ -124,8 +124,8 @@ abstract class HotComics :
         title = document.selectFirst("h2.episode-title")!!.text()
         thumbnailUrl = document.selectFirst("meta[property=og:image]")?.absUrl("content")
         author = document.selectFirst("p.type_box span.writer")?.text()?.removePrefix("Ⓒ")?.trim()
-        genre = document.selectFirst("p.type_box span.type")?.text()
-            ?.split("/")?.joinToString { it.trim() }
+        genres = document.selectFirst("p.type_box span.type")?.text()
+            ?.split("/")?.map { it.trim() }.orEmpty()
         val schedule = document.selectFirst("div.episode-contents header h2")?.text()
         status = when {
             schedule == null -> SManga.Status.UNKNOWN

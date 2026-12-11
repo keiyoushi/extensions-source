@@ -112,7 +112,7 @@ abstract class PornComix : KeiSource() {
             .map { it.text() }
             .filter { it.isNotEmpty() }
         if (tags.isNotEmpty()) {
-            manga.genre = tags.joinToString()
+            manga.genres = tags
         }
 
         manga.status = SManga.Status.COMPLETED

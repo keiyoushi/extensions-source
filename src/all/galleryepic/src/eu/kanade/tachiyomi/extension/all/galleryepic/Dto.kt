@@ -34,7 +34,7 @@ class CosplayDto(
             parody?.let { append(" ($it)") }
         }
         author = coser
-        genre = listOfNotNull(parody, character).joinToString()
+        genres = listOfNotNull(parody, character)
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         thumbnailUrl = "$IMAGE_CDN/$cover"
@@ -105,7 +105,7 @@ class AlbumDto(
 
         this.title = albumTitle
         author = modelNames.joinToString().takeIf { it.isNotEmpty() }
-        genre = series
+        genres = listOfNotNull(series)
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         thumbnailUrl = "$IMAGE_CDN/$cover"

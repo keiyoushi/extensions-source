@@ -156,11 +156,10 @@ abstract class LoppyToon : KeiSource() {
         setUrlWithoutDomain(manga.url)
         title = document.selectFirst("div.info-title h2, h1.manga-title, div.info-title")!!.text()
         author = document.selectFirst(".info-row:has(.info-label:contains(Tác giả)) .info-value, span.meta-label:contains(Tác giả) + *")?.text()
-        genre = document.select(".tags a[href*='/the-loai/'], a[href*='/the-loai/'], .manga-tags a.tag")
+        genres = document.select(".tags a[href*='/the-loai/'], a[href*='/the-loai/'], .manga-tags a.tag")
             .map { it.text().removePrefix("#").trim() }
             .filter { it.isNotEmpty() }
             .distinct()
-            .joinToString()
         thumbnailUrl = document.selectFirst(".info-cover img.main-img, .info-cover img:not(.blur-bg), img.cover-image")
             ?.absUrl("src")?.normalizeThumbnailUrl()
 

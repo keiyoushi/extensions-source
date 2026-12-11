@@ -132,7 +132,7 @@ abstract class RokuHentai :
             manga.apply {
                 thumbnailUrl = IMG_REGEX.matchEntire(img!!.attr("style"))?.groups[1]?.value
                 description = titles.getOrNull(1)?.text()
-                genre = doc.select(".mdc-chip").joinToString {
+                genres = doc.select(".mdc-chip").map {
                     val text = it.text().split(": ")
                     if (text[0] == "artist") author = text[1]
                     if (text[1].contains(' ')) "${text[0]}: \"${text[1]}\"" else it.text()
@@ -147,7 +147,7 @@ abstract class RokuHentai :
             name = manga.title
             dateUpload = manga.url.substringAfter(',').toLong()
             chapterNumber = 0F
-            scanlator = "${manga.url.substringAfter('#').substringBefore(',')}P"
+            scanlators = listOf("${manga.url.substringAfter('#').substringBefore(',')}P")
         }
 
         return SMangaUpdate(manga, listOf(chapter))
@@ -160,7 +160,7 @@ abstract class RokuHentai :
     // Page
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val size = chapter.scanlator!!.substringBefore('P').toInt()
+        val size = chapter.scanlators.first().substringBefore('P').toInt()
         val path = if (pref.getBoolean(THUMBNAIL_PREF, false)) "page-thumbnails" else "pages"
         return List(size) { i -> Page(i, imageUrl = "$baseUrl/_images/$path/${chapter.url}/$i.jpg") }
     }

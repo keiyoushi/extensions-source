@@ -109,7 +109,7 @@ abstract class TimelineComics : KeiSource() {
         title = selectFirst(".post-title")!!.text()
         thumbnailUrl = selectFirst("meta[property=og:image]")?.attr("content")?.let(::coverUrl)
         val labels = select(".post-labels a").map { it.text() }
-        genre = labels.joinToString().ifEmpty { null }
+        genres = labels
         status = if ("Completos" in labels) SManga.Status.COMPLETED else SManga.Status.UNKNOWN
     }
 

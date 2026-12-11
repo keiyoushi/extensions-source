@@ -56,11 +56,10 @@ class Title(
             agency?.let { append("\n\nPublisher: $it") }
             if (isMature == true) append("\n\nRating: 18+")
         }
-        genre = listOfNotNull(this@Title.genres, subGenres, tags)
+        genres = listOfNotNull(this@Title.genres, subGenres, tags)
             .flatten()
             .map(NamedEntity::name)
             .distinct()
-            .joinToString()
         status = if (isCompleted == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = this@Title.thumbnailUrl?.replace("_vertical.jpg", "_large_vertical.jpg")
     }

@@ -68,7 +68,7 @@ class NManga(
         thumbnailUrl = cover
         author = authorsList.takeIf { it.isNotEmpty() }?.joinToString { it.name }
         artist = artists?.ifEmpty { null } ?: authorsList.firstOrNull()?.name
-        genre = genresList.takeIf { it.isNotEmpty() }?.joinToString { it.name }
+        genres = genresList.map { it.name }
         status = when (statusText?.lowercase()) {
             "on going", "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

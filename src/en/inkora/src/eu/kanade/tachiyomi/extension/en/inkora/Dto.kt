@@ -59,10 +59,8 @@ class InfoDto(
         thumbnailUrl = image
         author = authors.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
-        genre = (listOfNotNull(type) + this@InfoDto.genres.map { it.replace('_', ' ').replaceFirstChar(Char::uppercase) })
+        genres = (listOfNotNull(type) + this@InfoDto.genres.map { it.replace('_', ' ').replaceFirstChar(Char::uppercase) })
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
         status = when (this@InfoDto.status) {
             "releasing", "ongoing" -> SManga.Status.ONGOING
             "finished", "completed" -> SManga.Status.COMPLETED
@@ -99,7 +97,7 @@ class ChapterDto(
         name = title?.takeIf { it.isNotBlank() } ?: "Chapter ${this@ChapterDto.chapterNumber.toString().removeSuffix(".0")}"
         chapterNumber = this@ChapterDto.chapterNumber ?: -1f
         dateUpload = Instant.tryParse(releaseDate)
-        scanlator = scanGroup?.name
+        scanlators = listOfNotNull(scanGroup?.name)
     }
 }
 

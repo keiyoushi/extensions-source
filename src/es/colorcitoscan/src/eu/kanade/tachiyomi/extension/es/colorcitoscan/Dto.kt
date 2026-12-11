@@ -91,12 +91,11 @@ class ProjectDetailsDto(
             "cancelado", "abandonado" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
-        genre = (
+        genres = (
             origins.mapNotNull { it.origin?.name } +
                 genders.mapNotNull { it.gender?.name }
             )
             .distinct()
-            .joinToString()
         author = autors.mapNotNull { it.name }.joinToString().takeIf { it.isNotBlank() }
         artist = artists.mapNotNull { it.name }.joinToString().takeIf { it.isNotBlank() }
     }
@@ -122,7 +121,7 @@ class ChapterDto(
     fun toSChapter(projectSlug: String): SChapter = SChapter.create().apply {
         url = "/ver/$projectSlug/$slug"
         name = if (!num.isNullOrBlank()) "Capítulo $num" else slug
-        scanlator = this@ChapterDto.name?.takeIf { it.isNotBlank() }
+        scanlators = listOfNotNull(this@ChapterDto.name?.takeIf { it.isNotBlank() })
         dateUpload = Instant.tryParse(createdAt)
     }
 }

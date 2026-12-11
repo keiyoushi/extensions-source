@@ -263,14 +263,14 @@ abstract class YuriNeko : KeiSource() {
 
         val authors = details.linkedAuthors.map(LinkedPersonDto::name).joinToString()
         val artists = details.linkedArtists.map(LinkedPersonDto::name).joinToString()
-        val genres = details.tags.map(TagDto::name).joinToString()
+        val genres = details.tags.map(TagDto::name)
 
         return SManga.create().apply {
             setUrlWithoutDomain(mangaUrl)
             title = details.title
             author = authors.takeIf(String::isNotEmpty)
             artist = artists.takeIf(String::isNotEmpty)
-            genre = genres.takeIf(String::isNotEmpty)
+            this.genres = genres
             status = parseStatus(details.status)
             description = details.description?.let(::htmlToText)
             thumbnailUrl = cdnImageUrl(details.thumbnailUrl)

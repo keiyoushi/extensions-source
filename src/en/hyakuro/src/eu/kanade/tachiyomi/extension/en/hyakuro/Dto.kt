@@ -52,14 +52,14 @@ class MangaAttributes(
         }
 
         description = synopsis
-        genre = (
+        genres = (
             categories?.plus(
                 listOfNotNull(
                     "Longstrip".takeIf { longstrip == true },
                     "Oneshot".takeIf { oneshot == true },
                 ),
             )
-            )?.joinToString()
+            ).orEmpty()
     }
 }
 

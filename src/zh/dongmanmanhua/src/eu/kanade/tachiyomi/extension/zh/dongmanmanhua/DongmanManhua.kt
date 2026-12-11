@@ -100,7 +100,7 @@ abstract class DongmanManhua : KeiSource() {
                 ?: detailElement?.selectFirst(".author_area")?.ownText()
             artist = detailElement?.selectFirst(".author:nth-of-type(2)")?.ownText()
                 ?: detailElement?.selectFirst(".author_area")?.ownText() ?: author
-            genre = detailElement?.select(".genre").orEmpty().joinToString { it.text() }
+            genres = detailElement?.select(".genre").orEmpty().map { it.text() }
             description = infoElement?.selectFirst("p.summary")?.text()
             status = with(infoElement?.selectFirst("p.day_info")?.text().orEmpty()) {
                 when {

@@ -106,7 +106,7 @@ abstract class PornSticky : KeiSource() {
             author = document.selectFirst("[data-models-related]")?.attr("data-models-related")
                 ?.split(',')?.mapNotNull { it.trim().ifEmpty { null } }?.joinToString()?.ifEmpty { null }
             artist = document.selectFirst(".breadcrumbs a")?.text()
-            genre = document.select(".content-categories a:not(.person)").joinToString { it.text() }.ifEmpty { null }
+            genres = document.select(".content-categories a:not(.person)").map { it.text() }
             description = MarkdownDescription.Builder().info("${photos.size} photos").build()
             thumbnailUrl = manga.thumbnailUrl ?: photos.firstOrNull()?.selectFirst("img")?.absUrl("data-src")
             status = SManga.Status.COMPLETED

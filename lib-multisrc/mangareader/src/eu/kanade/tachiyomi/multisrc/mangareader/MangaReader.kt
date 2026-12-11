@@ -136,7 +136,7 @@ abstract class MangaReader : KeiSource() {
         document.selectFirst("#ani_detail")?.run {
             selectFirst(".manga-name")?.let { manga.title = it.ownText() }
             manga.thumbnailUrl = selectFirst("img")?.imgAttr()
-            manga.genre = select(".genres > a").joinToString { it.ownText() }
+            manga.genres = select(".genres > a").map { it.ownText() }
 
             manga.description = buildString {
                 selectFirst(".description")?.ownText()?.let { append(it) }

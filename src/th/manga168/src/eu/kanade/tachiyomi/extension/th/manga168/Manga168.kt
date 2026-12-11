@@ -122,7 +122,7 @@ abstract class Manga168 : KeiSource() {
             thumbnailUrl = series.coverImage?.ifEmpty { null }
             author = series.author?.ifEmpty { null }
             description = series.description?.ifEmpty { null }
-            genre = series.genres.filter { it.isNotBlank() }.joinToString().ifEmpty { null }
+            genres = series.genres.filter { it.isNotBlank() }
             status = when (series.status?.lowercase()) {
                 "ongoing" -> SManga.Status.ONGOING
                 "completed" -> SManga.Status.COMPLETED

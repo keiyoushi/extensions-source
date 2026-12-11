@@ -64,7 +64,7 @@ class MangaDetails(
         url = slug
         title = name
         thumbnailUrl = image
-        genre = categories.joinToString { it.name }
+        genres = categories.map { it.name }
         description = (descriptionHtml ?: summary)?.parseHtmlText()
         status = when (isCompleted) {
             true -> SManga.Status.COMPLETED

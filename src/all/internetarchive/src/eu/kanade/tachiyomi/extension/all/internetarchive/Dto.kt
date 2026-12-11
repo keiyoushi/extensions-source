@@ -51,13 +51,11 @@ class ItemDto(
         url = metadata.identifier
         title = metadata.title
         author = metadata.creator.joinToString().ifEmpty { null }
-        genre = metadata.subject
+        genres = metadata.subject
             .flatMap { it.split(';') }
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
         thumbnailUrl = thumbnailUrl(baseUrl, metadata.identifier)
         // Reviews posted without a rating carry 0 stars
         val stars = reviews.mapNotNull { review -> review.stars.toIntOrNull()?.takeIf { it > 0 } }
@@ -119,7 +117,7 @@ class ItemDto(
                     url = entry.url
                     name = entry.name
                     // Folder holding an edition or one uploader's set within the item
-                    scanlator = entry.path.substringBeforeLast('/', "").substringAfterLast('/').ifEmpty { null }
+                    scanlators = listOfNotNull(entry.path.substringBeforeLast('/', "").substringAfterLast('/').ifEmpty { null })
                     dateUpload = entry.date
                 }
             }

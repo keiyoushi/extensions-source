@@ -144,7 +144,7 @@ abstract class Buttsmithy : KeiSource() {
                     author = INCASE
                     artist = INCASE
                     status = SManga.Status.COMPLETED
-                    genre = "NSFW"
+                    genres = listOf("NSFW")
                     thumbnailUrl = TextInterceptorHelper.createUrl(title, "")
                 }
             }
@@ -156,7 +156,7 @@ abstract class Buttsmithy : KeiSource() {
         title = ALFIE
         author = INCASE
         artist = INCASE
-        genre = "fantasy, NSFW"
+        genres = listOf("fantasy", "NSFW")
         thumbnailUrl = TextInterceptorHelper.createUrl(ALFIE, "")
     }
 

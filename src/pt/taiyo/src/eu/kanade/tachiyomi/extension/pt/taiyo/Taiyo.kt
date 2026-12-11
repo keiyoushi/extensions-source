@@ -183,9 +183,9 @@ abstract class Taiyo : KeiSource() {
                 .joinToString { it.name }
                 .takeIf { it.isNotBlank() }
 
-            genre = media.tags
+            genres = media.tags
                 .filterNot { it.isSpoiler }
-                .joinToString { formatTagName(it.key) }
+                .map { formatTagName(it.key) }
 
             status = when (media.status.orEmpty()) {
                 "FINISHED" -> SManga.Status.COMPLETED
@@ -244,10 +244,8 @@ abstract class Taiyo : KeiSource() {
                                     it.title?.trim()?.takeIf { t -> t.isNotBlank() }?.let { t -> append(" - $t") }
                                 }
                                 url = "/chapter/${it.id}/1"
-                                scanlator = it.groups.joinToString { g -> g.name }
-                                    .takeIf { s -> s.isNotBlank() }
-                                    ?: it.uploader?.bestName?.let { u -> "@$u" }
-                                    ?: "Sem grupo"
+                                scanlators = it.groups.map { g -> g.name }.filter { s -> s.isNotBlank() }
+                                    .ifEmpty { listOf(it.uploader?.bestName?.let { u -> "@$u" } ?: "Sem grupo") }
                                 dateUpload = Instant.tryParse(it.createdAt)
                             }
                         },

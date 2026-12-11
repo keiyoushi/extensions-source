@@ -56,10 +56,8 @@ class WorkDto(
             .description(this@WorkDto.description)
             .altTitles(this@WorkDto.altTitles, "Also known as")
             .build()
-        genre = ((detailsGenres ?: this@WorkDto.genres).orEmpty().map { it.name } + tags)
+        genres = ((detailsGenres ?: this@WorkDto.genres).orEmpty().map { it.name } + tags)
             .distinctBy { it.lowercase() }
-            .joinToString()
-            .ifEmpty { null }
         memo = buildJsonObject { put("slug", slug) }
     }
 }

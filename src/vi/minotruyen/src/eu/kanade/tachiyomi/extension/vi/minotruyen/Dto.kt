@@ -98,7 +98,7 @@ class BookDetail(
         thumbnailUrl = resolveThumbnailUrl(cover?.imageUrl, baseUrl)
         author = authors.mapNotNull { it.author?.name }.joinToString()
         description = this@BookDetail.description
-        genre = tags.joinToString { it.name }
+        genres = tags.map { it.name }
     }
 }
 

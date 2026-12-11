@@ -76,7 +76,7 @@ class Node(
         description = this@Node.description
         status = if (isCompleted == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         author = user?.displayName
-        genre = tags?.joinToString { it.title }
+        genres = tags?.map { it.title }.orEmpty()
     }
 }
 

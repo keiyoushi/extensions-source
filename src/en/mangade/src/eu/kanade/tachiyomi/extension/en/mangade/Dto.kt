@@ -42,7 +42,7 @@ class MangaDto(
         thumbnailUrl = image
         url = "/$slug?mid=$id"
         description = this@MangaDto.description
-        genre = genreNames?.replace(",", ", ")
+        genres = genreNames?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         status = when (this@MangaDto.status) {
             "Ongoing", "Releasing" -> SManga.Status.ONGOING
             "Completed" -> SManga.Status.COMPLETED

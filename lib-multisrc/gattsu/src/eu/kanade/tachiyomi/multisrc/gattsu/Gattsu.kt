@@ -99,8 +99,8 @@ abstract class Gattsu : KeiSource() {
 
         title = postBox.select("h1.post-titulo").first()!!.text()
         author = postBox.select("ul.post-itens li:contains(Artista) a").firstOrNull()?.text()
-        genre = postBox.select("ul.post-itens li:contains(Tags) a")
-            .joinToString(", ") { it.text() }
+        genres = postBox.select("ul.post-itens li:contains(Tags) a")
+            .map { it.text() }
         description = postBox.select("div.post-texto p")
             .joinToString("\n\n") { it.text() }
             .replace("Sinopse :", "")
@@ -124,7 +124,7 @@ abstract class Gattsu : KeiSource() {
 
     open fun chapterFromElement(element: Element): SChapter = SChapter.create().apply {
         name = "Capítulo único"
-        scanlator = element.select("ul.post-itens li:contains(Tradutor) a").firstOrNull()?.text()
+        scanlators = listOfNotNull(element.selectFirst("ul.post-itens li:contains(Tradutor) a")?.text())
         dateUpload = element.ownerDocument()!!.select("meta[property=article:published_time]").firstOrNull()
             ?.attr("content")
             .orEmpty()

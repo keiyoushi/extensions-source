@@ -123,10 +123,10 @@ abstract class BullyManga : KeiSource() {
         title = dto?.name ?: title
         description = dto?.description
         thumbnailUrl = selectFirst(".d-cover img")?.absUrl("src") ?: dto?.image
-        genre = listOfNotNull(
+        genres = listOfNotNull(
             selectFirst("a.d-type")?.text(),
             selectFirst("dl.facts div:has(dt:containsOwn(แนว)) dd")?.text(),
-        ).joinToString()
+        )
     }
 
     // #ch-list holds the newest episodes newest first, details.ch-rest the rest oldest first

@@ -62,7 +62,7 @@ class AralosBDChapter(
         name = "${this@AralosBDChapter.chapterNumber} - $chapterTitle"
         dateUpload = dateFormat.tryParseDateTime(chapterReleaseTime, zone)
         // chapter_number is a string and it can be 2.5.1 for example
-        scanlator = chapterTranslator
+        scanlators = listOfNotNull(chapterTranslator)
     }
 }
 

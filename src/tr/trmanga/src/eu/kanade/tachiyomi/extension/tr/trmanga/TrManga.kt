@@ -127,7 +127,7 @@ abstract class TrManga : KeiSource() {
         title = document.selectFirst("h1#wt-title")!!.text()
         author = document.selectFirst("dt:containsOwn(Yazar) + dd")?.text()
         artist = author
-        genre = document.select("a.badge[href^=/tur/]").joinToString { it.text() }.takeIf { it.isNotEmpty() }
+        genres = document.select("a.badge[href^=/tur/]").map { it.text() }
         status = document.selectFirst("dt:containsOwn(Durum) + dd")?.text()?.parseStatus() ?: SManga.Status.UNKNOWN
         description = document.selectFirst("#wtiDesc")?.text()
         thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("abs:content")
@@ -155,7 +155,7 @@ abstract class TrManga : KeiSource() {
         }
         chapterNumber = number.toFloatOrNull() ?: -1f
         val meta = element.selectFirst(".wt-ch-m")
-        scanlator = meta?.select("a.fs-chip")?.joinToString { it.text() }?.takeIf { it.isNotEmpty() }
+        scanlators = meta?.select("a.fs-chip")?.map { it.text() }.orEmpty()
         dateUpload = meta?.ownText()?.substringBefore("·")?.let { parseRelativeDate(it) } ?: 0L
     }
 

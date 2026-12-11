@@ -283,10 +283,10 @@ abstract class Seikowo : KeiSource() {
                 .build(),
             thumbnailUrl = metadata.coverImage,
             status = parseStatus(metadata.status),
-            genre = metadata.tags
+            genres = metadata.tags
                 ?.filterNot(::isInternalLabel)
-                ?.joinToString()
-                ?.let(::decodeHtmlEntities),
+                ?.map(::decodeHtmlEntities)
+                .orEmpty(),
             memo = buildJsonObject { put("postId", JsonPrimitive(postId)) },
         )
 

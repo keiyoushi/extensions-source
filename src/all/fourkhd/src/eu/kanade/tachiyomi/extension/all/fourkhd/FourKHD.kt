@@ -114,7 +114,7 @@ abstract class FourKHD : KeiSource() {
         val updatedManga = SManga.create().apply {
             val path = post.linkPath()
             this.title = title
-            genre = post.genreText()
+            genres = post.genreNames()
             thumbnailUrl = post.thumbnailUrl()
             status = SManga.Status.COMPLETED
             setUrlWithoutDomain(path)
@@ -208,7 +208,7 @@ abstract class FourKHD : KeiSource() {
         return SManga.create().apply {
             this.title = title
             thumbnailUrl = thumbnailUrl()
-            genre = genreText()
+            genres = genreNames()
             status = SManga.Status.COMPLETED
             setUrlWithoutDomain(path)
             memo = buildJsonObject { put("post_id", id) }
@@ -230,10 +230,7 @@ abstract class FourKHD : KeiSource() {
         ?: embedded?.featuredMedia?.firstOrNull()?.sourceUrl
         ?: extractImageUrlsFromHtml(content.rendered).firstOrNull()
 
-    private fun PostDto.genreText(): String? {
-        val names = embedded?.terms?.flatten()?.map { it.name }?.filter { it.isNotBlank() }?.distinct() ?: emptyList()
-        return names.joinToString(", ").ifBlank { null }
-    }
+    private fun PostDto.genreNames(): List<String> = embedded?.terms?.flatten()?.map { it.name }?.filter { it.isNotBlank() }?.distinct().orEmpty()
 
     private fun frontendPostUrl(path: String): String {
         val fullUrl = (baseUrl + path).toHttpUrl()

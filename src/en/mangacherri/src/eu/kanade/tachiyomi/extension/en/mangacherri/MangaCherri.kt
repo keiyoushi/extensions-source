@@ -50,7 +50,7 @@ abstract class MangaCherri : KeiSource() {
                 this.url = link.pathId()
                 title = link.text()
                 thumbnailUrl = card.selectFirst("img")?.absUrl("src")
-                genre = card.select(".cherri-detail__chips a").joinToString { it.text() }.ifEmpty { null }
+                genres = card.select(".cherri-detail__chips a").map { it.text() }
                 status = card.selectFirst("small.eyebrow")?.text().toStatus()
             }
         }
@@ -85,7 +85,7 @@ abstract class MangaCherri : KeiSource() {
             title = details.selectFirst("h1")!!.text()
             thumbnailUrl = details.selectFirst(".cherri-detail__cover img")?.absUrl("src")
             author = details.selectFirst(".cherri-detail__copy > p > strong")?.text()
-            genre = details.select(".cherri-detail__chips a").joinToString { it.text() }.ifEmpty { null }
+            genres = details.select(".cherri-detail__chips a").map { it.text() }
             status = details.selectFirst(".cherri-detail__copy > p.eyebrow")?.text().toStatus()
             val votes = details.stat("VOTES")?.replace(",", "")?.toIntOrNull()?.takeIf { it > 0 }
             val rating = votes?.let { details.stat("RATING")?.removePrefix("★")?.trim()?.toDoubleOrNull() }

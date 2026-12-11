@@ -96,7 +96,7 @@ abstract class BikaManhua : MCCMS() {
         val hero = document.selectFirst(".book-hero")!!
         title = hero.selectFirst(".title")!!.text()
         thumbnailUrl = hero.selectFirst("img.bg")?.absUrl("src")
-        genre = hero.select(".tags .item").flatMap { it.text().split(' ') }.filter { it.isNotEmpty() }.joinToString().ifEmpty { null }
+        genres = hero.select(".tags .item").flatMap { it.text().split(' ') }.filter { it.isNotEmpty() }
         author = document.selectFirst(".book-container__author")?.text()?.removePrefix("作者：")
         description = document.selectFirst(".book-container__detail")?.text()
     }

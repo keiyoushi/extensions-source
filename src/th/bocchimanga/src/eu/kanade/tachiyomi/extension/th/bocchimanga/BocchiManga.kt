@@ -87,9 +87,8 @@ abstract class BocchiManga : KeiSource() {
         thumbnailUrl = info.attrOrNull("data-image")?.fullSizeImage()
         author = postBody.selectFirst(".infonya.author > span, .infoTambahan > .authorKomik").infoText()
         artist = postBody.selectFirst(".infonya.artist > span, .infoTambahan > .artist").infoText()
-        genre = (listOfNotNull(info.attrOrNull("data-type")) + select(".genreManga a[rel=tag]").map { it.text() })
+        genres = (listOfNotNull(info.attrOrNull("data-type")) + select(".genreManga a[rel=tag]").map { it.text() })
             .distinct()
-            .joinToString()
         status = when (info.attr("data-status")) {
             "Ongoing" -> SManga.Status.ONGOING
             "Completed" -> SManga.Status.COMPLETED

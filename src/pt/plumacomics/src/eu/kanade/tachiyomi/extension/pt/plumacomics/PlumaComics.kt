@@ -80,7 +80,7 @@ abstract class PlumaComics : KeiSource() {
             title = document.selectFirst("meta[property*=title]")!!.text().substringBeforeLast("|")
             thumbnailUrl = document.selectFirst("img.object-cover")?.absUrl("src")
             description = document.selectFirst("div p.text-neutral-300.text-sm")?.text()
-            genre = document.select("a[href*='?genre=']").joinToString { it.text() }
+            genres = document.select("a[href*='?genre=']").map { it.text() }
         }
 
         val chapters = document.extractNextJs<ChapterList>()!!.chapters.map { it.toSChapter() }

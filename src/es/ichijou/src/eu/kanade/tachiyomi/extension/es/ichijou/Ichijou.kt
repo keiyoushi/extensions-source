@@ -113,7 +113,7 @@ abstract class Ichijou : KeiSource() {
         val chapterList = if (fetchChapters) {
             async {
                 client.get("$apiUrl/home/getContentWork/work/$id", Fetch.XHR).parseAs<ApiResponse<WorkContent>>().data
-                    .toChapters(id, manga.memo.getString("slug"), groups.await().joinToString(" & "))
+                    .toChapters(id, manga.memo.getString("slug"), groups.await())
             }
         } else {
             null

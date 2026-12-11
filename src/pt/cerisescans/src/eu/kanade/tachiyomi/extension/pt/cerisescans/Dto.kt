@@ -35,7 +35,7 @@ class ComicDto(
         author = this@ComicDto.author
         artist = this@ComicDto.artist
         description = this@ComicDto.description
-        genre = this@ComicDto.genres?.joinToString()
+        genres = this@ComicDto.genres.orEmpty()
         status = when (this@ComicDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

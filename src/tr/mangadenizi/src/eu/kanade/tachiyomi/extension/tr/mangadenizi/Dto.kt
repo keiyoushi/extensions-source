@@ -57,7 +57,7 @@ class MangaDto(
             "completed" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
-        genre = (categories + this@MangaDto.genres).map { it.name }.distinct().joinToString()
+        genres = (categories + this@MangaDto.genres).map { it.name }.distinct()
         author = authors.joinToString { it.name }
     }
 }

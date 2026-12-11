@@ -103,7 +103,7 @@ abstract class HentaiReadio : KeiSource() {
         author = document.selectFirst(".author p.col-8")?.text()
             ?.takeUnless { it.contains("Updating", ignoreCase = true) }
         status = parseStatus(document.selectFirst(".status p.col-8")?.text())
-        genre = document.select(".kind p.col-8 a").joinToString(", ") { it.text() }
+        genres = document.select(".kind p.col-8 a").map { it.text() }
         description = document.selectFirst("#summary_shortened")?.text()
         thumbnailUrl = document.selectFirst(".col-image img")?.absUrl("src")
         initialized = true

@@ -36,7 +36,7 @@ abstract class LOLUniverse : KeiSource() {
                 url = it.toString()
                 description = it.description!!.clean()
                 thumbnailUrl = it.background.toString()
-                genre = it.subtitle ?: it.champions?.joinToString()
+                genres = it.subtitle?.let { subtitle -> listOf(subtitle) } ?: it.champions?.map { champion -> champion.toString() }.orEmpty()
             }
         }.run { MangasPage(this, false) }
 
@@ -92,7 +92,7 @@ abstract class LOLUniverse : KeiSource() {
     private fun MangasPage.filter(query: String) = copy(
         mangas.filter {
             it.title.contains(query, true) ||
-                it.genre?.contains(query, true) ?: false
+                it.genres.any { genre -> genre.contains(query, true) }
         },
     )
 

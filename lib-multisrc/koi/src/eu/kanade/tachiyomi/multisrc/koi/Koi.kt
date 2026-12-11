@@ -180,9 +180,8 @@ abstract class Koi : KeiSource() {
         title = document.selectFirst("h2.info-title")!!.text()
         thumbnailUrl = document.selectFirst(".comic-intro img.img-thumbnail")?.coverUrl()
         author = document.selectFirst("strong:contains(Tác giả) + span")?.text()?.takeUnless(::isPlaceholder)
-        genre = document.select(".comic-info .tags a[href*=/the-loai/]")
-            .joinToString { it.text() }
-            .ifEmpty { null }
+        genres = document.select(".comic-info .tags a[href*=/the-loai/]")
+            .map { it.text() }
         status = parseStatus(document.selectFirst("span.comic-stt")?.text())
         // Only long synopses get the "Xem Thêm" wrapper, short ones sit bare next to the follow button
         description = parseDescription(document.selectFirst(".intro-container"))

@@ -79,7 +79,7 @@ abstract class Junmeitu : KeiSource() {
                 append("\n")
                 append(document.select(".introduce").text())
             }
-            genre = document.select(".relation_tags > a").joinToString(", ") { it.text() }
+            genres = document.select(".relation_tags > a").map { it.text() }
             status = SManga.Status.COMPLETED
         }
 

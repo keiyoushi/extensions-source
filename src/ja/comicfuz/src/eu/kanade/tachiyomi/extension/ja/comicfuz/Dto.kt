@@ -28,11 +28,11 @@ class Manga(
     @ProtoNumber(4) private val cover: String = "",
     @ProtoNumber(14) private val description: String = "",
 ) {
-    fun toSManga(cdnUrl: String, author: String? = null, genre: String? = null) = SManga(
+    fun toSManga(cdnUrl: String, author: String? = null, genres: List<String> = emptyList()) = SManga(
         url = "/manga/$id",
         title = title,
         author = author,
-        genre = genre,
+        genres = genres,
         thumbnailUrl = cover.ifEmpty { null }?.let { cdnUrl + it },
         description = MarkdownDescription.Builder()
             .description(description)
@@ -50,7 +50,7 @@ class MangaDetailsResponse(
     fun toSManga(cdnUrl: String) = manga.toSManga(
         cdnUrl,
         author = authors.ifEmpty { null }?.joinToString { it.author.name },
-        genre = tags.ifEmpty { null }?.joinToString { it.name },
+        genres = tags.map { it.name },
     )
 }
 

@@ -50,7 +50,7 @@ class SeriesDto(
     }
 
     fun toSMangaDetails() = toSManga().apply {
-        genre = (listOfNotNull(tipo) + generos).joinToString()
+        genres = (listOfNotNull(tipo) + generos)
         description = buildString {
             sinopsis?.let { append(it) }
             tituloAlternativo?.takeIf(String::isNotBlank)?.let {

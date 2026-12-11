@@ -191,13 +191,13 @@ class MangaDto(
         }
         status = this@MangaDto.status.toSMangaStatus()
         this.author = author
-        genre = buildList {
+        genres = buildList {
             type.takeIf { it.isNotBlank() }?.let { add(it.toLabel()) }
             origin.takeIf { it.isNotBlank() }?.let { add(it.toLabel()) }
             if (isMature) add("Mature")
             addAll(this@MangaDto.genres.map { it.displayName })
             addAll(tags.map { it.displayName })
-        }.distinct().joinToString()
+        }.distinct()
         description = MarkdownDescription.Builder()
             // Scored out of 10, shown by the site as five stars
             .rating(this@MangaDto.rating.takeIf { it > 0 }?.div(2), max = 5, votes = ratingCount)
@@ -261,7 +261,7 @@ class ChapterDto(
             name = "\uD83D\uDD13 $name"
         }
         dateUpload = Instant.tryParse(publishedAt)
-        scanlator = team
+        scanlators = listOfNotNull(team)
         this.chapterNumber = this@ChapterDto.chapterNumber
         val mangaSlug = manga.memo["slug"]?.string.orEmpty()
         url = id

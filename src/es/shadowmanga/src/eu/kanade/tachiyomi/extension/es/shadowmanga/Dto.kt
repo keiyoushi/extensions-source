@@ -47,7 +47,7 @@ class Series(
         thumbnailUrl = this@Series.thumbnailUrl
         description = this@Series.description
         author = this@Series.author
-        genre = this@Series.genres?.split(",")?.joinToString { it.trim() }
+        genres = this@Series.genres?.split(",")?.map { it.trim() }.orEmpty()
         status = this@Series.status.parseStatus()
     }
 
@@ -136,7 +136,7 @@ class OneshotDetails(
         thumbnailUrl = this@OneshotDetails.thumbnailUrl
         description = this@OneshotDetails.description
         author = this@OneshotDetails.author
-        genre = this@OneshotDetails.genres?.split(",")?.joinToString { it.trim() }
+        genres = this@OneshotDetails.genres?.split(",")?.map { it.trim() }.orEmpty()
         status = SManga.Status.COMPLETED
     }
 }

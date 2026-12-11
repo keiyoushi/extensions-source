@@ -70,7 +70,7 @@ class TitleDto(
         url = slug
         title = name
         thumbnailUrl = image?.url
-        genre = tags.joinToString { it.name }
+        genres = tags.map { it.name }
         author = this@TitleDto.author.joinToString { it.name }
         description = MarkdownDescription.Builder()
             .rating(ratings?.takeIf { it.count > 0 }?.average, votes = ratings?.count)
@@ -176,7 +176,7 @@ class ChapterDto(
                 chapterNumber = this@ChapterDto.number
             }
             dateUpload = dateFormat.tryParseDateTime(createdAt, ZoneOffset.UTC)
-            scanlator = group?.name
+            scanlators = listOfNotNull(group?.name)
         }
     }
 }

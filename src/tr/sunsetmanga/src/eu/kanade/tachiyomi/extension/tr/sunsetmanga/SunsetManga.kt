@@ -117,7 +117,7 @@ abstract class SunsetManga : KeiSource() {
         title = document.selectFirst("h1.manga-title")?.text() ?: manga.title
         thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
         description = document.selectFirst("meta[name=description]")?.attr("content")
-        genre = document.select("a[role=listitem][href*=/tur/]").joinToString { it.text() }
+        genres = document.select("a[role=listitem][href*=/tur/]").map { it.text() }
         status = document.selectFirst("a[aria-label*=durumundaki]")?.attr("href").parseStatus()
         initialized = true
     }

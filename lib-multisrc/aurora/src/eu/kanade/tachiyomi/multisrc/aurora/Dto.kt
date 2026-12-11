@@ -44,7 +44,7 @@ class MangaDto(
             .altTitles(listOfNotNull(alternateName), "Títulos alternativos")
             .build()
         author = this@MangaDto.author?.name
-        genre = this@MangaDto.genre.joinToString()
+        genres = this@MangaDto.genre
         val location = slug.toHttpUrlOrNull()
         url = location?.pathSegments?.last() ?: slug
 

@@ -137,7 +137,7 @@ abstract class ScanReader : KeiSource() {
                     label.contains("auteur") ->
                         author = valueEl.text()
                     label.contains("genres") ->
-                        genre = valueEl.select("span").joinToString { it.text() }
+                        genres = valueEl.select("span").map { it.text() }
                     label.contains("statut") -> {
                         val statusText = valueEl.text().lowercase(Locale.FRENCH)
                         status = when {
@@ -212,7 +212,7 @@ abstract class ScanReader : KeiSource() {
                 setUrlWithoutDomain(href)
                 name = h4.text()
                 dateUpload = dateFormatter.tryParseDate(h4.nextElementSibling()?.ownText(), zone = parisZone)
-                this.scanlator = scanlator
+                this.scanlators = listOfNotNull(scanlator)
             }
         }
     }

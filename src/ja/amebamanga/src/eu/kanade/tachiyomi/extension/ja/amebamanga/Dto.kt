@@ -59,10 +59,10 @@ class DetailsResponse(
                 append("\n\n18+")
             }
         }
-        genre = buildList {
+        genres = buildList {
             categories?.mapTo(this) { it.name }
             metaList?.mapTo(this) { it.label }
-        }.joinToString()
+        }
         status = if (completeFlg == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }

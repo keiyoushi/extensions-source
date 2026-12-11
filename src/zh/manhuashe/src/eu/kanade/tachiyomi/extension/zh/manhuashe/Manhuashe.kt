@@ -63,7 +63,8 @@ abstract class Manhuashe : KeiSource() {
             title = document.selectFirst("div.comic-meta-info > h1")!!.text()
             thumbnailUrl = document.selectFirst("div.comic-cover-large > img")!!.absUrl("src")
             author = document.selectFirst("div.comic-stats > div.stat-item:contains(作者：)")!!.text().removePrefix("作者：")
-            genre = document.selectFirst("div.comic-meta-info > div.comic-tags > span")?.text()?.replace(" ", ", ")
+            genres = document.selectFirst("div.comic-meta-info > div.comic-tags > span")?.text()
+                ?.split(" ")?.filter { it.isNotEmpty() }.orEmpty()
             description = document.selectFirst("div.comic-description > p")!!.text()
             status = when (document.select("div.comic-meta-info > div.comic-tags > span").last()?.text()) {
                 "连载", "连载中" -> SManga.Status.ONGOING

@@ -34,9 +34,8 @@ class SeriesDto(
         thumbnailUrl = coverUrl
         author = this@SeriesDto.author?.takeIf { it.isNotBlank() && it != "-" }
         artist = this@SeriesDto.artist?.takeIf { it.isNotBlank() && it != "-" }
-        genre = this@SeriesDto.genre?.takeIf { it.isNotEmpty() }
-            ?.map { tagMapping[it] ?: it }
-            ?.joinToString()
+        genres = this@SeriesDto.genre
+            ?.map { tagMapping[it] ?: it }.orEmpty()
         description = this@SeriesDto.description
         status = parseStatus(this@SeriesDto.status)
         initialized = true

@@ -143,7 +143,7 @@ class Manga(
                     }
                 }
             }.trim()
-            genre = buildList {
+            genres = buildList {
                 type?.also {
                     if (groupTags) {
                         add("Type:$it")
@@ -166,7 +166,7 @@ class Manga(
                             tag.name
                         }
                     }
-            }.joinToString()
+            }
             status = when (this@Manga.status) {
                 "Ongoing" -> SManga.Status.ONGOING
                 "Completed" -> SManga.Status.COMPLETED

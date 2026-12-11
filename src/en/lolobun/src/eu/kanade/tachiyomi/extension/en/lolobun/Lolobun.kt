@@ -102,7 +102,7 @@ abstract class Lolobun :
             "completed" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
-        genre = info.drop(1).joinToString().ifEmpty { null }
+        genres = info.drop(1)
     }
 
     private fun Document.toSChapterList(): List<SChapter> {

@@ -76,7 +76,7 @@ class IkiruSeriesDetailDto(
             }
             this.author = this@IkiruSeriesDetailDto.author
             this.artist = this@IkiruSeriesDetailDto.artist
-            genre = genreNames.joinToString().ifEmpty { null }
+            genres = genreNames
         }
     }
 }

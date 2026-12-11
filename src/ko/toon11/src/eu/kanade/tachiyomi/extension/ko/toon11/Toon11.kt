@@ -126,7 +126,7 @@ abstract class Toon11 : KeiSource() {
         document.selectFirst("span:contains(분류) + span")?.also { status = parseStatus(it.text()) }
         document.selectFirst("span:contains(작가) + span")?.also { author = it.text() }
         document.selectFirst("span:contains(소개) + span")?.also { description = it.text() }
-        document.selectFirst("span:contains(장르) + span")?.also { genre = it.text().split(",").joinToString { s -> s.trim() } }
+        document.selectFirst("span:contains(장르) + span")?.also { genres = it.text().split(",").map { s -> s.trim() } }
     }
 
     private fun parseStatus(element: String): SManga.Status = when {

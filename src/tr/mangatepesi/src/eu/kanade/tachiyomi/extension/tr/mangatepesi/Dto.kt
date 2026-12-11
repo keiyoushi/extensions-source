@@ -29,8 +29,8 @@ class MangaDto(
     }
 
     fun toSMangaDetails() = toSManga().apply {
-        genre = (listOfNotNull(mangaType) + mangaCategories.orEmpty().split(","))
-            .map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString().ifEmpty { null }
+        genres = (listOfNotNull(mangaType) + mangaCategories.orEmpty().split(","))
+            .map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         status = when (mangaStatus?.trim()) {
             "Devam Ediyor", "Güncel" -> SManga.Status.ONGOING
             "Tamamlandı" -> SManga.Status.COMPLETED

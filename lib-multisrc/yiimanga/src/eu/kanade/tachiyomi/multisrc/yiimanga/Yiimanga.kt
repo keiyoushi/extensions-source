@@ -111,7 +111,7 @@ abstract class Yiimanga : KeiSource() {
         thumbnailUrl = document.selectFirst("img.img-cover, .summary_image img, .manga-detail .poster img")?.absUrl("src")
         author = document.info("Author(s)", "Author", "Autores")?.names()
         artist = document.info("Artist(s)", "Artist", "Artistas")?.names()
-        genre = document.info("Genres", "Genre(s)", "Géneros")?.names()
+        genres = document.info("Genres", "Genre(s)", "Géneros")?.nameList().orEmpty()
         val statusText = document.info("Status", "Estado") ?: document.selectFirst(".manga-detail .info p.type")
         status = when (statusText?.text()?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
@@ -140,10 +140,12 @@ abstract class Yiimanga : KeiSource() {
     }
 
     // Links on .info-item rows carry their own comma in a nested span
-    private fun Element.names(): String? {
+    private fun Element.names(): String? = nameList().joinToString().takeIf { it.isNotEmpty() }
+
+    private fun Element.nameList(): List<String> {
         val links = select("a")
-        val names = if (links.isEmpty()) listOf(textOrNull()) else links.map { it.ownTextOrNull() }
-        return names.filterNotNull().joinToString().takeIf { it.isNotEmpty() }
+        if (links.isEmpty()) return text().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        return links.mapNotNull { it.ownTextOrNull() }
     }
 
     // ============================== Chapters ==============================

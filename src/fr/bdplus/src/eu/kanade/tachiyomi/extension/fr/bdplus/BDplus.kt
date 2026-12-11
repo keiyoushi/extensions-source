@@ -103,7 +103,7 @@ abstract class BDplus : KeiSource() {
         url = slug
         title = selectFirst("h1#fhT")!!.text()
         author = select(".fh-au b").joinToString { it.text() }.ifEmpty { null }
-        genre = select(".fh-meta a.pill.pg").joinToString { it.ownText() }.ifEmpty { null }
+        genres = select(".fh-meta a.pill.pg").map { it.ownText() }
         description = selectFirst("p.fh-lead")?.text()
         thumbnailUrl = selectFirst(".fh-cov img")?.absUrl("src")
     }

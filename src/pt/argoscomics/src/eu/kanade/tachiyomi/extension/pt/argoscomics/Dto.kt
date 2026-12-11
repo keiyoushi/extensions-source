@@ -85,7 +85,7 @@ class MangaDetailsDto(
             }
         }
 
-        genders.joinToString { it.name }.takeIf(String::isNotBlank)?.let { genre = it }
+        genres = genders.map { it.name }
         authors.joinToString { it.name }.takeIf(String::isNotBlank)?.let { author = it }
         artists.joinToString { it.name }.takeIf(String::isNotBlank)?.let { artist = it }
     }

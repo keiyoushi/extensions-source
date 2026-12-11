@@ -213,10 +213,10 @@ abstract class ComX :
         author = document.getPageListItem("Автор")
         artist = document.getPageListItem("Художник")
 
-        genre = buildList {
+        genres = buildList {
             add(parseCategory(document.selectLast(".speedbar a")?.text().orEmpty()))
             addAll(document.select("div.page__tags a").eachText())
-        }.joinToString()
+        }
 
         status = parseStatus(document.getPageListItem("Статус"))
 

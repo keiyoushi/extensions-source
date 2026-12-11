@@ -43,7 +43,7 @@ class AlbumItemDto(
         url = albumPath(id)
         title = Parser.unescapeEntities(name, false)
         author = this@AlbumItemDto.author?.takeIf { it.isNotBlank() }
-        genre = listOfNotNull(category?.title, categorySub?.title).distinct().joinToString().ifEmpty { null }
+        genres = listOfNotNull(category?.title, categorySub?.title).distinct()
         thumbnailUrl = coverUrl(coverHost, id)
     }
 }
@@ -71,7 +71,7 @@ class AlbumDto(
         url = albumPath(id.toString())
         title = Parser.unescapeEntities(name, false)
         author = this@AlbumDto.author.joinToString().ifEmpty { null }
-        genre = tags.filterNot { it in ONGOING || it == COMPLETED }.joinToString().ifEmpty { null }
+        genres = tags.filterNot { it in ONGOING || it == COMPLETED }
         status = when {
             tags.any { it in ONGOING } -> SManga.Status.ONGOING
             COMPLETED in tags -> SManga.Status.COMPLETED

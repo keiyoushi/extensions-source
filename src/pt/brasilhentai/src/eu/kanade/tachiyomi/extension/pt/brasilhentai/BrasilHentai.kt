@@ -84,7 +84,7 @@ abstract class BrasilHentai : KeiSource() {
                 title = doc.selectFirst("h1")!!.ownText()
                 thumbnailUrl = doc.selectFirst(".entry-content p a img")?.absUrl("src")
                 description = doc.selectFirst(".entry-content")?.text()
-                genre = doc.select(".cat-links a").eachText().joinToString()
+                genres = doc.select(".cat-links a").eachText()
 
                 author = doc.selectFirst(".author")?.text()
                 status = SManga.Status.COMPLETED

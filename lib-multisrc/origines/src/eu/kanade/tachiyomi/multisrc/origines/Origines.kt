@@ -199,10 +199,9 @@ abstract class Origines : KeiSource() {
                 append("Nom alternatif: ", it)
             }
         }.trim()
-        genre = document.select("div.ori-sr-genres a.ori-sr-genre").eachText()
+        genres = document.select("div.ori-sr-genres a.ori-sr-genre").eachText()
             .plus(infos["type"].orEmpty())
             .filter(String::isNotBlank)
-            .joinToString()
         status = when (infos["statut"]?.lowercase(Locale.FRENCH)) {
             "en cours" -> SManga.Status.ONGOING
             "terminé" -> SManga.Status.COMPLETED

@@ -111,7 +111,7 @@ abstract class LectorTmoUnoriginal : KeiSource() {
                 url = row.absUrl("href").toHttpUrl().pathSegments[1]
                 name = row.selectFirst("span.font-bold")!!.text()
                 dateUpload = dateFormat.tryParseDate(row.selectFirst("> div:last-child > span")?.text())
-                this.scanlator = scanlator
+                this.scanlators = listOfNotNull(scanlator)
             }
         }
 
@@ -127,10 +127,10 @@ abstract class LectorTmoUnoriginal : KeiSource() {
 
         val badges = select("main div:has(> h1) > div:first-child > span").map { it.text() }
         status = badges.firstNotNullOfOrNull { statuses[it.lowercase(Locale.ROOT)] } ?: SManga.Status.UNKNOWN
-        genre = (
+        genres = (
             badges.filter { it.lowercase(Locale.ROOT) !in statuses } +
                 select("main div:has(> h1) ~ div a[href*=/manga-genre/]").map { it.text() }
-            ).joinToString()
+            )
 
         val synopsis = selectFirst("main h2:contains(Sinopsis) + div")
         description = buildString {

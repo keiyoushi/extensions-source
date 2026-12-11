@@ -106,7 +106,7 @@ abstract class Jjaptoon : KeiSource() {
             .info(facts?.selectFirst("span")?.text(), facts?.selectFirst("span:contains(출처) strong")?.text())
             .description(document.selectFirst("h2:containsOwn(작품 소개) + p"))
             .build()
-        genre = badges.drop(1).filterNot { it in DAYS }.joinToString().ifEmpty { null }
+        genres = badges.drop(1).filterNot { it in DAYS }
         status = when (badges.firstOrNull()) {
             "연재" -> SManga.Status.ONGOING
             "완결" -> SManga.Status.COMPLETED

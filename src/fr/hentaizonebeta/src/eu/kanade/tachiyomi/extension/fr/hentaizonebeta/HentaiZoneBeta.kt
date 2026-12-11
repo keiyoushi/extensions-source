@@ -173,7 +173,7 @@ abstract class HentaiZoneBeta : KeiSource() {
         author = authors.mapNotNull { it.name }.joinToString(", ")
         artist = artists.mapNotNull { it.name }.joinToString(", ")
         val allGenres = (this@toSManga.genres.mapNotNull { it.name } + tags.mapNotNull { it.name }).distinct()
-        genre = allGenres.joinToString(", ")
+        genres = allGenres
         status = when (this@toSManga.status?.lowercase()) {
             "end", "completed", "terminé" -> SManga.Status.COMPLETED
             "ongoing", "en cours" -> SManga.Status.ONGOING

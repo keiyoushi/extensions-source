@@ -132,10 +132,8 @@ abstract class Mangack : KeiSource() {
                 .firstOrNull { it.startsWith("manga-status-") }
                 ?.removePrefix("manga-status-")
 
-            genre = (genreNames + listOfNotNull(typeName))
+            genres = (genreNames + listOfNotNull(typeName))
                 .filter { it.isNotEmpty() }
-                .joinToString(", ")
-                .ifEmpty { null }
 
             status = parseStatus(statusSlug)
 

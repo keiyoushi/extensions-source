@@ -91,7 +91,7 @@ class GreenShitMangaDto(
             thumbnailUrl = buildImageUrl(path = "/scans/$scanId/obras/$id/", src = image ?: "", width = 300, base = cdnUrl)
             initialized = isDetails
             url = "/obra/$id"
-            genre = (listOfNotNull(genero?.name) + tags.map { it.name }).filter { it.isNotBlank() }.joinToString()
+            genres = (listOfNotNull(genero?.name) + tags.map { it.name }).filter { it.isNotBlank() }
         }
 
         description?.let { sManga.description = Jsoup.parseBodyFragment(it).text() }

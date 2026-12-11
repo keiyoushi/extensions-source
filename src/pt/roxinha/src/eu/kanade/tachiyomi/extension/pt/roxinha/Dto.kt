@@ -46,7 +46,7 @@ class MangaDto(
             .description(description)
             .altTitles(altTitleList(), "Títulos alternativos")
             .build(),
-        genre = listOfNotNull(type, genres).joinToString().ifEmpty { null },
+        genres = listOfNotNull(type) + genres?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty(),
         status = when (status?.trim()?.lowercase()) {
             "ongoing", "publishing", "currently_publishing", "em_andamento", "em andamento", "lancamento", "lançamento" -> SManga.Status.ONGOING
             "completed", "complete", "finished", "finished_publishing", "completo" -> SManga.Status.COMPLETED

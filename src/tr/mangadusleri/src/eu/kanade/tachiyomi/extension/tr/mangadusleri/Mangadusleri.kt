@@ -140,9 +140,8 @@ abstract class Mangadusleri : KeiSource() {
     private fun parseDetails(document: Document) = SManga.create().apply {
         title = document.selectFirst("div.info-col h1")!!.text()
         thumbnailUrl = document.selectFirst("img.manga-cover-big")?.absUrl("src")
-        genre = document.select("a[href*=genre.php] span")
-            .joinToString { it.text().trim() }
-            .ifEmpty { null }
+        genres = document.select("a[href*=genre.php] span")
+            .map { it.text() }
         author = document.select("div:containsOwn(Yazar)").first()?.nextElementSibling()?.text()
         artist = document.select("div:containsOwn(Çizer)").first()?.nextElementSibling()?.text()
         description = document.selectFirst("div.info-col .manga-summary-box")?.text()?.trim()

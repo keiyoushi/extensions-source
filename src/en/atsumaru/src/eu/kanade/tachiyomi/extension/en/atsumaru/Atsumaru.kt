@@ -216,7 +216,7 @@ abstract class Atsumaru :
                 it.toSChapter(manga.url, it.scanlationMangaId?.let { id -> scanlatorMap[id] })
             }.sortedWith(
                 compareByDescending<SChapter> { it.chapterNumber }
-                    .thenBy { it.scanlator }
+                    .thenBy { it.scanlators.firstOrNull() }
                     .thenByDescending { it.dateUpload },
             )
         } ?: chapters

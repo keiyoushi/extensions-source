@@ -89,7 +89,7 @@ abstract class MomonGA : KeiSource() {
                 when (val label = div.selectFirst("div.post-tag-title")!!.text()) {
                     "サークル" -> artist = tags.joinToString()
                     "作者" -> author = tags.joinToString()
-                    "内容" -> genre = tags.joinToString()
+                    "内容" -> genres = tags
                     else -> descriptionBuilder.field(label, tags)
                 }
             }

@@ -142,10 +142,8 @@ private fun SManga.setFanfic(
     thumbnailUrl = thumbnailUrl(fanficSlug, version)
     author = credits.filter { "AUTHOR" in it.roles }.joinToString { it.nickname }.ifEmpty { null }
     artist = credits.filter { "ARTIST" in it.roles }.joinToString { it.nickname }.ifEmpty { null }
-    genre = (tags.map { it.name.trim() } + listOfNotNull("AI-generated".takeIf { containsAi }))
+    genres = (tags.map { it.name.trim() } + listOfNotNull("AI-generated".takeIf { containsAi }))
         .distinctBy { it.lowercase() }
-        .joinToString()
-        .ifEmpty { null }
 }
 
 @Serializable

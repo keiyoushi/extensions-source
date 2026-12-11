@@ -108,7 +108,7 @@ abstract class Catoons : KeiSource() {
 
         seriesPage.toSManga().apply {
             status = details.getStatus()
-            genre = details.getGenres()
+            genres = details.getGenres()
         }
     }
 

@@ -90,7 +90,7 @@ abstract class YesPornPics : KeiSource() {
             title = selectFirst("title")!!.text().removeSuffix(" yes porn pics xxx")
             author = tags?.select("h5 a")?.joinToString { it.text() }?.ifEmpty { null }
             artist = tags?.selectFirst("h4 a")?.text()?.removeSuffix(" porn pics")
-            genre = tags?.select("h6 a")?.joinToString { it.text() }?.ifEmpty { null }
+            genres = tags?.select("h6 a")?.map { it.text() }.orEmpty()
             description = MarkdownDescription.Builder().info("${photos.size} photos").build()
             this.thumbnailUrl = thumbnailUrl ?: photos.firstOrNull()?.selectFirst("img")?.absUrl("src")
             status = SManga.Status.COMPLETED

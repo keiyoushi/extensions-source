@@ -94,7 +94,7 @@ abstract class FenixProject : KeiSource() {
             author = fields["Autor"]?.takeUnless { it == "—" }
             artist = fields["Artista"]?.takeUnless { it == "—" }
             status = parseStatus(fields["Status"])
-            genre = document.select("a[href*='genero=']").joinToString { it.text() }.ifEmpty { null }
+            genres = document.select("a[href*='genero=']").map { it.text() }
             description = document.select("h2").firstOrNull { it.text() == "Sinopse" }
                 ?.nextElementSibling()?.text()
         }

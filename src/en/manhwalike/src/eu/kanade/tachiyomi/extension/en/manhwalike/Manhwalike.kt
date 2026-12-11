@@ -101,7 +101,7 @@ abstract class Manhwalike : KeiSource() {
     private fun SManga.parseDetails(document: Document) {
         title = document.selectFirst("h1.mt-dhero__title")!!.text()
         author = document.selectFirst("p.mt-dhero__by")?.text()?.removePrefix("by")?.trim()?.ifEmpty { null }
-        genre = document.select("ul.mt-dhero__genres a").joinToString { it.text() }
+        genres = document.select("ul.mt-dhero__genres a").map { it.text() }
         thumbnailUrl = document.selectFirst("figure.mt-dhero__cover img")?.absUrl("src")
         status = when {
             document.selectFirst(".mt-dhero__tags .mt-kind--ongoing") != null -> SManga.Status.ONGOING

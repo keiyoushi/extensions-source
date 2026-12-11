@@ -109,7 +109,7 @@ abstract class Hachiraw : KeiSource() {
 
         title = row.selectFirst("h1")!!.text()
         author = row.selectFirst("li.list-group-item:contains(著者)")?.ownText()
-        genre = row.select("li.list-group-item:contains(ジャンル) a").joinToString { it.text() }
+        genres = row.select("li.list-group-item:contains(ジャンル) a").map { it.text() }
         thumbnailUrl = row.selectFirst("img.img-fluid")?.absUrl("src")?.fixCoverUrl()
         description = buildString {
             row.select("li.list-group-item:has(span.mlabel)").forEach {

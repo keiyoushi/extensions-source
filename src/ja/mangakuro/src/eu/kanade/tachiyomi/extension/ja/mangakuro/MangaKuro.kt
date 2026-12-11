@@ -90,7 +90,7 @@ abstract class MangaKuro : KeiSource() {
         author = document.select("div:has(.lnr-user) + .info_value a[href*='/authors/']")
             .joinedTexts { it != "未詳" && it != "不明" }
         status = parseStatus(document.selectFirst("div:has(.lnr-leaf) + .info_value")?.text())
-        genre = document.select("div.detail_listInfo a.genres-el").joinedTexts()
+        genres = document.select("div.detail_listInfo a.genres-el").eachText().distinct()
         description = document.selectFirst(".detail_reviewContent")?.text()
         thumbnailUrl = document.selectFirst(".detail_avatar img")?.absUrl("src") ?: thumbnailUrl
     }

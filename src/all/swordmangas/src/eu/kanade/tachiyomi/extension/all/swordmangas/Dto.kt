@@ -37,7 +37,7 @@ class SeriesDto(
         title = if (english) titleEn ?: this@SeriesDto.title else this@SeriesDto.title
         thumbnailUrl = cover
         description = if (english) synopsisEn ?: synopsis else synopsis
-        genre = (listOfNotNull(type) + this@SeriesDto.genres).joinToString().ifEmpty { null }
+        genres = (listOfNotNull(type) + this@SeriesDto.genres)
         status = this@SeriesDto.status.orEmpty().lowercase().let {
             when {
                 "emisi" in it -> SManga.Status.ONGOING

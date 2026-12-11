@@ -50,7 +50,7 @@ class MangaDetailsDto(
             .description(story)
             .altTitles(alternative?.split("|").orEmpty())
             .build()
-        genre = (listOfNotNull(type) + this@MangaDetailsDto.genres).joinToString { it.name }
+        genres = (listOfNotNull(type) + this@MangaDetailsDto.genres).map { it.name }
         author = this@MangaDetailsDto.author?.name
         artist = this@MangaDetailsDto.artist?.name
         status = when (this@MangaDetailsDto.status?.id) {

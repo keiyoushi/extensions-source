@@ -80,7 +80,7 @@ abstract class Comics18 : KeiSource() {
         title = document.selectFirst("h1.title")!!.text()
         author = ARTIST_REGEX.find(title)?.groupValues?.get(1)
         thumbnailUrl = document.selectFirst("meta[property='og:image']")?.attr("content")
-        genre = document.select(".st-post-tags a").eachText().joinToString()
+        genres = document.select(".st-post-tags a").eachText()
         if (document.isVipPreview()) description = "Cómic VIP: solo se muestra la vista previa gratuita."
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

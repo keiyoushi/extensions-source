@@ -156,7 +156,7 @@ class ComicDetails(
                 append("\n\nAge limit: ${this@ComicDetails.rating}+")
             }
         }
-        genre = this@ComicDetails.genres?.joinToString { it.name }
+        genres = this@ComicDetails.genres?.map { it.name }.orEmpty()
         status = if (completed == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = cover?.url
         memo = buildJsonObject {

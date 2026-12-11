@@ -118,6 +118,6 @@ fun Serie.toDetailedSManga(): SManga = SManga.create().apply {
     status = if (this@toDetailedSManga.running == 0) SManga.Status.COMPLETED else SManga.Status.ONGOING
     thumbnailUrl = this@toDetailedSManga.poster
     url = "/manga/${this@toDetailedSManga.slug}"
-    genre = this@toDetailedSManga.genres.replace(",", ", ")
+    genres = this@toDetailedSManga.genres.split(",").map { it.trim() }.filter { it.isNotEmpty() }
     initialized = true
 }

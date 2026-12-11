@@ -39,7 +39,7 @@ class SeriesDto(
         thumbnailUrl = cover?.let { baseUrl + it }
         author = this@SeriesDto.author
         artist = this@SeriesDto.artist
-        genre = (this@SeriesDto.genres + listOfNotNull(type?.replaceFirstChar { it.uppercase() })).joinToString()
+        genres = (this@SeriesDto.genres + listOfNotNull(type?.replaceFirstChar { it.uppercase() }))
         status = when (this@SeriesDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

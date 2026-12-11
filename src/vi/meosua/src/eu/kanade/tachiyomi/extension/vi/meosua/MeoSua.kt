@@ -115,9 +115,8 @@ abstract class MeoSua : KeiSource() {
             ?.text()
             ?.let(::parseStatus)
             ?: SManga.Status.UNKNOWN
-        genre = document.select(".tab-story a[href*=\"/the-loai/\"]")
-            .joinToString { it.text() }
-            .ifEmpty { null }
+        genres = document.select(".tab-story a[href*=\"/the-loai/\"]")
+            .map { it.text() }
         description = document.selectFirst(".tab-story .hide-long-text p")
             ?.text()
             ?.ifEmpty {

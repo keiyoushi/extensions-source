@@ -62,7 +62,7 @@ abstract class Miaoqu : MCCMSWeb() {
             val text = element.text()
             when (text.substring(0, 3)) {
                 "作者：" -> author = text.substring(3).trimStart()
-                "类型：" -> genre = element.select("a").joinToString { it.text() }
+                "类型：" -> genres = element.select("a").map { it.text() }
                 "更新于" -> description = "$text\n\n$description"
             }
         }

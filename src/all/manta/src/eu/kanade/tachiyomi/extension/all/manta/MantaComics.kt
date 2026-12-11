@@ -112,7 +112,7 @@ abstract class MantaComics :
 
         val mangaDetails = SManga.create().apply {
             description = details.asString(lang)
-            genre = details.tags.joinToString { it.asString(lang) }
+            genres = details.tags.map { it.asString(lang) }
             artist = details.artists.joinToString()
             author = details.authors.joinToString()
             status = when (details.isCompleted) {

@@ -136,7 +136,7 @@ abstract class MangaPoisk : KeiSource() {
                     SManga.create().apply {
                         url = mangaSlug
                         title = infoElement.selectFirst(".text-base span")?.text() ?: ""
-                        genre = infoElement.select("span:contains(Жанр:) a").joinToString { it.text() }
+                        genres = infoElement.select("span:contains(Жанр:) a").map { it.text() }
                         description = infoElement.select(".manga-description").text()
                         status = parseStatus(infoElement.selectFirst("span:contains(Статус:)")?.text() ?: "")
                         thumbnailUrl = infoElement.selectFirst("img.w-full")?.attr("abs:src")

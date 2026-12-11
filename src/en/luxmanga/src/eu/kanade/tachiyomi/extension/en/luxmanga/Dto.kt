@@ -50,11 +50,9 @@ class Work(
             "hiatus" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
-        genre = (genres.map { it.nameEn } + metadata?.tags.orEmpty())
+        this.genres = (genres.map { it.nameEn } + metadata?.tags.orEmpty())
             .map { tag -> tag.replaceFirstChar { it.uppercase() } }
             .distinctBy { it.lowercase() }
-            .joinToString()
-            .takeIf { it.isNotEmpty() }
 
         val altTitles = metadata?.alternativeTitles.orEmpty().filterNot { it.equals(this@Work.title, ignoreCase = true) }
         description = MarkdownDescription.Builder()

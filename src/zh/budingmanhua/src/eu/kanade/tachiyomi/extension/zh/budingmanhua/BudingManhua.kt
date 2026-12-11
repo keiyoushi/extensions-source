@@ -101,10 +101,8 @@ abstract class BudingManhua : KeiSource() {
         url = path
         title = selectFirst("p.detail-main-info-title")!!.text()
         thumbnailUrl = selectFirst("div.detail-main-cover img")?.absUrl("data-original")
-        genre = (listOfNotNull(selectFirst("p.detail-main-info-author:contains(地区) a")?.text()) + select("p.detail-main-info-class a").map { it.text() })
+        genres = (listOfNotNull(selectFirst("p.detail-main-info-author:contains(地区) a")?.text()) + select("p.detail-main-info-class a").map { it.text() })
             .filter { it.isNotEmpty() }
-            .joinToString()
-            .ifEmpty { null }
         description = MarkdownDescription.Builder()
             .description(selectFirst("p.detail-desc")?.text())
             .build()

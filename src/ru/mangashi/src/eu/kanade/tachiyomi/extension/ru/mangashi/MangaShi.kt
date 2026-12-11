@@ -172,10 +172,10 @@ abstract class MangaShi : KeiSource() {
 
         val genreLinks = document.select("a[href*=manga-genre]").eachText()
         val tagLinks = document.select("a[href*=\"?tag=\"]").eachText()
-        genre = (listOfNotNull(typeText) + genreLinks + tagLinks)
+        genres = (listOfNotNull(typeText) + genreLinks + tagLinks)
             .filter(String::isNotEmpty)
             .distinct()
-            .joinToString { it.removePrefix("#").lowercase(Locale.ROOT) }
+            .map { it.removePrefix("#").lowercase(Locale.ROOT) }
 
         description = Jsoup.parseBodyFragment(
             document.selectFirst("div.leading-relaxed[x-ref*=\"descDesktop\"]")

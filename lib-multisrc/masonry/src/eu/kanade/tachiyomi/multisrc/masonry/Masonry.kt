@@ -82,7 +82,7 @@ abstract class Masonry : KeiSource() {
     protected open fun parseMangaDetails(document: Document, manga: SManga): SManga = SManga.create().apply {
         document.selectFirst("p.link-btn")?.run {
             artist = select("a[href*=/model/]").eachText().joinToString()
-            genre = select("a[href*=/tag/]").eachText().joinToString()
+            genres = select("a[href*=/tag/]").eachText()
             author = selectFirst("a")?.text()
         }
         description = MarkdownDescription.Builder()

@@ -28,7 +28,7 @@ class FeatureDto(
         url = "/$slug"
         title = name
         author = creators.joinToString().ifEmpty { null }
-        genre = categories.joinToString { it.name }.ifEmpty { null }
+        genres = categories.map { it.name }
         thumbnailUrl = badgeImage?.url
     }
 }

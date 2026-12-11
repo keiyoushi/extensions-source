@@ -212,9 +212,9 @@ abstract class HentaiZone : KeiSource() {
             manga.apply {
                 title = post.plainTitle
                 post.thumbnail?.let { thumbnailUrl = it }
-                genre = post.terms
+                genres = post.terms
                     .filter { it.slug !in HIDDEN_GENRES }
-                    .joinToString { it.plainName }
+                    .map { it.plainName }
                 description = listOfNotNull(
                     post.contentText.takeIf { it.length >= MIN_DESCRIPTION },
                     PREMIUM_DESCRIPTION.takeIf { premium },

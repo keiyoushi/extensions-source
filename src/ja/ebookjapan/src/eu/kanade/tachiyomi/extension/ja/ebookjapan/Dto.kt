@@ -120,7 +120,7 @@ class DetailTitle(
             summary?.let { append(it) }
             publisher?.let { append("\n\nPublisher: ", it.name) }
         }
-        genre = editorTags?.joinToString { it.name }
+        genres = editorTags?.map { it.name }.orEmpty()
         status = if (isComplete == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = lastPublication?.goods?.imageFileName?.toThumbnail()
     }
@@ -152,7 +152,7 @@ class SerialStoryDetail(
             summary?.let { append(it) }
             publisher?.let { append("\n\nPublisher: ", it.name) }
         }
-        genre = editorTags?.joinToString { it.name }
+        genres = editorTags?.map { it.name }.orEmpty()
         status = if (storiesSummary.isCompleteSerialStory) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = cover
     }

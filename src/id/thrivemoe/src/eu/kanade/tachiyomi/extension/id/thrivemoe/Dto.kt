@@ -41,7 +41,7 @@ class MangaDto(
         url = id,
         title = title,
         thumbnailUrl = cover?.let { coverUrl(it, cdnUrl) },
-        genre = tags?.takeIf { it.isNotEmpty() }?.joinToString(),
+        genres = tags.orEmpty(),
     )
 }
 
@@ -75,8 +75,7 @@ class TitleDto(
             "cancelled" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         },
-        genre = (listOfNotNull(TYPES[language], demographic?.replaceFirstChar(Char::uppercase)) + tags)
-            .joinToString().takeIf { it.isNotEmpty() },
+        genres = (listOfNotNull(TYPES[language], demographic?.replaceFirstChar(Char::uppercase)) + tags),
         description = MarkdownDescription.Builder()
             .description(descId.ifEmpty { desc["en"] })
             .altTitles(listOf(altTitle), "Judul Alternatif")
@@ -105,7 +104,7 @@ class ChapterDto(
             chapterTitle?.takeIf { it.isNotEmpty() },
         ).joinToString(" - ").ifEmpty { "Oneshot" },
         chapterNumber = chapterNumber?.toFloatOrNull() ?: -1f,
-        scanlator = scanlator?.takeIf { it.isNotEmpty() },
+        scanlators = listOfNotNull(scanlator?.takeIf { it.isNotEmpty() }),
         dateUpload = Instant.tryParse(createdAt),
     )
 }

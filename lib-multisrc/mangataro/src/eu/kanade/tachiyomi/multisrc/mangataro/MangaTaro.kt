@@ -195,12 +195,12 @@ abstract class MangaTaro : KeiSource() {
             this.url = MangaUrl(data.id.toString(), data.slug).toJsonString()
             title = data.title.rendered.unescapeHtml()
             description = Jsoup.parseBodyFragment(data.content.rendered).wholeText().unescapeHtml()
-            genre = buildSet {
+            genres = buildSet {
                 addAll(data.embedded.getTerms("post_tag"))
                 if (listOf("Manhwa", "Manhua", "Manga").none { this.contains(it) }) {
                     add(data.type)
                 }
-            }.joinToString()
+            }.toList()
             author = data.embedded.getTerms("manga_author").joinToString()
             this.status = status
             thumbnailUrl = data.embedded.featuredMedia.firstOrNull()?.url
@@ -283,7 +283,7 @@ abstract class MangaTaro : KeiSource() {
                 }
                 it.groupName.let { group ->
                     if (group !in placeholders) {
-                        scanlator = group
+                        scanlators = listOfNotNull(group)
                         hasScanlator = true
                     }
                 }
@@ -292,7 +292,7 @@ abstract class MangaTaro : KeiSource() {
         }
 
         if (hasScanlator) {
-            chapters.onEach { it.scanlator = it.scanlator ?: "\u200B" } // Insert zero-width space
+            chapters.onEach { it.scanlators = it.scanlators.ifEmpty { listOf("\u200B") } } // Insert zero-width space
         }
 
         return chapters

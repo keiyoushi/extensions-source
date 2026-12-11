@@ -164,7 +164,7 @@ abstract class MangaDash :
             // Without the "../" the site's paths carry, as in the listing
             thumbnailUrl = document.selectFirst(".cover-3d img")?.absUrl("src")?.takeIf { it.isNotEmpty() }?.toHttpUrl()?.toString(),
             author = document.selectFirst(".tag-author")?.text(),
-            genre = document.select(".manga-tags a.tag:not(.tag-author)").joinToString { it.text() }.takeIf { it.isNotEmpty() },
+            genres = document.select(".manga-tags a.tag:not(.tag-author)").map { it.text() },
             status = when (stat("Status")?.lowercase()) {
                 "em lançamento" -> SManga.Status.ONGOING
                 "concluído" -> SManga.Status.COMPLETED

@@ -72,8 +72,8 @@ class SeriesDto(
                 append(altNamesLabel, ": ", this@SeriesDto.altTitles.joinToString())
             }
         }.ifEmpty { null }
-        genre = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + this@SeriesDto.genres.map { it.name } + tags.takeIf { withTags }.orEmpty().map { it.name })
-            .distinctBy(String::lowercase).joinToString().ifEmpty { null }
+        genres = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + this@SeriesDto.genres.map { it.name } + tags.takeIf { withTags }.orEmpty().map { it.name })
+            .distinctBy(String::lowercase)
         status = when (this@SeriesDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

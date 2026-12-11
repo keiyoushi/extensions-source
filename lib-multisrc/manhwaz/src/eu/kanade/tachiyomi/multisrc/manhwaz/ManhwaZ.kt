@@ -156,7 +156,7 @@ abstract class ManhwaZ : KeiSource() {
         title = document.selectFirst("div.post-title h1")!!.text()
         author = document.selectFirst("div.summary-heading:contains($mangaDetailsAuthorHeading) + div.summary-content")?.text()
         description = document.selectFirst("div.summary__content")?.text()
-        genre = document.select("div.genres-content a[rel=tag]").joinToString { it.text() }
+        genres = document.select("div.genres-content a[rel=tag]").map { it.text() }
         status = when {
             ongoingStatusList.any { statusText.contains(it, ignoreCase = true) } -> SManga.Status.ONGOING
             completedStatusList.any { statusText.contains(it, ignoreCase = true) } -> SManga.Status.COMPLETED

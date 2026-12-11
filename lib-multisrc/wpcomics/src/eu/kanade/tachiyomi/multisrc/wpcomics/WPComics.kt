@@ -162,7 +162,7 @@ abstract class WPComics : KeiSource() {
         document.selectFirst("article#item-detail")?.let { info ->
             author = info.select("li.author p.col-xs-8").text()
             status = info.select("li.status p.col-xs-8").text().toStatus()
-            genre = info.select("li.kind p.col-xs-8 a").joinToString { it.text() }
+            genres = info.select("li.kind p.col-xs-8 a").map { it.text() }
             thumbnailUrl = imageOrNull(info.selectFirst("div.col-image img")!!)
             description = MarkdownDescription.Builder().apply {
                 info.select("div.detail-content div.shortened > *")

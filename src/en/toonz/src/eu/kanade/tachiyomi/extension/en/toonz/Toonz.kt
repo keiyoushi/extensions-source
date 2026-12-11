@@ -144,7 +144,7 @@ abstract class Toonz : KeiSource() {
                 ?: document.selectFirst("meta[name=description]")?.attr("content")?.trim()
             author = document.select("a[href^=/author/]").joinToString { it.text() }.takeIf { it.isNotBlank() }
             artist = author
-            genre = document.select("a[href^=/genre/]").joinToString { it.text() }.takeIf { it.isNotBlank() }
+            genres = document.select("a[href^=/genre/]").map { it.text() }
             status = parseStatus(
                 document.selectFirst("dt:contains(Status) + dd")?.text()
                     ?: document.selectFirst("span[data-slot=badge]:has(> svg.lucide-clock)")?.text(),

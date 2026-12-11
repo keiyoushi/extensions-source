@@ -103,7 +103,7 @@ abstract class BacaKomikPics : KeiSource() {
         val synopsis = info.selectFirst(".sinopsis p")
         title = info.selectFirst("h1")!!.text()
         thumbnailUrl = document.selectFirst(".series-thumb img.thumb")?.absUrl("src")
-        genre = info.select("a.genre-link").joinToString { it.text() }.ifEmpty { null }
+        genres = info.select("a.genre-link").map { it.text() }
         author = synopsis?.field("Author")
         status = when (synopsis?.field("Status")?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING

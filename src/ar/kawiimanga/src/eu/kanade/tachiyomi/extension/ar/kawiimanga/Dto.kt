@@ -48,7 +48,7 @@ class Manga(
             .description(this@Manga.description)
             .altTitles((listOfNotNull(titleAr) + this@Manga.altTitles).filterNot { it.equals(title, ignoreCase = true) })
             .build()
-        genre = getGenres()
+        genres = getGenres()
         status = getStatus()
         initialized = true
     }
@@ -70,7 +70,7 @@ class Manga(
             else -> {}
         }
         addAll(genres)
-    }.distinct().joinToString()
+    }.distinct()
 }
 
 @Serializable

@@ -86,7 +86,7 @@ abstract class NukiBooks : KeiSource() {
             title = document.selectFirst("h1.detail-ttl")!!.text()
             artist = tags["作者"]?.joinToString()?.ifEmpty { null }
             author = tags["サークル"]?.joinToString()?.ifEmpty { null } ?: artist
-            genre = tags["内容"]?.joinToString()?.ifEmpty { null }
+            genres = tags["内容"].orEmpty()
             description = MarkdownDescription.Builder()
                 .info("${pages.size}ページ")
                 .apply { tags.filterKeys { it !in DETAIL_ROWS }.forEach { (label, names) -> field(label, names) } }

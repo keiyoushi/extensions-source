@@ -151,10 +151,9 @@ abstract class LxHentai : KeiSource() {
             ?.joinToString { it: Element -> it.text() }
             ?.ifEmpty { null }
 
-        genre = document.infoRow("Thể loại:")
+        genres = document.infoRow("Thể loại:")
             ?.select("a[href*=/the-loai/]")
-            ?.joinToString { it: Element -> it.text() }
-            ?.ifEmpty { null }
+            ?.map { it: Element -> it.text() }.orEmpty()
 
         val altNames = document.infoRow("Tên khác:")
             ?.select("a, span:not(.font-semibold)")

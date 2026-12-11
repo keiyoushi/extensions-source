@@ -67,7 +67,7 @@ class SHData(
             .field("Characters", characters.map { it.title })
             .build()
         thumbnailUrl = preview.sizes.thumb
-        genre = tags.joinToString { it.title }.ifEmpty { null }
+        genres = tags.map { it.title }
         artist = artists.joinToString { it.title }.ifEmpty { null }
         author = artist
     }

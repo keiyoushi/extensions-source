@@ -13,9 +13,9 @@ internal fun getArtists(document: Document): String? = document.tagNames("artist
 internal fun getGroups(document: Document): String? = document.tagNames("groups").ifEmpty { null }?.joinToString()
 
 // Everything listed under "Tags:", including the language and search links the site puts there
-internal fun getTags(document: Document): String {
+internal fun getTags(document: Document): List<String> {
     val tags = document.select("#main-info .tag-tags a.name")
-    return tags.map { it.cleanTag() }.sorted().joinToString()
+    return tags.map { it.cleanTag() }.sorted()
 }
 
 internal fun getNumPages(document: Document): String? = document.selectFirst("#main-info div.tag-container:containsOwn(Pages:) > span")?.cleanTag()

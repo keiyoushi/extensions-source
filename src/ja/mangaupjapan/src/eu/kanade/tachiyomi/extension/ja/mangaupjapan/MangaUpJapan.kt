@@ -65,7 +65,7 @@ abstract class MangaUpJapan : KeiSource() {
                 thumbnailUrl = document.selectFirst("section > img")?.absUrl("src")
                 author = document.select("div.flex.flex-col.gap-2xsmall > div").joinToString { it.text() }
                 description = document.selectFirst("h2:contains(あらすじ) + div")?.text()
-                genre = document.select("a[href*=/genres/]").joinToString { it.text() }
+                genres = document.select("a[href*=/genres/]").map { it.text() }
                 status = when {
                     document.selectFirst("div:contains(完結)") != null -> SManga.Status.COMPLETED
                     document.selectFirst("div:contains(更新)") != null -> SManga.Status.ONGOING

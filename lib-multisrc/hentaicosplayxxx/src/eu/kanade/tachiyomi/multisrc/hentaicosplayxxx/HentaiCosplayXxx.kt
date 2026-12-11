@@ -148,7 +148,7 @@ abstract class HentaiCosplayXxx : KeiSource() {
             val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
 
             manga.apply {
-                genre = document.select("#detail_tag a[href*=/tag/]").eachText().joinToString()
+                genres = document.select("#detail_tag a[href*=/tag/]").eachText()
                 updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
                 status = SManga.Status.COMPLETED
             }

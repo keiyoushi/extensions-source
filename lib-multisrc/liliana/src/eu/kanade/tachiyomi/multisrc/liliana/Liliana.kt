@@ -185,7 +185,7 @@ abstract class Liliana : KeiSource() {
         description = document.selectFirst("div#syn-target")?.text()
         thumbnailUrl = document.selectFirst(".a1 > figure img")?.imgAttr()
         title = document.selectFirst(".a2 header h1")!!.text()
-        genre = document.select(".a2 div > a[rel='tag'].label").joinToString { it.text() }
+        genres = document.select(".a2 div > a[rel='tag'].label").map { it.text() }
         author = document.selectFirst("div.y6x11p i.fas.fa-user + span.dt")?.text()?.takeUnless {
             it.equals("updating", true)
         }

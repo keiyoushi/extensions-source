@@ -68,7 +68,7 @@ class DetailResponse(
             }
         }
         thumbnailUrl = titles.thumbnail
-        genre = tags?.joinToString { it.name }
+        genres = tags?.map { it.name }.orEmpty()
     }
 }
 

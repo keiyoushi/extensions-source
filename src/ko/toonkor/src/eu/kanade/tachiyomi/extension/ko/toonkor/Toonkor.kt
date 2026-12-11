@@ -100,7 +100,7 @@ abstract class Toonkor : KeiSource() {
             select("td.bt_title").text().takeIf { it.isNotBlank() }?.let { title = it }
             // The info rows also give the number of episodes
             author = info("작가")
-            genre = info("장르")?.split('/')?.joinToString { it.trim() }
+            genres = info("장르")?.split('/')?.map { it.trim() }.orEmpty()
             description = select("td.bt_over").text()
             selectFirst("td.bt_thumb img")?.absUrl("src")?.takeIf { it.isNotBlank() }?.let {
                 thumbnailUrl = it

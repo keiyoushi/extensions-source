@@ -86,7 +86,7 @@ class Manga(
         initialized = true,
         status = parseStatus(),
         thumbnailUrl = poster?.from(baseUrl),
-        genre = getGenres(),
+        genres = getGenres(),
     )
 
     fun toBasicSManga(baseUrl: HttpUrl) = SManga(
@@ -131,7 +131,7 @@ class Manga(
         demographics?.map { it.title }?.let { addAll(it) }
         tags?.map { it.title }?.let { addAll(it) }
         if (contentRating == "erotica" || contentRating == "pornographic") add("NSFW")
-    }.distinct().joinToString()
+    }.distinct()
 }
 
 @Serializable
@@ -189,7 +189,7 @@ class Chapter(
             name?.takeUnless { it.isEmpty() }?.let { append(": $it") }
         },
         chapterNumber = number.toFloat(),
-        scanlator = group?.name ?: creator?.name ?: if (isOfficial) "Official" else "Unknown",
+        scanlators = listOf(group?.name ?: creator?.name ?: if (isOfficial) "Official" else "Unknown"),
         dateUpload = parseRelativeDate(createdAtFormatted),
         memo = buildJsonObject {
             put(CHAPTER_ID_MEMO, id)

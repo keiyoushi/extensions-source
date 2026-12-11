@@ -82,10 +82,8 @@ class MangaDto(
                 alternativeTitles.forEach { append("- ", it.trim(), "\n") }
             }
         }.trim().ifEmpty { null }
-        genre = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + this@MangaDto.genres.orEmpty().map { it.name })
+        genres = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + this@MangaDto.genres.orEmpty().map { it.name })
             .distinct()
-            .ifEmpty { null }
-            ?.joinToString()
         status = when (this@MangaDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -118,7 +116,7 @@ class ChapterDto(
             chapterUrl.encodedQuery?.let { append('?', it) }
         }
         name = title
-        scanlator = group?.takeUnless { it == "(none)" }
+        scanlators = listOfNotNull(group?.takeUnless { it == "(none)" })
         dateUpload = Instant.tryParse(releaseDate ?: createdAt)
     }
 }

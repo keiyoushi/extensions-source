@@ -156,7 +156,7 @@ abstract class CosplayRule34 : KeiSource() {
         // The og:image of a post is a .jpg that doesn't exist
         thumbnailUrl = "$baseUrl/images/albums/${constants.getValue(OWNER_ID)}/${constants.getValue(ALBUM_ID)}.webp"
         author = select("a.btn[href^=/model/]").eachText().distinct().joinToString().ifEmpty { null }
-        genre = select("a.btn[href^=/cosplay/], a.btn[href^=/fandom/]").eachText().distinct().joinToString().ifEmpty { null }
+        genres = select("a.btn[href^=/cosplay/], a.btn[href^=/fandom/]").eachText().distinct()
         description = selectFirst(".accordion-body")?.text()
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

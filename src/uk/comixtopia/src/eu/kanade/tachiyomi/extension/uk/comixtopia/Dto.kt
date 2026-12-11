@@ -58,10 +58,10 @@ class MangaFull(
         }
         author = authors?.joinToString { it.name }
         artist = publishers?.joinToString { it.name }
-        genre = buildList {
+        genres = buildList {
             ageLimit?.let { add("$it+") }
             this@MangaFull.genres?.map { it.name }?.let { addAll(it) }
-        }.joinToString()
+        }
         status = when (this@MangaFull.status) {
             "ongoing" -> SManga.Status.ONGOING
             "finished" -> SManga.Status.COMPLETED
@@ -75,7 +75,7 @@ class MangaFull(
             name = "Розділ #${chapter.number}"
             chapterNumber = chapter.number.toFloat()
             dateUpload = Instant.tryParse(chapter.createdAt)
-            scanlator = chapter.translator.takeIf { it.isNotBlank() }
+            scanlators = listOfNotNull(chapter.translator.takeIf { it.isNotBlank() })
             memo = buildJsonObject {
                 put("pages", chapter.images.orEmpty().map { "$IMG_HOST/$it" }.toJsonElement())
                 put("mangaId", mangaUrl)

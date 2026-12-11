@@ -193,7 +193,7 @@ abstract class Mangago :
                         author = element.select("a").joinToString { it.text() }
                         released = RELEASED_REGEX.find(element.text())?.groupValues?.get(1)
                     }
-                    "genre(s):" -> genre = element.select("a").joinToString { it.text() }
+                    "genre(s):" -> genres = element.select("a").map { it.text() }
                 }
             }
 
@@ -222,7 +222,7 @@ abstract class Mangago :
                     url = stableChapterId(date, name, scanlator)
                     this.name = name
                     dateUpload = date
-                    this.scanlator = scanlator ?: "Unknown"
+                    this.scanlators = listOf(scanlator ?: "Unknown")
                     memo = buildJsonObject { put("chapterUrl", chapterUrl) }
                 }
             }

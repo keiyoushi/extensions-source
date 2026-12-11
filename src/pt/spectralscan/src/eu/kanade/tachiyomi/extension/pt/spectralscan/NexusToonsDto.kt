@@ -90,7 +90,7 @@ fun MangaDetailsDto.toSManga() = SManga.create().apply {
     author = this@toSManga.author
     artist = this@toSManga.artist
     status = this@toSManga.status.parseStatus()
-    genre = categories?.joinToString { it.name }
+    genres = categories?.map { it.name }.orEmpty()
 }
 
 fun ChapterDto.toSChapter(mangaSlug: String) = SChapter.create().apply {

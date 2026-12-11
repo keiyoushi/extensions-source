@@ -43,7 +43,7 @@ class MangaDto(
         title = this@MangaDto.title
         url = "/series/${this@MangaDto.slug}"
         thumbnailUrl = this@MangaDto.cover
-        genre = this@MangaDto.genres?.joinToString()
+        genres = this@MangaDto.genres.orEmpty()
         status = this@MangaDto.status.toStatus()
         description = this@MangaDto.type?.let { "Type: $it" }
     }
@@ -69,7 +69,7 @@ class MangaDetailDto(
             this@MangaDetailDto.sinopsis,
             this@MangaDetailDto.type?.let { "Type: $it" },
         ).joinToString("\n\n").takeIf { it.isNotEmpty() }
-        genre = this@MangaDetailDto.genre?.joinToString()
+        genres = this@MangaDetailDto.genre.orEmpty()
         author = this@MangaDetailDto.author
         artist = this@MangaDetailDto.artist
         status = this@MangaDetailDto.status.toStatus()

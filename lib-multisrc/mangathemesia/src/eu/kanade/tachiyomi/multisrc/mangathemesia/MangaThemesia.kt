@@ -295,7 +295,7 @@ abstract class MangaThemesia : KeiSource() {
             val genres = seriesDetails.select(seriesGenreSelector).map { it.text() }.toMutableList()
             // Add series type (manga/manhwa/manhua/other) to genre
             seriesDetails.selectFirst(seriesTypeSelector)?.ownText().takeIf { it.isNullOrBlank().not() }?.let { genres.add(it) }
-            genre = genres.map { genre ->
+            this.genres = genres.map { genre ->
                 genre.lowercase(Locale.forLanguageTag(lang)).replaceFirstChar { char ->
                     if (char.isLowerCase()) {
                         char.titlecase(Locale.forLanguageTag(lang))
@@ -304,7 +304,7 @@ abstract class MangaThemesia : KeiSource() {
                     }
                 }
             }
-                .joinToString { it.trim() }
+                .map { it.trim() }
 
             status = seriesDetails.selectFirst(seriesStatusSelector)?.text().parseStatus()
             thumbnailUrl = seriesDetails.select(seriesThumbnailSelector).imgAttr()

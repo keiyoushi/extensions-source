@@ -47,7 +47,7 @@ class MangaDto(
             .description(description)
             .altTitles(alternativeTitles.orEmpty(), "Títulos alternativos")
             .build(),
-        genre = genres?.joinToString { it.name },
+        genres = genres?.map { it.name }.orEmpty(),
         status = when (status) {
             0, 1 -> SManga.Status.ONGOING
             2 -> SManga.Status.COMPLETED

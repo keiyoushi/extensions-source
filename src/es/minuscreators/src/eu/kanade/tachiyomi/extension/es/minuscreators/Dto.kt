@@ -81,7 +81,7 @@ class WorkDetailDto(
         thumbnailUrl = baseUrl.image(portada)
         author = autor
         val categories = genero.orEmpty().split(',').filter(String::isNotBlank).map { GENRES[it] ?: it }
-        genre = (listOfNotNull(COMIC_TYPES[tipoEntrega]) + categories).joinToString().ifEmpty { null }
+        genres = (listOfNotNull(COMIC_TYPES[tipoEntrega]) + categories)
         status = if (serieConcluida) SManga.Status.COMPLETED else SManga.Status.ONGOING
         description = MarkdownDescription.Builder().description(descripcion).build()
     }

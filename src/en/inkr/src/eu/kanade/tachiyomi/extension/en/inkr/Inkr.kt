@@ -204,8 +204,7 @@ abstract class Inkr :
             title.toSManga(
                 thumbnailUrl = title.thumbnailImage?.let { images[it]?.url },
                 authors = null,
-                genres = title.keyGenreList.mapNotNull { genres[it]?.name }.joinToString()
-                    .takeIf { it.isNotEmpty() },
+                genres = title.keyGenreList.mapNotNull { genres[it]?.name },
             )
         }
     }
@@ -239,8 +238,7 @@ abstract class Inkr :
             title.toSManga(
                 thumbnailUrl = image,
                 authors = authors,
-                genres = title.keyGenreList.mapNotNull { genres[it]?.name }.joinToString()
-                    .takeIf { it.isNotEmpty() },
+                genres = title.keyGenreList.mapNotNull { genres[it]?.name },
             )
         }
 
@@ -346,8 +344,7 @@ abstract class Inkr :
         return title.toSManga(
             thumbnailUrl = image,
             authors = authors,
-            genres = title.keyGenreList.mapNotNull { genres[it]?.name }.joinToString()
-                .takeIf { it.isNotEmpty() },
+            genres = title.keyGenreList.mapNotNull { genres[it]?.name },
         ).apply { initialized = true }
     }
 

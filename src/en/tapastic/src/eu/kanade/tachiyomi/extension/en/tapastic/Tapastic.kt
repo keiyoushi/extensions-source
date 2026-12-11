@@ -171,9 +171,8 @@ abstract class Tapastic :
                 }
             }
 
-            genre = document.select(".genre-btn").map { it.text() }
+            genres = document.select(".genre-btn").map { it.text() }
                 .distinct()
-                .joinToString()
 
             author = document.select(".creator-section .name").joinToString { it.text() }
 

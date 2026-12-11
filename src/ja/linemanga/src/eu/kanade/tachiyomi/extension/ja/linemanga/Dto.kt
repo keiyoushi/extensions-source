@@ -93,7 +93,7 @@ class Product(
                 append("\n\n18+")
             }
         }
-        genre = genreName
+        genres = listOfNotNull(genreName)
         status = when (conclusion) {
             true -> SManga.Status.COMPLETED
             false -> SManga.Status.ONGOING

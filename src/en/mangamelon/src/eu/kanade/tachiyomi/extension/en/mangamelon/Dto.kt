@@ -85,7 +85,7 @@ class MangaDto(
         thumbnailUrl = this@MangaDto.cover.orEmpty()
         description = this@MangaDto.desc
         author = this@MangaDto.authors
-        genre = this@MangaDto.genres.joinToString()
+        genres = this@MangaDto.genres
         status = this@MangaDto.status.toMangaStatus()
     }
 }

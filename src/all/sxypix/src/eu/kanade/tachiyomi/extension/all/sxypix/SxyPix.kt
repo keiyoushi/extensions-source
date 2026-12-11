@@ -144,7 +144,7 @@ abstract class SxyPix : KeiSource() {
             url = manga.url
             title = titleElement.text()
             author = models.joinToString { it.first }.ifEmpty { null }
-            genre = hashtags.joinToString { it.first }.ifEmpty { null }
+            genres = hashtags.map { it.first }
             description = MarkdownDescription.Builder()
                 .info(
                     stats?.selectFirst(".ip_count b")?.text()?.let { "$it pix" },

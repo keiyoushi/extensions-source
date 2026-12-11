@@ -68,7 +68,7 @@ class WorkDetailsDto(
             .description(descricao)
             .altTitles(listOfNotNull(tituloEn))
             .build()
-        genre = listOfNotNull(generoPrincipal?.nome, generoSecundario?.nome).joinToString().ifEmpty { null }
+        genres = listOfNotNull(generoPrincipal?.nome, generoSecundario?.nome)
         status = when (this@WorkDetailsDto.status) {
             "Em produção" -> SManga.Status.ONGOING
             "Finalizado" -> SManga.Status.COMPLETED

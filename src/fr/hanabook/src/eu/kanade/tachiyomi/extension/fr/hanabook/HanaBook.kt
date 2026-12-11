@@ -154,7 +154,7 @@ abstract class HanaBook :
                 title = base
                 thumbnailUrl = coverUrl(ref)
                 author = e.auteur
-                genre = e.genres.joinToString()
+                genres = e.genres
                 setUrlWithoutDomain(mangaUrl(0, e.seo, ref))
             }
         }
@@ -182,7 +182,7 @@ abstract class HanaBook :
                         title = e.titreSerie
                         thumbnailUrl = coverUrl(e.ref)
                         author = e.auteur
-                        genre = e.genres.joinToString()
+                        genres = e.genres
                         setUrlWithoutDomain(mangaUrl(e.idSerie, e.seo, e.ref))
                     }
                 }
@@ -227,7 +227,7 @@ abstract class HanaBook :
             SManga.create().apply {
                 title = l.titreSerie
                 thumbnailUrl = coverUrl(l.coverRef)
-                genre = l.genres.joinToString { it.nom }
+                this.genres = l.genres.map { it.nom }
                 setUrlWithoutDomain(mangaUrl(l.idSerie, l.seo, ref))
             }
         }
@@ -278,7 +278,7 @@ abstract class HanaBook :
                         thumbnailUrl = dossier?.cover?.jpg ?: dossier?.cover?.webp ?: coverUrl(ebook.ref)
                         author = ebook.auteur
                         description = buildDescription(ebook, dossier)
-                        genre = (listOfNotNull(dossier?.categoryLabel) + ebook.genres).distinct().joinToString()
+                        genres = (listOfNotNull(dossier?.categoryLabel) + ebook.genres).distinct()
                         status = SManga.Status.UNKNOWN
                     }
                 } else {

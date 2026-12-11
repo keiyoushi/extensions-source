@@ -65,7 +65,7 @@ class MangaDto(
         this.description = this@MangaDto.description
         author = authors.joinToString { it.name }.ifEmpty { null }
         artist = artists.joinToString { it.name }.ifEmpty { null }
-        genre = tags.joinToString { it.name }.ifEmpty { null }
+        genres = tags.map { it.name }
         status = parseStatus(this@MangaDto.status)
         memo = buildJsonObject { put("slug", this@MangaDto.slug) }
     }
@@ -101,7 +101,7 @@ class ChapterDto(
         }
         chapterNumber = this@ChapterDto.number?.toFloatOrNull() ?: -1f
         dateUpload = Instant.tryParse(publishedAt)
-        scanlator = groups.joinToString { it.name }.ifEmpty { null }
+        scanlators = groups.map { it.name }
     }
 }
 

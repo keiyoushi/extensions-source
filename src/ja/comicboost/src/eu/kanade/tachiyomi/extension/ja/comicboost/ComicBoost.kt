@@ -72,7 +72,7 @@ abstract class ComicBoost : KeiSource() {
             title = document.selectFirst("h1.comic-title")!!.text()
             author = document.select(".comic-main-right .author-list .author").joinToString { it.text().replace(AUTHOR_ROLE_REGEX, "") }
             description = document.selectFirst(".comic-description-text")?.textOrNull()
-            genre = document.select(".comic-main-right .tag-list .tag").joinToString { it.text() }
+            genres = document.select(".comic-main-right .tag-list .tag").map { it.text() }
             thumbnailUrl = document.selectFirst(".comic-main-thum-wrapper img")?.absUrl("src")
         }
 

@@ -85,7 +85,7 @@ abstract class PornhwadbReader : KeiSource() {
             thumbnailUrl = main.selectFirst(".series-cover img")?.absUrl("src")
             author = main.select("p.credits > span:containsOwn(Story) a").joinToString { it.text() }.ifEmpty { null }
             artist = main.select("p.credits > span:containsOwn(Art) a").joinToString { it.text() }.ifEmpty { null }
-            genre = main.select("ul[aria-label=Genres] a").joinToString { it.text() }.ifEmpty { null }
+            genres = main.select("ul[aria-label=Genres] a").map { it.text() }
             status = parseStatus(main.selectFirst("dt:containsOwn(Status) + dd")?.text())
             description = buildString {
                 main.selectFirst(".synopsis > p")?.textOrNull()?.let(::append)
@@ -144,7 +144,7 @@ abstract class PornhwadbReader : KeiSource() {
             name = link.selectFirst(".chapter-title")!!.ownText()
             chapterNumber = element.attr("data-number").toFloatOrNull() ?: -1f
             dateUpload = Instant.tryParse(link.selectFirst("time")?.attr("datetime"))
-            scanlator = link.attr("data-edition").replaceFirstChar { it.uppercase() }
+            scanlators = listOf(link.attr("data-edition").replaceFirstChar { it.uppercase() })
         }
     }
 

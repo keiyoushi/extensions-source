@@ -123,7 +123,7 @@ abstract class Dm5 :
         thumbnailUrl = details.selectFirst("img")?.absUrl("src")
         author = details.selectFirst("p.subtitle > a")?.text()
         artist = author
-        genre = details.select("p.tip a").eachText().joinToString().ifEmpty { null }
+        genres = details.select("p.tip a").eachText()
         description = MarkdownDescription.Builder()
             .rating(details.selectFirst("p.title span.score")?.text()?.removeSuffix("分")?.toDoubleOrNull())
             .description(
@@ -152,7 +152,7 @@ abstract class Dm5 :
                     setUrlWithoutDomain(it.absUrl("href"))
                     name = it.selectFirst("p.title")?.text() ?: it.text()
                     it.selectFirst(".detail-lock, .view-lock")?.let { name = "\uD83D\uDD12 $name" }
-                    scanlator = titles.getOrNull(i)
+                    scanlators = listOfNotNull(titles.getOrNull(i))
                     it.selectFirst("p.tip")?.let { date ->
                         dateUpload = dateFormat.tryParseDate(date.text(), zone)
                     }

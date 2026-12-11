@@ -57,7 +57,7 @@ class ManhwaDto(
         this.description = this@ManhwaDto.description
         this.author = this@ManhwaDto.author
         this.artist = this@ManhwaDto.artist
-        this.genre = this@ManhwaDto.genres?.joinToString(", ")
+        this.genres = this@ManhwaDto.genres.orEmpty()
         this.status = parseStatus(this@ManhwaDto.status)
         initialized = true
     }

@@ -147,7 +147,7 @@ abstract class Mangahub : KeiSource() {
         author = document.getAttrValues("Автор", "Сценарист")
         artist = document.getAttrValues("Художник")
 
-        genre = document.select(".tags a").joinToString { it.text().removePrefix("#") }
+        genres = document.select(".tags a").map { it.text().removePrefix("#") }
 
         description = document.selectFirst(".markdown-style.text-expandable-content")?.text()
 
@@ -191,7 +191,7 @@ abstract class Mangahub : KeiSource() {
             dateUpload = dateFormat.tryParseDate(element.selectFirst("div.text-muted")?.text())
             setUrlWithoutDomain(urlElement.absUrl("href"))
             chapterNumber = chapterNumberRegex.find(name)?.groupValues[1]?.toFloatOrNull() ?: -1f
-            if (!translators.isNullOrBlank()) scanlator = translators
+            if (!translators.isNullOrBlank()) scanlators = listOf(translators)
         }
     }
 

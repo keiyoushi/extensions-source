@@ -58,7 +58,7 @@ class MangaDto(
                 }
             }
         }
-        genre = this@MangaDto.genres?.joinToString { it.name }
+        genres = this@MangaDto.genres?.map { it.name }.orEmpty()
         status = when (this@MangaDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

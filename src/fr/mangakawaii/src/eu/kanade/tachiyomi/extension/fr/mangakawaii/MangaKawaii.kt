@@ -120,7 +120,7 @@ abstract class MangaKawaii : KeiSource() {
         }
         author = authors.distinct().joinToString()
         artist = artists.distinct().joinToString()
-        genre = document.select("a[href*=genres]").eachText().distinct().joinToString()
+        genres = document.select("a[href*=genres]").eachText().distinct()
 
         val info = document.select("details p")
         status = when (info.firstOrNull()?.text()?.substringAfterLast("·")?.trim()?.lowercase(Locale.ROOT)) {

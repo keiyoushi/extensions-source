@@ -137,7 +137,7 @@ abstract class Softkomik : KeiSource() {
             title = manga.title
             author = manga.author
             description = manga.sinopsis
-            genre = manga.genre?.joinToString()
+            genres = manga.genre.orEmpty()
             status = when (manga.status?.lowercase()) {
                 "ongoing" -> SManga.Status.ONGOING
                 "tamat" -> SManga.Status.COMPLETED
@@ -165,7 +165,7 @@ abstract class Softkomik : KeiSource() {
     private suspend fun getChapterList(manga: SManga): List<SChapter> {
         // isRequiredLogin manga with genre ecchi or mature
         val isRequiredLogin = requiredLoginGenres.any { keyword ->
-            manga.genre.orEmpty().contains(keyword, ignoreCase = true)
+            manga.genres.any { it.contains(keyword, ignoreCase = true) }
         }
         val slug = manga.url
         val dto = client.get("$apiUrl/komik/$slug/chapter?limit=9999999", Fetch.XHR).parseAs<ChapterListDto>()

@@ -95,7 +95,7 @@ abstract class HentaiDad : KeiSource() {
         // Listing thumbnails are landscape crops: the first image makes a better cover
         thumbnailUrl = document.selectFirst("$PAGE_SELECTOR img")?.absUrl("src")
             ?: document.selectFirst("meta[property=og:image]")?.attr("content")
-        genre = document.select(".post-tags a").joinToString { it.text() }.ifEmpty { null }
+        genres = document.select(".post-tags a").map { it.text() }
         description = MarkdownDescription.Builder()
             .info(header.selectFirst(".post-exclusive")?.text(), header.selectFirst(".post-meta span:matchesOwn(images?$)")?.text())
             .description(document.selectFirst(".post-description > div"))

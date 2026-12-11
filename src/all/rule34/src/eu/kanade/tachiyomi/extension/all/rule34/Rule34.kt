@@ -91,9 +91,9 @@ abstract class Rule34 :
                 url = "post/$id"
                 title = "Post $id"
                 thumbnailUrl = image?.absUrl("src")
-                genre = image?.attr("alt")?.split(' ')
+                genres = image?.attr("alt")?.split(' ')
                     ?.filterNot { it.startsWith("rating:") || it.startsWith("score:") || it.startsWith("user:") }
-                    ?.joinToString { it.replace('_', ' ') }
+                    ?.map { it.replace('_', ' ') }.orEmpty()
             }
         }
         return MangasPage(entries, document.selectFirst("#paginator a[alt=next]") != null)
@@ -131,7 +131,7 @@ abstract class Rule34 :
             } else {
                 title = "Post ${url.split('/')[1]}"
                 artist = document.select("#tag-sidebar .tag-type-artist a[href*=page=post]").joinToString { it.text() }.ifEmpty { null }
-                genre = document.select("#tag-sidebar .tag a[href*=page=post]").joinToString { it.text() }.ifEmpty { null }
+                genres = document.select("#tag-sidebar .tag a[href*=page=post]").map { it.text() }
                 thumbnailUrl = document.selectFirst("a:containsOwn(Original image)")?.absUrl("href")
                 description = MarkdownDescription.Builder()
                     .info(document.selectFirst("#stats li:contains(Rating:)")?.textOrNull())

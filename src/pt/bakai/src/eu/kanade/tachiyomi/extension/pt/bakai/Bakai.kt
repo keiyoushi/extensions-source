@@ -115,9 +115,8 @@ abstract class Bakai : KeiSource() {
             thumbnailUrl = document.selectFirst(".mangaInfoBox__cover img")?.attr("abs:src")
             author = info("Artista").joinToString().ifEmpty { null }
             // Some tags are hidden from guests and show a login prompt in place of the tag name
-            genre = (info("Tipo") + info("Cor") + info("Parody") + document.select(".mangaGenres__item:not(:has(a[href*=/login/])) a").map { it.text() })
+            genres = (info("Tipo") + info("Cor") + info("Parody") + document.select(".mangaGenres__item:not(:has(a[href*=/login/])) a").map { it.text() })
                 .distinct()
-                .joinToString()
             description = document.selectFirst("article:not(.ipsEntry) div[data-role=commentContent]")?.text()?.takeIf { it != "-" }
 
             // Site behaves mainly as a gallery

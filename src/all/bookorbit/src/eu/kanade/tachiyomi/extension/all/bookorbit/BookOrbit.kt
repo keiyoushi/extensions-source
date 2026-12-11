@@ -164,7 +164,7 @@ abstract class BookOrbit :
             url = manga.url
             title = firstPage.seriesInfo.name
             author = firstPage.seriesInfo.authors.joinToString()
-            genre = books.flatMap { it.genres }.distinct().joinToString()
+            genres = books.flatMap { it.genres }.distinct()
             // Books are newest first, so the series' first book is only known once all pages are loaded
             thumbnailUrl = books.lastOrNull()?.takeIf { books.size >= firstPage.total }
                 ?.let { thumbnailUrl(baseUrl, it.id) }

@@ -81,7 +81,7 @@ class TachiyomiMangaDto(
         }
 
         status = parseStatus(this@TachiyomiMangaDto.status)
-        genre = listOfNotNull(
+        genres = listOfNotNull(
             getTypeName(type),
             getAgeName(this@TachiyomiMangaDto.rating),
             formats?.mapNotNull { getFormatName(it) }?.joinToString()?.takeIf { it.isNotEmpty() },
@@ -90,7 +90,7 @@ class TachiyomiMangaDto(
             .split(",")
             .map { it.trim() }
             .filter { it.isNotEmpty() }
-            .joinToString { it.replaceFirstChar { char -> if (char.isLowerCase()) char.titlecase(Locale.getDefault()) else char.toString() } }
+            .map { it.replaceFirstChar { char -> if (char.isLowerCase()) char.titlecase(Locale.getDefault()) else char.toString() } }
     }
 }
 

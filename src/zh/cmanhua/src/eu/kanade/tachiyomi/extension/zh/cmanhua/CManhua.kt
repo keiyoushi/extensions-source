@@ -73,7 +73,7 @@ abstract class CManhua : KeiSource() {
                 "hiatus" -> SManga.Status.ON_HIATUS
                 else -> SManga.Status.UNKNOWN
             }
-            genre = document.select(".cd-tag").joinToString { it.text() }
+            genres = document.select(".cd-tag").map { it.text() }
             description = buildString {
                 document.selectFirst("#MainContent_lblDescription")?.text()?.let(::append)
                 document.selectFirst("#MainContent_lblOtherName")?.text()?.takeIf { it.isNotBlank() }?.let {

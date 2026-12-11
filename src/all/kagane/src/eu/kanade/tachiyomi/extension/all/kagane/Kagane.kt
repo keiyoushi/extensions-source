@@ -419,7 +419,7 @@ abstract class Kagane :
     private fun SManga.memoString(key: String): String? = memo[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
 
     private fun chapterFormat(manga: SManga): String? = manga.memoString("format")
-        ?: manga.genre?.substringBefore(", ")
+        ?: manga.genres.firstOrNull()
 
     private fun parseChapterList(books: List<ChapterDto.Book>, format: String?, seriesId: String, slug: String?): List<SChapter> {
         val useSourceChapterNumber = format in setOf(

@@ -46,7 +46,7 @@ abstract class Aurora : KeiSource() {
                     title = chapterTitle
                     author = "OSP-Red"
                     description = auroraDescription
-                    genre = "fantasy"
+                    genres = listOf("fantasy")
                     // this will mark every chapter except the last one as completed
                     status =
                         if (chapterIndex >= chapterBlockElements.size - 1) {

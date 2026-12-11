@@ -85,7 +85,7 @@ abstract class SugoComics :
                 info["掲載誌"]?.let { "Magazine: $it" },
                 firstPage.selectFirst("p.product_details-area-text")?.textOrNull(),
             ).joinToString("\n\n").ifEmpty { null }
-            genre = listOfNotNull(info["カテゴリー"], info["ジャンル"]).joinToString().ifEmpty { null }
+            genres = listOfNotNull(info["カテゴリー"], info["ジャンル"])
             thumbnailUrl = firstPage.selectFirst("img.product_details-main-content-img")?.absUrl("src")
         }
 

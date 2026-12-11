@@ -104,7 +104,7 @@ abstract class Cartoon18 :
                     .map { it.text().trim() }
                     .filter { it.isNotEmpty() }
                 if (genres.isNotEmpty()) {
-                    genre = genres.joinToString()
+                    this.genres = genres
                 }
             }
         }
@@ -153,7 +153,7 @@ abstract class Cartoon18 :
                 description = descText
             }
             if (genres.isNotEmpty()) {
-                genre = genres.joinToString()
+                this.genres = genres
             }
         }
     }

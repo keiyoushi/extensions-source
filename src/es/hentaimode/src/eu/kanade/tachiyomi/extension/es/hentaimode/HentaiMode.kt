@@ -95,7 +95,7 @@ abstract class HentaiMode : KeiSource() {
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         with(document.selectFirst("div#info-block > div#info")!!) {
             title = selectFirst("h1")!!.text()
-            genre = getInfo("Categorías")
+            genres = select("div.tag-container:containsOwn(Categorías) a.tag").eachText()
             author = getInfo("Grupo")
             artist = getInfo("Artista")
 

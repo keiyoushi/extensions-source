@@ -168,7 +168,7 @@ abstract class NovelCool :
             url = manga.url
             title = document.selectFirst("h1.bookinfo-title")!!.text()
             description = document.selectFirst("div.bk-summary-txt")?.text()
-            genre = document.selectFirst(".bk-cates")?.select(".bk-cate-item a[title]")?.joinToString { it.text() }
+            genres = document.selectFirst(".bk-cates")?.select(".bk-cate-item a[title]")?.map { it.text() }.orEmpty()
             author = document.selectFirst(".bookinfo-author > a")?.attr("title")
             thumbnailUrl = document.selectFirst(".bookinfo-pic-img")?.attr("abs:src")
             status = when (document.selectFirst(".bk-cate-type1 a")?.attr("abs:href")?.toHttpUrl()?.pathSegments?.last()) {

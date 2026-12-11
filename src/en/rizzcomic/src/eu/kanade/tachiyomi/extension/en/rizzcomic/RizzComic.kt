@@ -131,12 +131,12 @@ abstract class RizzComic : MangaThemesiaAlt() {
                 artist = comic.artist
                 status = comic.status.parseStatus()
                 thumbnailUrl = comic.cover?.let { "$baseUrl/assets/images/$it" }
-                genre = buildList {
+                genres = buildList {
                     add(comic.type?.capitalize())
                     comic.genreIds?.onEach { gId ->
                         add(genreOptions.firstOrNull { it.second == gId }?.first)
                     }
-                }.filterNotNull().joinToString()
+                }.filterNotNull()
                 initialized = true
             }
         }

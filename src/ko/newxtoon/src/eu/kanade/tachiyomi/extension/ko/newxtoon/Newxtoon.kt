@@ -91,7 +91,7 @@ abstract class Newxtoon : KeiSource() {
             thumbnailUrl = info.selectFirst("img[alt$=표지]")?.absUrl("src")
             author = info.select("#comic-title + p a").joinToString { it.text() }.ifEmpty { null }
             description = info.selectFirst("[data-comic-description]")?.wholeText()?.trim()
-            genre = info.select("a[href*=/comics?category=]").joinToString { it.text() }.ifEmpty { null }
+            genres = info.select("a[href*=/comics?category=]").map { it.text() }
             status = when {
                 info.selectFirst("strong:containsOwn(완결)") != null -> SManga.Status.COMPLETED
                 info.selectFirst("strong:containsOwn(연재중)") != null -> SManga.Status.ONGOING

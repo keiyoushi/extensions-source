@@ -147,7 +147,7 @@ class MangaDetails(
                 append("\n\nPublisher/Label: $publisher ")
             }
         }
-        genre = info?.genres?.mapNotNull { it.genreName }?.joinToString()
+        genres = info?.genres?.mapNotNull { it.genreName }.orEmpty()
         status = if (update != null) SManga.Status.ONGOING else SManga.Status.UNKNOWN
         thumbnailUrl = thumbnail?.portrait
         memo = buildJsonObject {

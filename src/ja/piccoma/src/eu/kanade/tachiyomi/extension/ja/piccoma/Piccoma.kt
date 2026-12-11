@@ -104,7 +104,7 @@ abstract class Piccoma :
             SManga.create().apply {
                 title = document.selectFirst("h1.PCM-productTitle")!!.text()
                 author = document.select("ul.PCM-productAuthor li a").joinToString { it.text() }
-                genre = document.select("ul.PCM-productGenre li a, .PCM-productDesc_tagList li a").joinToString { it.text() }
+                genres = document.select("ul.PCM-productGenre li a, .PCM-productDesc_tagList li a").map { it.text() }
                 description = document.selectFirst("div.PCM-productDesc > p")?.text()
                 thumbnailUrl = document.selectFirst("img.PCM-productThum_img")?.absUrl("src")?.toCoverUrl()
                 status = when {

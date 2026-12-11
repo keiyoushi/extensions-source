@@ -163,7 +163,7 @@ class Details(
         title = this@Details.title
         author = authorName
         description = this@Details.description
-        genre = magazineTags?.joinToString { it.name }
+        genres = magazineTags?.map { it.name }.orEmpty()
         status = if (isFinished == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = squareWithLogoImageUrl ?: rectangleWithLogoImageUrl
     }

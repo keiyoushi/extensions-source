@@ -37,7 +37,7 @@ class SeriesDto(
 
     fun toSMangaDetails() = toSManga().apply {
         author = this@SeriesDto.author
-        genre = (listOfNotNull(type) + this@SeriesDto.genres.map { it.name }).joinToString()
+        genres = (listOfNotNull(type) + this@SeriesDto.genres.map { it.name })
         description = buildString {
             this@SeriesDto.description?.let { append(it) }
             associatedNames?.takeIf(String::isNotBlank)?.let {

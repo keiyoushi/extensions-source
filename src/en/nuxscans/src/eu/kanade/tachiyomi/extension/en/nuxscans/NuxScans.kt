@@ -121,7 +121,7 @@ abstract class NuxScans : KeiSource() {
                 }
             } ?: SManga.Status.UNKNOWN
 
-            genre = document.select(".post-tab-genre .post-genre a").joinToString(", ") { it.text() }
+            genres = document.select(".post-tab-genre .post-genre a").map { it.text() }
         }
 
         val chapterList = document.select(".row-chapters .list-item a").map { a ->

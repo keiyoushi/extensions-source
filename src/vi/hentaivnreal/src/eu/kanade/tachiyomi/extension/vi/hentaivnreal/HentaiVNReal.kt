@@ -167,8 +167,8 @@ abstract class HentaiVNReal : KeiSource() {
             }
         }.ifEmpty { null }
 
-        genre = info.select("p:has(.info:contains(Thể Loại)) a.tag")
-            .joinToString { it.text() }
+        genres = info.select("p:has(.info:contains(Thể Loại)) a.tag")
+            .map { it.text() }
 
         val statusText = info.selectFirst("p:has(.info:contains(Tình Trạng))")
             ?.text()

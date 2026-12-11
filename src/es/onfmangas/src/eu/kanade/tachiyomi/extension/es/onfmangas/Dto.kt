@@ -28,7 +28,7 @@ class ChapterDto(
 
     fun toSChapters(onePerGroup: Boolean): List<SChapter> {
         val versions = (listOf(this) + otherVersions.orEmpty()).map { it.toSChapter(this) }
-        return if (onePerGroup) versions.distinctBy { it.scanlator } else versions
+        return if (onePerGroup) versions.distinctBy { it.scanlators } else versions
     }
 
     private fun toSChapter(parent: ChapterDto) = SChapter.create().apply {
@@ -36,7 +36,7 @@ class ChapterDto(
         name = chapterName(parent)
         chapterNumber = numberFloat
         dateUpload = dateFormat.tryParseDateTime(date, ZoneOffset.UTC)
-        scanlator = groups?.joinToString(" & ") { it.nombre }?.ifEmpty { null }
+        scanlators = groups?.map { it.nombre }.orEmpty()
     }
 
     // The site's reader leaves out the number when the title contains "cap" or "ch."

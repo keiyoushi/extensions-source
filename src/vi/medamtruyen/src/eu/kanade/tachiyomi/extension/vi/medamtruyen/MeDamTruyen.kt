@@ -96,9 +96,8 @@ abstract class MeDamTruyen : Koi() {
             ?.toCoverUrl()
             ?: document.selectFirst("div.comic-info-img img, div.chapter-item-img img")?.coverUrl()
         author = extractInfoValue(infoRows, "Tác giả")?.takeUnless(::isPlaceholder)
-        genre = document.select("div.comic-desc-tags a[href*=/the-loai/]")
-            .joinToString { it.text().removePrefix("#") }
-            .ifEmpty { null }
+        genres = document.select("div.comic-desc-tags a[href*=/the-loai/]")
+            .map { it.text().removePrefix("#") }
         status = parseStatus(document.selectFirst("span.comic-stt")?.text())
         description = parseDescription(document.selectFirst(".title-block:has(h3:containsOwn(Giới Thiệu)) + div"))
     }

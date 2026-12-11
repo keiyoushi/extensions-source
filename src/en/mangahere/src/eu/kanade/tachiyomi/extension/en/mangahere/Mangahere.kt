@@ -172,7 +172,7 @@ abstract class Mangahere : KeiSource() {
     private fun mangaDetailsFromDocument(document: Document): SManga {
         val manga = SManga.create()
         manga.author = document.selectFirst(".detail-info-right-say > a")?.text()
-        manga.genre = document.select(".detail-info-right-tag-list > a").joinToString { it.text() }
+        manga.genres = document.select(".detail-info-right-tag-list > a").map { it.text() }
         manga.description = document.selectFirst(".fullcontent")?.text()
         manga.thumbnailUrl = document.selectFirst("img.detail-info-cover-img")?.absUrl("src")
 

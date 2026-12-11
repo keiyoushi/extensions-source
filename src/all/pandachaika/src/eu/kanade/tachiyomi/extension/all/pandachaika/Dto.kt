@@ -10,14 +10,15 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 val dateReformat: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d MMM yyyy HH:mm (z)", Locale.ENGLISH)
-fun filterTags(include: String = "", exclude: List<String> = emptyList(), tags: List<String>): String? = tags.filter { it.startsWith("$include:") && exclude.none { substring -> it.startsWith("$substring:") } }
-    .joinToString {
+fun filterTagList(include: String = "", exclude: List<String> = emptyList(), tags: List<String>): List<String> = tags.filter { it.startsWith("$include:") && exclude.none { substring -> it.startsWith("$substring:") } }
+    .map {
         it.substringAfter(":").replace("_", " ").split(" ").joinToString(" ") { s ->
             s.replaceFirstChar { sr ->
                 if (sr.isLowerCase()) sr.titlecase(Locale.getDefault()) else sr.toString()
             }
         }
-    }.takeIf { it.isNotBlank() }
+    }
+fun filterTags(include: String = "", exclude: List<String> = emptyList(), tags: List<String>): String? = filterTagList(include, exclude, tags).joinToString().takeIf { it.isNotBlank() }
 fun getReadableSize(bytes: Double): String = when {
     bytes >= 300 * 1000 * 1000 -> "${"%.2f".format(bytes / (1000.0 * 1000.0 * 1000.0))} GB"
     bytes >= 100 * 1000 -> "${"%.2f".format(bytes / (1000.0 * 1000.0))} MB"
@@ -50,9 +51,9 @@ class LongArchive(
         val artists = filterTags("artist", tags = tags)
         val publishers = filterTags("publisher", tags = tags)
         val characters = filterTags("character", tags = tags)
-        val male = filterTags("male", tags = tags)
-        val female = filterTags("female", tags = tags)
-        val others = filterTags(exclude = listOf("female", "male", "artist", "publisher", "group", "parody"), tags = tags)
+        val male = filterTagList("male", tags = tags)
+        val female = filterTagList("female", tags = tags)
+        val others = filterTagList(exclude = listOf("female", "male", "artist", "publisher", "group", "parody"), tags = tags)
         val parodies = filterTags("parody", tags = tags)
         var appended = false
 
@@ -61,7 +62,7 @@ class LongArchive(
         thumbnailUrl = thumbnail
         author = groups ?: artists
         artist = artists
-        genre = listOfNotNull(male, female, others).joinToString()
+        genres = male + female + others
         description = buildString {
             append("Uploader: ", uploader?.ifEmpty { null } ?: "Anonymous", "\n")
             publishers?.let {
@@ -79,15 +80,9 @@ class LongArchive(
             }
             if (appended) append("\n")
 
-            male?.let {
-                append("Male tags: ", it, "\n\n")
-            }
-            female?.let {
-                append("Female tags: ", it, "\n\n")
-            }
-            others?.let {
-                append("Other tags: ", it, "\n\n")
-            }
+            if (male.isNotEmpty()) append("Male tags: ", male.joinToString(), "\n\n")
+            if (female.isNotEmpty()) append("Female tags: ", female.joinToString(), "\n\n")
+            if (others.isNotEmpty()) append("Other tags: ", others.joinToString(), "\n\n")
 
             titleJpn?.takeIf { it.isNotEmpty() }?.let { append("Japanese Title: ", it, "\n") }
             append("Pages: ", filecount, "\n")

@@ -66,7 +66,7 @@ class MangaDto(
         }.takeIf { it.isNotBlank() }
         author = this@MangaDto.author
         artist = this@MangaDto.artist
-        genre = this@MangaDto.genres?.joinToString()
+        genres = this@MangaDto.genres.orEmpty()
         status = when (this@MangaDto.status?.lowercase()) {
             "ongoing", "em andamento" -> SManga.Status.ONGOING
             "completed", "completo" -> SManga.Status.COMPLETED
@@ -126,7 +126,7 @@ class LatestMangaDto(
         url = "/manga/$mangaId"
         title = mangaTitle
         thumbnailUrl = mangaCover?.let { buildThumbnailUrl(cdnUrl, it) }
-        genre = mangaGenres?.joinToString()
+        genres = mangaGenres.orEmpty()
     }
 }
 

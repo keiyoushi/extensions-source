@@ -85,7 +85,7 @@ class MangaDetails(
         description = this@MangaDetails.description
         thumbnailUrl = id.toThumbnail()
         author = authors?.joinToString { it.name }
-        genre = tags?.let { it.genre.orEmpty() + it.subgenre.orEmpty() + it.original.orEmpty() }?.joinToString { it.name }
+        genres = tags?.let { it.genre.orEmpty() + it.subgenre.orEmpty() + it.original.orEmpty() }?.map { it.name }.orEmpty()
     }
 }
 

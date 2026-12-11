@@ -78,8 +78,10 @@ class SeriesDto(
         thumbnailUrl = source.toImage(coverUrl)
         description = this@SeriesDto.description
         status = this@SeriesDto.status.toStatus()
-        genre = ((this@SeriesDto.genres ?: emptyList()).map { it.name } + type)
-            .filter { it.isNotBlank() }.joinToString().replace("\u060c", ",") // Arabic comma
+        genres = ((this@SeriesDto.genres ?: emptyList()).map { it.name } + type)
+            .flatMap { it.split("\u060c", ",") } // Arabic comma
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
     }
 
     private fun String?.toStatus() = when (this?.lowercase()) {

@@ -78,12 +78,12 @@ class MangaDetailsDto(
             .altTitles(this@MangaDetailsDto.altTitles.orEmpty())
             .links((links as? JsonObject).orEmpty().mapNotNull { (key, url) -> LINK_NAMES[key]?.let { it to url.string } })
             .build()
-        genre = buildList {
+        genres = buildList {
             type?.replaceFirstChar { it.uppercase() }?.let { add(it) }
             this@MangaDetailsDto.genres?.forEach { add(it.title) }
             demographics?.forEach { add(it.title) }
             themes?.forEach { add(it.title) }
-        }.joinToString()
+        }
         status = when (this@MangaDetailsDto.status?.lowercase()) {
             "releasing" -> SManga.Status.ONGOING
             "finished" -> SManga.Status.COMPLETED
@@ -149,7 +149,7 @@ class ChapterDto(
                 append(this@ChapterDto.name)
             }
         }
-        scanlator = type
+        scanlators = listOfNotNull(type)
         createdAt?.let { dateUpload = it * 1000 }
     }
 }

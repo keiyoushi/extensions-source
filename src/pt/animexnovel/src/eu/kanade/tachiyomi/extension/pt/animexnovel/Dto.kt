@@ -35,9 +35,9 @@ class MangaDto(
             }.titleCleanUp()
             appendLine("\n\nNomes Alternativos: $titles")
         }
-        genre = when {
-            this@MangaDto.genre.isArray -> this@MangaDto.genre.joinToString()
-            else -> this@MangaDto.genre.string
+        genres = when {
+            this@MangaDto.genre.isArray -> this@MangaDto.genre.jsonArray.map { it.string }
+            else -> listOf(this@MangaDto.genre.string)
         }
         status = when (creativeWorkStatus?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING

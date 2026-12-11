@@ -55,11 +55,11 @@ class Manga(
         thumbnailUrl = cover
         author = this@Manga.author
 
-        genre = buildList {
+        genres = buildList {
             cat.mapTo(this) { it.name }
             tag.mapTo(this) { it.name }
             tags?.split(' ')?.filter(String::isNotBlank)?.let(::addAll)
-        }.distinct().joinToString()
+        }.distinct()
 
         status = when (process) {
             "连载中" -> SManga.Status.ONGOING
@@ -106,7 +106,7 @@ class Chapter(
         url = "$mangaId/$id"
         name = this@Chapter.name
         dateUpload = dateFormat.tryParseDateTime(createdAt ?: updatedAt)
-        scanlator = groupName
+        scanlators = listOfNotNull(groupName)
     }
 }
 

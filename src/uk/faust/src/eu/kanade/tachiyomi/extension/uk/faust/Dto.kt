@@ -102,12 +102,12 @@ class SMangaDto(
         }
         artist = artists?.joinToString { "${it.firstName} ${it.lastName}".trim() }?.takeIf { it.isNotBlank() }
         author = authors?.joinToString { "${it.firstName} ${it.lastName}".trim() }?.takeIf { it.isNotBlank() }
-        genre = buildList {
+        genres = buildList {
             ageBracket(ageBracket)?.let { add(it) }
             add(mangaType(mangaType))
             this@SMangaDto.genres?.map { it.name }?.let { addAll(it) }
             tags?.map { it.name }?.let { addAll(it) }
-        }.joinToString()
+        }
         status = when (translationStatus) {
             "Inactive" -> SManga.Status.CANCELLED
             "Translated" -> SManga.Status.COMPLETED
@@ -159,7 +159,7 @@ class ChaptersListDto(
         url = "$slug/$mangaSlug"
         dateUpload = Instant.parseOrNull(time)?.toEpochMilliseconds() ?: 0L
         chapterNumber = this@ChaptersListDto.number
-        scanlator = translationTeams?.joinToString { it.name }
+        scanlators = translationTeams?.map { it.name }.orEmpty()
         memo = buildJsonObject {
             put("age", ageBracket)
         }

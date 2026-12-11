@@ -92,7 +92,7 @@ abstract class LuminareTranslations : KeiSource() {
             description = document.selectFirst("#series-description")?.wholeText()?.trim()
             author = info["Author"]
             artist = info["Artist"]
-            genre = info["Genre"]
+            genres = info["Genre"]?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
             status = when (info["Status"]?.lowercase()) {
                 "ongoing" -> SManga.Status.ONGOING
                 "completed" -> SManga.Status.COMPLETED

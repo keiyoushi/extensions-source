@@ -157,7 +157,7 @@ abstract class NamiComi :
                 StatusDto.HIATUS -> SManga.Status.ON_HIATUS
                 else -> SManga.Status.UNKNOWN
             }
-            genre = buildList {
+            genres = buildList {
                 val genresMap = relationships
                     .filterIsInstance<AbstractTagDto>()
                     .groupBy({ it.attributes!!.group }) { tagDto ->
@@ -177,7 +177,7 @@ abstract class NamiComi :
                     ?.getDisplayName(extLocale)
                     ?.replaceFirstChar { it.uppercase(extLocale) }
                     ?.also { add(it) }
-            }.joinToString()
+            }
 
             attributes.title.let { titleMap ->
                 title = titleMap[extLang] ?: titleMap["en"] ?: titleMap.values.first()

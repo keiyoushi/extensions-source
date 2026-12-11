@@ -25,7 +25,7 @@ class Manga(
         title = name
         author = this@Manga.author.replace("\\,", ", ")
         description = Parser.unescapeEntities(content, false)
-        genre = tags.joinToString()
+        genres = tags
         status = when (state) {
             "1" -> SManga.Status.COMPLETED
             "0" -> SManga.Status.ONGOING

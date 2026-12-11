@@ -49,7 +49,7 @@ class TitleDto(
         thumbnailUrl = poster
         author = authors.joinToString { it.title }.ifEmpty { null }
         artist = artists.joinToString { it.title }.ifEmpty { null }
-        genre = (listOfNotNull(typeLabel) + this@TitleDto.genres.map { it.title }).distinct().joinToString().ifEmpty { null }
+        genres = (listOfNotNull(typeLabel) + this@TitleDto.genres.map { it.title }).distinct()
         description = MarkdownDescription.Builder()
             .description(synopsisHtml?.let { Jsoup.parseBodyFragment(it).body() }, keepNewlines = true)
             .altTitles(this@TitleDto.altTitles)
@@ -81,7 +81,7 @@ class ChapterDto(
         val chapter = "Chapter ${this@ChapterDto.number.toString().removeSuffix(".0")}"
         name = if (subtitle.isEmpty()) chapter else "$chapter: $subtitle"
         chapterNumber = this@ChapterDto.number.toFloat()
-        scanlator = source
+        scanlators = listOfNotNull(source)
         // Ids are MongoDB ObjectIds, which begin with their creation time: the date the site shows
         dateUpload = id.take(8).toLong(16) * 1000
     }

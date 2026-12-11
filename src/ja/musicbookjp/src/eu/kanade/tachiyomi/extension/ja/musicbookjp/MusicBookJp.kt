@@ -110,7 +110,7 @@ abstract class MusicBookJp :
         title = selectFirst("article.main h1")!!.text()
         thumbnailUrl = selectFirst("img.copy-guard-image[src*=comicsp.file]")?.coverUrl()
         author = selectFirst("article.main a[href*=authorDetails]")?.textOrNull()
-        genre = select("section.series-additional-section a[href*=genreDetails]").joinToString { it.text() }.ifEmpty { null }
+        genres = select("section.series-additional-section a[href*=genreDetails]").map { it.text() }
         status = if (selectFirst("article.main span.completed-flag") != null) SManga.Status.COMPLETED else SManga.Status.ONGOING
         description = MarkdownDescription.Builder()
             .description(selectFirst("section.series-outline-section p.text"))

@@ -62,7 +62,7 @@ class MangaDto(
         thumbnailUrl = coverFile(englishCovers, editions)?.let { "$baseUrl/api/cover/$id/$it" },
         author = authors.joinToString().ifEmpty { null },
         artist = artists.joinToString().ifEmpty { null },
-        genre = genres().joinToString().ifEmpty { null },
+        genres = genres(),
         status = when (status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -147,7 +147,7 @@ class ChapterDto(
         url = id,
         name = name,
         chapterNumber = number?.toFloatOrNull() ?: -1f,
-        scanlator = groups.joinToString(" · ").ifEmpty { null },
+        scanlators = groups,
         dateUpload = Instant.tryParse(date),
         memo = buildJsonObject { put("pages", pages) },
     )
@@ -158,7 +158,7 @@ class ChapterDto(
             url = id,
             name = name,
             chapterNumber = number?.toFloatOrNull() ?: -1f,
-            scanlator = "Another upload",
+            scanlators = listOf("Another upload"),
         )
     }
 }

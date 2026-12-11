@@ -118,7 +118,7 @@ abstract class Komiku : KeiSource() {
         }
 
         author = document.selectFirst("table.inftable td:contains(Pengarang)+td, table.inftable td:contains(Komikus)+td, table.inftable td:contains(Author)+td")?.text()
-        genre = document.select("ul.genre li.genre a span").joinToString { it.text() }.takeIf { it.isNotEmpty() }
+        genres = document.select("ul.genre li.genre a span").map { it.text() }
         status = parseStatus(document.selectFirst("table.inftable tr > td:contains(Status) + td")?.text())
         thumbnailUrl = document.selectFirst("div.ims > img, img[itemprop=image]")?.absUrl("src")?.removeQuery()
     }

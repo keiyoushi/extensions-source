@@ -96,7 +96,7 @@ abstract class HentaiRun : KeiSource() {
         val chapter = SChapter.create().apply {
             url = "/view/$id/1/"
             name = "Chapter"
-            scanlator = document.info("Groups").joinToString().ifEmpty { null }
+            scanlators = document.info("Groups")
         }
         return SMangaUpdate(document.toSManga(manga.url), listOf(chapter))
     }
@@ -108,7 +108,7 @@ abstract class HentaiRun : KeiSource() {
         val artists = info("Artists")
         author = artists.ifEmpty { info("Groups") }.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
-        genre = info("Tags").joinToString().ifEmpty { null }
+        genres = info("Tags")
         description = MarkdownDescription.Builder()
             .field("Parodies", info("Parodies"))
             .field("Characters", info("Characters"))

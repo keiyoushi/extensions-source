@@ -184,7 +184,7 @@ abstract class TaoSect : KeiSource() {
             title = Parser.unescapeEntities(project.title!!.rendered, true)
             author = project.info!!.script
             artist = project.info.art
-            genre = project.info.genres.joinToString { it.name }
+            genres = project.info.genres.map { it.name }
             status = project.info.status!!.name.toStatus()
             description = Jsoup.parse(project.content!!.rendered).text() +
                 "\n\nTítulo original: " + project.info.originalTitle +
@@ -216,7 +216,7 @@ abstract class TaoSect : KeiSource() {
 
     private fun chapterFromObject(obj: TaoSectChapterDto, projectSlug: String): SChapter = SChapter.create().apply {
         name = obj.name
-        scanlator = this@TaoSect.name
+        scanlators = listOf(this@TaoSect.name)
         dateUpload = DATE_FORMATTER.tryParseDateTime(obj.date)
         url = "/leitor-online/projeto/$projectSlug/${obj.slug}/"
     }

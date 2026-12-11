@@ -87,7 +87,7 @@ abstract class NineHentai : KeiSource() {
                 status = SManga.Status.COMPLETED
                 artist = info.selectTextOrNull("div.field-name:contains(Artist:) a.tag")
                 author = info.selectTextOrNull("div.field-name:contains(Group:) a.tag") ?: "Unknown circle"
-                genre = info.selectTextOrNull("div.field-name:contains(Tag:) a.tag")
+                genres = info.select("div.field-name:contains(Tag:) a.tag").eachText()
 
                 description = buildString {
                     info.selectTextOrNull("h2")?.let { append("Alternative Title: ", it, "\n\n") }

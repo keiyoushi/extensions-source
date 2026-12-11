@@ -38,10 +38,8 @@ class ProjectDto(
         title = seriesTitle,
         thumbnailUrl = thumbnailImage,
         author = author,
-        genre = (tags + subtags.filterNot { CHAPTER_NUMBER.matches(it) })
-            .distinctBy { it.lowercase() }
-            .joinToString()
-            .ifEmpty { null },
+        genres = (tags + subtags.filterNot { CHAPTER_NUMBER.matches(it) })
+            .distinctBy { it.lowercase() },
         description = MarkdownDescription.Builder()
             .description(description?.let { Jsoup.parseBodyFragment(it, baseUrl).body() })
             .field("Publisher", publisher)

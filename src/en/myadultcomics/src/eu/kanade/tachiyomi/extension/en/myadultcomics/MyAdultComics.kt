@@ -96,9 +96,8 @@ abstract class MyAdultComics : KeiSource() {
 
         return SManga.create().apply {
             title = document.selectFirst("h1#TOP")!!.text()
-            genre = document.select("p.text_info_book:contains(Tags:) a")
-                .joinToString { it.text() }
-                .ifEmpty { null }
+            genres = document.select("p.text_info_book:contains(Tags:) a")
+                .map { it.text() }
             artist = document.select("p.text_info_book:contains(Artists:) a")
                 .joinToString { it.text() }
                 .ifEmpty { null }

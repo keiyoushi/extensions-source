@@ -100,7 +100,7 @@ abstract class JeazScans : KeiSource() {
 
         thumbnailUrl = document.selectFirst("div.lg\\:col-span-3 div.cultivation-panel img")?.attr("abs:src")
 
-        genre = document.select("a[href*='directorio.php?genero=']").joinToString { it.text() }
+        genres = document.select("a[href*='directorio.php?genero=']").map { it.text() }
 
         val statusText = document.selectFirst("span.status-badge")?.text().orEmpty().lowercase()
         if (statusText.isNotEmpty()) {

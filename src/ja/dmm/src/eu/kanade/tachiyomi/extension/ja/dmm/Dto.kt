@@ -19,12 +19,12 @@ class DetailsResponse(
         title = this@DetailsResponse.series.title
         author = this@DetailsResponse.volumes.author?.joinToString { it.name }
         description = volumes.synopsis?.let { Jsoup.parse(it).text() }
-        genre = buildList {
+        genres = buildList {
             volumes.genre?.mapTo(this) { it.name }
             volumes.publisher?.name?.let { add(it) }
             volumes.label?.name?.let { add(it) }
             volumes.category?.name?.let { add(it) }
-        }.takeIf { it.isNotEmpty() }?.joinToString()
+        }
         status = if (series.status?.isCompletion == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
         thumbnailUrl = volumes.imageUrls?.pl
     }

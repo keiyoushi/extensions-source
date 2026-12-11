@@ -115,7 +115,7 @@ abstract class MyHentaiComics : KeiSource() {
         val updatedManga = manga.apply {
             title = descriptionDiv?.selectFirst("h1")?.text() ?: title
             thumbnailUrl = document.selectFirst("div.comic-cover img")?.absUrl("src")?.encodeSpaces()
-            genre = (categories + artists + groups).joinToString(", ")
+            genres = (categories + artists + groups)
             status = SManga.Status.COMPLETED
             description = buildString {
                 if (artists.isNotEmpty()) appendLine("Artists: ${artists.joinToString(", ")}")

@@ -166,7 +166,7 @@ abstract class Roumanwu : KeiSource() {
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
             ?.let { genres.add(it) }
-        genre = genres.joinToString()
+        this.genres = genres
     }
 
     private fun parseChapterList(document: Document): List<SChapter> {

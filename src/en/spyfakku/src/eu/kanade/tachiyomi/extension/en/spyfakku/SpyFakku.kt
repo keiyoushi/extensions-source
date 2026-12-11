@@ -178,7 +178,7 @@ abstract class SpyFakku :
                 author = (groupedTags?.get("circle") ?: groupedTags?.get("artist"))?.joinToString { it.name }
                 artist = groupedTags?.get("artist")?.joinToString { it.name }
                 thumbnailUrl = "$baseImageUrl/$hash/$thumbnail?type=cover"
-                genre = groupedTags?.get("tag")?.joinToString { it.name }
+                genres = groupedTags?.get("tag")?.map { it.name }.orEmpty()
 
                 this@apply.description = buildString {
                     description?.let { append(it, "\n\n") }
@@ -346,7 +346,7 @@ abstract class SpyFakku :
         url = "/g/$id?$pages&hash=$hash"
         author = tags?.filter { it.namespace == "circle" }?.joinToString { it.name }
         artist = tags?.filter { it.namespace == "artist" }?.joinToString { it.name }
-        genre = tags?.filter { it.namespace == "tag" }?.joinToString { it.name }
+        genres = tags?.filter { it.namespace == "tag" }?.map { it.name }.orEmpty()
         thumbnailUrl = "$baseImageUrl/$hash/$thumbnail?type=cover"
         status = SManga.Status.COMPLETED
     }

@@ -105,7 +105,7 @@ abstract class FalcoScan : KeiSource() {
         val details = SManga.create().apply {
             title = document.selectFirst(".series-main h1")!!.text()
             description = document.selectFirst(".series-main p.desc")?.text()
-            genre = document.select(".series-main .falco-tag").joinToString { it.text() }
+            genres = document.select(".series-main .falco-tag").map { it.text() }
             thumbnailUrl = document.selectFirst(".series-cover")?.attr("style")
                 ?.let { COVER_REGEX.find(it)?.groupValues?.get(1) }
             author = document.infoValue("Autor")

@@ -106,7 +106,7 @@ abstract class PandaToons : KeiSource() {
         thumbnailUrl = detail.selectFirst(".detail-cover img")?.absUrl("src")
         author = detail.people("작가")
         artist = detail.people("그림")
-        genre = detail.select(".genre-tags .tag").joinToString { it.text() }.ifEmpty { null }
+        genres = detail.select(".genre-tags .tag").map { it.text() }
         status = when (detail.fact("상태")?.text()) {
             "연재중" -> SManga.Status.ONGOING
             "완결" -> SManga.Status.COMPLETED

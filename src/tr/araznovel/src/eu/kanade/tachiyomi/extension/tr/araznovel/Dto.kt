@@ -53,7 +53,7 @@ class SerieDetailsDto(
         thumbnailUrl = cover
         author = authors.joinToString { it.name }.ifEmpty { null }
         artist = artists.joinToString { it.name }.ifEmpty { null }
-        genre = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + this@SerieDetailsDto.genres.map { it.name }).joinToString()
+        genres = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + this@SerieDetailsDto.genres.map { it.name })
         description = buildString {
             this@SerieDetailsDto.description?.let { append(Parser.unescapeEntities(it, false).trim()) }
             alternative?.takeIf(String::isNotBlank)?.let {

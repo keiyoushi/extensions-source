@@ -96,7 +96,7 @@ class ContentPageDto(
         url = slug
         title = this@ContentPageDto.title
         thumbnailUrl = this@ContentPageDto.thumbnailUrl?.let { cdnUrl(it) }
-        genre = this@ContentPageDto.genres.joinToString { it.name }.ifEmpty { null }
+        genres = this@ContentPageDto.genres.map { it.name }
         status = when (attribute("status")) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -132,7 +132,7 @@ class ChapterDto(
         name = if (isPaid) "🔒 $title" else title
         chapterNumber = no.toFloat()
         dateUpload = Instant.tryParse(publishedAt)
-        scanlator = user?.nickname
+        scanlators = listOfNotNull(user?.nickname)
     }
 }
 

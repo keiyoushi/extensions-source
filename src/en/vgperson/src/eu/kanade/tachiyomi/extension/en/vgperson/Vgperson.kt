@@ -98,7 +98,7 @@ abstract class Vgperson : KeiSource() {
                 // hardcode special chapter numbers for Three Days of Happiness
                 chapterNumber = fullUrl.queryParameter("c")?.toFloat()
                     ?: (16.5f + fullUrl.queryParameter("b")!!.toFloat() / 10)
-                scanlator = "vgperson"
+                scanlators = listOf("vgperson")
             }
         }.reversed()
 

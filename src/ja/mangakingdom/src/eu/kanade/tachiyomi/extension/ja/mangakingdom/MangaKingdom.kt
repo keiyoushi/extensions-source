@@ -157,7 +157,7 @@ abstract class MangaKingdom :
             title = bookTitle
             author = document.selectFirst(".book-info--detail dt:contains(著者・作者) + dd")?.select("a")?.joinToString { it.ownText() }
             description = document.selectFirst(".book-info--desc p[itemprop=description]")?.textOrNull()
-            genre = document.selectFirst(".book-info--detail dt:contains(ジャンル) + dd")?.select("a")?.joinToString { it.text() }
+            genres = document.selectFirst(".book-info--detail dt:contains(ジャンル) + dd")?.select("a")?.map { it.text() }.orEmpty()
             val completed = document.selectFirst(".book-info--detail dt:contains(配信) + dd")?.textOrNull()?.contains("完結") == true
             status = if (completed) SManga.Status.COMPLETED else SManga.Status.ONGOING
             thumbnailUrl = document.selectFirst("img.book-info--img")?.absUrl("src")

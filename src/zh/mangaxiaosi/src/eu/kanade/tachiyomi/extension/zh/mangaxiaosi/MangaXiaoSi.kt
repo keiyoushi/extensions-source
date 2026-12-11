@@ -127,7 +127,7 @@ abstract class MangaXiaoSi : KeiSource() {
         author = info.selectFirst(".subtitle:contains(作者)")?.text()?.substringAfter("：")
             ?.split("&")?.map { it.trim() }?.filter { it.isNotEmpty() }?.joinToString()?.ifEmpty { null }
         status = parseStatus(info.selectFirst(".tip span.block:contains(状态) span")?.text())
-        genre = info.select(".tip span.block:contains(地区) a, .tip span.block:contains(标签) a").joinToString { it.text() }.ifEmpty { null }
+        genres = info.select(".tip span.block:contains(地区) a, .tip span.block:contains(标签) a").map { it.text() }
         val altTitle = info.selectFirst(".subtitle:contains(别名)")?.text()?.substringAfter("：")?.trim()
         description = MarkdownDescription.Builder()
             .description(info.selectFirst(".content")?.text())

@@ -87,7 +87,7 @@ abstract class JumpRookie : KeiSource() {
             title = document.selectFirst(".series-title")!!.text()
             author = document.selectFirst(".user-name")?.text()
             description = document.selectFirst(".series-description")?.text()
-            genre = document.select(".series-category").joinToString { it.text() }
+            genres = document.select(".series-category").map { it.text() }
             thumbnailUrl = document.selectFirst(".cover-image")?.absUrl("src")
         }
 

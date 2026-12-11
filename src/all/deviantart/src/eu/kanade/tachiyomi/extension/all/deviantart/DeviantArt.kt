@@ -111,7 +111,7 @@ abstract class DeviantArt :
                 title = artTitle(artName, id)
                 author = creator
                 thumbnailUrl = item.selectFirst("media|content")?.getImgAttr()
-                author?.let { genre = "gallery:$it, by:$it" }
+                author?.let { genres = listOf("gallery:$it", "by:$it") }
                 description = DESCRIPTION_GUIDE
                 updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             }
@@ -223,7 +223,7 @@ abstract class DeviantArt :
             ).joinToString("\n\n")
             thumbnailUrl = gallery?.selectFirst("img[property=contentUrl]")?.getImgAttr()
                 ?: document.selectFirst("#background-container + div a[data-icon]")?.attr("abs:data-icon")
-            artistName?.let { genre = "gallery:$it, by:$it" }
+            artistName?.let { genres = listOf("gallery:$it", "by:$it") }
             status = SManga.Status.ONGOING
         }
     }
@@ -323,7 +323,7 @@ abstract class DeviantArt :
             deviation.media.getCoverUrl()?.let { thumbnailUrl = it }
             author?.let {
                 this.author = it
-                genre = "gallery:$it, by:$it"
+                genres = listOf("gallery:$it", "by:$it")
             }
             if (deviation.isVideo) {
                 // A mature video only lists its mp4 for a logged-in viewer
@@ -391,7 +391,7 @@ abstract class DeviantArt :
                                 }
                             }
                         author = artistName
-                        author?.let { genre = "gallery:$it, by:$it" }
+                        author?.let { genres = listOf("gallery:$it", "by:$it") }
                         description = DESCRIPTION_GUIDE
                     }
                 }
@@ -444,7 +444,7 @@ abstract class DeviantArt :
                             title = artTitle(deviation.title, deviation.url.substringAfterLast('-'))
                             thumbnailUrl = deviation.media.getCoverUrl()
                             author = deviation.author.username
-                            author?.let { genre = "gallery:$it, by:$it" }
+                            author?.let { genres = listOf("gallery:$it", "by:$it") }
                             description = DESCRIPTION_GUIDE
                             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
                         }

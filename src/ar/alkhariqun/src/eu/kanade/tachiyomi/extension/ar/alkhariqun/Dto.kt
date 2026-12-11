@@ -56,7 +56,7 @@ class ComicListDto(
         url = "/comics/$slug"
         title = this@ComicListDto.title
         author = this@ComicListDto.author
-        genre = categories
+        genres = categories?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         thumbnailUrl = featuredImage?.path
     }
 }
@@ -88,7 +88,7 @@ class ComicDto(
         description = this@ComicDto.description?.let {
             MarkdownDescription.Builder().description(Jsoup.parseBodyFragment(it).body()).build()
         }
-        genre = categories.joinToString { it.name }
+        genres = categories.map { it.name }
         thumbnailUrl = featuredImage?.path
     }
 }

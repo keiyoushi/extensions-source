@@ -49,7 +49,7 @@ class EditionPageDto(
         title = edition.frenchTitle
         thumbnailUrl = coverUrl(baseUrl, edition.id)
         // The period of the publisher's line, as the site files its editions
-        genre = breadcrumbs.firstOrNull()?.firstOrNull()?.label?.substringBefore(" · ")
+        genres = listOfNotNull(breadcrumbs.firstOrNull()?.firstOrNull()?.label?.substringBefore(" · "))
         description = MarkdownDescription.Builder()
             .field("Sommaire", edition.labels)
             .field("ISBN", edition.isbn)

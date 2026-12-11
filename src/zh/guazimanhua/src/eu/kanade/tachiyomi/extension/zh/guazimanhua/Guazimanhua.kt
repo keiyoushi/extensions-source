@@ -93,7 +93,7 @@ abstract class Guazimanhua : KeiSource() {
             document.selectFirst("div.mobile-comic-title")?.text()?.let { title = it }
             document.selectFirst("img.mobile-comic-cover")?.absUrl("src")?.let { thumbnailUrl = it }
             document.selectFirst("p.mobile-comic-desc")?.text()?.let { description = it }
-            document.selectFirst("p.mobile-comic-tags")?.text()?.let { genre = it }
+            document.selectFirst("p.mobile-comic-tags")?.text()?.let { genres = it.split("/").map { g -> g.trim() }.filter { g -> g.isNotEmpty() } }
             document.select("div.cinema-strip > div")
                 .firstOrNull { it.selectFirst("span")?.text() == "作者" }
                 ?.selectFirst("b")

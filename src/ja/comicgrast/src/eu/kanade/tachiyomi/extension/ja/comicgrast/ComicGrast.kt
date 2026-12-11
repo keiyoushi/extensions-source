@@ -65,7 +65,7 @@ abstract class ComicGrast : KeiSource() {
             title = document.selectFirst(".comicTit")!!.text()
             description = document.selectFirst(".comicStory .txtAcd_text_inner")?.text()
             author = document.select(".credit li").joinToString { it.text() }
-            genre = document.select(".topCategoryTag ul li a").joinToString { it.text().removePrefix("#") }
+            genres = document.select(".topCategoryTag ul li a").map { it.text().removePrefix("#") }
             thumbnailUrl = document.selectFirst(".serialMainImage")?.absUrl("src") ?: manga.thumbnailUrl
         }
 

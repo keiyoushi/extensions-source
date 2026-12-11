@@ -21,7 +21,7 @@ class SeriesDto(
         url = "/series/$slug/"
         title = name
         thumbnailUrl = embedded?.featuredMedia?.firstOrNull()?.sourceUrl
-        genre = embedded?.terms?.flatten()?.joinToString { Parser.unescapeEntities(it.name, false) }?.ifEmpty { null }
+        genres = embedded?.terms?.flatten()?.map { Parser.unescapeEntities(it.name, false) }.orEmpty()
         // Series for patrons only show that instead of a description
         description = content?.rendered?.takeUnless { "patron_only" in it }
             ?.let { MarkdownDescription.Builder().description(it.asJsoup(baseUrl).body()).build() }

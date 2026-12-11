@@ -86,7 +86,7 @@ abstract class ReadHorimiyaOnline : KeiSource() {
         url = "/"
         thumbnailUrl = doc.selectFirst("img.manga-thumb")?.absUrl("src")
         description = doc.selectFirst("span.desc")?.text()
-        genre = doc.select("span.genre-list-item").eachText().joinToString()
+        genres = doc.select("span.genre-list-item").eachText()
         author = metaValue(doc, "Author(s)")
         artist = metaValue(doc, "Artist(s)")
         status = when (metaValue(doc, "Status")?.lowercase()) {

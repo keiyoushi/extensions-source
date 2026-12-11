@@ -50,7 +50,7 @@ abstract class Qimanwu : MCCMSWeb() {
         title = link.text()
         thumbnailUrl = element.selectFirst("img")?.absUrl("src")
         author = element.selectFirst(".line:has(.logo_1) > span:last-child")?.text()?.toAuthor()
-        genre = element.select(".line:has(.logo_2) a").joinToString { it.text() }.ifEmpty { null }
+        genres = element.select(".line:has(.logo_2) a").map { it.text() }
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -94,7 +94,7 @@ abstract class Qimanwu : MCCMSWeb() {
         title = info.selectFirst("p.title")!!.ownText()
         thumbnailUrl = info.selectFirst(".cover img")?.absUrl("src")
         author = fields["作者"]?.ownText()?.substringAfter('：')?.toAuthor()
-        genre = fields["类别"]?.select("a")?.joinToString { it.text() }?.ifEmpty { null }
+        genres = fields["类别"]?.select("a")?.map { it.text() }.orEmpty()
         status = when (fields["状态"]?.ownText()?.substringAfter('：')) {
             "连载", "连载中" -> SManga.Status.ONGOING
             "完结", "已完结" -> SManga.Status.COMPLETED

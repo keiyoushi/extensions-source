@@ -60,7 +60,7 @@ abstract class MangaPill : KeiSource() {
             val genre = element.text()
             genres.add(genre)
         }
-        details.genre = genres.joinToString(", ")
+        details.genres = genres
         details.status = parseStatus(document.select("div.container > div:first-child > div:last-child > div:nth-child(3) > div:nth-child(2) > div").text())
         details.description = document.select("div.container > div:first-child > div:last-child > div:nth-child(2) > p").text()
         details.thumbnailUrl = document.select("div.container > div:first-child > div:first-child > img").first()!!.attr("data-src")

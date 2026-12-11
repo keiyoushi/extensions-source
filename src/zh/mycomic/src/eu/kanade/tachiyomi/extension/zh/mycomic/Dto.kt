@@ -12,6 +12,6 @@ class Dto(
         name = title
         url = "/chapters/$id"
         this.dateUpload = dateUpload
-        this.scanlator = scanlator
+        this.scanlators = listOfNotNull(scanlator)
     }
 }

@@ -89,7 +89,7 @@ abstract class MangaPlaza :
                 title = document.selectFirst(".detailBlock h1")!!.text()
                 author = document.select(".detailBlock .authorName a").joinToString { it.text() }
                 description = document.selectFirst(".titleInfo .storytext")?.textOrNull()
-                genre = document.select(".titleInfo .infoList a[href*=genre]").joinToString { it.text() }
+                genres = document.select(".titleInfo .infoList a[href*=genre]").map { it.text() }
                 val label = document.selectFirst(".detailTopBlock .number")?.textOrNull()?.lowercase().orEmpty()
                 status = when {
                     label.startsWith("ongoing") -> SManga.Status.ONGOING

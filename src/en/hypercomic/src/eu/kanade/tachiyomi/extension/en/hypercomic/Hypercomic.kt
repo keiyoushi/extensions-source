@@ -94,7 +94,7 @@ abstract class Hypercomic : KeiSource() {
         url = manga.url
         title = document.selectFirst(".contents_wrap .text-xl")!!.text()
         author = document.selectFirst(".contents_wrap p.font-light")?.text()
-        genre = document.select(".contents_wrap a[href=#]").joinToString { it.text() }.ifEmpty { null }
+        genres = document.select(".contents_wrap a[href=#]").map { it.text() }
         // The series page shows a wide banner: the lists' portrait cover is kept when there is one.
         thumbnailUrl = manga.thumbnailUrl ?: document.selectFirst(".contents_wrap img")?.absUrl("src")
         val info = document.selectFirst(".info_text")

@@ -100,7 +100,7 @@ abstract class Kusowanka : KeiSource() {
             title = "Post $url"
             artist = document.select(".artists_list a").joinToString { it.text() }.ifEmpty { null }
             author = artist
-            genre = document.select(".tags_list a").joinToString { it.text() }.ifEmpty { null }
+            genres = document.select(".tags_list a").map { it.text() }
             description = MarkdownDescription.Builder()
                 .field("Parodies", document.select(".parodies_list a").map { it.text() })
                 .field("Characters", document.select(".characters_list a").map { it.text() })

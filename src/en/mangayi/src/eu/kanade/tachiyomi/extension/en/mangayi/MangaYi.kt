@@ -69,7 +69,7 @@ abstract class MangaYi : KeiSource() {
         title = document.selectFirst("h1.m-title")!!.text()
         author = document.selectFirst(".m-authors")?.text()
         description = document.select(".m-summary p").joinToString("\n") { it.text() }
-        genre = document.select(".m-genres .pill").joinToString { it.text() }
+        genres = document.select(".m-genres .pill").map { it.text() }
         status = document.selectFirst(".m-stat:contains(Status) .value")?.text().parseStatus()
         thumbnailUrl = document.selectFirst(".cover-wrap img.cover-image")?.attr("abs:src")
     }

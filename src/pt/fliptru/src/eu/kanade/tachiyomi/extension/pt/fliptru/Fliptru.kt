@@ -130,7 +130,7 @@ abstract class Fliptru : KeiSource() {
                 ld?.author?.name?.takeIf { it.isNotBlank() }?.let { add("Autor: @$it") }
             }.joinToString("\n\n").ifEmpty { null }
             author = ld?.author?.name?.ifBlank { null }
-            genre = ld?.genre?.ifBlank { null }
+            genres = ld?.genre?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         }
     }
 

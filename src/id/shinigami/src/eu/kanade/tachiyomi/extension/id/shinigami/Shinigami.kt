@@ -181,8 +181,7 @@ abstract class Shinigami : KeiSource() {
                 )
                 .build()
 
-            val genres = mangaDetails.taxonomy["Genre"]?.joinToString { it.name }.orEmpty()
-            genre = listOf(genres, format.orEmpty()).filter { it.isNotBlank() }.joinToString()
+            genres = (mangaDetails.taxonomy["Genre"].orEmpty() + mangaDetails.taxonomy["Format"].orEmpty()).map { it.name }
         }
     }
 

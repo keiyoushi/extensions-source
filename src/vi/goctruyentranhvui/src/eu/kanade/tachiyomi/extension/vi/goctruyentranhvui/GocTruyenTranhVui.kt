@@ -158,7 +158,7 @@ abstract class GocTruyenTranhVui :
 
     private fun parseMangaDetails(document: Document, requestUrl: HttpUrl): SManga = SManga.create().apply {
         title = document.select(".v-card-title").text()
-        genre = document.select(".group-content > .v-chip-link").joinToString { it.text() }
+        genres = document.select(".group-content > .v-chip-link").map { it.text() }
         thumbnailUrl = document.selectFirst("img.image")?.absUrl("src")
         status = parseStatus(document.selectFirst(".mb-1:contains(Trạng thái:) span")?.text())
         author = document.selectFirst(".mb-1:contains(Tác giả:) span")?.text()

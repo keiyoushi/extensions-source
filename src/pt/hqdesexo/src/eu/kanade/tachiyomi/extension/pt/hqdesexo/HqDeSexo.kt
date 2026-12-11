@@ -111,15 +111,13 @@ abstract class HqDeSexo : KeiSource() {
             .filter { it.isNotEmpty() }
             .joinToString("\n\n")
             .ifEmpty { null }
-        genre = (
+        genres = (
             select("#breadcrumbs a[href*=/categoria/]").map { it.text().removePrefix("/") } +
                 selectFirst("meta[name=keywords]")?.attr("content")?.split(",").orEmpty()
             )
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .distinctBy { it.lowercase() }
-            .joinToString()
-            .ifEmpty { null }
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 

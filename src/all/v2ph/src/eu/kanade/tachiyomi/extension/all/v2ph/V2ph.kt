@@ -114,7 +114,7 @@ abstract class V2ph : KeiSource() {
 
         author = document.selectFirst("dl dt:contains(Vendor) + dd a")?.text()
         artist = document.selectFirst("dl dt:contains(Model) + dd a")?.text()
-        genre = document.select("dl dt:contains(Tags) + dd a").joinToString { it.text() }
+        genres = document.select("dl dt:contains(Tags) + dd a").map { it.text() }
 
         val photosCount = document.selectFirst("dl dt:contains(Photos) + dd")?.text()
         val intro = document.selectFirst(".album-intro")?.text()

@@ -32,7 +32,7 @@ class SeriesDto(
         thumbnailUrl = coverUrl
         author = this@SeriesDto.author
         description = this@SeriesDto.description
-        genre = tags?.joinToString()
+        genres = tags.orEmpty()
         status = when (this@SeriesDto.status?.lowercase()) {
             "đang ra" -> SManga.Status.ONGOING
             "hoàn thành" -> SManga.Status.COMPLETED

@@ -34,7 +34,7 @@ abstract class SixMH : MCCMSWeb() {
 
         author = element.selectFirst("div.cy_xinxi span:contains(作者) a")?.textOrNull()
         status = parseStatus(element.selectFirst("div.cy_xinxi span:contains(状态)")?.text())
-        genre = element.select("div.cy_xinxi span:contains(类别) a").joinToString { it.text() }.ifEmpty { null }
+        genres = element.select("div.cy_xinxi span:contains(类别) a").map { it.text() }
     }
 
     override fun chapterListSelector(): String = "ul#mh-chapter-list-ol-0 li.chapter__item"

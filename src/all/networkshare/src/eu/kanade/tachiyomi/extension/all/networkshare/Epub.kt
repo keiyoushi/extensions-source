@@ -44,7 +44,7 @@ class Epub private constructor(
 
     fun applyTo(chapter: SChapter) {
         meta("title")?.let { chapter.name = it }
-        (meta("publisher") ?: meta("creator"))?.let { chapter.scanlator = it }
+        (meta("publisher") ?: meta("creator"))?.let { chapter.scanlators = listOf(it) }
         val date = meta("date") ?: packageDocument.selectFirst("*|meta[property=dcterms:modified]")?.textOrNull()
         (Instant.tryParse(date).takeIf { it != 0L } ?: DATE_FORMAT.tryParseDate(date).takeIf { it != 0L })
             ?.let { chapter.dateUpload = it }

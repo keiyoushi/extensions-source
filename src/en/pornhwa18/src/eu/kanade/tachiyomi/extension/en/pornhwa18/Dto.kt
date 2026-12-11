@@ -34,7 +34,7 @@ class SeriesDto(
         val tax = taxonomies.map { it.taxonomy }
         author = tax.filter { it.type == "author" }.joinToString { it.name }.ifEmpty { null }
         artist = tax.filter { it.type == "artist" }.joinToString { it.name }.ifEmpty { null }
-        genre = (listOfNotNull(type) + tax.filter { it.type == "genre" }.map { it.name }).joinToString()
+        genres = (listOfNotNull(type) + tax.filter { it.type == "genre" }.map { it.name })
         description = buildString {
             synopsis?.takeIf(String::isNotBlank)?.let { append(it) }
             alter?.takeIf(String::isNotBlank)?.let {

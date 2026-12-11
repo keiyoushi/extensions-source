@@ -28,8 +28,8 @@ abstract class UniversoHentai : Gattsu() {
 
         title = postBox.select("h1.post-titulo").first()!!.text()
         author = postBox.select("ul.paginaPostItens li:contains(Artista) a").firstOrNull()?.text()
-        genre = postBox.select("ul.paginaPostItens li:contains(Categorias) a")
-            .joinToString(", ") { it.text() }
+        genres = postBox.select("ul.paginaPostItens li:contains(Categorias) a")
+            .map { it.text() }
         status = SManga.Status.COMPLETED
         thumbnailUrl = postBox.select("div.paginaPostThumb > img.wp-post-image")
             .attr("src")
@@ -43,7 +43,7 @@ abstract class UniversoHentai : Gattsu() {
 
     override fun chapterFromElement(element: Element): SChapter = SChapter.create().apply {
         name = "Capítulo único"
-        scanlator = element.select("ul.paginaPostItens li:contains(Tradutor) a").firstOrNull()?.text()
+        scanlators = listOfNotNull(element.selectFirst("ul.paginaPostItens li:contains(Tradutor) a")?.text())
         dateUpload = element.ownerDocument()!!.select("meta[property=article:published_time]").firstOrNull()
             ?.attr("content")
             .orEmpty()

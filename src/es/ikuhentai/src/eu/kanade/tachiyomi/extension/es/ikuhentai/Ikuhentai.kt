@@ -123,7 +123,7 @@ abstract class Ikuhentai : KeiSource() {
             artist = infoElement.select("div.artist-content").text()
 
             val genres = infoElement.select("div.genres-content a").map { it.text() }
-            genre = genres.joinToString(", ")
+            this.genres = genres
 
             val statusText = infoElement.select("div.post-content_item:has(h5:contains(Estado)) div.summary-content").text()
             status = parseStatus(statusText)

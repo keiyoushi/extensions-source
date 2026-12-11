@@ -114,8 +114,8 @@ abstract class Guya :
         val series = fetchSeries(chapter.url.split("/")[0])
         val chapterNum = chapter.name.split(" - ")[0]
         val chapterDto = series.chapters.getValue(chapterNum)
-        val scanlator = series.groups.entries.firstOrNull { it.value == chapter.scanlator }?.key
-            ?: chapter.scanlator.orEmpty()
+        val scanlator = series.groups.entries.firstOrNull { it.value == chapter.scanlators.firstOrNull() }?.key
+            ?: chapter.scanlators.firstOrNull().orEmpty()
 
         return chapterDto.groups.getValue(scanlator).mapIndexed { i, filename ->
             Page(i + 1, imageUrl = pageBuilder(series.slug, chapterDto.folder, filename, scanlator))
@@ -154,7 +154,7 @@ abstract class Guya :
                 for (groupNum in chapterDto.groups.keys) {
                     val chapter = SChapter.create()
 
-                    chapter.scanlator = series.groups[groupNum]
+                    chapter.scanlators = listOfNotNull(series.groups[groupNum])
                     chapterDto.releaseDate?.get(groupNum)?.let {
                         chapter.dateUpload = it * 1000
                     }
@@ -210,7 +210,7 @@ abstract class Guya :
 
         // Get the scanlator info based on group ranking; do it first since we need it later
         val firstGroupId = getBestScanlator(json.groups.keys, sort)
-        chapter.scanlator = series.groups[firstGroupId] ?: firstGroupId
+        chapter.scanlators = listOf(series.groups[firstGroupId] ?: firstGroupId)
         chapter.dateUpload = json.releaseDate!!.getValue(firstGroupId) * 1000
         chapter.name = num + " - " + json.title
         chapter.chapterNumber = num.toFloat()

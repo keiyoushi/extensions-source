@@ -52,7 +52,7 @@ class MangaDto(
         thumbnailUrl = coverFullUrl ?: coverUrl?.let { baseUrl + it }
         author = this@MangaDto.author
         artist = this@MangaDto.artist
-        genre = (this@MangaDto.genres + tags).distinct().joinToString().ifEmpty { null }
+        genres = (this@MangaDto.genres + tags).distinct()
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)
             .altTitles(altTitle?.split(", ").orEmpty())

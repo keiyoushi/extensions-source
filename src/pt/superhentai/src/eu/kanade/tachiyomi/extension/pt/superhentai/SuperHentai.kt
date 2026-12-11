@@ -96,7 +96,7 @@ abstract class SuperHentai : KeiSource() {
         val article = document.selectFirst("#cn-article")!!
         title = article.selectFirst("h1")!!.text()
         thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
-        genre = article.select(".category a").eachText().joinToString()
+        genres = article.select(".category a").eachText()
         description = article.selectFirst(".description > p")?.text()
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

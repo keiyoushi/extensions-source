@@ -154,7 +154,7 @@ abstract class NetworkShare :
                         if (previous != null && previous.memo[MEMO_SIZE]?.long == file.size && previous.memo[MEMO_MODIFIED]?.long == file.lastModified) {
                             name = previous.name
                             chapterNumber = previous.chapterNumber
-                            scanlator = previous.scanlator
+                            scanlators = previous.scanlators
                             dateUpload = previous.dateUpload
                         } else {
                             permits.withPermit { readMetadata(path, file, this) }

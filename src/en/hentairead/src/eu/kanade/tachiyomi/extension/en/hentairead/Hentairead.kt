@@ -173,9 +173,7 @@ abstract class Hentairead :
                 name = "Chapter"
             }
             url = chapUrl.ifEmpty { manga.url }
-            if (details.description?.contains("Scanlators") == true) {
-                scanlator = details.description?.substringAfter("Scanlators: ")?.substringBefore("\n")
-            }
+            scanlators = document.select("a[href*=/scanlator/] span:first-of-type").eachText().map { it.capitalizeEach() }
             if (details.description?.contains("Uploaded") == true) {
                 dateUpload = dateFormat.tryParseDateTime(details.description?.substringAfter("Uploaded: ")?.substringBefore("\n"))
             }
@@ -201,50 +199,49 @@ abstract class Hentairead :
         return SMangaUpdate(details, allChapters)
     }
 
-    private fun mangaDetailsParse(document: Document): SManga {
-        fun String.capitalizeEach() = this.split(" ").joinToString(" ") { s ->
-            s.replaceFirstChar { sr ->
-                if (sr.isLowerCase()) sr.titlecase(Locale.getDefault()) else sr.toString()
-            }
+    private fun String.capitalizeEach() = split(" ").joinToString(" ") { s ->
+        s.replaceFirstChar { sr ->
+            if (sr.isLowerCase()) sr.titlecase(Locale.getDefault()) else sr.toString()
         }
-        return SManga.create().apply {
-            title = document.selectFirst("h1")!!.ownText()
-            thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
-            val authors = document.select("a[href*=/circle/] span:first-of-type").eachText().joinToString()
-            val artists = document.select("a[href*=/artist/] span:first-of-type").eachText().joinToString()
-            initialized = true
-            author = authors.ifEmpty { artists }
-            artist = artists.ifEmpty { authors }
-            genre = document.select("a[href*=/tag/] span:first-of-type").eachText().joinToString()
+    }
 
-            description = buildString {
-                document.select("a[href*=/characters/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
-                    append("Characters: ", it.capitalizeEach(), "\n\n")
-                }
-                document.select("a[href*=/parody/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
-                    append("Parodies: ", it.capitalizeEach(), "\n\n")
-                }
-                document.select("a[href*=/circle/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
-                    append("Circles: ", it.capitalizeEach(), "\n\n")
-                }
-                document.select("a[href*=/convention/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
-                    append("Convention: ", it.capitalizeEach(), "\n\n")
-                }
-                document.select("a[href*=/scanlator/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
-                    append("Scanlators: ", it.capitalizeEach(), "\n\n")
-                }
-                document.selectFirst(".manga-titles h2")?.text()?.ifEmpty { null }?.let {
-                    val titles = it.split("|").joinToString("\n") { "- ${it.trim()}" }
-                    append("Alternative Titles: ", "\n", titles, "\n\n")
-                }
-                document.selectFirst(".text-primary:contains(uploaded:) + div")?.text()?.ifEmpty { null }?.let {
-                    append("Uploaded: ", it, "\n\n")
-                }
-                append(document.select(".items-center:contains(pages:)").text(), "\n")
+    private fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
+        title = document.selectFirst("h1")!!.ownText()
+        thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
+        val authors = document.select("a[href*=/circle/] span:first-of-type").eachText().joinToString()
+        val artists = document.select("a[href*=/artist/] span:first-of-type").eachText().joinToString()
+        initialized = true
+        author = authors.ifEmpty { artists }
+        artist = artists.ifEmpty { authors }
+        genres = document.select("a[href*=/tag/] span:first-of-type").eachText()
+
+        description = buildString {
+            document.select("a[href*=/characters/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
+                append("Characters: ", it.capitalizeEach(), "\n\n")
             }
-            status = SManga.Status.COMPLETED
-            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+            document.select("a[href*=/parody/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
+                append("Parodies: ", it.capitalizeEach(), "\n\n")
+            }
+            document.select("a[href*=/circle/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
+                append("Circles: ", it.capitalizeEach(), "\n\n")
+            }
+            document.select("a[href*=/convention/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
+                append("Convention: ", it.capitalizeEach(), "\n\n")
+            }
+            document.select("a[href*=/scanlator/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
+                append("Scanlators: ", it.capitalizeEach(), "\n\n")
+            }
+            document.selectFirst(".manga-titles h2")?.text()?.ifEmpty { null }?.let {
+                val titles = it.split("|").joinToString("\n") { "- ${it.trim()}" }
+                append("Alternative Titles: ", "\n", titles, "\n\n")
+            }
+            document.selectFirst(".text-primary:contains(uploaded:) + div")?.text()?.ifEmpty { null }?.let {
+                append("Uploaded: ", it, "\n\n")
+            }
+            append(document.select(".items-center:contains(pages:)").text(), "\n")
         }
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     // chapterExtraData = ({...});

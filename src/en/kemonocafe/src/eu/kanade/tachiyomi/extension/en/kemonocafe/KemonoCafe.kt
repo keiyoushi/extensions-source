@@ -59,10 +59,10 @@ abstract class KemonoCafe : KeiSource() {
         author = selectFirst(".menu-comic-author")?.textOrNull()
         artist = author
         // The menu groups comics under a genre heading, and retired ones under "Archived"
-        genre = listOfNotNull(
+        genres = listOfNotNull(
             parent()!!.previousElementSibling()?.text()?.takeUnless { it == "Archived" },
             selectFirst(".adult-chip")?.text(),
-        ).joinToString().ifEmpty { null }
+        )
         thumbnailUrl = selectFirst("img")?.absUrl("src")
     }
 

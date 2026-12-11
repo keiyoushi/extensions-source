@@ -76,7 +76,7 @@ abstract class SexKomix2 : KeiSource() {
         setUrlWithoutDomain(selectFirst("> a")!!.absUrl("href"))
         title = selectFirst(".comix_title")!!.text().cleanTitle()
         thumbnailUrl = selectFirst("img.comix_img")?.absUrl("data-src")
-        genre = select("ul.tags_ul a").joinToString { it.text() }.ifEmpty { null }
+        genres = select("ul.tags_ul a").map { it.text() }
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -99,7 +99,7 @@ abstract class SexKomix2 : KeiSource() {
         val chapter = SChapter.create().apply {
             url = manga.url
             name = "Chapter"
-            scanlator = document.select("#comix_description a[href*=/translator/]").joinToString { it.text() }.ifEmpty { null }
+            scanlators = document.select("#comix_description a[href*=/translator/]").map { it.text() }
             dateUpload = DateTimeFormatter.ISO_LOCAL_DATE.tryParseDate(
                 document.selectFirst(".right_box li:has(img[data-src$=/date.svg]) .cifra-info-set")?.text(),
             )
@@ -112,11 +112,9 @@ abstract class SexKomix2 : KeiSource() {
         title = info.selectFirst("h1")!!.text().cleanTitle()
         thumbnailUrl = selectFirst("meta[property=og:image]")?.absUrl("content")
         author = info.select("a[href*=/studios/]").joinToString { it.text() }.ifEmpty { null }
-        genre = (info.select("a[href*=/categories/]") + info.select("a[href*=/tag_pagex/]"))
+        genres = (info.select("a[href*=/categories/]") + info.select("a[href*=/tag_pagex/]"))
             .map { it.text() }
             .distinctBy { it.lowercase() }
-            .joinToString()
-            .ifEmpty { null }
         description = MarkdownDescription.Builder()
             .description(info.selectFirst(".info_box > p:not(#image-count)")?.text())
             .description(selectFirst("#caution_box:has(a[href*=/vip/]) p")?.text())

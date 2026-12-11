@@ -139,7 +139,7 @@ abstract class ToomicsGlobal : KeiSource() {
 
             val genres = header.selectFirst("h2 + div li:nth-child(2)")?.text()?.split("·").orEmpty()
             val tags = header.select("a[data-tag-name]").map { it.attr("data-tag-name") }
-            genre = (genres + tags).map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString()
+            this.genres = (genres + tags).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
             description = header.selectFirst(".break-noraml.text-xs")?.text()
             thumbnailUrl = document.selectFirst("head meta[property='og:image']")?.attr("content")
         }
@@ -155,7 +155,7 @@ abstract class ToomicsGlobal : KeiSource() {
                 name = "$numText$title"
                 chapterNumber = num.toFloatOrNull() ?: -1f
                 dateUpload = dateFormat.tryParseDate(element.selectFirst("div.cell-time time")?.text())
-                scanlator = "Toomics"
+                scanlators = listOf("Toomics")
                 url = link.substringAfter("href='").substringBefore("'")
             }
         }.reversed()

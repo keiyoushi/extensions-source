@@ -231,14 +231,14 @@ abstract class E621 :
 
         val artists = posts.flatMap { it.tags["artist"].orEmpty() }.toSet()
         val rating = when {
-            posts.any { it.rating == "e" } -> "rating:Explicit, "
-            posts.any { it.rating == "q" } -> "rating:Questionable, "
-            posts.any { it.rating == "s" } -> "rating:Safe, "
-            else -> ""
+            posts.any { it.rating == "e" } -> "rating:Explicit"
+            posts.any { it.rating == "q" } -> "rating:Questionable"
+            posts.any { it.rating == "s" } -> "rating:Safe"
+            else -> null
         }
 
         val medScore = posts.map { it.stats.score.total }.sorted().getOrNull(posts.size / 2) ?: -99999
-        val score = if (medScore != -99999) "score:>${medScore - 1}, " else ""
+        val score = if (medScore != -99999) "score:>${medScore - 1}" else null
 
         val tags = posts.flatMap { post ->
             listOf(
@@ -278,7 +278,7 @@ abstract class E621 :
                 false -> SManga.Status.COMPLETED
                 else -> SManga.Status.UNKNOWN
             }
-            genre = ("$rating$score" + tags.joinToString()).ifEmpty { null }
+            genres = listOfNotNull(rating, score) + tags
             author = artists.filter { it !in tagFilter }.joinToString().ifEmpty { null }
         }
     }

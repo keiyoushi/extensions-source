@@ -40,7 +40,7 @@ class MediaDto(
         thumbnailUrl = coverImage?.extraLarge ?: coverImage?.large
         author = staff("Story", "Original").joinToString().ifEmpty { null }
         artist = staff("Art", "Story & Art").joinToString().ifEmpty { null }
-        genre = this@MediaDto.genres.joinToString().ifEmpty { null }
+        genres = this@MediaDto.genres
         description = MarkdownDescription.Builder()
             .description(this@MediaDto.description?.let { Jsoup.parseBodyFragment(it).body() })
             .field("Format", format?.replace('_', ' ')?.lowercase()?.replaceFirstChar(Char::uppercase))

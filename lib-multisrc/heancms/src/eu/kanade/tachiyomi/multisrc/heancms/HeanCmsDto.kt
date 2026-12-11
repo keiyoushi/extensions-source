@@ -90,11 +90,10 @@ class HeanCmsSeriesDto(
         author = this@HeanCmsSeriesDto.author?.toCreditOrNull()
         artist = studio?.toCreditOrNull()
         description = buildDescription()
-        genre = tags.orEmpty()
+        genres = tags.orEmpty()
             .map(HeanCmsTagDto::name)
             .sorted()
             .plus(format)
-            .joinToString()
         thumbnailUrl = thumbnail.ifEmpty { null }
             ?.toAbsoluteThumbnailUrl(cdnUrl, coverPath)
         status = this@HeanCmsSeriesDto.status?.toStatus() ?: SManga.Status.UNKNOWN

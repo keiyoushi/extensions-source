@@ -206,8 +206,8 @@ abstract class Luvaholic : KeiSource() {
             }
         }
 
-        genre = document.select("main a.badge[href*=\"/category/\"]")
-            .joinToString { it.text().trim() }
+        genres = document.select("main a.badge[href*=\"/category/\"]")
+            .map { it.text() }
 
         val descContainer = document.selectFirst("main h3:contains(Tóm tắt nội dung) + div")
         description = descContainer?.let { container ->

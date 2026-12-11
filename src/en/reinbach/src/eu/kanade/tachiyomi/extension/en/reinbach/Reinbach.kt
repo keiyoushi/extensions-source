@@ -122,7 +122,7 @@ abstract class Reinbach : KeiSource() {
             author = AUTHOR
             artist = AUTHOR
             status = SManga.Status.ONGOING
-            genre = GENRES.joinToString()
+            genres = GENRES
             description = descriptionFor(category.slug, categoryTitle)
             memo = buildJsonObject {
                 put("slug", category.slug)
@@ -231,7 +231,7 @@ abstract class Reinbach : KeiSource() {
         title = name.unescape()
         url = id.toString()
         thumbnailUrl = cover
-        genre = GENRES.joinToString()
+        genres = GENRES
         memo = buildJsonObject {
             put("slug", slug)
         }

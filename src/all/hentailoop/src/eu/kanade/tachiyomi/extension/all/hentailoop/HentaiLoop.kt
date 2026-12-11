@@ -351,11 +351,11 @@ abstract class HentaiLoop : KeiSource() {
                     append(content)
                     append("\n")
                 }
-                genre = buildList {
+                genres = buildList {
                     document.select(".manga-term-content a[href*=/genres/]").mapTo(this) { it.text() }
                     document.select(".manga-term-content a[href*=/languages/]").mapTo(this) { it.text() }
                     document.select(".manga-term-content a[href*=/tag/]").mapTo(this) { it.text() }
-                }.joinToString()
+                }
             }
         }
 

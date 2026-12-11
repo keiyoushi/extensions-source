@@ -88,7 +88,7 @@ abstract class Gafeland : KeiSource() {
             author = info?.infoValue("Yazar"),
             artist = info?.infoValue("Çizer"),
             status = parseStatus(document.selectFirst(".ymk-qm-item:has(.ymk-qm-label:contains(Durum)) .ymk-qm-value")?.text()),
-            genre = document.select(".ymk-series-genre-pill span").joinToString { it.text() },
+            genres = document.select(".ymk-series-genre-pill span").map { it.text() },
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst(".ymk-series-synopsis-content"))
                 .altTitles(listOfNotNull(alternative), "Alternatif isim")

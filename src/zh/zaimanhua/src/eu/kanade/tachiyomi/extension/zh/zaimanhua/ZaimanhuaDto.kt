@@ -25,7 +25,7 @@ class MangaDto(
         title = this@MangaDto.title
         author = authors?.joinToString { it.name }
         description = this@MangaDto.description
-        genre = types?.joinToString { it.name }
+        genres = types?.map { it.name }.orEmpty()
         status = parseStatus(this@MangaDto.status?.firstOrNull()?.name.orEmpty())
         thumbnailUrl = cover
         initialized = true
@@ -67,7 +67,7 @@ class ChapterGroupDto(
         val current = System.currentTimeMillis()
         return data.map {
             it.toSChapterInternal().apply {
-                scanlator = groupName
+                scanlators = listOf(groupName)
                 // For some chapters, api will always return current time as upload time
                 // Therefore upload times that differ too little from the current time will be ignored
                 // When the chapter is the latest chapter, use the last update time as the upload time
@@ -152,7 +152,7 @@ class PageItemDto(
         url = (this@PageItemDto.comicId?.takeIf { it != 0 } ?: this@PageItemDto.id)!!.toString()
         title = this@PageItemDto.title
         author = authors?.formatList()
-        genre = types?.formatList()
+        genres = types?.split("/")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         status = parseStatus(this@PageItemDto.status ?: "")
         thumbnailUrl = cover
     }

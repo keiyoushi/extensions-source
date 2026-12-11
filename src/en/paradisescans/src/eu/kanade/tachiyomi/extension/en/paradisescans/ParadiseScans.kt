@@ -124,7 +124,7 @@ abstract class ParadiseScans :
             description = series.description
             author = series.author
             artist = series.artist ?: series.author
-            genre = series.genres.joinToString()
+            genres = series.genres
             status = when (series.status?.lowercase()) {
                 "ongoing" -> SManga.Status.ONGOING
                 "completed" -> SManga.Status.COMPLETED

@@ -100,9 +100,9 @@ abstract class AnimeSama : KeiSource() {
     private fun SManga.populateMangaDetails(document: Document) {
         description = document.selectFirst("p#synopsisText")?.text()
 
-        genre = document.select(".genre-pill")
+        genres = document.select(".genre-pill")
             .takeIf { it.isNotEmpty() }
-            ?.joinToString { it.text() }
+            ?.map { it.text() }.orEmpty()
 
         title = document.selectFirst("h1#titreOeuvre")!!.text()
         thumbnailUrl = document.selectFirst(".oe-affiche img")?.absUrl("src")
@@ -266,7 +266,7 @@ abstract class AnimeSama : KeiSource() {
     private fun createChapter(chapterName: String, id: Int, title: String, scanlatorGroup: String, chapterUrl: HttpUrl): SChapter = SChapter.create().apply {
         name = "Chapitre $chapterName"
         setUrlWithoutDomain(chapterUrl.newBuilder().addQueryParameter("id", id.toString()).addQueryParameter("title", title).build().toString())
-        scanlator = scanlatorGroup
+        scanlators = listOf(scanlatorGroup)
     }
 
     companion object {

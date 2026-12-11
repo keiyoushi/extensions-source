@@ -69,10 +69,8 @@ class MangaDetails(
         artist = this@MangaDetails.artist?.trim()?.ifEmpty { null }
         thumbnailUrl = coverUrl?.let(::imageUrl)
         status = parseStatus(statusId)
-        genre = (listOfNotNull(originationName, DEMOGRAPHICS[demographicId]) + this@MangaDetails.genres.map { it.name } + tags.map { it.name })
+        genres = (listOfNotNull(originationName, DEMOGRAPHICS[demographicId]) + this@MangaDetails.genres.map { it.name } + tags.map { it.name })
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
         description = buildString {
             val info = listOfNotNull(
                 if (ratingCount > 0) "★ ${String.format(Locale.ROOT, "%.1f", ratingAvg)} ($ratingCount)" else null,
@@ -114,7 +112,7 @@ class ChapterItem(
             title?.trim()?.takeIf { it.isNotEmpty() }?.let { append(": ", it) }
         }
         chapterNumber = this@ChapterItem.chapterNumber.toFloat()
-        scanlator = groupNames?.trim()?.ifEmpty { null }
+        scanlators = listOfNotNull(groupNames?.trim()?.ifEmpty { null })
         dateUpload = Instant.tryParse(publishedAt)
     }
 }

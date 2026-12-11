@@ -45,7 +45,7 @@ class DetailsDto(
         thumbnailUrl = image1
         author = this@DetailsDto.author.joinToString { it.name }
         description = this@DetailsDto.description
-        genre = "${type.name}, ${tags.joinToString{ it.name }}"
+        genres = listOf(type.name) + tags.map { it.name }
         status = if (completed == 1) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }

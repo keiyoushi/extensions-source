@@ -43,7 +43,7 @@ class AlbumDto(
 
     fun toDetailsSManga() = toSManga().apply {
         author = this@AlbumDto.author.splitValues().joinToString().ifEmpty { null }
-        genre = (albumType.splitValues() + tags.splitValues()).joinToString().ifEmpty { null }
+        genres = (albumType.splitValues() + tags.splitValues())
         description = MarkdownDescription.Builder()
             .description(aiDescription)
             .field("Parodies", from.splitValues())

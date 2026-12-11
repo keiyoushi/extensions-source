@@ -102,10 +102,10 @@ abstract class Yomonga : KeiSource() {
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst(".intr-text > .intr-desc"))
                 .build()
-            genre = document.select(".tag-wrapper .tag").joinToString { it.text() }.ifEmpty { null }
+            genres = document.select(".tag-wrapper .tag").map { it.text() }
             status = when {
-                genre?.contains("連載中") == true -> SManga.Status.ONGOING
-                genre?.contains("連載終了") == true -> SManga.Status.COMPLETED
+                genres.any { "連載中" in it } -> SManga.Status.ONGOING
+                genres.any { "連載終了" in it } -> SManga.Status.COMPLETED
                 else -> SManga.Status.UNKNOWN
             }
             thumbnailUrl = document.selectFirst(".intr-thumbnail")?.absUrl("src")

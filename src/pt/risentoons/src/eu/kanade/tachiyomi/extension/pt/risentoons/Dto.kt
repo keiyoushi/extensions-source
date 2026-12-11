@@ -44,7 +44,7 @@ class MangaDto(
         thumbnailUrl = coverImage?.let { baseUrl + it }
         author = this@MangaDto.author?.takeIf { it.isNotBlank() }
         artist = this@MangaDto.artist?.takeIf { it.isNotBlank() }
-        genre = this@MangaDto.genres.joinToString()
+        genres = this@MangaDto.genres
         description = buildString {
             synopsis?.let { append(it) }
             if (alternativeNames.isNotEmpty()) {

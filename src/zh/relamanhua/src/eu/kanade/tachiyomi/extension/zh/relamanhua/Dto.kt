@@ -58,7 +58,7 @@ class ComicDto(
 
     fun toSMangaDetails() = toSManga().apply {
         author = this@ComicDto.author.joinToString { it.name }.ifEmpty { null }
-        genre = (theme + females + males).joinToString { it.name }.ifEmpty { null }
+        genres = (theme + females + males).map { it.name }
         status = when (this@ComicDto.status?.value) {
             0 -> SManga.Status.ONGOING
             1 -> SManga.Status.COMPLETED

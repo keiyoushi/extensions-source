@@ -33,7 +33,7 @@ class Post(
         val terms = embedded?.terms.orEmpty().flatten()
         fun names(taxonomy: String) = terms.filter { it.taxonomy == taxonomy }.map { Parser.unescapeEntities(it.name, false) }
         author = names("post_tag").joinToString().ifEmpty { null }
-        genre = names("category").joinToString().ifEmpty { null }
+        genres = names("category")
         description = MarkdownDescription.Builder()
             .field("Serie", names("series"))
             .build()

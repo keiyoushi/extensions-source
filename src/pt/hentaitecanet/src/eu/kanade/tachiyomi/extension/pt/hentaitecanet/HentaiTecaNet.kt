@@ -71,8 +71,8 @@ abstract class HentaiTecaNet :
         // The details image srcset stops at 386 px, og:image is the original upload
         thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("abs:content") ?: thumbnailUrl
         // Type first, the theme appends it
-        genre = (listOfNotNull(document.selectFirst(seriesTypeSelector)?.textOrNull()) + genre.orEmpty().split(", "))
-            .filter(String::isNotEmpty).distinctBy(String::lowercase).joinToString().ifEmpty { null }
+        genres = (listOfNotNull(document.selectFirst(seriesTypeSelector)?.textOrNull()) + genres)
+            .filter(String::isNotEmpty).distinctBy(String::lowercase)
 
         val votes = document.selectFirst("#countrate")?.text()?.substringBefore(' ')?.toIntOrNull()?.takeIf { it > 0 }
         val rating = document.selectFirst("#averagerate")?.text()?.toDoubleOrNull()?.takeIf { votes != null }?.let {

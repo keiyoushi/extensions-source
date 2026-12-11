@@ -256,7 +256,7 @@ abstract class Comick :
                     }
                 }
             }.trim()
-            genre = buildList {
+            genres = buildList {
                 when (data.country) {
                     "jp" -> add("Manga")
                     "cn" -> add("Manhua")
@@ -267,7 +267,7 @@ abstract class Comick :
                     "erotica" -> add("Content Rating: Erotica")
                 }
                 addAll(data.genres.map { it.genres.name })
-            }.joinToString()
+            }
         }
     }
 
@@ -303,7 +303,7 @@ abstract class Comick :
                     }
                 }
                 dateUpload = Instant.tryParse(it.createdAt)
-                scanlator = it.groups.joinToString()
+                scanlators = it.groups
             }
         }
     }

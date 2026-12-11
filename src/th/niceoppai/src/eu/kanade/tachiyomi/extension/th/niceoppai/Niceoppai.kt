@@ -103,7 +103,7 @@ abstract class Niceoppai : KeiSource() {
                 "จบแล้ว" -> SManga.Status.COMPLETED
                 else -> SManga.Status.UNKNOWN
             }
-            genre = info.select("div.series__genres a.chip--genre").joinToString { it.text() }
+            genres = info.select("div.series__genres a.chip--genre").map { it.text() }
             description = info.selectFirst("p.series__syn")?.text()
             thumbnailUrl = document.selectFirst("div.series__cover img.cover__img")?.attr("abs:src")
         }

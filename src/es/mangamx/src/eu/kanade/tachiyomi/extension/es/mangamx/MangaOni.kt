@@ -138,7 +138,7 @@ abstract class MangaOni :
                 }
             }
             artist = author
-            genre = document.select("div#categ a").joinToString(", ") { it.text() }
+            genres = document.select("div#categ a").map { it.text() }
             status = when (document.selectFirst("strong:contains(Estado) + span")?.text()) {
                 "En desarrollo" -> SManga.Status.ONGOING
                 "Finalizado" -> SManga.Status.COMPLETED

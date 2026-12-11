@@ -127,7 +127,7 @@ abstract class HentaiThai : KeiSource() {
                 .description(details.selectFirst("p.card-text"))
                 .altTitles(listOfNotNull(detailsAltTitle(document, title)))
                 .build(),
-            genre = (byCategory - ARTIST - GROUP).values.flatten().joinToString().ifEmpty { null },
+            genres = (byCategory - ARTIST - GROUP).values.flatten(),
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
         )
     }

@@ -29,7 +29,7 @@ class MangaDto(
         url = id.toString()
         title = this@MangaDto.title
         author = authorName
-        genre = keyword.replace(",", ", ")
+        genres = keyword.split(",").map { it.trim() }.filter { it.isNotEmpty() }
         status = when (mhStatus) {
             0 -> SManga.Status.ONGOING
             1 -> SManga.Status.COMPLETED

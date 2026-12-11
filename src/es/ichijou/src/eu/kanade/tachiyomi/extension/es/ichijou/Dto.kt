@@ -47,7 +47,7 @@ class WorkCard(
                 ?: workImages.firstOrNull { it.imageType.code == "cover" && it.imageUrl.isNotBlank() }
             )?.imageUrl
         description = synopsis
-        genre = (listOf(type.name) + workGenres.map { it.genre.name } + workContentWarnings.map { it.contentWarning.name }).distinct().joinToString()
+        genres = (listOf(type.name) + workGenres.map { it.genre.name } + workContentWarnings.map { it.contentWarning.name }).distinct()
         status = publicationStatus.toStatus()
     }
 }
@@ -84,7 +84,7 @@ class WorkDetails(
                 ?: workImages.firstOrNull { it.imageTypeCode == "cover" && it.imageUrl.isNotBlank() }
             )?.imageUrl
         status = publicationStatus.toStatus()
-        genre = (listOf(type.name) + genres.map { it.name } + workContentWarnings.map { it.name }).distinct().joinToString()
+        this.genres = (listOf(type.name) + genres.map { it.name } + workContentWarnings.map { it.name }).distinct()
         description = MarkdownDescription.Builder()
             .info(type.name)
             .description(synopsis)
@@ -118,10 +118,10 @@ class Joint(val scan: Scan)
 
 @Serializable
 class WorkContent(private val chapters: List<Chapter>?, private val volumes: List<Volume>?) {
-    fun toChapters(workId: String, workSlug: String, scanlator: String): List<SChapter> = (
-        chapters.orEmpty().filter { it.needLectorImages }.sortedBy { it.orderIndex }.map { it.toSChapter(workId, workSlug, scanlator) } +
+    fun toChapters(workId: String, workSlug: String, scanlators: List<String>): List<SChapter> = (
+        chapters.orEmpty().filter { it.needLectorImages }.sortedBy { it.orderIndex }.map { it.toSChapter(workId, workSlug, scanlators) } +
             volumes.orEmpty().sortedBy { it.orderIndex }.flatMap { volume ->
-                volume.chapters.filter { it.needLectorImages }.sortedBy { it.orderIndex }.map { it.toSChapter(workId, workSlug, scanlator, volume.displayNumber) }
+                volume.chapters.filter { it.needLectorImages }.sortedBy { it.orderIndex }.map { it.toSChapter(workId, workSlug, scanlators, volume.displayNumber) }
             }
         ).distinctBy { it.url }.reversed()
 }
@@ -138,7 +138,7 @@ class Chapter(
     private val createdAt: String?,
     val needLectorImages: Boolean,
 ) {
-    fun toSChapter(workId: String, workSlug: String, group: String, volume: String? = null) = SChapter.create().apply {
+    fun toSChapter(workId: String, workSlug: String, groups: List<String>, volume: String? = null) = SChapter.create().apply {
         url = id.toString()
         memo = buildJsonObject {
             put("workId", workId)
@@ -146,7 +146,7 @@ class Chapter(
             put("slug", Normalizer.normalize(title.lowercase(), Normalizer.Form.NFD).replace(accents, "").replace(nonAlphanumeric, "-").trim('-'))
         }
         name = listOfNotNull(volume?.let { "Vol. $it" }, "Cap. $displayNumber", title).joinToString(" - ")
-        scanlator = group.takeIf { it.isNotBlank() }
+        scanlators = groups
         dateUpload = Instant.tryParse(createdAt)
         chapterNumber = displayNumber.toFloatOrNull() ?: -1f
     }

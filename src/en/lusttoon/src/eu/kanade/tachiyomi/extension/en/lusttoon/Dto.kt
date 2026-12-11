@@ -58,7 +58,7 @@ class SerieDto(
             "pausado", "hiatus", "paused" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
-        genre = genders?.joinToString { it.name }?.takeIf { it.isNotBlank() }
+        genres = genders?.map { it.name }.orEmpty()
         initialized = true
     }
 }

@@ -40,18 +40,16 @@ abstract class ToonTop : MangaKSource() {
         // The theme reads the details from the page's embedded JSON, rating line included.
         // A work whose genre list is empty there still lists its genres as page links.
         val details = update.manga()
-        if (details.genre.isNullOrBlank()) {
-            details.genre = fetchPageGenres(getMangaUrl(manga))
+        if (details.genres.isEmpty()) {
+            details.genres = fetchPageGenres(getMangaUrl(manga))
         }
         return SMangaUpdate(details, update.chapters())
     }
 
-    private suspend fun fetchPageGenres(url: String): String? = client.get(url, Fetch.DOCUMENT)
+    private suspend fun fetchPageGenres(url: String): List<String> = client.get(url, Fetch.DOCUMENT)
         .asJsoup()
         .select("a[href^=/genres/]")
         .map { it.text().trim() }
         .filter { it.isNotEmpty() }
         .distinct()
-        .joinToString(", ")
-        .ifEmpty { null }
 }

@@ -28,10 +28,10 @@ class Series(
         } else {
             coverImage
         }
-        genre = buildList {
+        genres = buildList {
             add(type)
             this@Series.genre?.split(",")?.let(::addAll)
-        }.joinToString()
+        }
         status = when (this@Series.status.lowercase()) {
             "en emisión" -> SManga.Status.ONGOING
             "finalizado" -> SManga.Status.COMPLETED

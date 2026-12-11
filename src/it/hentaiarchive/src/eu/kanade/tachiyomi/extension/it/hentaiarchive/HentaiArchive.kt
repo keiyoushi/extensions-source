@@ -121,7 +121,7 @@ abstract class HentaiArchive : KeiSource() {
     private fun Document.parseMangaDetails(mangaUrl: String) = SManga.create().apply {
         url = mangaUrl
         title = selectFirst("h1.title-post")!!.text()
-        genre = select("p.single-post__cats a").joinToString { it.text() }.ifEmpty { null }
+        genres = select("p.single-post__cats a").map { it.text() }
         description = selectFirst(".synopsis__text")?.text()
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

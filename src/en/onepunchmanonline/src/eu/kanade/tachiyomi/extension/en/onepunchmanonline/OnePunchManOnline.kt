@@ -18,7 +18,7 @@ abstract class OnePunchManOnline : SoloManga() {
         author = "ONE"
         artist = "Murata Yusuke"
         status = SManga.Status.ONGOING
-        genre = "Action, Comedy, Superhero, Seinen"
+        genres = listOf("Action", "Comedy", "Superhero", "Seinen")
         description = "One-Punch Man is a superhero who has trained so hard that his hair has fallen out, and who can overcome any enemy with one punch."
     }
 

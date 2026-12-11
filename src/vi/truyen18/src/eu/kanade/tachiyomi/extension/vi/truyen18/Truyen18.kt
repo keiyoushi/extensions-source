@@ -143,19 +143,15 @@ abstract class Truyen18 : KeiSource() {
         thumbnailUrl = document.selectFirst("main img[alt][src]")?.extractImageUrl()
         author = findInfoValue(document, "Tác giả")
         status = parseStatus(findInfoValue(document, "Trạng thái"))
-        genre = parseGenres(document)
+        genres = parseGenres(document)
         description = document.select("main p")
             .firstOrNull { it.text().startsWith("Nội dung cập nhật") }
             ?.text()
     }
 
-    private fun parseGenres(document: Document): String? {
-        val genres = document.select("main a[href*='/category/'], main a[href*='/tag/']")
-            .map(Element::text)
-            .distinct()
-
-        return genres.takeIf { it.isNotEmpty() }?.joinToString()
-    }
+    private fun parseGenres(document: Document): List<String> = document.select("main a[href*='/category/'], main a[href*='/tag/']")
+        .map(Element::text)
+        .distinct()
 
     private fun findInfoValue(document: Document, label: String): String? {
         val infoRow = document.select("main span")

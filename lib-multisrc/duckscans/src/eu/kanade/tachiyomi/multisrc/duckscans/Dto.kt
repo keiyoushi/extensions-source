@@ -50,7 +50,7 @@ class SeriesDto(
     fun toSMangaDetails(baseUrl: HttpUrl) = toSManga(baseUrl).apply {
         author = this@SeriesDto.author.toPerson()
         artist = this@SeriesDto.artist.toPerson()
-        genre = (listOfNotNull(type) + this@SeriesDto.genre).distinct().joinToString().ifEmpty { null }
+        genres = (listOfNotNull(type) + this@SeriesDto.genre).distinct()
         status = when (this@SeriesDto.status?.lowercase()) {
             "devam ediyor", "güncel", "ongoing" -> SManga.Status.ONGOING
             "tamamlandı" -> SManga.Status.COMPLETED

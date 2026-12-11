@@ -160,7 +160,7 @@ abstract class TeamX : KeiSource() {
         }
         description = desc
 
-        genre = document.select("div.review-author-info a").joinToString { it.text() }
+        genres = document.select("div.review-author-info a").map { it.text() }
         thumbnailUrl = document.selectFirst("div.text-right img")?.absUrl("src")
         status = document.selectFirst(".full-list-info > small:first-child:contains(الحالة) + small")
             ?.text().toStatus()

@@ -123,7 +123,7 @@ abstract class TheManga : KeiSource() {
 
         document.meta("Type")?.takeIf { it.isNotBlank() }?.let(genres::add)
 
-        genre = genres.joinToString()
+        this.genres = genres
     }
 
     // ============================== Chapters ==============================

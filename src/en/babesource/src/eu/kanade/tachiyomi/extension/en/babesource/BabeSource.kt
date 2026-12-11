@@ -147,8 +147,8 @@ abstract class BabeSource : KeiSource() {
             title = document.selectFirst("title")!!.text().substringBeforeLast(" | ")
             author = models.joinToString { it.first }.ifEmpty { null }
             artist = paysiteName
-            genre = (aside.select(".aside-setting__chapter--categories a") + aside.select("a.aside-setting__category-link"))
-                .map { it.text() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.joinToString().ifEmpty { null }
+            genres = (aside.select(".aside-setting__chapter--categories a") + aside.select("a.aside-setting__category-link"))
+                .map { it.text() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
             description = MarkdownDescription.Builder()
                 .info(
                     aside.selectFirst("progress")?.attr("value")?.let { "$it% liked" },

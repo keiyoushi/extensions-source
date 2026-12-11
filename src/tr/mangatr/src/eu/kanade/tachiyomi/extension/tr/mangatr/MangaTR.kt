@@ -171,7 +171,7 @@ abstract class MangaTR : KeiSource() {
             thumbnailUrl = selectFirst(".poster-card__image")?.absUrl("src"),
             author = infoRow("Yazar"),
             artist = infoRow("Sanatçı"),
-            genre = select(".bento-hero-genres a").joinToString { it.text() }.ifEmpty { null },
+            genres = select(".bento-hero-genres a").map { it.text() },
             description = MarkdownDescription.Builder()
                 .description(selectFirst("#manga-desc-content"))
                 .field("Alternatif İsimler", selectFirst("h1.bento-hero-title + div:not(.bento-hero-meta)")?.textOrNull())
@@ -223,12 +223,10 @@ abstract class MangaTR : KeiSource() {
         name = listOfNotNull(number?.let { "Bölüm $it" }, subtitle).joinToString(" - ").ifEmpty { link.text() }
         dateUpload = parseRelativeDate(element.selectFirst(".bento-ep-meta-time")?.text())
         // Green dropdown entries are the translation groups, purple ones the uploading member
-        scanlator = element.select(".chapter-dropdown-content .dropdown-item-yesil")
+        scanlators = element.select(".chapter-dropdown-content .dropdown-item-yesil")
             .map { it.text() }
             .ifEmpty { listOfNotNull(element.selectFirst(".chapter-dropdown-group-name")?.textOrNull()) }
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

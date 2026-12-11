@@ -140,7 +140,7 @@ abstract class HeavenManga : KeiSource() {
         return SManga.create().apply {
             title = manga.title
             document.select("div.tab-summary").let { info ->
-                genre = info.select("div.genres-content a").joinToString { it.text() }
+                genres = info.select("div.genres-content a").map { it.text() }
                 thumbnailUrl = info.select("div.summary_image img").attr("abs:data-src")
             }
             description = document.select("div.description-summary p").text()

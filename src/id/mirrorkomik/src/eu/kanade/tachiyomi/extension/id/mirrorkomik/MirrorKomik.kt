@@ -133,10 +133,10 @@ abstract class MirrorKomik : KeiSource() {
         thumbnailUrl = document.selectFirst(".thumb img")?.imgUrl()
         description = document.selectFirst(".entry-content[itemprop=description]")?.textOrNull()
         author = document.selectFirst(".fmed:has(b:contains(Author)) span")?.textOrNull()
-        genre = buildList {
+        genres = buildList {
             document.select(".mgen a").mapTo(this) { it.text() }
             document.selectFirst(".tsinfo .imptdt:contains(Type) a")?.textOrNull()?.let(::add)
-        }.joinToString()
+        }
         status = when (document.selectFirst(".tsinfo .imptdt:contains(Status) i")?.text()?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

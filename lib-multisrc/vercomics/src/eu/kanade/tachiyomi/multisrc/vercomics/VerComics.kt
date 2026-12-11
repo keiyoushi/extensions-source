@@ -120,7 +120,7 @@ abstract class VerComics : KeiSource() {
                     status = SManga.Status.COMPLETED
                     updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
                     val genreList = document.select(genreSelector)
-                    genre = genreList.joinToString { genre ->
+                    genres = genreList.map { genre ->
                         val text = genre.text().removePrefix("#").replaceFirstChar { it.uppercase() }
                         val slug = genre.attr("href").substringAfter("$baseUrl/$genreSuffix/").removeSuffix("/")
                         val newPair = Pair(text, slug)

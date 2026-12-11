@@ -81,8 +81,8 @@ abstract class KomikIndo : KeiSource() {
         thumbnailUrl = document.selectFirst(".thumb img")?.imgAttr()?.substringBefore("?")
         author = document.info("Author", "Pengarang")
         artist = document.info("Artis", "Ilustrator")
-        genre = document.select(".infox .genre-info a, .infox .spe span:has(> b:matchesOwn(^(Grafis|Tema|Konten|Jenis Komik):)) a")
-            .joinToString { it.text() }
+        genres = document.select(".infox .genre-info a, .infox .spe span:has(> b:matchesOwn(^(Grafis|Tema|Konten|Jenis Komik):)) a")
+            .map { it.text() }
         status = parseStatus(document.info("Status"))
         description = MarkdownDescription.Builder()
             .description(document.select("div.desc > .entry-content-single p").text().substringAfter("bercerita tentang "))

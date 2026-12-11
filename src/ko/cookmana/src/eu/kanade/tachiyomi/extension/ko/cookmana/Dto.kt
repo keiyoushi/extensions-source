@@ -28,7 +28,7 @@ class ListItemDto(
         title = this@ListItemDto.title
         thumbnailUrl = this@ListItemDto.src.toAbsoluteUrl()
         author = this@ListItemDto.author
-        genre = this@ListItemDto.tags.toGenres()
+        genres = this@ListItemDto.tags.toGenres()
     }
 }
 
@@ -55,7 +55,7 @@ class SearchItemDto(
         title = this@SearchItemDto.title
         thumbnailUrl = "$COVER_HOST/data/toon_category/${this@SearchItemDto.id}.webp"
         author = this@SearchItemDto.author
-        genre = this@SearchItemDto.tags.toGenres()
+        genres = this@SearchItemDto.tags.toGenres()
     }
 }
 
@@ -99,4 +99,4 @@ private val SEOUL = ZoneId.of("Asia/Seoul")
 
 fun String?.toAbsoluteUrl(): String? = this?.let { if (it.startsWith("//")) "https:$it" else it }
 
-private fun String?.toGenres(): String? = this?.split(",")?.joinToString { it.trim() }?.ifEmpty { null }
+private fun String?.toGenres(): List<String> = this?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()

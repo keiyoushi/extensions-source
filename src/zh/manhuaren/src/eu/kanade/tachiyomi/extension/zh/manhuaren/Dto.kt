@@ -83,7 +83,7 @@ class MangaDetailDto(
         manga.title = mangaName
         manga.thumbnailUrl = thumbnail
         manga.author = mangaAuthors.joinToString()
-        manga.genre = mangaTheme.replace(" ", ", ")
+        manga.genres = mangaTheme.split(" ").filter { it.isNotEmpty() }
         manga.status = when (mangaIsOver) {
             1 -> SManga.Status.COMPLETED
             0 -> SManga.Status.ONGOING

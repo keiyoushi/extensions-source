@@ -120,7 +120,7 @@ abstract class FastScan : KeiSource() {
         setUrlWithoutDomain(manga.url)
         title = document.selectFirst(".book_detail .book_other h1")!!.text()
         author = document.selectFirst("P:contains(Tác giả) + p")?.text()
-        genre = document.select(".book_other ul.list01 a").joinToString { it.text() }
+        genres = document.select(".book_other ul.list01 a").map { it.text() }
         description = document.select(".story-detail-info")
             .joinToString("\n\n") { container ->
                 val blocks = container.select("p")

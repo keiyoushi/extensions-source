@@ -109,7 +109,7 @@ abstract class Rule34Comic : KeiSource() {
             // The site files albums without a known artist under its unknown-artist page
             artist = rows["Artists"]?.select("a:not([href$=/unknown-artist/])")?.joinToString { it.ownText() }?.ifEmpty { null }
             author = artist
-            genre = rows["Tags"]?.select("a.tag_item")?.joinToString { it.ownText() }?.ifEmpty { null }
+            genres = rows["Tags"]?.select("a.tag_item")?.map { it.ownText() }.orEmpty()
             description = MarkdownDescription.Builder()
                 .info(rows["Pages"]?.text()?.let { "$it pages" })
                 .field("Categories", rows["Categories"]?.select("a")?.map { it.ownText() }.orEmpty())

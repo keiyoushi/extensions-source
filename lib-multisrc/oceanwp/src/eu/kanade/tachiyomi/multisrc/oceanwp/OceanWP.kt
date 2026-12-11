@@ -111,7 +111,7 @@ abstract class OceanWP : KeiSource() {
         val content = document.selectFirst("div#content") ?: document
         title = content.selectFirst(".entry-title")!!.text()
         description = content.selectFirst("div.entry-content")?.text()
-        genre = content.select("li.meta-cat a, li.meta-category a").joinToString { it.text() }
+        genres = content.select("li.meta-cat a, li.meta-category a").map { it.text() }
         thumbnailUrl = content.selectFirst("div.thumbnail img")?.absUrl("src")
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         status = SManga.Status.COMPLETED

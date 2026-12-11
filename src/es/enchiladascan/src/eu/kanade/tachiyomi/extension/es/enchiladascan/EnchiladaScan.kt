@@ -67,7 +67,7 @@ abstract class EnchiladaScan : KeiSource() {
             thumbnailUrl = container.selectFirst(".manga-cover img")!!.attr("abs:src")
             author = container.selectFirst(".manga-meta-list > li:contains(Autor)")?.ownText()
             artist = container.selectFirst(".manga-meta-list > li:contains(Arte)")?.ownText()
-            genre = container.selectFirst(".manga-meta-list > li:contains(Género)")?.ownText()
+            genres = container.selectFirst(".manga-meta-list > li:contains(Género)")?.ownText()?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
             status = parseStatus(container.selectFirst(".manga-meta-list > li:contains(Estado)")?.ownText())
             description = container.selectFirst(".manga-sinopsis")?.text()
         }

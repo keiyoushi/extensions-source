@@ -108,11 +108,7 @@ abstract class Mitaku : KeiSource() {
         title = article.selectFirst("h1")?.text()?.takeIf { it.isNotBlank() }
             ?: throw Exception("Title is mandatory")
         setUrlWithoutDomain(document.location())
-        val categoryGenres = article.select("span.cat-links a").joinToString { it.text() }
-        val tagGenres = article.select("span.tag-links a").joinToString { it.text() }
-        genre = listOf(categoryGenres, tagGenres)
-            .filter { it.isNotEmpty() }
-            .joinToString()
+        genres = article.select("span.cat-links a, span.tag-links a").map { it.text() }
 
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

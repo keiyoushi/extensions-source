@@ -65,11 +65,11 @@ class CompleteMangaDto(
         thumbnailUrl = "$imageUrl/$posterId"
         url = id // old format: "$baseUrl/book/$id"
         description = this@CompleteMangaDto.description
-        genre = buildList {
+        genres = buildList {
             adult?.takeIf { it == "18+" }?.let { add(it) }
             add(type)
             addAll(genresAndTags.orEmpty())
-        }.joinToString()
+        }
         artist = artists?.joinToString()
         author = authors?.joinToString()
         status = when (titleStatus.orEmpty()) {

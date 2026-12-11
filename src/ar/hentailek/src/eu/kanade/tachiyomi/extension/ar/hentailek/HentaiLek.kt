@@ -110,7 +110,7 @@ abstract class HentaiLek : KeiSource() {
             "مكتملة" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
-        genre = (genres() + listOfNotNull(info("النوع"))).joinToString(", ")
+        genres = (genres() + listOfNotNull(info("النوع")))
         initialized = true
     }
 

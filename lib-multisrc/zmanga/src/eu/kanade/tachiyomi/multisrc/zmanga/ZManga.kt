@@ -164,12 +164,12 @@ abstract class ZManga : KeiSource() {
         artist = document.select(".series-infolist li:contains(Artist) span").text()
         status = parseStatus(document.select(".series-infoz .status").firstOrNull()?.ownText())
         description = document.select("div.series-synops").text()
-        genre = document.select("div.series-genres a").joinToString { it.text() }
+        genres = document.select("div.series-genres a").map { it.text() }
 
         // add series type(manga/manhwa/manhua/other) thinggy to genre
         document.select(seriesTypeSelector).firstOrNull()?.ownText()?.let {
-            if (it.isNotEmpty() && it != "-" && genre?.contains(it, true) != true) {
-                genre = if (genre.isNullOrEmpty()) it else "$genre, $it"
+            if (it.isNotEmpty() && it != "-" && genres.none { genre -> genre.contains(it, true) }) {
+                genres = genres + it
             }
         }
 

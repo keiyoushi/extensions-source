@@ -531,7 +531,7 @@ abstract class XCOMIC :
 
     private fun disambiguateEditionLabels(chapters: List<SChapter>): List<SChapter> {
         val chapterLabels = chapters.mapNotNull { chapter ->
-            val label = chapter.scanlator.normalizeEditionLabel() ?: chapter.uploader().normalizeEditionLabel()
+            val label = chapter.scanlators.firstOrNull().normalizeEditionLabel() ?: chapter.uploader().normalizeEditionLabel()
             val comicId = chapter.comicId()
             if (label == null || comicId == null) null else Triple(chapter, label, comicId)
         }
@@ -541,13 +541,15 @@ abstract class XCOMIC :
             .filterValues { it.isNotEmpty() }
 
         return chapters.onEach { chapter ->
-            val label = chapter.scanlator.normalizeEditionLabel() ?: chapter.uploader().normalizeEditionLabel()
+            val label = chapter.scanlators.firstOrNull().normalizeEditionLabel() ?: chapter.uploader().normalizeEditionLabel()
             val comicId = chapter.comicId()
-            chapter.scanlator = when {
-                label == null -> null
-                comicId != null && comicId in collidingEditions[label.lowercase()].orEmpty() -> "$label [$comicId]"
-                else -> label
-            }
+            chapter.scanlators = listOfNotNull(
+                when {
+                    label == null -> null
+                    comicId != null && comicId in collidingEditions[label.lowercase()].orEmpty() -> "$label [$comicId]"
+                    else -> label
+                },
+            )
         }
     }
 
@@ -596,13 +598,13 @@ abstract class XCOMIC :
             chapters
         } else {
             chapters.filter { chapter ->
-                val label = chapter.scanlator.normalizeEditionLabel()?.lowercase() ?: return@filter false
+                val label = chapter.scanlators.firstOrNull().normalizeEditionLabel()?.lowercase() ?: return@filter false
                 label in includedEditions || includedEditions.any { base -> label.startsWith("$base [") }
             }
         }
 
         return if (isGroupByEdition()) {
-            filtered.sortedWith(compareBy<SChapter> { it.scanlator?.lowercase().orEmpty() }.thenByDescending { it.chapterNumber })
+            filtered.sortedWith(compareBy<SChapter> { it.scanlators.firstOrNull()?.lowercase().orEmpty() }.thenByDescending { it.chapterNumber })
         } else {
             filtered.sortedByDescending { it.chapterNumber }
         }

@@ -111,7 +111,7 @@ abstract class QuadrinhosDeSexo : KeiSource() {
     private fun Document.toSManga(slug: String) = SManga.create().apply {
         url = slug
         title = selectFirst(".cn-article h1")!!.text()
-        genre = select(".cn-links a.cat").joinToString { it.text() }.ifEmpty { null }
+        genres = select(".cn-links a.cat").map { it.text() }
         description = select(".cn-texts > p").map { it.text() }
             .filter { it.isNotEmpty() }
             .joinToString("\n\n")

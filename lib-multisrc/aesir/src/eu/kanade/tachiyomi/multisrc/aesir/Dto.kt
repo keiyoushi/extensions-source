@@ -54,9 +54,7 @@ class ComicDto(
             .field("Year", year?.toString())
             .altTitles(this@ComicDto.altTitles)
             .build()
-        genre = (listOfNotNull(type?.lowercase()?.replaceFirstChar(Char::uppercase)) + this@ComicDto.genres.map { it.name })
-            .joinToString()
-            .ifEmpty { null }
+        genres = (listOfNotNull(type?.lowercase()?.replaceFirstChar(Char::uppercase)) + this@ComicDto.genres.map { it.name })
         status = when (this@ComicDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
             "END" -> SManga.Status.COMPLETED

@@ -107,7 +107,7 @@ abstract class ComicFesta :
         title = document.selectFirst("h1[class*='titleName']")!!.text()
         author = document.select("a[href*='/authors/']").joinToString { it.text() }
         description = document.selectFirst("div[class*='description']")?.text()
-        genre = document.select("[class*='outlineTag'] a").joinToString { it.text() }
+        genres = document.select("[class*='outlineTag'] a").map { it.text() }
         thumbnailUrl = document.selectFirst("img[class*='thumbnail']")?.absUrl("src")
         val statusText = document.select("[class*='latest-package-num-display']").text()
         status = if (statusText.contains("完結")) SManga.Status.COMPLETED else SManga.Status.ONGOING

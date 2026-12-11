@@ -119,7 +119,7 @@ abstract class MonoManga : KeiSource() {
                 },
             )
         }
-        genre = tags.joinToString()
+        genres = tags
 
         status = when (dto.manga.status?.lowercase(Locale.ROOT)) {
             "ongoing" -> SManga.Status.ONGOING

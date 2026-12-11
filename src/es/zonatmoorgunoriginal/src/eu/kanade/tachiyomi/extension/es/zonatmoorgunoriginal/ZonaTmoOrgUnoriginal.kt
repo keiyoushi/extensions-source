@@ -216,11 +216,9 @@ abstract class ZonaTmoOrgUnoriginal : KeiSource() {
         thumbnailUrl = document.selectFirst(".zt-hd__cover img")?.absUrl("src")
         author = document.select(".zt-hd__facts a[href*=filter_by=author]").joinToString { it.text() }.ifEmpty { null }
         artist = document.select(".zt-hd__facts a[href*=filter_by=artist]").joinToString { it.text() }.ifEmpty { null }
-        genre = document.select(".zt-hd__kicker > :not(.zt-hd__state), a.zt-hd__genre")
+        genres = document.select(".zt-hd__kicker > :not(.zt-hd__state), a.zt-hd__genre")
             .map { element -> element.text().replaceFirstChar { it.uppercase() } }
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
         status = when {
             document.selectFirst(".zt-hd__state--publishing") != null -> SManga.Status.ONGOING
             document.selectFirst(".zt-hd__state--ended") != null -> SManga.Status.COMPLETED
@@ -252,7 +250,7 @@ abstract class ZonaTmoOrgUnoriginal : KeiSource() {
                 SChapter.create().apply {
                     setUrlWithoutDomain(link.absUrl("href"))
                     name = "Capítulo $numberText"
-                    scanlator = link.parent()?.selectFirst("a[href*=/groups/]")?.text()
+                    scanlators = listOfNotNull(link.parent()?.selectFirst("a[href*=/groups/]")?.text())
                     dateUpload = date
                 }
             }

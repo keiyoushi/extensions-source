@@ -78,7 +78,7 @@ class MangaDetailsDto(
         title = nome
         thumbnailUrl = coverUrl(id, imagem)
         description = descriptionMarkdown()
-        genre = tags.joinToString { it.nome }
+        genres = tags.map { it.nome }
         this.status = when (this@MangaDetailsDto.status?.lowercase()) {
             "em_lancamento" -> SManga.Status.ONGOING
             "finalizado" -> SManga.Status.COMPLETED

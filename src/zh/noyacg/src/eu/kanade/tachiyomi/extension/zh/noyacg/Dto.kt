@@ -65,7 +65,7 @@ class MangaDto(
         m.title = name
         m.author = author.formatAuthors()
         m.description = formatDescription()
-        m.genre = pTag?.replace(" ", ", ") ?: tags?.joinToString()
+        m.genres = pTag?.split(" ")?.filter { it.isNotEmpty() } ?: tags.orEmpty()
         m.status = if (mode == 0 || status == 1) SManga.Status.COMPLETED else SManga.Status.ONGOING
         m.thumbnailUrl = "$imgBaseUrl/$id/m1.webp"
         m.initialized = mode == 0 || description.isNotEmpty()
@@ -93,7 +93,7 @@ class RecommendMangaDto(
         m.url = id.toString()
         m.title = name
         m.author = author.formatAuthors()
-        m.genre = tags.replace(" ", ", ")
+        m.genres = tags.split(" ").filter { it.isNotEmpty() }
         m.status = if (!mode || status) SManga.Status.COMPLETED else SManga.Status.ONGOING
         m.thumbnailUrl = "$imgBaseUrl/$id/m1.webp"
         m.initialized = !mode

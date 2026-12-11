@@ -108,7 +108,7 @@ abstract class Ikanmh : KeiSource() {
         thumbnailUrl = selectFirst(".detail-main-cover img")?.attr("data-original")
             ?.ifEmpty { null }
         description = selectFirst("p.detail-desc")?.text()
-        genre = select("p.detail-main-info-class a").joinToString { it.text() }
+        genres = select("p.detail-main-info-class a").map { it.text() }
         author = select("p.detail-main-info-author")
             .firstOrNull { it.ownText().startsWith("作者") }
             ?.selectFirst("a")

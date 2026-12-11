@@ -118,7 +118,7 @@ abstract class Instahentai : KeiSource() {
         title = info.selectFirst("h1.titulo_serie")!!.text()
         author = info.select("a[href*=/autor/]").joinToString { it.text() }.ifEmpty { null }
         artist = info.select("a[href*=/arte/]").joinToString { it.text() }.ifEmpty { null }
-        genre = info.select("a[href*=/categoria/], a[href*=/generos/]").joinToString { it.text() }.ifEmpty { null }
+        genres = info.select("a[href*=/categoria/], a[href*=/generos/]").map { it.text() }
         description = info.selectFirst("#textDiv")?.textOrNull()
         thumbnailUrl = selectFirst(".sheader_content .poster img")?.imageUrl()
     }

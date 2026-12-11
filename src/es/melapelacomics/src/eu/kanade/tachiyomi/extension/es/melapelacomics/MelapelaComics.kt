@@ -122,11 +122,9 @@ abstract class MelapelaComics : KeiSource() {
     private fun parseDetails(document: Document) = SManga.create().apply {
         title = document.selectFirst("$POST_SELECTOR h2.item-title")!!.text()
         thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
-        genre = document.select("$POST_SELECTOR .post-category a, .item-tags a[rel=tag]")
+        genres = document.select("$POST_SELECTOR .post-category a, .item-tags a[rel=tag]")
             .map { it.text() }
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }

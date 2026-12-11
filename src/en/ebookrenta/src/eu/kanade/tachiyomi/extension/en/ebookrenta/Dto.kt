@@ -26,7 +26,7 @@ class SeriesItem(
         url = seriesId
         title = seriesName
         author = this@SeriesItem.author.takeIf { it.isNotEmpty() }?.joinToString()
-        genre = genreMain.takeIf { it.isNotEmpty() }?.joinToString { it.replace('_', ' ') }
+        genres = genreMain.map { it.replace('_', ' ') }
         status = if (isCompleted) SManga.Status.COMPLETED else SManga.Status.ONGOING
         description = MarkdownDescription.Builder()
             .description(seriesDesc?.let { Jsoup.parseBodyFragment(it).body() })

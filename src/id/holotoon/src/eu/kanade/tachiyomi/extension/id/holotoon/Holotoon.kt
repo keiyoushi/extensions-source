@@ -224,7 +224,7 @@ abstract class Holotoon : KeiSource() {
             this.title = title
             author = AUTHOR_REGEX.find(metadata)?.groupValues?.getOrNull(1)?.trim()?.takeIf(String::isNotBlank)
             artist = ARTIST_REGEX.find(metadata)?.groupValues?.getOrNull(1)?.trim()?.takeIf(String::isNotBlank)
-            genre = genreElements.map { it.text().trim() }.filter(String::isNotBlank).distinct().joinToString()
+            genres = genreElements.map { it.text() }.filter(String::isNotBlank).distinct()
             this.description = description
             status = parseStatus(detailsRoot ?: document)
             thumbnailUrl = document.select("img")

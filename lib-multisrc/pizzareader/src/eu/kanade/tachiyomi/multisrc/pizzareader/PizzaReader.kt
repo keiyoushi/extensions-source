@@ -68,7 +68,7 @@ abstract class PizzaReader : KeiSource() {
             author = comic.author
             artist = comic.artist
             description = comic.description
-            genre = comic.genres.joinToString(", ") { it.name }
+            genres = comic.genres.map { it.name }
             status = comic.status?.toStatus() ?: SManga.Status.UNKNOWN
             thumbnailUrl = comic.thumbnail
         }
@@ -83,8 +83,8 @@ abstract class PizzaReader : KeiSource() {
         chapterNumber = (chapter.chapter ?: -1).toFloat() +
             ("0." + (chapter.subchapter?.toString() ?: "0")).toFloat()
         dateUpload = chapter.publishedOn.toDate()
-        scanlator = chapter.teams.filterNotNull()
-            .joinToString(" & ") { it.name }
+        scanlators = chapter.teams.filterNotNull()
+            .map { it.name }
         url = chapter.url
     }
 

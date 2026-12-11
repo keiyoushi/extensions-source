@@ -89,7 +89,7 @@ class MangaDetailsDto(
         val parsedGenres = this@MangaDetailsDto.genres?.parseAs<List<String>>() ?: emptyList()
         val parsedTags = tags?.parseAs<List<String>>() ?: emptyList()
         val typeName = type?.replaceFirstChar { it.uppercase() }
-        genre = (listOfNotNull(typeName) + parsedGenres + parsedTags).filter { it.isNotEmpty() }.joinToString()
+        genres = (listOfNotNull(typeName) + parsedGenres + parsedTags).filter { it.isNotEmpty() }
 
         this.status = when (this@MangaDetailsDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
@@ -122,7 +122,7 @@ class ChapterDto(
         name = parts.joinToString(" — ")
         if (name.isEmpty()) name = "Chapter"
 
-        scanlator = sourceGroupName ?: source
+        scanlators = listOfNotNull(sourceGroupName ?: source)
         dateUpload = Instant.tryParse(publishedAt)
     }
 }

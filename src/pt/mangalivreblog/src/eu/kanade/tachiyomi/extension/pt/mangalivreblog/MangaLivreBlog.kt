@@ -107,7 +107,7 @@ abstract class MangaLivreBlog : KeiSource() {
             title = document.selectFirst("h1.manga-title")!!.text()
             document.selectFirst(".manga-cover img")?.attr("abs:src")?.let { thumbnailUrl = it }
             description = document.selectFirst(".synopsis-content")?.text()
-            genre = document.select(".manga-tags a").joinToString { it.text() }
+            genres = document.select(".manga-tags a").map { it.text() }
 
             document.select(".manga-meta-item").forEach { item ->
                 val label = item.selectFirst(".meta-label")?.text() ?: return@forEach

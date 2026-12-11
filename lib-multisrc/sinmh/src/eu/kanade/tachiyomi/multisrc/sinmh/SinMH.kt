@@ -134,7 +134,7 @@ abstract class SinMH : KeiSource() {
             "已完结" in links -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
-        genre = links.filter { it != "连载中" && it != "已完结" }.distinct().joinToString()
+        genres = links.filter { it != "连载中" && it != "已完结" }.distinct()
         description = (document.selectFirst("#full-des") ?: document.selectFirst("#simple-des"))?.text()?.removePrefix("介绍:")
         thumbnailUrl = document.selectFirst("#Cover img")?.absUrl("src")
     }

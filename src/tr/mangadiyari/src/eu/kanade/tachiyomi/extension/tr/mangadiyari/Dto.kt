@@ -47,10 +47,10 @@ class SeriesDto(
         thumbnailUrl = coverUrl?.let { baseUrl.resolveImage(it) }
         author = this@SeriesDto.author
         artist = this@SeriesDto.artist
-        genre = buildList {
+        genres = buildList {
             type?.let { add(it.replaceFirstChar(Char::uppercase)) }
             addAll(this@SeriesDto.genres)
-        }.joinToString().ifBlank { null }
+        }
         description = buildString {
             this@SeriesDto.description?.let {
                 append(Jsoup.parseBodyFragment(it).wholeText().replace(PARAGRAPH_GAP, "\n\n").trim())

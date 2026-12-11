@@ -129,7 +129,7 @@ internal fun SeriesDetail.toSManga(): SManga = SManga.create().apply {
     status = parseStatus(this@toSManga.status)
     author = authors.takeIf(List<NameId>::isNotEmpty)?.joinToString { it.name }
     artist = artists.takeIf(List<NameId>::isNotEmpty)?.joinToString { it.name }
-    genre = this@toSManga.genres.takeIf(List<Genre>::isNotEmpty)?.joinToString { it.name }
+    genres = this@toSManga.genres.takeIf(List<Genre>::isNotEmpty)?.map { it.name }.orEmpty()
     description = buildString {
         synopsis?.takeIf(String::isNotBlank)?.let { append(it) }
         type?.takeIf(String::isNotBlank)?.let {

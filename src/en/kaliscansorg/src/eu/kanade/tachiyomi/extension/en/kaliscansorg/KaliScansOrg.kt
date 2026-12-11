@@ -117,9 +117,9 @@ abstract class KaliScansOrg : KeiSource() {
         title = info.selectFirst(".name h1")!!.text()
         thumbnailUrl = info.selectFirst("#cover img")?.attrOrNull("abs:data-src")
         author = info.selectFirst(".meta p:has(strong:contains(Authors)) span")?.textOrNull()
-        genre = info.select(".meta p:has(strong:contains(Genres)) a")
+        genres = info.select(".meta p:has(strong:contains(Genres)) a")
             .takeIf { it.isNotEmpty() }
-            ?.joinToString { it.text().trimEnd(',', ' ') }
+            ?.map { it.text().trimEnd(',', ' ') }.orEmpty()
         status = when (info.selectFirst(".meta p:has(strong:contains(Status)) span")?.text()?.lowercase()) {
             "ongoing", "publishing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

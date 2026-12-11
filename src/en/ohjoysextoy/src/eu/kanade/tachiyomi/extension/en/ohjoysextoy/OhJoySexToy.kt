@@ -92,9 +92,8 @@ abstract class OhJoySexToy : KeiSource() {
             title = ogTitle.substringBefore(" by")
             author = ogTitle.substringAfter("by ", "").takeIf { it.isNotEmpty() }
             description = parseDescription(document)
-            genre = document.select("meta[property=\"article:section\"]:not(:first-of-type)")
+            genres = document.select("meta[property=\"article:section\"]:not(:first-of-type)")
                 .eachAttr("content")
-                .joinToString()
             status = SManga.Status.COMPLETED
             thumbnailUrl = document.selectFirst("meta[property=\"og:image\"]")?.absUrl("content")
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
@@ -103,7 +102,7 @@ abstract class OhJoySexToy : KeiSource() {
 
         val chapter = SChapter.create().apply {
             name = document.title()
-            scanlator = document.selectFirst(".post-author a")?.text()
+            scanlators = listOfNotNull(document.selectFirst(".post-author a")?.text())
             dateUpload = dateFormat.tryParseDate(document.selectFirst(".post-date")?.text())
             setUrlWithoutDomain(document.location())
         }

@@ -128,10 +128,8 @@ abstract class Ososedki : KeiSource() {
             artist = cosplayTags
                 .joinToString()
                 .takeIf(String::isNotBlank)
-            genre = (modelTags + cosplayTags + fandomTags)
+            genres = (modelTags + cosplayTags + fandomTags)
                 .distinct()
-                .joinToString()
-                .takeIf(String::isNotBlank)
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }

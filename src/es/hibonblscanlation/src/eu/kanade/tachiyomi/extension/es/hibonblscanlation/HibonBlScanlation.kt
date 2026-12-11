@@ -81,7 +81,7 @@ abstract class HibonBlScanlation : ZeistManga() {
         }.toMap()
         author = info["Autor"] ?: info["Mangaka"]
         artist = info["Artista"] ?: info["Mangaka"]
-        genre = document.select("#append-info dt:containsOwn(Genero) + dd a").joinToString { it.text() }.ifEmpty { null }
+        genres = document.select("#append-info dt:containsOwn(Genero) + dd a").map { it.text() }
         val state = document.selectFirst("#append-info dt:containsOwn(Estado) + dd")?.text()
         status = when (state?.lowercase()) {
             "activo" -> SManga.Status.ONGOING

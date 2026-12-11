@@ -104,11 +104,11 @@ abstract class UzayManga : KeiSource() {
 
             val resolvedCatArray = svelte.resolveArray(seriesObj, "resolvedCategories")
             if (resolvedCatArray != null) {
-                genre = resolvedCatArray.mapNotNull {
+                genres = resolvedCatArray.mapNotNull {
                     val catObjIdx = it.jsonPrimitive.intOrNull ?: return@mapNotNull null
                     val catObj = svelte.getObject(catObjIdx) ?: return@mapNotNull null
                     svelte.resolveString(catObj, "title")
-                }.joinToString()
+                }
             }
         }
     }

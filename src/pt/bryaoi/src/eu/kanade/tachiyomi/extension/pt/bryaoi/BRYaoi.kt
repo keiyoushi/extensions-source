@@ -58,7 +58,7 @@ abstract class BRYaoi : KeiSource() {
                 .trim()
             thumbnailUrl = document.selectFirst(".serie-capa img")?.absUrl("src")
             description = document.select(".serie-texto p").joinToString("\n") { it.text() }
-            genre = document.select(".serie-infos a").joinToString { it.text() }
+            genres = document.select(".serie-infos a").map { it.text() }
 
             setUrlWithoutDomain(document.location())
         }

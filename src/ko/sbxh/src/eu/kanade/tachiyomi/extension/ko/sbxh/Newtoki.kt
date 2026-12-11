@@ -117,7 +117,7 @@ abstract class Newtoki : KeiSource() {
         thumbnailUrl = document.selectFirst(".hero-v2-thumb img")?.absUrl("src")
         author = document.select(".hero-v2-author a").joinToString { it.text() }.ifEmpty { null }
         description = document.selectFirst(".hero-v2-desc")?.wholeText()?.trim()
-        genre = document.select(".hero-v2-tags a").joinToString { it.text().removePrefix("#").trim() }.ifEmpty { null }
+        genres = document.select(".hero-v2-tags a").map { it.text().removePrefix("#").trim() }
         status = when (document.selectFirst(".pill-status")?.text()?.substringAfter("●")?.trim()) {
             "연재중" -> SManga.Status.ONGOING
             "완결" -> SManga.Status.COMPLETED

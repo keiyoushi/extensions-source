@@ -145,7 +145,7 @@ abstract class Nudemoon : KeiSource() {
         url = mangaUrl
         title = document.selectFirst("h1")?.text()?.substringBefore(" / ")?.substringBefore(" №")!!
         author = infoElement?.selectFirst("a[href*=mangaka]")?.text()
-        genre = infoElement?.select("div.tag-links a")?.joinToString { it.text() }
+        genres = infoElement?.select("div.tag-links a")?.map { it.text() }.orEmpty()
         description = document.selectFirst(".description")?.text()
         thumbnailUrl = document.selectFirst("meta[property=og:image]")?.absUrl("content")
     }
@@ -166,7 +166,7 @@ abstract class Nudemoon : KeiSource() {
                     name = nameAndUrl?.selectFirst("h2")?.text() ?: return@mapNotNull null
                     url = nameAndUrl.absUrl("href").toHttpUrl().encodedPath
                     val informBlock = element.selectFirst("tr[valign=top] td[align=left]")
-                    scanlator = informBlock?.selectFirst("a[href*=perevod]")?.text()
+                    scanlators = listOfNotNull(informBlock?.selectFirst("a[href*=perevod]")?.text())
 
                     dateUpload = informBlock?.selectFirst("span.small2")?.text()?.let { text ->
                         dateFormat.tryParseDate(DATE_REGEX.find(text)?.value)
@@ -192,7 +192,7 @@ abstract class Nudemoon : KeiSource() {
         val chapterName = document.selectFirst("table td.bg_style1 h1")?.text()?.substringAfter("/")?.trim()
         name = "Сингл $chapterName"
         url = mangaUrl
-        scanlator = document.selectFirst("table.news_pic2 a[href*=perevod]")?.text()
+        scanlators = listOfNotNull(document.selectFirst("table.news_pic2 a[href*=perevod]")?.text())
         dateUpload = document.selectFirst("td:has(img[src*=time]) span.small2")?.text()?.let { text ->
             dateFormat.tryParseDate(DATE_REGEX.find(text)?.value)
         } ?: 0L

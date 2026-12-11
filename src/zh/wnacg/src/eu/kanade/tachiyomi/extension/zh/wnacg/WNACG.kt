@@ -198,7 +198,7 @@ abstract class WNACG :
         author = artist
         val category = document.selectFirst("div.uwconn label:contains(分類：)")?.text()
             ?.removePrefix("分類：")?.split('／').orEmpty()
-        genre = (category + document.select("div.addtags a.tagshow").eachText()).distinct().joinToString().ifEmpty { null }
+        genres = (category + document.select("div.addtags a.tagshow").eachText()).distinct()
         thumbnailUrl = document.selectFirst("div.uwthumb img")?.attrOrNull("src")?.toImageUrl()
         description = document.selectFirst("div.uwconn p:contains(簡介：)")?.wholeText()
             ?.removePrefix("簡介：")?.trim()?.ifEmpty { null }

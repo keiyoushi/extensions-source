@@ -50,7 +50,7 @@ class ProductsResponse(
         title = first.productGroupTitle
         author = first.author?.joinToString { it.authorName }
         description = first.introduction
-        genre = first.category?.joinToString()
+        genres = first.category.orEmpty()
         thumbnailUrl = sorted.last().coverImage?.toThumbnail()
         memo = buildJsonObject {
             put("type", first.type)

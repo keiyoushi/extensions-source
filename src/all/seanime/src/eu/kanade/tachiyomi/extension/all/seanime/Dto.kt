@@ -164,7 +164,7 @@ class MediaDto(
                 ),
             )
             .build()
-        manga.genre = (listOfNotNull(formatName) + genres.orEmpty()).joinToString()
+        manga.genres = (listOfNotNull(formatName) + genres.orEmpty())
         manga.status = when (status) {
             "RELEASING" -> SManga.Status.ONGOING
             "FINISHED" -> SManga.Status.COMPLETED
@@ -247,7 +247,7 @@ class ChapterDto(
         // The site shows the number next to the title, which some providers leave without one
         name = if (chapter.isEmpty() || title.any(Char::isDigit)) title else listOf("Chapter $chapter", title).filter { it.isNotEmpty() }.joinToString(" - "),
         chapterNumber = chapter.toFloatOrNull() ?: -1f,
-        scanlator = label,
+        scanlators = listOfNotNull(label),
         dateUpload = when {
             updatedAt == null -> 0L
             'T' in updatedAt -> DATE_TIME_FORMAT.tryParseZonedDateTime(updatedAt)

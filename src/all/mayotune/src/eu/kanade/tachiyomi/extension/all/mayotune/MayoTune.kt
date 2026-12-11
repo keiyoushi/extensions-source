@@ -80,7 +80,8 @@ abstract class MayoTune : KeiSource() {
             artist = source.artist
             author = source.author
             description = document.selectFirst(".text-lg")?.text()
-            genre = document.selectFirst("span.text-sm:nth-child(2)")?.text()?.replace("•", ",")
+            genres = document.selectFirst("span.text-sm:nth-child(2)")?.text()
+                ?.split("•")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
             status = when (statusText) {
                 "Ongoing" -> SManga.Status.ONGOING
                 "Completed" -> SManga.Status.COMPLETED

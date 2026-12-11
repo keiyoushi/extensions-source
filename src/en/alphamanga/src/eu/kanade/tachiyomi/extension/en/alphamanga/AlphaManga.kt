@@ -73,7 +73,7 @@ abstract class AlphaManga :
                     .filter { it.text().contains("Illustrator") }
                     .joinToString { it.text().substringBeforeLast("/").trim() }
                 description = document.selectFirst("p.p-manga-detail__about-overview-text")?.text()
-                genre = document.select(".p-manga-detail__tags .c-tag").joinToString { it.text() }
+                genres = document.select(".p-manga-detail__tags .c-tag").map { it.text() }
                 status = when (document.selectFirst(".p-manga-detail__status p")?.text()) {
                     "Ongoing" -> SManga.Status.ONGOING
                     "Completed" -> SManga.Status.COMPLETED

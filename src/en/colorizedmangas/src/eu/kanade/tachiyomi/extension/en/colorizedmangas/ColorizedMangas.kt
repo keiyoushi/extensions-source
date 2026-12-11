@@ -80,11 +80,10 @@ abstract class ColorizedMangas : KeiSource() {
 
         val genresBlock = aside.select("p.text-\\[11px\\]").firstOrNull()
         if (genresBlock != null) {
-            genre = genresBlock.text()
+            genres = genresBlock.text()
                 .split("·")
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
-                .joinToString()
         }
 
         description = aside.selectFirst("p.border-t")?.textOrNull()

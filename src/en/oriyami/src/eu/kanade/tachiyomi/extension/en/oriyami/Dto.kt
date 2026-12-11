@@ -35,7 +35,7 @@ class MangaItem(
         url = slug
         title = this@MangaItem.title
         thumbnailUrl = coverUrl
-        this@MangaItem.genres?.let { genre = (listOf(type) + it).distinct().joinToString() }
+        this@MangaItem.genres?.let { genres = (listOf(type) + it).distinct() }
         status = parseStatus(this@MangaItem.status)
         memo = buildJsonObject { put(MEMO_TYPE, type) }
     }
@@ -66,7 +66,7 @@ class MangaDetails(
         title = this@MangaDetails.title
         author = mangakas.joinToString().ifEmpty { null }
         thumbnailUrl = coverUrl
-        genre = (listOfNotNull(type, demographic) + this@MangaDetails.genres).distinct().joinToString()
+        genres = (listOfNotNull(type, demographic) + this@MangaDetails.genres).distinct()
         status = parseStatus(this@MangaDetails.status)
         description = buildString {
             val info = listOfNotNull(

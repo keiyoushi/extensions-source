@@ -124,7 +124,7 @@ abstract class WebtoonClub :
         title = document.selectFirst("h1")!!.text()
         thumbnailUrl = book.image
         author = book.author.joinToString { it.name }.ifEmpty { null }
-        genre = (listOfNotNull(document.fact("Type")) + book.genre).distinct().joinToString().ifEmpty { null }
+        genres = (listOfNotNull(document.fact("Type")) + book.genre).distinct()
         status = when (document.fact("Status")?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

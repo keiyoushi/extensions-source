@@ -91,7 +91,7 @@ abstract class ComicMeteor : KeiSource() {
             title = document.selectFirst("main h2")!!.text()
             author = document.select("a[href*=/authors/]").joinToString { it.text() }
             description = document.selectFirst("#plot + div")?.textOrNull()
-            genre = document.select("div.pt-5 a.button-gray").joinToString { it.text() }
+            genres = document.select("div.pt-5 a.button-gray").map { it.text() }
         }
 
         val chapterList = document.select(".episodes-container .episode-item")

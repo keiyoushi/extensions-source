@@ -66,7 +66,7 @@ abstract class Erofus : EroMuse() {
                 else -> null
             }
 
-            genre = select("div.album-tag-container a").joinToString { it.text() }
+            genres = select("div.album-tag-container a").map { it.text() }
         }
     }
 

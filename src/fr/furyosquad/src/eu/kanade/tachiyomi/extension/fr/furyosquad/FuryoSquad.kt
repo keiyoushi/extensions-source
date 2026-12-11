@@ -108,7 +108,7 @@ abstract class FuryoSquad : KeiSource() {
                 when (el.text().lowercase(Locale.ROOT)) {
                     "scénario" -> author = el.nextElementSibling()?.text()
                     "dessins" -> artist = el.nextElementSibling()?.text()
-                    "genre" -> genre = el.nextElementSibling()?.text()
+                    "genre" -> genres = el.nextElementSibling()?.text()?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
                 }
             }
             description = info.selectFirst("div.fs-comic-description")?.text()

@@ -15,7 +15,7 @@ abstract class LeitorReverse : ZeistManga() {
         title = document.selectFirst("#post-title")!!.text()
         thumbnailUrl = document.selectFirst("[data-separator] .separator img")?.absUrl("src")
         description = document.selectFirst("#syn_bod")?.text()
-        genre = (document.select("span[type]") + document.select("a[rel=tag]")).joinToString { it.text() }.ifEmpty { null }
+        genres = (document.select("span[type]") + document.select("a[rel=tag]")).map { it.text() }
     }
 
     override fun getChapterFeedUrl(doc: Document, mangaTitle: String): String = apiUrl(chapterCategory)

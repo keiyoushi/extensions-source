@@ -50,7 +50,7 @@ class StoryDto(
             thumbnailUrl = this@StoryDto.cover?.let { assetBaseUrl + it }
             author = authors ?: this@StoryDto.author?.takeIf(String::isNotBlank)
             artist = artists
-            genre = storyGenres.joinToString { it.name }.takeIf { it.isNotEmpty() }
+            genres = storyGenres.map { it.name }
             status = this@StoryDto.status.toStatus()
             description = buildDescription()
             url = "/$MANGA_PATH/${this@StoryDto.slug}"

@@ -60,7 +60,7 @@ class MangaDto(
         author = this@MangaDto.author
         artist = this@MangaDto.artist
         status = parseStatus(this@MangaDto.status)
-        genre = categories.joinToString()
+        genres = categories
     }
 }
 

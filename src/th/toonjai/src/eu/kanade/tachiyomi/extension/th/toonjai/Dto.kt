@@ -34,7 +34,7 @@ class ContentDto(
     }
 
     fun toSMangaDetails() = toSManga().apply {
-        genre = this@ContentDto.genres.map { it.label }.ifEmpty { null }?.joinToString()
+        genres = this@ContentDto.genres.map { it.label }
         status = when (completionStatus) {
             "ONGOING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED

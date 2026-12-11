@@ -133,7 +133,7 @@ abstract class DassouScan :
         setUrlWithoutDomain(document.location())
         title = document.selectFirst("h1")?.text()?.takeIf { it.isNotEmpty() } ?: throw Exception("Manga title is missing")
         description = document.selectFirst(".dsc-mf__synopsis-text")?.text()
-        genre = document.select(".dsc-mf__tags a.dsc-mf__tag").joinToString { it.text() }
+        genres = document.select(".dsc-mf__tags a.dsc-mf__tag").map { it.text() }
 
         thumbnailUrl = document.selectFirst(".dsc-mf__cover img")?.attr("abs:src")
     }

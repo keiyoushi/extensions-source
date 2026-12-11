@@ -30,7 +30,7 @@ class ChapterRowDto(
             url = version.href
             name = listOfNotNull(etiqueta, titulo).joinToString(" - ")
                 .let { if (version.bloqueo != null) "🔒 $it" else it }
-            scanlator = (listOf(version.scan) + version.colaboradores).joinToString()
+            scanlators = (listOf(version.scan) + version.colaboradores)
             chapterNumber = numero
             dateUpload = version.publicado.toEpochMilliseconds()
         }

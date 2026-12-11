@@ -48,7 +48,7 @@ class Product(
             .filter(String::isNotBlank).joinToString().ifEmpty { null }
         artist = listOfNotNull(info?.mangaArtist, info?.illustrator)
             .filter(String::isNotBlank).joinToString().ifEmpty { null }
-        genre = tags.joinToString { it.name }.ifEmpty { null }
+        genres = tags.map { it.name }
         // The headline is often just the title
         val headline = detail?.name?.takeUnless { it == productName || it == seriesName }
         description = MarkdownDescription.Builder()

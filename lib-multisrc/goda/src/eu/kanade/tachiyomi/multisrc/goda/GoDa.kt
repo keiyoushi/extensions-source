@@ -127,10 +127,10 @@ abstract class GoDa : KeiSource() {
             else -> SManga.Status.UNKNOWN
         }
         author = Entities.unescape(elements[1].children().drop(1).joinToString { it.text().removeSuffix(" ,") })
-        genre = buildList {
+        genres = buildList {
             elements[2].children().drop(1).mapTo(this) { it.text().removeSuffix(" ,") }
             elements[3].children().mapTo(this) { it.text().removePrefix("#") }
-        }.joinToString()
+        }
         description = (elements[4].text() + "\n\nID: $mangaId").trim()
         thumbnailUrl = document.selectFirst("img.object-cover")!!.attr("src")
 

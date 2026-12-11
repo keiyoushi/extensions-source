@@ -92,12 +92,10 @@ class ComicDto(
         val typeName = type?.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }
         // Also holds numbers and the type ("1", "MANHWA")
         val demographicName = demographic?.takeIf { it.lowercase() in DEMOGRAPHICS }?.replaceFirstChar { it.uppercase() }
-        genre = (listOfNotNull(typeName, demographicName) + this@ComicDto.genres.orEmpty() + tags.orEmpty())
+        genres = (listOfNotNull(typeName, demographicName) + this@ComicDto.genres.orEmpty() + tags.orEmpty())
             .map(String::trim)
             .filter(String::isNotEmpty)
             .distinctBy(String::lowercase)
-            .joinToString()
-            .ifEmpty { null }
         status = when (this@ComicDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -167,7 +165,7 @@ class ChapterDto(
     fun toSChapter(slug: String) = SChapter.create().apply {
         url = id
         name = "Chapter ${this@ChapterDto.number}"
-        scanlator = uploader
+        scanlators = listOf(uploader)
         // "0001-01-01" marks an unknown date
         dateUpload = DATE_FORMAT.tryParseDate(publishedDate).coerceAtLeast(0L)
         memo = buildJsonObject {

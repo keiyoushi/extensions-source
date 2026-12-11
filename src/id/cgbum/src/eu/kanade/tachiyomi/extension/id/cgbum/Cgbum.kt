@@ -111,10 +111,10 @@ abstract class Cgbum : KeiSource() {
         author = document.selectFirst(".meta-row:has(.meta-label:containsOwn(Author)) .meta-value")
             ?.text()
             ?.takeIf { it != "-" }
-        genre = buildList {
+        genres = buildList {
             document.selectFirst(".meta-row:has(.meta-label:containsOwn(Tipe)) .meta-value")?.text()?.let(::add)
             document.select(".comic-genres a.genre-pill").mapTo(this) { it.text() }
-        }.joinToString()
+        }
         status = parseStatus(document.selectFirst(".comic-cover .badge-status")?.text())
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".synopsis-content"))

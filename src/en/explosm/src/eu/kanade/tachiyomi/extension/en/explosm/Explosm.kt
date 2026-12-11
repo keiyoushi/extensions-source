@@ -90,7 +90,7 @@ abstract class Explosm : KeiSource() {
                         }
                         url = "/comics/${comic.slug}#$imageUrl"
                         dateUpload = date.tryParseDateTime(comic.publishAt)
-                        scanlator = comic.authorName
+                        scanlators = listOfNotNull(comic.authorName)
                         chapterNumber = chapterCount // so no "missing chapters" warning in app
                     }
                 }

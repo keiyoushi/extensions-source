@@ -110,7 +110,7 @@ abstract class ExHentaiNetBR : KeiSource() {
         thumbnailUrl = document.selectFirst(".ex-manga-cover-box img")?.imgAttr()
         artist = document.selectFirst(".ex-meta-item:has(> span:contains(Artista)) a")?.text()
         author = artist
-        genre = document.select(".ex-tags-section a.ex-badge-tag").joinToString { it.text() }
+        genres = document.select(".ex-tags-section a.ex-badge-tag").map { it.text() }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

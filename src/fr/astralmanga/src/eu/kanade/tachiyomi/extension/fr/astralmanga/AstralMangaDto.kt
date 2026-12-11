@@ -44,7 +44,7 @@ class MangaDto(
             else -> SManga.Status.UNKNOWN
         }
 
-        genre = (listOfNotNull(type) + (this@MangaDto.genres?.map { it.name } ?: emptyList())).joinToString()
+        genres = (listOfNotNull(type) + (this@MangaDto.genres?.map { it.name } ?: emptyList()))
         author = authors?.joinToString { it.name }?.ifBlank { null }
         artist = artists?.joinToString { it.name }?.ifBlank { this@apply.author }
 

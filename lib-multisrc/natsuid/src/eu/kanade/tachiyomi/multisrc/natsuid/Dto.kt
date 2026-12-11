@@ -57,10 +57,10 @@ class Manga(
             ?: yoast?.ogImage?.firstOrNull()?.url
         author = embedded.getTerms("series-author").joinToString()
         artist = embedded.getTerms("artist").joinToString()
-        genre = buildSet {
+        genres = buildSet {
             addAll(embedded.getTerms("genre"))
             addAll(embedded.getTerms("type"))
-        }.joinToString()
+        }.toList()
         status = with(embedded.getTerms("status")) {
             when {
                 contains("Ongoing") -> SManga.Status.ONGOING

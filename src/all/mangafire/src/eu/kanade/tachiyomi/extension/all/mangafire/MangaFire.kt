@@ -158,7 +158,7 @@ abstract class MangaFire :
 
         return chapters
             .sortedBy { chapter ->
-                val isOfficial = chapter.scanlator == "official"
+                val isOfficial = "official" in chapter.scanlators
                 if (preferOfficial) !isOfficial else isOfficial
             }
             .distinctBy { it.chapterNumber }

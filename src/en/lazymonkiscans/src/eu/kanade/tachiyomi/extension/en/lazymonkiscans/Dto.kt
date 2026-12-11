@@ -39,7 +39,7 @@ class MangaDto(
             .rating(ratingAvg?.takeIf { ratings > 0 }, max = 5, votes = ratings)
             .description(this@MangaDto.description)
             .build()
-        genre = this@MangaDto.genres.joinToString().ifEmpty { null }
+        genres = this@MangaDto.genres
         status = when (this@MangaDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -70,7 +70,7 @@ class ChapterDto(
         name = listOfNotNull(numberText?.let { "Chapter $it" }, title?.ifEmpty { null }).joinToString(": ").ifEmpty { "Chapter" }
         numberText?.let { chapterNumber = it.toFloat() }
         dateUpload = createdAtMillis
-        scanlator = if (type == "mtl") "MTL" else null
+        scanlators = listOfNotNull(if (type == "mtl") "MTL" else null)
     }
 }
 

@@ -148,9 +148,8 @@ abstract class Otakusic : KeiSource() {
                     ?.replace(":", "")
                     ?.takeIf { it.isNotEmpty() && it != "Đang cập nhật" }
             }
-        genre = document.select("div.flex.flex-wrap.gap-2 a")
-            .joinToString { it.text() }
-            .ifEmpty { null }
+        genres = document.select("div.flex.flex-wrap.gap-2 a")
+            .map { it.text() }
         description = document.selectFirst("#description")?.text()
         thumbnailUrl = document.selectFirst("img[alt]")?.absUrl("src")
         status = when {

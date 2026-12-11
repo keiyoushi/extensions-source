@@ -98,11 +98,9 @@ abstract class ThienThaiTruyen : KeiSource() {
         setUrlWithoutDomain(manga.url)
         title = document.selectFirst("h1")!!.text()
         author = document.infoValue("Tác giả")
-        genre = document.select("h3:containsOwn(Thể loại) + div a[href*=/the-loai/]")
+        genres = document.select("h3:containsOwn(Thể loại) + div a[href*=/the-loai/]")
             .map(Element::text)
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
         status = parseStatus(document.infoValue("Trạng thái"))
         description = document.selectFirst("p.comic-content.desk, p.comic-content.mobile, p.comic-content")
             ?.text()

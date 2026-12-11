@@ -60,7 +60,7 @@ abstract class Mahouirexnohentaikarte : KeiSource() {
         title = document.selectFirst("h1")!!.text()
         thumbnailUrl = document.selectFirst("picture img")?.attr("abs:src") ?: thumbnailUrl
         author = document.infoValue("Author")
-        genre = document.select("h1 ~ ul li").joinToString { it.text() }
+        genres = document.select("h1 ~ ul li").map { it.text() }
         status = when (document.infoValue("Status")?.lowercase()) {
             "on going", "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

@@ -78,7 +78,7 @@ abstract class ZeurelScan : KeiSource() {
         title = info.selectFirst("h1")!!.text().trim()
         author = info.selectFirst("p:contains(Autore)")!!.wholeOwnText().trim()
         artist = info.selectFirst("p:contains(Artista)")!!.wholeOwnText().trim()
-        genre = info.selectFirst("p:contains(Genere)")!!.wholeOwnText().trim()
+        genres = info.selectFirst("p:contains(Genere)")!!.wholeOwnText().split(",").map { it.trim() }.filter { it.isNotEmpty() }
         description = info.selectFirst("p.series-plot")!!.text().trim()
         thumbnailUrl = document.select("img").attr("abs:src")
 

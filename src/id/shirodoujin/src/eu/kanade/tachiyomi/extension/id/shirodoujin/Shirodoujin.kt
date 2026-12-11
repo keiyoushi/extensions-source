@@ -45,9 +45,8 @@ abstract class Shirodoujin : ZManga() {
             else -> SManga.Status.UNKNOWN
         }
         val type = document.selectFirst(".series-badges .type")?.text()
-        genre = (document.select(".series-genres a").map { it.text() } + listOfNotNull(type))
+        genres = (document.select(".series-genres a").map { it.text() } + listOfNotNull(type))
             .distinctBy { it.lowercase() }
-            .joinToString()
         val nativeTitle = document.selectFirst(".series-native-title")?.text()
         description = listOfNotNull(
             document.selectFirst(".series-synopsis p")?.text(),

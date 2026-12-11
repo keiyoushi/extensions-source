@@ -36,7 +36,7 @@ abstract class IdolGravureprincessDate : KeiSource() {
                 setUrlWithoutDomain(entry.link.first { it.rel == "alternate" }.href + "#${entry.published.t}")
                 title = entry.title.t
                 thumbnailUrl = content.selectFirst("img")?.absUrl("src")
-                genre = entry.category?.joinToString { it.term }
+                genres = entry.category?.map { it.term }.orEmpty()
                 status = SManga.Status.COMPLETED
                 updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
                 initialized = true

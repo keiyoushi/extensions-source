@@ -123,9 +123,8 @@ abstract class TheGioiTruyen : KeiSource() {
             when {
                 "tác giả" in label -> author = value.text().takeIf { it.isNotBlank() }
                 "tình trạng" in label -> status = parseStatus(value.text())
-                "thể loại" in label -> genre = value.select("a")
-                    .joinToString { it.text() }
-                    .takeIf { it.isNotBlank() }
+                "thể loại" in label -> genres = value.select("a")
+                    .map { it.text() }
             }
         }
     }

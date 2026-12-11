@@ -278,7 +278,7 @@ abstract class Luscious :
                 .field("Pictures", data.numberOfPictures.toString())
                 .field("Animated Pictures", data.numberOfAnimatedPictures.toString())
                 .build(),
-            genre = genres.joinToString(),
+            genres = genres,
             thumbnailUrl = data.cover.url,
         )
     }

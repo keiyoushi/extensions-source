@@ -109,7 +109,7 @@ abstract class MegaHentai : KeiSource() {
         thumbnailUrl = header.selectFirst(".poster .thumb img")?.let(::imageUrl)
         author = header.select(".data_info:has(div:containsOwn(Autor)) a").eachText().joinToString().ifEmpty { null }
         artist = header.select(".data_info:has(div:containsOwn(Artista)) a").eachText().joinToString().ifEmpty { null }
-        genre = header.select(".gen_flex a[href*=/genero/]").eachText().joinToString().ifEmpty { null }
+        genres = header.select(".gen_flex a[href*=/genero/]").eachText()
         status = when (header.selectFirst(".data_info:has(div:containsOwn(Status)) span")?.text()?.lowercase()) {
             "ativo" -> SManga.Status.ONGOING
             "completo" -> SManga.Status.COMPLETED

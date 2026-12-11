@@ -43,7 +43,7 @@ abstract class LightsaberScanlation : ZeistManga() {
 
     override fun mangaDetailsParse(document: Document): SManga = super.mangaDetailsParse(document).apply {
         val types = document.select(".y6x11p:contains(Type) a").map { it.text() }
-        genre = (types + genre.orEmpty().split(", ")).filter { it.isNotEmpty() }.distinct().joinToString()
+        genres = (types + genres).filter { it.isNotEmpty() }.distinct()
 
         val header = document.selectFirst("header > p")?.textNodes().orEmpty()
             .flatMap { it.wholeText.lines() }

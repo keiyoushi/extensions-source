@@ -50,7 +50,7 @@ class MangaDto(
         thumbnailUrl = coverUrl
         author = authors?.joinToString()
         artist = artists?.joinToString()
-        genre = (listOfNotNull(type) + this@MangaDto.genres.orEmpty()).distinct().joinToString().ifEmpty { null }
+        genres = (listOfNotNull(type) + this@MangaDto.genres.orEmpty()).distinct()
         status = when (this@MangaDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

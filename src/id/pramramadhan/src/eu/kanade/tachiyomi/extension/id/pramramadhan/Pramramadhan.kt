@@ -117,8 +117,8 @@ abstract class Pramramadhan : KeiSource() {
         title = titleText
         author = document.selectFirst(".tag-row:has(.tag-label:contains(Author)) .tag-pill")?.text()
         artist = document.selectFirst(".tag-row:has(.tag-label:contains(Artist)) .tag-pill")?.text()
-        genre = document.select(".tag-row:has(.tag-label:contains(Genre)) .tag-list a.tag-pill")
-            .joinToString { it.text() }
+        genres = document.select(".tag-row:has(.tag-label:contains(Genre)) .tag-list a.tag-pill")
+            .map { it.text() }
         status = parseStatus(document.selectFirst(".tag-row:has(.tag-label:contains(Status)) .tag-pill")?.text())
         description = document.selectFirst("p.series-desc")?.text()
         thumbnailUrl = document.selectFirst("div.series-cover img")?.attr("abs:src")

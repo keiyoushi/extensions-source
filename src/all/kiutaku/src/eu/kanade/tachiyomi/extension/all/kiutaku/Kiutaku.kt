@@ -88,10 +88,10 @@ abstract class Kiutaku : KeiSource() {
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         title = document.selectFirst("div.article-header")!!.text()
-        genre = document.selectFirst("div.article-tags")
+        genres = document.selectFirst("div.article-tags")
             ?.select("a.tag > span")
             ?.eachText()
-            ?.joinToString { it.trimStart('#') }
+            ?.map { it.trimStart('#') }.orEmpty()
     }
 
     override val supportsRelatedMangas = true

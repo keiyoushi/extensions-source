@@ -230,7 +230,7 @@ abstract class MangaWork : KeiSource() {
             title = document.selectFirst(detailsTitleSelector)!!.text()
             thumbnailUrl = document.selectFirst(detailsThumbnailSelector)?.toImageUrl()
             author = document.findInfoValue(detailsAuthorLabel)
-            genre = genres.joinToString { it.text() }.takeIf { it.isNotEmpty() }
+            this.genres = genres.map { it.text() }
             description = document.selectFirst(detailsDescriptionSelector)?.text()
             status = parseStatus(genres.firstOrNull()?.previousElementSibling()?.text())
         }

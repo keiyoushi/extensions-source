@@ -125,7 +125,7 @@ abstract class MangaFox : KeiSource() {
     private fun mangaDetailsFromDocument(document: Document): SManga = SManga.create().apply {
         document.selectFirst(".detail-info-right")!!.let { it ->
             author = it.select(".detail-info-right-say a").joinToString { it.text() }
-            genre = it.select(".detail-info-right-tag-list a").joinToString { it.text() }
+            genres = it.select(".detail-info-right-tag-list a").map { it.text() }
             description = it.selectFirst("p.fullcontent")?.text()
             status = it.selectFirst(".detail-info-right-title-tip")?.text().let { parseStatus(it) }
             thumbnailUrl = document.selectFirst(".detail-info-cover-img")?.attr("abs:src")

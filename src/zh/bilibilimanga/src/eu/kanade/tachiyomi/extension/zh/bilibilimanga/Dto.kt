@@ -34,7 +34,7 @@ class ClassPageItemDto(
         title = this@ClassPageItemDto.title
         thumbnailUrl = verticalCover + COVER_SIZE
         author = this@ClassPageItemDto.author.joinToString().ifEmpty { null }
-        genre = styles.joinToString().ifEmpty { null }
+        genres = styles
         status = status(isFinish)
     }
 }
@@ -60,7 +60,7 @@ class SearchItemDto(
         title = realTitle?.takeIf { it.isNotBlank() } ?: Jsoup.parse(this@SearchItemDto.title).text()
         thumbnailUrl = verticalCover + COVER_SIZE
         author = authorName.joinToString().ifEmpty { null }
-        genre = styles.joinToString().ifEmpty { null }
+        genres = styles
         status = status(isFinish)
     }
 }
@@ -86,7 +86,7 @@ class ComicDto(
         title = this@ComicDto.title
         thumbnailUrl = verticalCover + COVER_SIZE
         author = authorName.joinToString().ifEmpty { null }
-        genre = (styles + storyElems.map { it.name }).distinct().joinToString().ifEmpty { null }
+        genres = (styles + storyElems.map { it.name }).distinct()
         status = status(isFinish)
         description = MarkdownDescription.Builder()
             .info(renewalTime.takeIf { isFinish != 1 })

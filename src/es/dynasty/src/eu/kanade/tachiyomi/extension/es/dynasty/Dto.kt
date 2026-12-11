@@ -38,7 +38,7 @@ class MangaDto(
         description = this@MangaDto.description
         author = this@MangaDto.author?.takeIf { it.isNotBlank() }
         artist = this@MangaDto.artist?.takeIf { it.isNotBlank() }
-        genre = this@MangaDto.type?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+        genres = listOfNotNull(this@MangaDto.type?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() })
         status = when (this@MangaDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

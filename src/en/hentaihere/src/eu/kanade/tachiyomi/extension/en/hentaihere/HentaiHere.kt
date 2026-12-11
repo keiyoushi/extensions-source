@@ -104,7 +104,7 @@ abstract class HentaiHere : KeiSource() {
         return manga.apply {
             title = document.selectFirst("h1#book-title")!!.text()
             author = detail("Artist") ?: detail("Author")
-            genre = document.select("ul[aria-label=Tags] a").joinToString { it.text() }
+            genres = document.select("ul[aria-label=Tags] a").map { it.text() }
             status = when (detail("Status")?.lowercase()) {
                 "completed" -> SManga.Status.COMPLETED
                 "ongoing" -> SManga.Status.ONGOING

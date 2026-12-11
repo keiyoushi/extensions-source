@@ -43,10 +43,10 @@ class Manga(
             }
         }
         thumbnailUrl = coverImage
-        genre = buildList {
-            add(type?.replaceFirstChar { it.uppercase() })
+        genres = buildList {
+            type?.let { add(it.replaceFirstChar { c -> c.uppercase() }) }
             this@Manga.genres?.let { addAll(it) }
-        }.joinToString()
+        }
         this@Manga.author?.let { author = it }
         this@Manga.artist?.let { artist = it }
         status = parseStatus(this@Manga.status)

@@ -35,7 +35,7 @@ internal class MangaDto(
         }
         author = this@MangaDto.author.takeIf { it.isNotBlank() }
         description = this@MangaDto.description.takeIf { it.isNotBlank() }
-        genre = this@MangaDto.genres.takeIf { it.isNotEmpty() }?.joinToString()
+        genres = this@MangaDto.genres
         status = this@MangaDto.status.toMangaStatus()
         initialized = true
     }

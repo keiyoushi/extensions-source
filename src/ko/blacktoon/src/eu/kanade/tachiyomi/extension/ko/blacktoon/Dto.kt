@@ -45,13 +45,13 @@ class SeriesItem(
         thumbnailUrl = poster.takeIf { it.isNotBlank() }?.let {
             cdnUrl + it.replace("_x4", "").replace("_x3", "")
         }
-        genre = buildList {
+        genres = buildList {
             add(platformsMap[platform])
             add(publishDayMap[publishDay])
             tag.forEach {
                 add(tagsMap[it])
             }
-        }.filterNotNull().joinToString()
+        }.filterNotNull()
         author = this@SeriesItem.author
         status = when (listIndex) {
             0 -> SManga.Status.COMPLETED

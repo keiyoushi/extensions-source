@@ -81,7 +81,7 @@ class SeriesDto(
         url = "/series/${id.removePrefix("CNT_")}/$slug"
         title = this@SeriesDto.title
         thumbnailUrl = thumbnail?.imageUrl(thumbnailSize)
-        genre = tags.joinToString { it.name }
+        genres = tags.map { it.name }
     }
 }
 

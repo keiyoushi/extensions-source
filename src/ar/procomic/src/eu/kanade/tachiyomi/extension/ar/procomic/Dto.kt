@@ -76,7 +76,7 @@ class ContentDto(
             .description(this@ContentDto.description)
             .altTitles(listOfNotNull(metadata?.originalTitle) + metadata?.altTitles.orEmpty(), "عناوين بديلة")
             .build()
-        genre = buildList {
+        genres = buildList {
             add(type.replaceFirstChar(Char::titlecase))
             metadata?.let { meta ->
                 meta.origin?.let { add(it.replaceFirstChar(Char::titlecase)) }
@@ -84,7 +84,7 @@ class ContentDto(
                 meta.genres?.let { addAll(it) }
                 meta.tags?.let { addAll(it) }
             }
-        }.joinToString()
+        }
         status = when (progress?.trim()) {
             "مستمر" -> SManga.Status.ONGOING
             "مكتمل" -> SManga.Status.COMPLETED
@@ -145,7 +145,7 @@ class ChapterDto(
             title?.takeIf { it.isNotBlank() && it != number }?.let { append(" \u200F- ", it) }
         },
         chapterNumber = number.toFloatOrNull() ?: -1f,
-        scanlator = translator,
+        scanlators = listOfNotNull(translator),
         dateUpload = Instant.tryParse(publishedAt),
         memo = buildJsonObject {
             put("slug", seriesSlug)

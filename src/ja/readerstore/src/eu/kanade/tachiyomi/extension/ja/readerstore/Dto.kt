@@ -64,7 +64,7 @@ class MangaResponseItem(
             detail.publisherNm?.let { append("\n\nPublisher: $it") }
             if (detail.adultLevel == 1) append("\n\nRating: 18+")
         }
-        genre = floor?.genres?.joinToString { it.genreNm }
+        genres = floor?.genres?.map { it.genreNm }.orEmpty()
         thumbnailUrl = baseUrl + (detail.rsThumbnailLL ?: detail.rsThumbnailL ?: detail.rsThumbnailM ?: detail.rsThumbnailS)
     }
 

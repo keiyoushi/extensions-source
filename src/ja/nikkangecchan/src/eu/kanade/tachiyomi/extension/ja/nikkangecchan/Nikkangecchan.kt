@@ -68,7 +68,7 @@ abstract class Nikkangecchan : KeiSource() {
             SChapter.create().apply {
                 name = if (dataTitle.isNotEmpty()) "$title - $dataTitle" else title
                 chapterNumber = title.toFloatOrNull() ?: -1f
-                scanlator = "Akita Publishing"
+                scanlators = listOf("Akita Publishing")
 
                 val dataSrc = episodePage.attr("abs:data-src").ifEmpty { baseUrl + episodePage.attr("data-src") }
                 setUrlWithoutDomain(dataSrc.substringBeforeLast("/"))

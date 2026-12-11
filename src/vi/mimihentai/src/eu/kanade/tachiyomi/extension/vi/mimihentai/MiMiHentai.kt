@@ -131,7 +131,7 @@ abstract class MiMiHentai : KeiSource() {
         title = document.selectFirst("div.title p")!!.text()
         thumbnailUrl = document.selectFirst("img.rounded.shadow-md.w-full")?.let(::imageUrl)
         author = document.selectFirst("a[href*='/tac-gia/']")?.text()
-        genre = document.select("a[href*='/the-loai/']").joinToString { it.text() }
+        genres = document.select("a[href*='/the-loai/']").map { it.text() }
 
         val bodyText = document.body().text()
         status = when {

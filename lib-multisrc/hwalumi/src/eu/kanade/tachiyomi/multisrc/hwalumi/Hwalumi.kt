@@ -110,11 +110,10 @@ abstract class Hwalumi : KeiSource() {
         }
         author = document.selectFirst("div:has(> span:containsOwn(Author)) > span:last-child")?.text()?.takeUnless { it.equals("Updating", true) }
         artist = document.selectFirst("div:has(> span:containsOwn(Artist)) > span:last-child")?.text()?.takeUnless { it.equals("Updating", true) }
-        genre = document.select("a[href*=\"genre=\"]")
+        genres = document.select("a[href*=\"genre=\"]")
             .map { it.text().trim() }
             .filter { it.isNotBlank() }
             .distinct()
-            .joinToString(", ")
         status = when (document.selectFirst("div:has(> div:containsOwn(Status)) > div:last-child")?.text()?.trim()?.lowercase()) {
             "completed", "tamat" -> SManga.Status.COMPLETED
             "ongoing", "berjalan" -> SManga.Status.ONGOING

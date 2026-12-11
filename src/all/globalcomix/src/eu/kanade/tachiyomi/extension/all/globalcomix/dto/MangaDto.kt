@@ -29,7 +29,7 @@ class MangaDataDto(
             it.description = description
             it.author = artist.let { it.roman_name ?: it.name }
             it.status = status_name?.let(::convertStatus) ?: SManga.Status.UNKNOWN
-            it.genre = category_name
+            it.genres = listOfNotNull(category_name)
             it.title = name
             it.thumbnailUrl = image_url
         }

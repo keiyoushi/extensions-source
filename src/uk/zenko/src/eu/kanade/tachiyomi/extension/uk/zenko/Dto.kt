@@ -83,11 +83,11 @@ class MangaDetailsResponse(
             viewsCount?.let { append("\nПереглядів: $it ") }
             bookmarksCount?.let { append("\nВ закладинках у: $it ") }
         }
-        genre = buildList {
+        genres = buildList {
             ageLimit?.takeIf { it != 0 }?.let { add("$it+") }
             this@MangaDetailsResponse.genres?.map { it.name }?.let { addAll(it) }
             tags?.map { it.name }?.let { addAll(it) }
-        }.joinToString()
+        }
         author = writers?.joinToString { it.name }
         artist = painters?.joinToString { it.name }
         status = this@MangaDetailsResponse.translationStatus.toStatus()
@@ -107,7 +107,7 @@ class ChapterResponseItem(
         url = "/titles/$titleId/$id"
         name = StringProcessor.format(this@ChapterResponseItem.name)
         dateUpload = createdAt?.secToMs() ?: 0L
-        scanlator = publisher?.name
+        scanlators = listOfNotNull(publisher?.name)
         chapterNumber = StringProcessor.number(this@ChapterResponseItem.name)
     }
 }

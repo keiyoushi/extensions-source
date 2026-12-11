@@ -52,10 +52,10 @@ class SeriesDetailsDto(
         memo = buildJsonObject { put("id", id) }
         title = this@SeriesDetailsDto.title
         thumbnailUrl = coverImageUrl
-        genre = buildList {
+        genres = buildList {
             add(type.lowercase().replaceFirstChar(Char::uppercase))
             this@SeriesDetailsDto.genres.mapTo(this) { it.name }
-        }.joinToString()
+        }
         description = buildString {
             this@SeriesDetailsDto.description?.let {
                 append(Jsoup.parseBodyFragment(it).wholeText().replace(PARAGRAPH_GAP, "\n\n").trim())

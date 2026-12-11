@@ -73,7 +73,7 @@ fun Serie.toDetailedSManga(): SManga = SManga.create().apply {
     description = this@toDetailedSManga.description
     artist = this@toDetailedSManga.artist
     author = this@toDetailedSManga.author
-    genre = this@toDetailedSManga.tags.joinToString()
+    genres = this@toDetailedSManga.tags
     status = when (this@toDetailedSManga.status) {
         "En cours" -> SManga.Status.ONGOING
         "Finis", "Fini" -> SManga.Status.COMPLETED

@@ -153,7 +153,7 @@ abstract class TruyenGGVN : KeiSource() {
             it.selectFirst(".book-counts__label")?.text()?.contains("Tác giả") == true
         }?.selectFirst(".book-counts__value")?.text()?.trim()
 
-        genre = document.select(".book-genres a, .list01 a").joinToString { it.text().trim() }
+        genres = document.select(".book-genres a, .list01 a").map { it.text() }
 
         description = document.select(".story-detail-info.detail-content, .story-detail-info")
             .joinToString("\n\n") { it.wholeText().trim() }

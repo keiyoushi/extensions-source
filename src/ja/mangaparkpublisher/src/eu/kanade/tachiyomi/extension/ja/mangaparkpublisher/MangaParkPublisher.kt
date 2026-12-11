@@ -93,7 +93,7 @@ abstract class MangaParkPublisher : KeiSource() {
             author = titleInfo.selectFirst("p.author")?.text()
             description = document.selectFirst("p.explanation")?.text()
             thumbnailUrl = document.selectFirst("div.titleThumb img")?.absUrl("src")
-            genre = titleInfo.select("div.titleCategory ul li a").joinToString { it.text() }
+            genres = titleInfo.select("div.titleCategory ul li a").map { it.text() }
             val statusText = titleInfo.selectFirst("div.tag ul li a")?.text()
             status = when {
                 statusText?.contains("完結") == true -> SManga.Status.COMPLETED

@@ -205,8 +205,8 @@ abstract class HeanCms :
     override val supportsRelatedMangas get() = true
 
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
-        val genreNames = manga.genre?.split(", ")
-            ?.filter(String::isNotBlank)?.toSet().orEmpty()
+        val genreNames = manga.genres
+            .filter(String::isNotBlank).toSet()
 
         val filters = getFilterList()
         val genreFilter = filters.firstInstanceOrNull<GenreFilter>()?.apply {

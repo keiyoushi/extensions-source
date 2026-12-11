@@ -53,7 +53,7 @@ class MangaItem(
         manga.description = desc
         manga.author = au
         // "manhwa"/"manhua" kept in genre; plain "manga" is redundant for a manga source
-        manga.genre = if (type != null && type != "manga") (g + type).joinToString() else g.joinToString()
+        manga.genres = if (type != null && type != "manga") g + type else g
         manga.status = parseStatus(status)
         return manga
     }
@@ -78,7 +78,7 @@ class MangaDetails(
         manga.thumbnailUrl = cover
         manga.description = desc
         manga.author = au
-        manga.genre = if (type != null && type != "manga") (g + type).joinToString() else g.joinToString()
+        manga.genres = if (type != null && type != "manga") g + type else g
         manga.status = parseStatus(status)
         manga.initialized = true
         return manga

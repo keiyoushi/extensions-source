@@ -124,7 +124,7 @@ abstract class Kumaraw : KeiSource() {
         author = document.selectFirst(".detail_listInfo > .item > .info_label:contains(著者) + .info_value")?.text()
             ?.takeIf { it != "Updating" }
 
-        genre = document.select(".detail_listInfo a[href*='/genres/']").joinToString { it.text() }
+        genres = document.select(".detail_listInfo a[href*='/genres/']").map { it.text() }
         thumbnailUrl = document.selectFirst(".detail_avatar img")?.absUrl("src")
 
         description = buildString {

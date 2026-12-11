@@ -39,7 +39,7 @@ class ComicDto(
         url = id
         title = this@ComicDto.title
         thumbnailUrl = coverImage
-        genre = genreOf(type, this@ComicDto.genres)
+        genres = genreOf(type, this@ComicDto.genres)
         status = parseStatus(this@ComicDto.status)
     }
 }
@@ -69,7 +69,7 @@ class ComicDetailDto(
         thumbnailUrl = coverImage
         author = this@ComicDetailDto.author?.takeUnless { it == PLACEHOLDER_CREATOR }
         artist = this@ComicDetailDto.artist?.takeUnless { it == PLACEHOLDER_CREATOR }
-        genre = genreOf(type, this@ComicDetailDto.genres)
+        genres = genreOf(type, this@ComicDetailDto.genres)
         status = parseStatus(this@ComicDetailDto.status)
         description = MarkdownDescription.Builder()
             .rating(this@ComicDetailDto.rating?.takeIf { (ratingCount ?: 0) > 0 }, votes = ratingCount)
@@ -106,7 +106,7 @@ class ChapterDto(
         // The site shows the number, not the API's chapter title
         name = "Chapter ${this@ChapterDto.chapterNumber.toString().removeSuffix(".0")}"
         chapterNumber = this@ChapterDto.chapterNumber
-        scanlator = if (raw) "Raw" else null
+        scanlators = listOfNotNull(if (raw) "Raw" else null)
         dateUpload = DATE_FORMAT.tryParseDateTime(createdAt, ZoneOffset.UTC)
     }
 }
@@ -133,7 +133,7 @@ class PageDto(
 )
 
 private fun genreOf(type: String?, genres: List<GenreNameDto>?) = (listOfNotNull(type) + genres.orEmpty().map { it.name })
-    .distinct().joinToString().ifEmpty { null }
+    .distinct()
 
 private fun parseStatus(status: String?) = when (status?.lowercase()) {
     "ongoing", "on-going" -> SManga.Status.ONGOING

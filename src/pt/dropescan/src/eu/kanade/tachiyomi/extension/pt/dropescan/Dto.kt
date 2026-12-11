@@ -60,8 +60,7 @@ class ObraDto(
         thumbnailUrl = (banners?.firstOrNull { it.isPrimary } ?: banners?.firstOrNull())?.let { imageUrl(it.path) }
         author = authors?.joinToString { it.name }?.ifEmpty { null }
         artist = artists?.joinToString { it.name }?.ifEmpty { null }
-        genre = (formats.orEmpty().map { it.name } + this@ObraDto.genres.orEmpty().map { it.name } + themes.orEmpty().map { it.name })
-            .joinToString().ifEmpty { null }
+        genres = (formats.orEmpty().map { it.name } + this@ObraDto.genres.orEmpty().map { it.name } + themes.orEmpty().map { it.name })
         status = when (this@ObraDto.status) {
             "Active" -> SManga.Status.ONGOING
             "Completed" -> SManga.Status.COMPLETED
@@ -150,7 +149,7 @@ class ChapterDto(
             this@ChapterDto.name?.takeUnless { it.isBlank() || it == "Capítulo ${this@ChapterDto.number}" }?.let { append(" - ").append(it) }
         }
         chapterNumber = this@ChapterDto.number.toFloatOrNull() ?: -1f
-        scanlator = groups?.joinToString { it.name }?.ifEmpty { null }
+        scanlators = groups?.map { it.name }.orEmpty()
         dateUpload = Instant.tryParse(createdAt)
     }
 }

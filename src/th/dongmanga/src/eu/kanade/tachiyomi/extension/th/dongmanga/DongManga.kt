@@ -111,7 +111,7 @@ abstract class DongManga : KeiSource() {
         url = fid
         title = header.selectFirst("h1")!!.text()
         thumbnailUrl = header.selectFirst(".dz8-sh-cov img")?.absUrl("src")
-        genre = header.selectFirst(".dz8-shchip-genre")?.text()?.substringAfter(' ')
+        genres = listOfNotNull(header.selectFirst(".dz8-shchip-genre")?.text()?.substringAfter(' '))
         status = when (header.selectFirst(".dz8-sh-tags .dz8-stamp")?.text()) {
             "กำลังออก" -> SManga.Status.ONGOING
             "จบแล้ว" -> SManga.Status.COMPLETED
@@ -136,7 +136,7 @@ abstract class DongManga : KeiSource() {
                     name = entry[2].string
                     chapterNumber = entry[0].string.toFloatOrNull() ?: -1f
                     dateUpload = entry[5].long * 1000
-                    scanlator = translator
+                    scanlators = listOfNotNull(translator)
                 }
             }
     }

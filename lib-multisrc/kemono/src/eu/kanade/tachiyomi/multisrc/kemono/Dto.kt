@@ -58,11 +58,9 @@ class KemonoCreatorDto(
         announcements: List<KemonoAnnouncementDto>,
         links: List<KemonoCreatorDto>,
     ) = toSManga(iconUrl).apply {
-        genre = tags.sortedByDescending { it.postCount }
+        genres = tags.sortedByDescending { it.postCount }
             .mapNotNull { it.tag.trim().takeIf(String::isNotEmpty) }
             .distinct()
-            .takeIf { it.isNotEmpty() }
-            ?.joinToString()
 
         description = MarkdownDescription.Builder()
             .field("Service", service.serviceName())
@@ -225,10 +223,8 @@ class KemonoPostDto(
         description = MarkdownDescription.Builder()
             .description((content ?: substring)?.let { Jsoup.parseBodyFragment(it, baseUrl).body() }, keepNewlines = true)
             .build(),
-        genre = tags.parseTags()
-            .distinct()
-            .takeIf { it.isNotEmpty() }
-            ?.joinToString(),
+        genres = tags.parseTags()
+            .distinct(),
         thumbnailUrl = images.firstOrNull()?.thumbnailUrl(imgUrl)
             ?: "$iconUrl/icons/$service/$user",
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,

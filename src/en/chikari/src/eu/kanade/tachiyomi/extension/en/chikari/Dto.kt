@@ -51,7 +51,7 @@ class SeriesDetailsDto(
         thumbnailUrl = coverUrl
         author = authors.filter { it.role != "artist" }.joinToString { it.name }.ifEmpty { null }
         artist = authors.filter { it.role == "artist" }.joinToString { it.name }.ifEmpty { null }
-        genre = (listOfNotNull(type?.replaceFirstChar { it.uppercase() }) + this@SeriesDetailsDto.genres.map { it.name }).joinToString().ifEmpty { null }
+        genres = (listOfNotNull(type?.replaceFirstChar { it.uppercase() }) + this@SeriesDetailsDto.genres.map { it.name })
         status = when (this@SeriesDetailsDto.status) {
             "releasing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
@@ -117,7 +117,7 @@ class ChapterDto(
                 name = chapter.name
                 chapterNumber = chapter.chapterNumber
                 dateUpload = chapter.dateUpload
-                scanlator = scan.name
+                scanlators = listOf(scan.name)
             }
         }
     }

@@ -114,10 +114,10 @@ abstract class Cmoa :
             title = mangaTitle
             author = document.select("div.title_details_author_name a").joinToString { it.text() }
             description = document.selectFirst("div#comic_description > p")?.textOrNull()
-            genre = buildList {
+            genres = buildList {
                 document.selectFirst("a.comic_mark_thum")?.textOrNull()?.let { add(it) }
                 document.select("div.category_line_f_r_l.genre_detail a").mapTo(this) { it.text() }
-            }.joinToString()
+            }
             val completed = document.selectFirst("div.volume")?.textOrNull()?.contains("完結")
             status = if (completed == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
             thumbnailUrl = document.selectFirst("div.thumBox img")?.absUrl("src")

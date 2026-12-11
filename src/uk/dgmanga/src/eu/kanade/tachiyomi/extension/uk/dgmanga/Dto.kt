@@ -70,12 +70,12 @@ class SMangaDto(
         }
         author = authorRef?.joinToString { it.name.toString() }?.takeIf { it.isNotBlank() }
         artist = illustratorRef?.joinToString { it.name.toString() }?.takeIf { it.isNotBlank() }
-        genre = buildList {
+        genres = buildList {
             ageRating?.let { add(it) }
             add(mangaType(type))
             this@SMangaDto.genres?.map { it }?.let { addAll(it) }
             tags?.map { it }?.let { addAll(it) }
-        }.joinToString()
+        }
         status = when (translationStatus) {
             "Покинуто" -> SManga.Status.CANCELLED
             "Завершено" -> SManga.Status.COMPLETED
@@ -109,7 +109,7 @@ class ChapterResponseDto(
         url = "$id/$num/$title"
         dateUpload = Instant.parseOrNull(time)?.toEpochMilliseconds() ?: 0L
         chapterNumber = this@ChapterResponseDto.chapterNumber
-        scanlator = teams?.map { it.name.toString() }?.joinToString { it }
+        scanlators = teams?.mapNotNull { it.name }.orEmpty()
     }
 }
 

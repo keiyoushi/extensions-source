@@ -98,11 +98,9 @@ abstract class SuperHQ : KeiSource() {
         // Posts from 2016 have no og:image, only a small cover at the top
         thumbnailUrl = document.selectFirst("meta[property=og:image]")?.absUrl("content")
             ?: document.selectFirst(".entry.single img")?.imageUrl()
-        genre = (document.select("ul.cats a") + document.select(".page-title ul.tags a"))
+        genres = (document.select("ul.cats a") + document.select(".page-title ul.tags a"))
             .map { it.text() }
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
         description = MarkdownDescription.Builder()
             .description(document.summary())
             .build()

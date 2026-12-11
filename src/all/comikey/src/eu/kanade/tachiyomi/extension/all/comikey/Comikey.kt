@@ -109,7 +109,7 @@ abstract class Comikey :
             append("\n\n")
             append(element.select("div.desc p").text())
         }
-        genre = element.select("ul.category-listing li a").joinToString { it.text() }
+        genres = element.select("ul.category-listing li a").map { it.text() }
         thumbnailUrl = element.selectFirst("div.image picture img")?.attr("abs:src")
     }
 
@@ -159,7 +159,7 @@ abstract class Comikey :
                 // daily, weekly, bi-weekly, monthly, every day of the week
                 else -> SManga.Status.UNKNOWN
             }
-            genre = buildList(data.tags.size + 1) {
+            genres = buildList(data.tags.size + 1) {
                 addAll(data.tags.map { it.name })
 
                 when (data.format) {
@@ -168,7 +168,7 @@ abstract class Comikey :
                     2 -> add("Webtoon")
                     else -> {}
                 }
-            }.joinToString()
+            }
         }
     }
 

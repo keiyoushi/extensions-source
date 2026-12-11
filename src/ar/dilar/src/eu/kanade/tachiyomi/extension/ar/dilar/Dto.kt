@@ -46,7 +46,7 @@ class SeriesDto(
 
         author = staff.filter { it.staff?.role == "Author" }.joinToString { it.name }
         artist = staff.filter { it.staff?.role == "Artist" }.joinToString { it.name }
-        genre = categories.joinToString { it.name }
+        genres = categories.map { it.name }
         status = when (translationStatus) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

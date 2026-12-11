@@ -148,8 +148,7 @@ abstract class Cookmana : KeiSource() {
             ?.toAbsoluteUrl()
         author = document.selectFirst("a[href^=/author]")?.textOrNull()
         description = document.selectFirst(".detail-title2 p")?.textOrNull()
-        genre = document.select("a[href^=/lastest?type=]").joinToString { it.text().removePrefix("#") }
-            .ifEmpty { null }
+        genres = document.select("a[href^=/lastest?type=]").map { it.text().removePrefix("#") }
     }
 
     private suspend fun fetchChapterList(manga: SManga, parentTitle: String): List<SChapter> {

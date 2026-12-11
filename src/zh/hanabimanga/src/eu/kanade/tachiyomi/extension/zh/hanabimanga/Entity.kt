@@ -40,11 +40,11 @@ class Comic(
         thumbnailUrl = coverUrl
         author = authors?.joinToString("，")
         description = summary?.trimIndent()
-        genre = buildList {
+        genres = buildList {
             tags.orEmpty().mapTo(this, Tag::name)
             categories?.name?.let(::add)
             region()?.let(::add)
-        }.joinToString()
+        }
         status = when (isFinished) {
             true -> SManga.Status.COMPLETED
             false -> SManga.Status.ONGOING
@@ -72,12 +72,14 @@ class Chapter(
         name = title
         // chapterNumber = idx.toFloat()
         dateUpload = Instant.tryParse(updatedAt)
-        scanlator = when (category) {
-            "normal" -> "连载"
-            "special" -> "特典番外"
-            "volume" -> "单行本"
-            else -> null
-        }
+        scanlators = listOfNotNull(
+            when (category) {
+                "normal" -> "连载"
+                "special" -> "特典番外"
+                "volume" -> "单行本"
+                else -> null
+            },
+        )
         memo = buildJsonObject {
             put("cid", cid)
             put("idx", idx)

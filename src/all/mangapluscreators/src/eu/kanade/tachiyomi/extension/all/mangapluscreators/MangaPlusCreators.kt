@@ -202,8 +202,8 @@ abstract class MangaPlusCreators : KeiSource() {
                 "One-shot" -> SManga.Status.COMPLETED
                 else -> SManga.Status.UNKNOWN
             }
-            genre = bookBox.select("div.genre-area div.tag-genre")
-                .joinToString(", ") { it.text() }
+            genres = bookBox.select("div.genre-area div.tag-genre")
+                .map { it.text() }
             thumbnailUrl = bookBox.selectFirst("div.cover img")!!.attr("data-src")
         }
     }

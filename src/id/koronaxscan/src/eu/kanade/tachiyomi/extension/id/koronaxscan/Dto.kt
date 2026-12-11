@@ -53,7 +53,7 @@ class MangaDto(
                 append("Alternative title:\n- ").append(it)
             }
         }
-        genre = (listOfNotNull(type) + this@MangaDto.genres.map { it.name }).joinToString()
+        genres = (listOfNotNull(type) + this@MangaDto.genres.map { it.name })
         status = when (this@MangaDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

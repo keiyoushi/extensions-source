@@ -56,7 +56,7 @@ class MangaItem(
             if (it.startsWith("http")) it else "${Hikarinagi.IMAGE_BASR_URL}/$it"
         }
         description = summary
-        genre = tags?.joinToString()
+        genres = tags.orEmpty()
         status = when (serialStatus) {
             "SERIALIZING" -> SManga.Status.ONGOING
             "FINISHED" -> SManga.Status.COMPLETED
@@ -76,7 +76,7 @@ class ChapterItem(
     fun toSChapter(cid: String, timestamp: Long) = SChapter.create().apply {
         url = id.toString()
         name = title?.takeIf(String::isNotBlank) ?: this@ChapterItem.number?.let { "第${it}话" }.orEmpty()
-        scanlator = size?.let { "${it}P" }
+        scanlators = listOfNotNull(size?.let { "${it}P" })
         dateUpload = timestamp
         memo = buildJsonObject { put("cid", cid) }
     }

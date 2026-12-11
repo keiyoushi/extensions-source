@@ -45,8 +45,8 @@ class ComicDto(
 
     fun toSMangaDetails() = toSManga().apply {
         author = this@ComicDto.author.joinToString().ifEmpty { null }
-        genre = (listOfNotNull("Mature".takeIf { "MATURE" in labels }) + this@ComicDto.genres.orEmpty() + keywords.orEmpty())
-            .distinct().joinToString().ifEmpty { null }
+        genres = (listOfNotNull("Mature".takeIf { "MATURE" in labels }) + this@ComicDto.genres.orEmpty() + keywords.orEmpty())
+            .distinct()
         status = if (isCompleted) SManga.Status.COMPLETED else SManga.Status.ONGOING
         description = MarkdownDescription.Builder()
             .rating(information.score)

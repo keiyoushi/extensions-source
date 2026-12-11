@@ -113,7 +113,7 @@ abstract class Alphapolis :
                     .mapNotNull { it.selectFirst("a")?.text() }
                     .joinToString()
                 description = document.selectFirst(".manga-detail-outline .outline")?.text()
-                genre = document.select(".manga-detail-tags .official-manga-tags .official-manga-tag").joinToString { it.text() }
+                genres = document.select(".manga-detail-tags .official-manga-tags .official-manga-tag").map { it.text() }
                 status = when (document.selectFirst(".wrap-content-status a[href*=complete]")?.text()) {
                     "連載中" -> SManga.Status.ONGOING
                     "完結" -> SManga.Status.COMPLETED

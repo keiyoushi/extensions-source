@@ -91,7 +91,7 @@ abstract class MundoHentai : KeiSource() {
             url = manga.url
             title = manga.title
             author = post.select("ul.post-itens li:contains(Artista:) a").text()
-            genre = post.select("ul.post-itens li:contains(Tags:) a").joinToString { it.text() }
+            genres = post.select("ul.post-itens li:contains(Tags:) a").map { it.text() }
             description = post.select("ul.post-itens li:contains(Cor:)").text()
             status = SManga.Status.COMPLETED
             thumbnailUrl = post.select("div.post-capa img").attr("src")

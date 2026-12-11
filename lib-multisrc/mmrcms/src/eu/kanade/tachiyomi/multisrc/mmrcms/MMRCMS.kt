@@ -228,7 +228,7 @@ abstract class MMRCMS : KeiSource() {
 
                 in detailArtist -> artist = element.nextElementSibling()?.textOrNull()
 
-                in detailGenre -> genre = element.nextElementSibling()?.select("a")?.joinToString { it.text() }?.ifEmpty { null }
+                in detailGenre -> genres = element.nextElementSibling()?.select("a")?.map { it.text() }.orEmpty()
 
                 in detailStatus -> status = when (element.nextElementSibling()?.text()?.lowercase()) {
                     in detailStatusComplete -> SManga.Status.COMPLETED

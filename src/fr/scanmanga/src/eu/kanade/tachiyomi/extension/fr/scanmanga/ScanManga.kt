@@ -148,12 +148,11 @@ abstract class ScanManga : KeiSource() {
         // The itemprop div only holds the "Auteur/Artiste" label
         author = document.selectFirst("div[itemprop=author]")?.parent()?.ownTextOrNull()
         description = document.selectFirst("div.titres_desc[itemprop=description]")?.text()
-        genre = document.selectFirst("span[itemprop=genre]")?.let { demo ->
+        genres = document.selectFirst("span[itemprop=genre]")?.let { demo ->
             (listOf(demo.text()) + demo.parent()?.ownText().orEmpty().split(","))
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
-                .joinToString()
-        }
+        }.orEmpty()
 
         val statutText = document.selectFirst("div.titres_souspart:has(div:containsOwn(Statut))")?.ownText()?.lowercase().orEmpty()
         status = when {

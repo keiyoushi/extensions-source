@@ -45,7 +45,7 @@ abstract class GrrlPower :
                 artist = comicAuthor
                 author = comicAuthor
                 description = "Grrl Power is a comic about a crazy nerdette that becomes a superheroine. Humor, action, cheesecake, beefcake, 'explosions, and maybe some drama. Possibly ninjas."
-                genre = "superhero, humor, action"
+                genres = listOf("superhero", "humor", "action")
                 initialized = true
                 status = SManga.Status.ONGOING
                 thumbnailUrl = "https://static.tvtropes.org/pmwiki/pub/images/rsz_grrl_power.png"

@@ -101,7 +101,7 @@ abstract class Manhwa18 : KeiSource() {
 
                 when {
                     name.contains("Author", true) -> author = value
-                    name.contains("Genre", true) -> genre = item.select(".info-value a").joinToString { it.text() }
+                    name.contains("Genre", true) -> genres = item.select(".info-value a").map { it.text() }
                     name.contains("Status", true) -> status = when (value.lowercase().replace(" ", "")) {
                         "ongoing" -> SManga.Status.ONGOING
                         "completed" -> SManga.Status.COMPLETED

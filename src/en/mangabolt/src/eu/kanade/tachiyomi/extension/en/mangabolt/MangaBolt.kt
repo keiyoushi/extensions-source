@@ -83,7 +83,7 @@ abstract class MangaBolt : KeiSource() {
         title = overview.selectFirst("h1")!!.text()
         thumbnailUrl = overview.selectFirst(".series-cover img")?.attr("abs:src")
         description = overview.selectFirst(".series-description")?.text()
-        genre = overview.select(".genre-list a").joinToString { it.text() }
+        genres = overview.select(".genre-list a").map { it.text() }
         status = when (overview.selectFirst(".series-facts dt:contains(Status) + dd")?.text()?.lowercase()) {
             "publishing", "ongoing" -> SManga.Status.ONGOING
             "finished" -> SManga.Status.COMPLETED

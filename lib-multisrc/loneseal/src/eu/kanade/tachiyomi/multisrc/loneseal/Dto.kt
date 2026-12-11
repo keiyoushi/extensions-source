@@ -81,10 +81,10 @@ class SeriesDetailDto(
             .description(synopsis?.let { Jsoup.parseBodyFragment(it).body() }, keepNewlines = true)
             .altTitles(alternativeTitles.toTitles())
             .build()
-        genre = buildList {
+        genres = buildList {
             if (primaryGenre != null) add(primaryGenre)
             addAll(this@SeriesDetailDto.genres.map { it.name })
-        }.distinct().joinToString().ifEmpty { null }
+        }.distinct()
         status = comicStatus.parseStatus()
     }
 }

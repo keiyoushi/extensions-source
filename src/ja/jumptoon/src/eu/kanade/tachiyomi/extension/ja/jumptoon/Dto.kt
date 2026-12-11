@@ -123,7 +123,7 @@ class SeriesDetails(
         }.joinToString("\n\n")
         thumbnailUrl = seriesThumbnailV2ImageUrl
         author = authorList?.joinToString { it.author.name }
-        genre = genreTypes?.joinToString { GENRES[it] ?: it }
+        genres = genreTypes?.map { GENRES[it] ?: it }.orEmpty()
         status = when {
             isSuspended -> SManga.Status.ON_HIATUS
             seriesStatusType == "COMPLETED" || seriesStatusType == "ONE_SHOT" -> SManga.Status.COMPLETED

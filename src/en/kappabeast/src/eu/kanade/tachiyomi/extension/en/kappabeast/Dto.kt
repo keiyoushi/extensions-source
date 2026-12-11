@@ -35,7 +35,7 @@ class Data(
         description = this@Data.description
         author = this@Data.author
         artist = this@Data.artist
-        genre = category?.joinToString { it.name }
+        genres = category?.map { it.name }.orEmpty()
         status = when (mangaStatus) {
             "Ongoing" -> SManga.Status.ONGOING
             "Completed" -> SManga.Status.COMPLETED

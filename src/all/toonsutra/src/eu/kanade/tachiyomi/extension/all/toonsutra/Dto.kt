@@ -67,7 +67,7 @@ class ComicDto(
         title = name.trim()
         thumbnailUrl = thumbnail?.withoutExpiry()
         author = this@ComicDto.author
-        genre = this@ComicDto.genres?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct()?.joinToString()
+        genres = this@ComicDto.genres?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct().orEmpty()
         status = if (completed == 1) SManga.Status.COMPLETED else SManga.Status.UNKNOWN
     }
 }

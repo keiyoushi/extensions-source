@@ -186,11 +186,11 @@ abstract class Manhuarm :
         thumbnailUrl = selectFirst(".mrm-hero__cover img")?.imageUrl()
         author = select(".author-content a").eachText().joinToString().ifEmpty { null }
         artist = select(".artist-content a").eachText().joinToString().ifEmpty { null }
-        genre = buildList {
+        genres = buildList {
             addAll(select(".mrm-genres__list a").eachText())
             addAll(select(".tags-content a").eachText())
             summaryContent("Type")?.let(::add)
-        }.distinctBy(String::lowercase).joinToString().ifEmpty { null }
+        }.distinctBy(String::lowercase)
         description = MarkdownDescription.Builder()
             .description(selectFirst(".summary__content"))
             .altTitles(selectFirst("#mrm-hero-alt-text")?.text()?.split(ALT_TITLE_SEPARATOR).orEmpty())

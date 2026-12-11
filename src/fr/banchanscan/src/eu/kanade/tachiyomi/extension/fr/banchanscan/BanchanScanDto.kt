@@ -51,11 +51,11 @@ class WebtoonDto(
         this.title = this@WebtoonDto.title
         thumbnailUrl = coverUrl
         description = this@WebtoonDto.description
-        genre = buildList {
+        genres = buildList {
             addAll(this@WebtoonDto.genres)
             demographic?.let(::add)
             if (isAdult) add("Adulte")
-        }.joinToString()
+        }
         author = this@WebtoonDto.author
         artist = this@WebtoonDto.artist
         status = when (this@WebtoonDto.status) {
@@ -107,7 +107,7 @@ class ChapterDto(
         }
         chapterNumber = this@ChapterDto.chapterNumber.toFloatOrNull() ?: -1f
         dateUpload = Instant.tryParse(publishedAt ?: createdAt)
-        scanlator = uploaderName
+        scanlators = listOfNotNull(uploaderName)
         memo = buildJsonObject { put("mangaSlug", mangaSlug) }
     }
 

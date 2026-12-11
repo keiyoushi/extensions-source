@@ -157,7 +157,7 @@ abstract class Manwa :
                 "已完结" -> SManga.Status.COMPLETED
                 else -> SManga.Status.UNKNOWN
             }
-            genre = document.select("div.detail-main-info-class > a.info-tag").eachText().joinToString()
+            genres = document.select("div.detail-main-info-class > a.info-tag").eachText()
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst("#detail > p.detail-desc"))
                 .build()

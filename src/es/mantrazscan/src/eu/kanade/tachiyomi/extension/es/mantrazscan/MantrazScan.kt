@@ -133,10 +133,9 @@ abstract class MantrazScan : KeiSource() {
 
         thumbnailUrl = document.selectFirst(".series-cover img")?.absUrl("src")
 
-        genre = document.select("a.genre-tag")
+        genres = document.select("a.genre-tag")
             .map { it.text() }
             .filter { it.isNotBlank() }
-            .joinToString()
 
         description = document.selectFirst(".series-desc")
             ?.text()

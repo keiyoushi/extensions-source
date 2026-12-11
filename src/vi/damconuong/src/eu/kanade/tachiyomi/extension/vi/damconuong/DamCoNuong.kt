@@ -209,8 +209,8 @@ abstract class DamCoNuong : KeiSource() {
             .joinToString { it.text().trim() }.ifEmpty { null }
         artist = document.select(".md-rail dt:contains(Họa sĩ) + dd a, .md-rail dt:contains(Họa sĩ) + dd span")
             .joinToString { it.text().trim() }.ifEmpty { null }
-        genre = document.select(".md-rail-genres a.md-chip, .md-rail dt:contains(Thể loại) + dd a.md-chip")
-            .joinToString { it.text().trim() }.ifEmpty { null }
+        genres = document.select(".md-rail-genres a.md-chip, .md-rail dt:contains(Thể loại) + dd a.md-chip")
+            .map { it.text() }
         status = when {
             document.selectFirst(".md-badge-done") != null -> SManga.Status.COMPLETED
             document.selectFirst(".md-badge")?.text()?.contains("hoàn thành", ignoreCase = true) == true -> SManga.Status.COMPLETED

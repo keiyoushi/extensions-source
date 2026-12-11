@@ -200,10 +200,10 @@ abstract class Rutoki :
             url = slug,
             title = names.first(),
             thumbnailUrl = selectFirst("#c-c-mm-i-l-image img")?.absUrl("src"),
-            genre = (
+            genres = (
                 listOfNotNull(info.selectFirst(".c-c-mm-manga-type-badge span")?.text()) +
                     info.select(".c-c-m-lu-m-i-genres > div").map { it.text() }
-                ).joinToString().ifEmpty { null },
+                ),
             description = MarkdownDescription.Builder()
                 .rating(info.selectFirst("#c-c-mm-i-r-r-score")?.text()?.toDoubleOrNull(), votes = votes?.toIntOrNull())
                 .info(info.infoRow("Выпуск:"))
@@ -237,7 +237,7 @@ abstract class Rutoki :
                         ?: "$slug$marker${number.replace('.', '-')}",
                     name = if (locked) "🔒 Глава $number" else "Глава $number",
                     dateUpload = line.selectFirst("span[title=Загружена]")?.text().toDate(),
-                    scanlator = tabs[tab],
+                    scanlators = listOfNotNull(tabs[tab]),
                 ) to number.toFloatOrNull()
             }
         }.sortedByDescending { it.second }.map { it.first }

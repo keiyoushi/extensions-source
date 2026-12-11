@@ -105,13 +105,11 @@ abstract class Dashtoon :
             title = show.name
             author = show.creator?.takeIf { it.isNotBlank() }
             description = MarkdownDescription.Builder().description(show.description).build()
-            genre = listOfNotNull(show.genre, show.trope)
+            genres = listOfNotNull(show.genre, show.trope)
                 .flatMap { it.split(',') }
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
                 .distinct()
-                .joinToString()
-                .ifEmpty { null }
             thumbnailUrl = show.metadata.firstOrNull { it.type == "BANNER_THUMBNAIL_V2" }?.value
             initialized = true
         }

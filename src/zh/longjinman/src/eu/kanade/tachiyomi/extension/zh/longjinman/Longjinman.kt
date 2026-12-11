@@ -93,7 +93,7 @@ abstract class Longjinman : KeiSource() {
         thumbnailUrl = document.selectFirst(".module-info-poster img")?.absUrl("data-original")
         // 不知名作者 is the site's placeholder for an unknown author
         author = item("作者：")?.select("a")?.map { it.text() }?.filter { it != "不知名作者" }?.joinToString()?.ifEmpty { null }
-        genre = info.select(".module-info-tag-link a").joinToString { it.text() }.ifEmpty { null }
+        genres = info.select(".module-info-tag-link a").map { it.text() }
         description = MarkdownDescription.Builder()
             .description(info.selectFirst(".module-info-introduction-content"))
             .build()

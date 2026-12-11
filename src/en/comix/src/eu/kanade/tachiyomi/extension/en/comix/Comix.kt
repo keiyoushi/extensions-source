@@ -416,7 +416,7 @@ abstract class Comix :
             uniqueChapters
         } else {
             uniqueChapters.filter { chapter ->
-                chapter.scanlator.orEmpty().trim().lowercase() !in blockedGroups &&
+                chapter.scanlators.none { it.trim().lowercase() in blockedGroups } &&
                     chapter.groupId()?.toString() !in blockedGroups
             }
         }

@@ -66,7 +66,7 @@ abstract class DarkLegacyComics : KeiSource() {
                     name = "#$index: $title"
                     chapterNumber = index.toFloat()
                     // Not actually scanlators but whatever
-                    scanlator = characters.replace(" ", ", ")
+                    scanlators = characters.split(" ").filter { it.isNotEmpty() }
                     // One of the dates is missing the year
                     dateUpload = when (date) {
                         "Sep 20" -> 1442696400000L

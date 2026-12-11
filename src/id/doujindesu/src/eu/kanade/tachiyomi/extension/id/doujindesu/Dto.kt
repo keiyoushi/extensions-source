@@ -177,9 +177,9 @@ class MangaItem(
 
         description = finalDescription
 
-        genre = termMap["genre"]
+        genres = termMap["genre"]
             ?.sortedBy { it.lowercase() }
-            ?.joinToString { it.toTitleCase() }
+            ?.map { it.toTitleCase() }.orEmpty()
     }
 }
 

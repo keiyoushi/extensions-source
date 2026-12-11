@@ -100,7 +100,7 @@ abstract class ShiraiScans : KeiSource() {
         author = document.selectFirst(".info-linha:contains(Autor) span:last-child")?.text()?.takeIf { it != "?" }
         artist = document.selectFirst(".info-linha:contains(Artista) span:last-child")?.text()?.takeIf { it != "?" }
         description = document.selectFirst(".obra-sinopse")?.text()
-        genre = document.select(".obra-generos .genero-badge").joinToString { it.text().removePrefix("#") }
+        genres = document.select(".obra-generos .genero-badge").map { it.text().removePrefix("#") }
 
         val statusText = document.selectFirst(".info-linha:contains(Status) span:last-child")?.text()
         status = when {

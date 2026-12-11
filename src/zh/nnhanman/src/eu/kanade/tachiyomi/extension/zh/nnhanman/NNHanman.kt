@@ -124,7 +124,7 @@ abstract class NNHanman : KeiSource() {
         author = document.select("div.sub_r > p.txtItme")
             .firstOrNull { it.selectFirst("a[href^=/comics/]") == null && it.selectFirst("span.date") == null }
             ?.ownText()?.takeIf { it.isNotEmpty() }
-        genre = document.select("p.txtItme a[href^=/comics/]").joinToString { it.text() }
+        genres = document.select("p.txtItme a[href^=/comics/]").map { it.text() }
         val statusText = document.selectFirst("span.date")?.text().orEmpty()
         status = when {
             statusText.contains("连载中") -> SManga.Status.ONGOING

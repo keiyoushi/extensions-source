@@ -207,9 +207,9 @@ abstract class Ono :
                 series.punchline?.trim()?.takeIf { it.isNotEmpty() },
                 series.summary?.trim()?.takeIf { it.isNotEmpty() },
             ).joinToString("\n\n").ifBlank { null }
-            genre = (series.genres.map { it.label } + series.tags.map { it.label })
+            genres = (series.genres.map { it.label } + series.tags.map { it.label })
                 .mapNotNull { it.trim().takeIf { g -> g.isNotEmpty() } }
-                .joinToString { it.replaceFirstChar { c -> c.titlecase(Locale.FRENCH) } }
+                .map { it.replaceFirstChar { c -> c.titlecase(Locale.FRENCH) } }
             status = parseStatus(series.publicationStatus)
             setUrlWithoutDomain("/$path/${series.slug}")
         }

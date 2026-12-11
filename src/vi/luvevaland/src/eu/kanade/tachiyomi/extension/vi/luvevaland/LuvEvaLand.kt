@@ -200,9 +200,8 @@ abstract class LuvEvaLand : KeiSource() {
                 detailElement?.selectFirst(".book__detail-text:matchesOwn((?i)^\\s*Tình trạng:), .comic-status-detail, .comic-status")?.text()
                     ?: document.selectFirst(".comic-status-detail, .comic-status")?.text(),
             )
-            genre = (detailElement ?: document).select(".book__detail-text:matchesOwn((?i)^\\s*Tag:) a[href*=/the-loai/], a[href*=/the-loai/]")
-                .joinToString { it.text() }
-                .ifEmpty { null }
+            genres = (detailElement ?: document).select(".book__detail-text:matchesOwn((?i)^\\s*Tag:) a[href*=/the-loai/], a[href*=/the-loai/]")
+                .map { it.text() }
             description = parseDescription(document)
         }
     }

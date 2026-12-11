@@ -133,9 +133,8 @@ abstract class TruyenHentaiz : KeiSource() {
         title = document.selectFirst(".card.mb-3 h3.card-title, .pagetitle h1")!!.text()
         thumbnailUrl = document.selectFirst(".card.mb-3 img.single-thumbnail, .card.mb-3 img")?.extractImageUrl()
         status = parseStatus(mangaInfo?.selectFirst("span:contains(Status:) strong")?.text())
-        genre = mangaInfo?.select(".categories a")
-            ?.joinToString { it.text() }
-            ?.ifEmpty { null }
+        genres = mangaInfo?.select(".categories a")
+            ?.map { it.text() }.orEmpty()
         description = document.selectFirst(".card.mb-3 p.desc")
             ?.text()
             ?.ifEmpty { null }

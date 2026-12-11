@@ -185,7 +185,7 @@ abstract class Cubari : KeiSource() {
                 val releaseDate = chapterObj.releaseDate?.get(groupNum)
 
                 SChapter.create().apply {
-                    scanlator = series.groups[groupNum]?.ifEmpty { null }
+                    scanlators = listOfNotNull(series.groups[groupNum]?.ifEmpty { null })
                     chapterNumber = chapterNum.toFloatOrNull() ?: -1f
 
                     dateUpload = if (releaseDate != null) {

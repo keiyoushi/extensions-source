@@ -132,7 +132,7 @@ abstract class HolyScans :
             thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
             author = document.selectFirst(".hs-info-row:contains(Yazar) .val")?.text()
             artist = document.selectFirst(".hs-info-row:contains(Çizer) .val")?.text()
-            genre = document.select(".hs-genres a").joinToString { it.text() }
+            genres = document.select(".hs-genres a").map { it.text() }
             status = when (document.selectFirst(".hs-info-row:contains(Durum) .hs-pill")?.text()?.lowercase()) {
                 "devam ediyor" -> SManga.Status.ONGOING
                 "tamamlandı", "final" -> SManga.Status.COMPLETED

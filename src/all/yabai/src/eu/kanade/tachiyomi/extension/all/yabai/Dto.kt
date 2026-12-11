@@ -80,9 +80,9 @@ class Gallery(
         thumbnailUrl = cover
         author = tags?.get("Group")?.joinToString { it.name }
         artist = tags?.get("Artist")?.joinToString { it.name }
-        genre = tags?.filterKeys { it != "Group" && it != "Artist" }
+        genres = tags?.filterKeys { it != "Group" && it != "Artist" }
             ?.flatMap { it.value }
-            ?.joinToString { it.fullName ?: it.name }
+            ?.map { it.fullName ?: it.name }.orEmpty()
         status = SManga.Status.COMPLETED
     }
 

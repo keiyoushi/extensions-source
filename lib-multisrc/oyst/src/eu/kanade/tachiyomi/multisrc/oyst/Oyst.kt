@@ -119,7 +119,7 @@ abstract class Oyst : KeiSource() {
         author = info["Auteur(e)"]
         artist = info["Artiste"]
         description = selectFirst(".projet-synopsis-text")?.text()
-        genre = select(".projet-tag").joinToString { it.text() }
+        genres = select(".projet-tag").map { it.text() }
         status = when (info["Statut"]?.lowercase()) {
             "en cours" -> SManga.Status.ONGOING
             "terminé", "one-shot" -> SManga.Status.COMPLETED

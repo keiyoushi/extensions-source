@@ -108,7 +108,7 @@ abstract class NetTruyenZZ : KeiSource() {
     private fun SManga.parseDetails(document: Document) {
         title = document.selectFirst("h1.manga-main-title")!!.text()
         thumbnailUrl = document.selectFirst("img.cover-img")?.absUrl("src")
-        genre = document.select(".genre-tags a.genre-tag").joinToString { it.text() }.ifEmpty { null }
+        genres = document.select(".genre-tags a.genre-tag").map { it.text() }
         status = when (document.statValue("Tình trạng")?.lowercase()) {
             "đang tiến hành" -> SManga.Status.ONGOING
             "đã hoàn thành" -> SManga.Status.COMPLETED

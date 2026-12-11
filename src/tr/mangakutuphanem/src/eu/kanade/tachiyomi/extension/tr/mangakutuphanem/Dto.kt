@@ -73,7 +73,7 @@ class SeriesDto(
             .description(this@SeriesDto.description)
             .field("Kaynak", sourceName)
             .build()
-        genre = (listOfNotNull(format?.replaceFirstChar { it.titlecase(Locale.ROOT) }) + this@SeriesDto.genres.orEmpty()).distinct().joinToString()
+        genres = (listOfNotNull(format?.replaceFirstChar { it.titlecase(Locale.ROOT) }) + this@SeriesDto.genres.orEmpty()).distinct()
         status = when (this@SeriesDto.status?.lowercase()) {
             "devam ediyor" -> SManga.Status.ONGOING
             "tamamlandı" -> SManga.Status.COMPLETED
@@ -107,7 +107,7 @@ class ChapterDto(
         name = title
         this@ChapterDto.number?.let { chapterNumber = it }
         dateUpload = parseDate(publishedAt)
-        this.scanlator = scanlator
+        this.scanlators = listOf(scanlator)
     }
 }
 

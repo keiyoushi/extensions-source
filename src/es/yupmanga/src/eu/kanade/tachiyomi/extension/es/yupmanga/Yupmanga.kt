@@ -110,7 +110,7 @@ abstract class Yupmanga : KeiSource() {
                 .build()
             author = container.selectFirst("i[title=Autor] + span")?.text()
             status = container.selectFirst("span:has(i[title=Estado])").parseStatus()
-            genre = container.select("a.genre-tag").joinToString { genre ->
+            genres = container.select("a.genre-tag").map { genre ->
                 genre.text().replaceFirstChar { it.uppercase() }
             }
             thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")

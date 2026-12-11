@@ -80,7 +80,7 @@ class SeriesDetailsDto(
         thumbnailUrl = coverUrl
         author = authors?.filter { it.role == "author" }?.joinToString { it.name }?.ifEmpty { null }
         artist = authors?.filter { it.role == "artist" }?.joinToString { it.name }?.ifEmpty { null }
-        genre = seriesGenres.joinToString { it.genres.name.toTitleCase() }
+        genres = seriesGenres.map { it.genres.name.toTitleCase() }
         status = when (this@SeriesDetailsDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed", "oneshot" -> SManga.Status.COMPLETED

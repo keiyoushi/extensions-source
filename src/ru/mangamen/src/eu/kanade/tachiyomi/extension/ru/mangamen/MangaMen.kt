@@ -188,10 +188,9 @@ abstract class MangaMen : KeiSource() {
         val genres = document.select("a[href*='genres[include]']").map { it.text() }
         val tags = document.select("a[href*='tags[include]']").map { it.text() }
         val type = rows["Тип"]
-        genre = (listOfNotNull(type) + genres + tags)
+        this.genres = (listOfNotNull(type) + genres + tags)
             .filter { it.isNotEmpty() }
             .distinct()
-            .joinToString()
 
         status = parseStatus(rows["Статус тайтла"])
 
@@ -240,8 +239,10 @@ abstract class MangaMen : KeiSource() {
             name = link.text().ifEmpty { "Том $volume. Глава $number" }
             chapterNumber = number.toFloatOrNull() ?: -1f
             dateUpload = item.selectFirst(".chapter-item__date")?.text().parseChapterDate()
-            scanlator = item.selectFirst(".chapter-item__added span")?.text()
-                ?.takeIf(String::isNotEmpty)
+            scanlators = listOfNotNull(
+                item.selectFirst(".chapter-item__added span")?.text()
+                    ?.takeIf(String::isNotEmpty),
+            )
         }
     }
 

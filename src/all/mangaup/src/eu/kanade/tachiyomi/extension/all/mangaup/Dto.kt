@@ -67,7 +67,7 @@ class MangaDetailResponse(
             schedule?.takeIf { it.isNotEmpty() }?.let { append("\n\n$it") }
             warning?.takeIf { it.isNotEmpty() }?.let { append("\n\n$it") }
         }
-        genre = tags?.joinToString { it.name }
+        genres = tags?.map { it.name }.orEmpty()
         thumbnailUrl = imgUrl + thumbnail
         status = if (chapters.any { it.isFinal == true }) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }

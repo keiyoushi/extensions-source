@@ -34,8 +34,8 @@ internal class SeriesDto(
         author = this@SeriesDto.author.split(" / ").map(String::trim).filter(String::isNotEmpty).distinct().joinToString().ifEmpty { null }
         artist = this@SeriesDto.artist.takeIf(String::isNotBlank)
         thumbnailUrl = coverUrl.takeIf(String::isNotBlank)?.toMediaUrl(imageOrigin)
-        genre = (listOfNotNull(type.takeIf(String::isNotBlank)?.replaceFirstChar(Char::titlecase)) + this@SeriesDto.genres)
-            .distinct().joinToString()
+        genres = (listOfNotNull(type.takeIf(String::isNotBlank)?.replaceFirstChar(Char::titlecase)) + this@SeriesDto.genres)
+            .distinct()
         description = MarkdownDescription.Builder()
             .description(synopsis)
             .altTitles(listOf(altTitle).filter { it.isNotBlank() && it != title })

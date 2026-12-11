@@ -105,7 +105,7 @@ abstract class YureiScan : KeiSource() {
         val info = select(".manga-info-list li").associate { it.selectFirst("strong")!!.text().removeSuffix(" :") to it.ownText() }
         author = info["Auteur"]
         artist = info["Artiste"]
-        genre = select(".genres-list .genre-tag").joinToString { it.text() }.ifEmpty { null }
+        genres = select(".genres-list .genre-tag").map { it.text() }
         status = when (info["Statut"]?.lowercase()) {
             "en cours" -> SManga.Status.ONGOING
             "terminé" -> SManga.Status.COMPLETED

@@ -118,9 +118,9 @@ abstract class TeleTruyen : KeiSource() {
                 SManga.Status.UNKNOWN
             }
         } ?: SManga.Status.UNKNOWN
-        genre = document.select(".comic-info a[href*='/the-loai/']")
+        genres = document.select(".comic-info a[href*='/the-loai/']")
             .distinctBy { it.attr("href") }
-            .joinToString { it.text() }
+            .map { it.text() }
         thumbnailUrl = document.selectFirst(".comic-info")?.parent()
             ?.selectFirst(".col-sm-4 > img")
             ?.let { it.absUrl("data-src").ifBlank { it.absUrl("src") } }

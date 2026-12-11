@@ -78,7 +78,7 @@ class MangaData(
                     .filter { it.isNotEmpty() && it != this@MangaData.title },
             )
             .build()
-        genre = tags.joinToString { it.name }
+        genres = tags.map { it.name }
         thumbnailUrl = cover
         status = when (this@MangaData.status) {
             "ongoing" -> SManga.Status.ONGOING

@@ -29,7 +29,7 @@ abstract class MerlinManga : Madara() {
 
     // Tags are SEO phrases ("<title> manga oku")
     override fun parseDetails(document: Document, id: String, preserveUrl: String?): SManga = super.parseDetails(document, id, preserveUrl).apply {
-        genre = document.select(mangaDetailsSelectorGenre).joinToString { it.text() }.ifEmpty { null }
+        genres = document.select(mangaDetailsSelectorGenre).map { it.text() }
     }
 
     override fun processThumbnail(url: String?, fromSearch: Boolean): String? = url?.withoutWordPressSize()

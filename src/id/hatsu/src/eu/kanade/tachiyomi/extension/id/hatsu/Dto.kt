@@ -58,7 +58,7 @@ class MangaDetailDto(
         thumbnailUrl = featuredImage
         author = metadata?.author?.joinToString { it.name }
         artist = metadata?.artist?.joinToString { it.name }
-        genre = metadata?.genre?.joinToString { it.name }
+        genres = metadata?.genre?.map { it.name }.orEmpty()
         status = when (this@MangaDetailDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED
