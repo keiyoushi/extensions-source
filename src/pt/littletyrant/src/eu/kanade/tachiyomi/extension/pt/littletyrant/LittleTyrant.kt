@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.extension.pt.littletyrant
 
 import eu.kanade.tachiyomi.multisrc.madara.Madara
+import eu.kanade.tachiyomi.network.HttpException
 import keiyoushi.annotation.Source
 import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
@@ -24,6 +25,7 @@ import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.random.Random
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -57,20 +59,30 @@ abstract class LittleTyrant : Madara() {
         id: String,
         mangaPage: Document?,
     ): List<SChapter> {
-        val chapters = mutableListOf<SChapter>()
+        val document = mangaPage ?: error("Manga page is required for this chapter mode")
+        val chapters = parseChapterList(document, mangaPath).toMutableList()
         val url = "$baseUrl/wp-admin/admin-ajax.php"
-        var offset = 0
-        do {
+        var offset = document.selectFirst("#btn-load-more-chapters")?.attr("data-offset")?.toIntOrNull()
+        while (offset != null) {
             val form = FormBody.Builder()
                 .add("action", "load_more_chapters")
                 .add("manga_id", id)
                 .add("offset", offset.toString())
                 .build()
-            offset += 12
-            val dto = client.post(url, Fetch.XHR.from(mangaPath), form).parseAs<ChapterDto>()
-            val chapterElements = dto.toJsoup(baseUrl).select(chapterListSelector())
-            chapters += chapterElements.mapNotNull { chapterFromElement(it, mangaPath) }
-        } while (!dto.isEmpty())
+            val response = client.post(url, Fetch.XHR.from(mangaPath), form, ensureSuccess = false)
+            // The site serves only the newest chapters to visitors who are not logged in
+            if (response.code == 401) {
+                response.close()
+                break
+            }
+            if (!response.isSuccessful) {
+                response.close()
+                throw HttpException(response.code)
+            }
+            val dto = response.parseAs<ChapterDto>()
+            chapters += dto.toJsoup(baseUrl).select(chapterListSelector()).mapNotNull { chapterFromElement(it, mangaPath) }
+            offset = if (dto.isEmpty()) null else offset + 12
+        }
 
         return chapters.sortedByDescending(SChapter::chapterNumber)
     }
@@ -88,7 +100,8 @@ abstract class LittleTyrant : Madara() {
             ?.replace("\\/", "/")
             ?.toHttpUrlOrNull() ?: return emptyList()
 
-        val nonce = BROWSER_NONCE_REGEX.find(script)?.groupValues?.last() ?: return emptyList()
+        // The reader makes its nonce from 24 random bytes in the browser
+        val nonce = Random.nextBytes(24).joinToString("") { "%02x".format(it) }
         val token = getToken(themePath, nonce)
 
         val baseUrl = "${themePath.scheme}://${themePath.host}"
@@ -133,7 +146,6 @@ abstract class LittleTyrant : Madara() {
 
     companion object {
         private val PROXY_URLS_REGEX = """_proxyUrls\s*=\s*(\[[^]]+])""".toRegex(RegexOption.IGNORE_CASE)
-        private val BROWSER_NONCE_REGEX = """_browserNonce\s*=\s*"([^"]+)""".toRegex()
         private val BASE_URL_PAGE_REGEX = """_themePath\s+=\s+"([^"]+)""".toRegex(RegexOption.IGNORE_CASE)
     }
 }
