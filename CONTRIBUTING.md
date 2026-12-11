@@ -1458,7 +1458,7 @@ Optional overrides (each has a working default; override only when your source n
 | `fun getChapterUrl(chapter: SChapter): String`                        | Returns `baseUrl + chapter.url`.                                | Same reasoning as `getMangaUrl`, for chapters.                                                                                                                                                            |
 | `suspend fun getMangaByUrl(url: HttpUrl): SManga?`                    | Throws (unimplemented).                                         | Almost always: this backs URL search (pasting/opening a manga link for this source). Return `null` if the URL isn't recognized - leaving this unimplemented means URL search crashes for this source.  |
 | `suspend fun getMangasByUrl(url: HttpUrl, page: Int): MangasPage`     | Wraps `getMangaByUrl`'s result into a single-item `MangasPage`. | A URL can resolve to more than one manga (e.g. a listing/category page URL) - override this instead of/alongside `getMangaByUrl`.                                                                       |
-| `val supportsRelatedMangas: Boolean`                                  | `false`.                                                         | Recommended whenever the site itself surfaces related/similar manga - set to `true` and implement `getRelatedMangaList`. **Only works on Komikku.**                                                   |
+| `val supportsRelatedMangas: Boolean`                                  | `false`.                                                         | Recommended whenever the site itself surfaces related/similar manga - set to `true` and implement `getRelatedMangaList`. **Works on Komikku and apps with tachiyomix 1.7.**                                                   |
 | `val supportRelatedMangasBySearch: Boolean`                           | `false`.                                                         | Related manga should fall back to searching the source by title when a direct related-manga list isn't available. **Only works on Komikku.**                                                           |
 | `suspend fun getRelatedMangaList(manga: SManga): List<SManga>`        | Returns `emptyList()`.                                           | Only called when `supportsRelatedMangas` is `true`.                                                                                                                                                      |
 | `val supportsFilterFetching: Boolean`                                 | `false`.                                                         | The source needs to fetch its filter options from the network - see filter fetching below.                                                                                                              |
@@ -1473,9 +1473,10 @@ API response, fetch and parse it once and return both the updated `SManga` and t
 list, regardless of the `fetchDetails`/`fetchChapters` flags - there's no separate request to skip,
 so honoring the flags would just mean discarding data you already parsed. If details and chapters
 instead live behind separate pages/endpoints, only fetch what each flag actually asks for; when
-both `fetchDetails` and `fetchChapters` are `true`, run them concurrently: `getMangaUpdate` returns
-`keiyoushi.source.model.SMangaUpdate` (the callback shape of extensions-lib 1.7), and `KeiSource` runs its `manga` and
-`chapters` callbacks concurrently.
+both `fetchDetails` and `fetchChapters` are `true`, they should run concurrently. `getMangaUpdate` returns
+`keiyoushi.source.model.SMangaUpdate` (the callback shape of extensions-lib 1.7). Apps with tachiyomix 1.7 call its
+`manga` and `chapters` callbacks themselves, only the ones they need; on older apps `KeiSource` runs both concurrently.
+When both callbacks need the same data (such as an id), fetch it up front and do everything else inside the callbacks.
 
 ```kotlin
 import keiyoushi.source.model.SMangaUpdate

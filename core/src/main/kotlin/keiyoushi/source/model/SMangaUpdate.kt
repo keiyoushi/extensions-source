@@ -3,8 +3,8 @@ package keiyoushi.source.model
 /**
  * Updated details and chapters of a manga, returned by [KeiSource.getMangaUpdate].
  *
- * Mirrors the callback-based `SMangaUpdate` of extensions-lib 1.7. [KeiSource] runs [manga] and [chapters]
- * concurrently.
+ * Mirrors the callback-based `SMangaUpdate` of extensions-lib 1.7. Apps with tachiyomix 1.7 run [manga] and
+ * [chapters] themselves, only the ones they need; on older apps [KeiSource] runs both concurrently.
  *
  * @property manga Returns the manga's details.
  * @property chapters Returns the manga's chapters.
