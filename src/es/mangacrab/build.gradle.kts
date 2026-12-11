@@ -6,11 +6,17 @@ plugins {
 
 keiyoushi {
     name = "Manga Crab"
-    versionCode = 26
+    versionCode = 27
     contentWarning = ContentWarning.SAFE
 
     source {
         lang = "es"
         baseUrl = "https://es.mangacrab.org"
+    }
+
+    deeplink {
+        host("es.mangacrab.org")
+        host("mangacrab.org")
+        path("/series/..*")
     }
 }
