@@ -14,13 +14,13 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
-import keiyoushi.utils.textOrNull
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
@@ -32,6 +32,7 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Source
 abstract class EbookRenta :
@@ -41,33 +42,35 @@ abstract class EbookRenta :
 
     override fun OkHttpClient.Builder.configureClient() = apply {
         addInterceptor(ImageInterceptor())
-        addCookie(listOf("r18" to "1", "rbc" to "1002"))
+        addCookie(listOf("r_gate" to "1", "rbc" to "1002"))
     }
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter()))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 1 }))
 
-    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 1 }))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 2 }))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/ext/search/".toHttpUrl().newBuilder().apply {
             addQueryParameter("word", query)
+            addQueryParameter("include_adult", "1")
             addQueryParameter("per_page", PAGE_SIZE.toString())
             addQueryParameter("page", page.toString())
             addQueryParameter("sort", filters.firstInstance<SortFilter>().value)
-            filters.firstInstanceOrNull<GenreFilter>()?.value?.takeIf(String::isNotEmpty)?.let { addQueryParameter("genre_main", it) }
+            filters.firstInstanceOrNull<GenreFilter>()?.value?.let { addQueryParameter("genre_main", it) }
             if (filters.firstInstanceOrNull<CompletedFilter>()?.state == true) addQueryParameter("is_completed", "1")
         }.build()
 
         val data = client.get(url, Fetch.XHR).parseAs<SearchResponse>()
-        return MangasPage(data.items.map { it.toSManga() }, page * PAGE_SIZE < data.total)
+        return MangasPage(data.items.map { it.toSManga(imageHost) }, page * PAGE_SIZE < data.total)
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != baseUrl.toHttpUrl().host) return null
         val segments = url.pathSegments
         if (segments.size < 2 || segments[0] != "item") return null
-        val id = segments[1]
-        return parseDetails(client.get("$baseUrl/item/$id", Fetch.DOCUMENT).asJsoup()).apply {
-            this.url = id
+        val manga = SManga.create().apply { this.url = segments[1] }
+        return parseDetails(client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()).apply {
+            this.url = manga.url
             initialized = true
         }
     }
@@ -90,9 +93,11 @@ abstract class EbookRenta :
 
     private fun parseDetails(document: Document) = SManga.create().apply {
         title = document.selectFirst("h1.series-summary__title")!!.text()
-        author = document.select(".series-summary__author-list a").joinToString { it.text() }
-        description = document.selectFirst(".series_description p")?.textOrNull()
-        genre = document.select(".series-summary__genre a").joinToString { it.text().replace('_', ' ') }
+        author = document.select(".series-summary__author-list a").takeIf { it.isNotEmpty() }?.joinToString { it.text() }
+        description = MarkdownDescription.Builder()
+            .description(document.selectFirst(".series_description p"))
+            .build()
+        genre = document.select(".series-summary__genre a").takeIf { it.isNotEmpty() }?.joinToString { it.text().replace('_', ' ') }
         status = when (document.selectFirst(".series-summary__badge--complete")?.attr("data-complete")) {
             "1" -> SManga.Status.COMPLETED
             "0" -> SManga.Status.ONGOING
@@ -120,11 +125,17 @@ abstract class EbookRenta :
         return chapter to isLocked
     }
 
+    private val imageHost get() = "https://img.${baseUrl.toHttpUrl().host.removePrefix("www.")}"
+
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/item/${manga.url}"
 
     override fun getChapterUrl(chapter: SChapter): String {
-        val sample = if (chapter.memo["type"]?.string == "smpl") "&smpl=1" else ""
-        return "$baseUrl/read/?ser=${chapter.url}$sample"
+        val url = baseUrl.toHttpUrl().newBuilder().apply {
+            addPathSegments("read/")
+            addQueryParameter("ser", chapter.url)
+            if (chapter.memo["type"]?.string == "smpl") addQueryParameter("smpl", "1")
+        }.build()
+        return url.toString()
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
@@ -158,7 +169,7 @@ abstract class EbookRenta :
     companion object {
         private const val HIDE_LOCKED_PREF_KEY = "hide_locked"
         private const val PAGE_SIZE = 60
-        private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy/MM/dd")
+        private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy/MM/dd", Locale.ROOT)
         private val DATE_ZONE = ZoneId.of("America/New_York")
 
         // The viewer script also keeps a commented-out `var url_base = "<URL_BASE>"` template
