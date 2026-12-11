@@ -35,21 +35,21 @@ class KemonoCreatorDto(
     val id: String,
     val name: String,
     val service: String,
-    @SerialName("public_id") val publicId: String? = null,
-    private val indexed: JsonPrimitive? = null,
-    private val updated: JsonPrimitive? = null,
+    @SerialName("public_id") val publicId: String?,
+    private val indexed: JsonPrimitive?,
+    private val updated: JsonPrimitive?,
     val favorited: Int = -1,
 ) {
     val indexedDate get() = indexed.toEpochMillis()
     val updatedDate get() = updated.toEpochMillis()
 
-    fun toSManga(iconUrl: String) = SManga.create().apply {
-        url = "/$service/user/$id"
-        title = name
-        author = service.serviceName()
-        thumbnailUrl = "$iconUrl/icons/$service/$id"
-        description = Kemono.PROMPT
-    }
+    fun toSManga(iconUrl: String) = SManga(
+        url = "/$service/user/$id",
+        title = name,
+        author = service.serviceName(),
+        thumbnailUrl = "$iconUrl/icons/$service/$id",
+        description = MarkdownDescription.Builder().description(Kemono.PROMPT).build(),
+    )
 
     fun toDetailedSManga(
         baseUrl: String,
@@ -102,7 +102,7 @@ class KemonoTagDto(
 @Serializable
 class KemonoAnnouncementDto(
     val content: String,
-    private val added: String? = null,
+    private val added: String?,
 ) {
     val addedDate: Long
         get() = added.parseKemonoDate(ZoneOffset.UTC)
@@ -112,7 +112,7 @@ class KemonoAnnouncementDto(
 class KemonoFancardDto(
     val hash: String,
     val ext: String,
-    private val added: String? = null,
+    private val added: String?,
 ) {
     val isValidImage: Boolean
         get() = hash.length >= 4 && ext.removePrefix(".").lowercase() in VALID_IMAGE_EXTENSIONS
@@ -142,17 +142,17 @@ class KemonoPostDto(
     private val id: String,
     val service: String,
     private val user: String,
-    private val title: String? = null,
-    private val content: String? = null,
-    private val substring: String? = null,
+    private val title: String?,
+    private val content: String?,
+    private val substring: String?,
     // Single-post responses return a JSON array; creator post listings return a Postgres array string
-    private val tags: JsonElement? = null,
-    private val added: String? = null,
-    private val published: String? = null,
-    private val edited: String? = null,
-    private val file: KemonoFileDto? = null,
+    private val tags: JsonElement?,
+    private val added: String?,
+    private val published: String?,
+    private val edited: String?,
+    private val file: KemonoFileDto?,
     private val attachments: List<KemonoFileDto> = emptyList(),
-    @SerialName("has_full") val hasFull: Boolean? = null,
+    @SerialName("has_full") val hasFull: Boolean?,
     @SerialName("faved_seq") val favedSeq: Long = 0,
 ) {
     val postPath: String
@@ -175,7 +175,23 @@ class KemonoPostDto(
             .filter { it.path?.endsWith(".zip", ignoreCase = true) == true }
             .distinctBy { it.path }
 
-    fun hasContent(includeZips: Boolean) = images.isNotEmpty() || (includeZips && zips.isNotEmpty())
+    private val contentImagePaths: List<String>
+        get() = content
+            ?.let { Jsoup.parseBodyFragment(it).select("img[src^=/]").eachAttr("src") }
+            .orEmpty()
+
+    // The main host redirects /data paths to their file server
+    fun contentImageUrls(baseUrl: String) = contentImagePaths.map { "$baseUrl/data$it" }
+
+    // Listings carry only the first 50 characters of the text; Patreon wraps its images in data-image-container
+    private val hasImagesInText: Boolean
+        get() = if (content != null) {
+            contentImagePaths.isNotEmpty()
+        } else {
+            substring?.let { "<img" in it || "data-image-container" in it } == true
+        }
+
+    fun hasContent(includeZips: Boolean) = images.isNotEmpty() || (includeZips && zips.isNotEmpty()) || hasImagesInText
 
     fun fillServers(servers: Map<String, String>) {
         files.forEach { if (it.server.isNullOrBlank()) it.server = it.path?.let(servers::get) }
@@ -202,43 +218,44 @@ class KemonoPostDto(
         "Post from $postDateString"
     }
 
-    fun toSManga(creator: String?, baseUrl: String, imgUrl: String, iconUrl: String, datePref: String) = SManga.create().apply {
-        val postDate = parseDate(datePref)
-        url = postPath
-        title = displayTitle(postDate)
-        author = creator ?: service.serviceName()
+    fun toSManga(creator: String?, baseUrl: String, imgUrl: String, iconUrl: String, datePref: String) = SManga(
+        url = postPath,
+        title = displayTitle(parseDate(datePref)),
+        author = creator ?: service.serviceName(),
         description = MarkdownDescription.Builder()
             .description((content ?: substring)?.let { Jsoup.parseBodyFragment(it, baseUrl).body() }, keepNewlines = true)
-            .build()
+            .build(),
         genre = tags.parseTags()
             .distinct()
             .takeIf { it.isNotEmpty() }
-            ?.joinToString()
+            ?.joinToString(),
         thumbnailUrl = images.firstOrNull()?.thumbnailUrl(imgUrl)
-            ?: "$iconUrl/icons/$service/$user"
-        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
-    }
+            ?: "$iconUrl/icons/$service/$user",
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
+    )
 
-    fun toSChapter(datePref: String) = SChapter.create().apply {
+    fun toSChapter(datePref: String): SChapter {
         val postDate = parseDate(datePref)
-        url = postPath
-        dateUpload = postDate
-        name = displayTitle(postDate)
+        return SChapter(
+            url = postPath,
+            name = displayTitle(postDate),
+            dateUpload = postDate,
+        )
     }
 }
 
 @Serializable
 class KemonoFileDto(
-    val path: String? = null,
-    var server: String? = null,
-    @SerialName("temp_url") private val tempUrl: String? = null,
+    val path: String?,
+    var server: String?,
+    @SerialName("temp_url") private val tempUrl: String?,
 ) {
     val dataUrl: String
         get() = "$server/data${path.orEmpty()}"
 
     fun thumbnailUrl(imgUrl: String) = "$imgUrl/thumbnail/data${path.orEmpty()}"
 
-    fun imageUrl(imgUrl: String, hasFull: Boolean? = null, fallbackToThumbnail: Boolean = true) = when {
+    fun imageUrl(imgUrl: String, hasFull: Boolean?, fallbackToThumbnail: Boolean) = when {
         !server.isNullOrBlank() && (hasFull != false || !fallbackToThumbnail) -> dataUrl
         !tempUrl.isNullOrBlank() -> tempUrl.toHttpUrlOrNull()
             ?.newBuilder()
@@ -263,7 +280,7 @@ class KemonoZipPageDto(
 internal fun String.isImageFile() = substringAfterLast('.').lowercase() in VALID_IMAGE_EXTENSIONS
 
 private val JST_ZONE: ZoneId = ZoneOffset.ofHours(9)
-private val chapterNameDateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd 'at' HH:mm:ss", Locale.ENGLISH)
+private val chapterNameDateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd 'at' HH:mm:ss", Locale.ROOT)
 private val VALID_IMAGE_EXTENSIONS = setOf("png", "jpg", "gif", "jpeg", "webp")
 private val POSTGRES_ARRAY_ELEMENT_REGEX = Regex("""(?:^|,)\s*(?:"((?:[^"\\]|\\.)*)"\s*|([^,]*))""")
 private val POSTGRES_ESCAPE_REGEX = Regex("""\\(.)""")
