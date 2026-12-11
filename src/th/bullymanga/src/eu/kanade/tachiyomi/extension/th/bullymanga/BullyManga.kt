@@ -12,14 +12,17 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
 
 @Source
 abstract class BullyManga : KeiSource() {
@@ -59,7 +62,7 @@ abstract class BullyManga : KeiSource() {
         // chapter URLs point at the same series, strip the "-epNNNN" suffix
         val path = CHAPTER_PATH_REGEX.find(url.encodedPath)?.groupValues?.get(1) ?: url.encodedPath
         val document = client.get("$baseUrl$path", Fetch.DOCUMENT).asJsoup()
-        if (document.selectFirst("img.sh-cover") == null) return null
+        if (document.selectFirst(".d-cover img") == null) return null
 
         return document.parseDetails(
             SManga.create().apply {
@@ -87,39 +90,31 @@ abstract class BullyManga : KeiSource() {
 
     // ========================= Pages =========================
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-        val imageMap = IMAGE_MAP_REGEX.find(document.html())?.groupValues?.get(1).orEmpty()
+        // the reader's <img> tags only hold a placeholder, the real list is in the flight payload
+        val reader = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
+            .extractNextJs<ReaderDto> { it is JsonObject && "images" in it && "latestHref" in it }!!
 
-        return IMAGE_URL_REGEX.findAll(imageMap)
-            .mapIndexed { index, match -> Page(index, imageUrl = baseUrl + match.groupValues[1]) }
-            .toList()
+        return reader.images.mapIndexed { index, path -> Page(index, imageUrl = baseUrl + path) }
     }
 
     // ========================= Parsers =========================
-    private fun parsePopular(document: Document): List<SManga> = document.select("a.hit-card").mapNotNull { card ->
-        val path = card.absUrl("href").toHttpUrlOrNull()?.encodedPath ?: return@mapNotNull null
-        val title = card.selectFirst(".hit-title")?.text() ?: return@mapNotNull null
+    private fun parsePopular(document: Document): List<SManga> = document.select("#rail-pop .card").mapNotNull { it.toSManga() }
 
-        SManga.create().apply {
+    private fun Document.parseMangaList(): MangasPage = MangasPage(
+        select("article.card").mapNotNull { it.toSManga() },
+        hasNextPage = selectFirst("nav.pager .pager__cur + a[href]") != null,
+    )
+
+    private fun Element.toSManga(): SManga? {
+        val link = selectFirst("h3.card__title a") ?: return null
+        val path = link.absUrl("href").toHttpUrlOrNull()?.encodedPath ?: return null
+
+        return SManga.create().apply {
             url = path
-            this.title = title
-            thumbnailUrl = card.selectFirst("img.hit-img")?.absUrl("data-src")
+            title = link.text()
+            // lazy covers carry a placeholder in src and the real one in data-src
+            thumbnailUrl = selectFirst(".card__cover img")?.let { it.absUrl("data-src").ifEmpty { it.absUrl("src") } }
         }
-    }
-
-    private fun Document.parseMangaList(): MangasPage {
-        val mangas = select("div.mc-card").mapNotNull { card ->
-            val link = card.selectFirst("a.mc-title") ?: return@mapNotNull null
-            val path = link.absUrl("href").toHttpUrlOrNull()?.encodedPath ?: return@mapNotNull null
-
-            SManga.create().apply {
-                url = path
-                title = link.text()
-                thumbnailUrl = card.selectFirst("img.mc-img")?.absUrl("data-src")
-            }
-        }
-
-        return MangasPage(mangas, selectFirst("#nextBtn")?.hasAttr("disabled") == false)
     }
 
     private fun Document.parseDetails(manga: SManga): SManga = manga.apply {
@@ -127,28 +122,27 @@ abstract class BullyManga : KeiSource() {
 
         title = dto?.name ?: title
         description = dto?.description
-        thumbnailUrl = selectFirst("img.sh-cover")?.absUrl("src") ?: dto?.image
-        genre = select(".sh-genre").joinToString { it.text() }
-        status = when (selectFirst(".sh-badge-status")?.text()?.trim()?.lowercase()) {
-            "completed" -> SManga.Status.COMPLETED
-            "on going", "ongoing" -> SManga.Status.ONGOING
-            else -> SManga.Status.UNKNOWN
-        }
+        thumbnailUrl = selectFirst(".d-cover img")?.absUrl("src") ?: dto?.image
+        genre = listOfNotNull(
+            selectFirst("a.d-type")?.text(),
+            selectFirst("dl.facts div:has(dt:containsOwn(แนว)) dd")?.text(),
+        ).joinToString()
     }
 
-    private fun Document.parseChapters(): List<SChapter> = select("a.sh-ep").mapNotNull { element ->
+    // #ch-list holds the newest episodes newest first, details.ch-rest the rest oldest first
+    private fun Document.parseChapters(): List<SChapter> = (select("#ch-list a.ch") + select("details.ch-rest a[href]").reversed()).mapNotNull { element ->
         val path = element.absUrl("href").toHttpUrlOrNull()?.encodedPath ?: return@mapNotNull null
+        val name = (element.selectFirst(".ch__no")?.ownText() ?: element.text()).trim()
 
         SChapter.create().apply {
             url = path
-            name = element.selectFirst(".sh-ep-label")?.text() ?: "ตอนที่ ${element.attr("data-title")}"
-            chapterNumber = element.attr("data-title").toFloatOrNull() ?: -1f
+            this.name = name
+            chapterNumber = CHAPTER_NUMBER_REGEX.find(name)?.value?.toFloatOrNull() ?: -1f
         }
-    }.sortedByDescending { it.chapterNumber }
+    }
 
     companion object {
         private val CHAPTER_PATH_REGEX = Regex("""^(/.+)-ep\d+$""")
-        private val IMAGE_MAP_REGEX = Regex("""const IMAGE_MAP\s*=\s*\[(.*?)]""", RegexOption.DOT_MATCHES_ALL)
-        private val IMAGE_URL_REGEX = Regex(""""(/[^"]+)"""")
+        private val CHAPTER_NUMBER_REGEX = Regex("""\d+(?:\.\d+)?""")
     }
 }
