@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.es.aedex
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 @Serializable
 class FreeReaderRequest(
@@ -71,4 +72,11 @@ class CapRedeemRequest(
 class CapRedeemResponse(
     val success: Boolean,
     val token: String?,
+)
+
+// The series page's props: the chapters come packed beside the series
+@Serializable
+class SeriesPageDto(
+    val info: JsonObject,
+    val packedChapters: String,
 )

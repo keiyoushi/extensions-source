@@ -28,6 +28,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Cookie
 import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -58,10 +60,31 @@ abstract class Aedex : Catharsis() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/$mangaPath/${chapter.url}"
 
-    // The series page, as the site renders it
-    override suspend fun seriesDetails(key: String): JsonElement = client.get("$baseUrl/$mangaPath/$key", Fetch.DOCUMENT).asJsoup()
-        .extractNextJs<JsonElement> { it is JsonObject && it.getStringOrNull("slug") == key && it["capitulos"] is JsonArray }
-        ?: throw Exception("No se encontraron los capítulos de la serie; actualiza la extensión")
+    // The series page, as the site renders it, with its chapters unpacked where the theme reads them
+    override suspend fun seriesDetails(key: String): JsonElement {
+        val series = client.get("$baseUrl/$mangaPath/$key", Fetch.DOCUMENT).asJsoup()
+            .extractNextJs<SeriesPageDto> { it is JsonObject && (it["info"] as? JsonObject)?.getStringOrNull("slug") == key && it["packedChapters"] is JsonPrimitive }
+            ?: throw Exception("No se encontraron los capítulos de la serie; actualiza la extensión")
+        val id = series.info.getValue("id").jsonPrimitive.content
+        return JsonObject(series.info + ("capitulos" to unpackChapters(series.packedChapters, "$id~$key")))
+    }
+
+    // The site XORs the chapter list with a xorshift stream seeded by the FNV-1a hash of "<id>~<slug>"
+    private fun unpackChapters(packed: String, seed: String): JsonArray {
+        val bytes = Base64.decode(packed, Base64.DEFAULT)
+        var state = FNV_OFFSET
+        for (char in seed) {
+            state = (state xor char.code) * FNV_PRIME
+        }
+        if (state == 0) state = XORSHIFT_FALLBACK_SEED
+        for (i in bytes.indices) {
+            state = state xor (state shl 13)
+            state = state xor (state ushr 17)
+            state = state xor (state shl 5)
+            bytes[i] = (bytes[i].toInt() xor (state ushr 8)).toByte()
+        }
+        return bytes.decodeToString().parseAs()
+    }
 
     // fecha_publicacion has no offset; the site shows date_created
     override fun chapterDate(chapter: ChapterDto) = Instant.tryParse(chapter.dateCreated)
@@ -230,8 +253,11 @@ abstract class Aedex : Catharsis() {
 
     companion object {
         private const val PASS_COOKIE = "ax_rp"
+        private const val FNV_OFFSET = 0x811c9dc5.toInt()
+        private const val FNV_PRIME = 0x01000193
+        private const val XORSHIFT_FALLBACK_SEED = 0x9e3779b9.toInt()
         private const val MAX_ATTEMPTS = 3
-        private const val OPEN_FAILED = "No se pudo abrir el lector; vuelve a intentarlo"
+        internal const val OPEN_FAILED = "No se pudo abrir el lector; vuelve a intentarlo"
         private val HEX_32_REGEX = Regex("^[0-9a-f]{32}$")
         private val LECTOR_REGEX = Regex("""window\.(?:readerContext|__BV_CTX__)\s*=\s*JSON\.parse\(atob\("([^"]+)"\)\)""")
     }
