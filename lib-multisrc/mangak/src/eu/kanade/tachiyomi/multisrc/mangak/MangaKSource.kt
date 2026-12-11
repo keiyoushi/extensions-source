@@ -98,10 +98,7 @@ abstract class MangaKSource :
             addQueryParameter("limit", DEFAULT_PAGE_LIMIT)
 
             if (query.isNotBlank()) {
-                val filteredQuery = query.filter { it.isLetterOrDigit() || it == ' ' }
-                    .trim()
-                    .take(QUERY_LENGTH_LIMIT)
-                addQueryParameter("q", filteredQuery)
+                addQueryParameter("q", query.trim().take(QUERY_LENGTH_LIMIT))
             }
 
             val includedGenres = mutableListOf<String>()
