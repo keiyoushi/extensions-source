@@ -61,11 +61,11 @@ abstract class XXXYaoi : KeiSource() {
         val mangas = document.select(".page-item-detail").mapNotNull { card ->
             val link = card.selectFirst("h3 a[href]") ?: return@mapNotNull null
             val path = link.absUrl("href").toHttpUrl().encodedPath.takeIf(SERIES_PATH::matches) ?: return@mapNotNull null
-            SManga.create().apply {
-                url = path
-                title = link.textOrNull() ?: return@mapNotNull null
-                thumbnailUrl = card.selectFirst("img")?.cover()
-            }
+            SManga(
+                url = path,
+                title = link.textOrNull() ?: return@mapNotNull null,
+                thumbnailUrl = card.selectFirst("img")?.cover(),
+            )
         }
         return MangasPage(mangas, document.selectFirst("a[href=\"${pageUrl(page + 1)}\"]") != null)
     }
@@ -79,28 +79,28 @@ abstract class XXXYaoi : KeiSource() {
         orderby = filters.firstInstance<SortFilter>().value,
         search = query.trim(),
         status = filters.firstInstance<StatusFilter>().value,
-        genre = filters.firstInstanceOrNull<GenreFilter>()?.value.orEmpty(),
+        genre = filters.firstInstanceOrNull<GenreFilter>()?.value,
     )
 
-    private suspend fun libraryPage(page: Int, orderby: String = DEFAULT_ORDER, search: String = "", status: String = "", genre: String = ""): MangasPage {
+    private suspend fun libraryPage(page: Int, orderby: String? = null, search: String = "", status: String? = null, genre: String? = null): MangasPage {
         val url = getHomeUrl().toHttpUrl().newBuilder().apply {
             if (page > 1) addQueryParameter("pg", page.toString())
-            if (orderby != DEFAULT_ORDER) addQueryParameter("orderby", orderby)
+            if (orderby != null) addQueryParameter("orderby", orderby)
             if (search.isNotEmpty()) addQueryParameter("search", search)
-            if (status.isNotEmpty()) addQueryParameter("status", status)
-            if (genre.isNotEmpty()) addQueryParameter("genre", genre)
+            if (status != null) addQueryParameter("status", status)
+            if (genre != null) addQueryParameter("genre", genre)
         }.build()
-        val replaced = page > 1 || orderby != DEFAULT_ORDER || status.isNotEmpty() || genre.isNotEmpty()
+        val replaced = page > 1 || orderby != null || status != null
         val document = sitePages.document(url.toString(), "library.js", replaced.toString())
         val mangas = document.select("a[href]:has(img[alt])").mapNotNull { link ->
             val path = link.absUrl("href").toHttpUrl().encodedPath.takeIf(SERIES_PATH::matches) ?: return@mapNotNull null
             val image = link.selectFirst("img[alt]")!!
-            SManga.create().apply {
-                this.url = path
-                title = image.attrOrNull("alt")!!
-                thumbnailUrl = image.cover()
-                this.status = link.selectFirst("[class*=status]")?.text().toStatus()
-            }
+            SManga(
+                url = path,
+                title = image.attrOrNull("alt")!!,
+                thumbnailUrl = image.cover(),
+                status = link.selectFirst("[class*=status]")?.text().toStatus(),
+            )
         }.distinctBy { it.url }
         val hasNextPage = document.select("button").any { (it.ownText().toIntOrNull() ?: 0) > page }
         return MangasPage(mangas, hasNextPage)
@@ -119,25 +119,25 @@ abstract class XXXYaoi : KeiSource() {
 
     private suspend fun seriesDocument(url: String) = sitePages.document(url, "loaded.js")
 
-    private fun parseDetails(document: Document) = SManga.create().apply {
-        url = document.location().toHttpUrl().encodedPath
-        title = document.selectFirst("h1")!!.textOrNull()!!
-        author = document.select("a[href*=/author/]").eachText().joinToString().ifBlank { null }
-        artist = document.select("a[href*=/artist/]").eachText().joinToString().ifBlank { null }
-        status = document.property("STATUS").toStatus()
-        thumbnailUrl = document.selectFirst(".xyaoi-cover-img")?.cover()
+    private fun parseDetails(document: Document) = SManga(
+        url = document.location().toHttpUrl().encodedPath,
+        title = document.selectFirst("h1")!!.textOrNull()!!,
+        author = document.select("a[href*=/author/]").eachText().joinToString().ifEmpty { null },
+        artist = document.select("a[href*=/artist/]").eachText().joinToString().ifEmpty { null },
+        status = document.property("STATUS").toStatus(),
+        thumbnailUrl = document.selectFirst(".xyaoi-cover-img")?.cover(),
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".xyaoi-synopsis-text"))
             .field("Lançamento", document.property("LANÇAMENTO"))
             .field("Classificação", document.property("CLASSIFICAÇÃO"))
             .field("Info", document.property("INFO"))
             .altTitles(document.selectFirst("#xyaoi-alt-content")?.text()?.split(", ").orEmpty(), "Nomes alternativos")
-            .build()
+            .build(),
         genre = buildList {
             document.property("TIPO")?.let(::add)
             addAll(document.select("a[rel=tag][href*='?genre=']").eachText())
-        }.distinct().joinToString().ifBlank { null }
-    }
+        }.distinct().joinToString().ifEmpty { null },
+    )
 
     private fun parseChapters(document: Document): List<SChapter> {
         val mangaPath = document.location().toHttpUrl().encodedPath
@@ -147,13 +147,13 @@ abstract class XXXYaoi : KeiSource() {
             if (!path.startsWith(mangaPath)) return@mapNotNull null
             val slug = path.removePrefix(mangaPath).trimEnd('/')
             if (slug.isEmpty() || '/' in slug) return@mapNotNull null
-            SChapter.create().apply {
-                url = slug
-                name = link.selectFirst("header > *")!!.text()
-                dateUpload = parseDate(link.selectFirst("time")?.text())
-                scanlator = scan
-                memo = buildJsonObject { put("mangaPath", mangaPath) }
-            }
+            SChapter(
+                url = slug,
+                name = link.selectFirst("header > *")!!.text(),
+                dateUpload = parseDate(link.selectFirst("time")?.text()),
+                scanlator = scan,
+                memo = buildJsonObject { put("mangaPath", mangaPath) },
+            )
         }.distinctBy { it.url }
     }
 
@@ -177,7 +177,7 @@ abstract class XXXYaoi : KeiSource() {
             }
             throw IOException(PAGES_NOT_LOADED)
         }
-        val imageUrls = ReaderList.pageUrls(reader.lists, pageUrl) ?: throw IOException(PAGES_NOT_LOADED)
+        val imageUrls = ReaderList.pageUrls(reader.lists, reader.url, pageUrl) ?: throw IOException(PAGES_NOT_LOADED)
         val siteHeaders = read.imageHeaders[pageUrl].orEmpty().toJsonString()
         val pageListUrl = reader.url.toHttpUrl().newBuilder().fragment(siteHeaders).build().toString()
         return imageUrls.mapIndexed { index, imageUrl -> Page(index, url = pageListUrl, imageUrl = imageUrl) }
@@ -195,11 +195,11 @@ abstract class XXXYaoi : KeiSource() {
         .select("a.xyaoi-scan-work-item")
         .mapNotNull { link ->
             val path = link.absUrl("href").toHttpUrl().encodedPath.takeIf(SERIES_PATH::matches) ?: return@mapNotNull null
-            SManga.create().apply {
-                url = path
-                title = link.attrOrNull("title") ?: return@mapNotNull null
-                thumbnailUrl = link.selectFirst("img")?.cover()
-            }
+            SManga(
+                url = path,
+                title = link.attrOrNull("title") ?: return@mapNotNull null,
+                thumbnailUrl = link.selectFirst("img")?.cover(),
+            )
         }
 
     override fun getFilterList(data: JsonElement?): FilterList {
@@ -250,7 +250,6 @@ abstract class XXXYaoi : KeiSource() {
 
     companion object {
         private const val PAGES_NOT_LOADED = "As páginas do capítulo não carregaram, tente novamente"
-        private const val DEFAULT_ORDER = "latest"
         private val SERIES_PATH = Regex("""^/bl/[^/]+/$""")
         private val RESIZED_REGEX = Regex("""-\d+x\d+(?=\.\w+$)""")
         private val AGO_REGEX = Regex("""^(\d+) .+ atrás$""")
