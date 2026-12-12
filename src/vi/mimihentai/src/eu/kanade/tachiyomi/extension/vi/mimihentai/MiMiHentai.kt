@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.vi.mimihentai
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
@@ -14,10 +15,14 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.toJsonRequestBody
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Response
+import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.io.IOException
@@ -40,6 +45,55 @@ abstract class MiMiHentai : KeiSource() {
             response
         }
         rateLimit(14, 1.minutes) { it.host == baseUrl.toHttpUrl().host }
+        addInterceptor(::gatekeeperIntercept)
+    }
+
+    // Every page is replaced by a "Gatekeeper" Livewire form until the session has submitted
+    // the password, which the page itself fills in after the video is clicked five times.
+    private fun gatekeeperIntercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val response = chain.proceed(request)
+        val gate = gatekeeperForm(response) ?: return response
+        response.close()
+
+        val component = gate.form.attr("wire:initial-data").parseAs<LivewireComponent>()
+        val update = LivewireUpdate(
+            fingerprint = component.fingerprint,
+            serverMemo = component.serverMemo,
+            updates = listOf(
+                LivewireAction("syncInput", SyncInput("password", "password", gate.password).toJsonElement()),
+                LivewireAction("callMethod", CallMethod("submit", "submit", emptyList()).toJsonElement()),
+            ),
+        )
+        val submit = request.newBuilder()
+            .url("$baseUrl/livewire/message/enter-secret")
+            .post(update.toJsonRequestBody())
+            .header("X-CSRF-TOKEN", gate.token)
+            .header("X-Livewire", "true")
+            .fetch(Fetch.XHR)
+            .build()
+        chain.proceed(submit).close()
+
+        val retried = chain.proceed(request)
+        if (gatekeeperForm(retried) != null) {
+            retried.close()
+            throw IOException("Không vượt qua được Gatekeeper, hãy mở WebView")
+        }
+        return retried
+    }
+
+    private class Gatekeeper(val form: Element, val password: String, val token: String)
+
+    private fun gatekeeperForm(response: Response): Gatekeeper? {
+        if (response.request.url.host != baseUrl.toHttpUrl().host) return null
+        if (response.body.contentType()?.subtype != "html") return null
+        val html = response.peekBody(64L * 1024).string()
+        if (!html.contains("enter-secret")) return null
+        val document = Jsoup.parse(html, baseUrl)
+        val form = document.selectFirst("form[wire:initial-data*=enter-secret]") ?: return null
+        val password = gatePasswordRegex.find(html)!!.groupValues[1]
+        val token = livewireTokenRegex.find(html)!!.groupValues[1]
+        return Gatekeeper(form, password, token)
     }
 
     // ============================== Popular ===============================
@@ -228,5 +282,7 @@ abstract class MiMiHentai : KeiSource() {
         .ifEmpty { element.absUrl("src") }
 
     private val numberRegex = Regex("\\d+")
+    private val gatePasswordRegex = Regex("""input\.value = '([^']+)'""")
+    private val livewireTokenRegex = Regex("""livewire_token = '([^']+)'""")
     private val genreIdRegex = Regex("""toggleGenre\('([^']+)'\)""")
 }
