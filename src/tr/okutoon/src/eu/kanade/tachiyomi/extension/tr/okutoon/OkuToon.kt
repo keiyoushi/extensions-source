@@ -22,6 +22,12 @@ abstract class OkuToon : KeiSource() {
 
     private val apiUrl get() = "$baseUrl/api/v1".toHttpUrl()
 
+    private val apiHeaders = headersBuilder()
+        .set("Accept", "application/json")
+        .set("User-Agent", "okhttp/4.12.0")
+        .set("X-OkuToon-Client", "android")
+        .build()
+
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(), PeriodFilter()))
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("updated")))
@@ -34,7 +40,7 @@ abstract class OkuToon : KeiSource() {
             url.addQueryParameter("q", query.trim())
         }
         filters.filterIsInstance<UrlFilter>().forEach { it.addToUrl(url) }
-        val response = client.get(url.build(), Fetch.XHR).parseAs<SeriesListResponse>()
+        val response = apiGet(url.build()).parseAs<SeriesListResponse>()
         return MangasPage(response.data.map { it.toSManga() }, response.hasNextPage)
     }
 
@@ -60,7 +66,7 @@ abstract class OkuToon : KeiSource() {
             .addPathSegment("series")
             .addPathSegment(slug)
             .build()
-        return client.get(url, Fetch.XHR).parseAs<SeriesResponse>().data
+        return apiGet(url).parseAs<SeriesResponse>().data
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
@@ -71,7 +77,7 @@ abstract class OkuToon : KeiSource() {
             .addPathSegment("chapters")
             .addPathSegment(number)
             .build()
-        return client.get(url, Fetch.XHR).parseAs<ChapterResponse>().data.pages.mapIndexed { index, page ->
+        return apiGet(url).parseAs<ChapterResponse>().data.pages.mapIndexed { index, page ->
             Page(index, imageUrl = page.imageUrl)
         }
     }
@@ -80,7 +86,7 @@ abstract class OkuToon : KeiSource() {
 
     override suspend fun fetchFilterData(): JsonElement {
         val url = apiUrl.newBuilder().addPathSegment("categories").build()
-        return client.get(url, Fetch.XHR).parseAs<CategoriesResponse>().data.toJsonElement()
+        return apiGet(url).parseAs<CategoriesResponse>().data.toJsonElement()
     }
 
     override fun getFilterList(data: JsonElement?) = FilterList(
@@ -98,4 +104,6 @@ abstract class OkuToon : KeiSource() {
             data?.parseAs<List<CategoryDto>>()?.let { categories -> GenreFilter(categories.map { Genre(it.name, it.slug) }) },
         ),
     )
+
+    private suspend fun apiGet(url: HttpUrl) = client.get(url, apiHeaders, Fetch.XHR)
 }
