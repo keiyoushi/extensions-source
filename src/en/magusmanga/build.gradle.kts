@@ -6,14 +6,17 @@ plugins {
 
 keiyoushi {
     name = "Magus Manga"
-    versionCode = 46
+    versionCode = 76
     contentWarning = ContentWarning.SAFE
-    theme = "iken"
 
     source {
         baseUrl = "https://magustoon.org"
         lang = "en"
         // Moved from Keyoapp to Iken
         versionId = 3
+    }
+
+    deeplink {
+        path("/series/..*")
     }
 }
