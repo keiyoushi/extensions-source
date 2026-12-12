@@ -4,6 +4,7 @@ import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
@@ -13,6 +14,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import kotlinx.serialization.json.JsonElement
+import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
@@ -156,7 +158,15 @@ abstract class Rncalation : KeiSource() {
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
+        val chapterUrl = getChapterUrl(chapter)
+        var document = client.get(chapterUrl, Fetch.DOCUMENT).asJsoup()
+        // The reader is now on another domain behind a 5-second countdown form; submitting it right away is accepted
+        document.selectFirst("form#rk_redirect")?.let { form ->
+            val body = FormBody.Builder().apply {
+                form.select("input[name]").forEach { add(it.attr("name"), it.attr("value")) }
+            }.build()
+            document = client.post(form.absUrl("action"), Fetch.DOCUMENT.from(chapterUrl), body).asJsoup()
+        }
         return document.select("img.page-img, .page-wrap img").mapIndexed { index, element ->
             val imageUrl = element.attr("abs:data-src").ifEmpty { element.attr("abs:src") }
             Page(index, imageUrl = imageUrl)
