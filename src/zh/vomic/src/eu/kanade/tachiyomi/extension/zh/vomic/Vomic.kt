@@ -1,7 +1,9 @@
 package eu.kanade.tachiyomi.extension.zh.vomic
 
+import android.text.InputType
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -18,13 +20,14 @@ import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonRequestBody
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Response
-import java.io.IOException
 
 @Source
 abstract class Vomic :
@@ -32,10 +35,16 @@ abstract class Vomic :
     ConfigurableSource {
     private val baseHost get() = baseUrl.toHttpUrl().host
 
-    private val apiUrl get() = "https://api.$baseHost/pics_new/pics"
+    private val apiHost get() = "api.$baseHost"
+
+    private fun apiUrl(path: String) = HttpUrl.Builder()
+        .scheme("https")
+        .host(apiHost)
+        .addPathSegments("pics_new/pics")
+        .addPathSegments(path)
 
     override fun OkHttpClient.Builder.configureClient() = apply {
-        addInterceptor(SignInterceptor(apiUrl.toHttpUrl().host))
+        addInterceptor(SignInterceptor(apiHost))
     }
 
     override fun Headers.Builder.configureHeaders() = apply {
@@ -46,12 +55,10 @@ abstract class Vomic :
         set("version", "1.2.1")
     }
 
-    // Popular
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(1)))
 
-    // Latest
     override suspend fun getLatestMangaList(page: Int) = client.get(
-        "$apiUrl/c/getUpdateBook".toHttpUrl().newBuilder().apply {
+        apiUrl("c/getUpdateBook").apply {
             addQueryParameter("page", "$page")
             addQueryParameter("limit", "$UPDATE_LIMIT")
         }.build(),
@@ -60,11 +67,9 @@ abstract class Vomic :
         MangasPage(it.map { it.toSManga() }, it.size >= UPDATE_LIMIT)
     }
 
-    // Search
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val limit = if (query.isEmpty()) MANGA_LIMIT else SEARCH_LIMIT
-        val url = apiUrl.toHttpUrl().newBuilder().apply {
-            addPathSegments("c/getCartoonList")
+        val url = apiUrl("c/getCartoonList").apply {
             addQueryParameter("page", "$page")
             addQueryParameter("limit", "$limit")
 
@@ -85,23 +90,16 @@ abstract class Vomic :
             }
         }.build()
 
-        val mangas = client.get(url, Fetch.DOCUMENT).parse<List<Manga>>().map { it.toSManga() }
+        val mangas = client.get(url, Fetch.XHR).parse<List<Manga>>().map { it.toSManga() }
         return MangasPage(mangas, mangas.size >= limit)
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        val mangaId = url.pathSegments.getOrNull(1) ?: return null
-        mangaId.toIntOrNull() ?: return null
-
-        return getMangaUpdate(
-            SManga.create().apply { this.url = mangaId },
-            emptyList(),
-            true,
-            false,
-        ).manga()
+        if (url.host.removePrefix("www.") != baseHost || url.pathSegments.firstOrNull() !in setOf("detail", "chapter")) return null
+        val mangaId = url.pathSegments.getOrNull(1)?.toIntOrNull()?.toString() ?: return null
+        return fetchManga(mangaId).toSManga()
     }
 
-    // MangaUpdate
     override fun getMangaUrl(manga: SManga) = "$baseUrl/detail/${manga.url}"
 
     override suspend fun getMangaUpdate(
@@ -110,10 +108,7 @@ abstract class Vomic :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val details = client.get(
-            "$apiUrl/c/getCartoonInfoV1?car_id=${manga.url}",
-            Fetch.XHR,
-        ).parse<Manga>()
+        val details = fetchManga(manga.url)
 
         return SMangaUpdate(
             details.toSManga(),
@@ -121,29 +116,32 @@ abstract class Vomic :
         )
     }
 
-    // Pages
+    private suspend fun fetchManga(mangaId: String) = client.get(
+        apiUrl("c/getCartoonInfoV1")
+            .addQueryParameter("car_id", mangaId)
+            .build(),
+        Fetch.XHR,
+    ).parse<Manga>()
+
     override fun getChapterUrl(chapter: SChapter): String {
         val (mangaId, chapterId) = chapter.url.split("/")
         return "$baseUrl/chapter/$mangaId/$chapterId"
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val chapterId = chapter.url.substringAfter("/")
-        var response = client.get(
-            "$apiUrl/c/getChapterInfo?c_id=$chapterId",
-            authHeaders,
-            Fetch.XHR,
-            ensureSuccess = false,
-        )
+        val (_, chapterId) = chapter.url.split("/")
+        val usedToken = token
+        var response = fetchChapterInfo(chapterId)
+
+        if (response.code == 401) {
+            response.close()
+            login(usedToken)
+            response = fetchChapterInfo(chapterId)
+        }
 
         if (!response.isSuccessful) {
             response.close()
-            login()
-            response = client.get(
-                "$apiUrl/c/getChapterInfo?c_id=$chapterId",
-                authHeaders,
-                Fetch.XHR,
-            )
+            throw HttpException(response.code)
         }
 
         return response.parse<Pages>().images.mapIndexedNotNull { index, image ->
@@ -151,17 +149,24 @@ abstract class Vomic :
         }
     }
 
-    // Related mangas
+    private suspend fun fetchChapterInfo(chapterId: String) = client.get(
+        apiUrl("c/getChapterInfo")
+            .addQueryParameter("c_id", chapterId)
+            .build(),
+        authHeaders,
+        Fetch.XHR,
+        ensureSuccess = false,
+    )
+
     override val supportsRelatedMangas = true
 
-    override suspend fun getRelatedMangaList(manga: SManga) = client.get("$apiUrl/c/getDetailRecommendList", Fetch.XHR)
+    override suspend fun getRelatedMangaList(manga: SManga) = client.get(apiUrl("c/getDetailRecommendList").build(), Fetch.XHR)
         .parse<List<Manga>>().map { it.toSManga() }
 
-    // Filters
     override val supportsFilterFetching = true
 
     override suspend fun fetchFilterData() = client.get(
-        "$apiUrl/c/getCatList",
+        apiUrl("c/getCatList").build(),
         Fetch.XHR,
     ).parse<List<Category>>().associate { it.name to it.id }.toJsonElement()
 
@@ -179,50 +184,61 @@ abstract class Vomic :
         },
     )
 
-    // Preferences
     private val preferences = getPreferences()
 
     private var token: String
         get() = preferences.getString(PREF_TOKEN, "")!!
         set(value) = preferences.edit().putString(PREF_TOKEN, value).apply()
 
+    private val loginMutex = Mutex()
+
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         EditTextPreference(screen.context).apply {
             key = PREF_EMAIL
             title = "📧 邮箱"
             setDefaultValue("")
+            setOnPreferenceChangeListener { _, _ ->
+                token = ""
+                true
+            }
         }.let(screen::addPreference)
 
         EditTextPreference(screen.context).apply {
             key = PREF_PASSWORD
             title = "🔑 密码"
             setDefaultValue("")
+            setOnBindEditTextListener {
+                it.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            }
+            setOnPreferenceChangeListener { _, _ ->
+                token = ""
+                true
+            }
         }.let(screen::addPreference)
     }
 
-    // Utils
     private val authHeaders get() = headersBuilder()
         .set("Authorization", "Bearer $token")
         .build()
 
-    private suspend fun login() {
+    private suspend fun login(staleToken: String) = loginMutex.withLock {
+        if (token != staleToken) return@withLock
+
         val email = preferences.getString(PREF_EMAIL, "")!!
         val password = preferences.getString(PREF_PASSWORD, "")!!
 
         if (email.isEmpty() || password.isEmpty()) {
-            throw IOException("请在设置中填写邮箱和密码以访问内容")
+            throw Exception("请在设置中填写邮箱和密码以访问内容")
         }
 
-        val response = client.post(
-            "$apiUrl/login",
+        token = client.post(
+            apiUrl("login").build(),
             Fetch.XHR,
             LoginPayload(email, password).toJsonRequestBody(),
-        )
-
-        token = response.parseAs<Token>().token
+        ).parseAs<LoginResult>().result
     }
 
-    inline fun <reified T> Response.parse(): T = parseAs<Result<T>>().result
+    private inline fun <reified T> Response.parse(): T = parseAs<Result<T>>().result
 
     private companion object {
         const val MANGA_LIMIT = 20
