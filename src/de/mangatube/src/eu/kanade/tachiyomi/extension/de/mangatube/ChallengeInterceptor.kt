@@ -13,6 +13,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.security.MessageDigest
 
 class ChallengeInterceptor(
     private val baseUrl: String,
@@ -83,17 +85,13 @@ class ChallengeInterceptor(
         val challengeStr = CHALLENGE_REGEX.find(body)?.groupValues?.getOrNull(1)
             ?: throw IOException("Challenge payload not found")
         val challenge = challengeStr.parseAs<Challenge>()
-        val solution = solve(challenge.arg1, challenge.arg2, challenge.arg3)
+        val nonce = solve(challenge.tk, challenge.d)
         val challengeHeaders = headers.newBuilder()
             .add("Content-Type", "application/x-www-form-urlencoded")
             .add("x-challange-token", challenge.tk)
-            .add("x-challange-arg1", challenge.arg1)
-            .add("x-challange-arg2", challenge.arg2)
-            .add("x-challange-arg3", challenge.arg3)
-            .add("x-challange-arg4", solution)
+            .add("x-challange-nonce", nonce.toString())
             .build()
 
-        Thread.sleep(CHALLENGE_DELAY_MS)
         client.newCall(
             Request.Builder()
                 .url("$baseUrl/")
@@ -110,22 +108,17 @@ class ChallengeInterceptor(
             }
     }
 
-    private fun solve(arg1: String, arg2: String, op: String): String {
-        val left = arg1.toLong(16).toDouble()
-        val right = arg2.toLong(16).toDouble()
-
-        val result = when (op) {
-            "a" -> left / right
-            "b" -> left * right
-            "c" -> left - right
-            "d" -> left + right
-            else -> throw IOException("Unknown challenge op: $op")
-        }
-
-        return if (result == result.toLong().toDouble()) {
-            result.toLong().toString()
-        } else {
-            result.toString()
+    // Proof of work from /challange.js: the first nonce whose SHA-256("$tk:$nonce")
+    // starts with `difficulty` zero bits.
+    private fun solve(token: String, difficulty: Int): Int {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val shift = 32 - difficulty
+        var nonce = 0
+        while (true) {
+            val hash = digest.digest("$token:$nonce".toByteArray())
+            val prefix = ByteBuffer.wrap(hash).int.toUInt()
+            if (prefix shr shift == 0u) return nonce
+            nonce++
         }
     }
 
@@ -133,6 +126,5 @@ class ChallengeInterceptor(
         private val CHALLENGE_REGEX = """_challange = (.+?);""".toRegex()
         private val REQUIRED_API_COOKIES = setOf("XSRF-TOKEN", "manga_tube_beta_session", "__mtbpass")
         private const val CHALLENGE_BYPASSED_HEADER = "X-MangaTube-Challenge-Bypassed"
-        private const val CHALLENGE_DELAY_MS = 1_000L
     }
 }

@@ -13,9 +13,7 @@ private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Loca
 @Serializable
 class Challenge(
     val tk: String,
-    val arg1: String,
-    val arg2: String,
-    val arg3: String,
+    val d: Int,
 )
 
 @Serializable
