@@ -6,12 +6,16 @@ plugins {
 
 keiyoushi {
     name = "Dongman Manhua"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.SAFE
 
     source {
         lang = "zh-Hans"
         baseUrl = "https://www.dongmanmanhua.cn"
         id = 4222375517460530289
+    }
+
+    deeplink {
+        path("/.*/.*/list")
     }
 }

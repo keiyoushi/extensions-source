@@ -15,6 +15,7 @@ class SChapter(
     var scanlators: List<String> = emptyList(),
     var dateUpload: Long = 0,
     var thumbnail: Thumbnail? = null,
+    var hasMusic: Boolean = false,
     var memo: JsonObject = JsonObject(emptyMap()),
 ) {
 

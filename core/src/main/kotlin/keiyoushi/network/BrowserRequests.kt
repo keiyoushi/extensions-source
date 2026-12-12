@@ -25,6 +25,9 @@ class Fetch private constructor(val kind: Kind, val from: String?) {
         /** An image load (Img). */
         IMAGE,
 
+        /** An `<audio>` element's load (Media). */
+        MEDIA,
+
         /** The request goes out as built, without the headers a browser adds. */
         NONE,
     }
@@ -44,6 +47,7 @@ class Fetch private constructor(val kind: Kind, val from: String?) {
         val XHR = Fetch(Kind.XHR, null)
         val SCRIPT = Fetch(Kind.SCRIPT, null)
         val IMAGE = Fetch(Kind.IMAGE, null)
+        val MEDIA = Fetch(Kind.MEDIA, null)
         val NONE = Fetch(Kind.NONE, null)
     }
 }

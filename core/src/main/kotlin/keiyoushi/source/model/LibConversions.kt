@@ -43,7 +43,7 @@ internal fun LibSManga.toCore(): SManga = SManga(
 
 internal fun SChapter.toLib(): LibSChapter = LibSChapter.create().also {
     it.url = url
-    it.name = name
+    it.name = if (hasMusic && !AppSupport.chapterMusic) "$name ♫" else name
     it.chapter_number = chapterNumber
     if (AppSupport.scanlators) {
         it.scanlators = scanlators
@@ -53,6 +53,7 @@ internal fun SChapter.toLib(): LibSChapter = LibSChapter.create().also {
     it.date_upload = dateUpload
     it.memo = memo
     if (AppSupport.chapterThumbnail) it.thumbnail = thumbnail?.toLib()
+    if (AppSupport.chapterMusic) it.hasMusic = hasMusic
 }
 
 internal fun LibSChapter.toCore(): SChapter = SChapter(
@@ -62,12 +63,15 @@ internal fun LibSChapter.toCore(): SChapter = SChapter(
     scanlators = if (AppSupport.scanlators) scanlators else scanlator.splitList(),
     dateUpload = date_upload,
     thumbnail = if (AppSupport.chapterThumbnail) thumbnail?.toCore() else null,
+    hasMusic = AppSupport.chapterMusic && hasMusic,
     memo = memo,
 )
 
-internal fun Page.toLib(): LibPage = LibPage(index, url, imageUrl, null)
+internal fun Page.toLib(): LibPage = LibPage(index, url, imageUrl, null).also {
+    if (AppSupport.pageMusic) it.musicKey = musicKey
+}
 
-internal fun LibPage.toCore(): Page = Page(index, url, imageUrl)
+internal fun LibPage.toCore(): Page = Page(index, url, imageUrl, musicKey = if (AppSupport.pageMusic) musicKey else null)
 
 internal fun MangasPage.toLib(): LibMangasPage = LibMangasPage(mangas.map { it.toLib() }, hasNextPage)
 

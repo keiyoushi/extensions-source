@@ -13,6 +13,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -50,12 +51,7 @@ abstract class ShonenSemanal : KeiSource() {
         val segments = url.pathSegments
         if (segments.firstOrNull() != "manga") return null
         val slug = segments.getOrNull(1) ?: return null
-        return getMangaUpdate(
-            SManga.create().apply { this.url = "/manga/$slug" },
-            emptyList(),
-            fetchDetails = true,
-            fetchChapters = false,
-        ).manga()
+        return fetchMangaDetails(slug)
     }
 
     override suspend fun getMangaUpdate(
@@ -64,13 +60,12 @@ abstract class ShonenSemanal : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate = SMangaUpdate(
-        manga = { if (fetchDetails) fetchMangaDetails(manga) else manga },
+        manga = { if (fetchDetails) fetchMangaDetails(getMangaUrl(manga).toHttpUrl().pathSegments.last()) else manga },
         chapters = { if (fetchChapters) fetchChapterList(manga) else chapters },
     )
 
     // The site keeps manga details only in the homepage catalog
-    private suspend fun fetchMangaDetails(manga: SManga): SManga {
-        val slug = manga.url.substringAfterLast('/')
+    private suspend fun fetchMangaDetails(slug: String): SManga {
         val entry = catalog().firstOrNull { it.slug == slug } ?: throw Exception("El manga ya no está en el sitio")
         return entry.toSManga()
     }
@@ -78,11 +73,11 @@ abstract class ShonenSemanal : KeiSource() {
     private suspend fun fetchChapterList(manga: SManga): List<SChapter> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return document.select("a.manga-chapter-card").map { card ->
-            SChapter.create().apply {
-                name = "${card.attr("data-chapter")} ${card.attr("data-title")}"
-                chapterNumber = card.attr("data-sort-order").toFloat()
-                setUrlWithoutDomain(card.absUrl("href"))
-            }
+            SChapter(
+                url = card.absUrl("href").toHttpUrl().encodedPath,
+                name = "${card.attr("data-chapter")} ${card.attr("data-title")}",
+                chapterNumber = card.attr("data-sort-order").toFloat(),
+            )
         }.reversed()
     }
 
@@ -99,9 +94,16 @@ abstract class ShonenSemanal : KeiSource() {
             }
             return emptyList()
         }
-        if (!response.isSuccessful) throw HttpException(response.code)
-        return response.use { it.asJsoup() }.select("img.page-img").mapIndexed { index, image ->
-            Page(index, imageUrl = image.attr("abs:data-src"))
+        val document = response.use {
+            if (!it.isSuccessful) throw HttpException(it.code)
+            it.asJsoup()
+        }
+        val images = document.select("img.page-img").map { it.absUrl("data-src") }
+        val music = document.selectFirst("#chapter-reader[data-chapter]")?.attr("data-chapter")
+            ?.parseAs<ReaderChapterDto>()
+            ?.trackPerPage(images.size)
+        return images.mapIndexed { index, imageUrl ->
+            Page(index, imageUrl = imageUrl, musicKey = music?.get(index))
         }
     }
 
