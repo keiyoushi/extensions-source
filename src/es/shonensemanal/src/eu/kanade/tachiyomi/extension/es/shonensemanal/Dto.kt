@@ -21,6 +21,29 @@ class MangaDto(
     val tags: List<String>,
 )
 
+// The reader's #chapter-reader[data-chapter]
+@Serializable
+class ReaderChapterDto(
+    val osts: List<OstDto>,
+    val ostTransitions: List<OstTransitionDto>,
+)
+
+@Serializable
+class OstDto(
+    val id: Int,
+    val src: String,
+)
+
+// Plays track [to] from position page + progress up to, not including, pageEnd + progressEnd (1-based)
+@Serializable
+class OstTransitionDto(
+    val page: Int,
+    val progress: Double,
+    val pageEnd: Int?,
+    val progressEnd: Double?,
+    val to: Int,
+)
+
 private val catalogMarker = Regex("""mangaDataJson\s*=\s*"""")
 
 internal fun Document.extractCatalog(): List<MangaDto> {
@@ -30,15 +53,25 @@ internal fun Document.extractCatalog(): List<MangaDto> {
     return "\"${script.substring(start, end)}]\"".parseAs<String>().parseAs()
 }
 
-fun MangaDto.toSManga(): SManga = SManga.create().apply {
-    title = name
-    url = "/manga/$slug"
-    thumbnailUrl = cardImage
-    author = this@toSManga.author.takeIf(String::isNotEmpty)
-    genres = (listOf(genreName) + tags).filter(String::isNotEmpty)
+fun MangaDto.toSManga() = SManga(
+    url = "/manga/$slug",
+    title = name,
+    thumbnailUrl = cardImage,
+    author = author.takeIf(String::isNotEmpty),
+    genres = (listOf(genreName) + tags).filter(String::isNotEmpty),
     description = MarkdownDescription.Builder()
         .info(year)
-        .description(this@toSManga.description)
-        .build()
-    initialized = true
+        .description(description)
+        .build(),
+    initialized = true,
+)
+
+// The track url the reader plays at the top of each page, or null
+fun ReaderChapterDto.trackPerPage(pageCount: Int): List<String?> {
+    val sources = osts.associate { it.id to it.src }
+    return (1..pageCount).map { page ->
+        ostTransitions.firstOrNull {
+            page >= it.page + it.progress && (it.pageEnd == null || page < it.pageEnd + (it.progressEnd ?: 0.0))
+        }?.let { sources[it.to] }
+    }
 }
