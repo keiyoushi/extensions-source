@@ -5,6 +5,7 @@ import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.network.HttpException
+import eu.kanade.tachiyomi.network.interceptor.CloudflareInterceptor
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -48,7 +49,7 @@ abstract class AllManga :
     private val preferences by getPreferencesLazy()
 
     override fun OkHttpClient.Builder.configureClient() = apply {
-        interceptors().removeAll { it.javaClass.simpleName == "CloudflareInterceptor" }
+        interceptors().removeAll { it is CloudflareInterceptor }
         rateLimit(1) { it.host == apiDomain }
     }
 
