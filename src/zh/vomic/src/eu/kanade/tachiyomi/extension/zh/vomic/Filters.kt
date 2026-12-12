@@ -70,6 +70,6 @@ internal class DisplayTypeFilter :
 internal class CategoryFilter(categories: Map<String, Int>) :
     UriPartFilter(
         "分类",
-        arrayOf(Pair("全部", "0")) +
-            categories.map { (name, id) -> Pair(name, id.toString()) },
+        arrayOf("全部" to "0") +
+            categories.map { (name, id) -> name to id.toString() },
     )
