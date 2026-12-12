@@ -10,11 +10,9 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
@@ -64,23 +62,23 @@ abstract class Komix : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val mangaPage = client.get("$baseUrl/api/page-data/title/${manga.url}", Fetch.XHR).parseAs<MangaPageDto>()
-        val synopsis = mangaPage.jsonLd
-            ?.parseAs<LdJsonDto>()
-            ?.graph
-            ?.firstOrNull { it.type == "Book" }
-            ?.description
         val baseHttpUrl = baseUrl.toHttpUrl()
 
         return SMangaUpdate(
-            mangaPage.manga.toSManga(baseHttpUrl, synopsis),
+            mangaPage.manga.toSManga(baseHttpUrl),
             mangaPage.chapters.map { it.toSChapter(baseHttpUrl, mangaPage.manga.slug) },
         )
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val reader = client.get(getChapterUrl(chapter), Fetch.XHR).extractNextJs<ReaderPropsDto> {
-            it is JsonObject && it["chapter"] is JsonObject && "manga" in it
-        }!!
+        // chapter.url is /title/<slug>/chapter/<number>?group=<group>
+        val chapterUrl = (baseUrl + chapter.url).toHttpUrl()
+        val url = "$baseUrl/api/page-data/chapter".toHttpUrl().newBuilder()
+            .addPathSegment(chapterUrl.pathSegments[1])
+            .addPathSegment(chapterUrl.pathSegments[3])
+            .encodedQuery(chapterUrl.encodedQuery)
+            .build()
+        val reader = client.get(url, Fetch.XHR).parseAs<ReaderPropsDto>()
 
         return reader.chapter.pages.mapIndexed { index, page ->
             val imageUrl = "$baseUrl/api/images".toHttpUrl().newBuilder()
