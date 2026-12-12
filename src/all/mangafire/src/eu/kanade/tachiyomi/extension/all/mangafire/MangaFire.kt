@@ -40,8 +40,10 @@ abstract class MangaFire :
             else -> lang
         }
 
+    private val baseUrlHost get() = baseUrl.toHttpUrl().host
+
     override fun OkHttpClient.Builder.configureClient() = apply {
-        rateLimit(2)
+        rateLimit(2) { it.host == baseUrlHost }
         addInterceptor(VrfSigner().interceptor())
         addInterceptor(ChallengeSolverInterceptor({ client.cookieJar }, { solveCaptcha }))
     }
@@ -123,7 +125,7 @@ abstract class MangaFire :
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.size < 2) return null
+        if (url.host != baseUrlHost || url.pathSegments.size < 2) return null
         return fetchMangaDetails(getHid(url.pathSegments[1])).apply { initialized = true }
     }
 
