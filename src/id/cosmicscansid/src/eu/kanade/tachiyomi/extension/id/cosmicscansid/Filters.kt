@@ -13,20 +13,20 @@ internal fun getCosmicScansIDFilterList() = FilterList(
 
 internal open class SelectFilter(
     name: String,
-    private val options: Array<Pair<String, String>>,
+    private val options: Array<Pair<String, String?>>,
 ) : Filter.Select<String>(name, options.map { it.first }.toTypedArray()) {
-    val value: String get() = options[state].second
+    val value: String? get() = options[state].second
 }
 
 internal class OrderFilter :
     SelectFilter(
         "Urutkan",
         arrayOf(
+            "Popular" to "popular",
             "Update" to "update",
             "A–Z" to "az",
             "Z–A" to "za",
             "Baru Ditambahkan" to "added",
-            "Popular" to "popular",
         ),
     )
 
@@ -34,7 +34,7 @@ internal class StatusFilter :
     SelectFilter(
         "Status",
         arrayOf(
-            "Semua" to "",
+            "Semua" to null,
             "Ongoing" to "Ongoing",
             "Completed" to "Completed",
             "Hiatus" to "Hiatus",
@@ -46,7 +46,7 @@ internal class TypeFilter :
     SelectFilter(
         "Tipe",
         arrayOf(
-            "Semua" to "",
+            "Semua" to null,
             "Manga" to "Manga",
             "Manhwa" to "Manhwa",
             "Manhua" to "Manhua",
@@ -58,7 +58,7 @@ internal class ProjectFilter :
     SelectFilter(
         "Project",
         arrayOf(
-            "Semua" to "",
+            "Semua" to null,
             "Project Only" to "true",
         ),
     )

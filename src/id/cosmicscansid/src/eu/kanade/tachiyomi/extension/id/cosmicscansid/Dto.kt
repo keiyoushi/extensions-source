@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.id.cosmicscansid
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -11,13 +12,13 @@ import kotlin.time.Instant
 @Serializable
 class MangaListResponse(
     val data: List<MangaDto>,
-    val cursor: CursorDto? = null,
+    val cursor: CursorDto?,
 )
 
 @Serializable
 class CursorDto(
     val hasNext: Boolean,
-    val nextCursor: String? = null,
+    val nextCursor: String?,
 )
 
 @Serializable
@@ -34,46 +35,51 @@ class ReadingPageResponse(
 class MangaDto(
     private val title: String,
     private val slug: String,
-    private val cover: String? = null,
-    private val status: String? = null,
-    private val type: String? = null,
-    private val genres: List<String>? = null,
+    private val cover: String?,
+    private val status: String?,
+    private val type: String?,
+    private val genres: List<String>?,
 ) {
-    fun toSManga(): SManga = SManga.create().apply {
-        title = this@MangaDto.title
-        url = "/series/${this@MangaDto.slug}"
-        thumbnailUrl = this@MangaDto.cover
-        genres = this@MangaDto.genres.orEmpty()
-        status = this@MangaDto.status.toStatus()
-        description = this@MangaDto.type?.let { "Type: $it" }
-    }
+    fun toSManga(): SManga = SManga(
+        url = "/series/$slug",
+        title = title,
+        thumbnailUrl = cover,
+        genres = genres.orEmpty(),
+        status = status.toStatus(),
+        description = MarkdownDescription.Builder().info(type).build(),
+    )
 }
 
 @Serializable
 class MangaDetailDto(
     private val title: String,
-    private val cover: String? = null,
-    private val sinopsis: String? = null,
-    private val type: String? = null,
-    private val author: String? = null,
-    private val artist: String? = null,
-    private val genre: List<String>? = null,
-    private val status: String? = null,
-    val chapters: List<ChapterDto>? = null,
+    private val cover: String?,
+    private val sinopsis: String?,
+    private val type: String?,
+    private val author: String?,
+    private val artist: String?,
+    private val genre: List<String>?,
+    private val status: String?,
+    private val rating: String?,
+    private val published: String?,
+    private val serialization: String?,
+    val chapters: List<ChapterDto>?,
 ) {
-    fun toSMangaDetails(slug: String): SManga = SManga.create().apply {
-        title = this@MangaDetailDto.title
-        url = "/series/$slug"
-        thumbnailUrl = this@MangaDetailDto.cover
-        description = listOfNotNull(
-            this@MangaDetailDto.sinopsis,
-            this@MangaDetailDto.type?.let { "Type: $it" },
-        ).joinToString("\n\n").takeIf { it.isNotEmpty() }
-        genres = this@MangaDetailDto.genre.orEmpty()
-        author = this@MangaDetailDto.author
-        artist = this@MangaDetailDto.artist
-        status = this@MangaDetailDto.status.toStatus()
-    }
+    fun toSMangaDetails(slug: String): SManga = SManga(
+        url = "/series/$slug",
+        title = title,
+        thumbnailUrl = cover,
+        author = author,
+        artist = artist,
+        status = status.toStatus(),
+        genres = genre.orEmpty(),
+        description = MarkdownDescription.Builder()
+            .rating(rating?.toDoubleOrNull())
+            .info(type, published, serialization)
+            .separator()
+            .description(sinopsis)
+            .build(),
+    )
 }
 
 private fun String?.toStatus(): SManga.Status = when (this?.lowercase(Locale.ROOT)) {
@@ -88,20 +94,19 @@ private fun String?.toStatus(): SManga.Status = when (this?.lowercase(Locale.ROO
 class ChapterDto(
     private val slug: String,
     private val chapterNum: String,
-    private val time: String? = null,
-    @SerialName("redirect_link") val redirectLink: String? = null,
+    private val time: String?,
+    @SerialName("redirect_link") val redirectLink: String?,
 ) {
-    fun toSChapter(): SChapter = SChapter.create().apply {
-        name = "Chapter ${this@ChapterDto.chapterNum}"
-        url = "/chapter/${this@ChapterDto.slug}"
-        dateUpload = Instant.tryParse(this@ChapterDto.time)
-    }
+    fun toSChapter(): SChapter = SChapter(
+        url = "/chapter/$slug",
+        name = "Chapter $chapterNum",
+        dateUpload = Instant.tryParse(time),
+    )
 }
 
 @Serializable
 class ReadingPageDto(
-    val pageCount: Int? = null,
-    @SerialName("redirect_link") val redirectLink: String? = null,
+    @SerialName("redirect_link") val redirectLink: String?,
 )
 
 @Serializable
@@ -112,21 +117,32 @@ class ImageConfigResponse(
 @Serializable
 class ImageConfig(
     val turnstileSiteKey: String,
+    val protectionEnabled: Boolean,
 )
 
 @Serializable
 class ImageSessionRequest(
     @SerialName("turnstile_token") private val turnstileToken: String,
     @SerialName("chapter_slug") private val chapterSlug: String,
+    @SerialName("pub") private val publicKey: String,
+    @SerialName("dev") private val deviceKey: String,
 )
 
 @Serializable
 class ImageSessionResponse(
-    val data: ImageSession,
+    val data: SealedImageSession,
 )
 
 @Serializable
-class ImageSession(
+class SealedImageSession(
     val sessionId: String,
-    val axisKeys: List<String>,
+    val sealed: SealedKeys,
+    @SerialName("v") val version: Int,
+)
+
+@Serializable
+class SealedKeys(
+    @SerialName("pub") val publicKey: String,
+    @SerialName("iv") val nonce: String,
+    @SerialName("ct") val ciphertext: String,
 )

@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "CosmicScans"
-    versionCode = 3
+    versionCode = 4
     contentWarning = ContentWarning.MIXED
 
     source {
@@ -19,4 +19,8 @@ keiyoushi {
         path("/series/..*")
         path("/manga/..*")
     }
+}
+
+dependencies {
+    implementation(project(":lib:ece"))
 }
