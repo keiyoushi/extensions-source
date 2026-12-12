@@ -12,6 +12,6 @@ keiyoushi {
 
     source {
         lang = "id"
-        baseUrl = "https://03.lumosgg.com"
+        baseUrl = "https://01.lumosgg.top"
     }
 }
