@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.ja.pixivcomic
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -21,19 +22,15 @@ class PopularResponse(
 
 @Serializable
 class Ranking(
-    val id: Int,
+    private val id: Int,
     private val title: String,
     @SerialName("main_image_url") private val mainImageUrl: String?,
 ) {
-    fun toSManga() = SManga.create().apply {
-        url = id.toString()
-        title = this@Ranking.title
-        thumbnailUrl = mainImageUrl?.toHttpUrl()?.newBuilder()
-            ?.removePathSegment(1)
-            ?.removePathSegment(0)
-            ?.build()
-            ?.toString()
-    }
+    fun toSManga() = SManga(
+        url = id.toString(),
+        title = title,
+        thumbnailUrl = mainImageUrl?.originalImageUrl(),
+    )
 }
 
 @Serializable
@@ -63,22 +60,20 @@ class Product(
     @SerialName("author_name") private val authorName: String?,
     @SerialName("official_work_id") private val officialWorkId: Int?,
 ) {
-    fun toSManga() = SManga.create().apply {
-        url = officialWorkId?.toString() ?: key
-        title = this@Product.title
-        description = explanation?.let { Jsoup.parseBodyFragment(it).text() }
-        author = authorName
-        thumbnailUrl = imageUrl?.toHttpUrl()?.newBuilder()
-            ?.removePathSegment(1)
-            ?.removePathSegment(0)
-            ?.build()
-            ?.toString()
+    fun toSManga() = SManga(
+        url = officialWorkId?.toString() ?: key,
+        title = title,
+        description = MarkdownDescription.Builder()
+            .description(explanation?.let { Jsoup.parseBodyFragment(it).body() })
+            .build(),
+        author = authorName,
+        thumbnailUrl = imageUrl?.originalImageUrl(),
         memo = buildJsonObject {
             if (officialWorkId == null) {
                 put("store", "1")
             }
-        }
-    }
+        },
+    )
 }
 
 @Serializable
@@ -93,20 +88,17 @@ class OfficialWork(
     @SerialName("store_product_key") val storeProductKey: String?,
     private val image: Image?,
 ) {
-    fun toSManga() = SManga.create().apply {
-        url = id.toString()
-        title = name
-        description = buildString {
-            this@OfficialWork.description?.let { append(Jsoup.parseBodyFragment(it).text()) }
-
-            magazine?.name?.takeIf { it.isNotEmpty() }?.let {
-                append("\n\nMagazine: $it")
-            }
-        }
-        author = this@OfficialWork.author
-        genres = categories?.map { it.name }.orEmpty() + tags?.map { it.name }.orEmpty()
-        thumbnailUrl = image?.mainBig
-    }
+    fun toSManga() = SManga(
+        url = id.toString(),
+        title = name,
+        description = MarkdownDescription.Builder()
+            .description(description?.let { Jsoup.parseBodyFragment(it).body() })
+            .field("掲載誌", magazine?.name)
+            .build(),
+        author = author,
+        genres = categories?.map { it.name }.orEmpty() + tags?.map { it.name }.orEmpty(),
+        thumbnailUrl = image?.mainBig,
+    )
 }
 
 @Serializable
@@ -150,12 +142,14 @@ class Episode(
     val isLocked: Boolean
         get() = state != "readable"
 
-    fun toSChapter() = SChapter.create().apply {
+    fun toSChapter(): SChapter {
         val lock = if (isLocked) "🔒 " else ""
         val title = if (subTitle.isNullOrEmpty()) "" else ": $subTitle"
-        url = id.toString()
-        name = lock + numberingTitle + title
-        dateUpload = readStartAt ?: 0L
+        return SChapter(
+            url = id.toString(),
+            name = lock + numberingTitle + title,
+            dateUpload = readStartAt ?: 0L,
+        )
     }
 }
 
@@ -181,11 +175,13 @@ class Variant(
     val isLocked: Boolean
         get() = purchasedAt == null && price?.value != 0
 
-    fun toSChapter() = SChapter.create().apply {
+    fun toSChapter(): SChapter {
         val lock = if (isLocked) "🔒 " else ""
-        url = sku
-        name = lock + this@Variant.name
-        dateUpload = permitStartOn ?: 0L
+        return SChapter(
+            url = sku,
+            name = lock + name,
+            dateUpload = permitStartOn ?: 0L,
+        )
     }
 }
 
@@ -212,6 +208,8 @@ class ReadingEpisode(
 @Serializable
 class Page(
     val url: String,
+    val key: String?,
+    @SerialName("gridsize") val gridSize: Int = 32,
 )
 
 @Serializable
@@ -223,3 +221,9 @@ class CategoryResponse(
 class Category(
     val name: String,
 )
+
+private fun String.originalImageUrl() = toHttpUrl().newBuilder()
+    .removePathSegment(1)
+    .removePathSegment(0)
+    .build()
+    .toString()
