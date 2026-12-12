@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.tr.piescans
 
-import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -14,12 +13,15 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.toJsonString
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -29,6 +31,10 @@ import java.util.Locale
 
 @Source
 abstract class Piescans : KeiSource() {
+
+    override fun OkHttpClient.Builder.configureClient() = apply {
+        addInterceptor(ImageInterceptor())
+    }
 
     override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", getFilters())
 
@@ -42,12 +48,12 @@ abstract class Piescans : KeiSource() {
             .build()
         val data = client.post("$baseUrl/wp-admin/admin-ajax.php", body = body, fetch = Fetch.XHR).parseAs<LatestDto>().data
         val mangas = Jsoup.parseBodyFragment(data.html, baseUrl).select("div.chapter-box").map { box ->
-            SManga.create().apply {
-                val link = box.selectFirst(".title a")!!
-                setUrlWithoutDomain(link.absUrl("href"))
-                title = link.text()
-                thumbnailUrl = box.selectFirst(".poster img")?.fullSize()
-            }
+            val link = box.selectFirst(".title a")!!
+            SManga(
+                url = link.path(),
+                title = link.text(),
+                thumbnailUrl = box.selectFirst(".poster img")?.fullSize(),
+            )
         }
         return MangasPage(mangas, page < data.maxPages)
     }
@@ -59,16 +65,16 @@ abstract class Piescans : KeiSource() {
             addQueryParameter("s", query.trim())
             filters.filterIsInstance<UriPartFilter>().forEach { filter ->
                 val (name, value) = filter.queryParameter
-                if (value.isNotEmpty()) addQueryParameter(name, value)
+                value?.let { addQueryParameter(name, it) }
             }
         }.build()
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("div.series-cover-card a.cover-card-link").map { link ->
-            SManga.create().apply {
-                setUrlWithoutDomain(link.absUrl("href"))
-                title = link.selectFirst(".cover-card-title")!!.text()
-                thumbnailUrl = link.selectFirst("img")?.fullSize()
-            }
+            SManga(
+                url = link.path(),
+                title = link.attrOrNull("title")!!,
+                thumbnailUrl = link.selectFirst("img")?.fullSize(),
+            )
         }
         return MangasPage(mangas, document.selectFirst(".kitmanga-pagenavi .naviright a") != null)
     }
@@ -84,33 +90,35 @@ abstract class Piescans : KeiSource() {
         return SMangaUpdate(parseDetails(document, manga.url), parseChapters(document))
     }
 
-    private fun parseDetails(document: Document, path: String) = SManga.create().apply {
-        url = path
-        title = document.selectFirst("h1.kp-title")!!.ownText()
-        thumbnailUrl = document.selectFirst(".kp-poster img")?.fullSize()
-        val type = document.selectFirst(".kp-badge-type")?.text()?.substringBefore('·')?.trim()
-        genres = (listOfNotNull(type) + document.select(".kp-meta-genres a.kp-genre-pill").map { it.text() })
-            .distinct()
-        status = when {
-            document.selectFirst(".kp-meta-badges .status.publishing") != null -> SManga.Status.ONGOING
-            document.selectFirst(".kp-meta-badges .status.finished") != null -> SManga.Status.COMPLETED
-            document.selectFirst(".kp-meta-badges .status.on-hiatus") != null -> SManga.Status.ON_HIATUS
-            document.selectFirst(".kp-meta-badges .status.discontinued") != null -> SManga.Status.CANCELLED
-            else -> SManga.Status.UNKNOWN
-        }
-        description = MarkdownDescription.Builder()
-            .rating(document.selectFirst(".kp-badge-rating")?.text()?.toDoubleOrNull())
-            .description(document.selectFirst("#kpSummaryDesc"))
-            .altTitles(listOfNotNull(document.selectFirst(".kp-alt-title")?.text()))
-            .build()
+    private fun parseDetails(document: Document, path: String): SManga {
+        val type = document.selectFirst(".kmk-badge--type")?.text()?.substringBefore('·')?.trim()
+        return SManga(
+            url = path,
+            title = document.selectFirst("h1.kmk-title")!!.ownText(),
+            thumbnailUrl = document.selectFirst(".kmk-poster img")?.fullSize(),
+            genres = (listOfNotNull(type) + document.select(".kmk-pills a.kmk-pill").map { it.text() }).distinct(),
+            status = document.selectFirst(".kmk-badges .series-status-badge")?.let {
+                when {
+                    it.hasClass("status-publishing") -> SManga.Status.ONGOING
+                    it.hasClass("status-finished") -> SManga.Status.COMPLETED
+                    it.hasClass("status-on-hiatus") -> SManga.Status.ON_HIATUS
+                    it.hasClass("status-discontinued") -> SManga.Status.CANCELLED
+                    else -> null
+                }
+            } ?: SManga.Status.UNKNOWN,
+            description = MarkdownDescription.Builder()
+                .description(document.selectFirst("#kmk-summary-text"))
+                .altTitles(listOfNotNull(document.selectFirst(".kmk-alt")?.text()))
+                .build(),
+        )
     }
 
-    private fun parseChapters(document: Document): List<SChapter> = document.select("li.kp-chapter-row a.kp-chapter-item-link").map { link ->
-        SChapter.create().apply {
-            setUrlWithoutDomain(link.absUrl("href"))
-            name = link.selectFirst(".kp-chapter-text")!!.text()
-            dateUpload = DATE_FORMAT.tryParseDate(link.selectFirst(".chapter-date")?.text(), ZONE)
-        }
+    private fun parseChapters(document: Document): List<SChapter> = document.select("li[data-chapter-id] > a[href]").map { link ->
+        SChapter(
+            url = link.path(),
+            name = link.selectFirst("[data-chapter-title]")!!.text(),
+            dateUpload = DATE_FORMAT.tryParseDate(link.selectFirst(".chapter-date")?.text(), ZONE),
+        )
     }
 
     // Chapter pages sit at the site's root and link to their series
@@ -119,40 +127,45 @@ abstract class Piescans : KeiSource() {
         val path = url.pathSegments.filter(String::isNotEmpty)
         val seriesPath = when {
             path.size == 2 && path[0] == "manga" -> "/manga/${path[1]}/"
-            path.size == 1 -> client.get("$baseUrl/${path[0]}/", Fetch.DOCUMENT).asJsoup()
+            path.size == 1 -> client.get(url, Fetch.DOCUMENT).asJsoup()
                 .selectFirst("div.chapter-buttons a[href*=/manga/]")
-                ?.absUrl("href")
-                ?.toHttpUrl()
-                ?.encodedPath
+                ?.path()
                 ?: return null
             else -> return null
         }
-        return getMangaUpdate(SManga.create().apply { this.url = seriesPath }, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return parseDetails(client.get(baseUrl.toHttpUrl().resolve(seriesPath)!!, Fetch.DOCUMENT).asJsoup(), seriesPath)
+            .apply { initialized = true }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
         .select("div.chapter-images div.chapter-item img")
-        .mapIndexed { i, img -> Page(i, imageUrl = img.encodedAddress() ?: img.absUrl("src")) }
-
-    // One page per chapter has its address encoded in the page, decoded as the site's reader does: base64, then rot13
-    private fun Element.encodedAddress(): String? {
-        val encoded = attr("data-kisl").ifEmpty { return null }
-        return String(Base64.decode(encoded, Base64.DEFAULT)).map { c ->
-            when (c) {
-                in 'a'..'z' -> 'a' + (c - 'a' + 13) % 26
-                in 'A'..'Z' -> 'A' + (c - 'A' + 13) % 26
-                else -> c
+        .mapIndexed { i, img ->
+            val url = img.absUrl("src")
+            val tiles = img.attrOrNull("data-kis")
+            val imageUrl = if (tiles == null) {
+                url
+            } else {
+                val scramble = ScrambleDto(
+                    cols = img.attr("data-kis-cols").toInt(),
+                    tileWidth = img.attr("data-kis-tw").toInt(),
+                    tileHeight = img.attr("data-kis-th").toInt(),
+                    // Dot-separated base-36 tile positions
+                    tiles = tiles.split('.').map { it.toInt(36) },
+                )
+                url.toHttpUrl().newBuilder().fragment(scramble.toJsonString()).toString()
             }
-        }.joinToString("")
-    }
+            Page(i, imageUrl = imageUrl)
+        }
 
     override fun getFilterList(data: JsonElement?): FilterList = getFilters()
+
+    private fun Element.path() = absUrl("href").toHttpUrl().encodedPath
 
     // WordPress thumbnails end with their size: the original has none
     private fun Element.fullSize() = absUrl("src").replace(SIZE_REGEX, "")
 
     companion object {
-        private val SIZE_REGEX = Regex("""-\d+x\d+(?=\.\w+$)""")
+        private val SIZE_REGEX = Regex("""-\d+x\d+(?=\.\w+(?:\?|$))""")
         private val DATE_FORMAT = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("tr"))
         private val ZONE = ZoneId.of("Europe/Istanbul")
     }
