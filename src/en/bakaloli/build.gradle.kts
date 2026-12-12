@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Bakaloli"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.MIXED
 
     source {
@@ -17,4 +17,9 @@ keiyoushi {
     deeplink {
         path("/..*")
     }
+}
+
+dependencies {
+    implementation(project(":lib:cronet"))
+    implementation(project(":lib:webviewpatch"))
 }
