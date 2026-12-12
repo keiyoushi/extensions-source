@@ -837,6 +837,7 @@ browser's DevTools Network tab:
 | Fetch/XHR       | `Fetch.XHR`      | JSON APIs, ajax, GraphQL                                       |
 | JS              | `Fetch.SCRIPT`   | reading a script, e.g. for an API key                          |
 | Img             | `Fetch.IMAGE`    | images                                                         |
+| Media           | `Fetch.MEDIA`    | audio, e.g. a page's background music                          |
 | -               | `Fetch.NONE`     | only when the request has to go out as built                   |
 
 ```kotlin
@@ -1453,6 +1454,7 @@ Optional overrides (each has a working default; override only when your source n
 | `fun getHomeUrl(): String`                                            | Returns `baseUrl`.                                              | The browse screen's "Open in WebView" action should land somewhere other than `baseUrl` (e.g. the source's real site differs from the API host used as `baseUrl`).                                      |
 | `suspend fun getImageUrl(page: Page): String`                         | Not called unless a `Page.imageUrl` is empty.                   | A page's image URL can't be determined upfront in `getPageList` and must be resolved lazily once the chapter is opened - see [Chapter Pages](#chapter-pages). Make your request with `client` and return the URL directly. |
 | `fun getImageRequest(page: Page): Request`                            | A GET of `page.imageUrl` with `headers`.                        | The image needs other headers or a different URL. A GET without a `Fetch` is sent with `imageFetch`. See [Browser headers](#browser-headers). |
+| `suspend fun getMusicRequest(page: Page): Request`                    | A GET of `page.musicKey` with `headers`.                        | `musicKey` isn't a URL, or the music needs another request first, such as a short-lived signed URL. A GET without a `Fetch` is sent with `Fetch.MEDIA`. |
 | `val imageFetch: Fetch`                                               | `Fetch.IMAGE`.                                                  | The site's page images or covers must go out as built, without browser image headers: `Fetch.NONE`.                                                                                     |
 | `fun getMangaUrl(manga: SManga): String`                              | Returns `baseUrl + manga.url`.                                  | That doesn't land on the manga's real page. Since `SManga.url` is recommended to hold just an ID/slug rather than a full relative path (see [Misc notes](#misc-notes)), the default concatenation often isn't a valid path by itself - override to build the real URL from the ID/slug (e.g. `"$baseUrl/manga/${manga.url}"`).      |
 | `fun getChapterUrl(chapter: SChapter): String`                        | Returns `baseUrl + chapter.url`.                                | Same reasoning as `getMangaUrl`, for chapters.                                                                                                                                                            |
@@ -1701,6 +1703,9 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
   empty. When set, `Page.url` and `Page.imageUrl` must be absolute URLs. `Page.url` may be empty if `imageUrl` is already filled.
 - The list of `Page`s should be returned already sorted; the `index` field is ignored.
 - If you need to pass additional data to the image fetcher, pass it as a URL fragment on `Page.url` (e.g., `url + "#data"`). OkHttp does not send fragments to the server, so there is no need to strip it afterward. For manga- or chapter-level metadata, use `memo` instead (see below).
+- If the site plays background music, set `SChapter.hasMusic` and `Page.musicKey` on every page a track plays on (same
+  key on consecutive pages = one track). Use a stable key, such as the track's id, and override `getMusicRequest` when
+  it isn't a URL. Apps without tachiyomix 1.7 show ` ♫` after the chapter name instead.
 
 ### Misc notes
 

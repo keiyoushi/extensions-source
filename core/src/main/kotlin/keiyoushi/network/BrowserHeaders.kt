@@ -27,6 +27,10 @@ internal class BrowserCallInterceptor(
         }.let {
             // A retry built from a response's request brings the last call's tag
             if (it.tag(BrowserCall::class.java) != null) it.newBuilder().tag(BrowserCall::class.java, null).build() else it
+        }.let {
+            // Media loads ask for the bytes as stored; set ahead of the compression interceptor, which then keeps it
+            val media = it.kind == Fetch.Kind.MEDIA && it.header("Accept-Encoding") == null
+            if (media) it.newBuilder().header("Accept-Encoding", "identity").build() else it
         }
         val kind = request.kind
         val from = request.tag(FromPage::class.java)
@@ -127,16 +131,19 @@ internal fun BrowserCall.hop(request: Request): Request {
                 Fetch.Kind.DOCUMENT -> "document"
                 Fetch.Kind.XHR -> "empty"
                 Fetch.Kind.IMAGE -> "image"
+                Fetch.Kind.MEDIA -> "audio"
                 Fetch.Kind.SCRIPT -> "script"
                 Fetch.Kind.NONE -> error("Not sent with browser headers")
             },
         )
-        // Credentialed cross-site requests, of which images are the only kind here
-        if (kind == Fetch.Kind.IMAGE && (request.header("Sec-Fetch-Site") ?: fetchSite) == "cross-site") {
+        // Credentialed cross-site requests, of which images and media are the only kinds here
+        val credentialed = kind == Fetch.Kind.IMAGE || kind == Fetch.Kind.MEDIA
+        if (credentialed && (request.header("Sec-Fetch-Site") ?: fetchSite) == "cross-site") {
             fill("Sec-Fetch-Storage-Access", browser.storageAccess(userAgent))
         }
     }
     if (kind == Fetch.Kind.DOCUMENT && browser.sendsUpgradeInsecureRequests(url)) fill("Upgrade-Insecure-Requests", "1")
+    if (kind == Fetch.Kind.MEDIA) fill("Range", "bytes=0-")
     fill("Priority", browser.priority(kind))
     // Browsers send Origin on methods other than GET and HEAD and on cross-origin XHRs; one the source set itself stays
     if (request.header("Origin") == null) {
@@ -155,7 +162,11 @@ internal fun Request.inWireOrder(http2: Boolean): Request {
     val kind = kind?.takeIf { it != Fetch.Kind.NONE } ?: return this
     val browser = Browser.of(header("User-Agent").orEmpty()) ?: return this
     val navigation = kind == Fetch.Kind.DOCUMENT
-    val order = if (navigation) browser.documentOrder else browser.subresourceOrder
+    val order = when {
+        navigation -> browser.documentOrder
+        kind == Fetch.Kind.MEDIA -> browser.mediaOrder
+        else -> browser.subresourceOrder
+    }
     val rank = { name: String -> order.indexOfFirst { it.equals(name, ignoreCase = true) }.takeIf { it >= 0 } ?: order.indexOf(SITE) }
     val sorted = headers
         .filterNot { (name, value) -> name.equals("Cache-Control", ignoreCase = true) && value.isAppCacheDirective() }
@@ -213,6 +224,9 @@ internal sealed class Browser {
     // move Connection and Cookie and change name case; matching that too would take a lot more rules for little gain
     abstract val documentOrder: List<String>
     abstract val subresourceOrder: List<String>
+
+    // Measured for Chrome and Firefox; WebKit's isn't measured and stays its subresource order
+    open val mediaOrder get() = subresourceOrder
     open val priorityOnHttp1 = false
     open val sendsTeTrailers = false
     open val formSubmitCacheControl: String? = null
@@ -241,7 +255,7 @@ internal sealed class Browser {
         // Scripts as loaded from the page's head
         override fun priority(kind: Fetch.Kind) = when (kind) {
             Fetch.Kind.DOCUMENT -> "u=0, i"
-            Fetch.Kind.IMAGE -> "i"
+            Fetch.Kind.IMAGE, Fetch.Kind.MEDIA -> "i"
             Fetch.Kind.XHR -> "u=1, i"
             else -> "u=1"
         }
@@ -274,6 +288,7 @@ internal sealed class Browser {
             "Sec-CH-UA-Mobile", SITE, "Accept", "Origin", "Sec-Fetch-Site", "Sec-Fetch-Mode", "Sec-Fetch-Dest",
             "Sec-Fetch-Storage-Access", "Referer", "Accept-Encoding", "Accept-Language", "Priority", "Cookie",
         )
+        override val mediaOrder = subresourceOrder.toMutableList().apply { add(indexOf("Priority"), "Range") }
 
         override val formSubmitCacheControl = "max-age=0"
     }
@@ -286,6 +301,7 @@ internal sealed class Browser {
             return when (kind) {
                 Fetch.Kind.DOCUMENT -> "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
                 Fetch.Kind.IMAGE -> "image/avif,${jxl}image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5"
+                Fetch.Kind.MEDIA -> "audio/webm,audio/ogg,audio/wav,audio/*;q=0.9,application/ogg;q=0.7,video/*;q=0.6,*/*;q=0.5"
                 else -> "*/*"
             }
         }
@@ -297,7 +313,7 @@ internal sealed class Browser {
         override fun priority(kind: Fetch.Kind) = when (kind) {
             Fetch.Kind.DOCUMENT -> "u=0, i"
             Fetch.Kind.IMAGE -> "u=5, i"
-            Fetch.Kind.XHR -> "u=4"
+            Fetch.Kind.XHR, Fetch.Kind.MEDIA -> "u=4"
             else -> "u=2"
         }
 
@@ -310,6 +326,10 @@ internal sealed class Browser {
             "Host", "User-Agent", "Accept", "Accept-Language", "Accept-Encoding", "Sec-Fetch-Storage-Access", "Connection",
             "Referer", SITE, "Content-Type", "Content-Length", "Origin", "Sec-Fetch-Dest", "Sec-Fetch-Mode", "Sec-Fetch-Site",
             "Priority", "TE", "Cookie",
+        )
+        override val mediaOrder = listOf(
+            "Host", "User-Agent", "Accept", "Accept-Language", "Range", "Sec-Fetch-Storage-Access", "Connection", "Referer",
+            SITE, "Sec-Fetch-Dest", "Sec-Fetch-Mode", "Sec-Fetch-Site", "Accept-Encoding", "Priority", "TE", "Cookie",
         )
         override val priorityOnHttp1 = true
         override val sendsTeTrailers = true

@@ -88,6 +88,13 @@ abstract class HttpSource : CatalogueSource {
     protected open fun imageRequest(page: Page): Request = throw Exception("Stub!")
 
     /**
+     * Returns the request for the music of [Page.musicKey].
+     *
+     * @since tachiyomix 1.7
+     */
+    protected open suspend fun musicRequest(page: Page): Request = throw Exception("Stub!")
+
+    /**
      * Returns the url of the provided manga
      *
      * @since tachiyomix 1.4
