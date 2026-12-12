@@ -6,12 +6,18 @@ plugins {
 
 keiyoushi {
     name = "Jeaz Scans"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.SAFE
 
     source {
         lang = "es"
         baseUrl = "https://lectorhub.j5z.xyz"
         versionId = 2
+    }
+
+    deeplink {
+        path("/manga.php")
+        path("/manga/..*")
+        path("/leer/..*")
     }
 }
