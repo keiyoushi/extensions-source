@@ -22,7 +22,7 @@ class StatusFilter :
         "Durum",
         arrayOf("Tümü", "Devam Ediyor", "Tamamlandı", "Ara Verildi", "Bırakıldı"),
     ) {
-    fun toUriPart() = arrayOf("", "ONGOING", "COMPLETED", "HIATUS", "DROPPED")[state]
+    fun toUriPart() = arrayOf(null, "ONGOING", "COMPLETED", "HIATUS", "DROPPED")[state]
 }
 
 class TypeFilter :
@@ -30,7 +30,7 @@ class TypeFilter :
         "Format",
         arrayOf("Tümü", "Manhwa", "Manhua", "Manga"),
     ) {
-    fun toUriPart() = arrayOf("", "MANHWA", "MANHUA", "MANGA")[state]
+    fun toUriPart() = arrayOf(null, "MANHWA", "MANHUA", "MANGA")[state]
 }
 
 class GenreFilter(genres: List<Pair<String, String>>) :
@@ -38,7 +38,7 @@ class GenreFilter(genres: List<Pair<String, String>>) :
         "Tür",
         (listOf("Tümü") + genres.map { it.first }).toTypedArray(),
     ) {
-    private val uriParts = listOf("") + genres.map { it.second }
+    private val uriParts = listOf(null) + genres.map { it.second }
 
     fun toUriPart() = uriParts[state]
 }

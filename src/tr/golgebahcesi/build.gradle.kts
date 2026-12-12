@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Gölge Bahçesi"
-    versionCode = 3
+    versionCode = 4
     contentWarning = ContentWarning.SAFE
 
     source {
@@ -18,4 +18,9 @@ keiyoushi {
     deeplink {
         path("/manga/..*")
     }
+}
+
+dependencies {
+    implementation(project(":lib:aessiv"))
+    implementation(project(":lib:ece"))
 }
