@@ -564,4 +564,16 @@ abstract class KeiSource : HttpSource() {
         val image = request.kind == null && request.method == "GET"
         return if (image) request.newBuilder().fetch(imageFetch).build() else request
     }
+
+    /** Returns the request for the music of [Page.musicKey]; a GET without a [Fetch] goes out as [Fetch.MEDIA]. */
+    protected open suspend fun getMusicRequest(page: Page): Request = Request.Builder()
+        .url(page.musicKey!!)
+        .headers(headers)
+        .build()
+
+    final override suspend fun musicRequest(page: LibPage): Request {
+        val request = getMusicRequest(page.toCore())
+        val media = request.kind == null && request.method == "GET"
+        return if (media) request.newBuilder().fetch(Fetch.MEDIA).build() else request
+    }
 }
