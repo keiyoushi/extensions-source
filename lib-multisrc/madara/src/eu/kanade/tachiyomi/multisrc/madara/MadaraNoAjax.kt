@@ -73,22 +73,23 @@ abstract class MadaraNoAjax : MadaraBase() {
         if (archiveMangas.isNotEmpty()) return MangasPage(archiveMangas, hasNextPage)
 
         val cards = parseSearchCards(document)
+        if (!supportsPostId) return MangasPage(cards.map { it.toSManga(it.path) }, hasNextPage)
+
         val ids = rssIds(query, cards.map(SearchCard::path))
         return MangasPage(
             cards.mapNotNull { card ->
-                val id = ids[card.path] ?: resolvePostId(baseUrl.toHttpUrl().resolve(card.path)!!)
-                id?.let {
-                    SManga.create().apply {
-                        this.url = it
-                        title = card.title
-                        thumbnailUrl = card.thumbnail
-                        memo = mangaMemo(card.path, emptyList())
-                    }
-                }
+                (ids[card.path] ?: resolvePostId(baseUrl.toHttpUrl().resolve(card.path)!!))?.let { card.toSManga(it) }
             },
             false,
         )
     }
+
+    private fun SearchCard.toSManga(url: String) = SManga(
+        url = url,
+        title = title,
+        thumbnailUrl = thumbnail,
+        memo = mangaMemo(path, emptyList()),
+    )
 
     private suspend fun rssIds(query: String, needed: List<String>): Map<String, String> {
         val values = mutableMapOf<String, String>()

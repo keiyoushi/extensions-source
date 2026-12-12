@@ -4,6 +4,7 @@ import eu.kanade.tachiyomi.multisrc.madara.Madara
 import keiyoushi.annotation.Source
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.ownTextOrNull
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.time.format.DateTimeFormatter
@@ -17,7 +18,8 @@ abstract class JellyComics : Madara() {
 
     override fun archiveSelector() = ".comic-list-item"
     override val archiveUrlSelector = "a.comic-block-link"
-    override val archiveTitleSelector = "h3.comic-block-title"
+
+    override fun archiveTitle(element: Element, link: Element) = element.selectFirst("h3.comic-block-title")?.text() ?: link.text()
 
     override val mangaDetailsSelectorTitle = "h2.comic-title"
     override val mangaDetailsSelectorThumbnail = ".comic-desc-img"
@@ -33,8 +35,8 @@ abstract class JellyComics : Madara() {
 
     override fun parseDetails(document: Document, id: String, preserveUrl: String?): SManga = super.parseDetails(document, id, preserveUrl).apply {
         author = document.selectFirst("li:has(strong:containsOwn(Tác giả))")
-            ?.ownText()?.trim()
-            ?.takeIf { it.isNotEmpty() && !isUpdating(it) }
+            ?.ownTextOrNull()
+            ?.takeIf { !isUpdating(it) }
     }
 
     override fun chapterListSelector() = "li.wp-manga-chapter, div.chapter-item"
@@ -42,7 +44,7 @@ abstract class JellyComics : Madara() {
     override val chapterDateSelector = "span.chapter-release-date, p.chapter-meta i:last-child"
 
     override val chapterMode = ChapterMode.MangaPage
-    override val chapterDateFormat = DateTimeFormatter.ofPattern("MM/dd/yyyy", Locale.ENGLISH)
+    override val chapterDateFormat = DateTimeFormatter.ofPattern("MM/dd/yyyy", Locale.ROOT)
 
     override fun parsePages(document: Document): List<Page> = document.select(".reading-content img.manga-page").mapIndexedNotNull { index, img ->
         imageFromElement(img)?.let { Page(index, imageUrl = it) }

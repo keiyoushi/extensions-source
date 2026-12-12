@@ -12,6 +12,8 @@ class ChapterWrapper(
 @Serializable
 class Chapter(
     val name: String,
+    @SerialName("name_extend") val nameExtend: String,
+    val number: String,
     @SerialName("link") val url: String,
     val date: String,
 )

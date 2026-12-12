@@ -116,7 +116,6 @@ abstract class MadaraBase : KeiSource() {
 
     protected open fun archiveSelector() = "div.page-item-detail, .manga__item, .c-tabs-item__content"
     protected open fun searchCardSelector() = ".c-tabs-item__content"
-    protected open val archiveTitleSelector: String? = null
     protected open val archiveUrlSelector = ".post-title a"
 
     // Details titles ending in the series type, "Title >> MANHWA"
@@ -227,39 +226,38 @@ abstract class MadaraBase : KeiSource() {
         return client.get(postUrl(id ?: error("Missing Madara post ID from redirection")), Fetch.DOCUMENT)
     }
 
-    protected open fun parseDetails(document: Document, id: String, preserveUrl: String?): SManga = SManga.create().apply {
+    protected open fun parseDetails(document: Document, id: String, preserveUrl: String?): SManga {
         val mangaPath = document.location().toHttpUrl().encodedPath
-        url = if (supportsPostId) {
-            preserveUrl?.takeIf { !it.all(Char::isDigit) } ?: id
-        } else {
-            mangaPath
-        }
-        title = document.selectFirst(mangaDetailsSelectorTitle)!!.ownText()
+        val title = document.selectFirst(mangaDetailsSelectorTitle)!!.ownText()
             .let { if (titleHasTypeSuffix) it.replace(TYPE_SUFFIX_REGEX, "") else it }
-        author = document.select(mangaDetailsSelectorAuthor).eachText().filterNot(::isUpdating).joinToString().ifBlank { null }
-        artist = document.select(mangaDetailsSelectorArtist).eachText().filterNot(::isUpdating).joinToString().ifBlank { null }
         val alternative = document.selectFirst(altNameSelector)?.ownText()?.takeIf { it != title && !isUpdating(it) }
-        description = MarkdownDescription.Builder()
-            .apply { descriptionParagraphs(document).forEach(::markdown) }
-            .altTitles(listOfNotNull(alternative), intl["alt_names_heading"].removeSuffix(":"))
-            .build()
-        thumbnailUrl = document.selectFirst(mangaDetailsSelectorThumbnail)?.let { processThumbnail(imageFromElement(it)) }
-        status = document.select(mangaDetailsSelectorStatus).lastOrNull()?.text()?.toStatus() ?: SManga.Status.UNKNOWN
         val genres = document.select(mangaDetailsSelectorGenre).mapNotNull { element ->
             val href = element.attr("abs:href").takeIf(String::isNotBlank) ?: return@mapNotNull null
             val path = href.toHttpUrl().encodedPath
             val slug = path.trimEnd('/').substringAfterLast('/').takeIf(String::isNotEmpty) ?: return@mapNotNull null
             GenreRoute(element.text(), slug, path)
         }
-        this.genres = buildList {
-            addAll(genres.map(GenreRoute::name))
-            addAll(document.select(mangaDetailsSelectorTag).eachText())
-            document.selectFirst(seriesTypeSelector)?.text()?.takeIf(String::isNotEmpty)?.let(::add)
-        }.distinctBy(String::lowercase)
-        memo = mangaMemo(
-            path = mangaPath,
-            genres = genres,
-            legacyId = id.takeIf { preserveUrl?.all(Char::isDigit) == false },
+        return SManga(
+            url = if (supportsPostId) preserveUrl?.takeIf { !it.all(Char::isDigit) } ?: id else mangaPath,
+            title = title,
+            author = document.select(mangaDetailsSelectorAuthor).eachText().filterNot(::isUpdating).joinToString().ifBlank { null },
+            artist = document.select(mangaDetailsSelectorArtist).eachText().filterNot(::isUpdating).joinToString().ifBlank { null },
+            description = MarkdownDescription.Builder()
+                .apply { descriptionParagraphs(document).forEach(::markdown) }
+                .altTitles(listOfNotNull(alternative), intl["alt_names_heading"].removeSuffix(":"))
+                .build(),
+            thumbnailUrl = document.selectFirst(mangaDetailsSelectorThumbnail)?.let { processThumbnail(imageFromElement(it)) },
+            status = document.select(mangaDetailsSelectorStatus).lastOrNull()?.text()?.toStatus() ?: SManga.Status.UNKNOWN,
+            genres = buildList {
+                addAll(genres.map(GenreRoute::name))
+                addAll(document.select(mangaDetailsSelectorTag).eachText())
+                document.selectFirst(seriesTypeSelector)?.text()?.takeIf(String::isNotEmpty)?.let(::add)
+            }.distinctBy(String::lowercase),
+            memo = mangaMemo(
+                path = mangaPath,
+                genres = genres,
+                legacyId = id.takeIf { preserveUrl?.all(Char::isDigit) == false },
+            ),
         )
     }
 
@@ -360,19 +358,20 @@ abstract class MadaraBase : KeiSource() {
         val link = element.selectFirst(archiveUrlSelector) ?: return null
         val href = link.attr("abs:href").takeIf(String::isNotBlank) ?: return null
         val mangaPath = href.toHttpUrl().encodedPath
-        return SManga.create().apply {
-            url = id.takeIf { it.isNotEmpty() && supportsPostId } ?: mangaPath
-            title = archiveTitleSelector?.let { element.selectFirst(it)?.text() } ?: link.text()
-            thumbnailUrl = element.selectFirst("img")?.let { processThumbnail(imageFromElement(it), true) }
-            memo = mangaMemo(mangaPath, emptyList())
-        }
+        return SManga(
+            url = id.takeIf { it.isNotEmpty() && supportsPostId } ?: mangaPath,
+            title = archiveTitle(element, link),
+            thumbnailUrl = element.selectFirst("img")?.let { processThumbnail(imageFromElement(it), true) },
+            memo = mangaMemo(mangaPath, emptyList()),
+        )
     }
+
+    protected open fun archiveTitle(element: Element, link: Element): String = link.text()
 
     protected open fun parseSearchCards(document: Document): List<SearchCard> = document.select(searchCardSelector()).mapNotNull { element ->
         val link = element.selectFirst(archiveUrlSelector) ?: return@mapNotNull null
         val href = link.attr("abs:href").takeIf(String::isNotBlank) ?: return@mapNotNull null
-        val title = archiveTitleSelector?.let { element.selectFirst(it)?.text() } ?: link.text()
-        SearchCard(title, href.toHttpUrl().encodedPath, element.selectFirst("img")?.let { processThumbnail(imageFromElement(it), true) })
+        SearchCard(archiveTitle(element, link), href.toHttpUrl().encodedPath, element.selectFirst("img")?.let { processThumbnail(imageFromElement(it), true) })
     }
 
     protected open fun parseChapterList(document: Document, mangaPath: String): List<SChapter> {
@@ -399,16 +398,16 @@ abstract class MadaraBase : KeiSource() {
         if (link.attr("href").trim().let { it.startsWith("#") || it.startsWith("javascript:") }) return null
         val url = link.attr("abs:href").takeIf(String::isNotBlank) ?: return null
         val slug = url.toHttpUrl().encodedPath.trimEnd('/').substringAfterLast('/').takeIf(String::isNotEmpty) ?: return null
-        return SChapter.create().apply {
-            this.url = slug
-            name = chapterNameSelector?.let { element.selectFirst(it)?.text() } ?: link.text()
+        return SChapter(
+            url = slug,
+            name = chapterNameSelector?.let { element.selectFirst(it)?.text() } ?: link.text(),
             dateUpload = parseChapterDate(
                 element.selectFirst("img:not(.thumb)")?.attr("alt")?.takeIf(String::isNotBlank)
                     ?: element.selectFirst("span a")?.attr("title")?.takeIf(String::isNotBlank)
                     ?: element.selectFirst(chapterDateSelector)?.text(),
-            )
-            memo = buildJsonObject { put("mangaPath", mangaPath) }
-        }
+            ),
+            memo = buildJsonObject { put("mangaPath", mangaPath) },
+        )
     }
 
     override fun getChapterUrl(chapter: SChapter): String {
@@ -627,7 +626,7 @@ abstract class MadaraBase : KeiSource() {
         "ongoing", "on going", "updating", "продолжается", "em lançamento", "em andamento",
         "en cours", "ativo", "lançando", "đang tiến hành", "còn nữa", "devam ediyor",
         "in corso", "in arrivo", "مستمرة", "مستمر", "en curso", "emision", "curso",
-        "en marcha", "publicandose", "publicándose", "en emision", "连载中", "đang làm",
+        "en marcha", "publicandose", "publicándose", "en emision", "en emisión", "连载中", "đang làm",
         "em postagem", "devam eden", "em progresso", "atualizações semanais", "виходить",
         "đang ra",
     )
