@@ -17,3 +17,9 @@ class Chapter(
     @SerialName("link") val url: String,
     val date: String,
 )
+
+@Serializable
+class JsonLd(
+    @SerialName("@type") val type: String?,
+    val name: String?,
+)

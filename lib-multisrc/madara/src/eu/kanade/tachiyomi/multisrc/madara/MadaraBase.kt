@@ -16,6 +16,7 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
@@ -68,6 +69,10 @@ abstract class MadaraBase : KeiSource() {
 
     protected open val chapterMode get() = ChapterMode.MangaPage
     protected open val mangaSubString get() = "manga"
+
+    // Series pages and archives under the path the home page links to, chapters under mangaSubString
+    protected open val archivePathFromHome get() = false
+
     protected open val genreDirectory get() = "manga-genre"
     protected open val filterNonMangaItems get() = true
     protected open val sendViewCount get() = true
@@ -139,7 +144,7 @@ abstract class MadaraBase : KeiSource() {
     protected open val filterGenresSelector = "div.genres"
 
     override suspend fun fetchFilterData(): JsonElement {
-        val document = client.get("$baseUrl/$mangaSubString/", Fetch.DOCUMENT).asJsoup()
+        val document = client.get("$baseUrl${archivePath()}", Fetch.DOCUMENT).asJsoup()
         return document.select(filterGenresSelector).select("a[href*='/$genreDirectory/']").mapNotNull { element ->
             val href = element.attr("abs:href").takeIf(String::isNotBlank) ?: return@mapNotNull null
             val path = href.toHttpUrl().encodedPath
@@ -414,7 +419,9 @@ abstract class MadaraBase : KeiSource() {
         if (chapter.url.contains('/')) error("Refresh the chapter list.")
         val mangaPath = chapter.memo.getStringOrNull("mangaPath")
             ?: error("Refresh the chapter list.")
-        return "$baseUrl${mangaPath.trimEnd('/')}/${chapter.url}/"
+        val chapterUrl = "$baseUrl${mangaPath.trimEnd('/')}/${chapter.url}/"
+        if (!archivePathFromHome) return chapterUrl
+        return chapterUrl.toHttpUrl().newBuilder().setPathSegment(0, mangaSubString).build().toString()
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
@@ -561,6 +568,21 @@ abstract class MadaraBase : KeiSource() {
         WebShieldInterceptor(intl["webshield_error"]) { client },
     )
 
+    // The reader's own checks in front of series and chapter pages
+    protected fun OkHttpClient.Builder.answerReaderChecks(): OkHttpClient.Builder = addInterceptor(ReaderCheckInterceptor(intl["webshield_error"]))
+
+    @Volatile
+    private var homeArchivePath: String? = null
+
+    protected suspend fun archivePath(): String {
+        if (!archivePathFromHome) return "/$mangaSubString/"
+        homeArchivePath?.let { return it }
+        val link = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
+            .select(archiveSelector()).firstNotNullOfOrNull { it.selectFirst(archiveUrlSelector)?.attrOrNull("abs:href") }
+            ?: error("Couldn't find the series list on the site's home page")
+        return "/${link.toHttpUrl().pathSegments.first()}/".also { homeArchivePath = it }
+    }
+
     /** The original upload of a WordPress resize ("cover-175x238.jpg") */
     protected fun String.withoutWordPressSize() = replace(WORDPRESS_SIZE_REGEX, "")
 
@@ -616,6 +638,7 @@ abstract class MadaraBase : KeiSource() {
         ?: selectFirst("input.rating-post-id")?.attr("value")?.takeIf(String::isNotBlank)
         ?: selectFirst("a[data-post]")?.attr("data-post")?.takeIf(String::isNotBlank)
         ?: selectFirst("link[rel=shortlink]")?.attr("abs:href")?.toHttpUrlOrNull()?.queryParameter("p")?.takeIf(String::isNotBlank)
+        ?: selectFirst("#manga-reading-nav-head[data-id]")?.attr("data-id")?.takeIf(String::isNotBlank)
 
     protected open val completedStatus = arrayOf(
         "completed", "completo", "completado", "concluído", "concluido", "finalizado",
@@ -706,7 +729,7 @@ abstract class MadaraBase : KeiSource() {
         private val IMAGE_DESCRIPTOR_REGEX = Regex("""^(\d+|\d+\.\d+)[wx]$""")
         private val NUMBER_REGEX = Regex("""\d+""")
         private val MONTH_DAY_REGEX = Regex("""(\d{2})/(\d{2})""")
-        private val TYPE_SUFFIX_REGEX = Regex("""\s*>>\s*\S+$""")
+        private val TYPE_SUFFIX_REGEX = Regex("""\s*>>(?:\s*\S+)?$""")
         private val WORDPRESS_SIZE_REGEX = Regex("""-\d+x\d+(?=\.\w+$)""")
 
         // Keywords must not be preceded by a letter, otherwise "ay" matches inside "mayıs", "may" and "days"

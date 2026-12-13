@@ -21,8 +21,8 @@ import org.jsoup.parser.Parser
 private const val PAGE_SIZE = 25
 
 abstract class MadaraNoAjax : MadaraBase() {
-    override suspend fun getPopularMangaList(page: Int) = archivePage(page, "views")
-    override suspend fun getLatestMangaList(page: Int) = archivePage(page, "latest")
+    override suspend fun getPopularMangaList(page: Int) = archivePage(page, "views", archivePath())
+    override suspend fun getLatestMangaList(page: Int) = archivePage(page, "latest", archivePath())
 
     override fun getFilterList(data: JsonElement?): FilterList {
         val genres = data.genreRoutes()
@@ -38,7 +38,7 @@ abstract class MadaraNoAjax : MadaraBase() {
         val genre = filters.firstInstanceOrNull<SingleGenreFilter>()?.route()
         val sort = filters.firstInstanceOrNull<SortFilter>()?.key().orEmpty()
         if (genre != null) return archivePage(page, sort, genre.path, query)
-        return if (query.isBlank()) archivePage(page, sort) else htmlSearch(page, query)
+        return if (query.isBlank()) archivePage(page, sort, archivePath()) else htmlSearch(page, query)
     }
 
     protected open fun nextPageSelector() = "div.nav-previous, a.nextpostslink, #navigation-ajax"

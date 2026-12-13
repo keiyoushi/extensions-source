@@ -8,6 +8,7 @@ import keiyoushi.network.get
 import keiyoushi.source.model.MangasPage
 import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import java.text.Normalizer
 
@@ -18,6 +19,9 @@ abstract class ManhwaDashRaw : MadaraNoAjax() {
     override val pageListParseSelector = ".reading-content img.wp-manga-chapter-img"
     override val titleHasTypeSuffix = true
     override val chapterDatesWithoutYear = true
+    override val archivePathFromHome = true
+
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = answerWebShield().answerReaderChecks()
 
     private var searchToken: String? = null
 

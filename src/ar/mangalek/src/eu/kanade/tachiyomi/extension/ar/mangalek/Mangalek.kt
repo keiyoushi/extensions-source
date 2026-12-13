@@ -17,9 +17,9 @@ abstract class Mangalek : Madara() {
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = answerWebShield()
 
     override val chapterDateFormat = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.forLanguageTag("ar"))
-    private val formatTwo = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ROOT)
+    private val isoDateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ROOT)
 
     override fun parseChapterDate(date: String?) = super.parseChapterDate(date).takeIf {
         it != 0L
-    } ?: formatTwo.tryParseDate(date)
+    } ?: isoDateFormat.tryParseDate(date)
 }

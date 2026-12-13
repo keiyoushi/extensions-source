@@ -9,13 +9,10 @@ import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.model.SChapter
 import keiyoushi.utils.attrOrNull
-import keiyoushi.utils.getString
-import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.serialization.json.JsonObject
 import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -51,9 +48,9 @@ abstract class MangasNoSekai : MadaraNoAjax() {
 
     override fun parseDetails(document: Document, id: String, preserveUrl: String?) = super.parseDetails(document, id, preserveUrl).apply {
         title = document.select("script[type=application/ld+json]")
-            .map { it.data().parseAs<JsonObject>() }
-            .first { it.getStringOrNull("@type") == "CreativeWorkSeries" }
-            .getString("name")
+            .map { it.data().parseAs<JsonLd>() }
+            .first { it.type == "CreativeWorkSeries" }
+            .name!!
     }
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl${chapter.url}"
