@@ -21,8 +21,8 @@ import org.jsoup.parser.Parser
 private const val PAGE_SIZE = 25
 
 abstract class MadaraNoAjax : MadaraBase() {
-    override suspend fun getPopularMangaList(page: Int) = archivePage(page, "views")
-    override suspend fun getLatestMangaList(page: Int) = archivePage(page, "latest")
+    override suspend fun getPopularMangaList(page: Int) = archivePage(page, "views", archivePath())
+    override suspend fun getLatestMangaList(page: Int) = archivePage(page, "latest", archivePath())
 
     override fun getFilterList(data: JsonElement?): FilterList {
         val genres = data.genreRoutes()
@@ -38,7 +38,7 @@ abstract class MadaraNoAjax : MadaraBase() {
         val genre = filters.firstInstanceOrNull<SingleGenreFilter>()?.route()
         val sort = filters.firstInstanceOrNull<SortFilter>()?.key().orEmpty()
         if (genre != null) return archivePage(page, sort, genre.path, query)
-        return if (query.isBlank()) archivePage(page, sort) else htmlSearch(page, query)
+        return if (query.isBlank()) archivePage(page, sort, archivePath()) else htmlSearch(page, query)
     }
 
     protected open fun nextPageSelector() = "div.nav-previous, a.nextpostslink, #navigation-ajax"
@@ -73,22 +73,23 @@ abstract class MadaraNoAjax : MadaraBase() {
         if (archiveMangas.isNotEmpty()) return MangasPage(archiveMangas, hasNextPage)
 
         val cards = parseSearchCards(document)
+        if (!supportsPostId) return MangasPage(cards.map { it.toSManga(it.path) }, hasNextPage)
+
         val ids = rssIds(query, cards.map(SearchCard::path))
         return MangasPage(
             cards.mapNotNull { card ->
-                val id = ids[card.path] ?: resolvePostId(baseUrl.toHttpUrl().resolve(card.path)!!)
-                id?.let {
-                    SManga.create().apply {
-                        this.url = it
-                        title = card.title
-                        thumbnailUrl = card.thumbnail
-                        memo = mangaMemo(card.path, emptyList())
-                    }
-                }
+                (ids[card.path] ?: resolvePostId(baseUrl.toHttpUrl().resolve(card.path)!!))?.let { card.toSManga(it) }
             },
             false,
         )
     }
+
+    private fun SearchCard.toSManga(url: String) = SManga(
+        url = url,
+        title = title,
+        thumbnailUrl = thumbnail,
+        memo = mangaMemo(path, emptyList()),
+    )
 
     private suspend fun rssIds(query: String, needed: List<String>): Map<String, String> {
         val values = mutableMapOf<String, String>()

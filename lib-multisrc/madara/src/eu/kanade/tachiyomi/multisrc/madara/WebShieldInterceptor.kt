@@ -278,7 +278,7 @@ internal class WebShieldInterceptor(
 
         private val STARTUP_CALL = Regex("""\}\(([A-Za-z0-9_$]+),0x([0-9a-f]+)\)""")
         private val OFFSET = Regex("""([A-Za-z0-9_$]+)=\1-0x([0-9a-f]+);""")
-        private val CHECKSUM = Regex("""var [A-Za-z0-9_$]+=(parseInt[^;]*);if\(""")
+        private val CHECKSUM = Regex("""[A-Za-z0-9_$]+=(-?parseInt[^;]*);if\(""")
         private val CONSTANTS = Regex("""([A-Za-z0-9_$]+)=\{([A-Za-z0-9_$]+:0x[0-9a-f]+(?:,[A-Za-z0-9_$]+:0x[0-9a-f]+)*)\}""")
         private val CONSTANT = Regex("""([A-Za-z0-9_$]+):0x([0-9a-f]+)""")
         private val QUOTED = Regex("""'((?:[^'\\]|\\.)*)'""")

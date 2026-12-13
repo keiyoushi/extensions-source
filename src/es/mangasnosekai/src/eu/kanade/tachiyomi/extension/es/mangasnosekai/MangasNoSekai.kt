@@ -8,6 +8,7 @@ import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.model.SChapter
+import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.parseAs
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -17,6 +18,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
@@ -24,25 +26,32 @@ import kotlin.time.Duration.Companion.seconds
 @Source
 abstract class MangasNoSekai : MadaraNoAjax() {
     override val supportsPostId = false
-    override val chapterDateFormat = DateTimeFormatter.ofPattern("MMMM dd, yyyy", Locale.forLanguageTag("es"))
-
-    private val baseUrlHost by lazy { baseUrl.toHttpUrl().host }
+    override val chapterDateFormat = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.forLanguageTag("es"))
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3, 1.seconds) {
         it.host == baseUrl.toHttpUrl().host
     }
 
     override fun archiveSelector() = "div.page-listing-item > div.row > div"
+    override fun nextPageSelector() = "a.next.page-numbers"
     override val archiveUrlSelector = "a[href]"
-    override val archiveTitleSelector = "figcaption"
 
     override val mangaDetailsSelectorTitle = "div.thumble-container p.titleMangaSingle"
     override val mangaDetailsSelectorThumbnail = "div.thumble-container img.img-responsive"
-    override val mangaDetailsSelectorDescription = "section#section-sinopsis > p"
-    override val mangaDetailsSelectorStatus = "section#section-sinopsis div.d-flex:has(div:contains(Estado)) p"
-    override val mangaDetailsSelectorAuthor = "section#section-sinopsis div.d-flex:has(div:contains(Autor)) p a"
-    override val mangaDetailsSelectorGenre = "section#section-sinopsis div.d-flex:has(div:contains(Generos)) p a"
-    override val altNameSelector = "section#section-sinopsis div.d-flex:has(div:contains(Otros nombres)) p"
+    override val mangaDetailsSelectorDescription = "#section-sinopsis > section > p"
+    override val mangaDetailsSelectorStatus = "button.titleMangaSingle"
+    override val mangaDetailsSelectorAuthor = "#section-sinopsis div.d-flex:has(div:contains(Autor)) p a"
+    override val mangaDetailsSelectorGenre = "#section-sinopsis div.d-flex:has(div:contains(Generos)) p a"
+    override val altNameSelector = "#section-sinopsis div.d-flex:has(div:contains(Otros nombres)) p"
+
+    override fun archiveTitle(element: Element, link: Element) = link.attrOrNull("title")!!
+
+    override fun parseDetails(document: Document, id: String, preserveUrl: String?) = super.parseDetails(document, id, preserveUrl).apply {
+        title = document.select("script[type=application/ld+json]")
+            .map { it.data().parseAs<JsonLd>() }
+            .first { it.type == "CreativeWorkSeries" }
+            .name!!
+    }
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl${chapter.url}"
 
@@ -60,7 +69,7 @@ abstract class MangasNoSekai : MadaraNoAjax() {
             form.add(key, value)
         }
 
-        return client.post(baseUrl + url, xhrHeaders, Fetch.XHR, form.build()).parseAs<ChapterWrapper>()
+        return client.post(baseUrl.toHttpUrl().resolve(url)!!, xhrHeaders, Fetch.XHR, form.build()).parseAs<ChapterWrapper>()
     }
 
     override suspend fun fetchChapters(
@@ -69,7 +78,7 @@ abstract class MangasNoSekai : MadaraNoAjax() {
         mangaPage: Document?,
     ): List<SChapter> {
         val coreScript = mangaPage!!.selectFirst("script#wp-manga-js")!!.attr("abs:src")
-        val coreScriptBody = Deobfuscator.deobfuscateScript(client.get(coreScript, headers, Fetch.SCRIPT).body.string())
+        val coreScriptBody = Deobfuscator.deobfuscateScript(client.get(coreScript, Fetch.SCRIPT).body.string())
             ?: throw Exception("No se pudo deobfuscar el script")
 
         val regexCapture = ACTION_REGEX.find(coreScriptBody)?.groupValues
@@ -83,30 +92,22 @@ abstract class MangasNoSekai : MadaraNoAjax() {
                 if (!value.isNullOrEmpty()) key to value else null
             }.toList()
 
-        val chapterList = mutableListOf<SChapter>()
         val mangaId = mangaPage.mangaId()!!
-
         val first = getChapters(url, mangaId, 1, objects)
-        chapterList.addAll(first.chapters.map { it.toSChapter() })
-
-        coroutineScope {
-            (2..first.totalPages).map { page ->
-                async {
-                    getChapters(url, mangaId, page, objects)
-                }
-            }.awaitAll().forEach { result ->
-                chapterList.addAll(result.chapters.map { it.toSChapter() })
-            }
+        val rest = coroutineScope {
+            (2..first.totalPages).map { page -> async { getChapters(url, mangaId, page, objects) } }.awaitAll()
         }
-
-        return chapterList
+        return (listOf(first) + rest).flatMap { page -> page.chapters.map { it.toSChapter() } }
     }
 
-    private fun Chapter.toSChapter() = SChapter.create().apply {
-        name = this@toSChapter.name
-        val cleanDate = Jsoup.parseBodyFragment(this@toSChapter.date).wholeText()
-        dateUpload = parseChapterDate(cleanDate)
-        setUrlWithoutDomain(this@toSChapter.url.removeSuffix("/"))
+    private fun Chapter.toSChapter(): SChapter {
+        val dateElement = Jsoup.parseBodyFragment(date)
+        return SChapter(
+            url = baseUrl.toHttpUrl().resolve(url)!!.encodedPath.removeSuffix("/"),
+            name = if (nameExtend.isEmpty()) name else "$name - $nameExtend",
+            chapterNumber = number.toFloat(),
+            dateUpload = parseChapterDate(dateElement.selectFirst("a.c-new-tag")?.attrOrNull("title") ?: dateElement.wholeText()),
+        )
     }
 
     override val supportsFilterFetching = false
@@ -114,9 +115,7 @@ abstract class MangasNoSekai : MadaraNoAjax() {
     override suspend fun fetchChapterDocument(chapterUrl: String) = super.fetchChapterDocument(chapterUrl.trimEnd('/') + "/")
 
     companion object {
-        val ACTION_REGEX = """function\s+.*?[\s\S]*?\.ajax;?[\s\S]*?(?:'?url'?:\s*'([^']*)')(?:[\s\S]*?'?data'?:\s*\{([^}]*)\})?""".toRegex()
-        val OBJECTS_REGEX = """\s*'?(\w+)'?\s*:\s*(?:(?:'([^']*)'|([^,\r\n]+))\s*,?\s*)""".toRegex()
-        val MANGA_ID_REGEX = """\"manga_id"\s*:\s*"(.*)\"""".toRegex()
-        val ALT_MANGA_ID_REGEX = """\"postId"\s*:\s*"(.*)\"""".toRegex()
+        private val ACTION_REGEX = """function\s+.*?[\s\S]*?\.ajax;?[\s\S]*?(?:'?url'?:\s*'([^']*)')(?:[\s\S]*?'?data'?:\s*\{([^}]*)\})?""".toRegex()
+        private val OBJECTS_REGEX = """\s*'?(\w+)'?\s*:\s*(?:(?:'([^']*)'|([^,\r\n]+))\s*,?\s*)""".toRegex()
     }
 }

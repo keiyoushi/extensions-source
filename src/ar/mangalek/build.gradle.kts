@@ -15,7 +15,7 @@ keiyoushi {
         lang = "ar"
         baseUrl {
             mirrors(
-                "https://mangalik.net",
+                "https://mangaleknet.com",
                 "https://lekmanga.online",
                 "https://like-manga.net",
                 "https://lekmanga.site",

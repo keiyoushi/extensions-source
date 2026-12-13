@@ -12,6 +12,6 @@ keiyoushi {
 
     source {
         lang = "ar"
-        baseUrl = "https://starzmanga.net"
+        baseUrl = "https://starzmanga.org"
     }
 }
