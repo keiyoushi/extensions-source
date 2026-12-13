@@ -14,6 +14,7 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
 
 @Source
@@ -36,13 +37,14 @@ abstract class AllHentai : GroupLe() {
 
     // =========================== Manga ============================
     override val tagsSelector: String = ".cr-tags .cr-tags__item:not(.cr-tags__item--misc) span:not(.text-secondary)"
+    override val descriptionSelector: String = ".cr-description__content"
     override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        // ahen.me sometimes sets url as id, for manga with paid chapters, while allhen.online can have only slug in url.
+        // ahen.me sometimes sets url as id, for manga with paid chapters, while allhen.online can have only 'slug' in url.
         // If baseUrl are not ahen.me and url are only numbers -> it's an old entry from ahen.me opened with new base url
         // Throw message to migrate
         if (baseUrl == "https://20.allhen.online" && manga.url.matches(checkManga)) {
@@ -56,11 +58,11 @@ abstract class AllHentai : GroupLe() {
         val url = "$baseUrl/list/like${manga.url.substringBefore("__")}"
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         return document.select(".tiles .tile").mapNotNull {
-            SManga.create().apply {
-                setUrlWithoutDomain(it.selectFirst(".desc h3 a")?.absUrl("href") ?: return@mapNotNull null)
-                title = it.selectFirst(".desc h3 a")?.attr("title") ?: return@mapNotNull null
-                thumbnailUrl = it.selectFirst("img.img-fluid")?.attr("data-original") ?: ""
-            }
+            SManga(
+                url = it.selectFirst(".desc h3 a")?.absUrl("href")?.toHttpUrl()?.encodedPath ?: return@mapNotNull null,
+                title = it.selectFirst(".desc h3 a")?.attr("title") ?: return@mapNotNull null,
+                thumbnailUrl = it.selectFirst("img.img-fluid")?.attr("data-original") ?: "",
+            )
         }
     }
 
