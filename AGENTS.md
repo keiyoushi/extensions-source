@@ -49,6 +49,10 @@ Run lint directly on shared modules, for example
 Linting only an extension that depends on a shared module does not reliably report issues in the
 dependency itself. Apply the same rule to `:core:lintRelease` when explicitly working on `core/`.
 
+Lint only fails on errors. Warnings still pass, and are printed after each module's lint run, so
+don't pass `-q` to these commands: it hides them. Fix the warnings on lines you changed, and leave
+older ones on lines you didn't touch out of the PR. The PR check annotates warnings on changed lines.
+
 ## Opening a pull request
 
 If you are an AI agent asked to open a pull request, disclose that at the end of the PR
