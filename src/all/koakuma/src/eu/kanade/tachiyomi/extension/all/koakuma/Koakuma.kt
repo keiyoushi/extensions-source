@@ -1,0 +1,299 @@
+package eu.kanade.tachiyomi.extension.all.koakuma
+
+import android.util.Base64
+import androidx.preference.EditTextPreference
+import androidx.preference.MultiSelectListPreference
+import androidx.preference.PreferenceScreen
+import androidx.preference.SwitchPreferenceCompat
+import eu.kanade.tachiyomi.network.HttpException
+import eu.kanade.tachiyomi.source.ConfigurableSource
+import eu.kanade.tachiyomi.source.model.FilterList
+import keiyoushi.annotation.Source
+import keiyoushi.network.Fetch
+import keiyoushi.network.addCookie
+import keiyoushi.network.get
+import keiyoushi.network.post
+import keiyoushi.network.rateLimit
+import keiyoushi.source.KeiSource
+import keiyoushi.source.MirrorPreferences
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
+import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.asJsoup
+import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.utils.getTurnstileToken
+import keiyoushi.utils.tryParse
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonElement
+import okhttp3.FormBody
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
+import java.net.URLEncoder
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+
+@Source
+abstract class Koakuma :
+    KeiSource(),
+    ConfigurableSource {
+    private val preferences by getPreferencesLazy()
+
+    private val shortTitles get() = preferences.getBoolean(PREF_SHORT_TITLES, false)
+
+    private val languages get() = preferences.getStringSet(PREF_LANGUAGES, emptySet())!!
+
+    private val excludedTags get() = preferences.getString(PREF_EXCLUDED_TAGS, "")!!.commaList()
+
+    // the age confirmation and image quality the site keeps in this cookie
+    private val prefsCookie: String
+        get() {
+            val prefs = if (preferences.getBoolean(PREF_ORIGINAL, false)) """{"adult":true,"original":true}""" else """{"adult":true}"""
+            return Base64.encodeToString(prefs.encodeToByteArray(), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+        }
+
+    override fun OkHttpClient.Builder.configureClient() = apply {
+        addInterceptor(AnubisInterceptor())
+        addCookie { listOf("__Host-prefs" to prefsCookie) }
+        // the site's limits: one new search per 3 seconds, 120 reads per minute
+        rateLimit(1, 3.seconds) { it.queryParameter("q") != null && it.queryParameter("page") == null }
+        rateLimit(2) { it.host == baseUrl.toHttpUrl().host }
+    }
+
+    override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> = client.get(HUB_URL, Fetch.DOCUMENT).asJsoup()
+        .select("li .domain")
+        .map { "https://${it.text()}" }
+
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(POPULAR_SORT)))
+
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(NEWEST_SORT)))
+
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
+        val sort = filters.firstInstanceOrNull<SortFilter>()?.value ?: "best"
+        val terms = buildList {
+            if (query.isNotEmpty()) add(query.toSearchTerm())
+            filters.filterIsInstance<KeywordFilter>().forEach { addAll(it.terms) }
+        }
+        val popular = sort.startsWith("popular:")
+        if (popular && terms.isNotEmpty()) throw Exception("Choose another sort to search")
+
+        val url = baseUrl.toHttpUrl().newBuilder().apply {
+            if (popular) {
+                addPathSegment("popular")
+                sort.substringAfter(':').takeIf { it.isNotEmpty() }?.let { addQueryParameter("window", it) }
+            } else {
+                addPathSegment("browse")
+                val q = terms + excludedTags.map { "-tag:\"$it\"" }
+                // written as the site writes it, which it redirects other forms to
+                if (q.isNotEmpty()) addEncodedQueryParameter("q", URLEncoder.encode(q.joinToString(" "), "UTF-8").replace("%3A", ":").replace("%24", "$"))
+                // the site redirects its default sort away: best for words, newest for tags alone or no query
+                val words = query.isNotEmpty() && query.toSearchTerm() == query && query.replace(QUOTED_REGEX, "\"\"").split(' ').any { ':' !in it }
+                if (sort != (if (words) "best" else "newest") && (q.isNotEmpty() || sort != "best")) addQueryParameter("sort", sort)
+            }
+            filters.filterIsInstance<BitmaskFilter>().forEach { filter ->
+                filter.value?.let { addQueryParameter(filter.param, it) }
+            }
+            // popular and latest have no filters, so they take the languages from the settings
+            val languageFilter = filters.firstInstanceOrNull<LanguageFilter>() ?: LanguageFilter(languages)
+            languageFilter.value?.let { addEncodedQueryParameter("lang", it) }
+            addPage(page)
+        }.build()
+
+        val response = client.get(url, Fetch.DOCUMENT, ensureSuccess = false)
+        val document = response.asJsoup()
+        // a query the site can't read
+        if (response.code == 400) document.selectFirst("[data-alert-message]")?.let { throw Exception(it.text()) }
+        if (!response.isSuccessful) throw HttpException(response.code)
+        return document.toMangasPage()
+    }
+
+    // a genre tapped in the details, e.g. "glasses ♀"
+    private fun String.toSearchTerm(): String {
+        val namespace = GENRE_SUFFIXES.entries.firstOrNull { (_, suffix) -> suffix.isNotEmpty() && endsWith(suffix) } ?: return this
+        return "${namespace.key}:\"${removeSuffix(namespace.value).trim()}$\""
+    }
+
+    private fun HttpUrl.Builder.addPage(page: Int) = apply {
+        if (page > 1) addQueryParameter("page", page.toString())
+    }
+
+    private fun Document.toMangasPage() = MangasPage(
+        select("article[data-gallery-card]").mapNotNull { it.toSManga() },
+        selectFirst("a[rel=next]") != null,
+    )
+
+    private fun Element.toSManga(): SManga? {
+        val link = selectFirst("figure a[title]") ?: return null
+        return SManga(
+            url = link.absUrl("href").toHttpUrl().pathSegments[1],
+            title = link.attr("title").let { if (shortTitles) it.shortenTitle() else it },
+            thumbnailUrl = selectFirst("figure img")?.absUrl("src"),
+        )
+    }
+
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        val hosts = (fetchableBaseUrl as MirrorPreferences).mirrors.map { it.second.toHttpUrl().host } + HUB_URL.toHttpUrl().host
+        val segments = url.pathSegments
+        if (url.host !in hosts || segments.getOrNull(0) != "g") return null
+        val id = segments.getOrNull(1)?.toIntOrNull() ?: return null
+        // the old site's `/g/<id>/<key>` redirects to the gallery's new id; its ids alone mean other galleries
+        val key = segments.getOrNull(2)?.takeIf { it != "read" }
+        if (key == null && url.host == HUB_URL.toHttpUrl().host) return null
+        val galleryUrl = baseUrl.toHttpUrl().newBuilder()
+            .addPathSegment("g")
+            .addPathSegment(id.toString())
+            .apply { key?.let(::addPathSegment) }
+            .build()
+        val response = client.get(galleryUrl, Fetch.DOCUMENT)
+        val galleryId = response.request.url.pathSegments[1]
+        return response.asJsoup().toDetails(galleryId)
+    }
+
+    override suspend fun getMangaUpdate(
+        manga: SManga,
+        chapters: List<SChapter>,
+        fetchDetails: Boolean,
+        fetchChapters: Boolean,
+    ): SMangaUpdate {
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        val chapter = SChapter(
+            url = manga.url,
+            name = "Chapter",
+            dateUpload = Instant.tryParse(document.selectFirst("#gallery-head time[datetime]")?.attr("datetime")),
+        )
+        return SMangaUpdate(document.toDetails(manga.url), listOf(chapter))
+    }
+
+    private fun Document.toDetails(id: String): SManga {
+        val head = selectFirst("#gallery-head")!!
+        val tags = select("#gallery-tags ul[data-namespace]").associate { list ->
+            list.attr("data-namespace") to list.select("a[title]").map { it.attr("title").substringAfter(':') }
+        }
+        val category = head.selectFirst("a[href^=/categories/]")?.text()
+        val rating = selectFirst("#gallery-box [data-rating-summary]")
+
+        val description = MarkdownDescription.Builder()
+            .rating(
+                rating?.ownText()?.substringBefore(' ')?.toDoubleOrNull(),
+                max = 5,
+                votes = rating?.selectFirst("span")?.text()?.substringBefore(' ')?.filter(Char::isDigit)?.toIntOrNull(),
+            )
+            .info(
+                category,
+                head.selectFirst("div:has(> span:containsOwn(Partition)) > span:last-child")?.text(),
+                head.selectFirst("div[title$=pages]")?.text(),
+            )
+            .field("Published", head.selectFirst("time[datetime]")?.attr("datetime")?.substringBefore('T'))
+            .field("Uploaded by", selectFirst("#gallery-box dt:containsOwn(Uploader) + dd")?.text())
+            .field("Favorites", selectFirst("#gallery-box dd[data-stat=favorites]")?.attr("title"))
+            .apply {
+                tags.filterKeys { it !in GENRE_SUFFIXES }.forEach { (namespace, names) ->
+                    field(namespace.replaceFirstChar(Char::uppercase), names)
+                }
+            }
+            .altTitles(listOfNotNull(selectFirst("#gallery-title + div[lang] span")?.text()))
+            .build()
+
+        val title = selectFirst("#gallery-title")!!.text()
+        return SManga(
+            url = id,
+            title = if (shortTitles) title.shortenTitle() else title,
+            thumbnailUrl = selectFirst("section[aria-labelledby=gallery-title] > header figure img")?.absUrl("src"),
+            author = (tags["group"] ?: tags["artist"])?.joinToString(),
+            artist = tags["artist"]?.joinToString(),
+            status = SManga.Status.COMPLETED,
+            description = description,
+            genres = listOfNotNull(category) + GENRE_SUFFIXES.flatMap { (namespace, suffix) ->
+                tags[namespace].orEmpty().map { it + suffix }
+            },
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
+            initialized = true,
+        )
+    }
+
+    override val supportsRelatedMangas get() = true
+
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        .select("article[data-gallery-card]")
+        .mapNotNull { it.toSManga() }
+
+    override fun getMangaUrl(manga: SManga) = "$baseUrl/g/${manga.url}"
+
+    override fun getChapterUrl(chapter: SChapter) = "$baseUrl/g/${chapter.url}/read/1"
+
+    override suspend fun getPageList(chapter: SChapter): List<Page> = readerDocument(getChapterUrl(chapter))
+        .select("a[data-reader-preview][data-src]")
+        .mapIndexed { index, element -> Page(index, imageUrl = element.absUrl("data-src")) }
+
+    private val clearanceMutex = Mutex()
+
+    // the reader asks for a Turnstile once a day
+    private suspend fun readerDocument(url: String): Document = clearanceMutex.withLock {
+        val response = client.get(url, Fetch.DOCUMENT, ensureSuccess = false)
+        val document = response.asJsoup()
+        val form = document.selectFirst("form[action=/clearance]")
+        if (form == null) {
+            if (!response.isSuccessful) throw HttpException(response.code)
+            return document
+        }
+        val token = getTurnstileToken(url, form.selectFirst("[data-sitekey]")!!.attr("data-sitekey"))
+        val body = FormBody.Builder().apply {
+            form.select("input[type=hidden]").forEach { add(it.attr("name"), it.attr("value")) }
+            add("cf-turnstile-response", token)
+        }.build()
+        client.post(form.absUrl("action"), Fetch.DOCUMENT.from(url), body).asJsoup()
+    }
+
+    override fun getFilterList(data: JsonElement?) = getFilters(languages)
+
+    override fun setupPreferenceScreen(screen: PreferenceScreen) {
+        SwitchPreferenceCompat(screen.context).apply {
+            key = PREF_ORIGINAL
+            title = "Original image quality"
+            setDefaultValue(false)
+        }.also(screen::addPreference)
+
+        MultiSelectListPreference(screen.context).apply {
+            key = PREF_LANGUAGES
+            title = "Languages"
+            entries = LANGUAGES.map { it.first }.toTypedArray()
+            entryValues = LANGUAGES.map { it.second }.toTypedArray()
+            setDefaultValue(emptySet<String>())
+        }.also(screen::addPreference)
+
+        EditTextPreference(screen.context).apply {
+            key = PREF_EXCLUDED_TAGS
+            title = "Excluded tags"
+            summary = "Separate with commas"
+        }.also(screen::addPreference)
+
+        SwitchPreferenceCompat(screen.context).apply {
+            key = PREF_SHORT_TITLES
+            title = "Remove bracketed info from titles"
+            setDefaultValue(false)
+        }.also(screen::addPreference)
+    }
+
+    private fun String.shortenTitle() = replace(BRACKETS_REGEX, "").trim().ifEmpty { this }
+
+    companion object {
+        private const val HUB_URL = "https://niyaniya.moe"
+        private const val PREF_ORIGINAL = "pref_original_quality"
+        private const val PREF_SHORT_TITLES = "pref_short_titles"
+        private const val PREF_LANGUAGES = "pref_languages"
+        private const val PREF_EXCLUDED_TAGS = "pref_excluded_tags"
+        private val QUOTED_REGEX = Regex(""""[^"]*"""")
+        private val BRACKETS_REGEX = Regex("""(\[[^]]*]|[({][^)}]*[)}])""")
+
+        // the namespaces that become genres, with the mark the site gives them
+        private val GENRE_SUFFIXES = mapOf("female" to " ♀", "male" to " ♂", "mixed" to "", "tag" to "", "other" to "")
+    }
+}
