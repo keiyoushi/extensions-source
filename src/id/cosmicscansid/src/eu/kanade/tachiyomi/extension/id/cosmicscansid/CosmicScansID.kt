@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.id.cosmicscansid
 
-import android.util.Base64
 import android.util.LruCache
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -14,13 +13,10 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.utils.decodeHex
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getTurnstileToken
-import keiyoushi.utils.hmacSha256
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
-import keiyoushi.utils.xorInPlace
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -50,6 +46,8 @@ abstract class CosmicScansID : KeiSource() {
 
     private var failedImageSession: FailedImageSession? = null
 
+    private var imageConfig: ImageConfig? = null
+
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::imageInterceptor)
         .rateLimit(3, 1.seconds)
 
@@ -59,23 +57,20 @@ abstract class CosmicScansID : KeiSource() {
         .removePrefix("/series/")
         .trimEnd('/')
 
-    // ============================== Popular ===============================
     override suspend fun getPopularMangaList(page: Int): MangasPage = browse("popular", page) {
         addQueryParameter("order_by", "popular")
     }
 
-    // =============================== Latest ===============================
     override suspend fun getLatestMangaList(page: Int): MangasPage = browse("update", page) {
         addQueryParameter("order_by", "update")
     }
 
-    // =============================== Search ===============================
     override suspend fun getSearchMangaList(
         page: Int,
         query: String,
         filters: FilterList,
     ): MangasPage {
-        if (query.isNotBlank()) {
+        if (query.isNotEmpty()) {
             val url = "$apiUrl/search".toHttpUrl().newBuilder()
                 .addQueryParameter("limit", "48")
                 .addQueryParameter("q", query)
@@ -92,13 +87,9 @@ abstract class CosmicScansID : KeiSource() {
         val firstSegment = url.pathSegments.firstOrNull()
         if (firstSegment != "series" && firstSegment != "manga") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
-        val manga = SManga.create().apply {
-            setUrlWithoutDomain("/series/$slug")
-        }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return mangaDetail(slug).toSMangaDetails(slug).apply { initialized = true }
     }
 
-    // ======================= Details and Chapters ==========================
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/chapter/${chapter.url.substringAfterLast('/')}"
 
     override suspend fun getMangaUpdate(
@@ -108,10 +99,9 @@ abstract class CosmicScansID : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val slug = manga.slug()
-        val response = client.get("$apiUrl/mangaDetail/$slug", Fetch.XHR)
-        val data = response.parseAs<MangaDetailResponse>().data
+        val data = mangaDetail(slug)
         val parsedChapters = data.chapters.orEmpty()
-            .filter { it.redirectLink.isNullOrBlank() }
+            .filter { it.redirectLink.isNullOrEmpty() }
             .map { it.toSChapter() }
         return SMangaUpdate(
             manga = data.toSMangaDetails(slug),
@@ -119,22 +109,21 @@ abstract class CosmicScansID : KeiSource() {
         )
     }
 
-    // =============================== Pages ================================
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val slug = chapter.url.substringAfterLast('/')
-        val response = client.get("$apiUrl/readingPage/$slug", Fetch.XHR)
-        val data = response.parseAs<ReadingPageResponse>().data
-        if (!data.redirectLink.isNullOrBlank()) return emptyList()
-        return List(data.pageCount!!) { Page(it, imageUrl = "https://$PAGE_HOST/$slug/$it") }
+        val data = client.get("$apiUrl/readingPage/$slug", Fetch.XHR).parseAs<ReadingPageResponse>().data
+        if (!data.redirectLink.isNullOrEmpty()) return emptyList()
+        return List(imageSession(slug).pageCount) { Page(it, imageUrl = "https://$PAGE_HOST/$slug/$it") }
     }
 
     // Stable page urls: the site's image tokens expire within minutes of being minted
     private fun imageInterceptor(chain: Interceptor.Chain): Response {
         val request = chain.request()
         if (request.url.host != PAGE_HOST) return chain.proceed(request)
-        val (slug, index) = request.url.pathSegments
+        val slug = request.url.pathSegments[0]
+        val index = request.url.pathSegments[1].toInt()
 
-        val session = requestImageSession(slug)
+        val session = requestImageSession(slug, rejected = null)
         val response = chain.proceed(request.newBuilder().url(session.imageUrl(slug, index)).build())
         if (response.code != 403) return response
 
@@ -143,7 +132,7 @@ abstract class CosmicScansID : KeiSource() {
         return chain.proceed(request.newBuilder().url(renewed.imageUrl(slug, index)).build())
     }
 
-    private fun requestImageSession(slug: String, rejected: ImageSession? = null): ImageSession = try {
+    private fun requestImageSession(slug: String, rejected: ImageSession?): ImageSession = try {
         runBlocking { imageSession(slug, rejected) }
     } catch (e: IOException) {
         throw e
@@ -152,7 +141,7 @@ abstract class CosmicScansID : KeiSource() {
     }
 
     // One session per chapter like the site's reader; a failed solve replays for 10 s
-    private suspend fun imageSession(slug: String, rejected: ImageSession?): ImageSession = imageSessionMutex.withLock {
+    private suspend fun imageSession(slug: String, rejected: ImageSession? = null): ImageSession = imageSessionMutex.withLock {
         imageSessions[slug]?.takeIf { it !== rejected }?.let { return it }
 
         val now = Clock.System.now()
@@ -161,31 +150,28 @@ abstract class CosmicScansID : KeiSource() {
             ?.let { throw it.error }
 
         try {
-            val config = client.get("$apiUrl/img/config", Fetch.XHR).parseAs<ImageConfigResponse>().data
-            val token = getTurnstileToken(baseUrl, config.turnstileSiteKey)
-            val body = ImageSessionRequest(token, slug).toJsonRequestBody()
-            client.post("$apiUrl/img/session", Fetch.XHR, body = body).parseAs<ImageSessionResponse>().data
-                .also { imageSessions.put(slug, it) }
+            val config = imageConfig?.takeIf { rejected == null }
+                ?: client.get("$apiUrl/img/config", Fetch.XHR).parseAs<ImageConfigResponse>().data.also { imageConfig = it }
+            // "dev-bypass" is the site reader's token while protection is off
+            val token = if (config.protectionEnabled) getTurnstileToken(baseUrl, config.turnstileSiteKey) else "dev-bypass"
+            val keys = ImageSessionKeys()
+            val body = ImageSessionRequest(token, slug, keys.publicKey, keys.deviceKey).toJsonRequestBody()
+            val sealed = client.post("$apiUrl/img/session", Fetch.XHR, body = body).parseAs<ImageSessionResponse>().data
+            keys.open(sealed).also { imageSessions.put(slug, it) }
         } catch (e: Exception) {
             failedImageSession = FailedImageSession(slug, now, e)
             throw e
         }
     }
 
-    private fun ImageSession.imageUrl(slug: String, index: String): String {
-        val (signKey, maskKey) = axisKeys.map { it.decodeHex() }
-        val masked = "$slug:$index:${Clock.System.now().toEpochMilliseconds()}".encodeToByteArray().xorInPlace(maskKey)
-        return "$apiUrl/img/r/$sessionId.${masked.hmacSha256(signKey).base64Url()}.${masked.base64Url()}"
-    }
-
-    private fun ByteArray.base64Url(): String = Base64.encodeToString(this, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+    private fun ImageSession.imageUrl(slug: String, index: Int): String = "$apiUrl/img/r/${token(slug, index)}"
 
     private class FailedImageSession(val slug: String, val failedAt: Instant, val error: Exception)
 
-    // ============================== Filters ===============================
     override fun getFilterList(data: JsonElement?): FilterList = getCosmicScansIDFilterList()
 
-    // ============================= Utilities ==============================
+    private suspend fun mangaDetail(slug: String): MangaDetailDto = client.get("$apiUrl/mangaDetail/$slug", Fetch.XHR).parseAs<MangaDetailResponse>().data
+
     private suspend fun browse(key: String, page: Int, params: Builder.() -> Unit): MangasPage {
         val url = "$apiUrl/filter".toHttpUrl().newBuilder()
             .addQueryParameter("limit", PAGE_SIZE.toString())
@@ -201,19 +187,15 @@ abstract class CosmicScansID : KeiSource() {
 
     private fun Builder.addFilters(filters: FilterList): Builder = apply {
         filters.firstInstanceOrNull<OrderFilter>()?.value
-            ?.takeIf { it.isNotBlank() }
             ?.let { addQueryParameter("order_by", it) }
 
         filters.firstInstanceOrNull<StatusFilter>()?.value
-            ?.takeIf { it.isNotBlank() }
             ?.let { addQueryParameter("release_status", it) }
 
         filters.firstInstanceOrNull<TypeFilter>()?.value
-            ?.takeIf { it.isNotBlank() }
             ?.let { addQueryParameter("type_manga", it) }
 
         filters.firstInstanceOrNull<ProjectFilter>()?.value
-            ?.takeIf { it.isNotBlank() }
             ?.let { addQueryParameter("is_project", it) }
 
         filters.firstInstanceOrNull<GenreFilter>()?.state.orEmpty()
