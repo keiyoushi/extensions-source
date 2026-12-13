@@ -13,6 +13,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -90,9 +91,9 @@ abstract class SolarisScans :
             val href = titleElement.absUrl("href").takeIf { it.isNotBlank() } ?: return@mapNotNull null
             SManga(
                 title = title,
-                url = "",
+                url = getUrlWithoutDomain(href),
                 thumbnailUrl = imageUrl(element.selectFirst(".sd-work__art img")),
-            ).apply { setUrlWithoutDomain(href) }
+            )
         }
 
         val nextPage = (page + 1).toString()
@@ -136,7 +137,7 @@ abstract class SolarisScans :
     }
 
     private fun parseDetails(document: Document) = SManga(
-        url = "",
+        url = getUrlWithoutDomain(document.location()),
         title = document.selectFirst("#sw-work-title")?.text()
             ?: error("Manga title not found: ${document.location()}"),
         thumbnailUrl = imageUrl(document.selectFirst(".sw-hero__poster img")),
@@ -155,7 +156,6 @@ abstract class SolarisScans :
         }
         author = sideValue("Auteur")
         artist = sideValue("Artiste")
-        setUrlWithoutDomain(document.location())
     }
 
     private fun String?.toStatus(): SManga.Status {
@@ -201,7 +201,7 @@ abstract class SolarisScans :
                 ?: return@mapNotNull null
             val isPremium = element.hasClass("is-premium")
             val chapter = SChapter(
-                url = "",
+                url = getUrlWithoutDomain(href),
                 name = buildString {
                     if (isPremium) {
                         append("🔒 ")
@@ -209,7 +209,6 @@ abstract class SolarisScans :
                     append(baseName)
                 },
             ).apply {
-                setUrlWithoutDomain(href)
                 number?.toFloatOrNull()?.let { chapterNumber = it }
             }
             chapter to isPremium

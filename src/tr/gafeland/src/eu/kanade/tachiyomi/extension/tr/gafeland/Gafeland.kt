@@ -10,6 +10,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -30,8 +31,7 @@ abstract class Gafeland : KeiSource() {
         val document = client.get("$baseUrl/siralamalar/?rank_tab=views", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("li.ymk-rank-row").map { row ->
             val link = row.selectFirst("h2 a")!!
-            SManga(url = "", title = link.text(), thumbnailUrl = row.selectFirst("a.ymk-rank-cover img")?.cover())
-                .apply { setUrlWithoutDomain(link.absUrl("href")) }
+            SManga(url = getUrlWithoutDomain(link.absUrl("href")), title = link.text(), thumbnailUrl = row.selectFirst("a.ymk-rank-cover img")?.cover())
         }
         return MangasPage(mangas, false)
     }
@@ -54,8 +54,7 @@ abstract class Gafeland : KeiSource() {
         // Search lists a series once for every chapter that matches
         val mangas = document.select("article.ymk-card-view").map { card ->
             val link = card.selectFirst("a.ymk-card-title-link")!!
-            SManga(url = "", title = link.text(), thumbnailUrl = card.selectFirst("img.ymk-card-poster-img")?.cover())
-                .apply { setUrlWithoutDomain(link.absUrl("href")) }
+            SManga(url = getUrlWithoutDomain(link.absUrl("href")), title = link.text(), thumbnailUrl = card.selectFirst("img.ymk-card-poster-img")?.cover())
         }.distinctBy { it.url }
         return MangasPage(mangas, document.selectFirst("a.next.page-numbers") != null)
     }
@@ -112,11 +111,11 @@ abstract class Gafeland : KeiSource() {
         val title = item.attr("data-ch-title")
         val label = item.selectFirst(".ymk-ch-num-label")!!
         SChapter(
-            url = "",
+            url = getUrlWithoutDomain(item.absUrl("href")),
             name = if (title.isBlank()) label.text() else "${label.text()} - $title",
             chapterNumber = item.attr("data-ch-num").toFloatOrNull() ?: -1f,
             dateUpload = parseRelativeDate(label.parent()!!.nextElementSibling()?.text()),
-        ).apply { setUrlWithoutDomain(item.absUrl("href")) }
+        )
     }
 
     // Chapters only carry a relative age ("3 hafta önce")

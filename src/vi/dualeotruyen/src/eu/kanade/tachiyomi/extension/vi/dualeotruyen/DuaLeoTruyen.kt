@@ -12,6 +12,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -69,12 +70,10 @@ abstract class DuaLeoTruyen : KeiSource() {
     private fun mangaFromElement(element: Element): SManga {
         val linkElement = element.selectFirst("a[href*=/truyen-tranh/]")!!
         return SManga(
-            url = "",
+            url = getUrlWithoutDomain(linkElement.absUrl("href")),
             title = linkElement.selectFirst(".name")!!.text(),
-        ).apply {
-            setUrlWithoutDomain(linkElement.absUrl("href"))
-            thumbnailUrl = linkElement.selectFirst(".img img")?.absUrl("data-src")
-        }
+            thumbnailUrl = linkElement.selectFirst(".img img")?.absUrl("data-src"),
+        )
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -133,12 +132,10 @@ abstract class DuaLeoTruyen : KeiSource() {
         .map { element ->
             val linkElement = element.selectFirst(".chap_name a")!!
             SChapter(
-                url = "",
+                url = getUrlWithoutDomain(linkElement.absUrl("href")),
                 name = linkElement.text(),
                 dateUpload = parseDate(element.selectFirst(".chap_update")?.text()),
-            ).apply {
-                setUrlWithoutDomain(linkElement.absUrl("href"))
-            }
+            )
         }
 
     private fun parseDate(dateStr: String?): Long = dateFormat.tryParseDate(dateStr, dateZone)
