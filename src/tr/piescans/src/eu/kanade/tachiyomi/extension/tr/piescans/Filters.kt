@@ -6,13 +6,13 @@ import eu.kanade.tachiyomi.source.model.FilterList
 open class UriPartFilter(
     displayName: String,
     private val parameter: String,
-    private val options: Array<Pair<String, String>>,
+    private val options: Array<Pair<String, String?>>,
     state: Int = 0,
 ) : Filter.Select<String>(displayName, options.map { it.first }.toTypedArray(), state) {
     val queryParameter get() = parameter to options[state].second
 }
 
-// The site's rating sort, release year filter and novel type return nothing
+// The site's rating sort is ignored by its search
 class SortFilter :
     UriPartFilter(
         "Sırala",
@@ -26,7 +26,7 @@ class GenreFilter :
         "Tür",
         "genre",
         arrayOf(
-            "Tüm Türler" to "",
+            "Tüm Türler" to null,
             "Aksiyon" to "91",
             "Bilim Kurgu" to "113",
             "Doğaüstü" to "100",
@@ -46,7 +46,6 @@ class GenreFilter :
             "Manga" to "171",
             "Mature" to "106",
             "Mecha" to "56",
-            "Novel" to "127",
             "Okul Hayatı" to "89",
             "Olgun" to "162",
             "Psikolojik" to "97",
@@ -71,7 +70,7 @@ class TypeFilter :
     UriPartFilter(
         "Tip",
         "type",
-        arrayOf("Tümü" to "", "Manga" to "manga", "Webtoon" to "webtoon", "Manhwa" to "manhwa", "Manhua" to "manhua"),
+        arrayOf("Tümü" to null, "Webtoon" to "webtoon", "Manhwa" to "manhwa"),
     )
 
 class StatusFilter :
@@ -79,7 +78,7 @@ class StatusFilter :
         "Durum",
         "manga_status",
         arrayOf(
-            "Tümü" to "",
+            "Tümü" to null,
             "Devam Ediyor" to "publishing",
             "Final" to "finished",
             "Askıda" to "on-hiatus",
