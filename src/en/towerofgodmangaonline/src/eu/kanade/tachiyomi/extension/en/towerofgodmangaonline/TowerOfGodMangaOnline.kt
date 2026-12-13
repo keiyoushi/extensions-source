@@ -33,7 +33,7 @@ abstract class TowerOfGodMangaOnline : MangaCatalog() {
         val chapterNum = Regex("chapter-(\\d+)").find(href)?.groupValues?.get(1) ?: "0"
         name = "Chapter $chapterNum"
         chapterNumber = chapterNum.toFloatOrNull() ?: 0f
-        url = href
+        setUrlWithoutDomain(href)
     }
 
     override fun pageListParse(document: Document): List<Page> = document.select("img[src*='blogger.googleusercontent.com'], img[src*='bp.blogspot.com']")

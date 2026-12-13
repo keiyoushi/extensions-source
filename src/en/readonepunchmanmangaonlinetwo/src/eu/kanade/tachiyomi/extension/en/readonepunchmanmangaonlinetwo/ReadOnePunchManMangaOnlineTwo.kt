@@ -34,7 +34,7 @@ abstract class ReadOnePunchManMangaOnlineTwo : MangaCatalog() {
 
     override fun chapterFromElement(element: Element): SChapter = SChapter.create().apply {
         name = element.select("td:first-child").text()
-        url = element.select("a").attr("abs:href")
+        setUrlWithoutDomain(element.select("a").attr("abs:href"))
         dateUpload = dateFormat.tryParseDate(element.select("td:nth-child(2)").text())
     }
 }

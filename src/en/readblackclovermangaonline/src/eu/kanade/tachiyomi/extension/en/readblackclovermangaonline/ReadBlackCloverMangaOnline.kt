@@ -33,7 +33,7 @@ abstract class ReadBlackCloverMangaOnline : MangaCatalog() {
         val chapterList = document.selectFirst("select")!!.select("option[value*=/chapter/]").map { option ->
             SChapter.create().apply {
                 name = option.text().replace("CH#", "Chapter")
-                url = option.absUrl("value").removeSuffix("/") + "/"
+                setUrlWithoutDomain(option.absUrl("value").removeSuffix("/") + "/")
             }
         }
         return SMangaUpdate(manga.apply { url = mangaSlug(url) }, chapterList)

@@ -64,8 +64,10 @@ abstract class MangaCatalog : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${mangaSlug(manga.url)}/"
 
-    // Chapter URLs are stored as absolute URLs
-    override fun getChapterUrl(chapter: SChapter): String = chapter.url
+    // Chapters from before paths hold the absolute URL, often on a dead host
+    override fun getChapterUrl(chapter: SChapter): String = baseUrl + chapterPath(chapter.url)
+
+    private fun chapterPath(url: String): String = if (url.startsWith("http")) url.toHttpUrl().encodedPath else url
 
     // Details and chapters come from the same page
     override suspend fun getMangaUpdate(
@@ -106,14 +108,14 @@ abstract class MangaCatalog : KeiSource() {
     open fun chapterFromElement(element: Element): SChapter = SChapter.create().apply {
         if (element.hasAttr("href")) {
             name = element.selectFirst(".chapter-row-copy")!!.text()
-            url = element.absUrl("href")
+            setUrlWithoutDomain(element.absUrl("href"))
             dateUpload = Instant.tryParse(element.selectFirst("time")?.attr("datetime"))
             return@apply
         }
         val link = element.selectFirst(".col-span-4 > a")!!
         val subtitle = element.selectFirst(".text-xs:not(a)")?.textOrNull()
         name = listOfNotNull(link.text(), subtitle).joinToString(" - ")
-        url = link.absUrl("href")
+        setUrlWithoutDomain(link.absUrl("href"))
     }
 
     private fun chapterListParse(document: Document): List<SChapter> = document.select(chapterListSelector()).map { chapterFromElement(it) }
