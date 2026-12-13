@@ -6,12 +6,16 @@ plugins {
 
 keiyoushi {
     name = "Hayalistic"
-    versionCode = 6
+    versionCode = 71
     contentWarning = ContentWarning.SAFE
-    theme = "madara"
 
     source {
         lang = "tr"
         baseUrl = "https://hayalistic.online"
+    }
+
+    deeplink {
+        path("/series/..*")
+        path("/manga/..*")
     }
 }
