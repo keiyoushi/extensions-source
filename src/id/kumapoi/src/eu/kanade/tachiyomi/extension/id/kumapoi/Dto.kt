@@ -59,8 +59,8 @@ class SeriesDetailsDto(
         thumbnailUrl = coverImage?.let { baseUrl + it },
         author = author?.takeUnless { it in PLACEHOLDERS },
         artist = artist?.takeUnless { it in PLACEHOLDERS },
-        genre = listOfNotNull(type).plus(genres?.split(",").orEmpty())
-            .map { it.trim() }.filter { it.isNotEmpty() }.joinToString(),
+        genres = listOfNotNull(type).plus(genres?.split(",").orEmpty())
+            .map { it.trim() }.filter { it.isNotEmpty() },
         status = when (status) {
             "Ongoing" -> SManga.Status.ONGOING
             "Completed" -> SManga.Status.COMPLETED
