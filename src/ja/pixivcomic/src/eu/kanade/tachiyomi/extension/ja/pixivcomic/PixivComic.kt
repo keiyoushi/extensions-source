@@ -10,6 +10,7 @@ import keiyoushi.lib.publus.PublusContent
 import keiyoushi.lib.publus.PublusInterceptor
 import keiyoushi.lib.publus.fetchPages
 import keiyoushi.network.Fetch
+import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
@@ -17,6 +18,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -26,10 +28,14 @@ import keiyoushi.utils.toJsonElement
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
+import okhttp3.CacheControl
 import okhttp3.Headers
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
+import org.jsoup.nodes.Document
 import java.io.IOException
 
 @Source
@@ -37,23 +43,18 @@ abstract class PixivComic :
     KeiSource(),
     ConfigurableSource {
     private val apiUrl get() = "$baseUrl/api/app"
-    private val viewerUrl get() = "https://comic-store-viewer.pixiv.net/api"
+    private val viewerUrl get() = "https://comic-store-viewer.${baseUrl.toHttpUrl().topPrivateDomain()}/api"
     private val preferences by getPreferencesLazy()
     private val pageSize = 30
 
-    // since there's no page option for popular manga, we use this as storage storing manga id
-    private val alreadyLoadedPopularMangaIds = mutableSetOf<Int>()
-
-    private var serialSearchHasMore = true
-    private var storeSearchHasMore = true
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         addInterceptor(PublusInterceptor())
+        addInterceptor(GridShuffleInterceptor())
         addInterceptor {
             val request = it.request()
             val response = it.proceed(request)
             if (response.code == 400 && request.url.pathSegments.last() == "master") {
-                throw IOException("Log in via WebView and purchase this volume to read.")
+                throw IOException("WebViewでログインし、この巻を購入してください。")
             }
             response
         }
@@ -62,7 +63,6 @@ abstract class PixivComic :
     override fun Headers.Builder.configureHeaders() = set("X-Requested-With", "pixivcomic")
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
-        if (page == 1) alreadyLoadedPopularMangaIds.clear()
         val count = pageSize * page
         val url = "$apiUrl/rankings/popularity".toHttpUrl().newBuilder()
             .addQueryParameter("label", "総合")
@@ -70,11 +70,7 @@ abstract class PixivComic :
             .build()
 
         val ranking = client.get(url, Fetch.XHR).parseAs<ApiResponse<PopularResponse>>().data.ranking
-        val mangas = ranking
-            .filter { alreadyLoadedPopularMangaIds.add(it.id) }
-            .map { it.toSManga() }
-
-        return MangasPage(mangas, mangas.isNotEmpty() && ranking.size >= count)
+        return MangasPage(ranking.map { it.toSManga() }, ranking.size >= count)
     }
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
@@ -104,66 +100,39 @@ abstract class PixivComic :
             return@coroutineScope client.get(url, Fetch.XHR).toMangasPage()
         }
 
-        if (page == 1) {
-            serialSearchHasMore = true
-            storeSearchHasMore = true
+        val serial = async {
+            val url = "$apiUrl/works/search/v2".toHttpUrl().newBuilder()
+                .addPathSegment(query)
+                .addQueryParameter("page", page.toString())
+                .build()
+            client.get(url, Fetch.XHR).parseAs<ApiResponse<SeriesResponse>>().data
         }
-
-        val serial = if (serialSearchHasMore) {
-            async {
-                val url = "$apiUrl/works/search/v2".toHttpUrl().newBuilder()
-                    .addPathSegment(query)
-                    .addQueryParameter("page", page.toString())
-                    .build()
-                client.get(url, Fetch.XHR).parseAs<ApiResponse<SeriesResponse>>().data
-            }
-        } else {
-            null
+        val store = async {
+            val url = "$apiUrl/store/search/v2".toHttpUrl().newBuilder()
+                .addPathSegment(query)
+                .addQueryParameter("page", page.toString())
+                .build()
+            client.get(url, Fetch.XHR).parseAs<ApiResponse<StoreSearchResponse>>().data
         }
-        val store = if (storeSearchHasMore) {
-            async {
-                val url = "$apiUrl/store/search/v2".toHttpUrl().newBuilder()
-                    .addPathSegment(query)
-                    .addQueryParameter("page", page.toString())
-                    .build()
-                client.get(url, Fetch.XHR).parseAs<ApiResponse<StoreSearchResponse>>().data
-            }
-        } else {
-            null
-        }
+        val serialResult = serial.await()
+        val storeResult = store.await()
 
-        val serialResult = serial?.await()
-        val storeResult = store?.await()
-        serialSearchHasMore = serialResult?.hasNextPage() ?: false
-        storeSearchHasMore = storeResult?.hasNextPage() ?: false
-
-        val mangas = serialResult?.officialWorks.orEmpty().map { it.toSManga() } + storeResult?.products.orEmpty().map { it.toSManga() }
-        MangasPage(mangas, serialSearchHasMore || storeSearchHasMore)
+        val mangas = serialResult.officialWorks.map { it.toSManga() } + storeResult.products.map { it.toSManga() }
+        MangasPage(mangas, serialResult.hasNextPage() || storeResult.hasNextPage())
     }
 
-    private fun Response.toMangasPage(): MangasPage {
-        val result = parseAs<ApiResponse<SeriesResponse>>()
-        val mangas = result.data.officialWorks.map { it.toSManga() }
-        return MangasPage(mangas, result.data.hasNextPage())
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != baseUrl.toHttpUrl().host) return null
+        val segments = url.pathSegments
+        val manga = when {
+            segments[0] == "works" -> fetchOfficialWork(segments.getOrNull(1)?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return null).toSManga()
+            segments[0] == "store" && segments.getOrNull(1) == "products" -> fetchProduct(segments.getOrNull(2) ?: return null).product.toSManga()
+            else -> return null
+        }
+        return manga.apply { initialized = true }
     }
 
-    override val supportsFilterFetching = true
-
-    override fun getFilterList(data: JsonElement?): FilterList {
-        val categories = data?.parseAs<List<String>>().orEmpty()
-        return FilterList(
-            buildList {
-                add(Filter.Header("Search query replaces the filters below!"))
-                add(Filter.Header("Only one filter can be used at a time!"))
-                add(TagsFilter())
-                if (categories.isNotEmpty()) add(CategoryFilter(categories))
-            },
-        )
-    }
-
-    override suspend fun fetchFilterData() = client.get("$apiUrl/categories", Fetch.XHR).parseAs<ApiResponse<CategoryResponse>>().data.categories.map { it.name }.toJsonElement()
-
-    override fun getMangaUrl(manga: SManga): String = if (manga.memo["store"]?.stringOrNull == "1") {
+    override fun getMangaUrl(manga: SManga): String = if (manga.isStoreProduct) {
         "$baseUrl/store/products/${manga.url}"
     } else {
         "$baseUrl/works/${manga.url}"
@@ -176,11 +145,11 @@ abstract class PixivComic :
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        if (manga.memo["store"]?.stringOrNull == "1") {
+        if (manga.isStoreProduct) {
             val product = try {
                 fetchProduct(manga.url)
             } catch (_: Exception) {
-                throw Exception("Log in via WebView and enable R-18 content at https://www.pixiv.net/settings/viewing")
+                throw Exception("WebViewでログインし、pixivの設定でR-18作品の表示を有効にしてください。")
             }
             return SMangaUpdate(
                 product.product.toSManga(),
@@ -246,14 +215,14 @@ abstract class PixivComic :
 
     private suspend fun fetchProduct(storeProductKey: String): ProductResponse = client.get("$apiUrl/store/products/v2/$storeProductKey", Fetch.XHR, ensureSuccess = false).parseAs<ApiResponse<ProductResponse>>().data
 
-    override fun getChapterUrl(chapter: SChapter): String = if (chapter.url.any { it.isLetter() }) {
+    override fun getChapterUrl(chapter: SChapter): String = if (chapter.isStoreVolume) {
         "$baseUrl/store/viewers/${chapter.url}/master"
     } else {
         "$baseUrl/viewer/stories/${chapter.url}"
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        if (chapter.url.any { it.isLetter() }) {
+        if (chapter.isStoreVolume) {
             val authUrl = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).use { response ->
                 generateSequence(response) { it.priorResponse }
                     .map { it.request.url }
@@ -276,40 +245,90 @@ abstract class PixivComic :
 
             val content = client.get(cUrl, Fetch.XHR).parseAs<PublusContent>()
             if (content.url.isNullOrEmpty()) {
-                throw Exception("Log in via WebView and purchase this volume to read.")
+                throw Exception("WebViewでログインし、この巻を購入してください。")
             }
 
             return client.fetchPages(content.url!!, content.authInfo?.toAuth(), hashFilenames = false)
         }
 
-        val salt = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).extractNextJs<PageProps>()?.salt.orEmpty()
+        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
+        val salt = document.extractNextJs<PageProps>()!!.salt
         val (time, hash) = getTimeAndHash(salt)
         val header = headersBuilder()
-            .add("X-Client-Time", time)
-            .add("X-Client-Hash", hash)
+            .set("X-Client-Time", time)
+            .set("X-Client-Hash", hash)
             .build()
         val pages = client.get("$apiUrl/episodes/${chapter.url}/read_v4", header, Fetch.XHR)
             .parseAs<ApiResponse<ViewerResponse>>()
             .data.readingEpisode.pages
         if (pages.isNullOrEmpty()) {
-            throw Exception("Log in via WebView and purchase this chapter to read.")
+            throw Exception("WebViewでログインし、この話を購入してください。")
         }
 
+        val shuffleSalt = if (pages.any { it.key != null }) fetchShuffleSalt(document) else null
         return pages.mapIndexed { i, page ->
-            val url = page.url.toHttpUrl().newBuilder().removePathSegment(1).removePathSegment(0).build().toString()
-            Page(i, imageUrl = url)
+            val url = page.url.toHttpUrl().newBuilder()
+                .apply { if (page.key != null) fragment("${page.gridSize}:${page.key}:$shuffleSalt") }
+                .build()
+            Page(i, imageUrl = url.toString())
         }
     }
+
+    // Reader chunks are immutable, served from the HTTP cache after the first read
+    private suspend fun fetchShuffleSalt(document: Document): String {
+        val scripts = document.select("script[src*=/_next/static/chunks/]").map { it.absUrl("src") }
+        for (script in scripts.asReversed()) {
+            val code = client.get(script, Fetch.SCRIPT.from(document.location()), cacheControl = CacheControl.Builder().build()).body.string()
+            SHUFFLE_SALT_REGEX.find(code)?.let { return it.groupValues[1] }
+        }
+        throw Exception("ビューアーの仕様が変更されました。拡張機能を更新してください。")
+    }
+
+    override fun getImageRequest(page: Page): Request {
+        val request = super.getImageRequest(page)
+        val shuffle = GridShuffleInterceptor.parseFragment(request.url) ?: return request
+        return request.newBuilder()
+            .header(GridShuffleInterceptor.KEY_HEADER, shuffle.key)
+            .fetch(Fetch.XHR)
+            .build()
+    }
+
+    override val supportsFilterFetching = true
+
+    override fun getFilterList(data: JsonElement?): FilterList {
+        val categories = data?.parseAs<List<String>>().orEmpty()
+        return FilterList(
+            buildList {
+                add(Filter.Header("キーワード検索時はフィルターが無視されます"))
+                add(Filter.Header("フィルターは一度に1つのみ使用できます"))
+                add(TagsFilter())
+                if (categories.isNotEmpty()) add(CategoryFilter(categories))
+            },
+        )
+    }
+
+    override suspend fun fetchFilterData() = client.get("$apiUrl/categories", Fetch.XHR).parseAs<ApiResponse<CategoryResponse>>().data.categories.map { it.name }.toJsonElement()
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         SwitchPreferenceCompat(screen.context).apply {
             key = HIDE_LOCKED_PREF_KEY
-            title = "Hide Locked Chapters"
+            title = "ロックされた話を非表示"
             setDefaultValue(false)
         }.also(screen::addPreference)
     }
 
+    private val SManga.isStoreProduct get() = memo["store"]?.stringOrNull == "1"
+
+    private val SChapter.isStoreVolume get() = url.any { it.isLetter() }
+
+    private fun Response.toMangasPage(): MangasPage {
+        val result = parseAs<ApiResponse<SeriesResponse>>()
+        val mangas = result.data.officialWorks.map { it.toSManga() }
+        return MangasPage(mangas, result.data.hasNextPage())
+    }
+
     companion object {
         private const val HIDE_LOCKED_PREF_KEY = "hide_locked"
+        private val SHUFFLE_SALT_REGEX = Regex("""gridsize,"([^"]+)",[\w$]+\.key""")
     }
 }
