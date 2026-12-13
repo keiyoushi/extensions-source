@@ -57,11 +57,11 @@ abstract class AllHentai : GroupLe() {
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = "$baseUrl/list/like${manga.url.substringBefore("__")}"
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-        return document.select(".tiles .tile").mapNotNull {
+        return document.select(".entity-cards-grid .similar-item-card").mapNotNull {
             SManga(
-                url = it.selectFirst(".desc h3 a")?.absUrl("href")?.toHttpUrl()?.encodedPath ?: return@mapNotNull null,
-                title = it.selectFirst(".desc h3 a")?.attr("title") ?: return@mapNotNull null,
-                thumbnailUrl = it.selectFirst("img.img-fluid")?.attr("data-original") ?: "",
+                url = it.selectFirst("a")?.absUrl("href")?.toHttpUrl()?.encodedPath ?: return@mapNotNull null,
+                title = it.selectFirst(".entity-card-tile__title")?.text() ?: return@mapNotNull null,
+                thumbnailUrl = it.selectFirst("img.ui-cover")?.attr("data-src") ?: "",
             )
         }
     }
