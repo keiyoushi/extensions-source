@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.en.komix
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -63,14 +64,10 @@ class MangaDto(
         title = this@MangaDto.title.trim()
         author = this@MangaDto.author
         artist = this@MangaDto.artist
-        description = buildString {
-            this@MangaDto.description?.let { append(it.trim()) }
-            if (!alternativeTitles.isNullOrEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternative titles:\n")
-                alternativeTitles.forEach { append("- ", it.trim(), "\n") }
-            }
-        }.trim().ifEmpty { null }
+        description = MarkdownDescription.Builder()
+            .description(this@MangaDto.description)
+            .altTitles(alternativeTitles.orEmpty(), "Alternative titles")
+            .build()
         genres = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + this@MangaDto.genres.orEmpty().map { it.name })
             .distinct()
         status = when (this@MangaDto.status) {
