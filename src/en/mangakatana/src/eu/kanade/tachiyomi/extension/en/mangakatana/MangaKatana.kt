@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.en.mangakatana
 import android.content.SharedPreferences
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -15,19 +16,19 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.tryParseDate
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.ResponseBody.Companion.asResponseBody
 import org.jsoup.nodes.Document
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class MangaKatana :
@@ -35,56 +36,19 @@ abstract class MangaKatana :
     ConfigurableSource {
 
     private val preferences: SharedPreferences by getPreferencesLazy()
-    private val serverPreference = "SERVER_PREFERENCE"
-
-    override fun OkHttpClient.Builder.configureClient() = addNetworkInterceptor { chain ->
-        val originalResponse = chain.proceed(chain.request())
-        if (originalResponse.headers("Content-Type").contains("application/octet-stream")) {
-            val orgBody = originalResponse.body.source()
-            val extension = chain.request().url.toString().substringAfterLast(".")
-            val newBody = orgBody.asResponseBody("image/$extension".toMediaType())
-            originalResponse.newBuilder()
-                .body(newBody)
-                .build()
-        } else {
-            originalResponse
-        }
-    }
 
     private val imageArrayNameRegex = Regex("""data-src['"],\s*(\w+)""")
     private val imageUrlRegex = Regex("""'([^']*)'""")
 
-    // Latest
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
+        val document = fetchDocument("$baseUrl/manga/page/$page".toHttpUrl())
+        return mangasPageFromDocument(document)
+    }
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
-        val document = client.get("$baseUrl/page/$page", Fetch.DOCUMENT).asJsoup()
-        val mangas = document.select("div#book_list > div.item").map { element ->
-            SManga.create().apply {
-                setUrlWithoutDomain(element.selectFirst("div.text > h3 > a")!!.absUrl("href"))
-                title = element.selectFirst("div.text > h3 > a")!!.ownText()
-                thumbnailUrl = element.selectFirst("img")!!.absUrl("src")
-            }
-        }
-        val hasNextPage = document.selectFirst("a.next.page-numbers") != null
-        return MangasPage(mangas, hasNextPage)
+        val document = fetchDocument("$baseUrl/page/$page".toHttpUrl())
+        return mangasPageFromDocument(document)
     }
-
-    // Popular (is actually alphabetical)
-
-    override suspend fun getPopularMangaList(page: Int): MangasPage {
-        val document = client.get("$baseUrl/manga/page/$page", Fetch.DOCUMENT).asJsoup()
-        val mangas = document.select("div#book_list > div.item").map { element ->
-            SManga.create().apply {
-                setUrlWithoutDomain(element.selectFirst("div.text > h3 > a")!!.absUrl("href"))
-                title = element.selectFirst("div.text > h3 > a")!!.ownText()
-                thumbnailUrl = element.selectFirst("img")!!.absUrl("src")
-            }
-        }
-        val hasNextPage = document.selectFirst("a.next.page-numbers") != null
-        return MangasPage(mangas, hasNextPage)
-    }
-
-    // Search
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = if (query.isNotEmpty()) {
@@ -99,34 +63,24 @@ abstract class MangaKatana :
                 filters.forEach { filter ->
                     when (filter) {
                         is GenreList -> {
-                            val includedGenres = mutableListOf<String>()
-                            val excludedGenres = mutableListOf<String>()
-                            filter.state.forEach {
-                                if (it.isIncluded()) {
-                                    includedGenres.add(it.id)
-                                } else if (it.isExcluded()) {
-                                    excludedGenres.add(it.id)
-                                }
-                            }
-                            if (includedGenres.isNotEmpty()) addQueryParameter("include", includedGenres.joinToString("_"))
-                            if (excludedGenres.isNotEmpty()) addQueryParameter("exclude", excludedGenres.joinToString("_"))
+                            val included = filter.state.filter { it.isIncluded() }
+                            val excluded = filter.state.filter { it.isExcluded() }
+                            if (included.isNotEmpty()) addQueryParameter("include", included.joinToString("_") { it.id })
+                            if (excluded.isNotEmpty()) addQueryParameter("exclude", excluded.joinToString("_") { it.id })
                         }
 
                         is GenreInclusionMode -> addQueryParameter("include_mode", filter.toUriPart())
 
                         is SortFilter -> addQueryParameter("order", filter.toUriPart())
 
-                        is StatusFilter -> {
-                            if (filter.toUriPart().isNotEmpty()) {
-                                addQueryParameter("status", filter.toUriPart())
-                            }
-                        }
+                        is StatusFilter -> filter.toUriPart()?.let { addQueryParameter("status", it) }
 
                         is ChaptersFilter -> {
-                            when (filter.state.trim()) {
+                            val chapters = filter.state.trim()
+                            when (chapters) {
                                 "-1" -> addQueryParameter("chapters", "e1")
                                 "" -> addQueryParameter("chapters", "1")
-                                else -> addQueryParameter("chapters", filter.state.trim())
+                                else -> addQueryParameter("chapters", chapters)
                             }
                         }
 
@@ -137,30 +91,31 @@ abstract class MangaKatana :
                 .build()
         }
 
-        val response = client.get(url, Fetch.DOCUMENT)
-        val pathSegments = response.request.url.pathSegments
-        val document = response.asJsoup()
-        return if (pathSegments[0] == "manga" && pathSegments[1] != "page") {
-            val manga = SManga.create().apply {
-                thumbnailUrl = parseThumbnail(document)
-                title = document.selectFirst("h1.heading")!!.text()
-            }
-            manga.setUrlWithoutDomain(response.request.url.toString())
+        // A search without results answers 404 with an empty list
+        val document = fetchDocument(url, acceptNotFound = true)
+        val documentUrl = document.location().toHttpUrl()
+        val pathSegments = documentUrl.pathSegments
+        // A search with a single result redirects to that manga
+        return if (pathSegments[0] == "manga" && pathSegments.getOrNull(1) !in listOf(null, "page")) {
+            val manga = mangaDetailsFromDocument(document, documentUrl.encodedPath).apply { initialized = true }
             MangasPage(listOf(manga), false)
         } else {
-            val mangas = document.select("div#book_list > div.item").map { element ->
-                SManga.create().apply {
-                    setUrlWithoutDomain(element.selectFirst("div.text > h3 > a")!!.absUrl("href"))
-                    title = element.selectFirst("div.text > h3 > a")!!.ownText()
-                    thumbnailUrl = element.selectFirst("img")!!.absUrl("src")
-                }
-            }
-            val hasNextPage = document.selectFirst("a.next.page-numbers") != null
-            MangasPage(mangas, hasNextPage)
+            mangasPageFromDocument(document)
         }
     }
 
-    // Details
+    private fun mangasPageFromDocument(document: Document): MangasPage {
+        val mangas = document.select("div#book_list > div.item").map { element ->
+            val link = element.selectFirst("div.text > h3 > a")!!
+            SManga(
+                url = link.absUrl("href").toHttpUrl().encodedPath,
+                title = link.ownText(),
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src"),
+            )
+        }
+        val hasNextPage = document.selectFirst("a.next.page-numbers") != null
+        return MangasPage(mangas, hasNextPage)
+    }
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -168,95 +123,86 @@ abstract class MangaKatana :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        return SMangaUpdate(mangaDetailsFromDocument(document), chapterListFromDocument(document))
+        val document = fetchDocument(getMangaUrl(manga).toHttpUrl())
+        return SMangaUpdate(mangaDetailsFromDocument(document, manga.url), chapterListFromDocument(document))
     }
 
-    private fun mangaDetailsFromDocument(document: Document): SManga = SManga.create().apply {
-        title = document.selectFirst("h1.heading")!!.text()
-        author = document.select(".author").eachText().joinToString()
-        description = document.select(".summary > p").text() +
-            (document.select(".alt_name").text().takeIf { it.isNotEmpty() }?.let { "\n\nAlt name(s): $it" } ?: "")
-        status = parseStatus(document.selectFirst(".value.status")?.text())
-        genres = document.select(".genres > a").map { it.text() }
-        thumbnailUrl = parseThumbnail(document)
-    }
+    private fun mangaDetailsFromDocument(document: Document, url: String) = SManga(
+        url = url,
+        title = document.selectFirst("h1.heading")!!.text(),
+        author = document.select(".author").eachText().joinToString().ifEmpty { null },
+        description = MarkdownDescription.Builder()
+            .description(document.selectFirst(".summary > p"))
+            .altTitles(document.selectFirst(".alt_name")?.text()?.split(" ; ").orEmpty())
+            .build(),
+        status = parseStatus(document.selectFirst(".value.status")?.text()),
+        genres = document.select(".genres > a").eachText(),
+        thumbnailUrl = parseThumbnail(document),
+    )
 
-    private fun parseThumbnail(document: Document) = document.selectFirst("div.media div.cover img")?.attr("abs:src")
+    private fun parseThumbnail(document: Document) = document.selectFirst("div.media div.cover img")?.absUrl("src")
 
-    private fun parseStatus(status: String?) = when {
-        status == null -> SManga.Status.UNKNOWN
-        status.contains("Ongoing") -> SManga.Status.ONGOING
-        status.contains("Completed") -> SManga.Status.COMPLETED
+    private fun parseStatus(status: String?) = when (status?.lowercase()) {
+        "ongoing" -> SManga.Status.ONGOING
+        "completed" -> SManga.Status.COMPLETED
+        "cancelled" -> SManga.Status.CANCELLED
+        "hiatus" -> SManga.Status.ON_HIATUS
         else -> SManga.Status.UNKNOWN
     }
 
-    // Chapters
-
     private fun chapterListFromDocument(document: Document): List<SChapter> = document.select("tr:has(.chapter)").map { element ->
-        SChapter.create().apply {
-            setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
-            name = element.selectFirst("a")!!.text()
-            dateUpload = dateFormat.tryParseDate(element.selectFirst(".update_time")?.text())
-        }
+        val link = element.selectFirst("a")!!
+        SChapter(
+            url = link.absUrl("href").toHttpUrl().encodedPath,
+            name = link.text(),
+            dateUpload = dateFormat.tryParseDate(element.selectFirst(".update_time")?.text()),
+        )
     }
-
-    // Deep link
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.pathSegments.firstOrNull() != "manga" || url.pathSegments.size < 2) return null
-        val mangaUrl = "$baseUrl/manga/${url.pathSegments[1]}"
-        val document = client.get(mangaUrl, Fetch.DOCUMENT).asJsoup()
-        return mangaDetailsFromDocument(document).apply {
-            setUrlWithoutDomain(mangaUrl)
-        }
+        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "manga" || url.pathSegments.size < 2) return null
+        val mangaUrl = "/manga/${url.pathSegments[1]}"
+        val document = fetchDocument((baseUrl + mangaUrl).toHttpUrl())
+        return mangaDetailsFromDocument(document, mangaUrl).apply { initialized = true }
     }
 
-    // Page List
-
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val serverSuffix = preferences.getString(serverPreference, "")?.takeIf { it.isNotBlank() }?.let { "?sv=$it" } ?: ""
-        val document = client.get(getChapterUrl(chapter) + serverSuffix, Fetch.DOCUMENT).asJsoup()
-        val imageScript = document.select("script:containsData(data-src)").firstOrNull()?.data()
+        val server = preferences.getString(SERVER_PREF, "")!!
+        val url = getChapterUrl(chapter).toHttpUrl().newBuilder()
+            .apply { if (server.isNotEmpty()) addQueryParameter("sv", server) }
+            .build()
+        val document = fetchDocument(url)
+        val imageScript = document.selectFirst("script:containsData(data-src)")?.data()
             ?: return emptyList()
         val imageArrayName = imageArrayNameRegex.find(imageScript)?.groupValues?.get(1)
             ?: return emptyList()
         val imageArrayRegex = Regex("""var $imageArrayName=\[([^\[]*)]""")
 
         return imageArrayRegex.find(imageScript)?.groupValues?.get(1)?.let {
-            imageUrlRegex.findAll(it).asIterable().mapIndexed { i, mr ->
-                Page(i, imageUrl = mr.groupValues[1])
+            imageUrlRegex.findAll(it).asIterable().mapIndexed { index, match ->
+                Page(index, imageUrl = match.groupValues[1])
             }
         } ?: emptyList()
     }
 
-    // Preferences
-
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         val serverPref = ListPreference(screen.context).apply {
-            key = "server_preference"
+            key = SERVER_PREF
             title = "Server preference"
             entries = arrayOf("Server 1", "Server 2", "Server 3")
             entryValues = arrayOf("", "mk", "3")
             setDefaultValue("")
             summary = "%s"
-
-            setOnPreferenceChangeListener { _, newValue ->
-                val selected = newValue.toString()
-                preferences.edit().putString(serverPreference, selected).commit()
-            }
         }
 
         screen.addPreference(serverPref)
     }
 
-    // Filters
-
     override fun getFilterList(data: JsonElement?) = FilterList(
         Filter.Header("NOTE: Other filters ignored if using text search!"),
         TypeFilter(),
         Filter.Separator(),
-        GenreList(genres),
+        GenreList(),
         GenreInclusionMode(),
         SortFilter(),
         StatusFilter(),
@@ -265,7 +211,24 @@ abstract class MangaKatana :
         ChaptersFilter(),
     )
 
+    // The site intermittently answers a page with an empty 200
+    private suspend fun fetchDocument(url: HttpUrl, acceptNotFound: Boolean = false): Document {
+        var retries = 0
+        while (true) {
+            val response = client.get(url, Fetch.DOCUMENT, ensureSuccess = !acceptNotFound)
+            if (response.code >= 400 && response.code != 404) {
+                response.close()
+                throw HttpException(response.code)
+            }
+            val document = response.asJsoup()
+            if (document.body().childrenSize() > 0) return document
+            if (retries++ == 3) throw Exception("The site sent an empty page, try again later")
+            delay(3.seconds)
+        }
+    }
+
     companion object {
         private val dateFormat = DateTimeFormatter.ofPattern("MMM-dd-yyyy", Locale.US)
+        private const val SERVER_PREF = "server_preference"
     }
 }
