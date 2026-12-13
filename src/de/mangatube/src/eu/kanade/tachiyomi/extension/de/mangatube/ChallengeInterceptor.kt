@@ -4,6 +4,8 @@ import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.readIntBigEndian
+import keiyoushi.utils.sha256
 import okhttp3.CookieJar
 import okhttp3.FormBody
 import okhttp3.Headers
@@ -13,8 +15,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
-import java.nio.ByteBuffer
-import java.security.MessageDigest
 
 class ChallengeInterceptor(
     private val baseUrl: String,
@@ -111,15 +111,8 @@ class ChallengeInterceptor(
     // Proof of work from /challange.js: the first nonce whose SHA-256("$tk:$nonce")
     // starts with `difficulty` zero bits.
     private fun solve(token: String, difficulty: Int): Int {
-        val digest = MessageDigest.getInstance("SHA-256")
         val shift = 32 - difficulty
-        var nonce = 0
-        while (true) {
-            val hash = digest.digest("$token:$nonce".toByteArray())
-            val prefix = ByteBuffer.wrap(hash).int.toUInt()
-            if (prefix shr shift == 0u) return nonce
-            nonce++
-        }
+        return generateSequence(0) { it + 1 }.first { "$token:$it".sha256().readIntBigEndian(0).toUInt() shr shift == 0u }
     }
 
     companion object {
