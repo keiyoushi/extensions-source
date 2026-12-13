@@ -26,10 +26,10 @@ class MangaItemDto(
     private val id: String,
     private val name: String,
     private val cover: String?,
-    private val url: String,
+    private val slug: String,
 ) {
     fun toSManga() = SManga(
-        url = url,
+        url = "/$slug",
         title = name,
         thumbnailUrl = cover,
         memo = buildJsonObject { put("id", id) },
@@ -48,12 +48,12 @@ class ChapterDataDto(
 
 @Serializable
 class ChapterItemDto(
-    private val url: String,
+    private val slug: String,
     private val name: String,
     @SerialName("updated_at") private val updatedAt: String?,
 ) {
-    fun toSChapter() = SChapter(
-        url = url,
+    fun toSChapter(mangaSlug: String) = SChapter(
+        url = "/$mangaSlug/$slug",
         name = name,
         dateUpload = Instant.tryParse(updatedAt),
     )
@@ -83,7 +83,7 @@ class ChapterPagePropsDto(
 class InitialMangaDto(
     val id: String,
     private val name: String,
-    private val url: String,
+    private val slug: String,
     private val cover: String?,
     private val summary: String?,
     private val status: String?,
@@ -101,7 +101,7 @@ class InitialMangaDto(
     private val altNames: List<EntityDto>?,
     private val trackers: List<TrackerDto>?,
 ) {
-    fun toSManga(includeTags: Boolean, mangaUrl: String = url) = SManga(
+    fun toSManga(includeTags: Boolean, mangaUrl: String = "/$slug") = SManga(
         url = mangaUrl,
         title = name,
         thumbnailUrl = cover,

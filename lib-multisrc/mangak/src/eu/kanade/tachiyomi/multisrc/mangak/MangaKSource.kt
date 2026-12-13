@@ -146,9 +146,8 @@ abstract class MangaKSource :
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
-        val slug = url.pathSegments.first().ifEmpty { return null }
-        val titleUrl = baseUrl.toHttpUrl().newBuilder().addPathSegment(slug).build()
-        return fetchTitle(titleUrl.toString()).toSManga(includeTags)?.apply { initialized = true }
+        val slug = url.titleSlug() ?: return null
+        return fetchTitleOrNull("$baseUrl/$slug")?.toSManga(includeTags)?.apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -158,6 +157,7 @@ abstract class MangaKSource :
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val memoId = manga.memo["id"]?.stringOrNull
+        val mangaSlug = baseUrl.toHttpUrl().resolve(manga.url)!!.titleSlug()!!
         val resolved = if (memoId == null) fetchTitle(getMangaUrl(manga)) else null
 
         return SMangaUpdate(
@@ -168,22 +168,23 @@ abstract class MangaKSource :
                     else -> manga
                 }
             },
-            chapters = { if (fetchChapters) fetchChaptersByApiId(memoId ?: resolved!!.id) else chapters },
+            chapters = { if (fetchChapters) fetchChaptersByApiId(memoId ?: resolved!!.id, mangaSlug) else chapters },
         )
     }
 
-    private suspend fun fetchTitle(url: String): InitialMangaDto = client.get(url, Fetch.DOCUMENT)
+    private suspend fun fetchTitle(url: String): InitialMangaDto = fetchTitleOrNull(url) ?: throw Exception("Could not find manga details")
+
+    private suspend fun fetchTitleOrNull(url: String): InitialMangaDto? = client.get(url, Fetch.DOCUMENT)
         .extractNextJs<MangaPageDto> { it is JsonObject && "pageProps" in it }
         ?.pageProps?.initialManga
-        ?: throw Exception("Could not find manga details")
 
-    private suspend fun fetchChaptersByApiId(id: String): List<SChapter> {
+    private suspend fun fetchChaptersByApiId(id: String, mangaSlug: String): List<SChapter> {
         val url = apiUrl.toHttpUrl().newBuilder().apply {
             addPathSegments("titles/$id/chapters")
             // The chapter list is cached at the edge for a day
             addQueryParameter("cv", Clock.System.now().toEpochMilliseconds().toString())
         }.build()
-        return client.get(url, Fetch.XHR).parseAs<DataDto<ChapterDataDto>>().data.chapters.map { it.toSChapter() }
+        return client.get(url, Fetch.XHR).parseAs<DataDto<ChapterDataDto>>().data.chapters.map { it.toSChapter(mangaSlug) }
     }
 
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
@@ -239,6 +240,13 @@ abstract class MangaKSource :
     // The site's author and tag params are lowercase slugs: uppercase or spaces make the
     // backend ignore the filter and return the whole catalogue.
     private fun String.toSlug() = lowercase().replace(SLUG_DROP_REGEX, "").trim().replace(WHITESPACE_REGEX, "-")
+
+    // Series paths: "/<slug>" or "/titles/<id>-<slug>"; ids hold no "-"
+    private fun HttpUrl.titleSlug(): String? = when (val first = pathSegments.first()) {
+        "" -> null
+        "titles" -> pathSegments.getOrNull(1)?.substringAfter('-', "")?.ifEmpty { null }
+        else -> first
+    }
 
     private fun getExcludedGenres(): Set<String> = preferences.getStringSet(PREF_EXCLUDED_GENRES_KEY, emptySet()) ?: emptySet()
 
