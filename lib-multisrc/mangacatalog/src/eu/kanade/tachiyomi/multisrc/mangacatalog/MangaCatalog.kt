@@ -34,8 +34,12 @@ abstract class MangaCatalog : KeiSource() {
 
     private fun popularMangaFromPair(name: String, sourceurl: String): SManga = SManga.create().apply {
         title = name
-        url = sourceurl
+        url = mangaSlug(sourceurl)
     }
+
+    // Library entries from before slugs hold the absolute series URL, often on a dead host;
+    // getMangaUpdate hands them back as slugs
+    protected open fun mangaSlug(url: String): String = url.trimEnd('/').substringAfterLast('/')
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
@@ -58,9 +62,9 @@ abstract class MangaCatalog : KeiSource() {
             ?.let { (name, mangaUrl) -> popularMangaFromPair(name, mangaUrl) }
     }
 
-    // Manga and chapter URLs are stored as absolute URLs
-    override fun getMangaUrl(manga: SManga): String = manga.url
+    override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${mangaSlug(manga.url)}/"
 
+    // Chapter URLs are stored as absolute URLs
     override fun getChapterUrl(chapter: SChapter): String = chapter.url
 
     // Details and chapters come from the same page
@@ -71,7 +75,8 @@ abstract class MangaCatalog : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        return SMangaUpdate(mangaDetailsParse(document), chapterListParse(document))
+        val details = mangaDetailsParse(document).apply { url = mangaSlug(manga.url) }
+        return SMangaUpdate(details, chapterListParse(document))
     }
 
     // Sites of the network move one at a time to a layout with /series/ and /chapters/ URLs;

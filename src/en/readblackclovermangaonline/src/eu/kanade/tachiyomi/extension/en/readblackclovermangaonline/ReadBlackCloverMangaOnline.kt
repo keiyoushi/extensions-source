@@ -26,7 +26,7 @@ abstract class ReadBlackCloverMangaOnline : MangaCatalog() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        if (manga.url != "$baseUrl/manga/black-clover/") {
+        if (mangaSlug(manga.url) != "black-clover") {
             return super.getMangaUpdate(manga, chapters, fetchDetails, fetchChapters)
         }
         val document = client.get("$baseUrl/chapter/black-clover-chapter-one-shot/", Fetch.DOCUMENT).asJsoup()
@@ -36,6 +36,6 @@ abstract class ReadBlackCloverMangaOnline : MangaCatalog() {
                 url = option.absUrl("value").removeSuffix("/") + "/"
             }
         }
-        return SMangaUpdate(manga, chapterList)
+        return SMangaUpdate(manga.apply { url = mangaSlug(url) }, chapterList)
     }
 }

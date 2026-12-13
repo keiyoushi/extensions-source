@@ -12,11 +12,15 @@ import org.jsoup.nodes.Element
 abstract class TowerOfGodMangaOnline : MangaCatalog() {
 
     override val sourceList = listOf(
-        Pair("Tower of God", baseUrl),
+        Pair("Tower of God", "$baseUrl/manga/tower-of-god/"),
     )
 
+    // The only series, whose chapter list is on the homepage, which older library entries store as their URL
+    override fun mangaSlug(url: String): String = "tower-of-god"
+
+    override fun getMangaUrl(manga: SManga): String = baseUrl
+
     override fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
-        url = baseUrl
         title = "Tower of God"
         thumbnailUrl = document.selectFirst("meta[property='og:image']")?.attr("content")
         description = document.selectFirst("meta[property='og:description']")?.attr("content")
