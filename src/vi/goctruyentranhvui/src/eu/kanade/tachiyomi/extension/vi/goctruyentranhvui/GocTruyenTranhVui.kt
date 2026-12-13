@@ -130,7 +130,9 @@ abstract class GocTruyenTranhVui :
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrlOrNull()?.host) return null
         if (url.pathSegments.size < 2 || url.pathSegments[0] != "truyen") return null
-        return parseMangaDetails(client.get(url, Fetch.DOCUMENT).asJsoup(), url)
+        return parseMangaDetails(client.get(url, Fetch.DOCUMENT).asJsoup(), url).apply {
+            initialized = true
+        }
     }
 
     // =========================== Manga Details ============================
@@ -156,13 +158,13 @@ abstract class GocTruyenTranhVui :
         )
     }
 
-    private fun parseMangaDetails(document: Document, requestUrl: HttpUrl): SManga = SManga.create().apply {
-        title = document.select(".v-card-title").text()
-        genres = document.select(".group-content > .v-chip-link").map { it.text() }
-        thumbnailUrl = document.selectFirst("img.image")?.absUrl("src")
-        status = parseStatus(document.selectFirst(".mb-1:contains(Trạng thái:) span")?.text())
-        author = document.selectFirst(".mb-1:contains(Tác giả:) span")?.text()
-        description = document.select(".v-card-text").joinToString { it.wholeText().trim() }
+    private fun parseMangaDetails(document: Document, requestUrl: HttpUrl): SManga {
+        val title = document.select(".v-card-title").text()
+        val genres = document.select(".group-content > .v-chip-link").map { it.text() }
+        val thumbnailUrl = document.selectFirst("img.image")?.absUrl("src")
+        val status = parseStatus(document.selectFirst(".mb-1:contains(Trạng thái:) span")?.text())
+        val author = document.selectFirst(".mb-1:contains(Tác giả:) span")?.text()
+        val description = document.select(".v-card-text").joinToString { it.wholeText().trim() }
 
         val script = document.select("script").firstOrNull { it.data().contains("const comic = {") }?.data()
         val id = script?.let { COMIC_ID_REGEX.find(it)?.groupValues?.get(1) }
@@ -170,9 +172,21 @@ abstract class GocTruyenTranhVui :
         val nameEn = script?.let { COMIC_NAME_EN_REGEX.find(it)?.groupValues?.get(1) }
             ?: requestUrl.pathSegments.getOrNull(1)
 
-        if (id != null && nameEn != null) {
-            url = "$id:$nameEn"
+        val url = if (id != null && nameEn != null) {
+            "$id:$nameEn"
+        } else {
+            ""
         }
+
+        return SManga(
+            url = url,
+            title = title,
+            thumbnailUrl = thumbnailUrl,
+            author = author,
+            status = status,
+            description = description,
+            genres = genres,
+        )
     }
 
     private suspend fun parseChapterList(manga: SManga): List<SChapter> {
@@ -214,21 +228,21 @@ abstract class GocTruyenTranhVui :
             poll(250.milliseconds) {
                 pollAttempts++
                 evaluateJs(script) { jsonResult ->
-                    val res = jsonResult!!.parseAs<WebViewResultDto>()
+                    val res = jsonResult.parseAs<WebViewResultDto>()
 
                     if (res.needLogin) {
                         reject(Exception("Để đọc chương này bạn cần đăng nhập trong WebView!"))
-                    } else if (res.done && res.urls.isNotEmpty()) {
+                    } else if (res.urls.isNotEmpty()) {
                         if (res.urls == lastUrls && res.pageHeight == lastPageHeight) {
                             stableCount++
                             if (stableCount >= 10) {
-                                if (res.urls.size == lastProbeCount) {
-                                    resolve(res.urls)
-                                } else {
+                                if (res.urls.size != lastProbeCount) {
                                     lastProbeCount = res.urls.size
                                     stableCount = 0
                                     // The site queues each image batch only after another scroll event near the end.
                                     evaluateJs("window.scrollBy(0, -Math.max(window.innerHeight * 4, 1))") {}
+                                } else if (res.done || stableCount >= 20) {
+                                    resolve(res.urls)
                                 }
                             }
                         } else {

@@ -33,11 +33,11 @@ class ChapterDto(
     private val numberChapter: String,
     private val updateTime: Long,
 ) {
-    fun toSChapter(slug: String): SChapter = SChapter.create().apply {
-        name = numberChapter
-        dateUpload = updateTime
-        url = "/truyen/$slug/chuong-$numberChapter#$comicId"
-    }
+    fun toSChapter(slug: String): SChapter = SChapter(
+        url = "/truyen/$slug/chuong-$numberChapter#$comicId",
+        name = numberChapter,
+        dateUpload = updateTime,
+    )
 }
 
 @Serializable
@@ -62,20 +62,20 @@ class MangaDto(
     private val author: String,
     private val category: List<String>? = null,
 ) {
-    fun toSManga(baseUrl: String): SManga = SManga.create().apply {
-        title = name
-        thumbnailUrl = baseUrl + photo
-        url = "$id:$nameEn"
-        author = this@MangaDto.author
-        description = this@MangaDto.description
-        genres = category.orEmpty()
+    fun toSManga(baseUrl: String): SManga = SManga(
+        url = "$id:$nameEn",
+        title = name,
+        thumbnailUrl = baseUrl + photo,
+        author = author,
+        description = description,
+        genres = category.orEmpty(),
         status = when (statusCode) {
             "PRG" -> SManga.Status.ONGOING
             "END" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
-        }
-        initialized = true
-    }
+        },
+        initialized = true,
+    )
 }
 
 @Serializable
