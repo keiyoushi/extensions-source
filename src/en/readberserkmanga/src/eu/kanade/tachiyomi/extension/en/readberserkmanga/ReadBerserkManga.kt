@@ -14,14 +14,14 @@ import java.util.Locale
 @Source
 abstract class ReadBerserkManga : MangaCatalog() {
     override val sourceList = listOf(
-        Pair("Berserk", "$baseUrl/manga/berserk/"),
-        Pair("Guidebook", "$baseUrl/manga/berserk-official-guidebook/"),
-        Pair("Colored", "$baseUrl/manga/berserk-colored/"),
-        // Pair("Motion Comic", "$baseUrl/manga/berserk-the-motion-comic/"), // Video
-        Pair("Duranki", "$baseUrl/manga/duranki/"),
-        Pair("Gigantomakhia", "$baseUrl/manga/gigantomakhia/"),
-        Pair("Futatabi", "$baseUrl/manga/futatabi/"),
-        Pair("Berserk Spoilers & RAW", "$baseUrl/manga/berserk-spoilers-raw/"),
+        Pair("Berserk", "berserk"),
+        Pair("Guidebook", "berserk-official-guidebook"),
+        Pair("Colored", "berserk-colored"),
+        // Pair("Motion Comic", "berserk-the-motion-comic"), // Video
+        Pair("Duranki", "duranki"),
+        Pair("Gigantomakhia", "gigantomakhia"),
+        Pair("Futatabi", "futatabi"),
+        Pair("Berserk Spoilers & RAW", "berserk-spoilers-raw"),
     )
 
     override fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {

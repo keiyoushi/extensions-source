@@ -24,17 +24,16 @@ import kotlin.time.Instant
 
 abstract class MangaCatalog : KeiSource() {
 
-    open val sourceList = listOf(
-        name to baseUrl,
-    ).sortedBy { it.first }.distinctBy { it.second }
+    // Title and slug of each series of the site
+    abstract val sourceList: List<Pair<String, String>>
 
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(sourceList.map { popularMangaFromPair(it.first, it.second) }, false)
 
-    private fun popularMangaFromPair(name: String, sourceurl: String): SManga = SManga.create().apply {
+    private fun popularMangaFromPair(name: String, slug: String): SManga = SManga.create().apply {
         title = name
-        url = mangaSlug(sourceurl)
+        url = slug
     }
 
     // Library entries from before slugs hold the absolute series URL, often on a dead host;
@@ -46,20 +45,19 @@ abstract class MangaCatalog : KeiSource() {
     // Romaji titles are only in the slugs
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val slugQuery = query.trim().replace(' ', '-')
-        val mangas = sourceList.filter { (name, mangaUrl) ->
-            name.contains(query, ignoreCase = true) ||
-                mangaUrl.toHttpUrl().pathSegments.getOrNull(1)?.contains(slugQuery, ignoreCase = true) == true
-        }.map { (name, mangaUrl) ->
-            popularMangaFromPair(name, mangaUrl)
+        val mangas = sourceList.filter { (name, slug) ->
+            name.contains(query, ignoreCase = true) || slug.contains(slugQuery, ignoreCase = true)
+        }.map { (name, slug) ->
+            popularMangaFromPair(name, slug)
         }
         return MangasPage(mangas, false)
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
-        val path = url.encodedPath.removeSuffix("/")
-        return sourceList.firstOrNull { it.second.toHttpUrl().encodedPath.removeSuffix("/") == path }
-            ?.let { (name, mangaUrl) -> popularMangaFromPair(name, mangaUrl) }
+        val slug = mangaSlug(url.encodedPath)
+        return sourceList.firstOrNull { it.second == slug }
+            ?.let { (name, slug) -> popularMangaFromPair(name, slug) }
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${mangaSlug(manga.url)}/"

@@ -12,7 +12,7 @@ import org.jsoup.nodes.Element
 abstract class TowerOfGodMangaOnline : MangaCatalog() {
 
     override val sourceList = listOf(
-        Pair("Tower of God", "$baseUrl/manga/tower-of-god/"),
+        Pair("Tower of God", "tower-of-god"),
     )
 
     // The only series, whose chapter list is on the homepage, which older library entries store as their URL
