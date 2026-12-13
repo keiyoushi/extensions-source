@@ -12,6 +12,6 @@ keiyoushi {
 
     source {
         lang = "en"
-        baseUrl = "https://manhuaus.com"
+        baseUrl = "https://manhua.us.com"
     }
 }
