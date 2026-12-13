@@ -30,7 +30,7 @@ abstract class TowerOfGodMangaOnline : MangaCatalog() {
 
     override fun chapterFromElement(element: Element): SChapter = SChapter.create().apply {
         val href = element.attr("abs:href")
-        val chapterNum = Regex("chapter-(\\d+)").find(href)?.groupValues?.get(1) ?: "0"
+        val chapterNum = chapterNumberRegex.find(href)?.groupValues?.get(1) ?: "0"
         name = "Chapter $chapterNum"
         chapterNumber = chapterNum.toFloatOrNull() ?: 0f
         setUrlWithoutDomain(href)
@@ -41,4 +41,8 @@ abstract class TowerOfGodMangaOnline : MangaCatalog() {
         .filter { it.isNotBlank() }
         .distinct()
         .mapIndexed { index, url -> Page(index, imageUrl = url) }
+
+    companion object {
+        private val chapterNumberRegex = Regex("""chapter-(\d+)""")
+    }
 }
