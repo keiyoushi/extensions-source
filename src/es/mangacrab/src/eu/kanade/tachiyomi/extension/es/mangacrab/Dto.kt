@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.es.mangacrab
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
+import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
@@ -35,7 +36,7 @@ class MangaDto(
     private val genres: List<GenreDto>,
 ) {
     fun toSManga() = SManga(
-        url = "",
+        url = getUrlWithoutDomain(permalink),
         title = title,
         thumbnailUrl = cover,
         description = MarkdownDescription.Builder()
@@ -50,7 +51,7 @@ class MangaDto(
             else -> SManga.Status.UNKNOWN
         },
         memo = buildJsonObject { put("mangaId", id) },
-    ).apply { setUrlWithoutDomain(permalink) }
+    )
 }
 
 @Serializable
@@ -76,11 +77,11 @@ class ChapterDto(
     private val link: String,
 ) {
     fun toSChapter(mangaId: Long) = SChapter(
-        url = "",
+        url = getUrlWithoutDomain(link),
         name = if (isLocked) "🔒 $title" else title,
         dateUpload = DATE_FORMAT.tryParseDateTime(date, ZoneOffset.UTC),
         memo = buildJsonObject { put("mangaId", mangaId) },
-    ).apply { setUrlWithoutDomain(link) }
+    )
 }
 
 @Serializable

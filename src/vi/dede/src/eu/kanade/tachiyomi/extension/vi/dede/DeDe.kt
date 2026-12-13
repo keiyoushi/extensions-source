@@ -11,6 +11,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -50,8 +51,7 @@ abstract class DeDe : KeiSource() {
             if (!href.contains("/story/") && !href.contains("/cosplay/")) return@mapNotNull null
             val title = link.textOrNull() ?: return@mapNotNull null
 
-            SManga(url = href, title = title).apply {
-                setUrlWithoutDomain(href)
+            SManga(url = getUrlWithoutDomain(href), title = title).apply {
                 thumbnailUrl = item.selectFirst("a.comic-item__thumb img")?.absUrl("src")
             }
         }
@@ -93,8 +93,7 @@ abstract class DeDe : KeiSource() {
                 val title = item.selectFirst("a.searchBox__result-title")?.attrOrNull("title")
                     ?: return@mapNotNull null
 
-                SManga(url = href, title = title).apply {
-                    setUrlWithoutDomain(href)
+                SManga(url = getUrlWithoutDomain(href), title = title).apply {
                     thumbnailUrl = item.selectFirst("img")?.absUrl("src")
                 }
             }
@@ -193,8 +192,7 @@ abstract class DeDe : KeiSource() {
     private fun Element.toChapter(date: String? = null): SChapter {
         val href = absUrl("href")
 
-        return SChapter(url = href, name = attr("title").trim()).apply {
-            setUrlWithoutDomain(href)
+        return SChapter(url = getUrlWithoutDomain(href), name = attr("title").trim()).apply {
             dateUpload = chapterDateFormat.tryParseDate(date, ZoneId.of("Asia/Ho_Chi_Minh"))
         }
     }
@@ -211,8 +209,7 @@ abstract class DeDe : KeiSource() {
             if (!href.contains("/story/") && !href.contains("/cosplay/")) return@mapNotNull null
             val title = item.selectFirst(".bi__info-title a")?.textOrNull() ?: return@mapNotNull null
 
-            SManga(url = href, title = title).apply {
-                setUrlWithoutDomain(href)
+            SManga(url = getUrlWithoutDomain(href), title = title).apply {
                 thumbnailUrl = item.selectFirst("img")?.absUrl("src")
             }
         }.filter { it.url != manga.url }

@@ -12,6 +12,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -69,10 +70,10 @@ abstract class MyReadingManga : KeiSource() {
         val posts = client.get(url, Fetch.XHR).parseAs<List<PopularPost>>()
         val mangas = posts.filterNot { "category-video" in it.classList }.map { post ->
             SManga(
-                url = "",
+                url = getUrlWithoutDomain(post.link),
                 title = cleanTitle(Parser.unescapeEntities(post.title.rendered, false)),
                 thumbnailUrl = post.embedded?.featuredMedia?.firstOrNull()?.sourceUrl,
-            ).apply { setUrlWithoutDomain(post.link) }
+            )
         }
         return MangasPage(mangas, posts.size == POPULAR_LIMIT)
     }
@@ -104,11 +105,11 @@ abstract class MyReadingManga : KeiSource() {
     }
 
     private fun buildManga(titleElement: Element, thumbnailElement: Element?): SManga = SManga(
-        url = "",
+        url = getUrlWithoutDomain(titleElement.absUrl("href")),
         title = cleanTitle(titleElement.text()),
         // Full-size image of the resized listing thumbnail
         thumbnailUrl = thumbnailElement?.let(::getImage)?.replace(THUMBNAIL_SIZE_REGEX, ""),
-    ).apply { setUrlWithoutDomain(titleElement.absUrl("href")) }
+    )
 
     private fun getImage(element: Element): String? {
         val url = listOf("data-src", "data-cfsrc", "src")
@@ -184,8 +185,7 @@ abstract class MyReadingManga : KeiSource() {
         // Last part number of a pagination that elides the middle ones (1 2 3 4 .. 7 8 9 Next)
         val lastPart = document.selectLast("a[class=page-numbers]")?.text()?.toIntOrNull() ?: 1
         return (lastPart downTo 1).map { part ->
-            SChapter(url = "", name = "Part $part", dateUpload = date)
-                .apply { setUrlWithoutDomain("${document.location()}/$part") }
+            SChapter(url = getUrlWithoutDomain("${document.location()}/$part"), name = "Part $part", dateUpload = date)
         }
     }
 
