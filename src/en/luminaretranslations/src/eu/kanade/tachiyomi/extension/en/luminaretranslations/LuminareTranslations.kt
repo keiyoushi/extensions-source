@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.extension.en.luminaretranslations
 
-import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
@@ -11,65 +10,66 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.jsoup.nodes.Document
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 
 @Source
 abstract class LuminareTranslations : KeiSource() {
 
-    private val apiUrl get() = "$baseUrl/wp-json/yarnovel/v1"
-    private val pageSize = 24
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.POPULAR)))
 
-    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(listOf(Filters("Popular", "popular")))))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter()))
 
-    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(listOf(Filters("Latest", "latest")))))
-
+    // The explore page lists every series and filters them in the browser, so this does the same
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val url = "$apiUrl/series".toHttpUrl().newBuilder()
-            .addQueryParameter("page", page.toString())
-            .addQueryParameter("per_page", pageSize.toString())
-            .addQueryParameter("type", "manga")
+        val search = query.trim().lowercase()
+        val genres = filters.filterIsInstance<GenreFilter>().flatMap { it.selected }
+        val tags = filters.firstInstanceOrNull<TagFilter>()?.selected.orEmpty()
+        val matchAll = filters.firstInstanceOrNull<MatchFilter>()?.matchAll ?: true
+        val status = filters.firstInstanceOrNull<StatusFilter>()?.selected
+        val author = filters.firstInstanceOrNull<AuthorFilter>()?.selected
+        val artist = filters.firstInstanceOrNull<ArtistFilter>()?.selected
+        val sort = filters.firstInstanceOrNull<SortFilter>() ?: SortFilter()
 
-        if (query.isNotBlank()) {
-            url.addQueryParameter("search", query)
-        }
+        fun List<String>.matches(values: List<String>) = isEmpty() || if (matchAll) values.containsAll(this) else any { it in values }
 
-        filters.firstInstanceOrNull<SortFilter>()?.selected
-            ?.let { url.addQueryParameter("sort", it) }
+        val mangas = client.get("$baseUrl/series/", Fetch.DOCUMENT).asJsoup().seriesCards()
+            .filter { card ->
+                search in card.search &&
+                    genres.matches(card.genres) &&
+                    tags.matches(card.tags) &&
+                    (status == null || card.status == status) &&
+                    (author == null || author in card.authors) &&
+                    (artist == null || artist in card.artists)
+            }
+            .sortedWith(sort.comparator)
+            .let { if (sort.state?.ascending == true) it.reversed() else it }
+            .map(SeriesCard::toSManga)
+        return MangasPage(mangas, false)
+    }
 
-        filters.firstInstanceOrNull<GenreFilter>()?.state
-            ?.filter { it.state }
-            ?.joinToString(",") { it.slug }
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { url.addQueryParameter("genres", it) }
+    // Novels share the page and are left out
+    private fun Document.seriesCards() = select("a.s-card[data-type=manga]").map(::SeriesCard)
 
-        filters.firstInstanceOrNull<TagFilter>()?.state
-            ?.filter { it.state }
-            ?.joinToString(",") { it.slug }
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { url.addQueryParameter("tags", it) }
-
-        filters.firstInstanceOrNull<AuthorFilter>()?.selected
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { url.addQueryParameter("author", it) }
-
-        filters.firstInstanceOrNull<ArtistFilter>()?.selected
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { url.addQueryParameter("artist", it) }
-
-        filters.firstInstanceOrNull<StatusFilter>()?.selected
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { url.addQueryParameter("status", it) }
-
-        val result = client.get(url.build(), Fetch.XHR).parseAs<EntryResponse>()
-        val mangas = result.data.filter { it.type !in EXCLUDED_TYPES }.map { it.toSManga() }
-        val hasNextPage = (page * pageSize) < result.meta.total
-        return MangasPage(mangas, hasNextPage)
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "series") return null
+        val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
+        val document = client.get("$baseUrl/series/$slug/", Fetch.DOCUMENT).asJsoup()
+        if (document.facts()["Type"] != "Manga") return null
+        return parseDetails(slug, document).apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -78,68 +78,130 @@ abstract class LuminareTranslations : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        // The series and chapters API endpoints fail with a server-side PHP memory error, so parse the series page
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-
-        val xData = document.selectFirst("section[x-data*=chapters:]")!!.attr("x-data").lines().map(String::trim)
-        fun xDataArray(key: String) = xData.first { it.startsWith("$key:") }.removePrefix("$key:").trim().removeSuffix(",")
-
-        val info = xDataArray("infoRows").parseAs<List<InfoRow>>().associate { it.label to it.value }
-
-        val updatedManga = manga.apply {
-            title = document.selectFirst("h1")!!.text()
-            thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
-            description = document.selectFirst("#series-description")?.wholeText()?.trim()
-            author = info["Author"]
-            artist = info["Artist"]
-            genres = info["Genre"]?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
-            status = when (info["Status"]?.lowercase()) {
-                "ongoing" -> SManga.Status.ONGOING
-                "completed" -> SManga.Status.COMPLETED
-                "hiatus" -> SManga.Status.ON_HIATUS
-                "dropped" -> SManga.Status.CANCELLED
-                else -> SManga.Status.UNKNOWN
-            }
-        }
-
-        val chapterList = xDataArray("chapters").parseAs<List<ChapterData>>()
-            .map { it.toSChapter(manga.url) }
-            .sortedByDescending { it.chapterNumber }
-
-        return SMangaUpdate(updatedManga, chapterList)
+        return SMangaUpdate(parseDetails(manga.url, document)) { parseChapters(manga, document) }
     }
 
-    override fun getMangaUrl(manga: SManga): String = "$baseUrl/series/${manga.url}"
+    private fun parseDetails(slug: String, document: Document): SManga {
+        val info = document.selectFirst(".series-info")!!
+        val facts = document.facts()
+        return SManga(
+            url = slug,
+            title = info.selectFirst("h1")!!.text(),
+            thumbnailUrl = document.selectFirst(".series-cover img")?.largestImageUrl(),
+            author = facts["Author"],
+            artist = facts["Illustrator"],
+            genres = listOfNotNull(facts["Type"]) + info.select(".tag-row a").map { it.text() },
+            status = when (facts["Status"]) {
+                "Ongoing", "Translating" -> SManga.Status.ONGOING
+                "Completed" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
+            },
+            description = MarkdownDescription.Builder()
+                .rating(info.selectFirst("#rate-avg")?.text()?.toDoubleOrNull(), max = 5, votes = info.selectFirst("#rate-count")?.text()?.trim('(', ')')?.toIntOrNull())
+                .description(info.selectFirst("#synopsis .text"))
+                .altTitles(info.select(".aka div span").map { it.text() })
+                .build(),
+        )
+    }
 
+    // "About this series" panel, "—" for an empty value
+    private fun Document.facts(): Map<String, String> = select(".series-side dl.facts > div")
+        .associate { it.selectFirst("dt")!!.text() to it.selectFirst("dd")!!.text() }
+        .filterValues { it != "—" }
+
+    override val supportsRelatedMangas get() = true
+
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        .select(".series-side .mini-grid a")
+        .map { link ->
+            SManga(
+                url = link.absUrl("href").toHttpUrl().pathSegments[1],
+                title = link.selectFirst(".clamp-2")!!.text(),
+                thumbnailUrl = link.selectFirst("img")?.largestImageUrl(),
+            )
+        }
+
+    // The page lists volume blocks and the newer, unassigned chapters in no single order
+    @Suppress("KeiChapterSort")
+    private suspend fun parseChapters(manga: SManga, document: Document): List<SChapter> {
+        val rows = document.select("#vols li[data-id]")
+        val dates = rows.map { it.attr("data-id") }.chunked(100).flatMap { ids ->
+            val url = "$baseUrl/wp-json/wp/v2/chapter".toHttpUrl().newBuilder()
+                .addQueryParameter("include", ids.joinToString(","))
+                .addQueryParameter("per_page", "100")
+                .addQueryParameter("_fields", "id,date_gmt")
+                .build()
+            client.get(url, Fetch.XHR).parseAs<List<ChapterDateDto>>()
+        }.associate { it.id.toString() to DateTimeFormatter.ISO_LOCAL_DATE_TIME.tryParseDateTime(it.dateGmt, ZoneOffset.UTC) }
+
+        return rows.map { row ->
+            val id = row.attr("data-id")
+            // #vol-all holds the chapters without a volume
+            val volume = row.parent()!!.takeIf { it.id() != "vol-all" }
+                ?.closest(".volume")?.selectFirst(".vol-head .name")?.ownText()
+            SChapter(
+                url = id,
+                name = listOfNotNull(volume, row.selectFirst(".ttl")!!.text()).joinToString(" - "),
+                // The row's search text ends with the chapter number: "ch. 3.1 chapter 3.1 3.1"
+                chapterNumber = row.attr("data-text").substringAfterLast(' ').toFloatOrNull() ?: -1f,
+                dateUpload = dates[id] ?: 0L,
+                memo = buildJsonObject { put("seriesSlug", manga.url) },
+            )
+        }.sortedByDescending { it.chapterNumber }
+    }
+
+    override fun getMangaUrl(manga: SManga): String = "$baseUrl/series/${manga.url}/"
+
+    // Post-id url, the site redirects it to the chapter's slug path
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/series/${chapter.memo["seriesSlug"]!!.string}/${chapter.url}"
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val images = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup().select("img.reader-page[data-src]")
-        val server = images.firstOrNull()?.attr("data-server-id")
-        return images.filter { it.attr("data-server-id") == server }.mapIndexed { i, img ->
-            Page(i, imageUrl = img.absUrl("data-src"))
-        }
-    }
+    override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
+        .select("#r-content img[data-src]")
+        .mapIndexed { i, img -> Page(i, imageUrl = img.absUrl("data-src")) }
 
     override val supportsFilterFetching get() = true
 
-    override suspend fun fetchFilterData(): JsonElement = client.get("$apiUrl/explore/filters", Fetch.XHR).parseAs<FilterResponse>().toJsonElement()
+    override suspend fun fetchFilterData(): JsonElement {
+        val document = client.get("$baseUrl/series/", Fetch.DOCUMENT).asJsoup()
+        val cards = document.seriesCards()
+
+        // The sidebar also counts novels: keep the options some manga has
+        fun Iterable<FilterOption>.used(values: (SeriesCard) -> Collection<String>): List<FilterOption> {
+            val used = cards.flatMapTo(HashSet(), values)
+            return filter { it.slug in used }
+        }
+        fun options(select: String) = document.select(".filters select#$select option[value~=.]")
+            .map { FilterOption(it.text().replace(COUNT_SUFFIX, ""), it.attr("value")) }
+
+        val genreChips = document.select(".filters [data-chips=genre]")
+        return FilterData(
+            genres = genreChips.first()!!.select("button[data-genre]").map { FilterOption(it.ownText(), it.attr("data-genre")) }.used { it.genres },
+            demographics = genreChips.drop(1).flatMap { it.select("button[data-genre]") }.map { FilterOption(it.ownText(), it.attr("data-genre")) }.used { it.genres },
+            tags = document.select(".filters [data-chips=tag] button[data-tag]").map { FilterOption(it.attr("data-label"), it.attr("data-tag")) }.used { it.tags },
+            statuses = document.select(".filters button[data-status]").map { FilterOption(it.attr("data-label"), it.attr("data-status")) }.used { listOf(it.status) },
+            authors = options("f-author").used { it.authors },
+            artists = options("f-artist").used { it.artists },
+        ).toJsonElement()
+    }
 
     override fun getFilterList(data: JsonElement?): FilterList {
-        val filterData = data?.parseAs<FilterResponse>() ?: return FilterList()
+        val filterData = data?.parseAs<FilterData>() ?: return FilterList(SortFilter(SortFilter.POPULAR), MatchFilter())
         return FilterList(
-            Filter.Header("Note: Search and active filters are applied together"),
-            SortFilter(filterData.sorts),
-            StatusFilter(filterData.statuses),
-            Filter.Separator(),
-            GenreFilter(filterData.genres),
-            TagFilter(filterData.tags),
-            AuthorFilter(filterData.authors),
-            ArtistFilter(filterData.artists),
+            listOfNotNull(
+                SortFilter(SortFilter.POPULAR),
+                GenreFilter("Genres", filterData.genres),
+                filterData.demographics.takeIf { it.isNotEmpty() }?.let { GenreFilter("Demographic", it) },
+                TagFilter(filterData.tags),
+                MatchFilter(),
+                StatusFilter(filterData.statuses),
+                AuthorFilter(filterData.authors),
+                ArtistFilter(filterData.artists),
+            ),
         )
     }
 
     companion object {
-        private val EXCLUDED_TYPES = setOf("novel", "light_novel", "web_novel")
+        private val COUNT_SUFFIX = """\s*\(\d+\)$""".toRegex()
     }
 }
