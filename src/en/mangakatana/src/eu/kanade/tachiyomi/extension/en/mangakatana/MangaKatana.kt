@@ -25,9 +25,6 @@ import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.ResponseBody.Companion.asResponseBody
 import org.jsoup.nodes.Document
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -39,20 +36,6 @@ abstract class MangaKatana :
     ConfigurableSource {
 
     private val preferences: SharedPreferences by getPreferencesLazy()
-
-    override fun OkHttpClient.Builder.configureClient() = addNetworkInterceptor { chain ->
-        val originalResponse = chain.proceed(chain.request())
-        if (originalResponse.headers("Content-Type").contains("application/octet-stream")) {
-            val orgBody = originalResponse.body.source()
-            val extension = chain.request().url.pathSegments.last().substringAfterLast(".")
-            val newBody = orgBody.asResponseBody("image/$extension".toMediaType())
-            originalResponse.newBuilder()
-                .body(newBody)
-                .build()
-        } else {
-            originalResponse
-        }
-    }
 
     private val imageArrayNameRegex = Regex("""data-src['"],\s*(\w+)""")
     private val imageUrlRegex = Regex("""'([^']*)'""")
