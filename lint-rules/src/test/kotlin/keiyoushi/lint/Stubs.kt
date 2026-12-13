@@ -164,6 +164,7 @@ object Stubs {
             companion object { fun create(): SChapter = TODO() }
         }
         class Page(val index: Int, val url: String = "", var imageUrl: String? = null)
+        fun getUrlWithoutDomain(orig: String): String = orig
         class MangasPage(val mangas: List<SManga>, val hasNextPage: Boolean)
         """,
     ).indented()

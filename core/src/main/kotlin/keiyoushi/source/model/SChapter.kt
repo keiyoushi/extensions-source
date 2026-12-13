@@ -19,8 +19,9 @@ class SChapter(
 ) {
 
     /** Stores [url] without its scheme and domain, so it survives a domain change. */
+    @Deprecated("Store the id or slug in url (extra data in memo). For existing usage, use url = getUrlWithoutDomain(url)")
     fun setUrlWithoutDomain(url: String) {
-        this.url = urlWithoutDomain(url)
+        this.url = getUrlWithoutDomain(url)
     }
 
     /**

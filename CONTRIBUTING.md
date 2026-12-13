@@ -48,7 +48,7 @@ or fix them directly by submitting a Pull Request.
         - [Filter helpers - `firstInstance` / `firstInstanceOrNull`](#filter-helpers---firstinstance--firstinstanceornull)
         - [SharedPreferences - `getPreferences` / `getPreferencesLazy`](#sharedpreferences---getpreferences--getpreferenceslazy)
         - [Next.js data extraction - `extractNextJs` / `extractNextJsRsc`](#nextjs-data-extraction---extractnextjs--extractnextjsrsc)
-        - [Extracting URLs - `setUrlWithoutDomain` + `absUrl`](#extracting-urls---seturlwithoutdomain--absurl)
+        - [Extracting URLs - `getUrlWithoutDomain` + `absUrl`](#extracting-urls---geturlwithoutdomain--absurl)
         - [GraphQL Requests - `graphQLBody` / `parseGraphQLAs`](#graphql-requests---graphqlbody--parsegraphqlas)
         - [GraphQL GET requests - `graphQLGet`](#graphql-get-requests---graphqlget)
         - [JsonElement accessor helpers](#jsonelement-accessor-helpers)
@@ -1034,15 +1034,17 @@ request header. You can call `response.extractNextJs<T>()` directly on the `Resp
 the utility automatically inspects the `Content-Type` header and safely routes to `extractNextJsRsc`
 for you without needing to manually extract the response body string.
 
-##### Extracting URLs - `setUrlWithoutDomain` + `absUrl`
+##### Extracting URLs - `getUrlWithoutDomain` + `absUrl`
 
-When extracting URLs from HTML, prefer `element.absUrl("href")` or `element.attr("abs:href")` over manually concatenating `baseUrl` + `path`. Combined with `setUrlWithoutDomain()`, this safely handles both absolute and relative links.
+`setUrlWithoutDomain()` is deprecated. New sources should store the id or slug in `url` and keep any other data they need in `memo` (see [Misc notes](#misc-notes)). Use `getUrlWithoutDomain()` only to keep existing `setUrlWithoutDomain()` usage working.
+
+When extracting URLs from HTML, prefer `element.absUrl("href")` or `element.attr("abs:href")` over manually concatenating `baseUrl` + `path`. Combined with `getUrlWithoutDomain()`, this safely handles both absolute and relative links.
 
 ```kotlin
-// Risky - setUrlWithoutDomain cannot resolve all relative URLs:
-setUrlWithoutDomain(element.attr("href"))
+// Risky - getUrlWithoutDomain cannot resolve all relative URLs:
+url = getUrlWithoutDomain(element.attr("href"))
 // Safe:
-setUrlWithoutDomain(element.absUrl("href"))
+url = getUrlWithoutDomain(element.absUrl("href"))
 ```
 
 ##### GraphQL Requests - `graphQLBody` / `parseGraphQLAs`
@@ -1746,8 +1748,8 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
 - **Do not hardcode `User-Agent`:** Unless absolutely necessary (e.g., to bypass Cloudflare/protection), do not hardcode a specific `User-Agent`; for a site's mobile or desktop layout use `setMobileUserAgent()`/`setDesktopUserAgent()`. Calling `super.headersBuilder()` already provides the app's default User-Agent.
 - **Use `buildString { }`:** When building descriptions or dynamic strings, use Kotlin's `buildString { ... }` instead of manually instantiating a `StringBuilder()`.
 - **Media Types:** `application/json` is intrinsically UTF-8. Avoid using `application/json; charset=utf-8`. Prefer helper functions like `toJsonRequestBody()` instead of manually specifying media types (e.g., `"application/json".toMediaType()`).
-- **`setUrlWithoutDomain()` already URL-encodes spaces:** It replaces literal spaces with `%20` internally before parsing the URL, so you do not need to encode them yourself. Other invalid URI characters, however, make it silently fall back to the full original URL (domain included) instead of stripping it - double-check unusual scraped URLs so a malformed one doesn't silently defeat future domain migrations.
-- **Manga/chapter URLs:** Prefer storing just the ID or slug in `SManga.url` and `SChapter.url`. Storing the relative URL with `setUrlWithoutDomain()` is also acceptable. Avoid absolute URLs to make future domain migrations easier.
+- **`getUrlWithoutDomain()` already URL-encodes spaces:** It replaces literal spaces with `%20` internally before parsing the URL, so you do not need to encode them yourself. Other invalid URI characters, however, make it silently fall back to the full original URL (domain included) instead of stripping it - double-check unusual scraped URLs so a malformed one doesn't silently defeat future domain migrations.
+- **Manga/chapter URLs:** Store just the ID or slug in `SManga.url` and `SChapter.url`, and keep any other data you need in `memo`. Do not store full or relative URLs in new sources: `setUrlWithoutDomain()` is deprecated, and `getUrlWithoutDomain()` is only for existing usage.
 - **Separate custom headers:** When adding custom headers to a request (e.g., for AJAX endpoints), avoid building them inline within a `client.get`/`client.post` call. Instead, assign the modified headers to a separate variable or define them as a class-level property. This improves readability and allows for reuse across multiple requests.
 - **Configurable sources:** By implementing `ConfigurableSource`, you can add settings backed by `SharedPreferences`.
 - **Code organization:** For readability, group related methods together in your extension class (e.g., all popular manga methods, then all latest manga methods, then search methods, and so on). A logical ordering like Popular → Latest → Search → Details → Chapters → Pages → Filters → Utilities makes the class easier to navigate and maintain without needing explicit section header comments.
