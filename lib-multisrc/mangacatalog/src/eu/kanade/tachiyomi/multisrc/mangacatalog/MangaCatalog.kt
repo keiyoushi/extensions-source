@@ -82,7 +82,7 @@ abstract class MangaCatalog : KeiSource() {
             title = series.selectFirst("h1")!!.text()
             description = series.selectFirst(".series-description")?.textOrNull()
             thumbnailUrl = series.selectFirst(".series-cover img")?.attrOrNull("abs:src")
-            genre = series.select(".genre-list a").joinToString { it.text() }.ifEmpty { null }
+            genres = series.select(".genre-list a").map { it.text() }
             status = when (series.selectFirst(".series-facts dt:containsOwn(Status) + dd")?.text()) {
                 "publishing" -> SManga.Status.ONGOING
                 "finished" -> SManga.Status.COMPLETED
