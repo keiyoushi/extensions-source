@@ -52,7 +52,7 @@ class MangaDto(
     val slug: String,
     private val author: String? = null,
     private val artist: String? = null,
-    private val description: String? = null,
+    private val description: String?,
     private val status: String? = null,
     private val type: String? = null,
     @SerialName("cover_image") private val coverImage: String? = null,
