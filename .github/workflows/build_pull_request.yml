@@ -56,6 +56,8 @@ jobs:
       - name: Checkout PR
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The merge commit and its base, for annotate-lint.py
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Set up Java
@@ -83,6 +85,10 @@ jobs:
           done
           ./gradlew "${TASKS[@]}"
 
+      - name: Annotate lint findings
+        if: ${{ !cancelled() }}
+        run: python ./.github/scripts/annotate-lint.py HEAD^1
+
       - name: Upload APKs (${{ matrix.chunk.number }})
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: "github.repository == 'keiyoushi/extensions-source'"
@@ -103,6 +109,8 @@ jobs:
       - name: Checkout PR
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The merge commit and its base, for annotate-lint.py
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Set up Java
@@ -129,3 +137,7 @@ jobs:
             fi
           done
           ./gradlew "${TASKS[@]}"
+
+      - name: Annotate lint findings
+        if: ${{ !cancelled() }}
+        run: python ./.github/scripts/annotate-lint.py HEAD^1
