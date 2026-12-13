@@ -1,19 +1,32 @@
 package eu.kanade.tachiyomi.extension.es.jeazscans
 
-import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-class ApiLectorResponse(
-    val success: Boolean = false,
-    val paginas: List<ApiLectorPage> = emptyList(),
+class ReaderTicket(
+    val chapter: Int,
+    val nonce: String,
+    val bits: Int,
+    val url: String,
 )
 
 @Serializable
-class ApiLectorPage(
-    val orden: Int,
-    @SerialName("data_verify") val dataVerify: String,
+class TicketRequest(
+    private val chapter: Int,
+    private val nonce: String,
+    private val counter: String,
+)
+
+@Serializable
+class TicketResponse(
+    val pages: List<TicketPage>,
+)
+
+@Serializable
+class TicketPage(
+    val index: Int,
+    val url: String,
 )
 
 @Serializable
@@ -29,21 +42,3 @@ class ChapterItem(
     @SerialName("published_at") val publishedAt: String?,
     @SerialName("is_locked") val isLocked: Boolean,
 )
-
-@Serializable
-class SearchResponseItem(
-    private val id: Int,
-    private val titulo: String,
-    private val portada: String?,
-) {
-    fun toSManga(baseUrl: String): SManga? {
-        if (id == -1 || titulo.isBlank()) return null
-        return SManga.create().apply {
-            url = "/manga.php?id=$id"
-            title = titulo
-            if (!portada.isNullOrBlank()) {
-                thumbnailUrl = if (portada.startsWith("http")) portada else "$baseUrl/${portada.trimStart('/')}"
-            }
-        }
-    }
-}
