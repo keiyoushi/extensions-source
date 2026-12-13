@@ -101,7 +101,7 @@ abstract class LittleTyrant : Madara() {
             ?.toHttpUrlOrNull() ?: return emptyList()
 
         // The reader makes its nonce from 24 random bytes in the browser
-        val nonce = Random.nextBytes(24).joinToString("") { "%02x".format(it) }
+        val nonce = Random.nextBytes(24).toHexString()
         val token = getToken(themePath, nonce)
 
         val baseUrl = "${themePath.scheme}://${themePath.host}"
