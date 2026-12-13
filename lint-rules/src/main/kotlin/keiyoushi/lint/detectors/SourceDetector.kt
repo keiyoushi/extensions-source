@@ -205,9 +205,20 @@ class SourceDetector :
         }
     }
 
-    override fun getApplicableMethodNames(): List<String> = listOf("sortedByDescending", "sortedBy", "sortByDescending", "sortBy")
+    override fun getApplicableMethodNames(): List<String> = listOf("sortedByDescending", "sortedBy", "sortByDescending", "sortBy", "getUrlWithoutDomain")
 
     override fun visitMethodCall(context: JavaContext, node: UCallExpression, method: PsiMethod) {
+        if (method.name == "getUrlWithoutDomain") {
+            if (context.evaluator.getPackage(method)?.qualifiedName == "keiyoushi.source.model") {
+                context.report(
+                    URL_WITHOUT_DOMAIN,
+                    node,
+                    context.loc(node),
+                    "Store the id or slug in `url` (and extra data in `memo`); `getUrlWithoutDomain` is only for existing `setUrlWithoutDomain` usage",
+                )
+            }
+            return
+        }
         val lambda = node.valueArguments.lastOrNull()?.sourcePsi?.text ?: return
         if ("chapter_number" in lambda || "chapterNumber" in lambda) {
             context.report(
@@ -277,6 +288,16 @@ class SourceDetector :
             "Return chapters in the site's order, newest first (`reversed()` if the site lists them oldest first).",
         )
 
+        val URL_WITHOUT_DOMAIN = issue<SourceDetector>(
+            "KeiUrlWithoutDomain",
+            "`getUrlWithoutDomain` is discouraged",
+            """
+            New sources should store the id or slug in `SManga.url` and `SChapter.url`, and keep any other data \
+            they need in `memo`, instead of a full or relative URL. `getUrlWithoutDomain` is only for keeping \
+            existing `setUrlWithoutDomain` usage working.
+            """,
+        )
+
         val ISSUES = listOf(
             DEFAULT_OVERRIDE,
             IMPOSSIBLE_FLAGS,
@@ -284,6 +305,7 @@ class SourceDetector :
             STORED_BASE_URL,
             MANDATORY_FALLBACK,
             CHAPTER_SORT,
+            URL_WITHOUT_DOMAIN,
         )
     }
 }

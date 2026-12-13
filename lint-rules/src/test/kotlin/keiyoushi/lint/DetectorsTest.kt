@@ -384,15 +384,20 @@ class DetectorsTest {
             fun f(e: Element) {
                 setUrlWithoutDomain(e.attr("href"))
                 setUrlWithoutDomain(e.attr("abs:href"))
+                keiyoushi.source.model.getUrlWithoutDomain(e.attr("src"))
             }
             """,
-        ).count(1)
+        ).count(2)
             .expectFixDiffs(
                 """
                 Fix for src/test/pkg/Test.kt line 5: Replace with "abs:href":
                 @@ -5 +5 @@
                 -    setUrlWithoutDomain(e.attr("href"))
                 +    setUrlWithoutDomain(e.attr("abs:href"))
+                Fix for src/test/pkg/Test.kt line 7: Replace with "abs:src":
+                @@ -7 +7 @@
+                -    keiyoushi.source.model.getUrlWithoutDomain(e.attr("src"))
+                +    keiyoushi.source.model.getUrlWithoutDomain(e.attr("abs:src"))
                 """,
             )
     }
@@ -779,6 +784,20 @@ class DetectorsTest {
             package test.pkg
             import keiyoushi.source.model.SChapter
             fun f(l: List<SChapter>) = l.sortedByDescending { it.chapterNumber }
+            """,
+        ).count(1)
+    }
+
+    @Test
+    fun urlWithoutDomain() {
+        check(
+            SourceDetector.URL_WITHOUT_DOMAIN,
+            """
+            package test.pkg
+            import keiyoushi.source.model.getUrlWithoutDomain
+            fun getUrlWithoutDomain(a: String, b: String) = a + b
+            fun f(href: String) = getUrlWithoutDomain(href)
+            fun g(href: String) = getUrlWithoutDomain(href, "")
             """,
         ).count(1)
     }

@@ -20,7 +20,7 @@ class JsoupDetector :
     Detector(),
     SourceCodeScanner {
 
-    override fun getApplicableMethodNames(): List<String> = listOf("first", "firstOrNull", "trim", "setUrlWithoutDomain", "parse")
+    override fun getApplicableMethodNames(): List<String> = listOf("first", "firstOrNull", "trim", "setUrlWithoutDomain", "getUrlWithoutDomain", "parse")
 
     override fun visitMethodCall(context: JavaContext, node: UCallExpression, method: PsiMethod) {
         when (method.name) {
@@ -53,7 +53,7 @@ class JsoupDetector :
                 }
             }
 
-            "setUrlWithoutDomain" -> {
+            "setUrlWithoutDomain", "getUrlWithoutDomain" -> {
                 val arg = node.valueArguments.firstOrNull().asCall() ?: return
                 if (arg.methodName == "attr" && arg.isJsoup()) {
                     val name = arg.valueArguments.firstOrNull().stringValue() ?: return
@@ -62,7 +62,7 @@ class JsoupDetector :
                             RELATIVE_HREF,
                             arg,
                             context.getLocation(arg),
-                            "Use `absUrl(\"$name\")` (or `attr(\"abs:$name\")`); `setUrlWithoutDomain` can't resolve every relative URL",
+                            "Use `absUrl(\"$name\")` (or `attr(\"abs:$name\")`); `${method.name}` can't resolve every relative URL",
                             LintFix.create().replace().text("\"$name\"").with("\"abs:$name\"").build(),
                         )
                     }
@@ -126,8 +126,8 @@ class JsoupDetector :
 
         val RELATIVE_HREF = issue<JsoupDetector>(
             "KeiRelativeHref",
-            "`setUrlWithoutDomain` with a raw `attr`",
-            "`setUrlWithoutDomain` can't resolve every relative URL; pass `absUrl(\"href\")` or `attr(\"abs:href\")`.",
+            "`setUrlWithoutDomain`/`getUrlWithoutDomain` with a raw `attr`",
+            "`setUrlWithoutDomain` and `getUrlWithoutDomain` can't resolve every relative URL; pass `absUrl(\"href\")` or `attr(\"abs:href\")`.",
         )
 
         val JSOUP_PARSE_BODY = issue<JsoupDetector>(
