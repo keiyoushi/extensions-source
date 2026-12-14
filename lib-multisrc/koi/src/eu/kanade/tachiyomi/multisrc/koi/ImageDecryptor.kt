@@ -15,7 +15,8 @@ internal object ImageDecryptor {
     private const val PBKDF2_ITERATIONS = 999
     private const val KEY_SIZE_BITS = 256
 
-    private val encryptedContentRegex = Regex("""var\s+htmlContent\s*=\s*("(?:[^"\\]|\\.)*")\s*;""")
+    // Possessive so the matcher loops instead of recursing per character, which overflowed the stack
+    private val encryptedContentRegex = Regex("""var\s+htmlContent\s*=\s*("(?:[^"\\]++|\\.)*+")\s*;""")
     private val passphraseCallRegex = Regex("""CryptoJSAesDecrypt\(([^()]+),\s*htmlContent\)""")
     private val quotedLiteralRegex = Regex("""['"]([A-Za-z0-9]+)['"]""")
     private val secretVarRegex = Regex("""var\s+secret(One|Two|Three|DataKey)\s*=\s*['"]([^'"]+)['"]""")

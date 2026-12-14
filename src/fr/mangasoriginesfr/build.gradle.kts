@@ -5,13 +5,26 @@ plugins {
 }
 
 keiyoushi {
-    name = "Mangas-Origines.fr"
-    versionCode = 57
+    name = "Mangas Kaï"
+    versionCode = 63
     contentWarning = ContentWarning.SAFE
-    theme = "origines"
 
     source {
         lang = "fr"
-        baseUrl = "https://mangas-origines.fr"
+        baseUrl = "https://mangaskai.com"
+        id = 4803238581797687746L
+    }
+
+    deeplink {
+        host("mangaskai.com")
+        host("www.mangaskai.com")
+        path("/manga/..*")
+    }
+
+    // Links shared before the move, the former domain only shows a notice now
+    deeplink {
+        host("mangas-origines.fr")
+        path("/oeuvre/..*")
+        path("/catalogues/..*")
     }
 }
