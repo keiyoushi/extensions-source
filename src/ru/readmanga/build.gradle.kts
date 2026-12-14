@@ -12,7 +12,7 @@ keiyoushi {
 
     source {
         baseUrl {
-            custom("https://b.zazaza.me")
+            custom("https://a.zazaza.me")
         }
         lang = "ru"
         id = 5L
