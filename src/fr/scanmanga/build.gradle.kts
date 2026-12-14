@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Scan-Manga"
-    versionCode = 5
+    versionCode = 6
     contentWarning = ContentWarning.MIXED
 
     source {
@@ -17,6 +17,9 @@ keiyoushi {
     deeplink {
         host("m.scan-manga.com")
         host("www.scan-manga.com")
-        path("/..*/..*\\.html")
+        // Only manga pages start with a digit; chapter and team links can't be opened
+        for (digit in 1..9) {
+            path("/$digit.*/..*\\.html")
+        }
     }
 }

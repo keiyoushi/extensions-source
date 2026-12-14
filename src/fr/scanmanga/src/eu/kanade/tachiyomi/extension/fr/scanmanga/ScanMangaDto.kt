@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-class Page(
+class PageDto(
     val f: String, // filename
     val e: String, // extension
 )
@@ -15,30 +15,25 @@ class UrlPayload(
     private val s: String,
     private val v: String,
     private val c: String,
-    private val p: Map<String, Page>,
+    private val p: Map<String, PageDto>,
 ) {
-    fun generateImageUrls(): List<Pair<Int, String>> {
-        val baseUrl = "https://$dN/$s/$v/$c"
-        return p.entries
-            .mapNotNull { (key, page) ->
-                key.toIntOrNull()?.let { pageIndex ->
-                    pageIndex to "$baseUrl/${page.f}.${page.e}"
-                }
-            }
-            .sortedBy { it.first } // sort by page index
-    }
+    fun imageUrls(): List<String> = p.entries
+        .filter { it.key.toIntOrNull() != null }
+        .sortedBy { it.key.toInt() }
+        .map { (_, page) -> "https://$dN/$s/$v/$c/${page.f}.${page.e}" }
 }
+
+@Serializable
+class ReaderEvent(
+    val lelCall: LelCall?,
+    val status: Int = 0,
+    val challenge: Boolean = false,
+)
 
 @Serializable
 class LelCall(
     val url: String,
     val headers: Map<String, String>,
-    val body: String,
-)
-
-@Serializable
-class LelReply(
-    val status: Int,
     val body: String,
 )
 
