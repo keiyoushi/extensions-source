@@ -524,16 +524,12 @@ class MangaDex(
         val groups = relationships
             .filter { it.type == SCANLATION_GROUP && it.id != "00e03853-1b96-4f41-9542-c71b8692033b" } // "No group" left over from MDv3
             .mapNotNull { it.attributes?.name }
-            .joinToString(" & ")
         val uploaders = relationships
             .filter { it.type == USER }
             .mapNotNull { it.attributes?.username }
-            .joinToString(" & ")
-        val credits = when {
-            groups.isNotEmpty() -> groups
-            uploaders.isNotEmpty() -> intl.format("uploaded_by", uploaders)
-            else -> intl["no_group"]
-        }
+        val credits = groups
+            .ifEmpty { uploaders.map { intl.format("uploaded_by", it) } }
+            .ifEmpty { listOf(intl["no_group"]) }
 
         val unavailablePrefix = if (attr.isUnavailable) "${intl["chapter_unavailable_prefix"]} - " else ""
         val languagePrefix = if (dexLang == ALL_LANGUAGES) "[${attr.translatedLanguage}] " else ""
@@ -546,7 +542,7 @@ class MangaDex(
                 .ifEmpty { "Oneshot" }
                 .removeEntities(),
             dateUpload = Instant.tryParse(attr.publishAt),
-            scanlators = listOf(languagePrefix + unavailablePrefix + credits),
+            scanlators = credits.map { languagePrefix + unavailablePrefix + it },
         ).apply {
             if (attr.isUnavailable) memo = buildJsonObject { put(MEMO_UNAVAILABLE, true) }
         }
