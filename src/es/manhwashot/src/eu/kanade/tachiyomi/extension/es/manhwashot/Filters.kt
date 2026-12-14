@@ -33,6 +33,6 @@ class StatusFilter :
 
 class GenreCheckBox(name: String, val slug: String) : Filter.CheckBox(name)
 
-class GenreFilter(genres: List<GenreDto>) : Filter.Group<GenreCheckBox>("Géneros", genres.map { GenreCheckBox(it.name, it.slug) }) {
+class GenreFilter(genres: List<GenreDto>) : Filter.Group<GenreCheckBox>("Géneros", genres.map { GenreCheckBox(it.name!!, it.slug!!) }) {
     val checked get() = state.filter { it.state }.map { it.slug }.ifEmpty { null }
 }
