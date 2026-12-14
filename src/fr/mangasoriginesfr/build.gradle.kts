@@ -20,4 +20,11 @@ keiyoushi {
         host("www.mangaskai.com")
         path("/manga/..*")
     }
+
+    // Links shared before the move, the former domain only shows a notice now
+    deeplink {
+        host("mangas-origines.fr")
+        path("/oeuvre/..*")
+        path("/catalogues/..*")
+    }
 }

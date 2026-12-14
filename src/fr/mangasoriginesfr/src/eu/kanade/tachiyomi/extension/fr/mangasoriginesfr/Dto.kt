@@ -3,14 +3,17 @@ package eu.kanade.tachiyomi.extension.fr.mangasoriginesfr
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.array
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonTransformingSerializer
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
 import okhttp3.HttpUrl
+
+// Webnovels have text chapters, which can't be read in the app
+private const val WEBNOVEL = "webnovel"
 
 @Serializable
 class CatalogueDto(
@@ -24,8 +27,14 @@ class CatalogueDto(
 ) {
     val genreSlugs get() = genres.map { it[1].content }
 
-    // Webnovels have text chapters, which can't be read in the app
-    val comics get() = entries.filter { types.getOrNull(it.type) != "webnovel" }
+    val comics get() = entries.filter { types.getOrNull(it.type) != WEBNOVEL }
+
+    // Leaves out the genres only webnovels have
+    val comicGenres: List<GenreDto>
+        get() {
+            val used = comics.flatMapTo(HashSet()) { it.genres }
+            return genres.filterIndexed { index, _ -> index in used }.map { GenreDto(it[0].content, it[1].content) }
+        }
 }
 
 @Serializable
@@ -53,7 +62,7 @@ class EntryDto(
 // Catalogue entries are positional arrays
 object EntrySerializer : JsonTransformingSerializer<EntryDto>(EntryDto.serializer()) {
     override fun transformDeserialize(element: JsonElement) = buildJsonObject {
-        val tuple = element.jsonArray
+        val tuple = element.array
         put("title", tuple[1])
         put("slug", tuple[2])
         put("cover", tuple[3])
@@ -72,7 +81,24 @@ object EntrySerializer : JsonTransformingSerializer<EntryDto>(EntryDto.serialize
 @Serializable
 class SeriesResponseDto(
     @SerialName("s") val series: SeriesDto,
-)
+    @SerialName("proches") private val related: List<RelatedDto>,
+) {
+    fun relatedComics(baseUrl: HttpUrl) = related.filter { it.type != WEBNOVEL }.map { it.toSManga(baseUrl) }
+}
+
+@Serializable
+class RelatedDto(
+    @SerialName("t") private val title: String,
+    private val slug: String,
+    @SerialName("c") private val cover: String,
+    @SerialName("y") val type: String,
+) {
+    fun toSManga(baseUrl: HttpUrl) = SManga(
+        url = slug,
+        title = title,
+        thumbnailUrl = baseUrl.resolve(cover)?.toString(),
+    )
+}
 
 @Serializable
 class SeriesDto(
@@ -118,6 +144,7 @@ class SeriesDto(
 @Serializable
 class GenreDto(
     @SerialName("nom") val name: String,
+    val slug: String,
 )
 
 @Serializable

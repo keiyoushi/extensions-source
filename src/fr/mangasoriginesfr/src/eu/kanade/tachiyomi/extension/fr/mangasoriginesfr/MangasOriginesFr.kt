@@ -11,7 +11,9 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstance
+import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -30,10 +32,10 @@ abstract class MangasOriginesFr : KeiSource() {
         val catalogue = getCatalogue()
         val words = query.toSearchKey().split(SPACES_REGEX).filter(String::isNotEmpty)
         val types = filters.firstInstance<TypeFilter>().checked
-        val genreFilter = filters.firstInstance<GenreFilter>()
+        val genreFilter = filters.firstInstanceOrNull<GenreFilter>()
         val genreSlugs = catalogue.genreSlugs
-        val included = genreFilter.included.map(genreSlugs::indexOf).filter { it >= 0 }
-        val excluded = genreFilter.excluded.map(genreSlugs::indexOf).filter { it >= 0 }
+        val included = genreFilter?.included.orEmpty().map(genreSlugs::indexOf).filter { it >= 0 }
+        val excluded = genreFilter?.excluded.orEmpty().map(genreSlugs::indexOf).filter { it >= 0 }
         val completed = filters.firstInstance<StatusFilter>().selected
         val chapterCount = filters.firstInstance<ChapterCountFilter>().selected
         val rating = filters.firstInstance<RatingFilter>().selected
@@ -68,9 +70,7 @@ abstract class MangasOriginesFr : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val slug = manga.url.toMangaSlug()
-        val series = client.get("$baseUrl/wp/fiche/$slug", Fetch.XHR.from(getMangaUrl(manga)))
-            .parseAs<SeriesResponseDto>()
-            .series
+        val series = getSeries(manga).series
         val baseHttpUrl = baseUrl.toHttpUrl()
 
         return SMangaUpdate(
@@ -78,6 +78,13 @@ abstract class MangasOriginesFr : KeiSource() {
             series.chapters.map { it.toSChapter(slug, baseHttpUrl) },
         )
     }
+
+    override val supportsRelatedMangas = true
+
+    override suspend fun getRelatedMangaList(manga: SManga) = getSeries(manga).relatedComics(baseUrl.toHttpUrl())
+
+    private suspend fun getSeries(manga: SManga) = client.get("$baseUrl/wp/fiche/${manga.url.toMangaSlug()}", Fetch.XHR.from(getMangaUrl(manga)))
+        .parseAs<SeriesResponseDto>()
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/manga/${manga.url.toMangaSlug()}/"
 
@@ -92,13 +99,21 @@ abstract class MangasOriginesFr : KeiSource() {
             .mapIndexed { index, page -> Page(index, imageUrl = baseHttpUrl.resolve(page.url)!!.toString()) }
     }
 
+    override val supportsFilterFetching = true
+
+    override suspend fun fetchFilterData() = getCatalogue().comicGenres
+        .sortedWith(compareBy<GenreDto, String>(frenchCollator()) { it.name })
+        .toJsonElement()
+
     override fun getFilterList(data: JsonElement?) = FilterList(
-        TypeFilter(),
-        GenreFilter(),
-        StatusFilter(),
-        ChapterCountFilter(),
-        RatingFilter(),
-        SortFilter(),
+        listOfNotNull(
+            TypeFilter(),
+            data?.let { GenreFilter(it.parseAs()) },
+            StatusFilter(),
+            ChapterCountFilter(),
+            RatingFilter(),
+            SortFilter(),
+        ),
     )
 
     // The site loads its whole catalogue at once, then sorts, filters and searches it in the browser
@@ -110,7 +125,7 @@ abstract class MangasOriginesFr : KeiSource() {
             when (sort) {
                 "populaire" -> compareByDescending<EntryDto> { it.weekViews }.thenByDescending { it.views }
                 "notes" -> compareByDescending<EntryDto> { it.rating }.thenByDescending { it.views }
-                "az" -> compareBy<EntryDto, String>(Collator.getInstance(Locale.FRENCH).apply { strength = Collator.PRIMARY }) { it.title }
+                "az" -> compareBy<EntryDto, String>(frenchCollator()) { it.title }
                 else -> compareByDescending<EntryDto> { it.updatedAt }
             },
         )
@@ -120,6 +135,9 @@ abstract class MangasOriginesFr : KeiSource() {
             hasNextPage = sorted.size > page * PAGE_SIZE,
         )
     }
+
+    // Same order as the site's A to Z sort: French, ignoring case and accents
+    private fun frenchCollator() = Collator.getInstance(Locale.FRENCH).apply { strength = Collator.PRIMARY }
 
     // Same key as the site's search: lowercase, without accents, apostrophes as spaces
     private fun String.toSearchKey() = Normalizer.normalize(lowercase(), Normalizer.Form.NFD)
