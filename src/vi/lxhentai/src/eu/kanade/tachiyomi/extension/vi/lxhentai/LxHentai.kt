@@ -14,6 +14,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.firstInstanceOrNull
@@ -24,6 +25,7 @@ import keiyoushi.utils.getTurnstileToken
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonRequestBody
+import keiyoushi.utils.xor
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -86,9 +88,7 @@ abstract class LxHentai : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "truyen") return null
 
         val slug = url.pathSegments.getOrNull(1) ?: return null
-        val manga = SManga.create().apply {
-            setUrlWithoutDomain("/truyen/$slug")
-        }
+        val manga = SManga(url = "/truyen/$slug", title = "")
         return getMangaUpdate(manga, emptyList(), true, false).manga()
     }
 
@@ -115,11 +115,11 @@ abstract class LxHentai : KeiSource() {
         val titleElement = element.selectFirst("a.text-ellipsis[href^=/truyen/]")!!
         val coverElement = element.selectFirst("div.cover")
 
-        return SManga.create().apply {
-            title = titleElement.text()
-            setUrlWithoutDomain(titleElement.absUrl("href"))
-            thumbnailUrl = coverElement?.let { it: Element -> getThumbnailUrl(it) }
-        }
+        return SManga(
+            url = titleElement.attr("href"),
+            title = titleElement.text(),
+            thumbnailUrl = coverElement?.let { element: Element -> getThumbnailUrl(element) },
+        )
     }
 
     private fun getThumbnailUrl(element: Element): String? = element.absUrl("data-bg")
@@ -141,35 +141,33 @@ abstract class LxHentai : KeiSource() {
         )
     }
 
-    private fun parseMangaDetails(document: Document, manga: SManga): SManga = SManga.create().apply {
-        setUrlWithoutDomain(manga.url)
-        title = document.selectFirst("div.flex.flex-row.truncate.mb-4 span.grow.text-lg.ml-1.text-ellipsis.font-semibold")!!.text()
-        thumbnailUrl = document.selectFirst("div.md\\:col-span-2 div.cover-frame > div.cover")
-            ?.let { element: Element -> getThumbnailUrl(element) }
-        author = document.infoRow("Tác giả:")
-            ?.select("a[href*=/tac-gia/]")
-            ?.joinToString { it: Element -> it.text() }
-            ?.ifEmpty { null }
-
-        genres = document.infoRow("Thể loại:")
-            ?.select("a[href*=/the-loai/]")
-            ?.map { it: Element -> it.text() }.orEmpty()
-
+    private fun parseMangaDetails(document: Document, manga: SManga): SManga {
         val altNames = document.infoRow("Tên khác:")
             ?.select("a, span:not(.font-semibold)")
-            ?.joinToString { it.text() }
-            ?.takeIf { it.isNotEmpty() }
+            ?.map { it.text() }
+            .orEmpty()
 
-        val summary = document.select("p:contains(Tóm tắt) ~ p").joinToString("\n") { it.wholeText() }.trim()
+        val summary = document.select("p:contains(Tóm tắt) ~ p").joinToString("\n") { it.wholeText() }
+        val description = MarkdownDescription.Builder()
+            .altTitles(altNames, label = "Tên khác")
+            .description(summary)
+            .build()
 
-        description = buildString {
-            if (altNames != null) {
-                append("Tên khác: ", altNames, "\n\n")
-            }
-            append(summary)
-        }.trim()
-
-        status = parseStatus(document.infoRow("Tình trạng:")?.text())
+        return SManga(
+            url = manga.url,
+            title = document.selectFirst("div.flex.flex-row.truncate.mb-4 span.grow.text-lg.ml-1.text-ellipsis.font-semibold")!!.text(),
+            thumbnailUrl = document.selectFirst("div.md\\:col-span-2 div.cover-frame > div.cover")
+                ?.let { element: Element -> getThumbnailUrl(element) },
+            author = document.infoRow("Tác giả:")
+                ?.select("a[href*=/tac-gia/]")
+                ?.joinToString { it: Element -> it.text() }
+                ?.ifEmpty { null },
+            genres = document.infoRow("Thể loại:")
+                ?.select("a[href*=/the-loai/]")
+                ?.map { it: Element -> it.text() }.orEmpty(),
+            description = description,
+            status = parseStatus(document.infoRow("Tình trạng:")?.text()),
+        )
     }
 
     private fun Document.infoRow(label: String): Element? = select("div")
@@ -195,11 +193,11 @@ abstract class LxHentai : KeiSource() {
                 ?.takeIf { it.isNotEmpty() }
                 ?: return@mapNotNull null
 
-            SChapter.create().apply {
-                setUrlWithoutDomain(element.absUrl("href"))
-                name = chapterName
-                dateUpload = parseChapterDate(element.selectFirst("span.timeago"))
-            }
+            SChapter(
+                url = element.attr("href"),
+                name = chapterName,
+                dateUpload = parseChapterDate(element.selectFirst("span.timeago")),
+            )
         }
     }
 
@@ -211,22 +209,19 @@ abstract class LxHentai : KeiSource() {
         val chapterUrl = "$baseUrl${chapter.url}"
 
         var lastError: Exception? = null
-        // /get_token can rotate the XSRF cookie, invalidating a stale CSRF (HTTP 419).
-        // Retry once with a fresh page.
         repeat(2) {
             try {
-                val chapterBody = client.get(chapterUrl, Fetch.DOCUMENT).body.string()
-                val chapterHtml = chapterBody
+                val chapterHtml = client.get(chapterUrl, Fetch.DOCUMENT).body.string()
 
-                val mfKey = extractMfKey(chapterHtml)
+                val viewer = extractViewerConfig(chapterHtml)
                     ?: throw Exception("Không giải mã được viewer")
                 val component = findViewerComponent(chapterHtml)
                     ?: throw Exception("Không tìm thấy component ảnh")
                 val mfKid = component.serverMemo.getObjectOrNull("data")?.getStringOrNull("manifestKid")
 
                 val csrfToken = csrfTokenRegex.find(chapterHtml)?.groupValues?.get(1).orEmpty()
-                val actionToken = getActionToken(chapterUrl, csrfToken, chapterHtml, mfKey, mfKid)
-                val imageUrls = fetchImageManifest(chapterUrl, component, csrfToken, actionToken, mfKey)
+                val actionToken = getActionToken(chapterUrl, csrfToken, chapterHtml, viewer, mfKid)
+                val imageUrls = fetchImageManifest(chapterUrl, component, csrfToken, actionToken, viewer.mfKey)
                 if (imageUrls.isEmpty()) return@repeat
 
                 val pageMetadata = encodePageMetadata(chapterUrl, actionToken)
@@ -260,15 +255,22 @@ abstract class LxHentai : KeiSource() {
 
     private fun decodeHtmlEntities(text: String): String = Parser.unescapeEntities(text, false)
 
-    /** Extracts `__lxMfkey` — nested inside hex-encoded JS layers
+    /** Extracts the viewer keys nested inside hex-encoded JS layers
      * (`var _x = ["hex", ...]`). Walks up to 4 layers; 2 are used today.
-     * Returns the key with `\/` unescaped. */
-    private fun extractMfKey(html: String): String? {
+     * `__lxMfkey` is returned with `\/` unescaped; the Turnstile action/nonce
+     * are required for the viewer unlock token. */
+    private fun extractViewerConfig(html: String): ViewerConfig? {
         var candidates = listOf(html)
         repeat(4) {
             val next = mutableListOf<String>()
             for (text in candidates) {
-                mfKeyRegex.find(text)?.let { return it.groupValues[1].replace("\\/", "/") }
+                mfKeyRegex.find(text)?.let { match ->
+                    return ViewerConfig(
+                        mfKey = match.groupValues[1].replace("\\/", "/"),
+                        turnstileAction = tsActionRegex.find(text)?.groupValues?.get(1),
+                        turnstileCData = tsNonceRegex.find(text)?.groupValues?.get(1),
+                    )
+                }
                 next.addAll(decodeHexPayloads(text))
             }
             if (next.isEmpty()) return null
@@ -329,17 +331,18 @@ abstract class LxHentai : KeiSource() {
     }
 
     private fun xorB64Decode(payload: String, key: String): String? = try {
-        val bytes = Base64.decode(payload, Base64.DEFAULT)
-        val keyBytes = key.toByteArray(Charsets.UTF_8)
-        for (i in bytes.indices) {
-            bytes[i] = (bytes[i].toInt() xor keyBytes[i % keyBytes.size].toInt()).toByte()
-        }
-        String(bytes, Charsets.UTF_8)
+        String(Base64.decode(payload, Base64.DEFAULT).xor(key.toByteArray(Charsets.UTF_8)), Charsets.UTF_8)
     } catch (_: Exception) {
         null
     }
 
-    private suspend fun getActionToken(chapterUrl: String, csrfToken: String, chapterHtml: String, mfKey: String, mfKid: String?): String {
+    private suspend fun getActionToken(
+        chapterUrl: String,
+        csrfToken: String,
+        chapterHtml: String,
+        viewer: ViewerConfig,
+        mfKid: String?,
+    ): String {
         val siteKey = recaptchaRegex.find(chapterHtml)?.groupValues?.get(1).orEmpty()
             .ifEmpty { cachedActionTokenSiteKey.orEmpty() }
             .also { if (it.isNotEmpty()) cachedActionTokenSiteKey = it }
@@ -360,9 +363,9 @@ abstract class LxHentai : KeiSource() {
         }
 
         fun TokenResponse.actionToken(): String? {
-            action_token?.let { return it }
+            action_token?.takeIf { it.isNotEmpty() }?.let { return it }
             val encrypted = e ?: return null
-            return xorB64Decode(encrypted, mfKey)
+            return xorB64Decode(encrypted, viewer.mfKey)
                 ?.parseAs<EncryptedToken>()
                 ?.at
         }
@@ -378,24 +381,17 @@ abstract class LxHentai : KeiSource() {
         }
 
         if (siteKey.isNotEmpty()) {
+            // The server validates the token against the action and cData nonce
+            // embedded in the viewer prelude.
             val turnstileToken = getTurnstileToken(
                 url = chapterUrl,
                 siteKey = siteKey,
+                action = viewer.turnstileAction,
+                cData = viewer.turnstileCData,
             )
 
-            val freshCsrf = client.get(chapterUrl, Fetch.DOCUMENT).body.string()
-                .let { csrfTokenRegex.find(it)?.groupValues?.get(1) }
-                ?: csrfToken
-            val postHeaders = headersBuilder()
-                .set("Accept", "application/json")
-                .set("Content-Type", "application/json")
-                .set("X-CSRF-TOKEN", freshCsrf)
-                .set("Referer", chapterUrl.toHttpUrlOrNull()?.toString() ?: chapterUrl)
-                .set("Origin", baseUrl)
-                .build()
-
             val payload = TurnstilePayload(turnstileResponse = turnstileToken).toJsonRequestBody()
-            val postResponse = client.post(tokenUrl, postHeaders, Fetch.XHR, payload, ensureSuccess = false)
+            val postResponse = client.post(tokenUrl, tokenHeaders, Fetch.XHR, payload, ensureSuccess = false)
             if (postResponse.isSuccessful) {
                 val data = postResponse.parseAs<TokenResponse>()
                 if (!data.is_bot) {
@@ -518,7 +514,15 @@ abstract class LxHentai : KeiSource() {
     private val wireInitialDataRegex = Regex("""wire:initial-data="((?:[^"\\]|\\.)*)"""")
     private val recaptchaRegex = Regex("""var\s+recaptcha\s*=\s*'([^']+)'""")
     private val mfKeyRegex = Regex("""__lxMfkey\s*=\s*"([^"]+)"""")
+    private val tsActionRegex = Regex("""__lxTsAction\s*=\s*"([^"]+)"""")
+    private val tsNonceRegex = Regex("""__lxTsNonce\s*=\s*"([^"]+)"""")
     private val arrayStartRegex = Regex("""var\s+_\w+\s*=\s*\[""")
     private val backgroundUrlRegex = Regex("""background-image:\s*url\(['"]?([^'")]+)""", RegexOption.IGNORE_CASE)
     private val genreSlugRegex = Regex("""toggleGenre\('([^']+)'\)""")
 }
+
+private class ViewerConfig(
+    val mfKey: String,
+    val turnstileAction: String?,
+    val turnstileCData: String?,
+)
