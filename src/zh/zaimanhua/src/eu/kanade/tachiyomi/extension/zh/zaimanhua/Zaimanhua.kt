@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.extension.zh.zaimanhua
 import android.content.SharedPreferences
 import android.util.Base64
 import androidx.preference.EditTextPreference
-import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -397,51 +396,49 @@ abstract class Zaimanhua :
     }
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
-        ListPreference(screen.context).apply {
-            SwitchPreferenceCompat(screen.context).apply {
-                key = MOBILE_WEB_API_PREF
-                title = "使用手机端网页接口"
-                setDefaultValue(false)
-            }.let(screen::addPreference)
+        SwitchPreferenceCompat(screen.context).apply {
+            key = MOBILE_WEB_API_PREF
+            title = "使用手机端网页接口"
+            setDefaultValue(false)
+        }.let(screen::addPreference)
 
-            SwitchPreferenceCompat(screen.context).apply {
-                key = COMMENTS_PREF
-                title = "章末吐槽页"
-                summary = "修改后，已加载的章节需要清除章节缓存才能生效。"
-                setDefaultValue(false)
-            }.let(screen::addPreference)
+        SwitchPreferenceCompat(screen.context).apply {
+            key = COMMENTS_PREF
+            title = "章末吐槽页"
+            summary = "修改后，已加载的章节需要清除章节缓存才能生效。"
+            setDefaultValue(false)
+        }.let(screen::addPreference)
 
-            EditTextPreference(screen.context).apply {
-                key = USERNAME_PREF
-                title = "用户名"
-                summary = "该配置被修改后，会清空令牌(Token)以便重新登录；如果登录失败，会清空该配置"
-                setOnPreferenceChangeListener { _, _ ->
-                    // clean token after username/password changed
-                    preferences.edit().putString(TOKEN_PREF, "").apply()
-                    true
-                }
-            }.let(screen::addPreference)
+        EditTextPreference(screen.context).apply {
+            key = USERNAME_PREF
+            title = "用户名"
+            summary = "该配置被修改后，会清空令牌(Token)以便重新登录；如果登录失败，会清空该配置"
+            setOnPreferenceChangeListener { _, _ ->
+                // clean token after username/password changed
+                preferences.edit().putString(TOKEN_PREF, "").apply()
+                true
+            }
+        }.let(screen::addPreference)
 
-            EditTextPreference(screen.context).apply {
-                key = PASSWORD_PREF
-                title = "密码"
-                summary = "该配置被修改后，会清空令牌(Token)以便重新登录；如果登录失败，会清空该配置"
-                setOnPreferenceChangeListener { _, _ ->
-                    // clean token after username/password changed
-                    preferences.edit().putString(TOKEN_PREF, "").apply()
-                    true
-                }
-            }.let(screen::addPreference)
+        EditTextPreference(screen.context).apply {
+            key = PASSWORD_PREF
+            title = "密码"
+            summary = "该配置被修改后，会清空令牌(Token)以便重新登录；如果登录失败，会清空该配置"
+            setOnPreferenceChangeListener { _, _ ->
+                // clean token after username/password changed
+                preferences.edit().putString(TOKEN_PREF, "").apply()
+                true
+            }
+        }.let(screen::addPreference)
 
-            EditTextPreference(screen.context).apply {
-                key = TOKEN_PREF
-                title = "令牌(Token)"
-                summary = "当前登录状态：${
-                    if (preferences.getString(TOKEN_PREF, "").isNullOrEmpty()) "未登录" else "已登录"
-                }\n填写用户名和密码后，不会立刻尝试登录，会在下次请求时自动尝试"
+        EditTextPreference(screen.context).apply {
+            key = TOKEN_PREF
+            title = "令牌(Token)"
+            summary = "当前登录状态：${
+                if (preferences.getString(TOKEN_PREF, "").isNullOrEmpty()) "未登录" else "已登录"
+            }\n填写用户名和密码后，不会立刻尝试登录，会在下次请求时自动尝试"
 
-                setEnabled(false)
-            }.let(screen::addPreference)
-        }
+            setEnabled(false)
+        }.let(screen::addPreference)
     }
 }
