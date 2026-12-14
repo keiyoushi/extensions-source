@@ -123,10 +123,6 @@ abstract class EchoManga : KeiSource() {
                         }
                     }
 
-                    message == "CLOUDFLARE" -> {
-                        reject(Exception("Abra el sitio en WebView para superar la verificación de Cloudflare"))
-                    }
-
                     message == "AD_REQUIRED" -> {
                         reject(Exception("Es necesario desbloquear el capítulo en WebView"))
                     }
