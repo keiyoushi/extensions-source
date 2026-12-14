@@ -130,8 +130,13 @@ abstract class GocTruyenTranhVui :
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrlOrNull()?.host) return null
         if (url.pathSegments.size < 2 || url.pathSegments[0] != "truyen") return null
-        return parseMangaDetails(client.get(url, Fetch.DOCUMENT).asJsoup(), url).apply {
-            initialized = true
+        return try {
+            parseMangaDetails(client.get(url, Fetch.DOCUMENT).asJsoup(), url).apply {
+                initialized = true
+            }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            null
         }
     }
 
@@ -169,17 +174,13 @@ abstract class GocTruyenTranhVui :
         val script = document.select("script").firstOrNull { it.data().contains("const comic = {") }?.data()
         val id = script?.let { COMIC_ID_REGEX.find(it)?.groupValues?.get(1) }
             ?: document.selectFirst("#comic-id-comment")?.attr("value")
+            ?: throw Exception("Không tìm thấy ID truyện")
         val nameEn = script?.let { COMIC_NAME_EN_REGEX.find(it)?.groupValues?.get(1) }
             ?: requestUrl.pathSegments.getOrNull(1)
-
-        val url = if (id != null && nameEn != null) {
-            "$id:$nameEn"
-        } else {
-            ""
-        }
+            ?: throw Exception("Không tìm thấy tên truyện")
 
         return SManga(
-            url = url,
+            url = "$id:$nameEn",
             title = title,
             thumbnailUrl = thumbnailUrl,
             author = author,
