@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.mangadotnet
 
 import android.content.SharedPreferences
-import android.util.Log
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.MultiSelectListPreference
@@ -23,7 +22,9 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.get
 import keiyoushi.utils.getPreferences
+import keiyoushi.utils.int
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonString
@@ -36,9 +37,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.CacheControl
 import okhttp3.Call
 import okhttp3.Callback
@@ -113,7 +111,7 @@ abstract class MangaDot :
         "tapas", "mangadex", "k manga", "kmanga", "mangaup", "manga up",
         "seven seas entertainment", "emaqi", "inkr", "kodansha usa", "lezhin",
         "kodansha comics", "kadokawa", "mangaplaza", "comikey", "official",
-    ).map { Regex("\\b${Regex.escape(it)}\\b") }
+    ).map { Regex("""\b${Regex.escape(it)}\b""") }
 
     private val demographicNames = setOf("Josei", "Seinen", "Shoujo", "Shounen")
 
@@ -128,11 +126,24 @@ abstract class MangaDot :
 
     private val queryLang: String?
         get() = when (lang) {
+            "all" -> null
             "pt-BR" -> "pt-br"
             "es-419" -> "es-la"
             "zh-Hant" -> "zh-hk"
             else -> lang
         }
+
+    private fun getLanguageName(lang: String?): String {
+        if (lang == null) return "Unknown"
+        val code = when (lang) {
+            "pt-br" -> "pt-BR"
+            "es-la" -> "es-419"
+            "zh-hk" -> "zh-Hant"
+            else -> lang
+        }
+        return Locale.forLanguageTag(code).getDisplayName(Locale.ENGLISH)
+            .replaceFirstChar { it.uppercase() }
+    }
 
     override val supportsRelatedMangas = true
 
@@ -329,7 +340,7 @@ abstract class MangaDot :
             else -> return null
         }
 
-        val tmpManga = SManga.create().apply { this.url = mangaUrl }
+        val tmpManga = SManga(url = mangaUrl, title = "")
         return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
@@ -337,9 +348,9 @@ abstract class MangaDot :
     override val supportsFilterFetching get() = true
 
     @Serializable
-    private data class FilterDataDto(
-        val genres: List<String>? = null,
-        val tags: List<String>? = null,
+    private class FilterDataDto(
+        val genres: List<String>?,
+        val tags: List<String>?,
     )
 
     override suspend fun fetchFilterData(): JsonElement = coroutineScope {
@@ -362,11 +373,13 @@ abstract class MangaDot :
             ?.sortedBy { it.lowercase(Locale.ROOT) }
 
         val tags = tagsResponse.categories
+            .asSequence()
             .flatMap { it.tags }
             .map { it.name.trim() }
             .filter { it.isNotEmpty() }
             .distinct()
             .sortedBy { it.lowercase(Locale.ROOT) }
+            .toList()
 
         FilterDataDto(genres, tags).toJsonElement()
     }
@@ -449,25 +462,25 @@ abstract class MangaDot :
         }
     }
 
-    private suspend fun fetchForYouItems(): List<BrowseManga> = runCatching {
+    private suspend fun fetchForYouItems(): List<BrowseManga> {
         if (!isLoggedIn()) return emptyList()
         val forYouUrl = "$baseUrl/api/manga/for-you?limit=100".toHttpUrl().newBuilder().apply {
             addAdultParam()
         }.build()
         val cache = CacheControl.Builder().maxAge(6.hours).build()
-        client.get(forYouUrl, Fetch.XHR, cacheControl = cache).use { response ->
+        return client.get(forYouUrl, Fetch.XHR, cacheControl = cache).use { response ->
             response.parseAs<MangaItemsResponse>().items
         }
-    }.getOrElse { emptyList() }
+    }
 
-    private suspend fun fetchFollowingReads(): List<BrowseManga> = runCatching {
+    private suspend fun fetchFollowingReads(): List<BrowseManga> {
         if (!isLoggedIn()) return emptyList()
         val url = "$baseUrl/api/discovery/following-reads?limit=30"
         val cache = CacheControl.Builder().maxAge(6.hours).build()
-        client.get(url, Fetch.XHR, cacheControl = cache).use { response ->
+        return client.get(url, Fetch.XHR, cacheControl = cache).use { response ->
             response.parseAs<MangaItemsResponse>().items
         }
-    }.getOrElse { emptyList() }
+    }
 
     // ============================== Details ==============================
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${manga.url}"
@@ -530,19 +543,39 @@ abstract class MangaDot :
                     queryLang?.let { addQueryParameter("lang", it) }
                 }.build()
                 client.get(volumesUrl, Fetch.XHR).use { response ->
-                    response.parseAs<List<Volume>>()
-                        .filter { it.language == null || it.language.equals(lang, true) || it.language.equals(queryLang, true) }
-                        .map { volume ->
-                            SChapter.create().apply {
-                                url = ChapterUrl(volume.id.toString(), volume.source, true).toJsonString()
-                                name = "Volume ${(volume.volume ?: 0f).toString().removeSuffix(".0")}"
-                                chapterNumber = 0f
-                                scanlators = volume.groups.map { it.name }.ifEmpty {
-                                    listOfNotNull((volume.group ?: volume.scanlator)?.takeIf { it.isNotBlank() })
+                    val volumesList = response.parseAs<List<Volume>>()
+                    val filteredVolumes = if (lang == "all") {
+                        volumesList
+                    } else {
+                        volumesList.filter { it.language == null || it.language.equals(lang, true) || it.language.equals(queryLang, true) }
+                    }
+                    filteredVolumes.map { volume ->
+                        SChapter(
+                            url = ChapterUrl(volume.id.toString(), volume.source, true).toJsonString(),
+                            name = "Volume ${(volume.volume ?: 0f).toString().removeSuffix(".0")}",
+                        ).apply {
+                            chapterNumber = 0f
+                            scanlators = listOfNotNull(
+                                listOfNotNull(
+                                    if (lang == "all") volume.language?.let { getLanguageName(it) } else null,
+                                    volume.groups.map { it.name }.ifEmpty {
+                                        listOfNotNull((volume.group ?: volume.scanlator)?.takeIf { it.isNotBlank() })
+                                    }.joinToString().takeIf { it.isNotBlank() },
+                                ).joinToString(" - ").ifEmpty { null },
+                            )
+                            dateUpload = Instant.tryParse(volume.date?.replace(" ", "T"))
+                            thumbnail = volume.coverUrl?.let { cover ->
+                                val coverUrl = if (cover.startsWith("/")) {
+                                    baseUrl + cover
+                                } else if (cover.startsWith("http")) {
+                                    cover
+                                } else {
+                                    null
                                 }
-                                dateUpload = Instant.tryParse(volume.date?.replace(" ", "T"))
+                                coverUrl?.let { SChapter.Thumbnail(it, 3.0 / 4) }
                             }
                         }
+                    }
                 }
             } else {
                 emptyList()
@@ -563,7 +596,7 @@ abstract class MangaDot :
                 ?.split(",")
                 ?.map { it.trim().lowercase() }
                 ?.filter { it.isNotBlank() }
-                ?.map { Regex("\\b${Regex.escape(it)}\\b") }
+                ?.map { Regex("""\b${Regex.escape(it)}\b""") }
                 ?: emptyList()
 
             val prefPatternsLower = prefPatterns.map { it.pattern.lowercase() }.toSet()
@@ -616,25 +649,34 @@ abstract class MangaDot :
             queryLang?.let { addQueryParameter("lang", it) }
         }.build()
         return client.get(chaptersUrl, Fetch.XHR).use { response ->
-            response.parseAs<List<Chapter>>()
-                .filter { it.language == null || it.language.equals(lang, true) || it.language.equals(queryLang, true) }
-                .map { chapter ->
-                    SChapter.create().apply {
-                        url = ChapterUrl(chapter.id.toString(), chapter.source, false).toJsonString()
-                        name = buildString {
-                            val number = chapter.number?.toString()?.removeSuffix(".0") ?: "0"
-                            val name = chapter.name ?: ""
-                            if (!name.contains(number)) append("Chapter ", number, ": ")
-                            append(name.trim())
-                        }
-                        chapterNumber = chapter.number ?: 0f
-                        scanlators = chapter.groups.map { it.name }.ifEmpty {
-                            listOfNotNull((chapter.group ?: chapter.scanlator)?.takeIf { it.isNotBlank() })
-                        }
-                        dateUpload = Instant.tryParse(chapter.date?.replace(" ", "T"))
-                    }
+            val chaptersList = response.parseAs<List<Chapter>>()
+            val filteredChapters = if (lang == "all") {
+                chaptersList
+            } else {
+                chaptersList.filter { it.language == null || it.language.equals(lang, true) || it.language.equals(queryLang, true) }
+            }
+            filteredChapters.map { chapter ->
+                SChapter(
+                    url = ChapterUrl(chapter.id.toString(), chapter.source, false).toJsonString(),
+                    name = buildString {
+                        val number = chapter.number?.toString()?.removeSuffix(".0") ?: "0"
+                        val name = chapter.name ?: ""
+                        if (!name.contains(number)) append("Chapter ", number, ": ")
+                        append(name.trim())
+                    },
+                ).apply {
+                    chapterNumber = chapter.number ?: 0f
+                    scanlators = listOfNotNull(
+                        listOfNotNull(
+                            if (lang == "all") chapter.language?.let { getLanguageName(it) } else null,
+                            chapter.groups.map { it.name }.ifEmpty {
+                                listOfNotNull((chapter.group ?: chapter.scanlator)?.takeIf { it.isNotBlank() })
+                            }.joinToString().takeIf { it.isNotBlank() },
+                        ).joinToString(" - ").ifEmpty { null },
+                    )
+                    dateUpload = Instant.tryParse(chapter.date?.replace(" ", "T"))
                 }
-                .asReversed()
+            }.asReversed()
         }
     }
 
@@ -682,22 +724,16 @@ abstract class MangaDot :
         val url = "$baseUrl/api/manga/$mangaId/view"
         val request = Request.Builder()
             .url(url)
-            .headers(headers)
+            .headers(headersBuilder().build())
             .post(FormBody.Builder().build())
             .fetch(Fetch.XHR)
             .build()
         client.newCall(request).enqueue(object : Callback {
             override fun onResponse(call: Call, response: Response) {
-                response.use {
-                    if (!response.isSuccessful) {
-                        Log.e(name, "Failed to count views: ${response.code}")
-                    }
-                }
+                response.close()
             }
 
-            override fun onFailure(call: Call, e: IOException) {
-                Log.e(name, "Failed to count views", e)
-            }
+            override fun onFailure(call: Call, e: IOException) {}
         })
     }
 
@@ -705,7 +741,7 @@ abstract class MangaDot :
         val referer = page.url.substringBeforeLast("#")
         return Request.Builder()
             .url(page.imageUrl!!)
-            .headers(headers.newBuilder().set("Referer", referer).build())
+            .fetch(Fetch.IMAGE.from(referer))
             .cacheControl(DEFAULT_CACHE_CONTROL)
             .build()
     }
@@ -750,13 +786,13 @@ abstract class MangaDot :
     private fun parseBookmarksResponse(response: Response): MangasPage = try {
         val decoded = response.decodeRsc()
             ?: throw Exception("Login through WebView to view bookmarks")
-        val routeContent = decoded.jsonObject["pages/BookmarksPage"]
+        val routeContent = decoded["pages/BookmarksPage"]
             ?: throw Exception("Login through WebView to view bookmarks")
 
         val container = findRscObjectContaining(routeContent, "entries")
         val hideAdultCovers = adultModePref() == "none"
 
-        val data = container?.parseAs<BookmarksData>() ?: BookmarksData()
+        val data = container?.parseAs<BookmarksData>() ?: BookmarksData(emptyList(), null, null, null)
         val entries = data.entries
 
         if (entries.isEmpty() && !isLoggedIn()) {
@@ -936,11 +972,11 @@ abstract class MangaDot :
             ?: throw IllegalStateException("Failed to decode RSC response")
         val routes = request.url.queryParameter("_routes")
         return if (routes != null) {
-            val routeElement = decoded.jsonObject[routes]
+            val routeElement = decoded[routes]
                 ?: throw IllegalStateException("Route '$routes' not found in RSC response")
-            routeElement.parseAs()
+            routeElement.parseAs<T>()
         } else {
-            decoded.parseAs()
+            decoded.parseAs<T>()
         }
     }
 
@@ -950,7 +986,7 @@ abstract class MangaDot :
 
         // Values the server sent after the first line, by placeholder slot
         val promises = mutableMapOf<Int, Int>()
-        for (line in lines.drop(1).filter { it.isNotEmpty() }) {
+        for (line in lines.drop(1).filter { line -> line.isNotEmpty() }) {
             val (head, payload) = line.split(':', limit = 2)
             val value = payload.parseAs<JsonElement>()
             val valueIndex = if (value is JsonArray) {
@@ -958,7 +994,7 @@ abstract class MangaDot :
                 flat.addAll(value)
                 start
             } else {
-                value.jsonPrimitive.int
+                value.int
             }
             if (head[0] == 'P') promises[head.drop(1).toInt()] = valueIndex
         }
@@ -973,18 +1009,18 @@ abstract class MangaDot :
                 is JsonPrimitive -> if (el.isString) JsonPrimitive(el.content) else el
                 // Placeholder for a late value, or a pointer to a value sent earlier
                 is JsonArray -> when (el.firstOrNull()) {
-                    JsonPrimitive("P") -> promises[el[1].jsonPrimitive.int]?.let(::resolve)
-                    JsonPrimitive("Z") -> resolve(el[1].jsonPrimitive.int)
+                    JsonPrimitive("P") -> promises[el[1].int]?.let(::resolve)
+                    JsonPrimitive("Z") -> resolve(el[1].int)
                     else -> JsonArray(
                         el.map {
-                            resolve((it as JsonPrimitive).int) ?: JsonNull
+                            resolve(it.int) ?: JsonNull
                         },
                     )
                 }
                 is JsonObject -> JsonObject(
                     el.entries.associate { (k, v) ->
                         (flat[k.removePrefix("_").toInt()] as JsonPrimitive).content to
-                            (resolve((v as JsonPrimitive).int) ?: JsonNull)
+                            (resolve(v.int) ?: JsonNull)
                     },
                 )
             }

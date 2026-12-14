@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "MangaDot"
-    versionCode = 34
+    versionCode = 35
     contentWarning = ContentWarning.MIXED
     pkgName = "en.mangadotnet"
 
@@ -68,7 +68,7 @@ keiyoushi {
     }
 
     val newLangs = listOf(
-        "zu", "zh-tw", "yo", "uz", "ur", "tk", "to", "ti", "te", "ta", "tg", "ss", "sw",
+        "all", "zu", "zh-tw", "yo", "uz", "ur", "tk", "to", "ti", "te", "ta", "tg", "ss", "sw",
         "so", "sl", "sk", "si", "sd", "sn", "st", "sh", "sr", "sm", "rm",
         "ps", "ny", "ne", "mo", "mr", "mi", "mt", "ml", "mg", "mk", "lb", "lv", "lo",
         "ky", "ku", "kk", "kn", "jv", "ga", "ig", "is", "ha", "ht", "gu", "gn", "gl",
@@ -89,8 +89,6 @@ keiyoushi {
     }
 
     deeplink {
-        host("mangadot.net")
-        host("mangadot.to")
         path("/manga/..*")
         path("/chapter/..*")
         path("/volume/..*")

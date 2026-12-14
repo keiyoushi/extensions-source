@@ -24,8 +24,8 @@ class Data<T>(
 class MangaList(
     @JsonNames("results", "manga_list")
     val mangaList: List<BrowseManga>? = emptyList(),
-    private val pagination: Pagination? = null,
-    val facets: FacetsData? = null,
+    private val pagination: Pagination?,
+    val facets: FacetsData?,
 ) {
     fun hasNextPage() = when {
         pagination?.current != null && pagination.total != null -> pagination.current < pagination.total
@@ -37,17 +37,17 @@ class MangaList(
     class Pagination(
         @SerialName("total_pages")
         @JsonNames("totalPages", "last_page", "lastPage")
-        val total: Int? = null,
+        val total: Int?,
         @SerialName("current_page")
         @JsonNames("currentPage", "page")
-        val current: Int? = null,
+        val current: Int?,
         @SerialName("next_cursor")
         @JsonNames("nextCursor", "cursor")
-        val nextCursor: String? = null,
+        val nextCursor: String?,
         @SerialName("per_page")
-        val perPage: Int? = null,
+        val perPage: Int?,
         @SerialName("total_results")
-        val totalResults: Int? = null,
+        val totalResults: Int?,
     )
 }
 
@@ -63,9 +63,9 @@ class BrowseManga(
     @JsonNames("id")
     val id: Int,
     private val title: String,
-    private val photo: String? = null,
+    private val photo: String?,
     @SerialName("is_blurworthy")
-    private val isBlurworthy: JsonElement? = null,
+    private val isBlurworthy: JsonElement?,
 ) {
     val isAdult: Boolean
         get() = when (isBlurworthy) {
@@ -73,10 +73,10 @@ class BrowseManga(
             else -> false
         }
 
-    fun toSManga(baseUrl: String, hideAdultCovers: Boolean = false) = SManga.create().apply {
-        url = id.toString()
-        title = this@BrowseManga.title
-
+    fun toSManga(baseUrl: String, hideAdultCovers: Boolean = false) = SManga(
+        url = id.toString(),
+        title = this@BrowseManga.title,
+    ).apply {
         thumbnailUrl = if (isAdult && hideAdultCovers) {
             "https://fakeimg.cnbattle.com/400x600/?text=NSFW"
         } else {
@@ -96,10 +96,10 @@ class BrowseManga(
 @Serializable
 class BookmarksData(
     val entries: List<BrowseManga> = emptyList(),
-    val total: Int? = null,
-    val page: Int? = null,
+    val total: Int?,
+    val page: Int?,
     @SerialName("per_page")
-    val perPage: Int? = null,
+    val perPage: Int?,
 ) {
     fun hasNextPage(): Boolean {
         val p = page ?: 1
@@ -117,14 +117,14 @@ class MangaData(
     class Data(
         val manga: Manga,
         @SerialName("total_volumes")
-        val volumeCount: Int? = null,
+        val volumeCount: Int?,
     )
 }
 
 @Serializable
 class RelatedData(
-    val suggestions: List<BrowseManga>? = null,
-    val relationsData: RelationsData? = null,
+    val suggestions: List<BrowseManga>?,
+    val relationsData: RelationsData?,
 ) {
     @Serializable
     class RelationsData(
@@ -148,56 +148,56 @@ class Manga(
     private val title: String,
     private val genres: List<String> = emptyList(),
     private val tags: List<TagCategory> = emptyList(),
-    private val description: String? = null,
-    private val photo: String? = null,
-    private val status: String? = null,
+    private val description: String?,
+    private val photo: String?,
+    private val status: String?,
     @SerialName("source_url")
-    private val sourceUrl: String? = null,
+    private val sourceUrl: String?,
     @SerialName("alt_titles")
     private val altTitles: List<String> = emptyList(),
     @SerialName("country_of_origin")
-    private val origin: String? = null,
+    private val origin: String?,
     @SerialName("avg_rating")
-    private val rating: Float? = null,
+    private val rating: Float?,
     @SerialName("anilist_id")
-    private val anilistID: Long? = null,
+    private val anilistID: Long?,
     @SerialName("mangaupdates_id")
-    private val mangaupdatesID: String? = null,
+    private val mangaupdatesID: String?,
     @SerialName("mangabaka_id")
-    private val mangabakaID: Long? = null,
+    private val mangabakaID: Long?,
     @SerialName("mal_id")
-    private val malID: Long? = null,
+    private val malID: Long?,
     @SerialName("kitsu_id")
-    private val kitsuID: Long? = null,
+    private val kitsuID: Long?,
     @SerialName("anime_planet_id")
-    private val animePlanetId: String? = null,
+    private val animePlanetId: String?,
     @SerialName("shikimori_id")
-    private val shikimoriId: Long? = null,
+    private val shikimoriId: Long?,
     @SerialName("ann_id")
-    private val animeNewsNetworkId: Long? = null,
+    private val animeNewsNetworkId: Long?,
     @SerialName("mangadex_id")
-    private val mangadexID: String? = null,
-    @SerialName("year")
-    private val year: Int? = null,
+    private val mangadexID: String?,
+    private val year: Int?,
     @SerialName("chapter_count")
-    private val chapterCount: Int? = null,
+    private val chapterCount: Int?,
     @SerialName("tracked_count")
-    private val trackedCount: Int? = null,
+    private val trackedCount: Int?,
     @SerialName("rating_count")
-    private val ratingCount: Int? = null,
+    private val ratingCount: Int?,
     @SerialName("content_rating")
-    private val contentRating: String? = null,
-    private val authors: String? = null,
-    private val artists: String? = null,
+    private val contentRating: String?,
+    private val authors: String?,
+    private val artists: String?,
 ) {
     companion object {
-        private val multipleNewlinesRegex = Regex("\n{3,}")
-        private val listRegex = Regex("\n\n(-|•|\\d+\\.)")
+        private val multipleNewlinesRegex = Regex("""\n{3,}""")
+        private val listRegex = Regex("""\n\n(-|•|\d+\.)""")
     }
 
-    fun toSManga(baseUrl: String, showTags: Boolean = true, extraVolumeCount: Int? = null) = SManga.create().apply {
-        url = id.toString()
-        title = this@Manga.title
+    fun toSManga(baseUrl: String, showTags: Boolean = true, extraVolumeCount: Int? = null) = SManga(
+        url = id.toString(),
+        title = this@Manga.title,
+    ).apply {
         thumbnailUrl = photo?.let {
             if (it.startsWith("/")) {
                 baseUrl + it
@@ -207,12 +207,8 @@ class Manga(
                 null
             }
         }
-        author = authors?.let { it ->
-            runCatching { it.parseAs<List<String>>().joinToString() }.getOrNull()?.let { "\u200B$it" }
-        }
-        artist = artists?.let { it ->
-            runCatching { it.parseAs<List<String>>().joinToString() }.getOrNull()?.let { "\u200B\u200B$it" }
-        }
+        author = authors?.let { "\u200B${it.parseAs<List<String>>().joinToString()}" }
+        artist = artists?.let { "\u200B\u200B${it.parseAs<List<String>>().joinToString()}" }
         genres = buildList {
             when (this@Manga.origin) {
                 "JP" -> add("Manga")
@@ -280,22 +276,22 @@ class Group(
 class Chapter(
     val id: Int,
     @SerialName("chapter_number")
-    val number: Float? = null,
+    val number: Float?,
     @SerialName("volume_number")
-    val volume: Float? = null,
+    val volume: Float?,
     @SerialName("chapter_title")
-    val name: String? = null,
-    val language: String? = null,
+    val name: String?,
+    val language: String?,
     @SerialName("group_id")
-    val groupId: Int? = null,
+    val groupId: Int?,
     @SerialName("group_name")
-    val group: String? = null,
+    val group: String?,
     @SerialName("scanlator_name")
-    val scanlator: String? = null,
+    val scanlator: String?,
     @SerialName("date_added")
-    val date: String? = null,
+    val date: String?,
     @SerialName("page_count")
-    val pageCount: Int? = null,
+    val pageCount: Int?,
     val source: String = "user",
     val groups: List<Group> = emptyList(),
 )
@@ -304,15 +300,18 @@ class Chapter(
 class Volume(
     val id: Int,
     @SerialName("volume_number")
-    val volume: Float? = null,
+    val volume: Float?,
+    @SerialName("cover_url")
+    @JsonNames("coverUrl")
+    val coverUrl: String?,
     @SerialName("group_name")
-    val group: String? = null,
+    val group: String?,
     @SerialName("scanlator_name")
-    val scanlator: String? = null,
+    val scanlator: String?,
     @SerialName("date_added")
-    val date: String? = null,
+    val date: String?,
     val source: String = "user",
-    val language: String? = null,
+    val language: String?,
     val groups: List<Group> = emptyList(),
 )
 
@@ -350,7 +349,7 @@ class TagCategory(
 @Serializable
 class TagItem(
     val name: String,
-    val weight: String? = null,
+    val weight: String?,
     @SerialName("is_adult")
     val isAdult: Boolean = false,
 )
@@ -369,13 +368,13 @@ class FacetsData(
 @Serializable
 class FacetItem(
     val key: String,
-    val count: Int? = null,
+    val count: Int?,
 )
 
 @Serializable
 class FacetTagItem(
     val key: String,
-    val count: Int? = null,
+    val count: Int?,
     @SerialName("is_adult")
     val isAdult: Boolean = false,
 )
