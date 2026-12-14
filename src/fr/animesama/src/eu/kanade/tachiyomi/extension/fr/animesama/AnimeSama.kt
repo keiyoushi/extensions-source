@@ -72,10 +72,7 @@ abstract class AnimeSama : KeiSource() {
 
         if (numberOfScans == 0) return null
 
-        return SManga.create().apply {
-            populateMangaDetails(document)
-            setUrlWithoutDomain(document.baseUri())
-        }
+        return parseDetails(document)
     }
 
     // ========================= Details =========================
@@ -89,25 +86,24 @@ abstract class AnimeSama : KeiSource() {
         val url = response.request.url
         val document = response.asJsoup()
 
-        manga.populateMangaDetails(document)
-
         return SMangaUpdate(
-            manga,
+            parseDetails(document),
             if (fetchChapters) fetchChapterList(url, document) else chapters,
         )
     }
 
-    private fun SManga.populateMangaDetails(document: Document) {
-        description = document.selectFirst("p#synopsisText")?.text()
+    private fun parseDetails(document: Document): SManga {
+        val info = document.select("dl.oe-infos")
 
-        genres = document.select(".genre-pill")
-            .takeIf { it.isNotEmpty() }
-            ?.map { it.text() }.orEmpty()
-
-        title = document.selectFirst("h1#titreOeuvre")!!.text()
-        thumbnailUrl = document.selectFirst(".oe-affiche img")?.absUrl("src")
-        author = document.selectFirst("dl.oe-infos dt:contains(Auteur) + dd")?.text()
-        status = parseStatus(document.selectFirst("dl.oe-infos dt:contains(Statut) + dd")?.text())
+        return SManga(
+            url = document.baseUri().toHttpUrl().encodedPath,
+            title = document.selectFirst("h1#titreOeuvre")!!.text(),
+            description = document.selectFirst("p#synopsisText")?.text(),
+            genres = document.select(".genre-pill").map { it.text() },
+            thumbnailUrl = document.selectFirst(".oe-affiche img")?.absUrl("src"),
+            author = info.selectFirst("dt:contains(Auteur) + dd")?.text(),
+            status = parseStatus(info.selectFirst("dt:contains(Statut) + dd")?.text()),
+        )
     }
 
     private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase()) {
@@ -245,12 +241,14 @@ abstract class AnimeSama : KeiSource() {
     // ========================= Utilities =========================
     private fun parseMangasPage(document: Document, containerSelector: String, urlSuffixToRemove: String = ""): MangasPage {
         val mangas = document.select(containerSelector).map {
-            SManga.create().apply {
-                title = it.selectFirst(".as-carte-titre")!!.text()
-                val url = it.selectFirst("a")!!.absUrl("href")
-                setUrlWithoutDomain(if (urlSuffixToRemove.isNotEmpty()) url.removeSuffix(urlSuffixToRemove) else url)
-                thumbnailUrl = it.selectFirst("img")?.absUrl("src")
-            }
+            SManga(
+                title = it.selectFirst(".as-carte-titre")!!.text(),
+
+                url = it.selectFirst("a")!!.absUrl("href").toHttpUrl().encodedPath
+                    .removeSuffix(urlSuffixToRemove),
+
+                thumbnailUrl = it.selectFirst("img")?.absUrl("src"),
+            )
         }
         val hasNextPage = document.selectFirst("#list_pagination .pagi-actuelle + a") != null
         return MangasPage(mangas, hasNextPage)
@@ -263,10 +261,17 @@ abstract class AnimeSama : KeiSource() {
 
     private fun Document.getWorkTitle(): String = selectFirst("#titreOeuvre")?.textNodes()?.firstOrNull()?.wholeText ?: ""
 
-    private fun createChapter(chapterName: String, id: Int, title: String, scanlatorGroup: String, chapterUrl: HttpUrl): SChapter = SChapter.create().apply {
-        name = "Chapitre $chapterName"
-        setUrlWithoutDomain(chapterUrl.newBuilder().addQueryParameter("id", id.toString()).addQueryParameter("title", title).build().toString())
-        scanlators = listOf(scanlatorGroup)
+    private fun createChapter(chapterName: String, id: Int, title: String, scanlatorGroup: String, chapterUrl: HttpUrl) = SChapter(
+        name = "Chapitre $chapterName",
+        url = "",
+        scanlators = listOf(scanlatorGroup),
+    ).apply {
+        setUrlWithoutDomain(
+            chapterUrl.newBuilder()
+                .addQueryParameter("id", id.toString())
+                .addQueryParameter("title", title)
+                .build().toString(),
+        )
     }
 
     companion object {
