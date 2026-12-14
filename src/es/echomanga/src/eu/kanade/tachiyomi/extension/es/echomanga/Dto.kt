@@ -5,6 +5,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 @Serializable
@@ -80,7 +81,7 @@ class ChapterDto(
 ) {
     fun toSChapter(mangaSlug: String): SChapter {
         val vipDate = Instant.tryParse(this@ChapterDto.vipUntil)
-        val currentDate = System.currentTimeMillis()
+        val currentDate = Clock.System.now().toEpochMilliseconds()
         val lock = if (vipDate > currentDate) "🔒 " else ""
         return SChapter(
             url = "$mangaSlug/$slug",
