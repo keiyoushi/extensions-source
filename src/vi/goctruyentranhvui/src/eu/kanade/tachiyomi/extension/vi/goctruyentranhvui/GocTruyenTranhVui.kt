@@ -177,7 +177,7 @@ abstract class GocTruyenTranhVui :
             ?: throw Exception("Không tìm thấy ID truyện")
         val nameEn = script?.let { COMIC_NAME_EN_REGEX.find(it)?.groupValues?.get(1) }
             ?: requestUrl.pathSegments.getOrNull(1)
-            ?: throw Exception("Không tìm thấy tên truyện")
+            ?: throw Exception("Không tìm thấy Slug truyện")
 
         return SManga(
             url = "$id:$nameEn",
