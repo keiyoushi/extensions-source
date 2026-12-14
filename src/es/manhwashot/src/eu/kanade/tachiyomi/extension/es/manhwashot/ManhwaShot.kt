@@ -14,10 +14,12 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.decodeHex
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.xor
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -25,6 +27,7 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import org.jsoup.nodes.Document
 
 @Source
 abstract class ManhwaShot :
@@ -37,9 +40,10 @@ abstract class ManhwaShot :
         addInterceptor(::decryptPage)
     }
 
+    private fun Document.getInitialData(): String = this.selectFirst("script#initial-data")!!.data()
+
     override suspend fun getPopularMangaList(page: Int): MangasPage {
-        val document = client.get("$baseUrl/ranking/", Fetch.DOCUMENT).asJsoup()
-        val jsonData = document.selectFirst("script#initial-data")!!.data()
+        val jsonData = client.get("$baseUrl/ranking/", Fetch.DOCUMENT).asJsoup().getInitialData()
         val mangas = jsonData.parseAs<RankingDto>().items.map { it.toSManga() }
         return MangasPage(mangas, false)
     }
@@ -78,30 +82,21 @@ abstract class ManhwaShot :
         return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override fun getMangaUrl(manga: SManga) = "$baseUrl/manga/${manga.url}/"
-
     override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        val jsonData = document.selectFirst("script#initial-data")!!.data()
+        val jsonData = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup().getInitialData()
         val result = jsonData.parseAs<MangaDetailsDto>()
         if (!fetchChapters) return SMangaUpdate(result.toSMangaDetails(), chapters)
         val showLocked = preferences.getBoolean(PREF_SHOW_LOCKED, false)
         return SMangaUpdate(result.toSMangaDetails(), result.getChapters(showLocked))
     }
 
-    override fun getChapterUrl(chapter: SChapter): String {
-        val (mangaSlug, chapterNumber) = chapter.url.split("/", limit = 2)
-        return "$baseUrl/manga/$mangaSlug/capitulo-$chapterNumber/"
-    }
-
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val reader = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-            .selectFirst("script#initial-data")!!.data()
+        val reader = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup().getInitialData()
             .parseAs<ReaderDto>()
         if (!reader.allowed) return emptyList()
         return reader.toPages()
@@ -119,7 +114,7 @@ abstract class ManhwaShot :
     override val supportsFilterFetching = true
 
     override suspend fun fetchFilterData(): JsonElement = client.get("$baseUrl/explorar/", Fetch.DOCUMENT).asJsoup()
-        .selectFirst("script#initial-data")!!.data()
+        .getInitialData()
         .parseAs<ExplorePageDto>()
         .genreList.mapNotNull {
             if (it.name == null || it.slug == null) {
@@ -144,8 +139,7 @@ abstract class ManhwaShot :
             addPathSegment("")
             encodedQuery(url.encodedQuery)
         }.build()
-        val document = client.get(pageUrl, Fetch.DOCUMENT).asJsoup()
-        val jsonData = document.selectFirst("script#initial-data")!!.data()
+        val jsonData = client.get(pageUrl, Fetch.DOCUMENT).asJsoup().getInitialData()
         val result = jsonData.parseAs<LibraryDto>()
         val mangas = result.items.map { it.toSManga() }
         return MangasPage(mangas, result.hasNextPage())
@@ -156,29 +150,18 @@ abstract class ManhwaShot :
         val response = chain.proceed(request)
 
         val hexKey = request.url.fragment
-            ?.substringAfter("pgKey=", "")
-            ?.takeIf { it.isNotEmpty() }
+            ?.takeIf { it.isNotBlank() }
             ?: return response
 
         if (response.header("x-pg-enc") != "1") return response
 
-        if (hexKey.length < 2 || hexKey.length % 2 != 0) return response
-
-        val key = runCatching {
-            ByteArray(hexKey.length / 2) { i ->
-                hexKey.substring(i * 2, i * 2 + 2).toInt(16).toByte()
-            }
-        }.getOrNull() ?: return response
+        val key = runCatching { hexKey.decodeHex() }.getOrNull() ?: return response
 
         val body = response.body
-        val bytes = body.bytes()
-
-        for (i in bytes.indices) {
-            bytes[i] = (bytes[i].toInt() xor key[i % key.size].toInt()).toByte()
-        }
+        val decrypted = body.bytes().xor(key)
 
         return response.newBuilder()
-            .body(bytes.toResponseBody(body.contentType()))
+            .body(decrypted.toResponseBody(body.contentType()))
             .build()
     }
 

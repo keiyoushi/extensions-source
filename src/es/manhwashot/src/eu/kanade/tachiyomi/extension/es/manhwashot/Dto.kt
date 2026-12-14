@@ -19,7 +19,7 @@ class SimpleMangaDto(
     private val title: String,
 ) {
     fun toSManga() = SManga(
-        url = slug,
+        url = "/manga/$slug/",
         thumbnailUrl = cover,
         title = this@SimpleMangaDto.title,
     )
@@ -55,7 +55,7 @@ class MangaDetailsDto(
     private val rating: RatingDto,
 ) {
     fun toSMangaDetails() = SManga(
-        url = manga.slug,
+        url = "/manga/${manga.slug}/",
         thumbnailUrl = manga.cover,
         title = manga.title,
         genres = buildList {
@@ -83,7 +83,7 @@ class MangaDetailsDto(
         val level = chLevels[key]
         if (!showLocked && level != null) return@mapNotNull null
         SChapter(
-            url = "${manga.slug}/$key",
+            url = "/manga/${manga.slug}/capitulo-$key",
             chapterNumber = chapter,
             dateUpload = (chDates[key] ?: 0L) * 1000L, // Dates are in seconds
             name = when (level) {
@@ -120,6 +120,6 @@ class ReaderDto(
     val pgKey: String? = null,
 ) {
     fun toPages() = (images.ifEmpty { pgUrls }).mapIndexed { index, url ->
-        Page(index, imageUrl = if (images.isEmpty()) "$url#pgKey=$pgKey" else url)
+        Page(index, imageUrl = if (images.isEmpty()) "$url#$pgKey" else url)
     }
 }

@@ -12,7 +12,6 @@ keiyoushi {
     source {
         lang = "es"
         baseUrl = "https://manhwashot.lat"
-        versionId = 2
     }
 
     deeplink {
