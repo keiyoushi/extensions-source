@@ -344,7 +344,7 @@ plugins {
 
 keiyoushi {
     name = "Example" // Replace with your actual source name
-    versionCode = 1
+    versionCode = 0
     contentWarning = ContentWarning.NSFW // Options: ContentWarning.SAFE, ContentWarning.MIXED, ContentWarning.NSFW
 
     source {
@@ -360,7 +360,7 @@ At least one `source {}` block is required for every extension.
 | Field            | Description                                                                                                                                                                                                                               |
 |------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `name`           | The name of the extension. Should be romanized if site name is not in English.                                                                                                                                                            |
-| `versionCode`    | The extension version code. This must be a positive integer and incremented with any change to the code. Do not bump for changes that do not affect users, such as changing a private function to a public function.                      |
+| `versionCode`    | The extension version code. New extensions start at `0`; increment it with any change to the code. Do not increment it for changes that do not affect users, such as changing a private function to a public function.                    |
 | `contentWarning` | Content safety classification. Must be set explicitly to one of `ContentWarning.SAFE`, `ContentWarning.MIXED`, or `ContentWarning.NSFW`.                                                                                                  |
 | `theme`          | Name of a multi-source theme from `lib-multisrc/` to inherit from (e.g. `"madara"`). When set, the extension's version code is `theme.baseVersionCode + versionCode`.                                                                     |
 | `pkgName`        | Overrides the application ID suffix (defaults to `<lang>.<source dir>` derived from the module path). Only needed when moving a module to a different directory - see [Moving a source to a different directory](#moving-a-source-to-a-different-directory). |
@@ -368,7 +368,7 @@ At least one `source {}` block is required for every extension.
 | `deeplink {}`    | Declares a URL deeplink intent filter. See [URL intent filter](#url-intent-filter).                                                                                                                                                       |
 
 The extension's version name is generated automatically by concatenating the extension library version (`1.6`) and the calculated version code.
-With the example used above, the version would be `1.6.1`.
+With the example used above, the version would be `1.6.0`.
 
 ### Source declaration
 
@@ -398,7 +398,7 @@ Add one or more `source {}` blocks inside `keiyoushi {}`:
 ```kotlin
 keiyoushi {
     name = "My Source"
-    versionCode = 1
+    versionCode = 0
     contentWarning = ContentWarning.SAFE
 
     source {
@@ -493,7 +493,7 @@ To expose multiple sources (previously done with `SourceFactory`), add multiple 
 ```kotlin
 keiyoushi {
     name = "Example"
-    versionCode = 1
+    versionCode = 0
     contentWarning = ContentWarning.SAFE
 
     source {
@@ -1964,7 +1964,7 @@ When no `host()` is specified in a theme `deeplink {}` block, the host is resolv
 
 | Field             | Description                                                                                                                                                                                                                                                              |
 |-------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `baseVersionCode` | The theme's base version code. This must be a positive integer and **incremented** whenever a change is made to the theme implementation that affects the extensions.                                                                                                    |
+| `baseVersionCode` | The theme's base version code. This must be a positive integer and **incremented** whenever a change is made to the theme implementation that affects the extensions. This increments the version of every extension using the theme.                                    |
 | `deeplink {}`     | Declares URL deeplink patterns inherited by all extensions using this theme. See [URL intent filter](#url-intent-filter).                                                                                                                                                |
 
 #### Theme main class
@@ -1996,7 +1996,7 @@ To use a theme in your extension, follow the regular extension creation steps an
 keiyoushi {
     name = "Example" // Replace with your actual source name
     theme = "example" // Replace with your actual theme name
-    versionCode = 1
+    versionCode = 0
     contentWarning = ContentWarning.NSFW
 
     source {
@@ -2020,6 +2020,8 @@ abstract class MySource : ExampleTheme() { // Replace 'ExampleTheme' with your t
 ```
 
 The final extension version code is automatically calculated during the build as `theme.baseVersionCode + versionCode`.
+
+Incrementing the theme's `baseVersionCode` therefore increments the version of every extension using it. An extension changed in the same PR as its theme only needs the theme's `baseVersionCode` incremented; leave its own `versionCode` as is.
 
 Because themes are provided as libraries, your extension's main class inherits directly from the theme's base class.
 
