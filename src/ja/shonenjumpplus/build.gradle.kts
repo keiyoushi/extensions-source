@@ -14,4 +14,8 @@ keiyoushi {
         lang = "ja"
         baseUrl = "https://shonenjumpplus.com"
     }
+
+    deeplink {
+        path("/magazine/..*")
+    }
 }
