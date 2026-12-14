@@ -126,11 +126,9 @@ abstract class DeDe : KeiSource() {
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        val pageTitle = document.selectFirst(".if-desc__title h1")?.text()?.trim().orEmpty()
-        val updatedManga = parseMangaDetails(document, manga)
         return SMangaUpdate(
-            manga = updatedManga,
-            chapters = parseChapterList(document, pageTitle),
+            manga = parseMangaDetails(document, manga),
+            chapters = parseChapterList(document),
         )
     }
 
@@ -186,28 +184,16 @@ abstract class DeDe : KeiSource() {
         .firstOrNull { it.selectFirst(".h3-title")?.text() == title }
         ?.selectFirst(".if-left__desc")
 
-    private fun parseChapterList(document: Document, mangaTitle: String): List<SChapter> {
-        val chapters = document.select(".story-chapter__item").mapNotNull { item ->
-            val link = item.selectFirst("a.story-chapter__link") ?: return@mapNotNull null
-            val date = item.children().lastOrNull { it.tagName() == "span" }?.text()
-            link.toChapter(mangaTitle, date)
-        }
-        if (chapters.size > 1) return chapters
-
-        val single = chapters.ifEmpty {
-            document.selectFirst("a.btn-read-story")?.let { listOf(it.toChapter(mangaTitle)) }.orEmpty()
-        }
-        return single.onEach { it.name = "Oneshot" }
+    private fun parseChapterList(document: Document): List<SChapter> = document.select(".story-chapter__item").mapNotNull { item ->
+        val link = item.selectFirst("a.story-chapter__link") ?: return@mapNotNull null
+        val date = item.children().lastOrNull { it.tagName() == "span" }?.text()
+        link.toChapter(date)
     }
 
-    private fun Element.toChapter(mangaTitle: String, date: String? = null): SChapter {
+    private fun Element.toChapter(date: String? = null): SChapter {
         val href = absUrl("href")
 
-        val rawName = (attrOrNull("title") ?: textOrNull().orEmpty()).trim()
-        val stripped = rawName.removePrefix(mangaTitle).trim()
-        val name = stripped.ifEmpty { rawName.takeUnless { it.equals(mangaTitle, ignoreCase = true) } ?: "Oneshot" }
-
-        return SChapter(url = href, name = name).apply {
+        return SChapter(url = href, name = attr("title").trim()).apply {
             setUrlWithoutDomain(href)
             dateUpload = chapterDateFormat.tryParseDate(date, ZoneId.of("Asia/Ho_Chi_Minh"))
         }
@@ -235,7 +221,7 @@ abstract class DeDe : KeiSource() {
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
         return document.select(".chapter-content img")
-            .map { it.absUrl("src") }
+            .map { it.absUrl("data-src").ifEmpty { it.absUrl("src") } }
             .mapIndexed { index, url -> Page(index, imageUrl = url) }
     }
 }
