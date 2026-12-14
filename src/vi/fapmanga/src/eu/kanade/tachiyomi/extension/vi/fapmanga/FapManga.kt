@@ -32,8 +32,6 @@ import org.jsoup.nodes.Element
 abstract class FapManga : KeiSource() {
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3)
 
-    // ============================== Popular ===============================
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(listingUrl(page, sort = "popular"))
 
     private fun listingUrl(page: Int, sort: String? = null): HttpUrl = baseUrl.toHttpUrl().newBuilder()
@@ -67,11 +65,7 @@ abstract class FapManga : KeiSource() {
 
     private fun String.withoutQuery(): String? = toHttpUrlOrNull()?.newBuilder()?.query(null)?.build()?.toString()
 
-    // ============================== Latest ================================
-
     override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(listingUrl(page))
-
-    // ============================== Search ================================
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val genre = filters.firstInstanceOrNull<GenreFilter>()?.selectedSlug
@@ -95,8 +89,6 @@ abstract class FapManga : KeiSource() {
         .addPathSegment(slug)
         .apply { if (page > 1) addQueryParameter("page", page.toString()) }
         .build()
-
-    // ============================== Filters ===============================
 
     override val supportsFilterFetching get() = true
 
@@ -132,8 +124,6 @@ abstract class FapManga : KeiSource() {
 
         val selectedSlug: String? get() = slugs.getOrNull(state - 1)
     }
-
-    // ============================== Details ===============================
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
@@ -176,15 +166,11 @@ abstract class FapManga : KeiSource() {
         SChapter(url = href.toHttpUrl().encodedPath, name = if (name == "Đọc ngay") "Oneshot" else name)
     }
 
-    // ============================== Related ===============================
-
     override val supportsRelatedMangas get() = true
 
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = fetchMangaDocument(manga.url)
         .select(".card-grid article.manga-card")
         .mapNotNull { it.toSManga() }
-
-    // ============================== Pages =================================
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT)
         .asJsoup()
