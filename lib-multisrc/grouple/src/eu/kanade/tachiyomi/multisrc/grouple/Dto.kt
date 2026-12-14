@@ -14,18 +14,18 @@ class SearchResponse(
     @Serializable
     class SearchResponseDetails(
         private val name: String,
-        private val picUrl: String? = null,
+        private val picUrl: String?,
         private val elementId: ElementInfo,
     ) {
         @Serializable
         class ElementInfo(
             val linkName: String,
         )
-        fun toSManga() = SManga.create().apply {
-            title = name
-            thumbnailUrl = picUrl
-            url = "/${elementId.linkName}" // old url compatibility
-        }
+        fun toSManga() = SManga(
+            title = name,
+            thumbnailUrl = picUrl,
+            url = "/${elementId.linkName}", // old url compatibility
+        )
     }
     val hasNextPage: Boolean get() = offset + limit < total
 }
@@ -42,13 +42,13 @@ class FiltersData(
     val limitation: List<Pair<String, String>>? = emptyList(),
     val another: List<Pair<String, String>>? = emptyList(),
     val tags: List<Pair<String, String>>? = emptyList(),
-    val years: YearsData? = null,
+    val years: YearsData?,
 )
 
 @Serializable
 class YearsData(
-    val min: Int? = null,
-    val max: Int? = null,
+    val min: Int?,
+    val max: Int?,
 )
 
 @Serializable
