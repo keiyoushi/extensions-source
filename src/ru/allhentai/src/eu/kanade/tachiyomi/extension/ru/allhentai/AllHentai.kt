@@ -5,7 +5,6 @@ import keiyoushi.annotation.Source
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import org.jsoup.nodes.Document
 
 @Source
 abstract class AllHentai : GroupLe() {
@@ -17,16 +16,6 @@ abstract class AllHentai : GroupLe() {
     }
     override val authApiUrl: String get() = "https://z.qawa.org"
 
-    override fun authGuard(document: Document) {
-        document.select("script:containsData(UI.ViewContext)").joinToString().let {
-            if (it.contains("useContext('blockedForAnonymous") && document.selectFirst(".user-avatar") == null) {
-                throw Exception("Для просмотра контента необходима авторизация через WebView\uD83C\uDF0E")
-            }
-        }
-    }
-
-    // =========================== Manga ============================
-    override val tagsSelector: String = ".cr-tags .cr-tags__item:not(.cr-tags__item--misc) span:not(.text-secondary)"
     override val descriptionSelector: String = ".cr-description__content"
     override suspend fun getMangaUpdate(
         manga: SManga,

@@ -33,25 +33,18 @@ abstract class DouDouDoujin : KeiSource() {
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
-    // The list goes by cursor and the site has no search: follow the cursor to the end and filter here
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val genre = filters.firstInstanceOrNull<GenreFilter>()?.id
-        val series = mutableListOf<SeriesDto>()
-        var cursor: String? = null
-        do {
-            val url = baseUrl.toHttpUrl().newBuilder()
-                .addPathSegment("series.data")
-                .apply {
-                    genre?.let { addQueryParameter("genre", it) }
-                    cursor?.let { addQueryParameter("after", it) }
-                }
-                .build()
-            val list = fetchData<SeriesListDto>(url).series
-            series += list.items
-            cursor = list.next
-        } while (cursor != null)
+        val url = baseUrl.toHttpUrl().newBuilder()
+            .addPathSegment("series.data")
+            .addQueryParameter("page", page.toString())
+            .apply {
+                query.trim().takeIf { it.isNotEmpty() }?.let { addQueryParameter("q", it) }
+                filters.firstInstanceOrNull<GenreFilter>()?.id?.let { addQueryParameter("genre", it) }
+            }
+            .build()
+        val list = fetchData<SeriesListDto>(url)
 
-        return MangasPage(series.filter { it.matches(query.trim()) }.map { it.toSManga() }, false)
+        return MangasPage(list.series.items.map { it.toSManga() }, list.page < list.totalPages)
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {

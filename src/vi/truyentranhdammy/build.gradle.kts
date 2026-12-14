@@ -6,13 +6,13 @@ plugins {
 
 keiyoushi {
     name = "Truyen tranh dam my"
-    versionCode = 3
+    versionCode = 4
     contentWarning = ContentWarning.NSFW
     theme = "madara"
 
     source {
         name = "Truyện tranh đam mỹ"
         lang = "vi"
-        baseUrl = "https://truyentranhdammyy.site"
+        baseUrl = "https://truyentranhdammy.site"
     }
 }

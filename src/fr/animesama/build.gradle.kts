@@ -6,16 +6,15 @@ plugins {
 
 keiyoushi {
     name = "AnimeSama"
-    versionCode = 3
+    versionCode = 4
     contentWarning = ContentWarning.SAFE
 
     source {
         lang = "fr"
-        baseUrl = "https://anime-sama.to"
+        baseUrl = "https://anime-sama.tv"
     }
 
     deeplink {
-        host("anime-sama.to")
         path("/catalogue/..*")
     }
 }

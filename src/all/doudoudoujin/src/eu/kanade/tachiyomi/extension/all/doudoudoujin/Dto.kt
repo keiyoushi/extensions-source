@@ -9,13 +9,14 @@ import java.util.Locale
 import kotlin.time.Instant
 
 @Serializable
-class SeriesListDto(val series: SeriesPageDto)
+class SeriesListDto(
+    val series: SeriesPageDto,
+    val page: Int,
+    val totalPages: Int,
+)
 
 @Serializable
-class SeriesPageDto(
-    val items: List<SeriesDto>,
-    val next: String? = null,
-)
+class SeriesPageDto(val items: List<SeriesDto>)
 
 @Serializable
 class SeriesDto(
@@ -27,8 +28,6 @@ class SeriesDto(
     private val thumbnailUrl: String? = null,
     private val genres: List<GenreDto> = emptyList(),
 ) {
-    fun matches(query: String) = title.contains(query, ignoreCase = true) || author?.contains(query, ignoreCase = true) == true
-
     fun toSManga() = SManga.create().apply {
         url = "/series/$slug"
         title = this@SeriesDto.title
