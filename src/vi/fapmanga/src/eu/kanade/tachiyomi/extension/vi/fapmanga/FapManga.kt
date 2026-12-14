@@ -61,9 +61,11 @@ abstract class FapManga : KeiSource() {
         return SManga(
             url = slug,
             title = title,
-            thumbnailUrl = selectFirst("img")?.attrOrNull("abs:src"),
+            thumbnailUrl = selectFirst("img")?.attrOrNull("abs:src")?.withoutQuery(),
         )
     }
+
+    private fun String.withoutQuery(): String? = toHttpUrlOrNull()?.newBuilder()?.query(null)?.build()?.toString()
 
     // ============================== Latest ================================
 
@@ -141,7 +143,7 @@ abstract class FapManga : KeiSource() {
 
         val slug = segments[1].takeIf { it.isNotBlank() } ?: return null
 
-        return fetchMangaDocument(slug).toMangaDetails(slug)
+        return fetchMangaDocument(slug).toMangaDetails(slug).apply { initialized = true }
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/truyen-hentai/${manga.url}"
@@ -162,22 +164,17 @@ abstract class FapManga : KeiSource() {
     private fun Document.toMangaDetails(slug: String): SManga = SManga(
         url = slug,
         title = selectFirst(".manga-hero-info h1")?.textOrNull() ?: throw IllegalStateException("Title not found for $slug"),
-        thumbnailUrl = selectFirst(".manga-hero-cover img")?.attrOrNull("abs:src"),
+        thumbnailUrl = selectFirst(".manga-hero-cover img")?.attrOrNull("abs:src")?.withoutQuery(),
         description = selectFirst(".manga-hero-desc")?.toMarkdown(),
+        genres = select(".manga-hero-tags a").map { it.text() },
     )
 
     private fun Document.toChapterList(): List<SChapter> = select("#chapterList .chapter-list-item").mapNotNull { element ->
         val href = element.absUrl("href").takeIf { it.isNotBlank() } ?: return@mapNotNull null
         val name = element.selectFirst(".chapter-list-title")?.textOrNull() ?: return@mapNotNull null
 
-        SChapter(url = href, name = if (name == "Đọc ngay") "Oneshot" else name).apply {
-            setUrlWithoutDomain(href)
-        }
+        SChapter(url = href.toHttpUrl().encodedPath, name = if (name == "Đọc ngay") "Oneshot" else name)
     }
-
-    // ============================== Chapters ==============================
-
-    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl${chapter.url}"
 
     // ============================== Related ===============================
 
@@ -189,12 +186,11 @@ abstract class FapManga : KeiSource() {
 
     // ============================== Pages =================================
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> = client.get("$baseUrl${chapter.url}", Fetch.DOCUMENT)
+    override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT)
         .asJsoup()
         .select("#reader img")
         .mapIndexedNotNull { index, image ->
-            val imageUrl = image.absUrl("src").toHttpUrlOrNull()?.newBuilder()?.query(null)?.build()?.toString()
-            imageUrl?.let { Page(index, imageUrl = it) }
+            image.absUrl("src").withoutQuery()?.let { Page(index, imageUrl = it) }
         }
 }
 
