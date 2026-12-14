@@ -91,9 +91,7 @@ abstract class EchoManga : KeiSource() {
         val chapterUrl = getChapterUrl(chapter)
 
         return runWebView(timeout = 2.minutes) {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            userAgent = headers["User-Agent"] ?: ""
+            userAgent = headers["User-Agent"]!!
 
             webMessageBridge(interfaceName) { message ->
                 when {

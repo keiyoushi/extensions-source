@@ -3,10 +3,9 @@ package eu.kanade.tachiyomi.extension.es.echomanga
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
-import keiyoushi.utils.tryParseDate
+import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import kotlin.time.Instant
 
 @Serializable
 class LibraryDto(
@@ -71,8 +70,6 @@ class ScanDto(
     val name: String,
 )
 
-val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
-
 @Serializable
 class ChapterDto(
     val slug: String,
@@ -82,13 +79,13 @@ class ChapterDto(
     val chapterNumber: Float,
 ) {
     fun toSChapter(mangaSlug: String): SChapter {
-        val vipDate = dateFormat.tryParseDate(this@ChapterDto.vipUntil, ZoneId.of("UTC"))
+        val vipDate = Instant.tryParse(this@ChapterDto.vipUntil)
         val currentDate = System.currentTimeMillis()
         val lock = if (vipDate > currentDate) "🔒 " else ""
         return SChapter(
             url = "$mangaSlug/$slug",
             name = lock + this@ChapterDto.name,
-            dateUpload = dateFormat.tryParseDate(this@ChapterDto.date, ZoneId.of("UTC")),
+            dateUpload = Instant.tryParse(this@ChapterDto.date),
             chapterNumber = this@ChapterDto.chapterNumber,
         )
     }
