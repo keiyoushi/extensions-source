@@ -83,7 +83,7 @@ class MangaDetailsDto(
         val level = chLevels[key]
         if (!showLocked && level != null) return@mapNotNull null
         SChapter(
-            url = "/manga/${manga.slug}/capitulo-$key",
+            url = "/manga/${manga.slug}/capitulo-$key/",
             chapterNumber = chapter,
             dateUpload = (chDates[key] ?: 0L) * 1000L, // Dates are in seconds
             name = when (level) {
