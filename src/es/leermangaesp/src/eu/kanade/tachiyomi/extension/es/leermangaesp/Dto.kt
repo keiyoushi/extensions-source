@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.extension.es.leermangaesp
 import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import okhttp3.HttpUrl
 
 @Serializable
 class MangaListDto(
@@ -16,35 +15,16 @@ class MangaListDto(
 class MangaDto(
     private val slug: String,
     private val titulo: String,
-    private val portada: String? = null,
+    private val portada: String?,
+    private val tipo: String?,
+    private val demografia: String?,
+    private val generos: List<String>?,
+    @SerialName("fecha_publicacion") val fechaPublicacion: String?,
 ) {
-    fun toSManga(imageBaseUrl: HttpUrl): SManga? = buildSManga(slug, titulo, portada, imageBaseUrl)
-}
-
-@Serializable
-class HomeGridMangaDto(
-    private val slug: String,
-    private val titulo: String,
-    private val portada: String? = null,
-    @SerialName("fecha_publicacion") val fechaPublicacion: String? = null,
-) {
-    fun toSManga(imageBaseUrl: HttpUrl): SManga? = buildSManga(slug, titulo, portada, imageBaseUrl)
-}
-
-private fun buildSManga(slug: String, titulo: String, portada: String?, imageBaseUrl: HttpUrl): SManga? {
-    if (titulo.isBlank()) return null
-
-    return SManga.create().apply {
-        url = slug
-        title = titulo
-        thumbnailUrl = portada
-            ?.removePrefix("/")
-            ?.takeIf(String::isNotBlank)
-            ?.let { relPath ->
-                imageBaseUrl.newBuilder()
-                    .addPathSegments(relPath)
-                    .build()
-                    .toString()
-            }
-    }
+    fun toSManga(imageBaseUrl: String) = SManga(
+        url = slug,
+        title = titulo,
+        thumbnailUrl = portada?.let { "$imageBaseUrl/$it" },
+        genres = listOfNotNull(tipo, demografia) + generos.orEmpty(),
+    )
 }
