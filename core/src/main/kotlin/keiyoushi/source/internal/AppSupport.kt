@@ -13,6 +13,7 @@ internal object AppSupport {
     var chapterThumbnail = LibSChapter::class.java.has("getThumbnail")
     var chapterMusic = LibSChapter::class.java.has("getHasMusic")
     var pageMusic = LibPage::class.java.has("getMusicKey")
+    var readingMode = LibSManga::class.java.has("getReadingMode")
 
     // Setters: pre-1.7 Mihon's SManga has a getGenres() helper of its own
     var genres = LibSManga::class.java.has("setGenres", List::class.java)

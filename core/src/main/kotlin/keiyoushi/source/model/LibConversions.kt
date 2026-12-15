@@ -22,6 +22,7 @@ internal fun SManga.toLib(): LibSManga = LibSManga.create().also {
     } else {
         it.genre = genres.joinToString().ifEmpty { null }
     }
+    if (AppSupport.readingMode) it.readingMode = readingMode?.toLib()
     it.update_strategy = updateStrategy.toLib()
     it.memo = memo
     it.initialized = initialized
@@ -36,6 +37,7 @@ internal fun LibSManga.toCore(): SManga = SManga(
     status = status.toCoreStatus(),
     description = description,
     genres = if (AppSupport.genres) genres else genre.splitList(),
+    readingMode = if (AppSupport.readingMode) readingMode?.toCore() else null,
     updateStrategy = update_strategy.toCore(),
     memo = memo,
     initialized = initialized,
@@ -86,6 +88,11 @@ private fun String?.splitList(): List<String> = this?.split(", ")?.map { it.trim
 private fun SChapter.Thumbnail.toLib(): LibSChapter.Thumbnail = LibSChapter.Thumbnail(url, aspectRatio)
 
 private fun LibSChapter.Thumbnail.toCore(): SChapter.Thumbnail = SChapter.Thumbnail(url, aspectRatio)
+
+// By name, so a mode a newer app adds reads back as null
+private fun SManga.ReadingMode.toLib(): LibSManga.ReadingMode = LibSManga.ReadingMode.valueOf(name)
+
+private fun LibSManga.ReadingMode.toCore(): SManga.ReadingMode? = SManga.ReadingMode.entries.find { it.name == name }
 
 private fun UpdateStrategy.toLib(): LibUpdateStrategy = when (this) {
     UpdateStrategy.ALWAYS_UPDATE -> LibUpdateStrategy.ALWAYS_UPDATE
