@@ -1708,6 +1708,10 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
   `SChapter.Thumbnail(url, aspectRatio)`, where `aspectRatio` is the image's width divided by its height
   (defaults to `1.0`). Apps without tachiyomix 1.7 don't show it.
 
+- If a chapter needs unlocking before it can be read (payment, waiting, login), set `SChapter.contentAccess` to
+  `Locked`, or `Scheduled(unlockAt)` when it unlocks on its own at a known time; `Unlocked` for one the user has
+  unlocked. Don't add 🔒 to the name: apps without tachiyomix 1.7 show `🔒 ` before the chapter name instead.
+
 - `getChapterUrl` is called when the user taps "Open in WebView" in the reader. Like `getMangaUrl`,
   it defaults to `baseUrl + chapter.url`; override it only when that doesn't resolve to the chapter's
   page on the website.
