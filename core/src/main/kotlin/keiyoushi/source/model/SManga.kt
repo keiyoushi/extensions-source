@@ -10,6 +10,7 @@ class SManga(
     var url: String,
     var title: String,
     var thumbnailUrl: String? = null,
+    var banner: String? = null,
     var artist: String? = null,
     var author: String? = null,
     var status: Status = Status.UNKNOWN,
