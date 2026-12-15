@@ -10,10 +10,10 @@ class SortFilter :
     UriPartFilter(
         "Sort By",
         arrayOf(
-            Pair("Rating", "rating"),
-            Pair("Latest", "created"),
-            Pair("Views", "views"),
-            Pair("Title", "title"),
+            "Rating" to "rating",
+            "Latest" to "created",
+            "Views" to "views",
+            "Title" to "title",
         ),
     )
 
@@ -21,14 +21,14 @@ class GenreFilter :
     UriPartFilter(
         "Genre",
         arrayOf(
-            Pair("All", "all"),
-            Pair("Action", "action"),
-            Pair("Adventure", "adventure"),
-            Pair("Comedy", "comedy"),
-            Pair("Drama", "drama"),
-            Pair("Ecchi", "ecchi"),
-            Pair("Fantasy", "fantasy"),
-            Pair("Isekai", "isekai"),
-            Pair("Romance", "romance"),
+            "All" to "all",
+            "Action" to "action",
+            "Adventure" to "adventure",
+            "Comedy" to "comedy",
+            "Drama" to "drama",
+            "Ecchi" to "ecchi",
+            "Fantasy" to "fantasy",
+            "Isekai" to "isekai",
+            "Romance" to "romance",
         ),
     )
