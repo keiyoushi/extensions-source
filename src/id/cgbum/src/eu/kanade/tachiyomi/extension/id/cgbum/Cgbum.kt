@@ -176,7 +176,6 @@ abstract class Cgbum : KeiSource() {
         response.grant?.let { grant = it.token }
 
         val images = response.resources?.let { decryptResources(it, readerAccess.page) }
-            ?: response.images
             ?: throw Exception("Gagal memuat gambar, coba lagi")
         return images.mapIndexed { index, url ->
             Page(index, imageUrl = url)
