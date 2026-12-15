@@ -1,6 +1,7 @@
 package keiyoushi.source.model
 
 import kotlinx.serialization.json.JsonObject
+import kotlin.time.Instant
 
 /**
  * A chapter as sources build it. [KeiSource][keiyoushi.source.KeiSource] hands it to the app as the lib's
@@ -15,6 +16,7 @@ class SChapter(
     var scanlators: List<String> = emptyList(),
     var dateUpload: Long = 0,
     var thumbnail: Thumbnail? = null,
+    var contentAccess: ContentAccess = ContentAccess.Open,
     var hasMusic: Boolean = false,
     var memo: JsonObject = JsonObject(emptyMap()),
 ) {
@@ -32,6 +34,21 @@ class SChapter(
      * @property aspectRatio width divided by height; the app clamps it between 0.5 and 2.
      */
     class Thumbnail(val url: String, val aspectRatio: Double = 1.0)
+
+    /** Whether the chapter can be read now. */
+    sealed interface ContentAccess {
+        /** Readable without unlocking. */
+        data object Open : ContentAccess
+
+        /** Unlocked by the user. */
+        data object Unlocked : ContentAccess
+
+        /** Needs unlocking before it can be read. */
+        data object Locked : ContentAccess
+
+        /** Locked, and unlocks on its own at [unlockAt]. */
+        data class Scheduled(val unlockAt: Instant) : ContentAccess
+    }
 
     companion object {
         @Deprecated("Use SChapter(url, name, ...), which requires the url and name")
