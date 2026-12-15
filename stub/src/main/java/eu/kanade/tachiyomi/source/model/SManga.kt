@@ -11,6 +11,16 @@ interface SManga {
 
     var thumbnail_url: String?
 
+    /**
+     * URL of the manga's banner image.
+     *
+     * Typically, a wide image shown in headers or detailed views.
+     * May be `null` if the source does not provide one.
+     *
+     * @since tachiyomix 1.7
+     */
+    var banner: String?
+
     var artist: String?
 
     var author: String?

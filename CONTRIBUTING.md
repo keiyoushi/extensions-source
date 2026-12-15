@@ -1665,6 +1665,7 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
       yourself: `KeiSource` always sets it to `true` on the returned manga.
   - `SManga.genres` is a list with one entry per genre or tag (`elements.map { it.text() }`, no `joinToString`).
   - `SManga.status` is an `SManga.Status` value, `SManga.Status.UNKNOWN` by default.
+  - If the source has a wide header image, set `SManga.banner` to its URL. Apps without tachiyomix 1.7 don't show it.
   - If the source states how its entries read, set `SManga.readingMode` (`RightToLeft`, `LeftToRight` or
     `LongStrip`). Leave it `null` when the source doesn't say. Apps without tachiyomix 1.7 ignore it.
   - Backups store nearly all known manga fields (author, genres, description, thumbnail, chapters,
