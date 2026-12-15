@@ -18,7 +18,9 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParse
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import okhttp3.CacheControl.Companion.FORCE_NETWORK
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
@@ -74,10 +76,10 @@ abstract class BlitzToons : KeiSource() {
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val chapterUrl = getChapterUrl(chapter)
-        val document = client.get(chapterUrl, Fetch.DOCUMENT).let { response ->
+        val document = client.get(chapterUrl, Fetch.DOCUMENT, cacheControl = FORCE_NETWORK).let { response ->
             if (response.header("x-cache-status") !in STALE_CACHE_STATUSES) return@let response
             response.close()
-            client.get(chapterUrl, Fetch.DOCUMENT)
+            client.get(chapterUrl, Fetch.DOCUMENT, cacheControl = FORCE_NETWORK)
         }.asJsoup()
         val pageToken = document.selectFirst("[data-block][data-pt]")!!.attr("data-pt")
         val key = readerKey(document.selectFirst("script[src*=/reader.js]")!!.absUrl("src"), chapterUrl)
@@ -160,13 +162,21 @@ abstract class BlitzToons : KeiSource() {
 
     private suspend fun readerKey(scriptUrl: String, chapterUrl: String): ByteArray = readerKeys.getOrPut(scriptUrl) {
         val script = client.get(scriptUrl, Fetch.SCRIPT.from(chapterUrl)).body.string()
-        HMAC_KEY_REGEX.findAll(script).single().groupValues[1].encodeToByteArray()
+        HMAC_KEY_REGEX.find(script)!!.groupValues[1]
+            .replace(KEY_CLEANUP_REGEX, "")
+            .encodeToByteArray()
     }
 
     private fun HttpUrl.isSiteUrl() = host.removePrefix("www.") == baseUrl.toHttpUrl().host
 
     companion object {
         private val STALE_CACHE_STATUSES = setOf("STALE", "UPDATING")
-        private val HMAC_KEY_REGEX = Regex(""""([A-Za-z0-9_-]{32})"""")
+
+        // ["...", "...", ...].join("")
+        private val HMAC_KEY_REGEX = Regex("""\[((?:"[^"]+"\s*,?\s*)+)]\.join\(["']{2}\)""")
+        private val KEY_CLEANUP_REGEX = Regex("""["\s,]""")
     }
 }
+
+@Serializable
+class PagesDto(val paginas: List<String>)
