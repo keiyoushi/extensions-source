@@ -33,6 +33,7 @@ import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Response
+import org.jsoup.nodes.Document
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -176,15 +177,33 @@ abstract class Manwa :
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        client.get("$baseUrl/static/images/pv.gif", Fetch.IMAGE, ensureSuccess = false).close()
-        val document = client.get(getChapterUrl(chapter) + preferences.getString(IMAGE_HOST_KEY, ""), Fetch.DOCUMENT).asJsoup()
-        val imageHosts = document.select(".img-hosts > a").map { ImageSourceInfo(it.text(), it.attr("href")) }
+        var document = client.get(getChapterUrl(chapter) + preferences.getString(IMAGE_HOST_KEY, ""), Fetch.DOCUMENT).asJsoup()
+        document.saveImageHosts()
+
+        val pages = mutableListOf<Page>()
+
+        while (true) {
+            document.select("#cp_img > div.img-content > img[data-r-src]").forEach {
+                pages.add(Page(pages.size, imageUrl = it.attr("abs:data-r-src")))
+            }
+
+            val nextUrl = document.select(".chapter-page-nav a")
+                .firstOrNull { it.text() == "下一页" }
+                ?.absUrl("href")
+                ?.takeIf { it.isNotBlank() }
+                ?: break
+
+            document = client.get(nextUrl, Fetch.DOCUMENT).asJsoup()
+        }
+
+        return pages
+    }
+
+    private fun Document.saveImageHosts() {
+        val imageHosts = select(".img-hosts > a").map { ImageSourceInfo(it.text(), it.attr("href")) }
         if (imageHosts.isNotEmpty()) {
             val hostList = listOf(ImageSourceInfo("None", "")) + imageHosts
             preferences.edit().putString(APP_IMAGE_SOURCE_LIST_KEY, hostList.toJsonString()).apply()
-        }
-        return document.select("#cp_img > div.img-content > img[data-r-src]").mapIndexed { index, it ->
-            Page(index, imageUrl = it.attr("abs:data-r-src"))
         }
     }
 
