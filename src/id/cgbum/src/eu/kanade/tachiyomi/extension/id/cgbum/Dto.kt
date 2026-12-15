@@ -20,6 +20,7 @@ class ReaderAccessRequest(
 @Serializable
 class ReaderAccessResponse(
     val images: List<String>? = null,
+    val resources: String? = null,
     val challenge: ChallengeDto? = null,
     val grant: GrantDto? = null,
 )
