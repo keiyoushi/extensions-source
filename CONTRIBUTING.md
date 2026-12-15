@@ -314,6 +314,11 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
   `SChapter.Thumbnail(url, aspectRatio)`, where `aspectRatio` is the image's width divided by its height
   (defaults to `1.0`) ([older apps](#apps-without-tachiyomix-17)).
 
+- If a chapter needs unlocking before it can be read (payment, waiting, login), set `SChapter.contentAccess` to
+  `Locked`, or `Scheduled(unlockAt)` when it unlocks on its own at a known time; `Unlocked` for one the user has
+  unlocked. Don't add 🔒 to the name: [older apps](#apps-without-tachiyomix-17) show `🔒 ` before the chapter name
+  instead.
+
 - `getChapterUrl` backs "Open in WebView" in the reader; override it like `getMangaUrl`.
 
 #### Chapter Pages

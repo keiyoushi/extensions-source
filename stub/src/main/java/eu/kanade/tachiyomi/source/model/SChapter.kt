@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.source.model
 
 import kotlinx.serialization.json.JsonObject
+import kotlin.time.Instant
 
 @Suppress("UNUSED", "PropertyName")
 interface SChapter {
@@ -34,6 +35,18 @@ interface SChapter {
     var date_upload: Long
 
     /**
+     * Access state of the chapter.
+     *
+     * Indicates whether the chapter is currently accessible: open, unlocked by the user, locked, or scheduled to unlock
+     * on its own. A locked chapter may need payment, waiting, authentication, or another action before it can be read.
+     *
+     * Defaults to [ContentAccess.Open].
+     *
+     * @since tachiyomix 1.7
+     */
+    var contentAccess: ContentAccess
+
+    /**
      * Whether the chapter has background music.
      *
      * @see Page.musicKey
@@ -65,6 +78,20 @@ interface SChapter {
         val url: String,
         val aspectRatio: Double = 1.0,
     )
+
+    sealed interface ContentAccess {
+        /** Readable without unlocking. */
+        data object Open : ContentAccess
+
+        /** Unlocked by the user. */
+        data object Unlocked : ContentAccess
+
+        /** Needs unlocking before it can be read. */
+        data object Locked : ContentAccess
+
+        /** Locked, and unlocks on its own at [unlockAt]. */
+        data class Scheduled(val unlockAt: Instant) : ContentAccess
+    }
 
     companion object {
         fun create(): SChapter = throw Exception("Stub!")
