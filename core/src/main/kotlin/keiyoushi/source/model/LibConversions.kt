@@ -17,6 +17,7 @@ internal fun SManga.toLib(): LibSManga = LibSManga.create().also {
     it.artist = artist
     it.author = author
     it.status = status.toLib()
+    if (AppSupport.contentRating) it.contentRating = contentRating?.toLib()
     it.description = description
     if (AppSupport.genres) {
         it.genres = genres
@@ -38,6 +39,7 @@ internal fun LibSManga.toCore(): SManga = SManga(
     artist = artist,
     author = author,
     status = status.toCoreStatus(),
+    contentRating = if (AppSupport.contentRating) contentRating?.toCore() else null,
     description = description,
     genres = if (AppSupport.genres) genres else genre.splitList(),
     trackers = if (AppSupport.trackers) trackers.toCore() else SManga.Trackers(),
@@ -93,7 +95,11 @@ private fun SChapter.Thumbnail.toLib(): LibSChapter.Thumbnail = LibSChapter.Thum
 
 private fun LibSChapter.Thumbnail.toCore(): SChapter.Thumbnail = SChapter.Thumbnail(url, aspectRatio)
 
-// By name, so a mode a newer app adds reads back as null
+// Enums by name, so a value a newer app adds reads back as null
+private fun SManga.ContentRating.toLib(): LibSManga.ContentRating = LibSManga.ContentRating.valueOf(name)
+
+private fun LibSManga.ContentRating.toCore(): SManga.ContentRating? = SManga.ContentRating.entries.find { it.name == name }
+
 private fun SManga.ReadingMode.toLib(): LibSManga.ReadingMode = LibSManga.ReadingMode.valueOf(name)
 
 private fun LibSManga.ReadingMode.toCore(): SManga.ReadingMode? = SManga.ReadingMode.entries.find { it.name == name }

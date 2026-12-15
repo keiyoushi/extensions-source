@@ -27,6 +27,15 @@ interface SManga {
 
     var status: Int
 
+    /**
+     * Age-based content rating of the manga.
+     *
+     * `null` if unknown.
+     *
+     * @since tachiyomix 1.7
+     */
+    var contentRating: ContentRating?
+
     var description: String?
 
     @Deprecated("Provide SManga.genres instead")
@@ -99,6 +108,20 @@ interface SManga {
         Shikimori,
         AnimePlanet,
         NovelUpdates,
+    }
+
+    enum class ContentRating {
+        /** Suitable for all ages. */
+        Everyone,
+
+        /** Suitable for teens. May contain violence, suggestive themes or strong language. */
+        Teen,
+
+        /** Suitable for mature readers. May contain intense violence, gore, sexual content or strong language. */
+        Mature,
+
+        /** Suitable for adults only. */
+        Adults,
     }
 
     enum class ReadingMode {
