@@ -10,6 +10,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
@@ -37,10 +38,10 @@ abstract class DongmanManhua : KeiSource() {
     }
 
     private fun mangaFromElement(element: Element) = SManga(
-        url = "",
+        url = getUrlWithoutDomain(element.absUrl("href")),
         title = element.selectFirst("p.subj")!!.text(),
         thumbnailUrl = element.selectFirst("img")?.absUrl("src"),
-    ).apply { setUrlWithoutDomain(element.absUrl("href")) }
+    )
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
@@ -84,8 +85,7 @@ abstract class DongmanManhua : KeiSource() {
             .addQueryParameter("title_no", titleNo)
             .build()
         val document = client.get(listUrl, Fetch.DOCUMENT).asJsoup()
-        return mangaDetailsParse(document, "").apply {
-            setUrlWithoutDomain(listUrl.toString())
+        return mangaDetailsParse(document, getUrlWithoutDomain(listUrl.toString())).apply {
             initialized = true
         }
     }
@@ -147,11 +147,11 @@ abstract class DongmanManhua : KeiSource() {
     }
 
     private fun chapterFromElement(element: Element) = SChapter(
-        url = "",
+        url = getUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href")),
         name = element.selectFirst("span.subj span")!!.text(),
         dateUpload = dateFormat.tryParseDate(element.selectFirst("span.date")?.text(), SITE_ZONE),
         hasMusic = element.selectFirst("em.ico_bgm") != null,
-    ).apply { setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href")) }
+    )
 
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-M-d", Locale.ROOT)
 

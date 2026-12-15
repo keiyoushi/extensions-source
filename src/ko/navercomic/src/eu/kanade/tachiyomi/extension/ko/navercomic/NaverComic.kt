@@ -10,6 +10,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -79,11 +80,11 @@ abstract class NaverComic : KeiSource() {
                 val title = element.selectFirst("strong")?.text() ?: return@mapNotNull null
 
                 SManga(
-                    url = url,
+                    url = getUrlWithoutDomain(url),
                     title = title,
                     thumbnailUrl = element.selectFirst("img")?.absUrl("src"),
                     author = element.selectFirst("span.author")?.text()?.split(" / ")?.joinToString(),
-                ).apply { setUrlWithoutDomain(url) }
+                )
             }
             MangasPage(mangas, false)
         }

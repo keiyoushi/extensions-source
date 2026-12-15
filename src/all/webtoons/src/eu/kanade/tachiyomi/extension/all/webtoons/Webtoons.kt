@@ -21,6 +21,7 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -102,10 +103,10 @@ abstract class Webtoons :
     }
 
     private fun mangaFromElement(element: Element) = SManga(
-        url = element.absUrl("href"),
+        url = getUrlWithoutDomain(element.absUrl("href")),
         title = element.selectFirst(".title, .subj")!!.text(),
         thumbnailUrl = element.selectFirst("img")?.absUrl("src"),
-    ).apply { setUrlWithoutDomain(url) }
+    )
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
         val day = LocalDate.now().dayOfWeek.name.lowercase()
@@ -248,7 +249,7 @@ abstract class Webtoons :
         val dayInfo = infoElement?.selectFirst("p.day_info")?.text().orEmpty()
 
         return SManga(
-            url = document.location(),
+            url = getUrlWithoutDomain(document.location()),
             title = document.selectFirst("h1.subj, h3.subj")!!.text(),
             thumbnailUrl = thumbnailUrl?.takeIf { it.toHttpUrl().pathSegments.last() != bannerFile }
                 ?: document.selectFirst("head meta[property=\"og:image\"]")?.attr("content"),
@@ -263,7 +264,7 @@ abstract class Webtoons :
                 "END" in dayInfo || "COMPLETED" in dayInfo || "TERMINÉ" in dayInfo -> SManga.Status.COMPLETED
                 else -> SManga.Status.UNKNOWN
             },
-        ).apply { setUrlWithoutDomain(this.url) }
+        )
     }
 
     private suspend fun fetchChapterList(manga: SManga): List<SChapter> {
