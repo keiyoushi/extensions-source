@@ -16,6 +16,7 @@ class SManga(
     var status: Status = Status.UNKNOWN,
     var description: String? = null,
     var genres: List<String> = emptyList(),
+    var trackers: Trackers = Trackers(),
     var readingMode: ReadingMode? = null,
     var updateStrategy: UpdateStrategy = UpdateStrategy.ALWAYS_UPDATE,
     var memo: JsonObject = JsonObject(emptyMap()),
@@ -37,6 +38,21 @@ class SManga(
         CANCELLED,
         ON_HIATUS,
     }
+
+    /** The manga's id on each tracker, as the tracker's API uses it; `null` where the source doesn't know it. */
+    class Trackers(
+        val aniList: String? = null,
+        val bangumi: String? = null,
+        val comick: String? = null,
+        val hikka: String? = null,
+        val kitsu: String? = null,
+        val mangaBaka: String? = null,
+        val mangaUpdates: String? = null,
+        val myAnimeList: String? = null,
+        val shikimori: String? = null,
+        val animePlanet: String? = null,
+        val novelUpdates: String? = null,
+    )
 
     enum class ReadingMode {
         RightToLeft,
