@@ -18,9 +18,7 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParse
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
-import okhttp3.CacheControl.Companion.FORCE_NETWORK
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
@@ -76,10 +74,10 @@ abstract class BlitzToons : KeiSource() {
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val chapterUrl = getChapterUrl(chapter)
-        val document = client.get(chapterUrl, Fetch.DOCUMENT, cacheControl = FORCE_NETWORK).let { response ->
+        val document = client.get(chapterUrl, Fetch.DOCUMENT).let { response ->
             if (response.header("x-cache-status") !in STALE_CACHE_STATUSES) return@let response
             response.close()
-            client.get(chapterUrl, Fetch.DOCUMENT, cacheControl = FORCE_NETWORK)
+            client.get(chapterUrl, Fetch.DOCUMENT)
         }.asJsoup()
         val pageToken = document.selectFirst("[data-block][data-pt]")!!.attr("data-pt")
         val key = readerKey(document.selectFirst("script[src*=/reader.js]")!!.absUrl("src"), chapterUrl)
@@ -177,6 +175,3 @@ abstract class BlitzToons : KeiSource() {
         private val KEY_CLEANUP_REGEX = Regex("""["\s,]""")
     }
 }
-
-@Serializable
-class PagesDto(val paginas: List<String>)
