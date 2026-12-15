@@ -96,9 +96,9 @@ abstract class FuzzyDoodle : KeiSource() {
         return getMangaUpdate(
             SManga(url.encodedPath, ""),
             emptyList(),
-            true,
-            false,
-        ).manga()
+            fetchDetails = true,
+            fetchChapters = false,
+        ).manga().apply { initialized = true }
     }
 
     // filters
