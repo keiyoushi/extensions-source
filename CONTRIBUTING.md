@@ -1665,6 +1665,8 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
       yourself: `KeiSource` always sets it to `true` on the returned manga.
   - `SManga.genres` is a list with one entry per genre or tag (`elements.map { it.text() }`, no `joinToString`).
   - `SManga.status` is an `SManga.Status` value, `SManga.Status.UNKNOWN` by default.
+  - If the source gives an age rating, set `SManga.contentRating` (`Everyone`, `Teen`, `Mature` or `Adults`). Keep any
+    rating genre tags, since apps without tachiyomix 1.7 ignore the field.
   - If the source links the manga to trackers, set `SManga.trackers` to each tracker's id for it
     (`SManga.Trackers(myAnimeList = "21")`), the id as the tracker's API uses it. Apps without tachiyomix 1.7
     ignore it.

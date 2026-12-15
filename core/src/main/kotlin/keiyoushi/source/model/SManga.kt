@@ -14,6 +14,7 @@ class SManga(
     var artist: String? = null,
     var author: String? = null,
     var status: Status = Status.UNKNOWN,
+    var contentRating: ContentRating? = null,
     var description: String? = null,
     var genres: List<String> = emptyList(),
     var trackers: Trackers = Trackers(),
@@ -53,6 +54,13 @@ class SManga(
         val animePlanet: String? = null,
         val novelUpdates: String? = null,
     )
+
+    enum class ContentRating {
+        Everyone,
+        Teen,
+        Mature,
+        Adults,
+    }
 
     enum class ReadingMode {
         RightToLeft,
