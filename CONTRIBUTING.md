@@ -2208,6 +2208,9 @@ Run lint directly on shared modules, such as
 Linting only an extension that depends on a shared module does not reliably report issues in the
 dependency itself. If you explicitly changed `core/`, run `./gradlew :core:lintRelease` as well.
 
+Lint only fails on errors, but it prints warnings too: fix the ones on lines you changed. The PR
+check shows them as annotations on the changed lines.
+
 ## Submitting the changes
 
 When you feel confident about your changes, submit a new Pull Request for review. We encourage following a [GitHub Standard Fork & Pull Request Workflow](https://gist.github.com/Chaser324/ce0505fbed06b947d962); avoid committing directly to `main` and always create a new branch for your changes.
