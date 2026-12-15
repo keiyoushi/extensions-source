@@ -15,6 +15,7 @@ class SManga(
     var status: Status = Status.UNKNOWN,
     var description: String? = null,
     var genres: List<String> = emptyList(),
+    var readingMode: ReadingMode? = null,
     var updateStrategy: UpdateStrategy = UpdateStrategy.ALWAYS_UPDATE,
     var memo: JsonObject = JsonObject(emptyMap()),
     var initialized: Boolean = false,
@@ -34,6 +35,12 @@ class SManga(
         PUBLISHING_FINISHED,
         CANCELLED,
         ON_HIATUS,
+    }
+
+    enum class ReadingMode {
+        RightToLeft,
+        LeftToRight,
+        LongStrip,
     }
 
     companion object {

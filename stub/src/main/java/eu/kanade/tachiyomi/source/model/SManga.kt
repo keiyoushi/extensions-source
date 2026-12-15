@@ -29,6 +29,15 @@ interface SManga {
      */
     var genres: List<String>
 
+    /**
+     * Preferred reading mode provided by the source, or the majority from the source.
+     *
+     * Leave it `null` if the source provides entries of various modes and doesn't provide explicit data.
+     *
+     * @since tachiyomix 1.7
+     */
+    var readingMode: ReadingMode?
+
     var update_strategy: UpdateStrategy
 
     /**
@@ -45,6 +54,17 @@ interface SManga {
     var memo: JsonObject
 
     var initialized: Boolean
+
+    enum class ReadingMode {
+        /** Pages read from right to left, as in most manga. */
+        RightToLeft,
+
+        /** Pages read from left to right, as in most comics. */
+        LeftToRight,
+
+        /** One continuous vertical strip, as in most webtoons. */
+        LongStrip,
+    }
 
     companion object {
         const val UNKNOWN = 0
