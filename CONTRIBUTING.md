@@ -22,6 +22,7 @@ or fix them directly by submitting a Pull Request.
     - [Loading a subset of Gradle modules](#loading-a-subset-of-gradle-modules)
       - [Extension file structure](#extension-file-structure)
       - [build.gradle.kts](#buildgradlekts)
+    - [Versioning](#versioning)
     - [Source declaration](#source-declaration)
       - [Annotate your source class](#annotate-your-source-class)
       - [Declare sources in build.gradle.kts](#declare-sources-in-buildgradlekts)
@@ -360,7 +361,7 @@ At least one `source {}` block is required for every extension.
 | Field            | Description                                                                                                                                                                                                                               |
 |------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `name`           | The name of the extension. Should be romanized if site name is not in English.                                                                                                                                                            |
-| `versionCode`    | The extension version code. New extensions start at `0`; increment it with any change to the code. Do not increment it for changes that do not affect users, such as changing a private function to a public function.                    |
+| `versionCode`    | The extension version code. New extensions start at `0`. A PR that changes an extension must leave its final version code at the one on `main` + 1, however many commits the PR has; see [Versioning](#versioning).                       |
 | `contentWarning` | Content safety classification. Must be set explicitly to one of `ContentWarning.SAFE`, `ContentWarning.MIXED`, or `ContentWarning.NSFW`.                                                                                                  |
 | `theme`          | Name of a multi-source theme from `lib-multisrc/` to inherit from (e.g. `"madara"`). When set, the extension's version code is `theme.baseVersionCode + versionCode`.                                                                     |
 | `pkgName`        | Overrides the application ID suffix (defaults to `<lang>.<source dir>` derived from the module path). Only needed when moving a module to a different directory - see [Moving a source to a different directory](#moving-a-source-to-a-different-directory). |
@@ -369,6 +370,18 @@ At least one `source {}` block is required for every extension.
 
 The extension's version name is generated automatically by concatenating the extension library version (`1.6`) and the calculated version code.
 With the example used above, the version would be `1.6.0`.
+
+### Versioning
+
+Every PR that changes an extension in a way users notice must leave that extension's final version code at
+exactly the one on `main` + 1. Check the final version code, not the field you edited:
+
+- A new extension starts at `versionCode = 0`.
+- Several commits in one PR still add up to a single increment.
+- The final version code of a themed extension is `theme.baseVersionCode + versionCode`. If the PR also increments
+  the theme's `baseVersionCode`, that already makes every extension using it `main` + 1, so leave their own
+  `versionCode` as is.
+- Changes that do not affect users, such as making a private function public, need no increment.
 
 ### Source declaration
 
@@ -2021,7 +2034,7 @@ abstract class MySource : ExampleTheme() { // Replace 'ExampleTheme' with your t
 
 The final extension version code is automatically calculated during the build as `theme.baseVersionCode + versionCode`.
 
-Incrementing the theme's `baseVersionCode` therefore increments the version of every extension using it. An extension changed in the same PR as its theme only needs the theme's `baseVersionCode` incremented; leave its own `versionCode` as is.
+Incrementing the theme's `baseVersionCode` therefore increments the version of every extension using it; see [Versioning](#versioning).
 
 Because themes are provided as libraries, your extension's main class inherits directly from the theme's base class.
 
