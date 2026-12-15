@@ -1,12 +1,16 @@
 package eu.kanade.tachiyomi.extension.all.manta
 
-import android.content.SharedPreferences
+import android.util.Base64
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
+import keiyoushi.lib.i18n.Intl
+import keiyoushi.lib.textinterceptor.TextInterceptor
+import keiyoushi.lib.textinterceptor.TextInterceptorHelper
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
@@ -15,87 +19,69 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.Response
+import okhttp3.OkHttpClient
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 @Source
 abstract class MantaComics :
     KeiSource(),
     ConfigurableSource {
-    private val apiUrl get() = "https://" + baseUrl.toHttpUrl().host
+    private val siteUrl get() = "https://" + baseUrl.toHttpUrl().host
 
-    private val preferences: SharedPreferences by getPreferencesLazy()
+    private val preferences by getPreferencesLazy()
+
+    private val intl = Intl(
+        language = lang,
+        baseLanguage = "en",
+        availableLanguages = setOf("en", "es"),
+        classLoader = this::class.java.classLoader!!,
+    )
 
     override val supportsLatest = false
 
-    override fun Headers.Builder.configureHeaders(): Headers.Builder = this
-        .set("Origin", apiUrl)
-        .set("Accept-Language", lang)
+    override val supportsRelatedMangas = true
 
-    // ============================== Popular ===============================
-
-    override suspend fun getPopularMangaList(page: Int): MangasPage {
-        val url = "$apiUrl/manta/v1/search/series?cat=New&lang=$lang"
-
-        return parseSearchManga(client.get(url, Fetch.XHR))
+    override fun OkHttpClient.Builder.configureClient() = apply {
+        addInterceptor(TextInterceptor())
     }
 
-    // =============================== Latest ===============================
+    override suspend fun getPopularMangaList(page: Int): MangasPage = searchSeries("cat", "New")
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
-    // =============================== Search ===============================
-
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val url = "$apiUrl/manta/v1/search/series".toHttpUrl().newBuilder().apply {
-            addQueryParameter("lang", lang)
-            if (query.isNotEmpty()) {
-                addQueryParameter("q", query)
-            } else {
-                val category = filters.category
-                val selected = if (category.second.isEmpty()) "tagId=288" else category.second
-                val (key, value) = selected.split("=")
-                addQueryParameter(key, value)
-            }
-        }.build()
-
-        return parseSearchManga(client.get(url, Fetch.XHR))
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = if (query.isNotEmpty()) {
+        searchSeries("q", query)
+    } else {
+        searchSeries("tagId", filters.firstInstance<CategoryFilter>().tagId)
     }
 
-    private fun parseSearchManga(response: Response) = response.parseAs<MantaResponse<List<Series<Title>>>>().data
-        .map { it.toSManga(lang) }
-        .let { MangasPage(it, false) }
-
-    // =========================== Related Manga ============================
-
-    override val supportsRelatedMangas get() = true
-
-    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
-        val seriesUrl = "$apiUrl/front/v1/series/${manga.url}?lang=$lang"
-        val related = client.get(seriesUrl, Fetch.XHR).parseAs<MantaResponse<RelatedSeries>>().data
-        return related.relatedSeriesList.map { it.toSManga(lang) }
+    private suspend fun searchSeries(key: String, value: String): MangasPage {
+        val url = apiUrl("manta/v1/search/series").addQueryParameter(key, value).build()
+        val series = client.get(url, Fetch.XHR).parseAs<MantaResponse<List<SeriesEntry>>>().data
+        return MangasPage(series.map { it.toSManga(lang) }, false)
     }
-
-    // =========================== Manga Details / Chapters ============================
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        val host = url.host
-        val baseHost = baseUrl.toHttpUrl().host
-        if (host != baseHost && host != "www.$baseHost") return null
+        val host = baseUrl.toHttpUrl().host
+        if (url.host != host && url.host != "www.$host") return null
 
         val segments = url.pathSegments
-        val seriesIdx = segments.indexOf("series")
-        if (seriesIdx == -1 || seriesIdx >= segments.lastIndex) return null
+        val seriesIndex = segments.indexOf("series")
+        if (seriesIndex == -1) return null
+        val id = url.queryParameter("seriesId") ?: segments.getOrNull(seriesIndex + 1) ?: return null
 
-        val id = segments[seriesIdx + 1]
-        return SManga.create().apply {
-            this.url = id
-        }
+        return fetchSeries(id).toSManga(lang)
     }
 
     override suspend fun getMangaUpdate(
@@ -104,122 +90,88 @@ abstract class MantaComics :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val seriesUrl = "$apiUrl/front/v1/series/${manga.url}?lang=$lang"
-        val response = client.get(seriesUrl, headers, Fetch.XHR)
-        val mantaResponse = response.parseAs<MantaResponse<Series<Details>>>()
-        val series = mantaResponse.data
-        val details = series.data
-
-        val mangaDetails = SManga.create().apply {
-            description = details.asString(lang)
-            genres = details.tags.map { it.asString(lang) }
-            artist = details.artists.joinToString()
-            author = details.authors.joinToString()
-            status = when (details.isCompleted) {
-                true -> SManga.Status.COMPLETED
-                else -> SManga.Status.ONGOING
-            }
-            initialized = true
-        }
-
+        val series = fetchSeries(manga.url)
         val showLocked = preferences.getBoolean(PREF_SHOW_LOCKED, true)
-        val chapterList = series.episodes.orEmpty()
-            .filter { showLocked || it.lockData?.isLocked != true }
-            .map {
-                SChapter.create().apply {
-                    name = it.asString(lang)
-                    url = it.id.toString()
-                    dateUpload = it.timestamp
-                    chapterNumber = it.ord.toFloat()
-                }
-            }.reversed()
+        val chapterList = series.episodes
+            .filter { showLocked || !it.isLocked }
+            .map { it.toSChapter(intl["episode"]) }
+            .reversed()
 
-        return SMangaUpdate(mangaDetails, chapterList)
+        return SMangaUpdate(series.toSManga(lang), chapterList)
     }
 
-    // ============================= Page List ==============================
+    private suspend fun fetchSeries(id: String): SeriesDetails = client.get(apiUrl("front/v1/series/$id").build(), authHeaders(), Fetch.XHR)
+        .parseAs<MantaResponse<SeriesDetails>>().data
+
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(apiUrl("front/v1/series/${manga.url}").build(), Fetch.XHR)
+        .parseAs<MantaResponse<RelatedSeries>>().data
+        .relatedSeriesList.map { it.toSManga(lang) }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val url = "$apiUrl/front/v1/episodes/${chapter.url}?lang=$lang".toHttpUrl()
+        val images = client.get(apiUrl("front/v1/episodes/${chapter.url}").build(), authHeaders(), Fetch.XHR)
+            .parseAs<MantaResponse<EpisodeImages>>().data.cutImages
+            .map { it.downloadUrl }
+        // Locked chapters return the preview images followed by "just-black.jpg" placeholders
+        val previewImages = images.filterNot { it.contains(BLACK_IMAGE_MARKER) }
+        val pages = previewImages.mapIndexed { index, url -> Page(index, imageUrl = url) }
+        if (previewImages.size == images.size) return pages
 
-        var token = client.cookieJar.loadForRequest(url)
-            .firstOrNull { it.name == "token" }?.value
-        if (token != null) {
-            val headers = headersBuilder()
-                .set("Authorization", "Bearer $token")
-                .build()
-
-            token = client.get("$apiUrl/manta/v1/login", headers, Fetch.XHR)
-                .parseAs<MantaResponse<Token>>().data.token
-        }
-
-        val headers = if (token != null) {
-            headersBuilder()
-                .set("Authorization", "Bearer $token")
-                .build()
-        } else {
-            headers
-        }
-
-        client.get(url, headers, Fetch.XHR).use { response ->
-            val images = response.parseAs<MantaResponse<Episode>>().data.cutImages.orEmpty()
-                .map { it.toString() }
-            // Locked chapters return real preview images followed by "just-black.jpg" placeholders.
-            val previewImages = images.filterNot { it.contains(BLACK_IMAGE_MARKER) }
-
-            val pages = previewImages.mapIndexed { idx, img ->
-                Page(idx, "", img)
-            }.toMutableList()
-
-            if (previewImages.size < images.size) {
-                pages.add(Page(pages.size, "", previewEndImageUrl))
-            }
-            return pages
-        }
+        val previewEnd = TextInterceptorHelper.createUrl(intl["preview_end_title"], intl["preview_end_text"])
+        return pages + Page(pages.size, imageUrl = previewEnd)
     }
-
-    private val previewEndImageUrl: String
-        get() {
-            val heading: String
-            val subHeading: String
-            if (lang == "es") {
-                heading = "Fin de la vista previa del capítulo"
-                subHeading = "Compra e inicia sesión con WebView y borra la caché del capítulo para leer completo"
-            } else {
-                heading = "End of chapter preview"
-                subHeading = "Purchase and login via webview and clear chapter cache to read full"
-            }
-            return "https://fakeimg.ryd.tools/1500x2126/f4f4f4/222222/".toHttpUrl().newBuilder()
-                .addQueryParameter("text", "$heading\n\n$subHeading")
-                .addQueryParameter("font_size", "58")
-                .build()
-                .toString()
-        }
-
-    // ============================ Preferences =============================
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         SwitchPreferenceCompat(screen.context).apply {
             key = PREF_SHOW_LOCKED
-            title = if (lang == "es") "Mostrar capítulos de pago/bloqueados" else "Show paid/locked chapters"
-            summary = if (lang == "es") {
-                "Muestra los capítulos de pago o bloqueados en la lista de capítulos"
-            } else {
-                "Show paid or locked chapters in the chapter list"
-            }
+            title = intl["show_locked_title"]
+            summary = intl["show_locked_summary"]
             setDefaultValue(true)
         }.also(screen::addPreference)
     }
 
-    // ============================== Filters ===============================
-
     override fun getFilterList(data: JsonElement?) = FilterList(
-        Filter.Header("Filters are ignored when searching"),
+        Filter.Header(intl["filters_ignored"]),
         Filter.Separator(),
-        Category(lang),
+        CategoryFilter(intl["category"], CategoryFilter.options(lang)),
     )
 
-    // ============================= Utilities ==============================
+    private val tokenMutex = Mutex()
+
+    private var accessToken: AccessToken? = null
+
+    // token is null when the login cookie was refused
+    private class AccessToken(val loginCookie: String, val token: String?, val expiresAt: Instant)
+
+    // The WebView login sets a long-lived "token" cookie that the site trades for a short-lived bearer token
+    private suspend fun authHeaders(): Headers {
+        val token = accessToken() ?: return headers
+        return headersBuilder().set("Authorization", "Bearer $token").build()
+    }
+
+    private suspend fun accessToken(): String? = tokenMutex.withLock {
+        val loginCookie = loginCookie() ?: return null
+        accessToken?.takeIf { it.loginCookie == loginCookie && it.expiresAt > Clock.System.now() + 1.minutes }
+            ?.let { return it.token }
+
+        client.get("$siteUrl/manta/v1/login", Fetch.XHR, ensureSuccess = false).use { response ->
+            if (response.code == 401) {
+                accessToken = AccessToken(loginCookie, null, Instant.DISTANT_FUTURE)
+                return null
+            }
+            if (!response.isSuccessful) throw HttpException(response.code)
+            val token = response.parseAs<MantaResponse<Token>>().data.token
+            val claims = Base64.decode(token.split('.')[1], Base64.URL_SAFE).decodeToString().parseAs<TokenClaims>()
+            // The login cookie is renewed on every exchange
+            accessToken = AccessToken(loginCookie()!!, token, Instant.fromEpochSeconds(claims.exp))
+            token
+        }
+    }
+
+    private fun loginCookie() = client.cookieJar.loadForRequest(siteUrl.toHttpUrl())
+        .firstOrNull { it.name == "token" }?.value
+
+    private fun apiUrl(path: String) = "$siteUrl/$path".toHttpUrl().newBuilder()
+        .addQueryParameter("lang", lang)
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/series/${manga.url}"
 
