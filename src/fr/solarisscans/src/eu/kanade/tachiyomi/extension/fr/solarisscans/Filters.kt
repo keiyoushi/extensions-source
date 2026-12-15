@@ -14,9 +14,12 @@ class SortFilter :
         "Tri",
         arrayOf(
             "Popularité" to "popular",
-            "Ajout récent" to "recent",
-            "Plus de chapitres" to "chapters",
-            "Ordre alphabétique" to "alpha",
+            "Ajout récent" to "newest",
+            "Dernière mise à jour" to "updated",
+            "Mieux notées" to "rating",
+            "Tendances · 7 jours" to "trending7",
+            "Tendances · 30 jours" to "trending30",
+            "Titre A–Z" to "title",
         ),
     )
 
@@ -33,7 +36,7 @@ class StatusFilter :
         ),
     ) {
     fun toUriParts(): List<String> {
-        val values = listOf("en-cours", "termine", "pause", "abandonne")
+        val values = listOf("on-going", "end", "on-hold", "canceled")
         return state.mapIndexedNotNull { index, checkBox ->
             values.getOrNull(index)?.takeIf { checkBox.state }
         }
@@ -41,18 +44,12 @@ class StatusFilter :
 }
 
 class TypeFilter :
-    Filter.Group<CheckBoxVal>(
+    UriPartFilter(
         "Type d’œuvre",
-        listOf(
-            CheckBoxVal("Manhwa"),
-            CheckBoxVal("Manhua"),
-            CheckBoxVal("Manga"),
+        arrayOf(
+            "Tous" to "",
+            "Manhwa" to "KR",
+            "Manhua" to "CN",
+            "Manga" to "JP",
         ),
-    ) {
-    fun toUriParts(): List<String> {
-        val values = listOf("kr", "cn", "jp")
-        return state.mapIndexedNotNull { index, checkBox ->
-            values.getOrNull(index)?.takeIf { checkBox.state }
-        }
-    }
-}
+    )
