@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.id.cgbum
 
+import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
@@ -12,13 +13,19 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.array
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.decodeHex
 import keiyoushi.utils.firstInstance
+import keiyoushi.utils.int
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.sha256
+import keiyoushi.utils.string
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonRequestBody
+import keiyoushi.utils.xorInPlace
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -75,21 +82,26 @@ abstract class Cgbum : KeiSource() {
 
     private class NextPage(val listing: HttpUrl, val page: Int, val url: HttpUrl)
 
-    private fun mangaFromCard(element: Element): SManga = SManga.create().apply {
+    private fun mangaFromCard(element: Element): SManga {
         val link = element.selectFirst("h3.comic-card-title a")!!
-        title = link.text()
-        setUrlWithoutDomain(link.absUrl("href"))
-        thumbnailUrl = element.selectFirst("img")?.absUrl("src")
-        status = parseStatus(element.selectFirst(".badge-status")?.text())
+        return SManga(
+            title = link.text(),
+            url = getUrlWithoutDomain(link.absUrl("href")),
+            thumbnailUrl = element.selectFirst("img")?.absUrl("src"),
+            status = parseStatus(element.selectFirst(".badge-status")?.text()),
+        )
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val segments = url.pathSegments
         if (segments.size < 2 || segments[0] !in MANGA_PATHS) return null
-
-        val manga = SManga.create().apply { this.url = "/komik/${segments[1]}" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(
+            SManga("/komik/${segments[1]}", ""),
+            emptyList(),
+            true,
+            false,
+        ).manga()
     }
 
     override suspend fun getMangaUpdate(
@@ -100,37 +112,38 @@ abstract class Cgbum : KeiSource() {
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return SMangaUpdate(
-            manga = parseDetails(document).apply { url = manga.url },
+            manga = parseDetails(document),
             chapters = parseChapters(document),
         )
     }
 
-    private fun parseDetails(document: Document): SManga = SManga.create().apply {
-        title = document.selectFirst("button[data-title]")!!.attr("data-title")
-        thumbnailUrl = document.selectFirst(".comic-cover img")?.absUrl("src")
+    private fun parseDetails(document: Document) = SManga(
+        url = getUrlWithoutDomain(document.location()),
+        title = document.selectFirst("button[data-title]")!!.attr("data-title"),
+        thumbnailUrl = document.selectFirst(".comic-cover img")?.absUrl("src"),
         author = document.selectFirst(".meta-row:has(.meta-label:containsOwn(Author)) .meta-value")
             ?.text()
-            ?.takeIf { it != "-" }
+            ?.takeIf { it != "-" },
         genres = buildList {
             document.selectFirst(".meta-row:has(.meta-label:containsOwn(Tipe)) .meta-value")?.text()?.let(::add)
             document.select(".comic-genres a.genre-pill").mapTo(this) { it.text() }
-        }
-        status = parseStatus(document.selectFirst(".comic-cover .badge-status")?.text())
+        },
+        status = parseStatus(document.selectFirst(".comic-cover .badge-status")?.text()),
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".synopsis-content"))
             .altTitles(document.selectFirst("p.comic-alt-title")?.text()?.split(",").orEmpty(), "Judul alternatif")
-            .build()
-    }
+            .build(),
+    )
 
     private fun parseChapters(document: Document): List<SChapter> = document.select(".chapter-grid a.ch-grid-item").map { element ->
-        SChapter.create().apply {
-            setUrlWithoutDomain(element.absUrl("href"))
-            name = element.text()
-            chapterNumber = element.attr("data-chapter-sort").toFloatOrNull() ?: -1f
-        }
+        SChapter(
+            url = getUrlWithoutDomain(element.absUrl("href")),
+            name = element.text(),
+            chapterNumber = element.attr("data-chapter-sort").toFloatOrNull() ?: -1f,
+        )
     }
 
-    override val supportsRelatedMangas get() = true
+    override val supportsRelatedMangas = true
 
     override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
@@ -162,10 +175,25 @@ abstract class Cgbum : KeiSource() {
         }
         response.grant?.let { grant = it.token }
 
-        val images = response.images ?: throw Exception("Gagal memuat gambar, coba lagi")
+        val images = response.resources?.let { decryptResources(it, readerAccess.page) }
+            ?: throw Exception("Gagal memuat gambar, coba lagi")
         return images.mapIndexed { index, url ->
             Page(index, imageUrl = url)
         }
+    }
+
+    private fun decryptResources(resources: String, pageToken: String): List<String> {
+        val key = pageToken.substringAfterLast('.')
+        require(resources.startsWith("2."))
+
+        val array = Base64.decode(resources.drop(2), Base64.URL_SAFE or Base64.NO_WRAP)
+            .xorInPlace(key.decodeHex())
+            .decodeToString()
+            .parseAs<JsonElement>()
+            .array
+
+        val bases = array[0].array.map { it.string }
+        return array[1].array.map { bases[it.array[0].int] + it.array[1].string }
     }
 
     private fun solveChallenge(seed: String, difficulty: Int): String = generateSequence(0L) { it + 1 }
