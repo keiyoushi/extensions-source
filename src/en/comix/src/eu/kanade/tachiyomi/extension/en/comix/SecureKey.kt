@@ -7,13 +7,14 @@ import kotlin.time.Duration.Companion.seconds
 
 object SecureKey {
 
-    suspend fun read(baseUrl: String, source: String): SiteKey? {
+    // Run on the home page itself: the secure module alone throws in material()
+    suspend fun read(baseUrl: String, homeHtml: String): SiteKey? {
         val result = try {
             runWebView<String>(timeout = READ_TIMEOUT) {
                 poll {
                     evaluateJs(FIND_KEY) { value -> value.parseAs<String?>()?.let(::resolve) }
                 }
-                loadData(baseUrl, "<script type=\"module\">$source</script>")
+                loadData(baseUrl, homeHtml)
             }
         } catch (_: WebViewTimeoutException) {
             return null

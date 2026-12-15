@@ -50,22 +50,20 @@ class SiteKeys(
     }
 
     private suspend fun extract(homeUrl: HttpUrl): Key? {
-        val mainUrl = fetchText(homeUrl, Fetch.DOCUMENT).asJsoup(homeUrl.toString())
+        val home = fetchText(homeUrl, Fetch.DOCUMENT)
+        val mainUrl = home.asJsoup(homeUrl.toString())
             .selectFirst("script[src*='/dist/main-']")
             ?.absUrl("src")
             ?.toHttpUrl()
             ?: return null
         val build = BUILD_ID.find(mainUrl.pathSegments.last())?.groupValues?.get(1) ?: return null
-        val secureName = SECURE_IMPORT.find(fetchText(mainUrl, Fetch.SCRIPT))?.groupValues?.get(1) ?: return null
-        val secureUrl = mainUrl.resolve(secureName) ?: return null
-        val siteKey = SecureKey.read(homeUrl.toString(), fetchText(secureUrl, Fetch.SCRIPT)) ?: return null
+        val siteKey = SecureKey.read(homeUrl.toString(), home) ?: return null
         return Key(siteKey, build, homeUrl.host)
     }
 
     private class Key(val siteKey: SiteKey, val build: String, val host: String)
 
     companion object {
-        private val SECURE_IMPORT = Regex("""\./(secure-[\w-]+\.js)""")
         private val BUILD_ID = Regex("""^main-([a-z0-9]+)-""")
 
         private fun isNewerBuild(theirs: String, ours: String): Boolean {
