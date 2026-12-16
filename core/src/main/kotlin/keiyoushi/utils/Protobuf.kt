@@ -71,10 +71,10 @@ inline fun <reified T> BufferedSource.decodeProto(byteCount: Long = -1L): T = de
  *
  * Uses the built-in streaming codec, not [protoInstance]. Honours `@ProtoNumber`, `@ProtoType`, `@ProtoPacked` and
  * `@ProtoOneOf` on properties. Enum values are written as the entry's ordinal; `@ProtoNumber` on enum entries is ignored.
- * No serializers module.
+ * No serializers module. Maps aren't supported: they are written wrong, without an error.
  *
  * @param encodeDefaults Whether properties still holding their default value are encoded.
- * @throws java.io.IOException if [value] contains a map or a polymorphic property without `@ProtoOneOf`
+ * @throws java.io.IOException if [value] contains a polymorphic property without `@ProtoOneOf`
  */
 inline fun <reified T> BufferedSink.encodeProto(value: T, encodeDefaults: Boolean = false) = encodeProto(serializer<T>(), value, encodeDefaults)
 
