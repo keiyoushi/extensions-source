@@ -40,7 +40,7 @@ exactly the one on `main` + 1. Check the final version code, not the field you e
 
 ### Source declaration
 
-Sources are registered through `source {}` blocks in `build.gradle.kts`, combined with the `@Source` annotation on your source class. The build system uses KSP to generate an entry-point subclass (`keiyoushi.source.Generated`) that automatically injects `name`, `lang`, `id`, and `baseUrl`- you no longer need to declare them manually in Kotlin.
+Sources are registered through `source {}` blocks in `build.gradle.kts`, combined with the `@Source` annotation on your source class. The build system uses KSP to generate an entry-point subclass (`keiyoushi.source.Generated`) that automatically injects `name`, `lang`, `id`, and `baseUrl`; you no longer need to declare them manually in Kotlin.
 The DSL is in [Declare sources in build.gradle.kts](docs/extension-module.md#declare-sources-in-buildgradlekts).
 
 #### Annotate your source class
@@ -146,7 +146,7 @@ A `@Source` class that extends `HttpSource` directly fails the build.
 | Class              | Description                                                                                                                                                                                     |
 |--------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `SourceFactory`    | **Obsolete.** Used to expose multiple `Source`s manually. With `source {}` blocks, this is generated automatically.                                                                             |
-| `KeiSource`        | **The base class for all online sources**. A suspend-based API. Use this directly or extend a `KeiSource`-based theme base class. See [KeiSource](docs/keisource.md#keisource) below.     |
+| `KeiSource`        | **The base class for all online sources**. A suspend-based API. Use this directly or extend a `KeiSource`-based theme base class. See [KeiSource](docs/keisource.md).                           |
 | `HttpSource`       | Superclass of `KeiSource`. Do not extend it directly; `@Source` classes that do fail the build.                                                                                                 |
 | `ParsedHttpSource` | Deprecated, use `KeiSource` instead.                                                                                                                                                            |
 
@@ -355,6 +355,8 @@ Style rules are covered by the `Kei*` lint checks in `lint-rules/`, mostly as wa
 warning's message is its reference.
 The notes below go beyond what lint checks.
 
+- **Host checks:** derive the site's own host from `baseUrl` in every check against it (`==`, `endsWith`,
+  `contains`, `when`), so mirrors and custom URLs keep working.
 - <a id="stored-urls-and-memo"></a>**Stored URLs and `memo`:** store just the id or slug in `SManga.url` and
   `SChapter.url`, and any other data the source needs later in their `memo: JsonObject`, not in a URL fragment.
   Fragments belong only on a page's URLs, for data the image request needs: on `Page.imageUrl` when an interceptor

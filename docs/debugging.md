@@ -43,8 +43,7 @@ one of the [official installation methods](https://docs.mitmproxy.org/stable/ove
 ```bash
 $ docker run --rm -it -p 8080:8080 \
     -p 127.0.0.1:8081:8081 \
-    --web-host 0.0.0.0 \
-    mitmproxy/mitmproxy mitmweb
+    mitmproxy/mitmproxy mitmweb --web-host 0.0.0.0
 ```
 
 The web interface is at <http://127.0.0.1:8081>.

@@ -311,9 +311,6 @@ override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
 
 `KeiSource.getSearchManga` automatically detects when the query is a URL and invokes `getMangaByUrl(url)` without executing keyword search logic.
 
-Derive the site's own host from `baseUrl` in every check against it (`==`, `endsWith`, `contains`), so mirrors and
-custom URLs keep working.
-
 To test whether the URL intent filter is working as expected, use the `adb` command below:
 
 ```bash
