@@ -4,6 +4,7 @@ plugins {
 
     alias(kei.plugins.android.base)
     alias(kei.plugins.spotless)
+    alias(kei.plugins.docs)
 }
 
 android {

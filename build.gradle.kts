@@ -10,6 +10,14 @@ plugins {
     alias(libs.plugins.kotlin.serialization) apply false
 
     alias(kei.plugins.spotless)
+    alias(kei.plugins.docs)
+}
+
+// lib:cronetruntime is an APK, not a library
+val libraries = project(":lib").subprojects.filter { it.name != "cronetruntime" }
+dependencies {
+    dokka(project(":core"))
+    libraries.forEach { dokka(it) }
 }
 
 val buildLogic: IncludedBuild = gradle.includedBuild("build-logic")

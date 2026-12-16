@@ -539,7 +539,7 @@ Referencing the actual implementation will help with understanding extensions' c
 The `lib/` directory contains reusable Gradle modules that solve common problems shared across
 multiple extensions, such as image descrambling, JavaScript deobfuscation, and more. Before
 implementing something from scratch, check whether an existing lib already covers your
-use case. Each lib is self-documented via KDoc comments in its Kotlin source files.
+use case. Each lib is documented in KDoc, published with `core` as the [API reference](https://keiyoushi.github.io/extensions-source/).
 
 #### Available libs
 
@@ -625,7 +625,8 @@ dependencies {
 ```
 
 Place your code in the package `keiyoushi.lib.<mylibname>`. Document public API with KDoc so
-contributors can understand the lib without needing to read `CONTRIBUTING.md`.
+contributors can understand the lib without needing to read `CONTRIBUTING.md`. `./gradlew :dokkaGenerate`
+builds the reference into `build/dokka/html` and fails on unresolved KDoc links, as CI does.
 
 Unit tests go in `lib/<mylibname>/test`, with fixtures in `lib/<mylibname>/test-resources`. CI runs
 them for any lib that has a `test` directory.
@@ -675,7 +676,8 @@ The build doesn't check `requires` against a runtime release; raise the `keiyous
 
 The `core/utils` module provides a set of shared extension functions that are available to all extensions
 without any extra Gradle dependency. Prefer using these helpers instead of implementing your own equivalents, as they provide standardized and maintained solutions.
-The utilities live in the `keiyoushi.utils` package and are imported individually.
+The utilities live in the `keiyoushi.utils` package and are imported individually. Their KDoc is in the
+[API reference](https://keiyoushi.github.io/extensions-source/).
 
 ##### JSON parsing - `parseAs`
 
