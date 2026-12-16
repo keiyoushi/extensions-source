@@ -695,36 +695,11 @@ See **DTOs** in [Misc notes](#misc-notes).
 
 ##### Protobuf parsing and serialization - `parseAsProto` / `toRequestBodyProto`
 
-If a source's API uses Protocol Buffers (Protobuf) instead of JSON, use the `keiyoushi.utils` helpers to decode and encode the data. These extensions use a shared `protoInstance` and automatically handle resource management.
+For APIs that use Protocol Buffers instead of JSON.
 
-```kotlin
-import keiyoushi.utils.decodeProtoBase64
-import keiyoushi.utils.encodeProtoBase64
-import keiyoushi.utils.parseAsProto
-import keiyoushi.utils.toRequestBodyProto
+Reference: KDoc of `parseAsProto`, `toRequestBodyProto`, `decodeProto`, `encodeProto`, `decodeProtoBase64`, `encodeProtoBase64` and `protoInstance` in [`utils/Protobuf.kt`](core/src/main/kotlin/keiyoushi/utils/Protobuf.kt).
 
-// From a Response (automatically closes the body):
-val dto = response.parseAsProto<MyProtoDto>()
-
-// From a Response with a transform applied before decoding (e.g. skipping a 4-byte prefix):
-val dto = response.parseAsProto<MyProtoDto> { source ->
-    source.skip(4L)
-    source
-}
-
-// Decoding a Base64-encoded Protobuf string:
-val dto = base64String.decodeProtoBase64<MyProtoDto>()
-
-// Encoding an object to a Base64-encoded Protobuf string:
-val base64String = myDto.encodeProtoBase64()
-
-// Creating a RequestBody for a POST request (defaults to application/protobuf):
-val requestBody = myRequestDto.toRequestBodyProto()
-```
-
-If you only need to work with raw bytes, you can also use `.decodeProto()` and `.encodeProto()` directly on a `ByteArray`.
-
-Do not create a local `private val proto: ProtoBuf by injectLazy()` unless you specifically need a custom configuration. For standard parsing, the global instance is already available and the `parseAsProto` helpers use it automatically.
+Don't inject a local `ProtoBuf` unless you need a configuration `protoInstance` lacks.
 
 ##### Date parsing - `tryParse` helpers
 
@@ -760,35 +735,11 @@ Reference: KDoc of `runWebView`, `WebViewScope`, `runWebViewBlocking`, `getLocal
 
 ##### Filter helpers - `firstInstance` / `firstInstanceOrNull`
 
-Use these instead of `filterIsInstance<T>().first()` / `filterIsInstance<T>().firstOrNull()`.
-
-```kotlin
-import keiyoushi.utils.firstInstance
-import keiyoushi.utils.firstInstanceOrNull
-
-val genreFilter = filters.firstInstanceOrNull<GenreFilter>()
-```
+Reference: KDoc of `firstInstance`, `firstInstanceOrNull` in [`utils/Collections.kt`](core/src/main/kotlin/keiyoushi/utils/Collections.kt).
 
 ##### SharedPreferences - `getPreferences` / `getPreferencesLazy`
 
-Use these instead of accessing `Injekt` manually. Both accept an optional `migration: SharedPreferences.() -> Unit` lambda that executes on the `SharedPreferences` instance upon initialization, allowing you to migrate old keys cleanly:
-
-```kotlin
-import keiyoushi.utils.getPreferences
-import keiyoushi.utils.getPreferencesLazy
-
-// Inside your KeiSource / HttpSource class:
-private val preferences by getPreferencesLazy {
-    // Optional migration block executed on initialization:
-    val oldSetting = getString("old_key", null)
-    if (oldSetting != null) {
-        edit().putString("new_key", oldSetting).remove("old_key").apply()
-    }
-}
-```
-
-> [!NOTE]
-> `getPreferences()` and `getPreferencesLazy()` are extension functions on `HttpSource`. If you need to access preferences from a context without a source receiver (e.g. inside a helper class), use the top-level `getPreferences(sourceId)` function instead.
+Reference: KDoc of `getPreferences`, `getPreferencesLazy` in [`utils/Preferences.kt`](core/src/main/kotlin/keiyoushi/utils/Preferences.kt).
 
 ##### Next.js data extraction - `extractNextJs` / `extractNextJsRsc`
 
@@ -890,120 +841,21 @@ Reference: KDoc of `MarkdownDescription.Builder`, `toMarkdown`, `escapeMarkdown`
 
 ##### Cryptography - `decodeHex` / `rc4` / `xor` / AES helpers
 
-For encrypted APIs, descramblers, and image decryption:
+For encrypted APIs, descramblers and image decryption.
 
-```kotlin
-import keiyoushi.network.XorInterceptor
-import keiyoushi.utils.aesCbc
-import keiyoushi.utils.aesDecrypt
-import keiyoushi.utils.aesDecryptWithPrependedIv
-import keiyoushi.utils.aesEncrypt
-import keiyoushi.utils.aesGcm
-import keiyoushi.utils.cryptoJsDecrypt
-import keiyoushi.utils.decodeHex
-import keiyoushi.utils.hmacSha256
-import keiyoushi.utils.md5
-import keiyoushi.utils.rc4
-import keiyoushi.utils.sha256
-import keiyoushi.utils.xor
-
-// Decode an even-length hex string into a ByteArray:
-val keyBytes = "616263".decodeHex()
-
-// MD5 / SHA-256 / SHA-512 digests and HMAC-SHA256 of a ByteArray or a String's UTF-8 bytes.
-// Use the stdlib toHexString() for the lowercase hex form:
-val sign = (path + API_KEY).md5().toHexString()
-val aesKey = "$userId$fileId".sha256()
-val signature = message.hmacSha256(SIGNING_KEY.encodeToByteArray()).toHexString()
-
-// Symmetric RC4 stream cipher (serves for both encryption and decryption; skip defaults to 0):
-val decrypted = cipherBytes.rc4(key = keyBytes)
-
-// Streaming XOR decryption on Response, ResponseBody, Source, or ByteArray (single-byte or cyclic multi-byte):
-val decryptedResponse = response.xor(keyBytes)
-
-// XOR image interceptor extracting decryption key from request (e.g. from URL fragment):
-client.newBuilder()
-    .addInterceptor(XorInterceptor { it.url.fragment?.decodeHex() })
-    .build()
-
-// Or with a fixed static key (ByteArray or Byte, optionally pass a request predicate):
-client.newBuilder()
-    .addInterceptor(XorInterceptor(keyBytes))
-    .build()
-
-// In-memory AES decryption / encryption:
-val decryptedBytes = ciphertext.aesDecrypt(aesCbc(key = keyBytes, iv = ivBytes))
-val encryptedBytes = plaintext.aesEncrypt(aesGcm(key = keyBytes, iv = ivBytes))
-
-// Streaming response AES decryption:
-override fun getImage(page: Page): Response {
-    val response = super.getImage(page)
-    return response.aesDecrypt(aesCbc(key = keyBytes, iv = ivBytes))
-}
-
-// CryptoJS.AES.decrypt(ciphertext, passphrase) compatible (Base64 "Salted__" payload, EVP_BytesToKey MD5).
-// Throws on failure. Use evpBytesToKey() directly for other ciphers or key sizes:
-val json = encrypted.cryptoJsDecrypt(PASSPHRASE)
-
-// Or decryption for streams with prepended IV:
-override fun getImage(page: Page): Response {
-    val response = super.getImage(page)
-    return response.aesDecryptWithPrependedIv(key = keyBytes, ivSize = 16)
-}
-```
+Reference: KDoc of `decodeHex`, `md5`, `sha256`, `sha512`, `hmacSha256`, `rc4`, `xor`, `xorInPlace`, `newAesCipher`, `aesCbc`, `aesGcm`, `aesCtr`, `aesEcb`, `aesDecrypt`, `aesEncrypt`, `aesDecryptWithPrependedIv`, `evpBytesToKey` and `cryptoJsDecrypt` in [`utils/Crypto.kt`](core/src/main/kotlin/keiyoushi/utils/Crypto.kt); `XorInterceptor` in [`network/XorInterceptor.kt`](core/src/main/kotlin/keiyoushi/network/XorInterceptor.kt).
 
 ##### Binary endian helpers
 
-For binary protocols, packed streams, or custom file headers:
-
-```kotlin
-import keiyoushi.utils.readIntBigEndian
-import keiyoushi.utils.readIntLittleEndian
-import keiyoushi.utils.readLongLittleEndian
-import keiyoushi.utils.readUIntLittleEndian
-import keiyoushi.utils.readUShortBigEndian
-import keiyoushi.utils.readUShortLittleEndian
-import keiyoushi.utils.writeIntBigEndian
-import keiyoushi.utils.writeIntLittleEndian
-
-val intLE = bytes.readIntLittleEndian(offset = 0)
-val intBE = bytes.readIntBigEndian(offset = 4)
-val uShortLE = bytes.readUShortLittleEndian(offset = 8)
-val uIntLE = bytes.readUIntLittleEndian(offset = 10)
-val longLE = bytes.readLongLittleEndian(offset = 14)
-
-bytes.writeIntLittleEndian(offset = 0, value = 1234)
-bytes.writeIntBigEndian(offset = 4, value = 5678)
-```
+Reference: KDoc of `readIntLittleEndian`, `readIntBigEndian`, `writeIntLittleEndian`, `writeIntBigEndian`, `readUShortLittleEndian`, `readUShortBigEndian`, `readUIntLittleEndian` and `readLongLittleEndian` in [`utils/Binary.kt`](core/src/main/kotlin/keiyoushi/utils/Binary.kt).
 
 ##### Decompression - `Inflater.inflate`
 
-For decompressing zlib or raw DEFLATE streams and byte arrays:
-
-```kotlin
-import keiyoushi.utils.inflate
-import okio.Source
-
-// nowrap = false (default) for standard zlib streams:
-val decompressedBuffer = source.inflate(nowrap = false) // source is an okio.Source
-val decompressedBytes = byteArray.inflate(nowrap = false)
-
-// nowrap = true for raw DEFLATE streams without zlib headers:
-val rawBytes = byteArray.inflate(nowrap = true)
-```
+Reference: KDoc of `inflate` in [`utils/Inflater.kt`](core/src/main/kotlin/keiyoushi/utils/Inflater.kt).
 
 ##### SeedRandom - seeded pseudo-random generator
 
-A pure Kotlin port of David Bau's `seedrandom` (formerly in `:lib:seedrandom`, now built into `keiyoushi.utils`):
-
-```kotlin
-import keiyoushi.utils.SeedRandom
-
-val rng = SeedRandom("seed_key")
-val randomDouble = rng.nextDouble() // returns a Double in [0, 1)
-val shuffled = rng.shuffle(listOf("A", "B", "C"))
-```
+Reference: KDoc of `SeedRandom` in [`utils/SeedRandom.kt`](core/src/main/kotlin/keiyoushi/utils/SeedRandom.kt).
 
 #### Additional dependencies
 
