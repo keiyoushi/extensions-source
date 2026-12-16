@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Xipi Manhua"
-    versionCode = 5
+    versionCode = 4
     contentWarning = ContentWarning.MIXED
 
     source {
