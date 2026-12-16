@@ -112,7 +112,7 @@ class ChapterDto(
 
 // Bare Chinese numerals are the last resort, since words like "一些" would otherwise read as 1
 private const val CHINESE = """[零〇一二两兩三四五六七八九十百千]"""
-private const val NUMBER = """\d+(?:\.\d+)?|$CHINESE"""
+private const val NUMBER = """\d+(?:\.\d+)?|$CHINESE+"""
 private val SUFFIX_REGEX = Regex("""($NUMBER)\s*[话話章回集]""")
 private val PREFIX_REGEX = Regex("""第\s*($NUMBER)""")
 private val CHINESE_REGEX = Regex("""^(?=\[?($CHINESE++))(?:(?:\[$CHINESE++\])|(?:$CHINESE++(?=\s|$|[:：.．。])))""")
