@@ -445,7 +445,7 @@ abstract class KeiSource : HttpSource() {
             val update = getMangaUpdate(manga.toCore(), chapters.map { it.toCore() }, fetchDetails, fetchChapters)
             // Shared by details and related, so the source's details callback runs once
             val updatedManga = once(update.manga)
-            val details: suspend () -> LibSManga = { updatedManga().apply { initialized = true }.toLib() }
+            val details: suspend () -> LibSManga = { updatedManga().toLib() }
             val chapterList: suspend () -> List<LibSChapter> = { update.chapters().map { it.toLib() } }
 
             // The app runs the callbacks itself, only waiting for what it needs
