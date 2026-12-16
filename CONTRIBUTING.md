@@ -771,63 +771,15 @@ Reference: KDoc of `get`, `string`, `stringOrNull`, `int`, `obj`, `array`, `getS
 
 ##### ZIP streaming - `zipDirectory` / `readZipEntry`
 
-For sources that serve manga pages as remote ZIP archives, the `keiyoushi.zip` package reads the central directory and individual entries with HTTP Range requests, without downloading the whole file:
+For pages served inside remote ZIP archives; image interceptors use the blocking `dataRange`, `rangeSource` and `readEntry`.
+Reference: KDoc of `zipDirectory`, `readZipEntry`, `rangeSource` in [`zip/RemoteZip.kt`](core/src/main/kotlin/keiyoushi/zip/RemoteZip.kt) and `readEntry`, `dataRange`, `Entry` in [`zip/Zip.kt`](core/src/main/kotlin/keiyoushi/zip/Zip.kt).
 
-```kotlin
-import keiyoushi.zip.readZipEntry
-import keiyoushi.zip.zipDirectory
-import okio.buffer
-
-// 1. Fetch and parse the ZIP central directory:
-val directory = client.zipDirectory(zipUrl)
-
-// 2. Find an entry by name and read its decompressed bytes:
-val entry = directory.entries.first { it.name == "001.jpg" }
-val imageBytes = client.readZipEntry(zipUrl, entry).buffer().readByteArray()
-```
-
-Both are suspend `OkHttpClient` extensions that take the source's own `headers` unless you pass some. `client.zipDirectory` gets the archive size from `Content-Range` and handles ZIP64; both need a server that honours the Range header and throw an `IOException` otherwise; `client.readZipEntry` streams and decompresses only that one entry. Use them instead of downloading the full ZIP into a `ZipInputStream`, which forces the entire archive into memory.
-
-Entry names are read as UTF-8 unless the archive stores them in a local charset without flagging them, as Japanese archivers often do with Shift-JIS. Pass that charset for those: `client.zipDirectory(zipUrl, charset = Charset.forName("MS932"))`. Names the archive flags as UTF-8, or that carry a matching Info-ZIP Unicode Path field, are still read as UTF-8.
-
-To serve entries as pages from an image interceptor, which can't suspend, put the entry's fields in the page URL (`localHeaderAllowance` too, for long names) and read it with the blocking building blocks: `chain.proceed(request.newBuilder().range(dataRange(offset, compressedSize, localHeaderAllowance)).build())`, then `readEntry(response.rangeSource(), compressedSize, method)`; `rangeSource()` throws an `IOException` when the server ignored the Range header. Malformed or encrypted entries throw `ZipException`, an `IOException`, so they fail the image load like any network error.
+Read remote archives with `zipDirectory`/`readZipEntry`, never whole into a `ZipInputStream`.
 
 ##### Firestore - `Firestore` / `structuredQuery` / `fieldsAs`
 
-For sites that read a public Firebase Firestore database, the `keiyoushi.firestore` package reads it anonymously, the way the site's web client does, and hands back each document's fields as plain JSON:
-
-```kotlin
-import keiyoushi.firestore.Firestore
-import keiyoushi.firestore.ListenTarget
-import keiyoushi.firestore.structuredQuery
-
-private val firestore = Firestore(
-    PROJECT_ID,
-    apiKey = API_KEY,
-    appId = APP_ID, // only needed for listen
-    client = { client },
-    headers = { headers },
-)
-
-// One document, read into a @Serializable DTO:
-val manga = firestore.getDocument("manga/$id").fieldsAs<MangaDto>()
-
-// A whole collection, following every page:
-val all = firestore.listAllDocuments("manga", mask = listOf("title", "cover"))
-    .map { it.id to it.fieldsAs<MangaDto>() }
-
-// A query under a parent document:
-val query = structuredQuery("chapters") {
-    where(eq("public", true))
-    orderBy("number", descending = true)
-}
-val chapters = firestore.runQuery(query, parent = "manga/$id")
-
-// Through the Listen channel:
-val viaListen = firestore.listen(listOf(ListenTarget.document("manga/$id")))
-```
-
-Take `projectId`, `apiKey` and `appId` from the site's Firebase config. Paths are relative to the database's `documents` root. `listen` reads through the web SDK's Listen channel and keeps working for projects whose REST quota is spent (REST answers `RESOURCE_EXHAUSTED`). Errors throw `FirestoreException`, an `IOException`; check its `status` (`NOT_FOUND`, `PERMISSION_DENIED`, `RESOURCE_EXHAUSTED`, ...) to tell them apart. Each call takes an optional `headers` that replaces the constructor's, e.g. for a signed-in session.
+For sites that read a public Firebase Firestore database.
+Reference: KDoc of `Firestore`, `structuredQuery`, `FirestoreDocument.fieldsAs` in [`firestore/`](core/src/main/kotlin/keiyoushi/firestore).
 
 ##### Jsoup helpers - `asJsoup` / `attrOrNull` / `textOrNull`
 

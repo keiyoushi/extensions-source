@@ -22,6 +22,12 @@ import kotlin.random.Random
  *
  * Document and collection paths are relative to the database's `documents` root, e.g. `manga/<id>/chapters`.
  *
+ * ```kotlin
+ * private val firestore = Firestore(PROJECT_ID, apiKey = API_KEY, client = { client }, headers = { headers })
+ *
+ * val manga = firestore.getDocument("manga/$id").fieldsAs<MangaDto>()
+ * ```
+ *
  * @param projectId Firebase project id.
  * @param apiKey web API key of the site's Firebase config, if the project requires one.
  * @param appId web app id of the site's Firebase config (`1:...:web:...`), sent on [listen] when set.
@@ -57,6 +63,8 @@ class Firestore(
      *
      * @param mask field paths to return; empty returns every field.
      * @throws FirestoreException when Firestore answers with an error, `NOT_FOUND` for a missing document.
+     * @throws eu.kanade.tachiyomi.network.HttpException on another non-2xx response.
+     * @throws kotlinx.serialization.SerializationException when an error body is malformed.
      */
     suspend fun getDocument(
         path: String,
@@ -72,6 +80,8 @@ class Firestore(
      * @param orderBy fields to order by, as Firestore takes them (`"updatedAt desc"`); document id order when null.
      * @param mask field paths to return; empty returns every field.
      * @throws FirestoreException when Firestore answers with an error.
+     * @throws eu.kanade.tachiyomi.network.HttpException on another non-2xx response.
+     * @throws kotlinx.serialization.SerializationException when an error body is malformed.
      */
     suspend fun listDocuments(
         path: String,
@@ -98,6 +108,8 @@ class Firestore(
      * @param orderBy fields to order by, as Firestore takes them (`"updatedAt desc"`); document id order when null.
      * @param mask field paths to return; empty returns every field.
      * @throws FirestoreException when Firestore answers with an error.
+     * @throws eu.kanade.tachiyomi.network.HttpException on another non-2xx response.
+     * @throws kotlinx.serialization.SerializationException when an error body is malformed.
      */
     suspend fun listAllDocuments(
         path: String,
@@ -121,6 +133,8 @@ class Firestore(
      * @return the matching documents in query order.
      * @throws FirestoreException when Firestore answers with an error, e.g. `FAILED_PRECONDITION` for a query
      * that needs an index the project doesn't have.
+     * @throws eu.kanade.tachiyomi.network.HttpException on another non-2xx response.
+     * @throws kotlinx.serialization.SerializationException when an error body is malformed.
      */
     suspend fun runQuery(
         query: StructuredQuery,
@@ -138,6 +152,8 @@ class Firestore(
      *
      * @return every document the targets matched once all of them are current, in arrival order.
      * @throws FirestoreException when Firestore refuses the channel or removes a target.
+     * @throws eu.kanade.tachiyomi.network.HttpException on another non-2xx response.
+     * @throws kotlinx.serialization.SerializationException when an error body is malformed.
      * @throws java.io.IOException when the channel closes before every target is current.
      */
     suspend fun listen(targets: List<ListenTarget>, headers: Headers = this.headers()): List<FirestoreDocument> {
