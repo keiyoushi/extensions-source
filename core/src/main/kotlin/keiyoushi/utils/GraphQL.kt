@@ -49,7 +49,7 @@ private class PersistedQueryExtension(
 }
 
 /**
- * Intercepts HTTP responses and throws [GraphQLException] if the body contains GraphQL errors.
+ * Throws [GraphQLException] for a non-2xx response whose body has GraphQL `errors`; 2xx responses pass unchanged.
  *
  * Runs before the `ensureSuccess` check of the suspend [graphQLGet] and `client.post`.
  */

@@ -15,7 +15,7 @@ import kotlinx.serialization.json.long
 import kotlinx.serialization.json.longOrNull
 
 /**
- * Returns the member [key] of this object, or null when this is null or has no such member. Replaces
+ * Returns the member [key] of this object, or null when this is Kotlin `null` or has no such member. Replaces
  * `jsonObject["key"]?.jsonPrimitive?.content` chains; a chain stays nullable, so end it with a null-safe accessor or `!!`:
  *
  * ```kotlin
@@ -23,7 +23,7 @@ import kotlinx.serialization.json.longOrNull
  * val subtitle = root["data"]["subtitle"]?.stringOrNull
  * ```
  *
- * @throws IllegalArgumentException when this is not a [JsonObject].
+ * @throws IllegalArgumentException when this is not a [JsonObject], a JSON `null` included.
  */
 operator fun JsonElement?.get(key: String): JsonElement? = this?.jsonObject?.get(key)
 
