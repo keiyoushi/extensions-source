@@ -728,52 +728,9 @@ Do not create a local `private val proto: ProtoBuf by injectLazy()` unless you s
 
 ##### Date parsing - `tryParse` helpers
 
-Use the date helpers from `keiyoushi.utils` instead of parsing dates manually. They accept nullable
-strings, return epoch milliseconds, and return `0L` when parsing fails.
+Reference: KDoc of `Instant.tryParse`, `tryParseDate`, `tryParseDateTime`, `tryParseZonedDateTime` in [`utils/Date.kt`](core/src/main/kotlin/keiyoushi/utils/Date.kt).
 
-For a self-describing ISO-8601 instant, such as `2024-01-06T00:00:00Z` or
-the equivalent `2024-01-06T01:00:00+01:00`, use the `kotlin.time` helper:
-
-```kotlin
-import keiyoushi.utils.tryParse
-import kotlin.time.Instant
-
-chapter.dateUpload = Instant.tryParse(dateStr)
-```
-
-For a site-specific format, declare a `java.time.format.DateTimeFormatter` at class or file level and
-use the helper that matches the information in the input:
-
-- `tryParseDate` for a date without a time. It resolves to the start of the day in the supplied zone.
-- `tryParseDateTime` for a local date and time whose zone is supplied separately.
-- `tryParseZonedDateTime` when the parsed text contains the offset or zone that should determine the
-  instant.
-
-```kotlin
-import keiyoushi.utils.tryParseDate
-import keiyoushi.utils.tryParseDateTime
-import keiyoushi.utils.tryParseZonedDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-private val dateFormat = DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.ENGLISH)
-private val dateTimeFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-private val zonedDateTimeFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")
-
-chapter.dateUpload = dateFormat.tryParseDate(dateStr, ZoneId.of("Europe/London"))
-chapter.dateUpload = dateTimeFormat.tryParseDateTime(dateStr, ZoneId.of("Asia/Tokyo"))
-chapter.dateUpload = zonedDateTimeFormat.tryParseZonedDateTime(dateStr)
-```
-
-The date and local date-time helpers default to `ZoneId.systemDefault()`. Pass an explicit zone when
-the site's zone is known so results do not depend on the user's device. Use the appropriate `Locale`
-when a pattern contains locale-sensitive text such as month names. Offset and zone pattern letters
-must not be quoted; for example, use `XXX`, not a literal `'Z'`, when calling
-`tryParseZonedDateTime`.
-
-Do not use `SimpleDateFormat` for new code. Its `keiyoushi.utils.tryParse` overload is deprecated in
-favor of these `kotlin.time` and `java.time` helpers.
+Do not use `SimpleDateFormat` for new code; its `tryParse` overload is deprecated.
 
 ##### HTTP requests - `OkHttpClient.get` / `post` / `put` / `head`
 
@@ -835,37 +792,15 @@ private val preferences by getPreferencesLazy {
 
 ##### Next.js data extraction - `extractNextJs` / `extractNextJsRsc`
 
-If the site is built with Next.js, use `keiyoushi.utils.extractNextJs` on a `Document` or `Response`,
-or `keiyoushi.utils.extractNextJsRsc` on a raw RSC response string to pull typed data out of the
-hydration payload without fragile HTML scraping.
+Use these on Next.js sites instead of scraping the server-rendered HTML.
 
-```kotlin
-import keiyoushi.utils.extractNextJs
-
-val data = response.extractNextJs<MyDto>()
-// Or with an explicit predicate:
-val data = document.extractNextJs<MyDto> { element ->
-    element is JsonObject && "slug" in element
-}
-```
-
-For client-side navigation responses (`text/x-component` content type), pass the `rsc: 1`
-request header. You can call `response.extractNextJs<T>()` directly on the `Response` object;
-the utility automatically inspects the `Content-Type` header and safely routes to `extractNextJsRsc`
-for you without needing to manually extract the response body string.
+Reference: KDoc of `extractNextJs`, `extractNextJsRsc` in [`utils/NextJs.kt`](core/src/main/kotlin/keiyoushi/utils/NextJs.kt).
 
 ##### Extracting URLs - `getUrlWithoutDomain` + `absUrl`
 
-`setUrlWithoutDomain()` is deprecated. New sources should store the id or slug in `url` and keep any other data they need in `memo` (see [Misc notes](#misc-notes)). Use `getUrlWithoutDomain()` only to keep existing `setUrlWithoutDomain()` usage working.
+Reference: KDoc of `getUrlWithoutDomain` in [`source/model/UrlWithoutDomain.kt`](core/src/main/kotlin/keiyoushi/source/model/UrlWithoutDomain.kt).
 
-When extracting URLs from HTML, prefer `element.absUrl("href")` or `element.attr("abs:href")` over manually concatenating `baseUrl` + `path`. Combined with `getUrlWithoutDomain()`, this safely handles both absolute and relative links.
-
-```kotlin
-// Risky - getUrlWithoutDomain cannot resolve all relative URLs:
-url = getUrlWithoutDomain(element.attr("href"))
-// Safe:
-url = getUrlWithoutDomain(element.absUrl("href"))
-```
+New sources store the id or slug in `url` and any other data they need in `memo` (see [Misc notes](#misc-notes)); `getUrlWithoutDomain()` only keeps existing `setUrlWithoutDomain()` usage working. Take URLs from HTML with `element.absUrl("href")` rather than concatenating `baseUrl` and a path.
 
 ##### GraphQL Requests - `graphQLBody` / `parseGraphQLAs`
 
@@ -945,55 +880,13 @@ Take `projectId`, `apiKey` and `appId` from the site's Firebase config. Paths ar
 
 ##### Jsoup helpers - `asJsoup` / `attrOrNull` / `textOrNull`
 
-`keiyoushi.utils` provides convenient extensions for Jsoup parsing:
-
-```kotlin
-import keiyoushi.utils.asJsoup
-import keiyoushi.utils.attrOrNull
-import keiyoushi.utils.ownTextOrNull
-import keiyoushi.utils.selectLast
-import keiyoushi.utils.textOrNull
-import org.jsoup.parser.Parser
-
-// Parse a standard HTML response (streams body and closes response):
-val doc = response.asJsoup()
-
-// Parse an HTML string resolving relative links against baseUrl:
-val doc = htmlString.asJsoup(baseUrl)
-
-// Parse an XML/RSS response with a custom parser (automatically closes response):
-val xmlDoc = response.asJsoup(Parser.xmlParser())
-
-// Null-safe attribute (returns null if attribute is missing or blank):
-val imageUrl = element.attrOrNull("data-src") ?: element.attrOrNull("src")
-
-// Select the last matching element in a query:
-val lastChapterElement = document.selectLast(".chapter-item")
-
-// Null-safe text extraction (returns null when empty):
-val title = element.textOrNull()
-val directText = element.ownTextOrNull() // excludes text of nested child elements
-```
+Reference: KDoc of `asJsoup`, `attrOrNull`, `selectLast`, `textOrNull`, `ownTextOrNull` in [`utils/Jsoup.kt`](core/src/main/kotlin/keiyoushi/utils/Jsoup.kt).
 
 ##### Description builder - `MarkdownDescription` / `toMarkdown` / `escapeMarkdown` / `ratingStars`
 
-`SManga.description` is Markdown. `MarkdownDescription.Builder` adds sections in call order, escapes site text and skips empty input:
+`SManga.description` is Markdown.
 
-```kotlin
-import keiyoushi.utils.MarkdownDescription
-
-description = MarkdownDescription.Builder()
-    .rating(score) // out of 10, or set `max`; optional `votes`. On its own line
-    .info(year, type) // a run of info and fields shares one line, right under the rating
-    .separator() // a horizontal rule, dropped when it would come first, last or doubled
-    .description(document.selectFirst(".synopsis")) // HTML or plain text; `markdown()` for site Markdown
-    .field("Publisher", publisher)
-    .altTitles(altTitles)
-    .links(listOf("AniList" to anilistUrl, "MyAnimeList" to malUrl))
-    .build() // null when empty
-```
-
-Outside the builder, `Element.toMarkdown()`, `String.escapeMarkdown()` and `ratingStars()` do the same for one piece.
+Reference: KDoc of `MarkdownDescription.Builder`, `toMarkdown`, `escapeMarkdown`, `ratingStars` in [`utils/Markdown.kt`](core/src/main/kotlin/keiyoushi/utils/Markdown.kt).
 
 ##### Cryptography - `decodeHex` / `rc4` / `xor` / AES helpers
 
