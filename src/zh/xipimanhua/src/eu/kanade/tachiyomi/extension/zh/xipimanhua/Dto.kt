@@ -99,13 +99,47 @@ class ChapterListDto(
 class ChapterDto(
     private val hid: String,
     private val title: String,
+    @SerialName("chapter_number") private val chapterNumber: Float,
     @SerialName("updated_at") private val updatedAt: String?,
 ) {
-    fun toSChapter() = SChapter(
+    fun toSChapter(useApiNumber: Boolean) = SChapter(
         url = hid,
         name = title,
+        chapterNumber = if (useApiNumber) {
+            chapterNumber
+        } else {
+            // Titles without a number (announcements) stay -1
+            NUMBER_REGEX.find(title)?.value?.let(::parseNumber) ?: -1f
+        },
         dateUpload = Instant.tryParse(updatedAt),
     )
+}
+
+private val NUMBER_REGEX = Regex("""\d+(\.\d+)?|[零〇一二两兩三四五六七八九十百千]+""")
+
+private const val CHINESE_DIGITS = "零一二三四五六七八九"
+private val CHINESE_UNITS = mapOf('十' to 10, '百' to 100, '千' to 1000)
+
+private fun parseNumber(text: String): Float {
+    text.toFloatOrNull()?.let { return it }
+    val normalized = text.replace('〇', '零').replace('两', '二').replace('兩', '二')
+    // No units (e.g. 二〇二四) reads digit by digit
+    if (normalized.none { it in CHINESE_UNITS }) {
+        return normalized.map { CHINESE_DIGITS.indexOf(it) }.joinToString("").toFloat()
+    }
+    var total = 0
+    var digit = 0
+    for (c in normalized) {
+        val unit = CHINESE_UNITS[c]
+        if (unit == null) {
+            digit = CHINESE_DIGITS.indexOf(c)
+        } else {
+            // A bare 十 means 10
+            total += (if (digit == 0 && unit == 10) 1 else digit) * unit
+            digit = 0
+        }
+    }
+    return (total + digit).toFloat()
 }
 
 @Serializable
