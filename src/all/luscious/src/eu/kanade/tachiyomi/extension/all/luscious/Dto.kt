@@ -83,6 +83,8 @@ class FullAlbum(
     @SerialName("number_of_animated_pictures")
     val numberOfAnimatedPictures: Int,
     val content: ItemWithTitle,
+    val created: Double?,
+    val modified: Double?,
 )
 
 @Serializable
@@ -144,19 +146,11 @@ class PictureListInfo(
 
 @Serializable
 class Picture(
-    val title: String?,
-    val url: String?,
-    val created: Double?,
     val thumbnails: List<Cover> = emptyList(),
     @SerialName("url_to_original")
     val urlToOriginal: String?,
     @SerialName("url_to_video")
     val urlToVideo: String?,
-)
-
-@Serializable
-class ApiError(
-    val error: String,
 )
 
 // AlbumGet
