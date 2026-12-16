@@ -59,7 +59,7 @@ abstract class MangaCrab :
     }
 
     private fun apiHeaders(mvClient: String): Headers = headersBuilder()
-        .set("x-mv-client", mvClient)
+        .set(mvClient.substringBefore(':'), mvClient.substringAfter(':'))
         .build()
 
     private suspend fun fetchMvClient(stale: String?): String = mvClientMutex.withLock {
@@ -68,7 +68,7 @@ abstract class MangaCrab :
             .select("link[rel=modulepreload]")
             .firstNotNullOfOrNull { chunk ->
                 val script = client.get(chunk.absUrl("href"), Fetch.SCRIPT).body.string()
-                MV_CLIENT_REGEX.find(script)?.groupValues?.get(1)
+                MV_CLIENT_REGEX.find(script)?.let { "${it.groupValues[1]}:${it.groupValues[2]}" }
             }
             ?: throw Exception("No se encontró el cliente de la API")
         scannedMvClient = mvClient
@@ -228,8 +228,8 @@ abstract class MangaCrab :
     private companion object {
         const val PER_PAGE = 24
         const val CHAPTERS_PER_PAGE = 5000
-        const val PREF_MV_CLIENT = "pref_mv_client"
-        val MV_CLIENT_REGEX = Regex(""""x-mv-client":\s*[`"']([A-Za-z0-9_-]+)[`"']""")
+        const val PREF_MV_CLIENT = "pref_mv_header"
+        val MV_CLIENT_REGEX = Regex("""["'`](x-rbs-[A-Za-z0-9-]+)["'`]\s*:\s*[`"']([A-Za-z0-9_-]+)[`"']""")
         const val PREF_SHOW_LOCKED = "pref_show_locked"
         val UNLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.ROOT)
     }
