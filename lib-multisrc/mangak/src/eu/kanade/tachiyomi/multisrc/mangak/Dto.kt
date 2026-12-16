@@ -145,7 +145,13 @@ class TrackerDto(
 
 @Serializable
 class InitialChapterDto(
-    val images: List<String>,
+    val images: List<String> = emptyList(),
+    val pages: List<ChapterPageDtoItem> = emptyList(),
+)
+
+@Serializable
+class ChapterPageDtoItem(
+    val url: String,
 )
 
 @Serializable
