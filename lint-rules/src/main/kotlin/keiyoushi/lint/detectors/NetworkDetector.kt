@@ -147,7 +147,7 @@ class NetworkDetector :
                 COOKIE_HEADER,
                 node,
                 context.loc(node),
-                "Use `addCookie` in `configureClient()`; a `Cookie` header replaces the cookie jar's cookies, Cloudflare's included",
+                "Use `addCookie` in `configureClient()`; the cookie jar's cookies replace a `Cookie` header",
             )
 
             lower.startsWith("sec-fetch-") || lower.startsWith("sec-ch-ua") || lower in BROWSER_MANAGED -> context.report(

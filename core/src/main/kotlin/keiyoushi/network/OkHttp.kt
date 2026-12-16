@@ -19,8 +19,8 @@ import kotlin.time.Duration.Companion.minutes
 
 /**
  * A 10-minute `max-age`: the default `cacheControl` of [get] and [head]. Requests with browser headers don't send it to
- * the server. On a `KeiSource`'s client, a 2xx response whose `Cache-Control` has no `max-age`, `no-store`, `no-cache`
- * or `private` is cached for the request's own `max-age`.
+ * the server. On a `KeiSource`'s client, a 2xx response with a `Cache-Control` header lacking `max-age`, `no-store`,
+ * `no-cache` and `private` is cached for the request's own `max-age`.
  */
 val DEFAULT_CACHE_CONTROL: CacheControl = CacheControl.Builder().maxAge(10.minutes).build()
 
