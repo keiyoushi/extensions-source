@@ -4,6 +4,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
@@ -81,10 +82,10 @@ class RelatedSeries(private val data: RelatedData) {
 class Episode(
     private val id: Int,
     private val ord: Int,
-    private val data: EpisodeData? = null,
-    private val lockData: LockData? = null,
-    private val openAt: String? = null,
-    private val createdAt: String? = null,
+    private val data: EpisodeData?,
+    private val lockData: LockData?,
+    private val openAt: String?,
+    private val createdAt: String?,
 ) {
     val isLocked get() = lockData?.isLocked == true
 
@@ -100,10 +101,10 @@ class Episode(
 }
 
 @Serializable
-class EpisodeData(val title: String? = null)
+class EpisodeData(val title: String?)
 
 @Serializable
-class LockData(private val state: Int? = null) {
+class LockData(private val state: Int?) {
     val isLocked get() = state != null && state !in UNLOCKED_STATES
 
     companion object {
@@ -119,16 +120,16 @@ class EpisodeImages(val cutImages: List<Image> = emptyList())
 class Creator(val name: String, val role: String)
 
 @Serializable
-class Description(val long: String, val short: String? = null)
+class Description(val long: String, val short: String?)
 
 @Serializable
 class Cover(
-    private val `1280x1840_480`: Image? = null,
-    private val `1280x1840_720`: Image? = null,
-    private val `1440x3072`: Image? = null,
-    private val `1440x1440_480`: Image? = null,
+    @SerialName("1280x1840_480") private val portrait480: Image?,
+    @SerialName("1280x1840_720") private val portrait720: Image?,
+    @SerialName("1440x3072") private val tall: Image?,
+    @SerialName("1440x1440_480") private val square480: Image?,
 ) {
-    val url get() = (`1280x1840_480` ?: `1280x1840_720` ?: `1440x3072` ?: `1440x1440_480`)?.downloadUrl
+    val url get() = (portrait480 ?: portrait720 ?: tall ?: square480)?.downloadUrl
 }
 
 @Serializable
@@ -139,8 +140,8 @@ class Tag(val name: Name)
 
 @Serializable
 class Name(
-    private val en: String? = null,
-    private val es: String? = null,
+    private val en: String?,
+    private val es: String?,
 ) {
     operator fun get(lang: String): String? {
         val english = en?.ifEmpty { null }
