@@ -98,13 +98,22 @@ abstract class MHScans : KeiSource() {
                 .map { it.text() }
                 .filter(String::isNotBlank)
                 .distinct()
-            status = when (document.selectFirst(".comic-meta__status")?.text()?.trim()?.lowercase()) {
-                "en emisión" -> SManga.Status.ONGOING
-                "completado" -> SManga.Status.COMPLETED
-                "en hiato" -> SManga.Status.ON_HIATUS
-                "cancelado", "cancelled" -> SManga.Status.CANCELLED
-                else -> SManga.Status.UNKNOWN
-            }
+            status = parseStatus(
+                document.selectFirst(".comic-meta__status")?.text()
+                    ?: document.selectFirst(".comic-hero-v2")?.text().orEmpty(),
+            )
+        }
+    }
+
+    private fun parseStatus(raw: String): SManga.Status {
+        val text = java.text.Normalizer.normalize(raw.lowercase(), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "")
+        return when {
+            "emision" in text || "publicacion" in text || "curso" in text || "ongoing" in text -> SManga.Status.ONGOING
+            "complet" in text || "finaliz" in text -> SManga.Status.COMPLETED
+            "hiato" in text || "pausa" in text -> SManga.Status.ON_HIATUS
+            "cancel" in text -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
