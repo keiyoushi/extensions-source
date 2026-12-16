@@ -47,13 +47,13 @@ class MangaDto(
     private val status: MangaStatusDto? = null,
     private val genres: List<FilterDto>? = null,
 ) {
-    fun toSManga() = SManga.create().apply {
+    fun toSManga(baseUrl: String) = SManga.create().apply {
         title = name
         url = id.toString()
-        thumbnailUrl = cover
+        thumbnailUrl = cover?.let { if (it.startsWith("/")) baseUrl.trimEnd('/') + it else it }
     }
 
-    fun toSMangaDetails() = toSManga().apply {
+    fun toSMangaDetails(baseUrl: String) = toSManga(baseUrl).apply {
         description = summary
         status = parseStatus()
         genres = this@MangaDto.genres?.map { it.name.trim() }.orEmpty()
@@ -88,10 +88,10 @@ class LatestMangaDto(
     private val cover: String? = null,
     val type: String? = null,
 ) {
-    fun toSManga() = SManga.create().apply {
+    fun toSManga(baseUrl: String) = SManga.create().apply {
         title = name
         url = id.toString()
-        thumbnailUrl = cover
+        thumbnailUrl = cover?.let { if (it.startsWith("/")) baseUrl.trimEnd('/') + it else it }
     }
 }
 
