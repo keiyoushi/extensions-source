@@ -25,6 +25,7 @@ import keiyoushi.utils.tryParse
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -172,9 +173,8 @@ abstract class TempleScan :
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val imageHost = ".$siteHost"
-        return sitePages.read(getChapterUrl(chapter), "pages.js").parseAs<ReaderPage>().pages.mapIndexed { index, url ->
-            if (!url.toHttpUrl().host.endsWith(imageHost)) throw IOException("Unexpected page url from the site's reader")
+        return sitePages.read(getChapterUrl(chapter), "pages.js", awaitReport = true).parseAs<ReaderPage>().pages.mapIndexed { index, url ->
+            if (url.toHttpUrlOrNull() == null) throw IOException("Unexpected page url from the site's reader")
             Page(index, imageUrl = url)
         }
     }
