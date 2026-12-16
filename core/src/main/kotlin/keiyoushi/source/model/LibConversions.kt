@@ -51,7 +51,8 @@ internal fun LibSManga.toCore(): SManga = SManga(
 
 internal fun SChapter.toLib(): LibSChapter = LibSChapter.create().also {
     it.url = url
-    it.name = if (hasMusic && !AppSupport.chapterMusic) "$name ♫" else name
+    val locked = contentAccess is SChapter.ContentAccess.Locked || contentAccess is SChapter.ContentAccess.Scheduled
+    it.name = (if (locked && !AppSupport.contentAccess) "🔒 " else "") + name + (if (hasMusic && !AppSupport.chapterMusic) " ♫" else "")
     it.chapter_number = chapterNumber
     if (AppSupport.scanlators) {
         it.scanlators = scanlators
@@ -61,6 +62,7 @@ internal fun SChapter.toLib(): LibSChapter = LibSChapter.create().also {
     it.date_upload = dateUpload
     it.memo = memo
     if (AppSupport.chapterThumbnail) it.thumbnail = thumbnail?.toLib()
+    if (AppSupport.contentAccess) it.contentAccess = contentAccess.toLib()
     if (AppSupport.chapterMusic) it.hasMusic = hasMusic
 }
 
@@ -71,6 +73,7 @@ internal fun LibSChapter.toCore(): SChapter = SChapter(
     scanlators = if (AppSupport.scanlators) scanlators else scanlator.splitList(),
     dateUpload = date_upload,
     thumbnail = if (AppSupport.chapterThumbnail) thumbnail?.toCore() else null,
+    contentAccess = if (AppSupport.contentAccess) contentAccess.toCore() else SChapter.ContentAccess.Open,
     hasMusic = AppSupport.chapterMusic && hasMusic,
     memo = memo,
 )
@@ -94,6 +97,21 @@ private fun String?.splitList(): List<String> = this?.split(", ")?.map { it.trim
 private fun SChapter.Thumbnail.toLib(): LibSChapter.Thumbnail = LibSChapter.Thumbnail(url, aspectRatio)
 
 private fun LibSChapter.Thumbnail.toCore(): SChapter.Thumbnail = SChapter.Thumbnail(url, aspectRatio)
+
+private fun SChapter.ContentAccess.toLib(): LibSChapter.ContentAccess = when (this) {
+    SChapter.ContentAccess.Open -> LibSChapter.ContentAccess.Open
+    SChapter.ContentAccess.Unlocked -> LibSChapter.ContentAccess.Unlocked
+    SChapter.ContentAccess.Locked -> LibSChapter.ContentAccess.Locked
+    is SChapter.ContentAccess.Scheduled -> LibSChapter.ContentAccess.Scheduled(unlockAt)
+}
+
+// A state a newer app adds reads back as Open
+private fun LibSChapter.ContentAccess.toCore(): SChapter.ContentAccess = when (this) {
+    LibSChapter.ContentAccess.Unlocked -> SChapter.ContentAccess.Unlocked
+    LibSChapter.ContentAccess.Locked -> SChapter.ContentAccess.Locked
+    is LibSChapter.ContentAccess.Scheduled -> SChapter.ContentAccess.Scheduled(unlockAt)
+    else -> SChapter.ContentAccess.Open
+}
 
 // Enums by name, so a value a newer app adds reads back as null
 private fun SManga.ContentRating.toLib(): LibSManga.ContentRating = LibSManga.ContentRating.valueOf(name)
