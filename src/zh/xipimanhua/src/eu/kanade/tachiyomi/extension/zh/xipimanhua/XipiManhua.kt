@@ -118,8 +118,7 @@ abstract class XipiManhua :
         val cacheBuster = Clock.System.now().toEpochMilliseconds().toString()
         val first = chapterPage(mid, 1, cacheBuster)
         val rest = (2..first.totalPages).map { page -> async { chapterPage(mid, page, cacheBuster) } }.awaitAll()
-        val useApiNumber = preferences.getString(NUMBER_PREF, NUMBER_API) == NUMBER_API
-        (listOf(first) + rest).flatMap { it.items }.map { it.toSChapter(useApiNumber) }
+        (listOf(first) + rest).flatMap { it.items }.map { it.toSChapter() }
     }
 
     private suspend fun chapterPage(mid: String, page: Int, cacheBuster: String): ChapterListDto {
@@ -176,15 +175,6 @@ abstract class XipiManhua :
             summary = "%s"
             setDefaultValue(LINE_1)
         }.let(screen::addPreference)
-
-        ListPreference(screen.context).apply {
-            key = NUMBER_PREF
-            title = "章節編號來源"
-            entries = arrayOf("網站編號", "標題中的第一個數字")
-            entryValues = arrayOf(NUMBER_API, NUMBER_TITLE)
-            summary = "%s（重新整理章節列表後生效）"
-            setDefaultValue(NUMBER_API)
-        }.let(screen::addPreference)
     }
 
     private inline fun <reified T> Response.parseData(): T = parseAs<ApiResponse<T>>().let { it.data ?: throw Exception("API 錯誤：${it.message}") }
@@ -196,9 +186,6 @@ abstract class XipiManhua :
         private const val LINE_PREF = "line"
         private const val LINE_1 = "line1"
         private const val LINE_2 = "line2"
-        private const val NUMBER_PREF = "chapter_number_source"
-        private const val NUMBER_API = "api"
-        private const val NUMBER_TITLE = "title"
 
         // The reader's data-chapter-img-base-<line> attributes
         private val IMAGE_URLS = mapOf(

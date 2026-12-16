@@ -99,23 +99,23 @@ class ChapterListDto(
 class ChapterDto(
     private val hid: String,
     private val title: String,
-    @SerialName("chapter_number") private val chapterNumber: Float,
     @SerialName("updated_at") private val updatedAt: String?,
 ) {
-    fun toSChapter(useApiNumber: Boolean) = SChapter(
+    fun toSChapter() = SChapter(
         url = hid,
         name = title,
-        chapterNumber = if (useApiNumber) {
-            chapterNumber
-        } else {
-            // Titles without a number (announcements) stay -1
-            NUMBER_REGEX.find(title)?.value?.let(::parseNumber) ?: -1f
-        },
+        chapterNumber = (SUFFIX_REGEX.find(title) ?: PREFIX_REGEX.find(title) ?: CHINESE_REGEX.find(title))
+            ?.groupValues?.get(1)?.let(::parseNumber) ?: -1f,
         dateUpload = Instant.tryParse(updatedAt),
     )
 }
 
-private val NUMBER_REGEX = Regex("""\d+(\.\d+)?|[零〇一二两兩三四五六七八九十百千]+""")
+// Bare Chinese numerals are the last resort, since words like "一些" would otherwise read as 1
+private const val CHINESE = """[零〇一二两兩三四五六七八九十百千]"""
+private const val NUMBER = """\d+(?:\.\d+)?|$CHINESE"""
+private val SUFFIX_REGEX = Regex("""($NUMBER)\s*[话話章回集]""")
+private val PREFIX_REGEX = Regex("""第\s*($NUMBER)""")
+private val CHINESE_REGEX = Regex("""^(?=\[?($CHINESE++))(?:(?:\[$CHINESE++\])|(?:$CHINESE++(?=\s|$|[:：.．。])))""")
 
 private const val CHINESE_DIGITS = "零一二三四五六七八九"
 private val CHINESE_UNITS = mapOf('十' to 10, '百' to 100, '千' to 1000)
