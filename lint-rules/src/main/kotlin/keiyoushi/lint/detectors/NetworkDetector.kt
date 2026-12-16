@@ -273,8 +273,9 @@ class NetworkDetector :
             "KeiCookieHeader",
             "`Cookie` header set by hand",
             """
-            Setting the `Cookie` header replaces every cookie of the cookie jar, including the Cloudflare ones \
-            set through WebView. Use `addCookie(...)` in `configureClient()`.
+            A `Cookie` header set on the request is replaced by the cookie jar's cookies whenever the jar has some \
+            for the URL; one set in a network interceptor drops the jar's, Cloudflare's included. Use `addCookie(...)` \
+            in `configureClient()`.
             """,
         )
 
