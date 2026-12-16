@@ -25,7 +25,7 @@ class DocsPlugin : Plugin<Project> {
                 moduleName.set("Keiyoushi")
             }
             dokkaSourceSets.configureEach {
-                documentedVisibilities(VisibilityModifier.Public)
+                documentedVisibilities(VisibilityModifier.Public, VisibilityModifier.Protected)
                 sourceLink {
                     localDirectory.set(projectDir)
                     remoteUrl("https://github.com/keiyoushi/extensions-source/blob/main/$path")
