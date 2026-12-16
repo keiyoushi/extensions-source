@@ -933,7 +933,7 @@ Behavior `KeiSource` gives you for free:
   - Always wrap network responses in `response.use { ... }` to ensure the response body is properly closed and memory leaks are prevented.
   - If applicable, call `bitmap.recycle()` after use to free native memory early.
 
-- **Cloudflare:** don't detect challenges in the source by any means (status code, headers, page title); the app
+- **Cloudflare:** don't handle challenges in the source by any means (status code, headers, page title); the app
   solves them before the response reaches the source.
 - **Selectors over regex:** parse HTML with structural selectors, not complex regexes.
 - **Use `ownText()` to avoid mutation:** To get text from an element without including text from its children, use `.ownText()`. This avoids the need to select and remove child elements (`.select().remove()`) or mutate the document.
@@ -1072,7 +1072,8 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
 - If the source provides all `Page.imageUrl` values directly, you can fill them and leave `Page.url`
   empty. When set, `Page.url` and `Page.imageUrl` must be absolute URLs. `Page.url` may be empty if `imageUrl` is already filled.
 - The list of `Page`s should be returned already sorted; the `index` field is ignored.
-- Data the image request needs goes in a URL fragment on `Page.url`; see [Stored URLs and `memo`](#stored-urls-and-memo).
+- Data the image request needs goes in a URL fragment on `Page.imageUrl` or `Page.url`; see
+  [Stored URLs and `memo`](#stored-urls-and-memo).
 - If the site plays background music, set `SChapter.hasMusic` and `Page.musicKey` on every page a track plays on (same
   key on consecutive pages = one track). Use a stable key, such as the track's id, and override `getMusicRequest` when
   it isn't a URL ([older apps](#apps-without-tachiyomix-17)).
@@ -1094,12 +1095,14 @@ Set these regardless of the app. Apps built on an older tachiyomix handle them a
 
 ### Misc notes
 
-Style rules are enforced by the `Kei*` lint checks in `lint-rules/`; a warning's message is its reference.
+Style rules are covered by the `Kei*` lint checks in `lint-rules/`, mostly as warnings that don't fail the build; a
+warning's message is its reference.
 The notes below go beyond what lint checks.
 
 - <a id="stored-urls-and-memo"></a>**Stored URLs and `memo`:** store just the id or slug in `SManga.url` and
   `SChapter.url`, and any other data the source needs later in their `memo: JsonObject`, not in a URL fragment.
-  Fragments belong only on `Page.url`, for data the image request needs; OkHttp doesn't send them, so nothing needs
+  Fragments belong only on a page's URLs, for data the image request needs: on `Page.imageUrl` when an interceptor
+  reads it, on `Page.url` when `getImageUrl` or `getImageRequest` does. OkHttp doesn't send them, so nothing needs
   stripping.
 
   ```kotlin
@@ -1147,8 +1150,8 @@ The notes below go beyond what lint checks.
 - **Preference listeners:** When implementing `ConfigurableSource`, you do not need to manually save values inside `setOnPreferenceChangeListener`. The Android preference framework saves the value to `SharedPreferences` automatically.
 - **Update Strategy:** For gallery sources or sources where entries are completed upon upload, set `updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE` to prevent unnecessary update checks.
 - **Preserving Source ID:** If you change a source's `name` or `lang`, its auto-generated `id` changes, disconnecting existing users' libraries. To prevent this, set `id` explicitly to the old value (found in `index.json`) in the `source {}` block in `build.gradle.kts`. Do NOT override `id` in your source class, as doing so throws a fatal KSP compiler error. See [Renaming existing sources](#renaming-existing-sources).
-- **Empty chapter lists:** when the site lists no chapters (locked, empty), return an empty chapter list from
-  `getMangaUpdate` rather than throwing; the app shows a localized error.
+- **Empty lists:** when the site lists no chapters or a chapter has no pages (locked, empty), return an empty list
+  from `getMangaUpdate` or `getPageList` rather than throwing; the app shows a localized error.
 - **Comments:** short and in English; no comments restating obvious code.
 
 #### Configurable Sources and Preferences
