@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.tr.hattoriscans
 
+import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.DEFAULT_CACHE_CONTROL
@@ -18,10 +19,10 @@ import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getString
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.sha256
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
@@ -29,8 +30,10 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.text.Collator
 import java.util.Locale
+import kotlin.experimental.xor
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
@@ -49,14 +52,12 @@ abstract class HattoriScans : KeiSource() {
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/latest", Fetch.DOCUMENT).asJsoup()
-        // Skeleton placeholders share the card class but have no title
-        val mangas = document.select(".latest-poster:has(h3)").map { card ->
-            SManga.create().apply {
-                url = card.selectFirst("a[style]")!!.absUrl("href").toHttpUrl().pathSegments[1]
-                title = card.selectFirst("h3")!!.text()
-                thumbnailUrl = COVER_URL_REGEX.find(card.selectFirst("a[style]")!!.attr("style"))
-                    ?.groupValues?.get(1)?.let { baseUrl + it }
-            }
+        val mangas = document.select("""article:has(a[href^="/manga/"])""").map { card ->
+            SManga(
+                url = card.selectFirst("h3 > a")!!.absUrl("href").toHttpUrl().pathSegments[1],
+                title = card.selectFirst("h3")!!.text(),
+                thumbnailUrl = card.selectFirst("img[src]")?.absUrl("src"),
+            )
         }
         return MangasPage(mangas, false)
     }
@@ -76,7 +77,7 @@ abstract class HattoriScans : KeiSource() {
         val status = filters.firstInstanceOrNull<StatusFilter>()?.selected.orEmpty()
         val genres = filters.firstInstanceOrNull<GenreFilter>()?.selected.orEmpty()
         val genreMode = filters.firstInstanceOrNull<GenreModeFilter>()?.selected ?: "all"
-        val sort = filters.firstInstanceOrNull<SortFilter>()?.selected ?: "newest"
+        val sort = filters.firstInstanceOrNull<SortFilter>()?.selected ?: "rating"
 
         val mangas = listDeferred.await()
             .asSequence()
@@ -146,9 +147,33 @@ abstract class HattoriScans : KeiSource() {
     }
 
     private fun Response.chapterImages(): List<HttpUrl> {
-        val images = extractNextJs<ChapterPagesDto> { it is JsonObject && "chapterImages" in it }
-            ?: throw Exception("Page list not found")
-        return images.chapterImages.map { baseUrl.toHttpUrl().resolve(it)!! }
+        val chapter = extractNextJs<ChapterPagesDto>() ?: throw Exception("pages data not found")
+
+        return decryptPages(chapter.payload, chapter.version, chapter.id)
+            .map { baseUrl.toHttpUrl().resolve(it)!! }
+    }
+
+    private fun decryptPages(cipher: String, version: Int, chapterId: String): List<String> {
+        val key = "$SALT:$version:$chapterId".sha256()
+        val data = Base64.decode(cipher, Base64.URL_SAFE or Base64.NO_WRAP)
+
+        val salt = data.copyOfRange(0, 8)
+        val encrypted = data.copyOfRange(16, data.size)
+
+        val block = key + salt + ByteArray(4)
+        val counter = ByteBuffer.wrap(block)
+        val decrypted = ByteArray(encrypted.size)
+
+        for (offset in encrypted.indices step 32) {
+            counter.putInt(block.size - 4, offset / 32)
+            val stream = block.sha256()
+
+            for (i in 0 until minOf(32, encrypted.size - offset)) {
+                decrypted[offset + i] = encrypted[offset + i] xor stream[i]
+            }
+        }
+
+        return decrypted.decodeToString().parseAs()
     }
 
     // Page links are signed for a few hours; the fragment holds the chapter url
@@ -212,7 +237,7 @@ abstract class HattoriScans : KeiSource() {
     companion object {
         private const val LIST_LIMIT = 50
         private val RESIGNED_TTL = 1.hours
-        private val TURKISH_COLLATOR = Collator.getInstance(Locale("tr"))
-        private val COVER_URL_REGEX = Regex("""url\(["']?([^"')]+)""")
+        private val TURKISH_COLLATOR = Collator.getInstance(Locale.forLanguageTag("tr"))
+        private const val SALT = "hs_anti_scrape_v1_2026_salt_default"
     }
 }
