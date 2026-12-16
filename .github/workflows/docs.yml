@@ -7,6 +7,7 @@ on:
     paths:
       - 'core/**'
       - 'lib/**'
+      - 'stub/**'
       - 'gradle/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
@@ -16,6 +17,7 @@ on:
     paths:
       - 'core/**'
       - 'lib/**'
+      - 'stub/**'
       - 'gradle/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
@@ -57,7 +59,7 @@ jobs:
         run: ./gradlew :dokkaGenerate
 
       - name: Upload Pages artifact
-        if: github.event_name != 'pull_request' && github.repository == 'keiyoushi/extensions-source'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'keiyoushi/extensions-source'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: build/dokka/html
@@ -65,7 +67,7 @@ jobs:
   deploy:
     name: Deploy API docs
     needs: build
-    if: github.event_name != 'pull_request' && github.repository == 'keiyoushi/extensions-source'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'keiyoushi/extensions-source'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
