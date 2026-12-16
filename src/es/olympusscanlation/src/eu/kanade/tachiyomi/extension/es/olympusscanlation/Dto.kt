@@ -48,17 +48,20 @@ class MangaDto(
     private val status: MangaStatusDto? = null,
     private val genres: List<FilterDto>? = null,
 ) {
-    fun toSManga(baseUrl: String) = SManga.create().apply {
-        title = name
-        url = id.toString()
-        thumbnailUrl = cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
-    }
+    fun toSManga(baseUrl: String) = SManga(
+        url = id.toString(),
+        title = name,
+        thumbnailUrl = cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() },
+    )
 
-    fun toSMangaDetails(baseUrl: String) = toSManga(baseUrl).apply {
-        description = summary
-        status = parseStatus()
-        genres = this@MangaDto.genres?.map { it.name.trim() }.orEmpty()
-    }
+    fun toSMangaDetails(baseUrl: String) = SManga(
+        url = id.toString(),
+        title = name,
+        thumbnailUrl = cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() },
+        description = summary,
+        genres = genres?.map { it.name.trim() }.orEmpty(),
+        status = parseStatus(),
+    )
 
     private fun parseStatus(): SManga.Status {
         val status = this.status ?: return SManga.Status.UNKNOWN
@@ -89,11 +92,11 @@ class LatestMangaDto(
     private val cover: String? = null,
     val type: String? = null,
 ) {
-    fun toSManga(baseUrl: String) = SManga.create().apply {
-        title = name
-        url = id.toString()
-        thumbnailUrl = cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
-    }
+    fun toSManga(baseUrl: String) = SManga(
+        url = id.toString(),
+        title = name,
+        thumbnailUrl = cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() },
+    )
 }
 
 @Serializable
