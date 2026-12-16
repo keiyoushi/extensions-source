@@ -129,7 +129,7 @@ abstract class OlympusScanlation : KeiSource() {
         val slug = series.removePrefix("comic-").takeIf(String::isNotBlank) ?: return null
         val manga = client.get("$baseUrl/api/series/$slug?type=comic", Fetch.XHR).parseAs<MangaDetailDto>().data
         preferences.slugMap += manga.id to manga.slug
-        return manga.toSMangaDetails(baseUrl)
+        return manga.toSMangaDetails(baseUrl).apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(

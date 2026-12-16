@@ -5,6 +5,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import kotlin.time.Instant
 
 @Serializable
@@ -50,7 +51,7 @@ class MangaDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         title = name
         url = id.toString()
-        thumbnailUrl = cover?.let { if (it.startsWith("/")) baseUrl.trimEnd('/') + it else it }
+        thumbnailUrl = cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
     }
 
     fun toSMangaDetails(baseUrl: String) = toSManga(baseUrl).apply {
@@ -91,7 +92,7 @@ class LatestMangaDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         title = name
         url = id.toString()
-        thumbnailUrl = cover?.let { if (it.startsWith("/")) baseUrl.trimEnd('/') + it else it }
+        thumbnailUrl = cover?.let { baseUrl.toHttpUrl().resolve(it)?.toString() }
     }
 }
 
