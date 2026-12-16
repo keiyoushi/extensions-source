@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "SpoilerPlus"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.MIXED
 
     source {
@@ -17,6 +17,6 @@ keiyoushi {
     }
 
     deeplink {
-        path("/..*-raw-free/.*")
+        path("/..*")
     }
 }
