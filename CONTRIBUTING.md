@@ -1,12 +1,8 @@
 # Contributing
 
-This guide provides instructions and tips on creating a new Keiyoushi extension. Please **read
-it carefully** if you are a new contributor or lack experience with the required languages
-and knowledge.
-
-This guide is not definitive and is updated over time. If you find any issues, feel
-free to report them through a [Meta Issue](https://github.com/keiyoushi/extensions-source/issues/new?assignees=&labels=Meta+request&template=06_request_meta.yml)
-or fix them directly by submitting a Pull Request.
+How to write and submit a Keiyoushi extension. Report problems with this guide in a
+[Meta Issue](https://github.com/keiyoushi/extensions-source/issues/new?assignees=&labels=Meta+request&template=06_request_meta.yml)
+or fix them in a Pull Request.
 
 ## Table of Contents
 
@@ -53,9 +49,10 @@ or fix them directly by submitting a Pull Request.
         - [GraphQL GET requests - `graphQLGet`](#graphql-get-requests---graphqlget)
         - [JsonElement accessor helpers](#jsonelement-accessor-helpers)
         - [ZIP streaming - `zipDirectory` / `readZipEntry`](#zip-streaming---zipdirectory--readzipentry)
+        - [Firestore - `Firestore` / `structuredQuery` / `fieldsAs`](#firestore---firestore--structuredquery--fieldsas)
         - [Jsoup helpers - `asJsoup` / `attrOrNull` / `textOrNull`](#jsoup-helpers---asjsoup--attrornull--textornull)
         - [Description builder - `MarkdownDescription` / `toMarkdown` / `escapeMarkdown` / `ratingStars`](#description-builder---markdowndescription--tomarkdown--escapemarkdown--ratingstars)
-        - [Cryptography - `decodeHex` / `rc4` / AES helpers](#cryptography---decodehex--rc4--aes-helpers)
+        - [Cryptography - `decodeHex` / `rc4` / `xor` / AES helpers](#cryptography---decodehex--rc4--xor--aes-helpers)
         - [Binary endian helpers](#binary-endian-helpers)
         - [Decompression - `Inflater.inflate`](#decompression---inflaterinflate)
         - [SeedRandom - seeded pseudo-random generator](#seedrandom---seeded-pseudo-random-generator)
@@ -72,6 +69,7 @@ or fix them directly by submitting a Pull Request.
       - [Manga Details](#manga-details)
       - [Chapter](#chapter)
       - [Chapter Pages](#chapter-pages)
+      - [Apps without tachiyomix 1.7](#apps-without-tachiyomix-17)
     - [Misc notes](#misc-notes)
     - [Advanced Extension features](#advanced-extension-features)
       - [Extension logic and app features](#extension-logic-and-app-features)
@@ -100,8 +98,7 @@ or fix them directly by submitting a Pull Request.
 
 ## Prerequisites
 
-Before you start, please note that the ability to use following technologies is **required** and
-that existing contributors will not actively teach these to you.
+Contributors are expected to know the following; reviewers don't teach them.
 
 - Basic [Android development](https://developer.android.com/)
 - [Kotlin](https://kotlinlang.org/)
@@ -122,10 +119,8 @@ that existing contributors will not actively teach these to you.
 
 ### Cloning the repository
 
-Some alternative steps can be followed to skip unrelated sources, which will make it faster to pull,
-navigate and build. This will also reduce disk usage and network traffic.
-
-**Due to the large size of this repository, it is highly recommended to do a partial clone to save network traffic and disk space.**
+The repository is large: a partial, sparse clone that skips unrelated sources is faster to pull,
+navigate and build, and uses less disk and network.
 
 <details><summary>Steps</summary>
 
@@ -136,15 +131,7 @@ navigate and build. This will also reduce disk usage and network traffic.
    cd extensions-source/
    ```
 
-2. Configure sparse checkout.
-
-   There are two modes of pattern matching. The default is cone mode.
-   Cone mode enables significantly faster pattern matching for big monorepos
-   and the sparse index feature to make Git commands more responsive.
-   In this mode, you can only filter by file path, which is less flexible
-   and might require more work when the project structure changes.
-
-   Cone mode is the recommended standard for pattern matching and responsiveness. Using non-cone mode is deprecated and discouraged.
+2. Configure sparse checkout (cone mode, with the sparse index).
 
    ```bash
    git sparse-checkout set --cone --sparse-index
@@ -154,39 +141,8 @@ navigate and build. This will also reduce disk usage and network traffic.
    git sparse-checkout add src/<lang>/<source>
    ```
 
-   To remove a source, open `.git/info/sparse-checkout` and delete the exact
-   lines you typed when adding it. Don't touch the other auto-generated lines
-   unless you fully understand how cone mode works, or you might break it.
-
-   ### Non-cone mode (Deprecated/Discouraged)
-
-   Using non-cone mode is deprecated and not recommended. If you still need it, follow these steps:
-
-   ```bash
-   # enable sparse checkout
-   git sparse-checkout set --no-cone
-   # edit sparse checkout filter
-   vim .git/info/sparse-checkout
-   # alternatively, if you have VS Code installed
-   code .git/info/sparse-checkout
-   ```
-
-   Here's an example:
-
-   ```bash
-   /*
-   !/src/*
-   !/lib-multisrc/*
-   # allow a single source
-   /src/<lang>/<source>
-   # allow a multisrc theme
-   /lib-multisrc/<source>
-   # or type the source name directly
-   <source>
-   ```
-
-   Explanation: the rules are like `gitignore`. We first exclude all sources
-   while retaining project folders, then add the needed sources back manually.
+   To remove a source, delete the lines you added from `.git/info/sparse-checkout`; leave the
+   generated lines alone.
 
 3. Configure remotes.
 
@@ -232,10 +188,8 @@ and [negative refspecs](https://github.blog/2020-10-19-git-2-29-released/#user-c
 
 ## Getting help
 
-- Join [the Discord server](https://discord.gg/3FbCpdKbdY) for online help and to ask questions during
-  development. Please ask questions in the `#programming` channel.
-- There are features and tricks not explored in this document; refer to existing
-  extension code for examples.
+- Ask in the `#programming` channel of [the Discord server](https://discord.gg/3FbCpdKbdY).
+- Existing extensions show features and techniques this guide doesn't cover.
 
 ## Writing an extension
 
@@ -322,6 +276,10 @@ src/<lang>/<mysourcename>/
                             └── <Filters>.kt (optional)
 
 ```
+
+Generate the `ic_launcher.png` icons with the [Icon Generator](https://as280093.github.io/AndroidAssetStudio/icons-launcher.html),
+shape Square (rounded corners, like every other extension), and delete the generated `web_hi_res_512.png`.
+`KeiIconShape`, `KeiIconSize` and `KeiLeftoverHiResIcon` check the result.
 
 `<lang>` should be an ISO 639-1 compliant language code (two letters or `all`). `<mysourcename>`
 should be adapted from the site name, and can only contain lowercase ASCII letters and digits.
@@ -691,7 +649,7 @@ Reference: KDoc of `toJsonString`, `toJsonRequestBody`, `toJsonElement` in [`uti
 
 ##### JSON models (DTOs) and serialization
 
-See **DTOs** in [Misc notes](#misc-notes).
+See [DTOs](#dtos) in Misc notes.
 
 ##### Protobuf parsing and serialization - `parseAsProto` / `toRequestBodyProto`
 
@@ -705,12 +663,10 @@ Don't inject a local `ProtoBuf` unless you need a configuration `protoInstance` 
 
 Reference: KDoc of `Instant.tryParse`, `tryParseDate`, `tryParseDateTime`, `tryParseZonedDateTime` in [`utils/Date.kt`](core/src/main/kotlin/keiyoushi/utils/Date.kt).
 
-Do not use `SimpleDateFormat` for new code; its `tryParse` overload is deprecated.
-
 ##### HTTP requests - `OkHttpClient.get` / `post` / `put` / `head`
 
-Make every request with the `keiyoushi.network` suspend extensions on `OkHttpClient`, never with
-`client.newCall(request).execute()`/`.await()`; `get` and `post` take a `Fetch` (see [Browser headers](#browser-headers)).
+Make requests with the `keiyoushi.network` suspend extensions on `OkHttpClient`; `get` and `post` take a `Fetch`
+(see [Browser headers](#browser-headers)).
 
 Reference: KDoc of `get`, `post`, `put`, `head`, `call` in [`network/OkHttp.kt`](core/src/main/kotlin/keiyoushi/network/OkHttp.kt)
 and `Fetch` in [`network/BrowserRequests.kt`](core/src/main/kotlin/keiyoushi/network/BrowserRequests.kt).
@@ -720,9 +676,6 @@ and `Fetch` in [`network/BrowserRequests.kt`](core/src/main/kotlin/keiyoushi/net
 Reference: KDoc of `rateLimit` in [`network/RateLimit.kt`](core/src/main/kotlin/keiyoushi/network/RateLimit.kt).
 
 ##### Custom cookies - `addCookie`
-
-Add cookies with `addCookie` in `configureClient()`; a hand-set `Cookie` header is replaced by the cookie jar's cookies
-whenever the jar has any for the URL.
 
 Reference: KDoc of `addCookie` in [`network/Cookie.kt`](core/src/main/kotlin/keiyoushi/network/Cookie.kt).
 
@@ -751,7 +704,7 @@ Reference: KDoc of `extractNextJs`, `extractNextJsRsc` in [`utils/NextJs.kt`](co
 
 Reference: KDoc of `getUrlWithoutDomain` in [`source/model/UrlWithoutDomain.kt`](core/src/main/kotlin/keiyoushi/source/model/UrlWithoutDomain.kt).
 
-New sources store the id or slug in `url` and any other data they need in `memo` (see [Misc notes](#misc-notes)); `getUrlWithoutDomain()` only keeps existing `setUrlWithoutDomain()` usage working. Take URLs from HTML with `element.absUrl("href")` rather than concatenating `baseUrl` and a path.
+New sources store the id or slug in `url` and any other data they need in `memo` (see [Stored URLs and `memo`](#stored-urls-and-memo)); `getUrlWithoutDomain()` only keeps existing `setUrlWithoutDomain()` usage working. Take URLs from HTML with `element.absUrl("href")` rather than concatenating `baseUrl` and a path.
 
 ##### GraphQL Requests - `graphQLBody` / `parseGraphQLAs`
 
@@ -773,8 +726,6 @@ Reference: KDoc of `get`, `string`, `stringOrNull`, `int`, `obj`, `array`, `getS
 
 For pages served inside remote ZIP archives; image interceptors use the blocking `dataRange`, `rangeSource` and `readEntry`.
 Reference: KDoc of `zipDirectory`, `readZipEntry`, `rangeSource` in [`zip/RemoteZip.kt`](core/src/main/kotlin/keiyoushi/zip/RemoteZip.kt) and `readEntry`, `dataRange`, `Entry` in [`zip/Zip.kt`](core/src/main/kotlin/keiyoushi/zip/Zip.kt).
-
-Read remote archives with `zipDirectory`/`readZipEntry`, never whole into a `ZipInputStream`.
 
 ##### Firestore - `Firestore` / `structuredQuery` / `fieldsAs`
 
@@ -870,11 +821,11 @@ Optional overrides (each has a working default; override only when your source n
 | `fun getImageRequest(page: Page): Request`                            | A GET of `page.imageUrl` with `headers`.                        | The image needs other headers or a different URL. A GET without a `Fetch` is sent with `imageFetch`. See [Browser headers](#browser-headers). |
 | `suspend fun getMusicRequest(page: Page): Request`                    | A GET of `page.musicKey` with `headers`.                        | `musicKey` isn't a URL, or the music needs another request first, such as a short-lived signed URL. A GET without a `Fetch` is sent with `Fetch.MEDIA`. |
 | `val imageFetch: Fetch`                                               | `Fetch.IMAGE`.                                                  | The site's page images or covers must go out as built, without browser image headers: `Fetch.NONE`.                                                                                     |
-| `fun getMangaUrl(manga: SManga): String`                              | Returns `baseUrl + manga.url`.                                  | That doesn't land on the manga's real page. Since `SManga.url` is recommended to hold just an ID/slug rather than a full relative path (see [Misc notes](#misc-notes)), the default concatenation often isn't a valid path by itself - override to build the real URL from the ID/slug (e.g. `"$baseUrl/manga/${manga.url}"`).      |
+| `fun getMangaUrl(manga: SManga): String`                              | Returns `baseUrl + manga.url`.                                  | That doesn't land on the manga's page, the usual case when `url` holds an id or slug ([Stored URLs and `memo`](#stored-urls-and-memo)): build it (`"$baseUrl/manga/${manga.url}"`). |
 | `fun getChapterUrl(chapter: SChapter): String`                        | Returns `baseUrl + chapter.url`.                                | Same reasoning as `getMangaUrl`, for chapters.                                                                                                                                                            |
 | `suspend fun getMangaByUrl(url: HttpUrl): SManga?`                    | Throws (unimplemented).                                         | Almost always: this backs URL search (pasting/opening a manga link for this source). Return `null` if the URL isn't recognized - leaving this unimplemented means URL search crashes for this source.  |
 | `suspend fun getMangasByUrl(url: HttpUrl, page: Int): MangasPage`     | Wraps `getMangaByUrl`'s result into a single-item `MangasPage`. | A URL can resolve to more than one manga (e.g. a listing/category page URL) - override this instead of/alongside `getMangaByUrl`.                                                                       |
-| `val supportsRelatedMangas: Boolean`                                  | `false`.                                                         | Recommended whenever the site itself surfaces related/similar manga - set to `true` and implement `getRelatedMangaList`. **Works on Komikku and apps with tachiyomix 1.7.**                                                   |
+| `val supportsRelatedMangas: Boolean`                                  | `false`.                                                         | Recommended whenever the site itself surfaces related/similar manga - set to `true` and implement `getRelatedMangaList`. Komikku and tachiyomix 1.7 apps only ([older apps](#apps-without-tachiyomix-17)).                                                  |
 | `val supportRelatedMangasBySearch: Boolean`                           | `false`.                                                         | Related manga should fall back to searching the source by title when a direct related-manga list isn't available. **Only works on Komikku.**                                                           |
 | `suspend fun getRelatedMangaList(manga: SManga): List<SManga>`        | Returns `emptyList()`.                                           | Only called when `supportsRelatedMangas` is `true`.                                                                                                                                                      |
 | `val supportsFilterFetching: Boolean`                                 | `false`.                                                         | The source needs to fetch its filter options from the network - see filter fetching below.                                                                                                              |
@@ -890,8 +841,8 @@ list, regardless of the `fetchDetails`/`fetchChapters` flags - there's no separa
 so honoring the flags would just mean discarding data you already parsed. If details and chapters
 instead live behind separate pages/endpoints, only fetch what each flag actually asks for; when
 both `fetchDetails` and `fetchChapters` are `true`, they should run concurrently. `getMangaUpdate` returns
-`keiyoushi.source.model.SMangaUpdate` (the callback shape of extensions-lib 1.7). Apps with tachiyomix 1.7 call its
-`manga` and `chapters` callbacks themselves, only the ones they need; on older apps `KeiSource` runs both concurrently.
+`keiyoushi.source.model.SMangaUpdate` (the callback shape of extensions-lib 1.7). Apps with tachiyomix 1.7 call only
+the `manga` and `chapters` callbacks they need ([older apps](#apps-without-tachiyomix-17)).
 When both callbacks need the same data (such as an id), fetch it up front and do everything else inside the callbacks.
 
 ```kotlin
@@ -982,8 +933,9 @@ Behavior `KeiSource` gives you for free:
   - Always wrap network responses in `response.use { ... }` to ensure the response body is properly closed and memory leaks are prevented.
   - If applicable, call `bitmap.recycle()` after use to free native memory early.
 
-- **Do not manually check for Cloudflare:** Do not manually check for Cloudflare challenges (e.g., checking for "Just a moment..." text) in `parse` methods. The app handles this before calling the parser.
-- **Prefer stable selectors:** Avoid relying on volatile auto-generated CSS class names (e.g., `styles_Card__jN8og`) or complex regex for parsing. Prefer stable structural selectors.
+- **Cloudflare:** don't detect challenges in the source by any means (status code, headers, page title); the app
+  solves them before the response reaches the source.
+- **Selectors over regex:** parse HTML with structural selectors, not complex regexes.
 - **Use `ownText()` to avoid mutation:** To get text from an element without including text from its children, use `.ownText()`. This avoids the need to select and remove child elements (`.select().remove()`) or mutate the document.
 - **Parse status using `.lowercase()`:** When comparing strings for status parsing (e.g., `contains("ongoing")`), prefer calling `.lowercase()` on the source string once instead of using `ignoreCase = true` on multiple `contains` checks.
 
@@ -1063,15 +1015,16 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
   - `SManga.initialized` tells the app whether details need fetching. You do not need to set it
       yourself: `KeiSource` always sets it to `true` on the returned manga.
   - `SManga.genres` is a list with one entry per genre or tag (`elements.map { it.text() }`, no `joinToString`).
+  - `SManga.description` is Markdown: build it with `MarkdownDescription.Builder` or `toMarkdown`, and pass plain text
+    through `escapeMarkdown`.
   - `SManga.status` is an `SManga.Status` value, `SManga.Status.UNKNOWN` by default.
-  - If the source gives an age rating, set `SManga.contentRating` (`Everyone`, `Teen`, `Mature` or `Adults`). Keep any
-    rating genre tags, since apps without tachiyomix 1.7 ignore the field.
+  - If the source gives an age rating, set `SManga.contentRating` (`Everyone`, `Teen`, `Mature` or `Adults`) and keep
+    any rating genre tags ([older apps](#apps-without-tachiyomix-17)).
   - If the source links the manga to trackers, set `SManga.trackers` to each tracker's id for it
-    (`SManga.Trackers(myAnimeList = "21")`), the id as the tracker's API uses it. Apps without tachiyomix 1.7
-    ignore it.
-  - If the source has a wide header image, set `SManga.banner` to its URL. Apps without tachiyomix 1.7 don't show it.
+    (`SManga.Trackers(myAnimeList = "21")`), the id as the tracker's API uses it ([older apps](#apps-without-tachiyomix-17)).
+  - If the source has a wide header image, set `SManga.banner` to its URL ([older apps](#apps-without-tachiyomix-17)).
   - If the source states how its entries read, set `SManga.readingMode` (`RightToLeft`, `LeftToRight` or
-    `LongStrip`). Leave it `null` when the source doesn't say. Apps without tachiyomix 1.7 ignore it.
+    `LongStrip`). Leave it `null` when the source doesn't say ([older apps](#apps-without-tachiyomix-17)).
   - Backups store nearly all known manga fields (author, genres, description, thumbnail, chapters,
       etc.), not just `url`/`title` - restoring a backup writes that stored data straight into the
       local library without a fresh network fetch. Fill in every field you can during
@@ -1081,10 +1034,7 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
       (Swipe-to-Refresh).
 - `fetchChapters = true` asks for the chapter list.
   - **The list should be sorted descending by the source order**.
-- `getMangaUrl` is called when the user taps "Open in WebView". It defaults to `baseUrl + manga.url`;
-  only override it if that doesn't already resolve to the manga's page on the website. In practice
-  this is common, since `SManga.url` is recommended to hold just an ID/slug rather than a full
-  relative path - override to build the real URL from it (e.g. `"$baseUrl/manga/${manga.url}"`).
+- `getMangaUrl` backs "Open in WebView"; see [KeiSource](#keisource) for when to override it.
 
 #### Chapter
 
@@ -1105,11 +1055,9 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
 
 - If the source has a thumbnail image per chapter, set `SChapter.thumbnail` to
   `SChapter.Thumbnail(url, aspectRatio)`, where `aspectRatio` is the image's width divided by its height
-  (defaults to `1.0`). Apps without tachiyomix 1.7 don't show it.
+  (defaults to `1.0`) ([older apps](#apps-without-tachiyomix-17)).
 
-- `getChapterUrl` is called when the user taps "Open in WebView" in the reader. Like `getMangaUrl`,
-  it defaults to `baseUrl + chapter.url`; override it only when that doesn't resolve to the chapter's
-  page on the website.
+- `getChapterUrl` backs "Open in WebView" in the reader; override it like `getMangaUrl`.
 
 #### Chapter Pages
 
@@ -1124,67 +1072,84 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
 - If the source provides all `Page.imageUrl` values directly, you can fill them and leave `Page.url`
   empty. When set, `Page.url` and `Page.imageUrl` must be absolute URLs. `Page.url` may be empty if `imageUrl` is already filled.
 - The list of `Page`s should be returned already sorted; the `index` field is ignored.
-- If you need to pass additional data to the image fetcher, pass it as a URL fragment on `Page.url` (e.g., `url + "#data"`). OkHttp does not send fragments to the server, so there is no need to strip it afterward. For manga- or chapter-level metadata, use `memo` instead (see below).
+- Data the image request needs goes in a URL fragment on `Page.url`; see [Stored URLs and `memo`](#stored-urls-and-memo).
 - If the site plays background music, set `SChapter.hasMusic` and `Page.musicKey` on every page a track plays on (same
   key on consecutive pages = one track). Use a stable key, such as the track's id, and override `getMusicRequest` when
-  it isn't a URL. Apps without tachiyomix 1.7 show ` ♫` after the chapter name instead.
+  it isn't a URL ([older apps](#apps-without-tachiyomix-17)).
+
+#### Apps without tachiyomix 1.7
+
+Set these regardless of the app. Apps built on an older tachiyomix handle them as follows.
+
+| Field or feature                                          | Apps without tachiyomix 1.7                                         |
+|-----------------------------------------------------------|---------------------------------------------------------------------|
+| `SMangaUpdate` callbacks                                  | `KeiSource` runs both concurrently.                                 |
+| `SManga.contentRating`                                    | Ignored; they show the rating genre tags.                      |
+| `SManga.trackers`                                         | Ignored.                                                            |
+| `SManga.banner`                                           | Not shown.                                                          |
+| `SManga.readingMode`                                      | Ignored.                                                            |
+| `SChapter.thumbnail`                                      | Not shown.                                                          |
+| `SChapter.hasMusic`, `Page.musicKey`                      | No music; ` ♫` is appended to the chapter name.                     |
+| `supportsRelatedMangas`, `getRelatedMangaList`            | Not called, except on Komikku.                                      |
 
 ### Misc notes
 
-- **Passing state via `memo` instead of URL fragments:** Instead of hacking URL fragments (`#data`) into `SManga.url` or `SChapter.url` to preserve internal IDs or metadata (which corrupts URLs and breaks when URLs are stripped or parsed), use the `memo: JsonObject` property on `SManga` and `SChapter`. You can attach structured JSON via `buildJsonObject { put("key", value) }` during search or popular listings, and read it back cleanly in `getMangaUpdate`, `getChapterList`, or `getPageList` via `manga.memo["key"]?.stringOrNull` or `chapter.memo["key"]?.stringOrNull`. URL fragments should only be used on `Page.url` to pass transient parameters to OkHttp image interceptors:
+Style rules are enforced by the `Kei*` lint checks in `lint-rules/`; a warning's message is its reference.
+The notes below go beyond what lint checks.
+
+- <a id="stored-urls-and-memo"></a>**Stored URLs and `memo`:** store just the id or slug in `SManga.url` and
+  `SChapter.url`, and any other data the source needs later in their `memo: JsonObject`, not in a URL fragment.
+  Fragments belong only on `Page.url`, for data the image request needs; OkHttp doesn't send them, so nothing needs
+  stripping.
 
   ```kotlin
   import keiyoushi.utils.stringOrNull
   import kotlinx.serialization.json.buildJsonObject
   import kotlinx.serialization.json.put
 
-  // Setting memo when building SManga or SChapter:
+  // In a listing or getMangaUpdate:
   val manga = SManga(
-      url = "/manga/$slug",
+      url = slug,
       title = titleText,
       memo = buildJsonObject {
           put("internal_id", id)
       },
   )
 
-  // Reading memo back in getMangaUpdate, getChapterList, or getPageList:
+  // In getMangaUpdate:
   val internalId = manga.memo["internal_id"]?.stringOrNull
   ```
-- **Use `asJsoup()`:** Instead of manually reading the response body and parsing it with Jsoup (`Jsoup.parse(response.body.string())`), use the built-in extension function: `response.asJsoup()` (`import keiyoushi.utils.asJsoup`), which streams the body and closes the response when done.
-- **Jsoup `.text()` is already trimmed:** Calling `element.text().trim()` is redundant because Jsoup automatically normalizes and trims whitespace. Just use `element.text()`.
-- **Omit default `joinToString` separator:** The default separator for `joinToString` is already `", "`. Do not pass it explicitly. Use `joinToString { it.text() }` instead of `joinToString(", ") { it.text() }`, and `joinToString()` instead of `joinToString(", ")`.
-- **Use named parameters for `Page`:** When instantiating `Page` objects, use the named parameter for the image URL: `Page(index, imageUrl = url)` instead of passing an empty string as the second argument (`Page(index, "", url)`).
-- **Don't override `getImageUrl` unnecessarily:** Only override it if some pages need their image URL resolved lazily (see [Chapter Pages](#chapter-pages)). If `getPageList` already fills in every `Page.imageUrl`, leave it alone - there's no unused method to stub out or throw from.
-- **Cache Regex instances:** Define `Regex` instances at the class level or in a `companion object` so they aren't recompiled on every method call.
-- **Don't cache large data in memory:** Do not hold on to large or unbounded data (e.g. a fetched manga list, parsed DTOs, an entire chapter's page list) in a top-level/class-level `var`/`val`. A source instance is long-lived for the app's lifetime, so anything stored there stays resident and never gets garbage collected. Re-fetch or re-derive the data instead; if a single value genuinely needs caching (e.g. a small auth token), scope it narrowly and keep it small.
-- **Do not hardcode `User-Agent`:** Unless absolutely necessary (e.g., to bypass Cloudflare/protection), do not hardcode a specific `User-Agent`; for a site's mobile or desktop layout use `setMobileUserAgent()`/`setDesktopUserAgent()`. Calling `super.headersBuilder()` already provides the app's default User-Agent.
-- **Use `buildString { }`:** When building descriptions or dynamic strings, use Kotlin's `buildString { ... }` instead of manually instantiating a `StringBuilder()`.
-- **Media Types:** `application/json` is intrinsically UTF-8. Avoid using `application/json; charset=utf-8`. Prefer helper functions like `toJsonRequestBody()` instead of manually specifying media types (e.g., `"application/json".toMediaType()`).
-- **`getUrlWithoutDomain()` already URL-encodes spaces:** It replaces literal spaces with `%20` internally before parsing the URL, so you do not need to encode them yourself. Other invalid URI characters, however, make it silently fall back to the full original URL (domain included) instead of stripping it - double-check unusual scraped URLs so a malformed one doesn't silently defeat future domain migrations.
-- **Manga/chapter URLs:** Store just the ID or slug in `SManga.url` and `SChapter.url`, and keep any other data you need in `memo`. Do not store full or relative URLs in new sources: `setUrlWithoutDomain()` is deprecated, and `getUrlWithoutDomain()` is only for existing usage.
-- **Separate custom headers:** When adding custom headers to a request (e.g., for AJAX endpoints), avoid building them inline within a `client.get`/`client.post` call. Instead, assign the modified headers to a separate variable or define them as a class-level property. This improves readability and allows for reuse across multiple requests.
-- **Configurable sources:** By implementing `ConfigurableSource`, you can add settings backed by `SharedPreferences`.
-- **Code organization:** For readability, group related methods together in your extension class (e.g., all popular manga methods, then all latest manga methods, then search methods, and so on). A logical ordering like Popular → Latest → Search → Details → Chapters → Pages → Filters → Utilities makes the class easier to navigate and maintain without needing explicit section header comments.
-- **DTOs:** Parse into `@Serializable` classes with `parseAs<T>()` and send `@Serializable` request classes with `toJsonRequestBody()`, rather than walking `JsonObject`/`JsonArray` or building with `buildJsonObject`. Use a plain `class`, not `data class`, unless you need `copy()` or destructuring: it generates less bytecode. Name properties in camelCase and add `@SerialName` only when the JSON key differs (`cover_img`, `_count`). Map only the fields you use, make fields used only inside the DTO `private`, and give mandatory fields (ID, title) no default, so broken entries fail to parse. Outside interceptors, don't read the body as a string to parse it: `response.parseAs<T>()` streams it.
-- **DTO extensions:** Move mapping extensions for DTOs (like `fun MyDto.toSManga()`) into the DTO file itself to keep the main source class clean.
+- **Don't cache large data in memory:** a source instance lives as long as the app, so a class- or top-level
+  `var`/`val` holding unbounded data (a fetched manga list, parsed DTOs, a chapter's page list) is never collected.
+  Re-fetch or re-derive it; cache only small values such as an auth token, narrowly scoped.
+- **Separate custom headers:** build headers for a specific endpoint (AJAX, API) in a variable or class-level
+  property, not inline in a `client.get`/`client.post` call.
+- **Code organization:** group related methods, in the order Popular → Latest → Search → Details → Chapters → Pages →
+  Filters → Utilities, without section header comments.
+- <a id="dtos"></a>**DTOs:** parse into `@Serializable` classes with `parseAs<T>()` and send `@Serializable` request
+  classes with `toJsonRequestBody()`, not request bodies built with `buildJsonObject`. Map only the fields you use,
+  make fields used only inside the DTO `private`, and give mandatory fields (id, title) no default and no nullable
+  type, so broken entries fail to parse.
+- **DTO extensions:** mapping extensions such as `fun MyDto.toSManga()` live in the DTO file, not the source class.
 
 ### Advanced Extension features
 
 #### Extension logic and app features
 
-- **Mandatory fields:** A manga's `title` and `url` are **mandatory**. A chapter's `name` is also mandatory, though generic values like `"Chapter"` are acceptable for sources providing only a single chapter (e.g., gallery sources). Do not provide generic fallbacks like `"Untitled"`, `"Unknown"`, or empty strings if the site fails to provide a title or URL, as this breaks downloads and library management.
-  Prefer failing loudly (e.g., throwing an exception or using `!!`) so broken selectors are detected early. Silent fallbacks or empty values can hide issues and make debugging harder. If a mandatory field is missing, it is better to throw an exception or skip the entry entirely.
-- **Optional fields:** For all other fields, prefer safe calls (`?.`) and avoid the non-null assertion (`!!`). Missing data like thumbnails or descriptions should not crash the parsing process. Consider using Kotlin's `mapNotNull` when parsing lists of elements so that if a single item fails, the rest of the list can still load successfully.
-- **Extension `name` field:** Do not add a language suffix or other qualifier to `name` (e.g., `"MySite EN"`). The app already groups sources by language.
+- **Mandatory fields:** `SManga.title`/`url` and `SChapter.name`/`url`. A fixed chapter `name` such as `"Chapter"` is fine for sources with a single chapter per entry
+  (galleries); otherwise never substitute any placeholder for a missing mandatory field.
+- **Optional fields:** use safe calls (`?.`), not `!!`, so a missing thumbnail or description doesn't fail the parse;
+  `mapNotNull` keeps the rest of a list when one item fails.
+- **Extension `name` field:** no qualifiers in `name`; the app groups sources by language.
 - **`supportsLatest` convention:** If a source only has the latest listing, use that for the popular listing and set `supportsLatest = false`.
 - **When to bump `source { versionId = ... }`:** The `versionId` field in the `source {}` block dictates how the source's ID is auto-computed. **Only bump it if the source's URL structure fundamentally changes** (e.g., old manga URLs no longer work and there is no way to create a redirect). Bumping this forces all users to re-migrate their bookmarks.
 - **Self-hosted sources:** If you are adding a source for a self-hosted server (e.g., StashApp, Komga, Suwayomi), implement the `UnmeteredSource` interface in your class. This tells the app not to apply standard rate-limiting to the user's local server.
 - **Preference listeners:** When implementing `ConfigurableSource`, you do not need to manually save values inside `setOnPreferenceChangeListener`. The Android preference framework saves the value to `SharedPreferences` automatically.
 - **Update Strategy:** For gallery sources or sources where entries are completed upon upload, set `updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE` to prevent unnecessary update checks.
 - **Preserving Source ID:** If you change a source's `name` or `lang`, its auto-generated `id` changes, disconnecting existing users' libraries. To prevent this, set `id` explicitly to the old value (found in `index.json`) in the `source {}` block in `build.gradle.kts`. Do NOT override `id` in your source class, as doing so throws a fatal KSP compiler error. See [Renaming existing sources](#renaming-existing-sources).
-- **Avoid hardcoded host checks:** When checking URLs in deep links or search overrides, avoid hardcoding the host string (e.g., `queryUrl.host == "site.com"`). This breaks if mirrors are added. Prefer dynamically checking against the source's `baseUrl`.
-- **Empty Lists vs. Exceptions:** If `getPageList` or the chapter list from `getMangaUpdate` finds no items (e.g., a locked or empty chapter), return `emptyList()` instead of throwing a hardcoded exception. The app will display a localized error message.
-- **Keep comments concise and preferably in English:** We recommend writing code comments and KDocs in English to make them accessible to all contributors. Additionally, avoid verbose, redundant, or AI-generated comments explaining obvious code. Keep the code clean and self-documenting.
+- **Empty chapter lists:** when the site lists no chapters (locked, empty), return an empty chapter list from
+  `getMangaUpdate` rather than throwing; the app shows a localized error.
+- **Comments:** short and in English; no comments restating obvious code.
 
 #### Configurable Sources and Preferences
 
@@ -1255,9 +1220,8 @@ override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
 
 `KeiSource.getSearchManga` automatically detects when the query is a URL and invokes `getMangaByUrl(url)` without executing keyword search logic.
 
-> [!NOTE]
-> Avoid checking for hardcoded host strings (e.g., `url.host == "site.com"`). Prefer dynamically comparing against the source's `baseUrl` to maintain mirror and custom URL support.
-
+Derive the site's own host from `baseUrl` in every check against it (`==`, `endsWith`, `contains`), so mirrors and
+custom URLs keep working.
 
 To test whether the URL intent filter is working as expected, use the `adb` command below:
 
@@ -1457,90 +1421,63 @@ Site-specific overrides, custom functions, or custom icons are implemented direc
 
 ## Running
 
-For local development, use the following run configuration to launch the app directly into the Browse panel.
-
-![Android Studio: Run/Debug Configurations](https://i.imgur.com/6s2dvax.png)
-
-Copy the following into `Launch Flags` for the Debug build of Mihon:
+To launch the app straight into Browse, put this in the extension run configuration's `Launch Flags` (Debug build
+of Mihon):
 
 ```bash
 -W -S -n app.mihon.dev/eu.kanade.tachiyomi.ui.main.MainActivity -a eu.kanade.tachiyomi.SHOW_CATALOGUES
 ```
 
-For other builds, replace `app.mihon.dev` with the corresponding package IDs:
+For other builds, replace `app.mihon.dev`:
 
 - Release build: `app.mihon`
 - Preview build: `app.mihon.debug`
 
-If the extension builds and runs successfully, the code changes should be ready to test in your local app.
-
 > [!IMPORTANT]
-> If you are deploying to Android 11 or higher, enable the `Always install with package manager` option in the run configurations. Otherwise, you might face issues such as Android Studio running an older version of the extension without your modifications.
+> On Android 11 and higher, enable `Always install with package manager` in the run configuration; otherwise Android
+> Studio may run an older build of the extension.
 
 ## Debugging
 
 ### Android Debugger
 
-> [!NOTE]
-> It is generally recommended to rely on logging instead of the Android Debugger. Using standard logs (like `Log.d` or viewing OkHttp logs) is typically much faster, easier to set up, and sufficient for debugging web scraping logic.
+Logs (`Log.d`, OkHttp logs) are usually faster for scraping bugs than the debugger.
+
+<details><summary>Attaching the debugger</summary>
 
 > [!IMPORTANT]
-> If you did not **build the main app** from source with **debug enabled** and are using a release or beta APK, you **need a rooted device**.
-> If you are using an **emulator**, ensure you choose a profile **without Google Play**.
+> With a release or beta build of the app (not one you built from source with debug enabled), the device must be
+> rooted. On an emulator, pick a profile **without Google Play**.
 
-Follow the steps above for building and running locally if you haven't already. Debugging will not work if you did not follow those steps.
+Build and run the extension as in [Running](#running). Android Studio's `Debug 'module.name'` doesn't work; once the
+extension is installed and the app is running, use `Attach Debugger to Android Process`, check `Show all processes`,
+select `app.mihon.dev` and press OK.
 
-You can leverage the Android Debugger to add breakpoints and step through your extension while debugging.
-
-You _cannot_ simply use Android Studio's `Debug 'module.name'`; this will likely result in an
-error while launching.
-
-Instead, once you've built and installed your extension on the target device, use
-`Attach Debugger to Android Process` to start debugging the app.
-
-Inside the `Attach Debugger to Android Process` window, once the app is running on your device and `Show all processes` is checked, you should be able to select `app.mihon.dev` and press OK.
-
-![Android Studio: Choose Process](https://i.imgur.com/SUhdB52.png)
+</details>
 
 ### Logs
 
-You can also elect to rely on logs printed from your extension, which
-show up in the [`Logcat`](https://developer.android.com/studio/debug/am-logcat) panel of Android Studio.
+Logs printed by the extension show up in the [`Logcat`](https://developer.android.com/studio/debug/am-logcat) panel of
+Android Studio.
 
 ### Inspecting network calls
 
-One of the easiest ways to inspect network issues (such as HTTP errors 404, 429, no chapter found, etc.)
-is to use the [`Logcat`](https://developer.android.com/studio/debug/am-logcat) panel of Android Studio
-and filter by the `OkHttpClient` tag.
+Filter Logcat by the `OkHttpClient` tag to see each call (HTTP 404, 429, missing chapters). The app logs them only
+with More → Settings → Advanced → Verbose logging enabled, followed by an app restart.
 
-To check the calls made by OkHttp, you must enable verbose logging in the app; it is not enabled by default. To enable it, go to More → Settings → Advanced → Verbose logging. Afterward, restart the app.
-
-Inspecting the Logcat allows you to see the call flow and is sufficient in most
-cases. Alternatively, you can use an external tool like `mitmproxy`.
-For that, refer to the subsequent sections.
-
-On newer Android Studio versions, you can use the built-in Network Inspector inside the
-App Inspection tool window. This feature provides a GUI to inspect the requests made in the app.
-
-To use it, follow the [official documentation](https://developer.android.com/studio/debug/network-profiler)
-and select the app's package name in the process list.
+Android Studio's Network Inspector (App Inspection tool window) shows the same requests in a GUI: follow the
+[official documentation](https://developer.android.com/studio/debug/network-profiler) and select the app's package
+name in the process list.
 
 ### Using external network inspecting tools
 
-If you want a deeper look into the network flow, such as inspecting the request and response bodies,
-you can use an external tool like `mitmproxy`.
+For request and response bodies, route the source through a proxy such as `mitmproxy`.
 
 #### Set up your proxy server
 
-We are going to use [mitmproxy](https://mitmproxy.org/), but you can replace it with any other Web
-Debugger (e.g., Charles, Burp Suite, Fiddler). To install and execute, follow the commands below.
-
-> [!WARNING]
-> Do NOT use `sudo pip` to install `mitmproxy`. Follow the [official installation methods](https://docs.mitmproxy.org/stable/overview-installation/).
-
-After installing it, you can run `mitmweb` to open the web interface.
-
-Alternatively, use the Docker image:
+The steps use [mitmproxy](https://mitmproxy.org/); Charles, Burp Suite or Fiddler work the same way. Install it with
+one of the [official installation methods](https://docs.mitmproxy.org/stable/overview-installation/) (not
+`sudo pip`) and run `mitmweb`, or use the Docker image:
 
 ```bash
 $ docker run --rm -it -p 8080:8080 \
@@ -1549,16 +1486,17 @@ $ docker run --rm -it -p 8080:8080 \
     mitmproxy/mitmproxy mitmweb
 ```
 
-After installing and running, open your browser and navigate to <http://127.0.0.1:8081>.
+The web interface is at <http://127.0.0.1:8081>.
 
 #### OkHttp proxy setup
 
-Since most manga sources use HTTPS, we must disable SSL verification to use the web debugger.
+Sources use HTTPS, so the proxy needs certificate verification turned off.
 
 > [!CAUTION]
-> The following code disables certificate and hostname verification. Use it **only** in a local debug build, **never** submit it as production source code, and **remove it** before opening a Pull Request.
+> This code disables certificate and hostname verification. Use it **only** in a local debug build and **remove it**
+> before opening a Pull Request.
 
-For that, add this code inside your source class:
+<details><summary>Proxy and trust-all client for the source class</summary>
 
 ```kotlin
 package eu.kanade.tachiyomi.extension.en.mysource
@@ -1601,12 +1539,12 @@ abstract class MySource : KeiSource() {
 }
 ```
 
-Note: `10.0.2.2` is usually the address of your loopback interface in the Android emulator. If
-the app tells you that it's unable to connect to 10.0.2.2:8080, you will likely need to change it
-(the same if you are using a hardware device).
+`10.0.2.2` is the host's loopback address from the Android emulator; on a phone, or if the app can't connect to
+`10.0.2.2:8080`, use the host's LAN address.
 
-If all went well, you should see all requests and responses made by the source in the web interface
-of `mitmweb`.
+</details>
+
+The source's requests and responses then show up in `mitmweb`.
 
 ## Building
 
@@ -1643,27 +1581,14 @@ check shows them as annotations on the changed lines.
 
 ## Submitting the changes
 
-When you feel confident about your changes, submit a new Pull Request for review. We encourage following a [GitHub Standard Fork & Pull Request Workflow](https://gist.github.com/Chaser324/ce0505fbed06b947d962); avoid committing directly to `main` and always create a new branch for your changes.
+Open a Pull Request from a branch of your fork, not from `main`
+([fork and pull request workflow](https://gist.github.com/Chaser324/ce0505fbed06b947d962)). For Git in Android
+Studio, see the "How to Contribute to an Existing Git Repository in Android Studio" section of
+[this guide](https://learntodroid.com/how-to-use-git-and-github-in-android-studio/).
 
-If you prefer using Git GUI-based tools, refer to [this guide](https://learntodroid.com/how-to-use-git-and-github-in-android-studio/)
-about Git integration in Android Studio. Specifically, check the "How to Contribute to an Existing
-Git Repository in Android Studio" section.
-
-> [!IMPORTANT]
-> Ensure you have generated the extension icon using the Icon Generator tool in the [Tools](#tools)
-> section. The icon **must follow the pattern** adopted by all extensions: a square with rounded
-> corners. Remove the generated `web_hi_res_512.png`.
-
-Please **test your changes by compiling through Android Studio** before submitting. Untested PRs will not be merged. Also, ensure you follow the PR checklist in the PR body field when creating a new PR; it is provided below for reference.
+Build your changes in Android Studio and test them in the app before submitting; untested PRs are not merged.
 
 ### Pull Request checklist
 
-- Updated `versionCode` value in `build.gradle.kts`
-- Updated `baseVersionCode` in `build.gradle.kts` (if updated multisrc theme code)
-- Referenced all related issues in the PR body (e.g. "Closes #xyz")
-- Set the `contentWarning` configuration in `build.gradle.kts` appropriately
-- Have not changed source names
-- Have explicitly kept the `id` if a source's name or language were changed
-- Have tested the modifications by compiling and running the extension through Android Studio
-- Have removed `web_hi_res_512.png` when adding a new extension
-- This PR is AI-assisted, I have reviewed the changes manually and confirmed they are not slop
+The PR body starts with the checklist from [the PR template](.github/pull_request_template.md). Tick every item
+that applies.
