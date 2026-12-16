@@ -333,6 +333,10 @@ abstract class Procomic :
         @Volatile
         private var checkSince: TimeMark? = null
 
+        // Whether the reader asked for the chapter's remaining media since its page loaded.
+        @Volatile
+        private var mediaRequested = false
+
         private val job = sessionScope.launch {
             try {
                 runWebView<Unit>(SESSION_TIMEOUT) { open() }
@@ -358,12 +362,14 @@ abstract class Procomic :
             addJavaScriptOnEvent("$BRIDGE.postMessage('$READY')", worldName = WORLD, allowedOriginRules = origins)
             interceptRequest { request ->
                 val url = request.url
+                if (request.isForMainFrame) mediaRequested = false
                 if (url.host in hosts && url.path.orEmpty().startsWith(DEFERRED_MEDIA_PATH)) {
                     learnedReaderHost = url.host
                     checkSince = null
+                    mediaRequested = true
                     hideFromUser()
                 }
-                share(request)
+                if (mediaRequested) share(request) else null
             }
             poll(IDLE_TIMEOUT / 4) {
                 if (lastUsed.elapsedNow() > IDLE_TIMEOUT) resolve(Unit)
@@ -460,8 +466,8 @@ abstract class Procomic :
             result
         } ?: throw IOException("No pages found, open the chapter in WebView")
 
-        // The copy of an image the reader loaded, or the image itself when the reader's load failed or came from its
-        // own cache.
+        // The reader's copy of an image, or the image itself when the reader didn't share it (loaded before its media
+        // request, failed, or served from its own cache).
         private suspend fun image(url: String, origin: String): ByteArray {
             val bytes = images[url]?.let { shared -> runCatching { withTimeoutOrNull(IMAGE_TIMEOUT) { shared.await() } }.getOrNull() }
             return bytes ?: client.get(url, Fetch.IMAGE.from("$origin/")).use { it.body.bytes() }
@@ -549,7 +555,7 @@ abstract class Procomic :
                 canvas.drawBitmap(decoded, null, destination, null)
                 decoded.recycle()
             }
-            return Buffer().apply { bitmap!!.compress(Bitmap.CompressFormat.JPEG, 90, outputStream()) }
+            return Buffer().apply { bitmap!!.compress(Bitmap.CompressFormat.JPEG, 95, outputStream()) }
         } finally {
             bitmap?.recycle()
         }

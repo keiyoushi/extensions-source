@@ -56,20 +56,21 @@ class ContentDto(
     private fun toSManga(siteHost: String) = SManga(
         url = id.toString(),
         title = title,
-        thumbnailUrl = (coverImage ?: metadata?.coverImage ?: thumbnail)?.let { cover ->
-            if (cover.startsWith("/")) {
-                HttpUrl.Builder().scheme("https").host("$cdnPath.$siteHost").encodedPath(cover).build().toString()
-            } else {
-                cover
-            }
-        },
+        thumbnailUrl = (coverImage ?: metadata?.coverImage ?: thumbnail).toImageUrl(siteHost),
         memo = buildJsonObject {
             put("slug", slug)
             put("type", type)
         },
     )
 
+    private fun String?.toImageUrl(siteHost: String) = if (this?.startsWith("/") == true) {
+        HttpUrl.Builder().scheme("https").host("$cdnPath.$siteHost").encodedPath(this).build().toString()
+    } else {
+        this
+    }
+
     fun toDetails(siteHost: String) = toSManga(siteHost).apply {
+        banner = metadata?.coverBackdrop.toImageUrl(siteHost)
         author = metadata?.author
         artist = metadata?.artist
         description = MarkdownDescription.Builder()
@@ -106,6 +107,7 @@ class MetadataDto(
     val altTitles: List<String>? = null,
     val originalTitle: String? = null,
     val coverImage: String? = null,
+    val coverBackdrop: String? = null,
 )
 
 @Serializable
