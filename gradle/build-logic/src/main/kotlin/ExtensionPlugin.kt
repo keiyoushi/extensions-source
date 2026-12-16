@@ -10,10 +10,10 @@ import io.github.keiyoushi.gradle.api.DeeplinkFilter
 import io.github.keiyoushi.gradle.api.dsl.ExtensionDeeplink
 import io.github.keiyoushi.gradle.api.dsl.KeiyoushiExtension
 import io.github.keiyoushi.gradle.api.dsl.KeiyoushiThemeExtension
+import io.github.keiyoushi.gradle.internal.EXTENSION_LIB_VERSION
 import io.github.keiyoushi.gradle.internal.ExtensionMetadata
 import io.github.keiyoushi.gradle.internal.ResolvedSource
 import io.github.keiyoushi.gradle.internal.SourceMetadata
-import io.github.keiyoushi.gradle.internal.EXTENSION_LIB_VERSION
 import io.github.keiyoushi.gradle.internal.configureRuntimeConsumer
 import io.github.keiyoushi.gradle.internal.extensions.alias
 import io.github.keiyoushi.gradle.internal.extensions.compileOnly
@@ -33,8 +33,8 @@ import io.github.keiyoushi.gradle.tasks.SignExtensionJarTask
 import kotlinx.serialization.json.Json
 import org.gradle.api.Plugin
 import org.gradle.api.Project
-import org.gradle.api.attributes.Usage
 import org.gradle.api.artifacts.type.ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE
+import org.gradle.api.attributes.Usage
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.create
 import org.gradle.kotlin.dsl.dependencies
