@@ -82,20 +82,32 @@ abstract class MHScans : KeiSource() {
 
     private suspend fun fetchDetails(manga: SManga): SManga {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        return SManga.create().apply {
-            url = manga.url
-            title = document.selectFirst(".comic-hero h1")!!.text()
-            thumbnailUrl = document.selectFirst(".comic-hero__cover img")?.absUrl("src")
-            description = document.selectFirst("#comic-description")?.text()
-            genres = document.select(".comic-chips li").map { it.text() }
+        val credits = mutableMapOf<String, String>()
+        document.select(".comic-credit-box").forEach { box ->
+            val label = box.selectFirst(".comic-credit-box__label")?.text().orEmpty().lowercase()
+            val value = box.selectFirst(".comic-credit-box__val")?.text().orEmpty()
+            if (value.isNotBlank() && value != "—") credits.putIfAbsent(label, value)
+        }
+        return SManga(
+            url = manga.url,
+            title = document.selectFirst(".comic-hero-v2__titlebar h1")!!.text(),
+            thumbnailUrl = document.selectFirst(".comic-hero-v2__left img.comic-cover__img")?.absUrl("src"),
+            author = credits["autor"],
+            artist = credits["artista"],
+            description = document.selectFirst("#comic-description")?.text(),
+            genres = document.select(".comic-chip-row-box--genres .comic-chip, .comic-chip-row-box--tags .comic-chip")
+                .map { it.text() }
+                .filter(String::isNotBlank)
+                .distinct(),
             status = when (document.selectFirst(".comic-meta__status")?.text()?.lowercase()) {
                 "en emisión" -> SManga.Status.ONGOING
                 "completado" -> SManga.Status.COMPLETED
                 "en hiato" -> SManga.Status.ON_HIATUS
                 "cancelado", "cancelled" -> SManga.Status.CANCELLED
                 else -> SManga.Status.UNKNOWN
-            }
-        }
+            },
+            initialized = true,
+        )
     }
 
     private suspend fun fetchChapters(manga: SManga): List<SChapter> = coroutineScope {
@@ -111,12 +123,12 @@ abstract class MHScans : KeiSource() {
 
     // paid chapters link to /auth/login without a chapter id until they're bought
     private fun parseChapters(document: Document): List<SChapter> = document.select("a[href^=/leer/][data-chapter-num]").map { element ->
-        SChapter.create().apply {
-            url = element.absUrl("href").toHttpUrl().pathSegments[1]
-            name = element.selectFirst("[data-cl-title]")!!.text()
-            element.attr("data-chapter-num").toFloatOrNull()?.let { chapterNumber = it }
-            dateUpload = element.selectFirst("[data-cl-title] + div > span")?.text().parseRelativeDate()
-        }
+        SChapter(
+            url = element.absUrl("href").toHttpUrl().pathSegments[1],
+            name = element.attr("data-chapter-label"),
+            chapterNumber = element.attr("data-chapter-num").toFloatOrNull() ?: -1f,
+            dateUpload = element.selectFirst("[data-cl-title] + div > span")?.text().parseRelativeDate(),
+        )
     }
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/leer/${chapter.url}"

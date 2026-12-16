@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "MHScans"
-    versionCode = 72
+    versionCode = 73
     contentWarning = ContentWarning.SAFE
 
     source {
