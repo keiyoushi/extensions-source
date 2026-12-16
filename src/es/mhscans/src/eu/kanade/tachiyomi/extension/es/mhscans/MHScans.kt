@@ -82,13 +82,23 @@ abstract class MHScans : KeiSource() {
 
     private suspend fun fetchDetails(manga: SManga): SManga {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        val credits = document.select(".comic-credit-box").associate {
+            it.selectFirst(".comic-credit-box__label")?.text().orEmpty().lowercase() to
+                it.selectFirst(".comic-credit-box__val")?.text().orEmpty()
+        }
         return SManga.create().apply {
             url = manga.url
-            title = document.selectFirst(".comic-hero h1")!!.text()
-            thumbnailUrl = document.selectFirst(".comic-hero__cover img")?.absUrl("src")
+            title = document.selectFirst(".comic-hero-v2__titlebar h1")?.text()
+                ?: document.selectFirst("h1")?.text().orEmpty()
+            thumbnailUrl = document.selectFirst(".comic-hero-v2__left img.comic-cover__img")?.absUrl("src")
+            author = credits["autor"]?.takeIf(String::isNotBlank)
+            artist = credits["artista"]?.takeIf(String::isNotBlank)
             description = document.selectFirst("#comic-description")?.text()
-            genres = document.select(".comic-chips li").map { it.text() }
-            status = when (document.selectFirst(".comic-meta__status")?.text()?.lowercase()) {
+            genres = document.select(".comic-chip-row-box--genres .comic-chip, .comic-chip-row-box--tags .comic-chip")
+                .map { it.text() }
+                .filter(String::isNotBlank)
+                .distinct()
+            status = when (document.selectFirst(".comic-meta__status")?.text()?.trim()?.lowercase()) {
                 "en emisión" -> SManga.Status.ONGOING
                 "completado" -> SManga.Status.COMPLETED
                 "en hiato" -> SManga.Status.ON_HIATUS
@@ -113,7 +123,7 @@ abstract class MHScans : KeiSource() {
     private fun parseChapters(document: Document): List<SChapter> = document.select("a[href^=/leer/][data-chapter-num]").map { element ->
         SChapter.create().apply {
             url = element.absUrl("href").toHttpUrl().pathSegments[1]
-            name = element.selectFirst("[data-cl-title]")!!.text()
+            name = element.attr("data-chapter-label").ifBlank { element.selectFirst("[data-cl-title]")?.text().orEmpty() }
             element.attr("data-chapter-num").toFloatOrNull()?.let { chapterNumber = it }
             dateUpload = element.selectFirst("[data-cl-title] + div > span")?.text().parseRelativeDate()
         }
