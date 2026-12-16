@@ -84,6 +84,7 @@ enum class InjectionEvent(internal val value: Int) {
 
 /** Handle for removing an injected document script. */
 fun interface ScriptHandle {
+    /** Stops injecting the script into later documents; documents already loaded keep it. */
     fun remove()
 }
 
@@ -179,11 +180,22 @@ class WebViewScope<T> internal constructor(
         deferred.completeExceptionally(error)
     }
 
+    /** `WebSettings.javaScriptEnabled`; `true` by default. */
     var javaScriptEnabled: Boolean by setting({ javaScriptEnabled }, { javaScriptEnabled = it })
+
+    /** `WebSettings.domStorageEnabled` (`localStorage`, `sessionStorage`); `true` by default. */
     var domStorageEnabled: Boolean by setting({ domStorageEnabled }, { domStorageEnabled = it })
+
+    /** `WebSettings.blockNetworkImage`: skips loading images over the network; `false` by default. */
     var blockImages: Boolean by setting({ blockNetworkImage }, { blockNetworkImage = it })
+
+    /** `WebSettings.useWideViewPort`; `false` by default. */
     var useWideViewPort: Boolean by setting({ useWideViewPort }, { useWideViewPort = it })
+
+    /** `WebSettings.loadWithOverviewMode`; `false` by default. */
     var loadWithOverviewMode: Boolean by setting({ loadWithOverviewMode }, { loadWithOverviewMode = it })
+
+    /** `WebSettings.mixedContentMode`; `WebSettings.MIXED_CONTENT_ALWAYS_ALLOW` by default. */
     var mixedContentMode: Int by setting({ mixedContentMode }, { mixedContentMode = it })
 
     /**
@@ -207,7 +219,8 @@ class WebViewScope<T> internal constructor(
      *
      * The header is set on the WebView's profile, so it stays for every WebView of the app until the app is closed.
      * Requires **Chromium 142+** (`CUSTOM_REQUEST_HEADERS`, see [originMatchedHeaderSupported]). On older WebView
-     * versions it immediately fails ([reject]s).
+     * versions it immediately fails ([reject]s). Check [originMatchedHeaderSupported] first where the run can go on
+     * without the header.
      */
     fun setOriginMatchedHeader(name: String, value: String, allowedOriginRules: Set<String>) {
         if (WebViewGlueBridge.setOriginMatchedHeader(webView, name, value, allowedOriginRules)) return
@@ -274,8 +287,9 @@ class WebViewScope<T> internal constructor(
      * Sends one of the WebView's GETs through [client] instead and hands the response to the WebView; call it from
      * [interceptRequest]. The request has the headers WebView passes to [interceptRequest] (WebView adds its own
      * `X-Requested-With` later, so it isn't among them) and the [Fetch] of what it loads, both open to change in
-     * [edit], e.g. `.fetch(Fetch.SCRIPT)` for a script without a `.js` name. [client], a KeiSource client, adds the
-     * browser headers WebView would (`Sec-Fetch-*`, `Accept-Language`, `Priority`) and shares WebView's cookies.
+     * [edit], e.g. `.fetch(Fetch.SCRIPT)` for a script without a `.js` name. A KeiSource [client] adds the browser
+     * headers WebView would (`Sec-Fetch-*`, `Accept-Language`, `Priority`) and shares WebView's cookies; any other
+     * client sends only WebView's headers.
      *
      * Returns null for what it leaves to the WebView: other methods, frames other than the page, stylesheets and
      * fonts. A redirected page is loaded at its new address. The page fails the run when it can't be loaded or comes
@@ -520,15 +534,16 @@ class WebViewScope<T> internal constructor(
     ) = webMessageBridge(name, allowedOriginRules, worldName) { message, _ -> handler(message) }
 
     /**
-     * Injects [script] into matching origins before any document or inline script executes.
+     * Injects [script] into matching origins before any document or inline script executes, e.g. to hook `fetch`,
+     * `XMLHttpRequest` or `WebSocket` before the page's scripts take a reference.
      * Returns a [ScriptHandle] to cancel future injections. Must be called before
      * [loadUrl]/[loadData]; it only applies to later navigations. Invalid [allowedOriginRules]
      * entries (e.g. missing scheme) are rejected with [IllegalArgumentException], failing the run.
      *
      * Requires **Chromium 91+** (`DOCUMENT_START_SCRIPT`) for native pre-execution injection.
      * On older engines (< Chromium 91), falls back to [onPageStarted] evaluation with debug
-     * logging under tag `"KeiyoushiWebView"`. The fallback only reaches the main frame and
-     * runs asynchronously, so page scripts (including inline ones) may already have run.
+     * logging under tag `"KeiyoushiWebView"`. The fallback only reaches the main frame, ignores
+     * [allowedOriginRules] and runs asynchronously, so page scripts (including inline ones) may already have run.
      */
     fun injectAtDocumentStart(
         script: String,
@@ -623,6 +638,7 @@ class WebViewScope<T> internal constructor(
         }
     }
 
+    /** Stops the current page load. Skipped once the run has ended. */
     fun stopLoading() {
         runOnMain {
             if (!destroyed) {
@@ -824,6 +840,22 @@ private val SHOWN_TIME_LIMIT = 3.minutes
  * Runs a WebView with [configure], suspending until it calls `resolve`/`reject` or [timeout]
  * elapses. [timeout] bounds the whole run, a suspending [configure] included, so [configure] must
  * suspend cancellably. The WebView is torn down whether this returns, throws, or is canceled.
+ *
+ * For a page that needs a real browser (a JS challenge, obfuscated client code, a token in `localStorage`); replaces
+ * creating a `WebView` by hand. [configure] runs on the main thread. Every run's audio is muted on Chromium 122+
+ * (`MUTE_AUDIO`).
+ *
+ * ```kotlin
+ * val html = runWebView<String> {
+ *     onPageFinished {
+ *         evaluateJs("document.documentElement.outerHTML") { resolve(it.parseAs()) }
+ *     }
+ *     loadUrl(url)
+ * }
+ * ```
+ *
+ * @throws WebViewTimeoutException when [timeout] elapses first.
+ * @throws RenderProcessGoneException when the render process crashes or is killed.
  */
 suspend fun <T> runWebView(
     timeout: Duration = 30.seconds,
@@ -880,6 +912,10 @@ suspend fun <T> runWebView(
  * [Call.isCanceled] and cancels the run when it flips. Cancellation surfaces as an
  * [IOException] (matching how OkHttp itself reports a canceled call to interceptors)
  * rather than leaking a raw [CancellationException].
+ *
+ * Pass the interceptor's `chain.call()` as [call]. Never call it from a suspend function; use [runWebView].
+ *
+ * @throws IllegalStateException on the main thread.
  */
 fun <T> runWebViewBlocking(
     call: Call,
@@ -912,8 +948,9 @@ fun <T> runWebViewBlocking(
 }
 
 /**
- * Reads [key] from `localStorage` after loading [url], or null if unset. Loads an empty
- * page with [url] as its origin, so [url] itself is never fetched over the network.
+ * Reads [key] from the `localStorage` of [url]'s origin, or null if unset. Loads an empty
+ * page with [url] as its origin, so [url] itself is never fetched over the network and no site script runs: it reads
+ * only what an earlier visit stored. Throws [WebViewTimeoutException] after 10 seconds.
  */
 suspend fun getLocalStorage(url: String, key: String): String? = runWebView(timeout = 10.seconds) {
     onPageFinished {
