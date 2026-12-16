@@ -40,7 +40,7 @@ navigate and build, and uses less disk and network.
    ```bash
    git sparse-checkout set --cone --sparse-index
    # add project folders
-   git sparse-checkout add common compiler core gradle lib lib-multisrc
+   git sparse-checkout add common compiler core docs gradle lib lib-multisrc lint-rules stub
    # add a single source
    git sparse-checkout add src/<lang>/<source>
    ```

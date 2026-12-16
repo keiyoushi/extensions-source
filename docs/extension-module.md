@@ -303,7 +303,7 @@ override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
     if (url.host != baseUrl.toHttpUrl().host) return null
     val id = url.pathSegments.getOrNull(1) ?: return null
     return SManga(
-        url = "/manga/$id",
+        url = id,
         title = ...,
     )
 }
