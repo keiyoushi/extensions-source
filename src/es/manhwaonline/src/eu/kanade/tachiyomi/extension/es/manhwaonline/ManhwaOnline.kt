@@ -29,6 +29,7 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class ManhwaOnline : KeiSource() {
+    override val altTitlesHeading = "Nombres alternativos"
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 1, period = 2.seconds) {
         it.host == baseUrl.toHttpUrl().host && it.pathSegments.first() != "media"
@@ -100,8 +101,8 @@ abstract class ManhwaOnline : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".synopsis-body"))
-            .altTitles(document.selectFirst(".manga-alt")?.text()?.split(", ").orEmpty().filterNot { it.equals(title, ignoreCase = true) }, "Nombres alternativos")
             .build()
+        altTitles = document.selectFirst(".manga-alt")?.text()?.split(", ").orEmpty().filterNot { it.equals(title, ignoreCase = true) }
     }
 
     private fun parseChapters(document: Document): List<SChapter> {

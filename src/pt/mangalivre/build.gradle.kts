@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "ToonLivre"
-    versionCode = 91
+    versionCode = 92
     contentWarning = ContentWarning.SAFE
 
     source {

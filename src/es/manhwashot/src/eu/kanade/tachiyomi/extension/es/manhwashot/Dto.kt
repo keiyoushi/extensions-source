@@ -64,10 +64,10 @@ class MangaDetailsDto(
         },
         status = parseStatus(manga.status),
         description = MarkdownDescription.Builder()
-            .rating(rating.avg, max = 5)
             .description(manga.description)
-            .altTitles(manga.altTitles?.split(",").orEmpty(), "Títulos alternativos")
             .build(),
+        altTitles = manga.altTitles?.split(",").orEmpty(),
+        rating = SManga.Rating.of(rating.avg, max = 5),
     )
 
     private fun parseStatus(status: String?): SManga.Status = when (status) {

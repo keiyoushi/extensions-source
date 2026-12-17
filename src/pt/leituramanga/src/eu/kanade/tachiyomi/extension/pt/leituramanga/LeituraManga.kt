@@ -23,6 +23,8 @@ import java.io.IOException
 
 @Source
 abstract class LeituraManga : KeiSource() {
+    override val altTitlesHeading = "Títulos alternativos"
+
     private val apiUrl get() = "https://api.${baseUrl.toHttpUrl().host}"
 
     private val cdnUrl get() = "https://cdn.${baseUrl.toHttpUrl().host}"

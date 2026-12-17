@@ -36,6 +36,7 @@ import java.io.IOException
 abstract class LuraToon :
     KeiSource(),
     ConfigurableSource {
+    override val altTitlesHeading = "Alternativo"
 
     private val preferences by getPreferencesLazy()
 

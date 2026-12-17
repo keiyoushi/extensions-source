@@ -27,6 +27,8 @@ import java.io.IOException
 
 @Source
 abstract class Ichijou : KeiSource() {
+    override val altTitlesHeading = "Nombres alternativos"
+
     private val apiUrl = "https://api.ichijoutranslations.com/api"
     private val workTypes = listOf(13, 14, 15, 16)
 

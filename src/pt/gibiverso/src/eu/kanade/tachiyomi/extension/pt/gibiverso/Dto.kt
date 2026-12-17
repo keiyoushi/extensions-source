@@ -93,8 +93,8 @@ class SeriesDto(
         description = MarkdownDescription.Builder()
             .info(publicationYear?.toString(), publisher)
             .description(synopsis)
-            .field("Personagens", characters)
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("Personagens", characters))
     }
 }
 

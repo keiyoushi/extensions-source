@@ -44,8 +44,8 @@ class MangaDto(
         author = author,
         description = MarkdownDescription.Builder()
             .description(description)
-            .altTitles(altTitleList(), "Títulos alternativos")
             .build(),
+        altTitles = altTitleList(),
         genres = listOfNotNull(type) + genres?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty(),
         status = when (status?.trim()?.lowercase()) {
             "ongoing", "publishing", "currently_publishing", "em_andamento", "em andamento", "lancamento", "lançamento" -> SManga.Status.ONGOING

@@ -88,10 +88,10 @@ class WorkDetails(
         description = MarkdownDescription.Builder()
             .info(type.name)
             .description(synopsis)
-            .field("Traducción", groups)
             .altTitles(workContentWarnings.map { listOfNotNull("${it.name} (${it.minAge}+)", it.description).joinToString(": ") }, "Advertencias de contenido")
-            .altTitles(alternatives.sortedBy { it.sortOrdex }.map { it.alternativeName }, "Nombres alternativos")
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("Traducción", groups))
+        altTitles = alternatives.sortedBy { it.sortOrdex }.map { it.alternativeName }
     }
 }
 

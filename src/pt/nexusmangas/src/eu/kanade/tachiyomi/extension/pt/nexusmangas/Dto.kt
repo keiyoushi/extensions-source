@@ -36,9 +36,9 @@ class WorkDto(
         artist = this@WorkDto.artist?.takeIf(String::isNotBlank)
         description = MarkdownDescription.Builder()
             .description(this@WorkDto.description)
-            .altTitles(listOfNotNull(alternativeTitle), "Título alternativo")
-            .field("Scan", scan?.name)
             .build()
+        altTitles = listOfNotNull(alternativeTitle)
+        extraInfo = listOf(SManga.ExtraInfo("Scan", scan?.name))
         genres = buildList {
             type?.let(::add)
             demographic?.takeIf { it != "NONE" }?.let(::add)

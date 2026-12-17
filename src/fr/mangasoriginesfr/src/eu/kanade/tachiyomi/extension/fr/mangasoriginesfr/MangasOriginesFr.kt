@@ -23,6 +23,7 @@ import java.util.Locale
 
 @Source
 abstract class MangasOriginesFr : KeiSource() {
+    override val altTitlesHeading = "Autres titres"
 
     override suspend fun getPopularMangaList(page: Int) = getCatalogue().getPage(page, "populaire")
 

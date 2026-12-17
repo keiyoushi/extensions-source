@@ -30,6 +30,7 @@ import java.text.Normalizer
 
 @Source
 abstract class NexusMangas : KeiSource() {
+    override val altTitlesHeading = "Título alternativo"
 
     private val apiUrl = "https://$API_HOST/rest/v1"
 

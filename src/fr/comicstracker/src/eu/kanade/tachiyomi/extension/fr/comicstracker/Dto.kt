@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.extension.fr.comicstracker
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.UpdateStrategy
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -50,11 +49,11 @@ class EditionPageDto(
         thumbnailUrl = coverUrl(baseUrl, edition.id)
         // The period of the publisher's line, as the site files its editions
         genres = listOfNotNull(breadcrumbs.firstOrNull()?.firstOrNull()?.label?.substringBefore(" · "))
-        description = MarkdownDescription.Builder()
-            .field("Sommaire", edition.labels)
-            .field("ISBN", edition.isbn)
-            .field("Sortie", edition.releaseDate)
-            .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Sommaire", edition.labels),
+            SManga.ExtraInfo("ISBN", edition.isbn),
+            SManga.ExtraInfo("Sortie", edition.releaseDate),
+        )
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }

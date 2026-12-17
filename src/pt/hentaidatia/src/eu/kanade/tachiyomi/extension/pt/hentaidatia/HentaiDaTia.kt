@@ -110,9 +110,11 @@ abstract class HentaiDaTia : KeiSource() {
         description = MarkdownDescription.Builder()
             .description(selectFirst(".post-texto > p"))
             .field("Título original", selectFirst("ul.post-itens > li:has(strong:contains(Título Original))")?.ownText())
-            .field("Paródia", postItem("Paródia"))
-            .field("Tradutor", postItem("Tradutor"))
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Paródia", postItem("Paródia")),
+            SManga.ExtraInfo("Tradutor", postItem("Tradutor")),
+        )
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }

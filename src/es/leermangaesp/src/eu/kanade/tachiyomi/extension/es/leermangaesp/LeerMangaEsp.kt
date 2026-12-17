@@ -29,6 +29,7 @@ import java.util.Locale
 
 @Source
 abstract class LeerMangaEsp : KeiSource() {
+    override val altTitlesHeading = "Títulos alternativos"
 
     // The site's session cookie grows with every series opened until its pages answer 502
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addCookie("sessionid" to "")
@@ -116,10 +117,10 @@ abstract class LeerMangaEsp : KeiSource() {
             title = document.selectFirst("h1.manga-title")!!.text(),
             thumbnailUrl = document.selectFirst("img.manga-cover")?.absUrl("src"),
             description = MarkdownDescription.Builder()
-                .rating(rating?.takeIf { it > 0 }, max = 5)
                 .description(document.selectFirst("#synopsis-text"))
-                .altTitles(document.select(".alternate-titles li").map { it.text() }, label = "Títulos alternativos")
                 .build(),
+            altTitles = document.select(".alternate-titles li").map { it.text() },
+            rating = SManga.Rating.of(rating?.takeIf { it > 0 }, max = 5),
             genres = listOfNotNull(
                 document.body().attrOrNull("data-manga-tipo"),
                 document.body().attrOrNull("data-manga-demografia"),

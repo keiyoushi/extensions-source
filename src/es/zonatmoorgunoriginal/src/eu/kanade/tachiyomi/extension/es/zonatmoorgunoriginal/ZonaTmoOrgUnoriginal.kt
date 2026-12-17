@@ -34,6 +34,8 @@ import java.util.Locale
 
 @Source
 abstract class ZonaTmoOrgUnoriginal : KeiSource() {
+    override val altTitlesHeading = "Títulos alternativos"
+
     override fun OkHttpClient.Builder.configureClient() = apply {
         rateLimit(2) { it.host == baseUrl.toHttpUrl().host }
     }
@@ -230,8 +232,8 @@ abstract class ZonaTmoOrgUnoriginal : KeiSource() {
             document.select("details.zt-hd__alts summary span, details.zt-hd__alts li").eachText()
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#manga-synopsis"))
-            .altTitles(altTitles.distinct().filter { it != title }, "Títulos alternativos")
             .build()
+        this.altTitles = altTitles.distinct().filter { it != title }
     }
 
     private fun parseChapterList(document: Document): List<SChapter> = document

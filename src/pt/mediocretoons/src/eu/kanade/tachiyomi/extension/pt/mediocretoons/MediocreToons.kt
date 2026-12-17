@@ -35,6 +35,7 @@ import kotlin.time.Duration.Companion.seconds
 abstract class MediocreToons :
     KeiSource(),
     ConfigurableSource {
+    override val altTitlesHeading = "Nomes alternativos"
 
     private val apiHost = API_URL.toHttpUrl().host
 

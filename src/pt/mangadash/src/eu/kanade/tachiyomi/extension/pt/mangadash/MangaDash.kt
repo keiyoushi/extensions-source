@@ -62,6 +62,7 @@ import kotlin.time.Duration.Companion.minutes
 abstract class MangaDash :
     KeiSource(),
     ConfigurableSource {
+    override val altTitlesHeading = "Títulos alternativos"
 
     private val preferences by getPreferencesLazy()
 
@@ -172,12 +173,12 @@ abstract class MangaDash :
                 else -> SManga.Status.UNKNOWN
             },
             description = MarkdownDescription.Builder()
-                .rating(document.selectFirst("#mangaRatingValue")?.text()?.toFloatOrNull()?.takeIf { it > 0 }, max = 5)
-                .field("Ano", stat("Ano de Lançamento"))
                 .separator()
                 .description(document.selectFirst(".manga-description"))
-                .altTitles(document.selectFirst(".alt-title")?.text()?.split(" | ").orEmpty().filter { it != title }, label = "Títulos alternativos")
                 .build(),
+            altTitles = document.selectFirst(".alt-title")?.text()?.split(" | ").orEmpty().filter { it != title },
+            rating = SManga.Rating.of(document.selectFirst("#mangaRatingValue")?.text()?.toFloatOrNull()?.takeIf { it > 0 }, max = 5),
+            extraInfo = listOf(SManga.ExtraInfo("Ano", stat("Ano de Lançamento"))),
         )
     }
 

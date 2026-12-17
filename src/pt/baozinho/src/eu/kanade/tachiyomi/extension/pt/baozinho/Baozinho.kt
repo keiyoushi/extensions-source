@@ -42,6 +42,7 @@ import kotlin.time.Instant
 abstract class Baozinho :
     KeiSource(),
     ConfigurableSource {
+    override val altTitlesHeading = "Nomes alternativos"
 
     private val apiUrl = "https://api.baozinho.com"
 

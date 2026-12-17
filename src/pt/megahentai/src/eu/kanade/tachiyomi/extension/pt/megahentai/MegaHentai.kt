@@ -28,6 +28,8 @@ import kotlin.time.Instant
 
 @Source
 abstract class MegaHentai : KeiSource() {
+    override val altTitlesHeading = "Nomes alternativos"
+
     override val supportsFilterFetching = true
 
     override val supportsRelatedMangas = true
@@ -117,8 +119,8 @@ abstract class MegaHentai : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(header.selectFirst(".sinopse .texto"))
-            .altTitles(header.select(".alt_title li").map { it.text() }, label = "Nomes alternativos")
             .build()
+        altTitles = header.select(".alt_title li").map { it.text() }
     }
 
     private fun chapterList(document: Document): List<SChapter> {

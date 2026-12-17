@@ -93,11 +93,11 @@ class InfoTitleDto(
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(puntuation?.replace(',', '.')?.toDoubleOrNull()?.takeIf { votes > 0 }, votes = votes)
             .description(this@InfoTitleDto.description)
-            .altTitles(names.map { it.name })
-            .field("Scans", scans.map { it.scan })
             .build()
+        rating = SManga.Rating.of(puntuation?.replace(',', '.')?.toDoubleOrNull()?.takeIf { votes > 0 }, max = 10, votes = votes)
+        altTitles = names.map { it.name }
+        extraInfo = listOf(SManga.ExtraInfo("Scans", scans.map { it.scan }))
     }
 }
 

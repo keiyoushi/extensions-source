@@ -115,14 +115,14 @@ abstract class YureiScan : KeiSource() {
         }
         if (status == SManga.Status.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         description = MarkdownDescription.Builder()
-            .rating(
-                selectFirst(".rating-avg-number")?.text()?.toDoubleOrNull(),
-                max = 5,
-                votes = selectFirst(".rating-avg-count")?.text()?.substringBefore(" ")?.toIntOrNull(),
-            )
             .info(info["Type"], info["Commencé le"]?.let { "Commencé le $it" })
             .description(selectFirst(".synopsis-section p"))
             .build()
+        rating = SManga.Rating.of(
+            selectFirst(".rating-avg-number")?.text()?.toDoubleOrNull(),
+            max = 5,
+            votes = selectFirst(".rating-avg-count")?.text()?.substringBefore(" ")?.toIntOrNull(),
+        )
     }
 
     private fun Document.toSChapters() = select("a.chapter-card").map { card ->
