@@ -25,6 +25,7 @@ import java.util.Locale
 
 @Source
 abstract class Jestful : KeiSource() {
+    override val altTitlesHeading = "Associated Name(s)"
 
     // ================================= Browse ================================
     private fun listUrl(page: Int, sort: String) = "$baseUrl/manga-list.html?page=$page&sort=$sort&sort_type=DESC"
@@ -130,14 +131,16 @@ abstract class Jestful : KeiSource() {
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("#synopsis-content")?.text())
             .apply {
-                ratingParts(document)?.let { (score, votes) -> rating(score, max = 5, votes = votes) }
                 field("Followers", metaValue(document, "Followers"))
-                field("Magazine", metaValue(document, "Magazine"))
                 field("Views", metaValue(document, "Views"))
-                field("Year", metaValue(document, "Released"))
             }
-            .altTitles(altTitles(document), label = "Associated Name(s)")
             .build()
+        rating = ratingParts(document)?.let { (score, votes) -> SManga.Rating.of(score, max = 5, votes = votes) }
+        altTitles = altTitles(document)
+        extraInfo = listOf(
+            SManga.ExtraInfo("Magazine", metaValue(document, "Magazine")),
+            SManga.ExtraInfo("Year", metaValue(document, "Released")),
+        )
     }
 
     // ================================ Chapters ==============================

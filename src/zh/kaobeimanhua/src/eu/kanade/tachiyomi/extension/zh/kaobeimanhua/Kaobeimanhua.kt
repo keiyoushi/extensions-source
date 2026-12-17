@@ -27,6 +27,7 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class Kaobeimanhua : KeiSource() {
+    override val altTitlesHeading = "別名"
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == API_HOST }
 

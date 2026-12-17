@@ -132,8 +132,8 @@ abstract class Kanman : KeiSource() {
             }
             description = MarkdownDescription.Builder()
                 .description(intro?.selectFirst(".desc-box .content"))
-                .field("更新", intro?.selectFirst(".update-date")?.text())
                 .build()
+            extraInfo = listOf(SManga.ExtraInfo("更新", intro?.selectFirst(".update-date")?.text()))
         }
         val chapterList = document.select("#j_chapter_list > li.item").map { item ->
             val locked = item.hasClass("lock")

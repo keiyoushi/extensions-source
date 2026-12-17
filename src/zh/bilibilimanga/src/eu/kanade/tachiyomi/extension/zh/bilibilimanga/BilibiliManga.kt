@@ -44,6 +44,7 @@ import kotlin.time.Clock
 abstract class BilibiliManga :
     KeiSource(),
     ConfigurableSource {
+    override val altTitlesHeading = "别名"
 
     private val preferences: SharedPreferences by getPreferencesLazy()
 

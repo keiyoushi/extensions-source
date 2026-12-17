@@ -16,6 +16,7 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class JiulingManhua : SinMH() {
+    override val altTitlesHeading = "别名"
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host && url.host != mobileUrl.toHttpUrl().host) return null
@@ -44,8 +45,8 @@ abstract class JiulingManhua : SinMH() {
             .orEmpty()
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("p.txtDesc")?.text()?.removePrefix("简介："))
-            .altTitles(altTitles, "别名")
             .build()
+        this.altTitles = altTitles
     }
 
     override fun chapterListSelector() = "ul.Drama li > a"

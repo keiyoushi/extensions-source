@@ -92,8 +92,8 @@ abstract class Mangarawink : KeiSource() {
                     .filterNot { it.isEmpty() || it.endsWith("Raw free") }
                     .joinToString("\n\n"),
             )
-            .altTitles(info.selectFirst(".other-name")?.text()?.split(",").orEmpty().filter { it.trim() != title })
             .build()
+        altTitles = info.selectFirst(".other-name")?.text()?.split(",").orEmpty().filter { it.trim() != title }
     }
 
     private fun parseChapters(document: Document) = document.select(".works-chapter-item").map { element ->

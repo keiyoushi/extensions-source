@@ -170,10 +170,12 @@ abstract class BookWalkerTaiwan : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(selectFirst(".bookIntroConBox .bookIntroCon"))
-            .field("譯者", credits["譯者"])
-            .field("出版社", credits["出版社"])
-            .field("連載時間", selectFirst(".bookUpdateTime")?.text())
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("譯者", credits["譯者"]),
+            SManga.ExtraInfo("出版社", credits["出版社"]),
+            SManga.ExtraInfo("連載時間", selectFirst(".bookUpdateTime")?.text()),
+        )
     }
 
     private suspend fun episodes(seriesId: String): List<SChapter> {

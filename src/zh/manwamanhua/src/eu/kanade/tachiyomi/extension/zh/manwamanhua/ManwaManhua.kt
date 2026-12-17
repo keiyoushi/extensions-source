@@ -42,6 +42,7 @@ import kotlin.time.Duration.Companion.seconds
 abstract class ManwaManhua :
     KeiSource(),
     ConfigurableSource {
+    override val altTitlesHeading = "别名"
 
     override val supportsRelatedMangas = true
 

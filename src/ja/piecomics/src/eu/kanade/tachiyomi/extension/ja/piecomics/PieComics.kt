@@ -127,8 +127,8 @@ abstract class PieComics : KeiSource() {
             .filter { it.isNotEmpty() && it != title && it != author }
         description = MarkdownDescription.Builder()
             .description(selectFirst(".p-work_desc"))
-            .field("編集部コメント", selectFirst(".p-work_commentBody")?.textOrNull())
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("編集部コメント", selectFirst(".p-work_commentBody")?.textOrNull()))
         status = manga.status
         initialized = true
     }

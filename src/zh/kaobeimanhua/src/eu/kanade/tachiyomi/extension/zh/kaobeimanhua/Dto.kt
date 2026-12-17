@@ -71,8 +71,8 @@ class ComicDto(
         description = MarkdownDescription.Builder()
             .info(region?.display, restrict?.display)
             .description(brief)
-            .altTitles(alias.orEmpty().split(',').map(String::trim).filter { it.isNotEmpty() && it != name }, "別名")
             .build()
+        altTitles = alias.orEmpty().split(',').map(String::trim).filter { it.isNotEmpty() && it != name }
     }
 }
 

@@ -80,8 +80,8 @@ class NManga(
             ?.takeUnless { it.equals("Updating", ignoreCase = true) }
         description = MarkdownDescription.Builder()
             .markdown(desc)
-            .altTitles(listOfNotNull(otherName?.takeIf { it.isNotBlank() }))
             .build()
+        altTitles = listOfNotNull(otherName?.takeIf { it.isNotBlank() })
     }
 }
 

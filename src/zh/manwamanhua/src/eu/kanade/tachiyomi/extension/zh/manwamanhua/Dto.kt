@@ -91,8 +91,8 @@ class ComicDto(
         }
         description = MarkdownDescription.Builder()
             .description(intro?.unescape()?.replace("\r\n", "\n"))
-            .altTitles(alias?.unescape()?.split('、').orEmpty(), "别名")
             .build()
+        altTitles = alias?.unescape()?.split('、').orEmpty()
         initialized = true
     }
 

@@ -110,8 +110,8 @@ abstract class Woaimanhua : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(selectFirst("p.detail-desc")?.text())
-            .altTitles(listOfNotNull(info("别名")))
             .build()
+        altTitles = listOfNotNull(info("别名"))
     }
 
     private fun Document.info(label: String) = selectFirst("p.detail-main-info-author:contains($label) a")?.text()
