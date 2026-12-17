@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonObject
 class SManga(
     var url: String,
     var title: String,
+    var altTitles: List<String> = emptyList(),
     var thumbnailUrl: String? = null,
     var banner: String? = null,
     var artist: String? = null,

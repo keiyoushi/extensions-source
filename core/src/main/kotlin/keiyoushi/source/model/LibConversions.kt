@@ -3,6 +3,7 @@
 package keiyoushi.source.model
 
 import keiyoushi.source.internal.AppSupport
+import keiyoushi.utils.MarkdownDescription
 import eu.kanade.tachiyomi.source.model.MangasPage as LibMangasPage
 import eu.kanade.tachiyomi.source.model.Page as LibPage
 import eu.kanade.tachiyomi.source.model.SChapter as LibSChapter
@@ -12,13 +13,14 @@ import eu.kanade.tachiyomi.source.model.UpdateStrategy as LibUpdateStrategy
 internal fun SManga.toLib(): LibSManga = LibSManga.create().also {
     it.url = url
     it.title = title
+    if (AppSupport.altTitles) it.altTitles = libAltTitles()
     it.thumbnail_url = thumbnailUrl
     if (AppSupport.banner) it.banner = banner
     it.artist = artist
     it.author = author
     it.status = status.toLib()
     if (AppSupport.contentRating) it.contentRating = contentRating?.toLib()
-    it.description = description
+    it.description = libDescription()
     if (AppSupport.genres) {
         it.genres = genres
     } else {
@@ -34,6 +36,7 @@ internal fun SManga.toLib(): LibSManga = LibSManga.create().also {
 internal fun LibSManga.toCore(): SManga = SManga(
     url = url,
     title = title,
+    altTitles = if (AppSupport.altTitles) altTitles else emptyList(),
     thumbnailUrl = thumbnail_url,
     banner = if (AppSupport.banner) banner else null,
     artist = artist,
@@ -48,6 +51,23 @@ internal fun LibSManga.toCore(): SManga = SManga(
     memo = memo,
     initialized = initialized,
 )
+
+private fun SManga.libAltTitles(): List<String> = altTitles.map { it.trim() }
+    .filter { it.isNotEmpty() && !it.equals(title.trim(), ignoreCase = true) }
+    .distinct()
+
+/**
+ * The description the app gets: members the app lacks are added to it as text, the way sources wrote them before
+ * tachiyomix 1.7, so moving a source onto them hides nothing in older apps.
+ */
+internal fun SManga.libDescription(): String? {
+    val altTitles = if (AppSupport.altTitles) emptyList() else libAltTitles()
+    if (altTitles.isEmpty()) return description
+    return MarkdownDescription.Builder()
+        .markdown(description)
+        .altTitles(altTitles)
+        .build()
+}
 
 internal fun SChapter.toLib(): LibSChapter = LibSChapter.create().also {
     it.url = url
