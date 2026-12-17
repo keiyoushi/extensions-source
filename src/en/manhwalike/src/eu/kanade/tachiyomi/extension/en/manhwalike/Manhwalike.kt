@@ -108,11 +108,8 @@ abstract class Manhwalike : KeiSource() {
             document.selectFirst(".mt-dhero__tags .mt-kind--end") != null -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
-        val altNames = document.selectFirst("p.mt-dhero__alt")?.text()
-        description = listOfNotNull(
-            document.selectFirst(".mt-synopsis .about")?.text(),
-            altNames?.let { "Alternative names: $it" },
-        ).joinToString("\n\n")
+        description = document.selectFirst(".mt-synopsis .about")?.text()
+        altTitles = listOfNotNull(document.selectFirst("p.mt-dhero__alt")?.text())
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

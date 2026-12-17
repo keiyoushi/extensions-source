@@ -149,6 +149,8 @@ abstract class Hentairead :
         }
     }
 
+    private fun Document.uploaded() = selectFirst(".text-primary:contains(uploaded:) + div")?.text()
+
     private val dateFormat = DateTimeFormatterBuilder()
         .parseCaseInsensitive()
         .appendPattern("MMMM d, yyyy h:mm a")
@@ -174,9 +176,7 @@ abstract class Hentairead :
             }
             url = chapUrl.ifEmpty { manga.url }
             scanlators = document.select("a[href*=/scanlator/] span:first-of-type").eachText().map { it.capitalizeEach() }
-            if (details.description?.contains("Uploaded") == true) {
-                dateUpload = dateFormat.tryParseDateTime(details.description?.substringAfter("Uploaded: ")?.substringBefore("\n"))
-            }
+            dateUpload = dateFormat.tryParseDateTime(document.uploaded())
         }
 
         val allChapters = mutableListOf<SChapter>()
@@ -215,31 +215,17 @@ abstract class Hentairead :
         artist = artists.ifEmpty { authors }
         genres = document.select("a[href*=/tag/] span:first-of-type").eachText()
 
-        description = buildString {
-            document.select("a[href*=/characters/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
-                append("Characters: ", it.capitalizeEach(), "\n\n")
-            }
-            document.select("a[href*=/parody/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
-                append("Parodies: ", it.capitalizeEach(), "\n\n")
-            }
-            document.select("a[href*=/circle/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
-                append("Circles: ", it.capitalizeEach(), "\n\n")
-            }
-            document.select("a[href*=/convention/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
-                append("Convention: ", it.capitalizeEach(), "\n\n")
-            }
-            document.select("a[href*=/scanlator/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
-                append("Scanlators: ", it.capitalizeEach(), "\n\n")
-            }
-            document.selectFirst(".manga-titles h2")?.text()?.ifEmpty { null }?.let {
-                val titles = it.split("|").joinToString("\n") { "- ${it.trim()}" }
-                append("Alternative Titles: ", "\n", titles, "\n\n")
-            }
-            document.selectFirst(".text-primary:contains(uploaded:) + div")?.text()?.ifEmpty { null }?.let {
-                append("Uploaded: ", it, "\n\n")
-            }
-            append(document.select(".items-center:contains(pages:)").text(), "\n")
-        }
+        fun names(path: String) = document.select("a[href*=/$path/] span:first-of-type").eachText().map { it.capitalizeEach() }
+        extraInfo = listOf(
+            SManga.ExtraInfo("Characters", names("characters")),
+            SManga.ExtraInfo("Parodies", names("parody")),
+            SManga.ExtraInfo("Circles", names("circle")),
+            SManga.ExtraInfo("Convention", names("convention")),
+            SManga.ExtraInfo("Scanlators", names("scanlator")),
+            SManga.ExtraInfo("Uploaded", document.uploaded()),
+        )
+        altTitles = document.selectFirst(".manga-titles h2")?.text()?.split("|").orEmpty()
+        description = document.select(".items-center:contains(pages:)").text().ifEmpty { null }
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }

@@ -136,21 +136,10 @@ abstract class WeebCentral :
                             append("\n- [${link.text()}](${link.attr("abs:href")}) $relation".trimEnd())
                         }
                     }
-
-                    val alternateTitles = select("li:has(strong:contains(Associated Name)) li")
-                    if (alternateTitles.isNotEmpty()) {
-                        append("\n\nAssociated Name(s):")
-                        alternateTitles.forEach { append("\n- ${it.text()}") }
-                    }
-
-                    val trackers = document.select("li:has(strong:contains(Track)) span[data-tip] > a")
-                    if (trackers.isNotEmpty()) {
-                        append("\n\nTracker(s):")
-                        trackers.forEach { tracker ->
-                            val name = tracker.parent()!!.attr("data-tip")
-                            append("\n- [$name](${tracker.attr("abs:href")})")
-                        }
-                    }
+                }
+                altTitles = select("li:has(strong:contains(Associated Name)) li").map { it.text() }
+                externalLinks = document.select("li:has(strong:contains(Track)) span[data-tip] > a").map { tracker ->
+                    SManga.ExternalLink(tracker.parent()!!.attr("data-tip"), tracker.attr("abs:href"))
                 }
             }
 

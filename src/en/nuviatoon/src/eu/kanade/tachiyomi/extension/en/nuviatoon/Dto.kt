@@ -8,7 +8,6 @@ import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.util.Locale
 import kotlin.time.Instant
 
 @Serializable
@@ -53,22 +52,9 @@ internal class ComicDto(
         thumbnailUrl = coverUrl ?: coverThumbUrl
         author = this@ComicDto.author
         artist = this@ComicDto.artist
-        description = buildString {
-            val avg = ratingAvg
-            if (ratingCount > 0 && avg != null) {
-                append("Rating: ")
-                append("%.1f".format(Locale.US, avg).removeSuffix(".0"))
-                append("/5 (")
-                append(ratingCount)
-                append(" ratings)\n\n")
-            }
-            this@ComicDto.description?.let { append(it) }
-            if (!this@ComicDto.altTitles.isNullOrEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Associated Name(s):\n")
-                this@ComicDto.altTitles.forEach { append("- $it\n") }
-            }
-        }.trim().ifEmpty { null }
+        description = this@ComicDto.description?.trim()?.ifEmpty { null }
+        rating = if (ratingCount > 0) SManga.Rating.of(ratingAvg, max = 5, votes = ratingCount) else null
+        altTitles = this@ComicDto.altTitles.orEmpty()
         genres = (listOfNotNull(type?.lowercase()) + this@ComicDto.genres.orEmpty().map { it.name })
             .map { it.toTitleCase() }
         status = parseStatus(seriesStatus)

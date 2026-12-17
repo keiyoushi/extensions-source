@@ -74,14 +74,8 @@ class MangaDto(
         title = this@MangaDto.title.trim()
         author = this@MangaDto.author
         artist = this@MangaDto.artist
-        description = buildString {
-            synopsis?.let { append(it.trim()) }
-            if (!alternativeTitles.isNullOrEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternative titles:\n")
-                alternativeTitles.forEach { append("- ", it.trim(), "\n") }
-            }
-        }.trim().ifEmpty { null }
+        description = synopsis?.trim()?.ifEmpty { null }
+        altTitles = alternativeTitles.orEmpty()
         genres = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + this@MangaDto.genres.orEmpty().map { it.name })
             .distinct()
         status = when (this@MangaDto.status) {

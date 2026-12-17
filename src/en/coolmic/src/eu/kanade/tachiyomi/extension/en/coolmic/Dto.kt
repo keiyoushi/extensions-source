@@ -51,11 +51,11 @@ class Title(
     fun toSManga() = SManga.create().apply {
         title = name
         artist = artists?.joinToString { it.name }
-        description = buildString {
-            summary?.let { append(it) }
-            agency?.let { append("\n\nPublisher: $it") }
-            if (isMature == true) append("\n\nRating: 18+")
-        }
+        description = summary
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publisher", agency),
+            SManga.ExtraInfo("Rating", "18+".takeIf { isMature == true }),
+        )
         genres = listOfNotNull(this@Title.genres, subGenres, tags)
             .flatten()
             .map(NamedEntity::name)

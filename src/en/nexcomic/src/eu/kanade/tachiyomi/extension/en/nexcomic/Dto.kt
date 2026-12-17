@@ -53,12 +53,8 @@ class SeriesDto(
             "cancelled", "dropped" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
-        description = buildString {
-            this@SeriesDto.description?.let { append(it) }
-            alternativeTitles.filter { it != title }.takeIf { it.isNotEmpty() }?.let {
-                append("\n\nAlternative Titles:\n", it.joinToString("\n"))
-            }
-        }.trim()
+        description = this@SeriesDto.description?.trim()
+        altTitles = alternativeTitles
     }
 }
 
