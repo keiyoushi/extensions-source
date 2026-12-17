@@ -54,6 +54,8 @@ abstract class Pam :
         classLoader = this::class.java.classLoader!!,
     )
 
+    override val altTitlesHeading get() = intl["alternative_names"]
+
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
         addInterceptor(::pageInterceptor)
     }
@@ -159,13 +161,13 @@ abstract class Pam :
                 "onhold" -> SManga.Status.ON_HIATUS
                 else -> SManga.Status.UNKNOWN
             }
-            description = MarkdownDescription.Builder().apply {
-                rating(serie.rating?.substringBefore("/")?.toFloatOrNull())
-                info(info.year?.let { "${intl["release_year"]}: $it" })
-                description(synopsis)
-                field(intl["translated_by"], serie.teams)
-                altTitles(info.altTitles, intl["alternative_names"])
-            }.build()
+            altTitles = info.altTitles
+            rating = SManga.Rating.of(serie.rating?.substringBefore("/")?.toFloatOrNull()?.takeIf { it > 0 }, max = 10)
+            description = MarkdownDescription.Builder().description(synopsis).build()
+            extraInfo = listOf(
+                SManga.ExtraInfo(intl["release_year"], info.year),
+                SManga.ExtraInfo(intl["translated_by"], serie.teams),
+            )
         }
         if (!withChapters) return SMangaUpdate(details, known)
 

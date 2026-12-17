@@ -267,6 +267,8 @@ abstract class GroupLe :
     }
 
     // ============================== Manga Details ===============================
+    override val altTitlesHeading = "Альтернативные названия"
+
     protected open val tagsSelector: String = ".creation-element-tags .creation-element-tags__item:not(.creation-element-tags__item--misc) span:not(.text-secondary)"
     protected open val descriptionSelector: String = "div[itemprop=description].content-reset"
 
@@ -316,19 +318,16 @@ abstract class GroupLe :
                     .ifEmpty { element.absUrl("data-original") }
                     .ifEmpty { element.absUrl("data-bg") }
             }.orEmpty(),
-            description = MarkdownDescription.Builder().apply {
-                rating(
-                    rating = document.selectFirst(".cr-hero-rating .cr-hero-rating__value")?.text()?.toDoubleOrNull(),
-                    votes = document.selectFirst(".cr-hero-rating__text")?.text()?.filter { it.isDigit() }?.toIntOrNull(),
-                )
-                description(document.selectFirst(descriptionSelector)?.text())
-                altTitles(
-                    titles = document.select("#alt-names-dialog .modal-body .py-1")
-                        .mapNotNull { it.text().takeIf(String::isNotEmpty) }
-                        .distinct(),
-                    label = "Альтернативные названия",
-                )
-            }.build(),
+            altTitles = document.select("#alt-names-dialog .modal-body .py-1").map { it.text() },
+            rating = document.selectFirst(".cr-hero-rating .cr-hero-rating__value")?.text()?.toDoubleOrNull()
+                ?.takeIf { it > 0 }
+                ?.let { value ->
+                    val votes = document.selectFirst(".cr-hero-rating__text")?.text()?.filter { it.isDigit() }?.toIntOrNull()
+                    SManga.Rating.of(value, max = 10, votes = votes)
+                },
+            description = MarkdownDescription.Builder()
+                .description(document.selectFirst(descriptionSelector)?.text())
+                .build(),
             author = authorNames.distinct().joinToString().takeIf { it.isNotBlank() },
             artist = artistNames.distinct().joinToString().takeIf { it.isNotBlank() },
             genres = buildList {

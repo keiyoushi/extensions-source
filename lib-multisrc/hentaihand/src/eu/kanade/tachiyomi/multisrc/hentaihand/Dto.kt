@@ -122,16 +122,18 @@ class MangaDto(
             "canceled" -> SManga.Status.COMPLETED
             else -> SManga.Status.COMPLETED
         }
-        manga.description = listOf(
-            Pair("Alternative Title", alternative_title),
-            Pair("Groups", groups?.toNames()),
-            Pair("Description", description),
-            Pair("Pages", pages?.toString()),
-            Pair("Category", category?.name),
-            Pair("Language", language?.name),
-            Pair("Parodies", parodies?.toNames()),
-            Pair("Characters", characters?.toNames()),
-        ).filter { !it.second.isNullOrEmpty() }.joinToString("\n\n") { "${it.first}: ${it.second}" }
+        manga.altTitles = listOfNotNull(alternative_title)
+        manga.description = listOfNotNull(
+            description?.takeIf { it.isNotBlank() },
+            category?.name?.let { "Category: $it" },
+            language?.name?.let { "Language: $it" },
+        ).joinToString("\n\n").ifEmpty { null }
+        manga.extraInfo = listOf(
+            SManga.ExtraInfo("Groups", groups?.toNames()),
+            SManga.ExtraInfo("Pages", pages?.toString()),
+            SManga.ExtraInfo("Parodies", parodies?.toNames()),
+            SManga.ExtraInfo("Characters", characters?.toNames()),
+        )
         if (lang == "all") manga.language = language?.name?.lowercase()?.let { languageTag(it) }
     }
 }

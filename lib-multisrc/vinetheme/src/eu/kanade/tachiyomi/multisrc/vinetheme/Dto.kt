@@ -209,9 +209,9 @@ class MangaDto(
                 else -> null
             }
         }
+        altTitles = (listOfNotNull(originalTitle) + aliases).filterNot { it.trim().equals(title, ignoreCase = true) }
+        rating = SManga.Rating.of(this@MangaDto.rating.takeIf { it > 0 }, max = 10, votes = ratingCount)
         description = MarkdownDescription.Builder()
-            // Scored out of 10, shown by the site as five stars
-            .rating(this@MangaDto.rating.takeIf { it > 0 }?.div(2), max = 5, votes = ratingCount)
             .info(
                 "Featured".takeIf { isHot },
                 "Mature".takeIf { isMature },
@@ -219,7 +219,6 @@ class MangaDto(
             )
             .separator()
             .description(this@MangaDto.description?.let { Jsoup.parseBodyFragment(it, baseUrl).body() })
-            .altTitles((listOfNotNull(originalTitle) + aliases).filterNot { it.trim().equals(title, ignoreCase = true) })
             .build()
         extraInfo = listOf(
             SManga.ExtraInfo("Type", type.toLabel()),
