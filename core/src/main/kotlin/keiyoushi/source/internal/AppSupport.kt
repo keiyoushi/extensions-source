@@ -25,6 +25,7 @@ internal object AppSupport {
     var extraInfo = LibSManga::class.java.has("getExtraInfo")
     var language = LibSManga::class.java.has("getLanguage")
     var originalLanguage = LibSManga::class.java.has("getOriginalLanguage")
+    var droppedUpcoming = runCatching { LibSManga::class.java.getField("DROPPED") }.isSuccess
 
     // Setters: pre-1.7 Mihon's SManga has a getGenres() helper of its own
     var genres = LibSManga::class.java.has("setGenres", List::class.java)
