@@ -50,6 +50,8 @@ private class PersistedQueryExtension(
 
 /**
  * Throws [GraphQLException] for a non-2xx response whose body has GraphQL `errors`; 2xx responses pass unchanged.
+ * The source gets it wrapped in an `IOException`. To catch a [GraphQLException] for a non-2xx reply, leave this
+ * interceptor out, pass `ensureSuccess = false` and call [parseGraphQLAs].
  *
  * Runs before the `ensureSuccess` check of the suspend [graphQLGet] and `client.post`.
  */
