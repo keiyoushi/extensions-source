@@ -25,6 +25,7 @@ import keiyoushi.utils.tryParse
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -39,8 +40,6 @@ abstract class TempleScan :
     private val preferences by getPreferencesLazy {
         edit().remove("pref_rsc_keys").remove("pref_rsc_key_table").apply()
     }
-
-    private val siteHost get() = baseUrl.toHttpUrl().host
 
     override fun OkHttpClient.Builder.configureClient() = apply {
         // Covers and pages on the site's media host; the WebView loads the site itself
@@ -75,40 +74,40 @@ abstract class TempleScan :
                 // Title, alternative names, then the status and type tags
                 val info = option.selectFirst("> span:last-child")!!
                 val tags = info.select("> span:last-child > span")
-                SManga.create().apply {
-                    url = "/comic/${option.absUrl("href").toHttpUrl().pathSegments[1]}"
-                    title = info.selectFirst("> span")!!.textOrNull()!!
-                    thumbnailUrl = covers[url]
-                    status = parseStatus(tags.getOrNull(0)?.text())
-                    genres = listOfNotNull(tags.getOrNull(1)?.text()?.withoutRating())
-                }
+                val url = "/comic/${option.absUrl("href").toHttpUrl().pathSegments[1]}"
+                SManga(
+                    url = url,
+                    title = info.selectFirst("> span")!!.textOrNull()!!,
+                    thumbnailUrl = covers[url],
+                    status = parseStatus(tags.getOrNull(0)?.text()),
+                    genres = listOfNotNull(tags.getOrNull(1)?.text()?.withoutRating()),
+                )
             }
         } ?: cards
 
         return MangasPage(mangas, hasNextPage = false)
     }
 
-    private fun cardToManga(link: Element) = SManga.create().apply {
+    private fun cardToManga(link: Element): SManga {
         val card = link.parent()!!
-        url = "/comic/${link.absUrl("href").toHttpUrl().pathSegments[1]}"
-        title = link.textOrNull()!!
-        thumbnailUrl = card.selectFirst("img")?.absUrl("src")
-        genres = listOfNotNull(card.selectFirst("> span")?.text()?.withoutRating())
+        return SManga(
+            url = "/comic/${link.absUrl("href").toHttpUrl().pathSegments[1]}",
+            title = link.textOrNull()!!,
+            thumbnailUrl = card.selectFirst("img")?.absUrl("src"),
+            genres = listOfNotNull(card.selectFirst("> span")?.text()?.withoutRating()),
+        )
     }
 
     override fun getFilterList(data: JsonElement?) = getFilters()
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.host != siteHost || url.pathSegments[0] != "comic") {
+        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments[0] != "comic") {
             return null
         }
 
         val slug = url.pathSegments.getOrNull(1) ?: return null
-        val manga = SManga.create().apply {
-            this.url = "/comic/$slug"
-        }
-
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        val mangaUrl = "/comic/$slug"
+        return parseDetails(readSeries(url.resolve(mangaUrl)!!.toString()), mangaUrl).apply { initialized = true }
     }
 
     override suspend fun getMangaUpdate(
@@ -117,29 +116,30 @@ abstract class TempleScan :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = sitePages.read(getMangaUrl(manga), "series.js")
-            .parseAs<HtmlPage>().html
-            .asJsoup(baseUrl)
-        val details = if (fetchDetails) parseDetails(document, manga.url) else manga
-        return SMangaUpdate(details, parseChapters(document))
+        val document = readSeries(getMangaUrl(manga))
+        return SMangaUpdate(parseDetails(document, manga.url), parseChapters(document))
     }
+
+    private suspend fun readSeries(url: String) = sitePages.read(url, "series.js")
+        .parseAs<HtmlPage>().html
+        .asJsoup(baseUrl)
 
     private fun parseDetails(document: Document, url: String): SManga {
         val series = document.jsonLd<ComicSeriesLd> { it.isSeries }
-        val genres = series?.genre.orEmpty()
+        val (adult, genres) = series?.genre.orEmpty().partition { it == "+18" }
         val stats = document.select("ul[aria-label=\"Series stats\"] li")
 
-        return SManga.create().apply {
-            this.url = url
-            title = document.selectFirst("#series-title")!!.text()
-            thumbnailUrl = series?.image
+        return SManga(
+            url = url,
+            title = document.selectFirst("#series-title")!!.text(),
+            thumbnailUrl = series?.image,
             author = (document.info("Author") ?: series?.author?.name)
-                ?.split('|')?.map(String::trim)?.filter(String::isNotEmpty)?.joinToString()?.ifEmpty { null }
-            status = stats.map { parseStatus(it.text()) }.firstOrNull { it != SManga.Status.UNKNOWN } ?: SManga.Status.UNKNOWN
-            this.genres = buildList {
-                if (genres.any { it.equals("+18", ignoreCase = true) }) add("Adult")
-                addAll(genres.filterNot { it.equals("+18", ignoreCase = true) })
-            }
+                ?.split('|')?.map(String::trim)?.filter(String::isNotEmpty)?.joinToString()?.ifEmpty { null },
+            status = stats.map { parseStatus(it.text()) }.firstOrNull { it != SManga.Status.UNKNOWN } ?: SManga.Status.UNKNOWN,
+            genres = buildList {
+                if (adult.isNotEmpty()) add("Adult")
+                addAll(genres)
+            },
             description = MarkdownDescription.Builder().apply {
                 description(document.selectFirst("#series-synopsis-text"))
                 field("Views", stats.selectFirst("span[title$= views]")?.attrOrNull("title")?.removeSuffix(" views"))
@@ -147,8 +147,8 @@ abstract class TempleScan :
                 field("Released", document.info("Released"))
                 // Commas also appear inside names; only `|` always separates them, in author names too
                 altTitles((series?.alternateName ?: document.info("Also known as"))?.split('|').orEmpty())
-            }.build()
-        }
+            }.build(),
+        )
     }
 
     private fun parseChapters(document: Document): List<SChapter> {
@@ -159,24 +159,21 @@ abstract class TempleScan :
 
             // The chapter name, then its title if it has one
             val spans = row.select("div:has(> span > time) > span:not(:has(time))")
-            SChapter.create().apply {
-                url = row.absUrl("href").toHttpUrl().encodedPath
+            SChapter(
+                url = row.absUrl("href").toHttpUrl().encodedPath,
                 name = buildString {
                     if (premium) append(LOCK)
                     append(spans.first()!!.textOrNull()!!)
                     spans.getOrNull(1)?.textOrNull()?.let { append(": ", it) }
-                }
-                dateUpload = Instant.tryParse(row.selectFirst("time")?.attr("datetime"))
-            }
+                },
+                dateUpload = Instant.tryParse(row.selectFirst("time")?.attr("datetime")),
+            )
         }
     }
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val imageHost = ".$siteHost"
-        return sitePages.read(getChapterUrl(chapter), "pages.js").parseAs<ReaderPage>().pages.mapIndexed { index, url ->
-            if (!url.toHttpUrl().host.endsWith(imageHost)) throw IOException("Unexpected page url from the site's reader")
-            Page(index, imageUrl = url)
-        }
+    override suspend fun getPageList(chapter: SChapter): List<Page> = sitePages.read(getChapterUrl(chapter), "pages.js", awaitReport = true).parseAs<ReaderPage>().pages.mapIndexed { index, url ->
+        if (url.toHttpUrlOrNull() == null) throw IOException("Unexpected page url from the site's reader")
+        Page(index, imageUrl = url)
     }
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
@@ -192,7 +189,7 @@ abstract class TempleScan :
         ?.nextElementSibling()?.textOrNull()
 
     private inline fun <reified T> Document.jsonLd(predicate: (T) -> Boolean): T? = select("script[type=application/ld+json]")
-        .mapNotNull { runCatching { it.data().parseAs<T>() }.getOrNull() }
+        .map { it.data().parseAs<T>() }
         .firstOrNull(predicate)
 
     companion object {
