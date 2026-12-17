@@ -51,7 +51,7 @@ class ContentRatingFilter(
     },
 ) : UriMultiSelectFilter(
     "Content Rating",
-    "content_rating[]",
+    "content_ratings[]",
     ratings.toTypedArray(),
 ) {
     init {
