@@ -837,118 +837,22 @@ favor of these `kotlin.time` and `java.time` helpers.
 
 ##### HTTP requests - `OkHttpClient.get` / `post` / `put` / `head`
 
-Always make requests with the `keiyoushi.network` suspend extensions on `OkHttpClient` - `get`,
-`post`, `put`, and `head`. Use them for every request inside your `KeiSource` suspend functions
-(`getPopularMangaList`, `getSearchMangaList`, `getMangaUpdate`, `getPageList`, etc.) instead of
-building a `Request` and calling `client.newCall(request).execute()`/`.await()` by hand.
+Make every request with the `keiyoushi.network` suspend extensions on `OkHttpClient`, never with
+`client.newCall(request).execute()`/`.await()`; `get` and `post` take a `Fetch` (see [Browser headers](#browser-headers)).
 
-`get` and `post` take a `Fetch`, which sends the headers a browser sends for that kind of request (see
-[Browser headers](#browser-headers)). Pick the one named after the filter the site's own request shows under in the
-browser's DevTools Network tab:
-
-| DevTools filter | `Fetch`          | For                                                            |
-|-----------------|------------------|----------------------------------------------------------------|
-| Doc             | `Fetch.DOCUMENT` | opening a page; submitting a form                              |
-| Fetch/XHR       | `Fetch.XHR`      | JSON APIs, ajax, GraphQL                                       |
-| JS              | `Fetch.SCRIPT`   | reading a script, e.g. for an API key                          |
-| Img             | `Fetch.IMAGE`    | images                                                         |
-| Media           | `Fetch.MEDIA`    | audio, e.g. a page's background music                          |
-| -               | `Fetch.NONE`     | only when the request has to go out as built                   |
-
-```kotlin
-import keiyoushi.network.Fetch
-import keiyoushi.network.get
-import keiyoushi.network.post
-
-// Inside a source, headers can be omitted - your own `headers` are used automatically:
-val document = client.get("$baseUrl/series/$slug", Fetch.DOCUMENT).asJsoup()
-val results = client.get("$baseUrl/api/search?q=$query", Fetch.XHR).parseAs<SearchDto>()
-
-// The page the request comes from, e.g. the chapter page for the reader's calls:
-val pages = client.get("$apiUrl/chapter/$id", Fetch.XHR.from(getChapterUrl(chapter))).parseAs<PagesDto>()
-
-// With other headers, and a request body:
-val response = client.post("$baseUrl/api/search", apiHeaders, Fetch.XHR, body)
-```
-
-- `url` may be a `String` or an `HttpUrl`.
-- `ensureSuccess` (default `true`) throws if the response isn't 2xx; pass `ensureSuccess = false` to inspect non-2xx
-  responses yourself.
-- `get`/`head` also take a `cacheControl` (defaults to a 10-minute max-age).
-- `from` is the page the request comes from; a path is resolved against `baseUrl`. It goes out as `Referer` the way
-  browsers send it: in full to the same origin, as the origin elsewhere, and not at all from https to http.
-- Always wrap the returned `Response` in `response.use { ... }` or consume it with `parseAs`/`asJsoup`, which close it
-  for you.
-- With a `User-Agent` that identifies none of Chrome, Firefox, Safari or WKWebView (an app's own API client) no browser headers are added,
-  so a `Fetch` is fine there too.
-- `get` and `post` always take a `Fetch`; pass `Fetch.NONE` for a request that has to go out as built. `put` and
-  `head` send it as built.
-- For a request the helpers don't cover (another method, or one built from another request), build the `Request`
-  yourself and send it with `client.call(request)`, which takes `ensureSuccess` too. It goes out as built unless you
-  set a `Fetch` on the builder with `.fetch(Fetch.XHR)` and so on.
+Reference: KDoc of `get`, `post`, `put`, `head`, `call` in [`network/OkHttp.kt`](core/src/main/kotlin/keiyoushi/network/OkHttp.kt)
+and `Fetch` in [`network/BrowserRequests.kt`](core/src/main/kotlin/keiyoushi/network/BrowserRequests.kt).
 
 ##### Rate limiting - `rateLimit`
 
-To prevent IP bans and respect source server capacity, configure client rate limiting via `OkHttpClient.Builder.configureClient()` using `keiyoushi.network.rateLimit`:
-
-```kotlin
-import keiyoushi.network.rateLimit
-import kotlin.time.Duration.Companion.seconds
-
-override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder =
-    rateLimit(permits = 2, period = 1.seconds)
-```
-
-- `permits`: Number of requests allowed within the sliding window `period`.
-- `period`: Duration of the sliding window (defaults to `1.seconds`).
-- `interval`: Optional minimum delay between consecutive request dispatches to smooth burst traffic (defaults to `Duration.ZERO`).
-- `shouldLimit`: Optional predicate `(HttpUrl) -> Boolean` to restrict rate limiting to specific hosts or paths. Multiple `rateLimit` rules can be chained, evaluated in definition order:
-
-```kotlin
-override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder =
-    rateLimit(permits = 2, period = 1.seconds) { it.host == "api.example.com" }
-        .rateLimit(permits = 10, period = 1.seconds) { it.host == "img.example.com" }
-```
+Reference: KDoc of `rateLimit` in [`network/RateLimit.kt`](core/src/main/kotlin/keiyoushi/network/RateLimit.kt).
 
 ##### Custom cookies - `addCookie`
 
-Use `keiyoushi.network.addCookie` on an `OkHttpClient.Builder` (inside `configureClient()`) to inject custom cookies while
-preserving unrelated cookies already attached to the request. If the request already contains a
-cookie with the same name, the configured value replaces it. Inside a `KeiSource`, the domain
-defaults to the source's current `baseUrl` and is resolved again for every request, so generated
-mirror and custom-URL preferences keep working after a runtime change:
+Add cookies with `addCookie` in `configureClient()`; a hand-set `Cookie` header is replaced by the cookie jar's cookies
+whenever the jar has any for the URL.
 
-```kotlin
-import keiyoushi.network.addCookie
-
-override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder =
-    addCookie(
-        listOf(
-            "adult" to "1",
-            "reader" to "web",
-            "quality" to "high",
-        ),
-    )
-```
-
-Pass a lambda when cookie values must also be resolved for every request:
-
-```kotlin
-override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder =
-    addCookie { listOf("locale" to localePreference()) }
-```
-
-For a domain unrelated to `baseUrl`, pass a domain lambda. Calls can be chained to configure
-multiple domains; configurations are checked in call order and the first matching domain is used:
-
-```kotlin
-override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder =
-    addCookie("site-cookie" to "1")
-        .addCookie({ apiUrl.toHttpUrl().host }, "api-cookie" to "1")
-```
-
-Do not manually set the `Cookie` header for this purpose. Doing so replaces all existing cookies,
-including Cloudflare cookies set through WebView, which can break login and challenge solving.
+Reference: KDoc of `addCookie` in [`network/Cookie.kt`](core/src/main/kotlin/keiyoushi/network/Cookie.kt).
 
 ##### WebView execution - `runWebView` / `getLocalStorage`
 
