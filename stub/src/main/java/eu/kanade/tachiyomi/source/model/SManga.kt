@@ -38,6 +38,35 @@ interface SManga {
     var status: Int
 
     /**
+     * Primary language of the manga.
+     *
+     * Expected to be a valid IETF BCP 47 language tag, for example:
+     * * `"en"` → English
+     * * `"en-US"` → English (United States)
+     * * `"zh-Hant"` → Traditional Chinese
+     * * `"es-419"` → Spanish (Latin America)
+     * * `"mul"` → Multiple languages
+     * * `"und"` → Undetermined
+     *
+     * If the source's language is not `"mul"`, any non-null value must match it.
+     * A `null` value should be treated as the source's language.
+     *
+     * @since tachiyomix 1.7
+     */
+    var language: String?
+
+    /**
+     * Language the manga was originally published in.
+     *
+     * Expected to be a valid IETF BCP 47 language tag, following the same format as [language].
+     * `null` if unknown.
+     *
+     * @see language
+     * @since tachiyomix 1.7
+     */
+    var originalLanguage: String?
+
+    /**
      * Age-based content rating of the manga.
      *
      * `null` if unknown.
