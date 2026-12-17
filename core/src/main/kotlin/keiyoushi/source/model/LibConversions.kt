@@ -207,7 +207,7 @@ private fun LibUpdateStrategy.toCore(): UpdateStrategy = when (this) {
     LibUpdateStrategy.ONLY_FETCH_ONCE -> UpdateStrategy.ONLY_FETCH_ONCE
 }
 
-// The app's status values, as the lib's SManga constants define them
+// The app's status values, as the lib's SManga constants define them; older apps get the nearest they have
 private fun SManga.Status.toLib(): Int = when (this) {
     SManga.Status.UNKNOWN -> 0
     SManga.Status.ONGOING -> 1
@@ -216,6 +216,8 @@ private fun SManga.Status.toLib(): Int = when (this) {
     SManga.Status.PUBLISHING_FINISHED -> 4
     SManga.Status.CANCELLED -> 5
     SManga.Status.ON_HIATUS -> 6
+    SManga.Status.DROPPED -> if (AppSupport.droppedUpcoming) 7 else 5
+    SManga.Status.UPCOMING -> if (AppSupport.droppedUpcoming) 8 else 0
 }
 
 private fun Int.toCoreStatus(): SManga.Status = when (this) {
@@ -225,5 +227,7 @@ private fun Int.toCoreStatus(): SManga.Status = when (this) {
     4 -> SManga.Status.PUBLISHING_FINISHED
     5 -> SManga.Status.CANCELLED
     6 -> SManga.Status.ON_HIATUS
+    7 -> SManga.Status.DROPPED
+    8 -> SManga.Status.UPCOMING
     else -> SManga.Status.UNKNOWN
 }

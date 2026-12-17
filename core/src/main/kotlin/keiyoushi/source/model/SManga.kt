@@ -45,8 +45,16 @@ class SManga(
         COMPLETED,
         LICENSED,
         PUBLISHING_FINISHED,
+
+        /** The manga's publication stopped before its planned end. */
         CANCELLED,
         ON_HIATUS,
+
+        /** The source (a scanlator, a translation site) stopped releasing the manga, while its publication goes on. */
+        DROPPED,
+
+        /** Announced, but not started publishing. */
+        UPCOMING,
     }
 
     /** The source's rating of the manga: [score] from 0 to 100, and the number of [votes] behind it if known. */
