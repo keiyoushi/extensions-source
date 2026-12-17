@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.vi.lxhentai
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 @Serializable
@@ -45,7 +46,7 @@ internal class LivewireUpdate(
 internal class LivewireUpdatePayload(
     val id: String,
     val event: String,
-    val params: List<String>,
+    val params: List<JsonElement>,
 )
 
 @Serializable
@@ -73,4 +74,7 @@ internal class LivewireDispatchData(
 internal class ImageManifest(
     val u: List<String> = emptyList(),
     val f: List<Int> = emptyList(),
+    val k: Int? = null,
+    val n: String? = null,
+    val m: Int? = null,
 )
