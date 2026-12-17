@@ -211,13 +211,13 @@ class ContentDetector :
         val ABSOLUTE_URL = issue<ContentDetector>(
             "KeiAbsoluteStoredUrl",
             "Absolute URL stored in `SManga.url`/`SChapter.url`",
-            "Store the ID/slug, or a relative path with `setUrlWithoutDomain`, so domain changes don't break libraries.",
+            "Store the ID or slug, with any other data in `memo`, so domain changes don't break libraries.",
         )
 
         val URL_FRAGMENT = issue<ContentDetector>(
             "KeiStoredUrlFragment",
             "Data hidden in a URL fragment",
-            "Use `memo` on `SManga`/`SChapter` for extra data; fragments are only for `Page.url`.",
+            "Use `memo` on `SManga`/`SChapter` for extra data; fragments are only for `Page.imageUrl` and `Page.url`.",
         )
 
         val STRIP_MANGA_TITLE = issue<ContentDetector>(
