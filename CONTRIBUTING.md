@@ -32,30 +32,6 @@ or fix them in a Pull Request.
       - [Creating a new lib](#creating-a-new-lib)
       - [Keiyoushi Runtime](#keiyoushi-runtime)
       - [keiyoushi.utils (core utilities)](#keiyoushiutils-core-utilities)
-        - [JSON parsing - `parseAs`](#json-parsing---parseas)
-        - [JSON serialization - `toJsonString` / `toJsonRequestBody` / `toJsonElement`](#json-serialization---tojsonstring--tojsonrequestbody--tojsonelement)
-        - [JSON models (DTOs) and serialization](#json-models-dtos-and-serialization)
-        - [Protobuf parsing and serialization - `parseAsProto` / `toRequestBodyProto`](#protobuf-parsing-and-serialization---parseasproto--torequestbodyproto)
-        - [Date parsing - `tryParse` helpers](#date-parsing---tryparse-helpers)
-        - [HTTP requests - `OkHttpClient.get` / `post` / `put` / `head`](#http-requests---okhttpclientget--post--put--head)
-        - [Rate limiting - `rateLimit`](#rate-limiting---ratelimit)
-        - [Custom cookies - `addCookie`](#custom-cookies---addcookie)
-        - [WebView execution - `runWebView` / `getLocalStorage`](#webview-execution---runwebview--getlocalstorage)
-        - [Filter helpers - `firstInstance` / `firstInstanceOrNull`](#filter-helpers---firstinstance--firstinstanceornull)
-        - [SharedPreferences - `getPreferences` / `getPreferencesLazy`](#sharedpreferences---getpreferences--getpreferenceslazy)
-        - [Next.js data extraction - `extractNextJs` / `extractNextJsRsc`](#nextjs-data-extraction---extractnextjs--extractnextjsrsc)
-        - [Extracting URLs - `getUrlWithoutDomain` + `absUrl`](#extracting-urls---geturlwithoutdomain--absurl)
-        - [GraphQL Requests - `graphQLBody` / `parseGraphQLAs`](#graphql-requests---graphqlbody--parsegraphqlas)
-        - [GraphQL GET requests - `graphQLGet`](#graphql-get-requests---graphqlget)
-        - [JsonElement accessor helpers](#jsonelement-accessor-helpers)
-        - [ZIP streaming - `zipDirectory` / `readZipEntry`](#zip-streaming---zipdirectory--readzipentry)
-        - [Firestore - `Firestore` / `structuredQuery` / `fieldsAs`](#firestore---firestore--structuredquery--fieldsas)
-        - [Jsoup helpers - `asJsoup` / `attrOrNull` / `textOrNull`](#jsoup-helpers---asjsoup--attrornull--textornull)
-        - [Description builder - `MarkdownDescription` / `toMarkdown` / `escapeMarkdown` / `ratingStars`](#description-builder---markdowndescription--tomarkdown--escapemarkdown--ratingstars)
-        - [Cryptography - `decodeHex` / `rc4` / `xor` / AES helpers](#cryptography---decodehex--rc4--xor--aes-helpers)
-        - [Binary endian helpers](#binary-endian-helpers)
-        - [Decompression - `Inflater.inflate`](#decompression---inflaterinflate)
-        - [SeedRandom - seeded pseudo-random generator](#seedrandom---seeded-pseudo-random-generator)
       - [Additional dependencies](#additional-dependencies)
     - [Extension main class](#extension-main-class)
       - [KeiSource](#keisource)
@@ -632,133 +608,46 @@ The build doesn't check `requires` against a runtime release; raise the `keiyous
 
 #### keiyoushi.utils (core utilities)
 
-The `core/utils` module provides a set of shared extension functions that are available to all extensions
-without any extra Gradle dependency. Prefer using these helpers instead of implementing your own equivalents, as they provide standardized and maintained solutions.
-The utilities live in the `keiyoushi.utils` package and are imported individually. Their KDoc is in the
-[API reference](https://keiyoushi.github.io/extensions-source/).
+`core` is on every extension's classpath; its helpers replace hand-rolled equivalents. Each symbol's KDoc is its
+reference, also published as the [API reference](https://keiyoushi.github.io/extensions-source/).
 
-##### JSON parsing - `parseAs`
+| Need                            | Use                                                                                                 | In                                                                                                    |
+|---------------------------------|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| Send a request                  | `client.get` / `post` / `put` / `head` / `call`                                                     | [`network/OkHttp.kt`](core/src/main/kotlin/keiyoushi/network/OkHttp.kt)                               |
+| Match a browser's headers       | `Fetch`, `Fetch.XHR.from(url)`                                                                      | [`network/BrowserRequests.kt`](core/src/main/kotlin/keiyoushi/network/BrowserRequests.kt)             |
+| Throttle requests               | `rateLimit`                                                                                         | [`network/RateLimit.kt`](core/src/main/kotlin/keiyoushi/network/RateLimit.kt)                         |
+| Add cookies                     | `addCookie`                                                                                         | [`network/Cookie.kt`](core/src/main/kotlin/keiyoushi/network/Cookie.kt)                               |
+| JSON                            | `parseAs`, `toJsonString`, `toJsonRequestBody`, `toJsonElement`                                     | [`utils/Json.kt`](core/src/main/kotlin/keiyoushi/utils/Json.kt)                                       |
+| Untyped JSON                    | `get`, `obj`, `array`, `string` / `stringOrNull`, …                                                 | [`utils/JsonElement.kt`](core/src/main/kotlin/keiyoushi/utils/JsonElement.kt)                         |
+| GraphQL                         | `graphQLBody`, `graphQLGet`, `parseGraphQLAs`, `persistedQueryExtension`, `GraphQLErrorInterceptor` | [`utils/GraphQL.kt`](core/src/main/kotlin/keiyoushi/utils/GraphQL.kt)                                 |
+| Protobuf                        | `parseAsProto`, `toRequestBodyProto`, `decodeProto`, `encodeProto`, `decodeProtoBase64`, …          | [`utils/Protobuf.kt`](core/src/main/kotlin/keiyoushi/utils/Protobuf.kt)                               |
+| HTML                            | `asJsoup`, `attrOrNull`, `textOrNull`, `ownTextOrNull`, `selectLast`                                | [`utils/Jsoup.kt`](core/src/main/kotlin/keiyoushi/utils/Jsoup.kt)                                     |
+| Next.js page data               | `extractNextJs`, `extractNextJsRsc`                                                                 | [`utils/NextJs.kt`](core/src/main/kotlin/keiyoushi/utils/NextJs.kt)                                   |
+| Dates                           | `Instant.tryParse`, `tryParseDate`, `tryParseDateTime`, `tryParseZonedDateTime`                     | [`utils/Date.kt`](core/src/main/kotlin/keiyoushi/utils/Date.kt)                                       |
+| Descriptions (Markdown)         | `MarkdownDescription.Builder`, `toMarkdown`, `escapeMarkdown`, `ratingStars`                        | [`utils/Markdown.kt`](core/src/main/kotlin/keiyoushi/utils/Markdown.kt)                               |
+| Legacy stored paths             | `getUrlWithoutDomain`                                                                               | [`source/model/UrlWithoutDomain.kt`](core/src/main/kotlin/keiyoushi/source/model/UrlWithoutDomain.kt) |
+| Filters                         | `firstInstance`, `firstInstanceOrNull`                                                              | [`utils/Collections.kt`](core/src/main/kotlin/keiyoushi/utils/Collections.kt)                         |
+| Preferences                     | `getPreferences`, `getPreferencesLazy`                                                              | [`utils/Preferences.kt`](core/src/main/kotlin/keiyoushi/utils/Preferences.kt)                         |
+| Run a page in WebView           | `runWebView`, `runWebViewBlocking`, `getLocalStorage`                                               | [`utils/WebView.kt`](core/src/main/kotlin/keiyoushi/utils/WebView.kt)                                 |
+| Turnstile                       | `getTurnstileToken`, `TURNSTILE_AREA`                                                               | [`utils/TurnstileHelper.kt`](core/src/main/kotlin/keiyoushi/utils/TurnstileHelper.kt)                 |
+| Hashes, AES, RC4, XOR, CryptoJS | `md5`, `sha256`, `hmacSha256`, `aesCbc`, `aesDecrypt`, `rc4`, `xor`, `cryptoJsDecrypt`, …           | [`utils/Crypto.kt`](core/src/main/kotlin/keiyoushi/utils/Crypto.kt)                                   |
+| XOR-scrambled images            | `XorInterceptor`                                                                                    | [`network/XorInterceptor.kt`](core/src/main/kotlin/keiyoushi/network/XorInterceptor.kt)               |
+| Endian integers                 | `readIntLittleEndian`, `writeIntBigEndian`, …                                                       | [`utils/Binary.kt`](core/src/main/kotlin/keiyoushi/utils/Binary.kt)                                   |
+| zlib / raw DEFLATE              | `inflate`                                                                                           | [`utils/Inflater.kt`](core/src/main/kotlin/keiyoushi/utils/Inflater.kt)                               |
+| JS-compatible seeded random     | `SeedRandom`                                                                                        | [`utils/SeedRandom.kt`](core/src/main/kotlin/keiyoushi/utils/SeedRandom.kt)                           |
+| Pages in a remote ZIP           | `zipDirectory`, `readZipEntry`; in interceptors `dataRange`, `rangeSource`, `readEntry`             | [`zip/`](core/src/main/kotlin/keiyoushi/zip)                                                          |
+| Public Firestore database       | `Firestore`, `structuredQuery`, `fieldsAs`                                                          | [`firestore/`](core/src/main/kotlin/keiyoushi/firestore)                                              |
 
-Reference: KDoc of `parseAs`, `jsonInstance` in [`utils/Json.kt`](core/src/main/kotlin/keiyoushi/utils/Json.kt).
-
-Do not declare a local `Json` unless you need a configuration `jsonInstance` lacks (e.g. `isLenient = true`, custom serializers).
-
-##### JSON serialization - `toJsonString` / `toJsonRequestBody` / `toJsonElement`
-
-Reference: KDoc of `toJsonString`, `toJsonRequestBody`, `toJsonElement` in [`utils/Json.kt`](core/src/main/kotlin/keiyoushi/utils/Json.kt).
-
-##### JSON models (DTOs) and serialization
-
-See [DTOs](#dtos) in Misc notes.
-
-##### Protobuf parsing and serialization - `parseAsProto` / `toRequestBodyProto`
-
-For APIs that use Protocol Buffers instead of JSON.
-
-Reference: KDoc of `parseAsProto`, `toRequestBodyProto`, `decodeProto`, `encodeProto`, `decodeProtoBase64`, `encodeProtoBase64` and `protoInstance` in [`utils/Protobuf.kt`](core/src/main/kotlin/keiyoushi/utils/Protobuf.kt).
-
-Don't inject a local `ProtoBuf` unless you need a configuration `protoInstance` lacks.
-
-##### Date parsing - `tryParse` helpers
-
-Reference: KDoc of `Instant.tryParse`, `tryParseDate`, `tryParseDateTime`, `tryParseZonedDateTime` in [`utils/Date.kt`](core/src/main/kotlin/keiyoushi/utils/Date.kt).
-
-##### HTTP requests - `OkHttpClient.get` / `post` / `put` / `head`
-
-Make requests with the `keiyoushi.network` suspend extensions on `OkHttpClient`; `get` and `post` take a `Fetch`
-(see [Browser headers](#browser-headers)).
-
-Reference: KDoc of `get`, `post`, `put`, `head`, `call` in [`network/OkHttp.kt`](core/src/main/kotlin/keiyoushi/network/OkHttp.kt)
-and `Fetch` in [`network/BrowserRequests.kt`](core/src/main/kotlin/keiyoushi/network/BrowserRequests.kt).
-
-##### Rate limiting - `rateLimit`
-
-Reference: KDoc of `rateLimit` in [`network/RateLimit.kt`](core/src/main/kotlin/keiyoushi/network/RateLimit.kt).
-
-##### Custom cookies - `addCookie`
-
-Reference: KDoc of `addCookie` in [`network/Cookie.kt`](core/src/main/kotlin/keiyoushi/network/Cookie.kt).
-
-##### WebView execution - `runWebView` / `getLocalStorage`
-
-When a source needs a real browser (a JS challenge, obfuscated client code, a token in `localStorage`), use
-`runWebView` instead of creating a `WebView` by hand.
-
-Reference: KDoc of `runWebView`, `WebViewScope`, `runWebViewBlocking`, `getLocalStorage` in [`utils/WebView.kt`](core/src/main/kotlin/keiyoushi/utils/WebView.kt); `getTurnstileToken`, `TURNSTILE_AREA` in [`utils/TurnstileHelper.kt`](core/src/main/kotlin/keiyoushi/utils/TurnstileHelper.kt).
-
-##### Filter helpers - `firstInstance` / `firstInstanceOrNull`
-
-Reference: KDoc of `firstInstance`, `firstInstanceOrNull` in [`utils/Collections.kt`](core/src/main/kotlin/keiyoushi/utils/Collections.kt).
-
-##### SharedPreferences - `getPreferences` / `getPreferencesLazy`
-
-Reference: KDoc of `getPreferences`, `getPreferencesLazy` in [`utils/Preferences.kt`](core/src/main/kotlin/keiyoushi/utils/Preferences.kt).
-
-##### Next.js data extraction - `extractNextJs` / `extractNextJsRsc`
-
-Use these on Next.js sites instead of scraping the server-rendered HTML.
-
-Reference: KDoc of `extractNextJs`, `extractNextJsRsc` in [`utils/NextJs.kt`](core/src/main/kotlin/keiyoushi/utils/NextJs.kt).
-
-##### Extracting URLs - `getUrlWithoutDomain` + `absUrl`
-
-Reference: KDoc of `getUrlWithoutDomain` in [`source/model/UrlWithoutDomain.kt`](core/src/main/kotlin/keiyoushi/source/model/UrlWithoutDomain.kt).
-
-New sources store the id or slug in `url` and any other data they need in `memo` (see [Stored URLs and `memo`](#stored-urls-and-memo)); `getUrlWithoutDomain()` only keeps existing `setUrlWithoutDomain()` usage working. Take URLs from HTML with `element.absUrl("href")` rather than concatenating `baseUrl` and a path.
-
-##### GraphQL Requests - `graphQLBody` / `parseGraphQLAs`
-
-Reference: KDoc of `graphQLBody`, `parseGraphQLAs`, `persistedQueryExtension` in [`utils/GraphQL.kt`](core/src/main/kotlin/keiyoushi/utils/GraphQL.kt).
-
-Add `GraphQLErrorInterceptor` in `configureClient` to turn non-2xx GraphQL error replies into a `GraphQLException`; a 2xx reply with `errors` still needs `parseGraphQLAs`.
-
-##### GraphQL GET requests - `graphQLGet`
-
-Reference: KDoc of `graphQLGet`, `appendGraphQLParams` in [`utils/GraphQL.kt`](core/src/main/kotlin/keiyoushi/utils/GraphQL.kt).
-
-##### JsonElement accessor helpers
-
-Use these for a raw `JsonElement` tree that no `@Serializable` class fits.
-
-Reference: KDoc of `get`, `string`, `stringOrNull`, `int`, `obj`, `array`, `getString`, `getStringOrNull` and siblings in [`utils/JsonElement.kt`](core/src/main/kotlin/keiyoushi/utils/JsonElement.kt).
-
-##### ZIP streaming - `zipDirectory` / `readZipEntry`
-
-For pages served inside remote ZIP archives; image interceptors use the blocking `dataRange`, `rangeSource` and `readEntry`.
-Reference: KDoc of `zipDirectory`, `readZipEntry`, `rangeSource` in [`zip/RemoteZip.kt`](core/src/main/kotlin/keiyoushi/zip/RemoteZip.kt) and `readEntry`, `dataRange`, `Entry` in [`zip/Zip.kt`](core/src/main/kotlin/keiyoushi/zip/Zip.kt).
-
-##### Firestore - `Firestore` / `structuredQuery` / `fieldsAs`
-
-For sites that read a public Firebase Firestore database.
-Reference: KDoc of `Firestore`, `structuredQuery`, `FirestoreDocument.fieldsAs` in [`firestore/`](core/src/main/kotlin/keiyoushi/firestore).
-
-##### Jsoup helpers - `asJsoup` / `attrOrNull` / `textOrNull`
-
-Reference: KDoc of `asJsoup`, `attrOrNull`, `selectLast`, `textOrNull`, `ownTextOrNull` in [`utils/Jsoup.kt`](core/src/main/kotlin/keiyoushi/utils/Jsoup.kt).
-
-##### Description builder - `MarkdownDescription` / `toMarkdown` / `escapeMarkdown` / `ratingStars`
-
-`SManga.description` is Markdown.
-
-Reference: KDoc of `MarkdownDescription.Builder`, `toMarkdown`, `escapeMarkdown`, `ratingStars` in [`utils/Markdown.kt`](core/src/main/kotlin/keiyoushi/utils/Markdown.kt).
-
-##### Cryptography - `decodeHex` / `rc4` / `xor` / AES helpers
-
-For encrypted APIs, descramblers and image decryption.
-
-Reference: KDoc of `decodeHex`, `md5`, `sha256`, `sha512`, `hmacSha256`, `rc4`, `xor`, `xorInPlace`, `newAesCipher`, `aesCbc`, `aesGcm`, `aesCtr`, `aesEcb`, `aesDecrypt`, `aesEncrypt`, `aesDecryptWithPrependedIv`, `evpBytesToKey` and `cryptoJsDecrypt` in [`utils/Crypto.kt`](core/src/main/kotlin/keiyoushi/utils/Crypto.kt); `XorInterceptor` in [`network/XorInterceptor.kt`](core/src/main/kotlin/keiyoushi/network/XorInterceptor.kt).
-
-##### Binary endian helpers
-
-Reference: KDoc of `readIntLittleEndian`, `readIntBigEndian`, `writeIntLittleEndian`, `writeIntBigEndian`, `readUShortLittleEndian`, `readUShortBigEndian`, `readUIntLittleEndian` and `readLongLittleEndian` in [`utils/Binary.kt`](core/src/main/kotlin/keiyoushi/utils/Binary.kt).
-
-##### Decompression - `Inflater.inflate`
-
-Reference: KDoc of `inflate` in [`utils/Inflater.kt`](core/src/main/kotlin/keiyoushi/utils/Inflater.kt).
-
-##### SeedRandom - seeded pseudo-random generator
-
-Reference: KDoc of `SeedRandom` in [`utils/SeedRandom.kt`](core/src/main/kotlin/keiyoushi/utils/SeedRandom.kt).
+- Make every request with the `client` helpers and the `Fetch` matching the site's own request (see
+  [Browser headers](#browser-headers)).
+- Use the shared `jsonInstance` and `protoInstance`; declare another `Json` or `ProtoBuf` only for a configuration they
+  lack.
+- Use `runWebView` rather than creating a `WebView`, and `extractNextJs` rather than scraping a Next.js page's HTML.
+- New sources keep an id or slug in `url` and the rest in `memo` (see [Stored URLs and `memo`](#stored-urls-and-memo));
+  take links with `element.absUrl("href")`, not `baseUrl` plus a path.
+- Add `GraphQLErrorInterceptor` in `configureClient` to show the GraphQL message of a non-2xx error reply; the source
+  gets an `IOException`, not a `GraphQLException`. A 2xx reply with `errors` still needs `parseGraphQLAs`.
+- JSON models: see [DTOs](#dtos).
 
 #### Additional dependencies
 
@@ -806,7 +695,7 @@ Methods you must implement (no default - the class will not compile without them
 
 | Method                                                                                                                               | Notes                                                                                                                                      |
 |--------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
-| `suspend fun getPopularMangaList(page: Int): MangasPage`                                                                             | Make your HTTP calls with `client` (see [HTTP requests](#http-requests---okhttpclientget--post--put--head)) directly inside this function. |
+| `suspend fun getPopularMangaList(page: Int): MangasPage`                                                                             | Make your HTTP calls with `client` (see [core utilities](#keiyoushiutils-core-utilities)) directly inside this function. |
 | `suspend fun getLatestMangaList(page: Int): MangasPage`                                                                              | Only called when `supportsLatest` is `true` (defaults to `true` on `KeiSource`).                                                           |
 | `suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage`                                          | Plain-text/filter search only; URL search queries are already routed to `getMangaByUrl`/`getMangasByUrl` instead.                          |
 | `suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate`   | See below - whether to honor the flags depends on whether details and chapters come from the same request.                                 |
@@ -873,7 +762,7 @@ Behavior `KeiSource` gives you for free:
   request by [browser headers](#browser-headers). Override `Headers.Builder.configureHeaders()` instead of
   `headersBuilder()` to add more.
 - <a id="browser-headers"></a>**Browser headers:** a request with a `Fetch` other than `Fetch.NONE` (see
-  [HTTP requests](#http-requests---okhttpclientget--post--put--head)), with a `User-Agent` identifying Chrome, Firefox, Safari or WKWebView, gets the headers
+  [core utilities](#keiyoushiutils-core-utilities)), with a `User-Agent` identifying Chrome, Firefox, Safari or WKWebView, gets the headers
   that browser sends for that kind of request: client hints, `Accept-Language`, fetch metadata, `Accept`, `Priority`,
   and the default `Origin` only where browsers send one. Any other request goes out as built, apart from the `Referer`
   of `Fetch.from`.
@@ -1043,7 +932,7 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
   - If you do not pass `SChapter.dateUpload` and leave it at zero, the app will use the default date
       instead, but it is recommended to fill it if available.
   - Use the `keiyoushi.utils` date helpers described in
-      [Date parsing - `tryParse` helpers](#date-parsing---tryparse-helpers) to convert the source's
+      [core utilities](#keiyoushiutils-core-utilities) to convert the source's
       date format into epoch milliseconds - they already return `0L` on failure, so no extra
       `runCatching`/fallback handling is needed on your end.
   - If parsing fails, return `0L` so the app uses the default date
@@ -1066,7 +955,7 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
 - If a page's `imageUrl` isn't known upfront, leave `Page.imageUrl` empty; while the chapter is open
   in the reader or being downloaded, `getImageUrl(page)` is then called lazily to resolve it. This is
   a plain `suspend fun String` - make your request with `client` (see
-  [HTTP requests](#http-requests---okhttpclientget--post--put--head)) and return the URL directly; there's no
+  [core utilities](#keiyoushiutils-core-utilities)) and return the URL directly; there's no
   separate request/parse split to override, and you don't need to override `getImageUrl` at all if
   every `Page.imageUrl` is already filled by `getPageList`.
 - If the source provides all `Page.imageUrl` values directly, you can fill them and leave `Page.url`
