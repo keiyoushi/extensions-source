@@ -19,7 +19,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class ILikeComix : KeiSource() {
-
     override val supportsLatest = false
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/${manga.url}"

@@ -22,7 +22,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class XlecX : KeiSource() {
-
     // TODO: filters
     // TODO: description - text, other `subInfoLinks`s, JSON-LD,
 

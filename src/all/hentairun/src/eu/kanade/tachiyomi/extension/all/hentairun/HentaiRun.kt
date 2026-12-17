@@ -24,7 +24,6 @@ import org.jsoup.parser.Parser
 
 @Source
 abstract class HentaiRun : KeiSource() {
-
     // The site's names for the languages its search filters on
     private val siteLanguage: String?
         get() = when (lang) {

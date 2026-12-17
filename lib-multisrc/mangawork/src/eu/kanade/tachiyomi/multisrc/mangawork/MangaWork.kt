@@ -24,7 +24,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 abstract class MangaWork : KeiSource() {
-
     protected open val chapterDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d/M/yyyy", Locale.ROOT)
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2)

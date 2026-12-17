@@ -12,7 +12,6 @@ class Tag(val id: String, name: String) : Filter.TriState(name)
 class CountryFilter(countries: List<Tag>) :
     Filter.Group<Tag>("País", countries),
     QueryParameterFilter {
-
     override fun toQueryParameter(url: HttpUrl.Builder, query: String) {
         state
             .groupBy { it.state }
@@ -32,7 +31,6 @@ class CountryFilter(countries: List<Tag>) :
 class StatusFilter(status: List<Tag>) :
     Filter.Group<Tag>("Status", status),
     QueryParameterFilter {
-
     override fun toQueryParameter(url: HttpUrl.Builder, query: String) {
         state
             .groupBy { it.state }
@@ -52,7 +50,6 @@ class StatusFilter(status: List<Tag>) :
 class GenreFilter(genres: List<Tag>) :
     Filter.Group<Tag>("Gêneros", genres),
     QueryParameterFilter {
-
     override fun toQueryParameter(url: HttpUrl.Builder, query: String) {
         state
             .groupBy { it.state }
@@ -76,7 +73,6 @@ class SortFilter(private val sortings: List<Tag>, private val default: Int) :
         Selection(default, false),
     ),
     QueryParameterFilter {
-
     override fun toQueryParameter(url: HttpUrl.Builder, query: String) {
         val orderBy = if (state == null) {
             sortings[default].id
@@ -93,7 +89,6 @@ class SortFilter(private val sortings: List<Tag>, private val default: Int) :
 class FeaturedFilter :
     Filter.TriState("Mostrar destaques"),
     QueryParameterFilter {
-
     override fun toQueryParameter(url: HttpUrl.Builder, query: String) {
         if (query.isEmpty()) {
             if (state == STATE_INCLUDE) {
@@ -108,7 +103,6 @@ class FeaturedFilter :
 class NsfwFilter :
     Filter.TriState("Mostrar conteúdo +18"),
     QueryParameterFilter {
-
     override fun toQueryParameter(url: HttpUrl.Builder, query: String) {
         if (state == STATE_INCLUDE) {
             url.addQueryParameter("mais_18", "1")

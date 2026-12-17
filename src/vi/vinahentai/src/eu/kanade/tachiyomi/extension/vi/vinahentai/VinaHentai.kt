@@ -25,7 +25,6 @@ import java.util.Calendar
 
 @Source
 abstract class VinaHentai : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
         rateLimit(3)
     }

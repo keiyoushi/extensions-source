@@ -28,7 +28,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 abstract class Baetoon :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     private val rscHeaders get() = headersBuilder().set("rsc", "1").build()

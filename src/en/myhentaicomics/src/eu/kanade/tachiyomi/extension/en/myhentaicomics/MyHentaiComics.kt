@@ -19,7 +19,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class MyHentaiComics : KeiSource() {
-
     // =============================== Popular ================================
 
     // Popular = most viewed

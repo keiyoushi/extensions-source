@@ -23,7 +23,6 @@ import okhttp3.Response
 
 @Source
 abstract class Rehanman : KeiSource() {
-
     override val supportsLatest = false
 
     override val supportsFilterFetching = true

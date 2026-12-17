@@ -11,7 +11,6 @@ import eu.kanade.tachiyomi.multisrc.manhwaindo.ManhwaIndo as ManhwaIndoTheme
 
 @Source
 abstract class ManhwaLandMom : ManhwaIndoTheme() {
-
     // manhwaland.io's read button links its transit page with a short link to the current domain as the query
     override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> {
         val shortLink = client.get(PORTAL_URL, Fetch.DOCUMENT).asJsoup()

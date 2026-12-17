@@ -40,7 +40,6 @@ import kotlin.time.Duration.Companion.minutes
 abstract class Baozi :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     private val isAppMirror: Boolean

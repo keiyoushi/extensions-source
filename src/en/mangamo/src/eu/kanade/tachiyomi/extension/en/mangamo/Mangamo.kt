@@ -40,7 +40,6 @@ import kotlin.time.TimeSource
 abstract class Mangamo :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     private val firestore = Firestore("mangamoapp1", client = { client }, headers = { headers })

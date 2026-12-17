@@ -23,7 +23,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class ElVosque : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(series(), false)

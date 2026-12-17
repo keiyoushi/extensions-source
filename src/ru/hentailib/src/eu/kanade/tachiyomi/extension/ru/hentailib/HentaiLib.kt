@@ -7,7 +7,6 @@ import kotlinx.serialization.json.JsonElement
 
 @Source
 abstract class HentaiLib : LibGroup() {
-
     override val siteId: Int = 4 // Important in api calls
 
     // Filters

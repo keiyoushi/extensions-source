@@ -13,7 +13,6 @@ abstract class SelectFilter(
     private val vals: Array<Pair<String, String>>,
 ) : Filter.Select<String>(name, vals.map { it.first }.toTypedArray()),
     UrlFilter {
-
     override fun addToUrl(url: HttpUrl.Builder) {
         val value = vals[state].second
         if (value.isNotBlank()) {
@@ -131,7 +130,6 @@ class TextFilter(
     private val queryName: String,
 ) : Filter.Text(name),
     UrlFilter {
-
     override fun addToUrl(url: HttpUrl.Builder) {
         state.takeIf { it.isNotBlank() }
             ?.let { url.addQueryParameter(queryName, it) }
@@ -150,7 +148,6 @@ class OtherFilterGroup :
         ),
     ),
     UrlFilter {
-
     override fun addToUrl(url: HttpUrl.Builder) {
         state.forEach { it.addToUrl(url) }
     }

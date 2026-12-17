@@ -28,7 +28,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class MelapelaComics : KeiSource() {
-
     // The site only lists its posts by date
     override val supportsLatest = false
 

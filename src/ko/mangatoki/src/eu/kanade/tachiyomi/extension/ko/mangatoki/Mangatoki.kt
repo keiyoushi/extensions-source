@@ -18,7 +18,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class Mangatoki : KeiSource() {
-
     private val apiUrl get() = baseUrl.toHttpUrl().newBuilder().addPathSegments("api/manga").build()
 
     // Images are on the img subdomain of the site's domain

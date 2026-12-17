@@ -76,7 +76,6 @@ class Manga(
     private val genres: List<Genre> = emptyList(),
     val chapters: List<Chapter> = emptyList(),
 ) {
-
     val isNovel: Boolean
         get() = rawIsNovel || seriesType.equals("novel", ignoreCase = true)
 
@@ -150,7 +149,6 @@ class Chapter(
     private val price: Int? = 0,
     private val chapterPurchased: Boolean? = false,
 ) {
-
     fun isLocked() = (isLocked == true) || (isTimeLocked == true) || (chapterPurchased == false && price != 0)
 
     fun toSChapter(mangaSlug: String?) = SChapter.create().apply {

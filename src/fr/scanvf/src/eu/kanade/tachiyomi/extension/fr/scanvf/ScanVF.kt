@@ -9,7 +9,6 @@ import kotlin.math.min
 
 @Source
 abstract class ScanVF : MMRCMS() {
-
     override val itemPath = ""
 
     override val supportsAdvancedSearch = false

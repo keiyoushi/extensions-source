@@ -22,7 +22,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class SpnManga : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = getBrowsePage(page) { addQueryParameter("sort", "popular") }
 
     override suspend fun getLatestMangaList(page: Int) = getBrowsePage(page) { addQueryParameter("sort", "latest") }

@@ -6,7 +6,6 @@ open class UriPartFilter(
     displayName: String,
     private val valuePairs: Array<Pair<String, String>>,
 ) : Filter.Select<String>(displayName, valuePairs.map { it.first }.toTypedArray()) {
-
     val selected: String?
         get() = valuePairs[state].second.takeIf { it.isNotEmpty() }
 }

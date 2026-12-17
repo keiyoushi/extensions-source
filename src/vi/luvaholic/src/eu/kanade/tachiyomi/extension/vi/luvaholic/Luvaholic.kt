@@ -27,7 +27,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Luvaholic : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         rateLimit(3)
     }

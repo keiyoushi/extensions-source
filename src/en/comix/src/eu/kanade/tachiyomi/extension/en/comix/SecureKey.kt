@@ -6,7 +6,6 @@ import keiyoushi.utils.runWebView
 import kotlin.time.Duration.Companion.seconds
 
 object SecureKey {
-
     suspend fun read(baseUrl: String, source: String): SiteKey? {
         val result = try {
             runWebView<String>(timeout = READ_TIMEOUT) {

@@ -14,7 +14,6 @@ class SiteKeys(
     private val baseUrl: () -> String,
     private val fetchText: suspend (url: HttpUrl, fetch: Fetch) -> String,
 ) {
-
     private val mutex = Mutex()
     private var cached: Key? = null
     private var retryAt: TimeMark? = null

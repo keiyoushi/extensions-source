@@ -20,7 +20,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class Manga1000 : KeiSource() {
-
     override val supportsLatest = false
 
     // ============================== Popular / Homepage ===============================

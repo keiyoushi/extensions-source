@@ -26,7 +26,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class Manhwa210 : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(searchUrl("-views", page), page)
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(searchUrl("-updated_at", page), page)

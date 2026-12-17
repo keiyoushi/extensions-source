@@ -27,7 +27,6 @@ import java.time.format.DateTimeFormatter
 import kotlin.time.Instant
 
 abstract class ZeistManga : KeiSource() {
-
     protected open val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
     open fun apiUrl(feed: String = ""): HttpUrl.Builder {

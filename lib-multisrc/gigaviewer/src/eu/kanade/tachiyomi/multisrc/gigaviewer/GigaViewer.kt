@@ -37,7 +37,6 @@ import okhttp3.OkHttpClient
 abstract class GigaViewer :
     KeiSource(),
     ConfigurableSource {
-
     protected open val apiUrl get() = "$baseUrl/graphql"
     protected open val preferences by getPreferencesLazy()
 

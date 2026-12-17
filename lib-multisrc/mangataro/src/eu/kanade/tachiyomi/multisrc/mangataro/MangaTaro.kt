@@ -44,7 +44,6 @@ import java.util.Calendar
 import java.util.Locale
 
 abstract class MangaTaro : KeiSource() {
-
     // ========================= Popular =========================
     override suspend fun getPopularMangaList(page: Int) = browseManga(page, "", SortFilter.popular)
 
@@ -383,7 +382,6 @@ abstract class MangaTaro : KeiSource() {
 abstract class MangaTaroGroup :
     MangaTaro(),
     ConfigurableSource {
-
     abstract val groups: List<Long>
 
     override val supportsLatest: Boolean = false

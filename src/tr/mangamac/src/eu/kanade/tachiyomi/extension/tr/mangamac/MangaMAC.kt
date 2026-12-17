@@ -28,7 +28,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class MangaMAC : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getCatalog(page, sort = "popular")
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getCatalog(page, sort = "updated")

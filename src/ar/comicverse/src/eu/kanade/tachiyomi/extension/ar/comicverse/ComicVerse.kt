@@ -6,7 +6,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class ComicVerse : ZeistManga() {
-
     override val popularMangaSelector = "div.PopularPosts figure"
 
     override val mangaDetailsSelectorGenres = ".cv-genres-above-story > a[rel=tag]"

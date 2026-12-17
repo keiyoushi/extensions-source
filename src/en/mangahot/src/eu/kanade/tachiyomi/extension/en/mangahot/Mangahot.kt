@@ -28,8 +28,6 @@ abstract class Mangahot : Madara() {
 
     override val seriesTypeSelector = ".post-content_item:has(h5:matchesOwn(^\\s*Type\\s*$)) .summary-content"
 
-    override val altTitlesHeading = "Associated Name(s)"
-
     override val statusFilterOptions = listOf(
         intl["status_filter_ongoing"] to "on-going",
         intl["status_filter_completed"] to "end",

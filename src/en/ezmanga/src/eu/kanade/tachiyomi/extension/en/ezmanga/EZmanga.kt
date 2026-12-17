@@ -15,7 +15,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class EZmanga : EZManhwa() {
-
     override val apiUrl = "https://vapi.ezmanga.org/api/v1"
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2)

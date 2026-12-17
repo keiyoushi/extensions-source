@@ -11,7 +11,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class MadaraDex : MadaraNoAjax() {
-
     private val reader = ReaderInterceptor({ baseUrl }, ::client, ::headersBuilder)
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(reader)

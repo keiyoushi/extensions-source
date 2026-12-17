@@ -23,7 +23,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Funktoon : KeiSource() {
-
     @Volatile
     private var token: String? = null
 

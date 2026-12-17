@@ -21,7 +21,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class DennoMavo : KeiSource() {
-
     // The home page only lists the latest episodes, picked by hand
     override val supportsLatest = false
 

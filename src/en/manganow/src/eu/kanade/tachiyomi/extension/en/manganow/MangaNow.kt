@@ -10,7 +10,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class MangaNow : MangaReader() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2)
 
     // =============================== Pages ================================

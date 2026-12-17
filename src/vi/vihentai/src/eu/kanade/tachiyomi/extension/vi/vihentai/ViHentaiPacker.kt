@@ -8,7 +8,6 @@ package eu.kanade.tachiyomi.extension.vi.vihentai
  * Decoded output: KuroReader('#chapter-content', ["url1","url2",...], 0)
  */
 object ViHentaiPacker {
-
     fun extractImageUrls(scriptData: String): List<String> {
         val decoded = unpack(scriptData)
         return IMAGE_URL_REGEX.findAll(decoded).map { it.groupValues[1].replace("\\/", "/") }.toList()

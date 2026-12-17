@@ -29,7 +29,6 @@ import java.util.Locale
 
 @Source
 abstract class PlotTwistNoFansub : KeiSource() {
-
     // ============================== Popular ===============================
 
     override suspend fun getPopularMangaList(page: Int) = getMangaList(page, "", "trending")

@@ -18,7 +18,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class MikrokosmosFansub : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = fetchSeries()
         .sortedByDescending { it.rating }
         .toMangasPage()

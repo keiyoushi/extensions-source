@@ -30,7 +30,6 @@ import okhttp3.Response
 abstract class ComiciViewer :
     KeiSource(),
     ConfigurableSource {
-
     protected open val apiUrl get() = "$baseUrl/api"
     protected open val preferences by getPreferencesLazy()
     protected open val rscHeaders get() = headersBuilder()

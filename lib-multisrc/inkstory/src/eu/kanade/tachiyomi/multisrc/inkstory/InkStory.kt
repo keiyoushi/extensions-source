@@ -33,7 +33,6 @@ import kotlin.time.Duration.Companion.days
 abstract class InkStory :
     KeiSource(),
     ConfigurableSource {
-    override val altTitlesHeading = "Другие названия"
     override val linksHeading = "Внешние трекеры"
 
     abstract val serviceName: String

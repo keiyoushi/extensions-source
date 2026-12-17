@@ -24,7 +24,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class HentaiPill : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("popular", page)
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList("language/english", page)

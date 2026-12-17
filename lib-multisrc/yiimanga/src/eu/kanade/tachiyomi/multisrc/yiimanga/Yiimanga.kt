@@ -27,7 +27,6 @@ import java.time.temporal.ChronoField
 import java.util.Locale
 
 abstract class Yiimanga : KeiSource() {
-
     protected abstract val mangaPath: String
 
     protected open val searchParam = "s"

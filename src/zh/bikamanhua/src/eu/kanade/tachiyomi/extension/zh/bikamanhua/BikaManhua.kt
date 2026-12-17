@@ -30,7 +30,6 @@ import org.jsoup.nodes.Document
 // Baozi Manhua's catalogue, with its covers and pages from Baozi's servers, under the name of PicACG's 哔咔漫画
 @Source
 abstract class BikaManhua : MCCMS() {
-
     private val searchMutex = Mutex()
     private var lastSearchTime = 0L
 

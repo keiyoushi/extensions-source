@@ -19,7 +19,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class NihonKuni : FMReader() {
-
     override val infoElementSelector = "div.manga-detail-container"
     override val mangaDetailsSelectorGenre = "li:has(.fa-tags) a.btn-danger"
     override val mangaDetailsSelectorDescription = ".description-text-content"

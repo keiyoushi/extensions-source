@@ -29,7 +29,6 @@ import java.util.Locale
 abstract class NinkoComics :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences = getPreferences()
 
     override val imageFetch = Fetch.NONE

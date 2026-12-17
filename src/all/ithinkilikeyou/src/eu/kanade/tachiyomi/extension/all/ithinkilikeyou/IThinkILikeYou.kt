@@ -21,7 +21,6 @@ import java.util.Locale
 
 @Source
 abstract class IThinkILikeYou : KeiSource() {
-
     // The site's only list is its handful of series
     override val supportsLatest = false
 

@@ -29,8 +29,6 @@ import kotlin.time.TimeSource
 
 @Source
 abstract class Hayalistic : KeiSource() {
-    override val altTitlesHeading = "Alternatif İsimler"
-
     private val apiUrl get() = baseUrl.toHttpUrl().newBuilder().addPathSegment("api")
 
     override val supportsRelatedMangas = true

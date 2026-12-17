@@ -33,7 +33,6 @@ import kotlin.time.Duration.Companion.minutes
 
 @Source
 abstract class Naisho : KeiSource() {
-
     // Past 20 list pages a minute, the site sends a "Slow down your scrolling!" notice instead of the next one
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 15, period = 1.minutes) { it.encodedPath.endsWith("/update") }
 

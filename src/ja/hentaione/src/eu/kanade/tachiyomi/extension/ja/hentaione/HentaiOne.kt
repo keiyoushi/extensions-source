@@ -25,7 +25,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class HentaiOne : KeiSource() {
-
     // Cloudflare answers 429 past 15 pages in 10 seconds, cached ones included; the image host has no limit
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 1, period = 1.seconds) { it.host == baseUrl.toHttpUrl().host }
 

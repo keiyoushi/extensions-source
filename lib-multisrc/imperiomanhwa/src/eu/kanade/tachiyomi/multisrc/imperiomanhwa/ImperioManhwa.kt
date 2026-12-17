@@ -54,7 +54,6 @@ import kotlin.time.Instant
 abstract class ImperioManhwa :
     KeiSource(),
     ConfigurableSource {
-
     /** The site's search route, `paths.search` in its props */
     protected open val searchPath = "search"
 

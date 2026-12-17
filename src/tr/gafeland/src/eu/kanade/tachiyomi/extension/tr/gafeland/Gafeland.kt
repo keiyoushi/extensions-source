@@ -25,8 +25,6 @@ import java.util.Calendar
 
 @Source
 abstract class Gafeland : KeiSource() {
-    override val altTitlesHeading = "Alternatif isim"
-
     // The archive's sort and filter parameters (/seriler/?orderby=...) answer 429 after a few requests
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/siralamalar/?rank_tab=views", Fetch.DOCUMENT).asJsoup()

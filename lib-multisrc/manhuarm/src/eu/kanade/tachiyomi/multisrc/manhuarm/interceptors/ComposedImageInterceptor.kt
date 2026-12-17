@@ -28,7 +28,6 @@ import java.util.concurrent.ConcurrentHashMap
 class ComposedImageInterceptor(
     private val settings: () -> Language,
 ) : Interceptor {
-
     private val fonts = ConcurrentHashMap<String, Typeface>()
 
     override fun intercept(chain: Interceptor.Chain): Response {

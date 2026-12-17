@@ -32,7 +32,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class DreamManga : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor { passGuard(it) }
         .rateLimit(3)
 

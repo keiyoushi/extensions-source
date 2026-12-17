@@ -24,7 +24,6 @@ import keiyoushi.utils.parseAs as parseAsRaw
  * 漫城CMS http://mccms.cn/
  */
 abstract class MCCMS : KeiSource() {
-
     protected open val config: MCCMSConfig = MCCMSConfig()
 
     init {

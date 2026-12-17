@@ -37,7 +37,6 @@ import org.jsoup.nodes.TextNode
 abstract class YaoiMe :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsRelatedMangas = true
 
     override val supportsFilterFetching = true

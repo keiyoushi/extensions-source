@@ -24,7 +24,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class WebtoonOku : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         rateLimit(2)
     }

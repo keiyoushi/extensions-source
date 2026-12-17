@@ -18,7 +18,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class Nemesisscans : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {

@@ -24,7 +24,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class HibonBlScanlation : ZeistManga() {
-
     // Popular lists the series newest first: the home page's popular widget has five, novels included
     override val supportsLatest = false
 

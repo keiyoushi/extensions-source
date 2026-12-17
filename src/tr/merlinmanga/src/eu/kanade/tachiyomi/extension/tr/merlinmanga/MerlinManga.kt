@@ -13,7 +13,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class MerlinManga : Madara() {
-
     override val chapterMode = ChapterMode.MangaAjax
 
     override val genreDirectory = "genre"

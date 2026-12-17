@@ -65,7 +65,6 @@ import kotlin.time.TimeSource
 abstract class Manhuarm :
     KeiSource(),
     ConfigurableSource {
-
     private val languageDefaults: Language
         get() = when (lang) {
             "ar" -> Language(lang, disableFontSettings = true)

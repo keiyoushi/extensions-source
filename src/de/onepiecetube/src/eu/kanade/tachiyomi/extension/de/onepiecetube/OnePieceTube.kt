@@ -20,7 +20,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class OnePieceTube : KeiSource() {
-
     // The site has no list of updates, only its lists
     override val supportsLatest = false
 

@@ -9,7 +9,6 @@ import java.io.IOException
 
 // CuuTruyen pages arrive as full-width strips in shuffled order; drmData lists where each belongs
 object CuuTruyenDescrambler {
-
     private val KEY = "3141592653589793".toByteArray()
 
     fun unscramble(source: Bitmap, drmData: String): Bitmap {

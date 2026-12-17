@@ -16,7 +16,6 @@ import org.jsoup.parser.Parser
 
 @Source
 abstract class AralosBD : KeiSource() {
-
     companion object {
         val LINK_REGEX = "\\[([^]]+)\\]\\(([^)]+)\\)".toRegex()
         val BOLD_REGEX = "\\*+\\s*([^\\*]*)\\s*\\*+".toRegex()

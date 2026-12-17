@@ -34,7 +34,6 @@ import java.util.Locale
 
 @Source
 abstract class Mikagogo : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getPostList(page, "0", "views")
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getPostList(page, "0", "date")

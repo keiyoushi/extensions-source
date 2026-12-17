@@ -23,7 +23,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class Manhwa18Net : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3)
 
     private fun extractPageDto(response: Response): PageDto {

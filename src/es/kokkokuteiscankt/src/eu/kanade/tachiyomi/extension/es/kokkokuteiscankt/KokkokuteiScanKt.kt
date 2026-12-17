@@ -8,7 +8,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class KokkokuteiScanKt : ZeistManga() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3) { it.host == baseUrl.toHttpUrl().host }
 
     // Popular already lists the series newest first: the home page's popular widget has only five

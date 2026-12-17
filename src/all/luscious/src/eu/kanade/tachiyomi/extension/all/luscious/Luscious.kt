@@ -43,7 +43,6 @@ import kotlin.time.Duration.Companion.minutes
 abstract class Luscious :
     KeiSource(),
     ConfigurableSource {
-
     private val lusLang: String get() = toLusLang(lang)
 
     private val preferences: SharedPreferences by getPreferencesLazy {

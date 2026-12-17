@@ -20,7 +20,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class MangaAR : KeiSource() {
-
     private val apiUrl get() = "$baseUrl/api"
 
     // Like the site's popular page: the most read series of the week, then the trending ones

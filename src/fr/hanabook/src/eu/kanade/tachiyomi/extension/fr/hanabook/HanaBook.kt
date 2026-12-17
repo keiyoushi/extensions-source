@@ -32,7 +32,6 @@ import kotlin.random.Random
 abstract class HanaBook :
     KeiSource(),
     ConfigurableSource {
-
     private val apiUrl = "https://api.hana-book.fr/api-ebook/v14"
     private val imgCoverUrl = "https://www.boys-loves.fr/yaoi/images/visuels/manga/mobile_600"
     private val blImgUrl = "https://www.boys-loves.fr/api-ebook/bl-img"

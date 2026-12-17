@@ -23,7 +23,6 @@ import org.jsoup.nodes.Element
 import java.util.Locale
 
 abstract class Keyoapp : KeyoappBase() {
-
     // ============================== Popular ==============================
 
     override suspend fun getPopularMangaList(page: Int) = popularMangaParse(client.get(baseUrl, Fetch.DOCUMENT).asJsoup())

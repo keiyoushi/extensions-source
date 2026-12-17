@@ -28,7 +28,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class Manhwalike : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == baseUrl.toHttpUrl().host }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("$baseUrl/top-manga?page=$page")

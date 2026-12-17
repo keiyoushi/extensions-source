@@ -67,7 +67,6 @@ class MangaDex(
     override val id: Long,
 ) : KeiSource(),
     ConfigurableSource {
-
     override val altTitlesHeading get() = intl["alternative_titles"]
 
     private val dexLang = when (lang) {
@@ -734,7 +733,6 @@ class MangaDex(
     private fun setupEditTextUuidValidator(editText: EditText) {
         editText.addTextChangedListener(
             object : TextWatcher {
-
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
 
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit

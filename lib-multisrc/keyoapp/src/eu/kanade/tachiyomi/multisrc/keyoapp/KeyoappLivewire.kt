@@ -14,7 +14,6 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
 abstract class KeyoappLivewire : Keyoapp() {
-
     // ============================== Popular ==============================
 
     // The home page only renders a fixed top-N list, so use the paginated search listing sorted by popularity instead.

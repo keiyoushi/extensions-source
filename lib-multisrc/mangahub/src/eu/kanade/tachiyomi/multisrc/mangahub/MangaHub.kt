@@ -49,7 +49,6 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 abstract class MangaHub : KeiSource() {
-
     abstract val mangaSource: String
 
     private val baseCdnUrl get() = "https://imgx.mghcdn.com"

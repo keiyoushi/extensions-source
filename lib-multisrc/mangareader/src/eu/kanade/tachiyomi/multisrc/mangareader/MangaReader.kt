@@ -30,7 +30,6 @@ class AjaxResponse(
 )
 
 abstract class MangaReader : KeiSource() {
-
     open fun addPage(page: Int, builder: HttpUrl.Builder) {
         builder.addQueryParameter("page", page.toString())
     }

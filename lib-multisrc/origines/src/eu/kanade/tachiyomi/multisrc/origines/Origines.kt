@@ -30,8 +30,6 @@ import java.util.Locale
  * details and chapter templates were rewritten. Only the reader markup is still Madara's.
  */
 abstract class Origines : KeiSource() {
-    override val altTitlesHeading = "Nom alternatif"
-
     /**
      * Path prefix the entries live under, `<baseUrl>/<mangaPath>/<slug>/`.
      */

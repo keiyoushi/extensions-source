@@ -20,7 +20,6 @@ import org.jsoup.parser.Parser
 
 @Source
 abstract class HManga : KeiSource() {
-
     private val apiUrl get() = "$baseUrl/wp-json"
 
     // Views over the last week, as in the site's "Mas Popular" box

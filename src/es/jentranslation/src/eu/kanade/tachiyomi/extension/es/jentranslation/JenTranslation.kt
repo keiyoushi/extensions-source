@@ -23,7 +23,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class JenTranslation : ZeistManga() {
-
     // The front page only lists a few trending series, so the series feed is the catalogue
     override val supportsLatest = false
 

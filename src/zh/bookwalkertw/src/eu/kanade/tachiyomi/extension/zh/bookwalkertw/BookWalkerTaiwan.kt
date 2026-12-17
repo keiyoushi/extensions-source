@@ -28,7 +28,6 @@ import kotlin.time.Duration.Companion.minutes
 
 @Source
 abstract class BookWalkerTaiwan : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
         addInterceptor(WafInterceptor { client })
         // A burst of about 20 searches gets a captcha; one every 4 seconds goes through

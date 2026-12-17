@@ -24,7 +24,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Cubari : KeiSource() {
-
     override fun Headers.Builder.configureHeaders() = set(
         "User-Agent",
         "(Android ${Build.VERSION.RELEASE}; " +

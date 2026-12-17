@@ -21,7 +21,6 @@ import java.io.IOException
 
 @Source
 abstract class JagoDibuja : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int) = MangasPage(comics.map { it.toSManga() }, false)

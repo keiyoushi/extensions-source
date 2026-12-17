@@ -29,7 +29,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class HDPornComics : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = mangaListParse(client.get(listUrl("", page), Fetch.DOCUMENT).asJsoup())
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {

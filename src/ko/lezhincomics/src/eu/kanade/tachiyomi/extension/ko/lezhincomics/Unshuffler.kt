@@ -6,7 +6,6 @@ import android.graphics.Rect
 
 // The reader draws contents cuts from a 5x5 grid of tiles shuffled by the cut's shuffle key
 object Unshuffler {
-
     private const val GRID = 5
 
     fun unshuffle(source: Bitmap, seed: Long): Bitmap {

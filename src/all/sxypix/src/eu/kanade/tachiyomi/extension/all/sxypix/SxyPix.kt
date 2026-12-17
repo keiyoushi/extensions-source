@@ -44,7 +44,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class SxyPix : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3) { it.host == baseUrl.toHttpUrl().host }
         .addInterceptor(::resignInterceptor)
 

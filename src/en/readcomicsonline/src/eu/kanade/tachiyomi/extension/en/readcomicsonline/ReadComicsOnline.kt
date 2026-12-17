@@ -20,7 +20,6 @@ import java.util.Locale
 
 @Source
 abstract class ReadComicsOnline : MMRCMS() {
-
     override val itemPath = "comic"
 
     override val chapterString = ""

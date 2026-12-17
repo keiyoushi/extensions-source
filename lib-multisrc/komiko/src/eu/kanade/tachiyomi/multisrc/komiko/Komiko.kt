@@ -24,7 +24,6 @@ import okhttp3.Response
  * of the volumes can be read, so every volume is an entry with a single chapter.
  */
 abstract class Komiko : KeiSource() {
-
     /**
      * Base of the shop's API.
      */

@@ -13,7 +13,6 @@ import java.time.ZonedDateTime
 
 @Source
 abstract class BLKomik : WPComics() {
-
     override val searchPath = "search/manga"
     override val mangaUrlDirectory = "manga"
 

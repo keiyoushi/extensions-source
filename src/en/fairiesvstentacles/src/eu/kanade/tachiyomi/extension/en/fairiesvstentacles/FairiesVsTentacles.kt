@@ -26,7 +26,6 @@ import okhttp3.OkHttpClient
 abstract class FairiesVsTentacles :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsLatest = false
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2).addInterceptor(TextInterceptor())

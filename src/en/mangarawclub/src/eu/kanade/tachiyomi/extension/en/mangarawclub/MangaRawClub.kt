@@ -38,7 +38,6 @@ private val DATE_FORMATTER: DateTimeFormatter = DateTimeFormatterBuilder()
 abstract class MangaRawClub :
     KeiSource(),
     ConfigurableSource {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = connectTimeout(10.seconds)
         .readTimeout(30.seconds)
 

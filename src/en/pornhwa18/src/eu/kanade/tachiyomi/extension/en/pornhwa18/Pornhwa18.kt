@@ -25,7 +25,6 @@ import okhttp3.Response
 
 @Source
 abstract class Pornhwa18 : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = listing(baseUrl.toHttpUrl().newBuilder().addPathSegment("popular"), page)
 
     override suspend fun getLatestMangaList(page: Int) = listing(baseUrl.toHttpUrl().newBuilder(), page)

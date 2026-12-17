@@ -22,7 +22,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class Comics18 : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = mangaListParse(client.get(listUrl("", page), Fetch.DOCUMENT).asJsoup())

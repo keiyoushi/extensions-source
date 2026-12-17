@@ -7,7 +7,6 @@ import java.time.Year
 class TriStateOption(name: String, val value: String) : Filter.TriState(name)
 
 open class QueryFilter(name: String, val param: String, options: List<Pair<String, String>>) : Filter.Group<TriStateOption>(name, options.map { TriStateOption(it.first, it.second) }) {
-
     // The site sends the included values, then "|" and the excluded ones
     fun toQuery(): String? {
         val included = state.filter { it.isIncluded() }.map { it.value }

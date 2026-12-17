@@ -35,8 +35,6 @@ import java.security.SecureRandom
 
 @Source
 abstract class Cgbum : KeiSource() {
-    override val altTitlesHeading = "Judul alternatif"
-
     private val sid = ByteArray(24).also(SecureRandom()::nextBytes).toHexString()
 
     @Volatile

@@ -26,7 +26,6 @@ import java.util.Locale
 
 @Source
 abstract class NhentaiYaoi : MadaraNoAjax() {
-
     // Search results have no post id: with paths, searches follow the site's pages
     override val supportsPostId = false
 

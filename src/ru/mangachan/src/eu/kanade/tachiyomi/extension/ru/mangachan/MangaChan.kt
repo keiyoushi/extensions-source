@@ -9,7 +9,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class MangaChan : MultiChan() {
-
     override val siteDomains = listOf("manga-chan.me")
 
     override fun searchMangaUrl(page: Int, query: String, filters: FilterList): String {

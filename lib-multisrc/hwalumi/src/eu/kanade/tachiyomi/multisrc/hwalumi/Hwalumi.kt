@@ -28,7 +28,6 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 abstract class Hwalumi : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = allSeries("popular", page)
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = allSeries("latest", page)

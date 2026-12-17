@@ -5,7 +5,6 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class NHentaiCom : HentaiHand() {
-
     override val chapters = false
 
     override val hhLangId = when (lang) {

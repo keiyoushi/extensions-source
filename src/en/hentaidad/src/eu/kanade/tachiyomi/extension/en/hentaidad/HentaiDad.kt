@@ -27,7 +27,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class HentaiDad : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = getListing(listUrl(page, "trending"))
 
     override suspend fun getLatestMangaList(page: Int) = getListing(listUrl(page, "images"))

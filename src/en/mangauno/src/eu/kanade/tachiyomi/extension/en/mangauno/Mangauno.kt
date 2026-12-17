@@ -25,7 +25,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 abstract class Mangauno :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     private val apiUrl: String

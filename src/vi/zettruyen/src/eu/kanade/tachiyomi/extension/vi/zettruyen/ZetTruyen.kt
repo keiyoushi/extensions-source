@@ -28,7 +28,6 @@ import java.util.Locale
 
 @Source
 abstract class ZetTruyen : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         rateLimit(3)
     }

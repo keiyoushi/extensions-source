@@ -6,6 +6,5 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class S2Manga : Madara() {
-
     override fun imageFromElement(element: Element): String? = super.imageFromElement(element)?.trim()
 }

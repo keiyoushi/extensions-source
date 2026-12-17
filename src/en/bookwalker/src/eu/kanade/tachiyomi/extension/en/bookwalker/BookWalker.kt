@@ -46,7 +46,6 @@ import kotlin.time.Instant
 abstract class BookWalker :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     private val useLatestThumbnail get() = preferences.getBoolean(PREF_LATEST_THUMBNAIL, false)

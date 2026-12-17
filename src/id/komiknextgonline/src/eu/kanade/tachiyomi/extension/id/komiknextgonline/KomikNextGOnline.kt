@@ -22,7 +22,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class KomikNextGOnline : KeiSource() {
-
     override val supportsLatest = false
 
     // ======================== Popular ========================

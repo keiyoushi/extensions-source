@@ -22,7 +22,6 @@ import org.jsoup.parser.Parser
 
 @Source
 abstract class EightMusesXxx : KeiSource() {
-
     override val supportsLatest get() = false
 
     override val supportsRelatedMangas get() = true

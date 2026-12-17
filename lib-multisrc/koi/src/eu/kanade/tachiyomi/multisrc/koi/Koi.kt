@@ -35,7 +35,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 abstract class Koi : KeiSource() {
-
     protected open val mangaPath = "truyen-tranh"
 
     protected open val popularPath = "nhieu-xem-nhat"

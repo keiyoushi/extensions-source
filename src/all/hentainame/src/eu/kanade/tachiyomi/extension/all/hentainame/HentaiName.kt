@@ -23,7 +23,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class HentaiName : GalleryAdults() {
-
     // Galleries are only listed by date: popularity is a sort of search results
     override val supportsLatest = false
 

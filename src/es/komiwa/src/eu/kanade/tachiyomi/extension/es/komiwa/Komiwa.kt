@@ -35,8 +35,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Komiwa : KeiSource() {
-    override val altTitlesHeading = "Títulos alternativos"
-
     private val host get() = baseUrl.toHttpUrl().host.removePrefix("www.")
 
     private var saltCache: Pair<String, String>? = null

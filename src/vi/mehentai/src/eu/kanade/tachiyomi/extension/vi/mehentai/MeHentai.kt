@@ -5,7 +5,6 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class MeHentai : ManhwaZ() {
-
     override val mangaDetailsAuthorHeading = "Tác giả"
 
     override val mangaDetailsStatusHeading = "Trạng thái"

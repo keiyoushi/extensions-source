@@ -22,7 +22,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class EAHentai : KeiSource() {
-
     private val apiUrl get() = "$baseUrl/api/image"
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = fetchPopular(page, SORT_ALL_TIME)

@@ -37,7 +37,6 @@ import kotlin.time.Instant
 abstract class TempleScan :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy {
         edit().remove("pref_rsc_keys").remove("pref_rsc_key_table").apply()
     }

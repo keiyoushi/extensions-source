@@ -56,7 +56,6 @@ class SortFilter(
     options.indexOfFirst { it.second == default },
 ),
     UrlPartFilter {
-
     override fun addToUrl(url: HttpUrl.Builder) {
         url.addQueryParameter("o", options[state].second)
     }

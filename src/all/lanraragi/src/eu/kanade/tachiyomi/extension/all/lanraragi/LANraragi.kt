@@ -556,7 +556,6 @@ class LANraragi(
     private fun getNSTag(tags: String?, tag: String): List<String>? = namespaceTagValues(tags, listOf(tag))
 
     companion object {
-
         private val REGEX_ID_FROM_URL = Regex("""(?:/reader\?id=)?(TANK_[0-9]{10}|\w{40})(?:/thumbnail)?""")
 
         private const val HOSTNAME_DEFAULT = "http://127.0.0.1:3000"

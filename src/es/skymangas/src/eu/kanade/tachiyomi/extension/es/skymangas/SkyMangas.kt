@@ -31,8 +31,6 @@ import kotlin.time.Duration.Companion.minutes
 
 @Source
 abstract class SkyMangas : KeiSource() {
-    override val altTitlesHeading = "Títulos alternativos"
-
     override val supportsFilterFetching = true
 
     override val supportsRelatedMangas = true

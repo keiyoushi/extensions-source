@@ -27,7 +27,6 @@ import java.util.Locale
 
 @Source
 abstract class YaoiHavenReborn : KeiSource() {
-
     override val supportsLatest = false
 
     override val supportsFilterFetching = true

@@ -22,7 +22,6 @@ import java.util.Locale
 
 @Source
 abstract class MeDamTruyen : Koi() {
-
     override val mangaPath = "truyen"
 
     override val filterTabs = listOf(

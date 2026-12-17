@@ -23,7 +23,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class DesireScans : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = getSeries(page) { addQueryParameter("sort", "popular") }
 
     override suspend fun getLatestMangaList(page: Int) = getSeries(page) { addQueryParameter("sort", "updated") }

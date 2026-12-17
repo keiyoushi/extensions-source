@@ -17,7 +17,6 @@ import org.jsoup.nodes.Entities
 
 @Source
 abstract class TibiuComics : MCCMS() {
-
     // The category page has no genre list: its filters come from another API
     override val config = MCCMSConfig(hasCategoryPage = false)
 

@@ -8,7 +8,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class Onma : MMRCMS() {
-
     override val detailsTitleSelector = ".panel-heading"
 
     override fun searchMangaSelector() = "div.chapter-container"

@@ -22,7 +22,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class PointZeroToons : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3)
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", getFilterList())

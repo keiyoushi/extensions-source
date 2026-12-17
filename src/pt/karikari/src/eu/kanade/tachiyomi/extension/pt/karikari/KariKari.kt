@@ -21,7 +21,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class KariKari : KeiSource() {
-
     private val apiHeaders
         get() = headersBuilder()
             .set("apikey", API_KEY)

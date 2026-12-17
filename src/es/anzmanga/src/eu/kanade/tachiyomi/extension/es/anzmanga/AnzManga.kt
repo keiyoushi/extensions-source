@@ -7,7 +7,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class AnzManga : MMRCMS() {
-
     override val supportsAdvancedSearch = false
 
     // Most chapters host their pages on Google Drive (drive.google.com/uc?id=...). Drive answers 403 to an image

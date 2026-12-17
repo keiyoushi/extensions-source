@@ -30,7 +30,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class MangasIn : MMRCMS() {
-
     override val supportsAdvancedSearch = false
 
     override val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)

@@ -42,7 +42,6 @@ import java.util.Locale
 abstract class GlobalComix :
     KeiSource(),
     ConfigurableSource {
-
     // the site's own lang codes for these differ from Tachiyomi's lang codes
     private val extLang: String
         get() = when (lang) {

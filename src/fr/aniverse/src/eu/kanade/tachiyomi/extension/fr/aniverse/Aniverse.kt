@@ -18,7 +18,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class Aniverse : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = searchManga(page, "", getFilterList())
 
     // Ordered by latest chapter release.

@@ -25,7 +25,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class MyMangaList : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = searchPage(page) {
         addQueryParameter("sort", "popular")
     }

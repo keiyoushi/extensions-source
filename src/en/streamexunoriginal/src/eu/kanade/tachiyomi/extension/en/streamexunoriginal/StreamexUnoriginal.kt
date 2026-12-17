@@ -18,7 +18,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class StreamexUnoriginal : KeiSource() {
-
     override val supportsLatest = false
 
     private val apiUrl get() = "$baseUrl/api/manga"

@@ -65,7 +65,6 @@ class MangaData(
     @SerialName("MangaChapters")
     val chapters: List<Chapter>,
 ) {
-
     fun toSManga(url: String) = SManga.create().apply {
         this.url = url
         title = this@MangaData.title

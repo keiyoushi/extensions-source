@@ -22,7 +22,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class KingsManga : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/hot-manga/", Fetch.DOCUMENT).asJsoup()
         // The weekly and monthly charts of the manga tab

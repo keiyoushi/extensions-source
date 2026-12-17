@@ -5,6 +5,5 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class NIFTeam : FoolSlide() {
-
     override val urlModifier = "/slide"
 }

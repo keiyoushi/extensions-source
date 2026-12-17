@@ -18,7 +18,6 @@ import okhttp3.Response
 
 @Source
 abstract class MangaNova : KeiSource() {
-
     val apiUrl = "https://api.manga-nova.com"
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor { chain ->

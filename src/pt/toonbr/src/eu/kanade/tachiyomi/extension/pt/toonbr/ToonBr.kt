@@ -28,7 +28,6 @@ import okhttp3.Request
 abstract class ToonBr :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     override fun OkHttpClient.Builder.configureClient() = apply {

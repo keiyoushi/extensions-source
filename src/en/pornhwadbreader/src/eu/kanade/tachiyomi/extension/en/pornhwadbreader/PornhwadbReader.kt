@@ -27,7 +27,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class PornhwadbReader : KeiSource() {
-
     override val supportsRelatedMangas = true
 
     override val supportsFilterFetching = true

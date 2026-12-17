@@ -32,7 +32,6 @@ import java.io.IOException
 
 @Source
 abstract class LazyMonkiScans : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::storedImageInterceptor)
 
     private val firestore = Firestore("lazymonkiscan", apiKey = API_KEY, client = { client }, headers = { headers })

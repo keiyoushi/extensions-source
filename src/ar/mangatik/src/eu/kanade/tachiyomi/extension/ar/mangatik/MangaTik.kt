@@ -23,7 +23,6 @@ import java.util.Locale
 
 @Source
 abstract class MangaTik : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
         rateLimit(3)
     }

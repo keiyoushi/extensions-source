@@ -25,7 +25,6 @@ import java.util.UUID
 
 @Source
 abstract class Ridibooks : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getCategoryBooks(page, CategoryFilter().toUriPart(), "popular")
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getCategoryBooks(page, CategoryFilter().toUriPart(), "recent")

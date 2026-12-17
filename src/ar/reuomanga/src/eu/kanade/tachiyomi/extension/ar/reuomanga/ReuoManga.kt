@@ -8,7 +8,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class ReuoManga : ZeistManga() {
-
     // Besides its three trending series, the home page has no popular list
     override val supportsLatest = false
 

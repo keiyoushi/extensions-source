@@ -33,8 +33,6 @@ import org.jsoup.nodes.Document
 abstract class ManhwaShot :
     KeiSource(),
     ConfigurableSource {
-    override val altTitlesHeading = "Títulos alternativos"
-
     private val preferences by getPreferencesLazy()
 
     override fun OkHttpClient.Builder.configureClient() = apply {

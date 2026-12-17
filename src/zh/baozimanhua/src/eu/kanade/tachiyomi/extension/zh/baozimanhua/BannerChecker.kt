@@ -8,7 +8,6 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal object BannerChecker {
-
     private const val BANNER_W = BANNER_WIDTH
     private const val BANNER_H = BANNER_HEIGHT
     private const val OLD_BANNER_W = OLDBANNER_WIDTH

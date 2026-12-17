@@ -20,7 +20,6 @@ import java.util.concurrent.ConcurrentHashMap
 
 @Source
 abstract class BaraMangaOnline : KeiSource() {
-
     // The site lists its posts newest first, with no other order
     override val supportsLatest = false
 

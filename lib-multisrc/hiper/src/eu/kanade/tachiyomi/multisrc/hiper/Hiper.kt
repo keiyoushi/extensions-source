@@ -46,7 +46,6 @@ import kotlin.time.Duration.Companion.seconds
 abstract class Hiper :
     KeiSource(),
     ConfigurableSource {
-
     protected val preferences by getPreferencesLazy()
 
     protected open val mangaPath: String = "manga"

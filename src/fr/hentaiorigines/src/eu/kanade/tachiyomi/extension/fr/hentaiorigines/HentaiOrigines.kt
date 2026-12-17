@@ -5,7 +5,6 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class HentaiOrigines : Origines() {
-
     override val mangaPath = "manga"
 
     override val origins = listOf(

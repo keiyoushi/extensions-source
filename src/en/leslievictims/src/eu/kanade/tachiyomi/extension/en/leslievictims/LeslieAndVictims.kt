@@ -16,7 +16,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class LeslieAndVictims : KeiSource() {
-
     override val supportsLatest = false
 
     // ============================== Popular ===============================

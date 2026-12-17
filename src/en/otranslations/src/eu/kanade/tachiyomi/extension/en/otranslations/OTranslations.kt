@@ -27,7 +27,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class OTranslations : KeiSource() {
-
     private val siteUrl get() = baseUrl.toHttpUrl()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = coroutineScope {

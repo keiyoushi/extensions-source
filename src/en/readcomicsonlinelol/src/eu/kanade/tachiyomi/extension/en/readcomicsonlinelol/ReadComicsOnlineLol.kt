@@ -27,7 +27,6 @@ import kotlin.time.Duration.Companion.days
 
 @Source
 abstract class ReadComicsOnlineLol : KeiSource() {
-
     // The catalogue page holds every comic at once, most viewed first
     override suspend fun getPopularMangaList(page: Int) = MangasPage(getCatalogue().map { it.toSManga() }, false)
 

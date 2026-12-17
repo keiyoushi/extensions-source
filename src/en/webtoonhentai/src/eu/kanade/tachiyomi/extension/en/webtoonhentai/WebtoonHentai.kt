@@ -20,7 +20,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class WebtoonHentai : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("popular", page)
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList("", page)

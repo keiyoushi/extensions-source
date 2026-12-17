@@ -45,7 +45,6 @@ import kotlin.time.Duration.Companion.minutes
 
 @Source
 abstract class Niadd : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(::expiredImageInterceptor)
         .addNetworkInterceptor(::blockedUserInterceptor)
 

@@ -25,7 +25,6 @@ import java.util.Calendar
  * https://github.com/jhin1m/fuzzy-doodle
  */
 abstract class FuzzyDoodle : KeiSource() {
-
     // Popular
     override suspend fun getPopularMangaList(page: Int) = popularMangaParse(client.get("$baseUrl/manga?page=$page", Fetch.DOCUMENT).asJsoup())
 

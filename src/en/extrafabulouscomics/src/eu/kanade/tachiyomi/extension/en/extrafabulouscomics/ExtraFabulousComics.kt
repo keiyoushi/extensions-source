@@ -22,7 +22,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class ExtraFabulousComics : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int) = MangasPage(listOf(createManga()), false)

@@ -40,7 +40,6 @@ import kotlin.math.min
  * chapterString The word for "Chapter" in the source's language.
  */
 abstract class MMRCMS : KeiSource() {
-
     protected open val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM. yyyy", Locale.US)
 
     protected open val itemPath: String = "manga"

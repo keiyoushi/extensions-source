@@ -23,7 +23,6 @@ import java.util.Calendar
 
 @Source
 abstract class TrManga : KeiSource() {
-
     // ============================== Popular ===============================
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {

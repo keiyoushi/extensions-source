@@ -27,7 +27,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 abstract class Sacachispa :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsFilterFetching = true
 
     private val preferences by getPreferencesLazy()

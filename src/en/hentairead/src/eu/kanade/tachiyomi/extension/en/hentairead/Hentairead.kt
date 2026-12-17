@@ -33,7 +33,6 @@ import java.util.Locale
 abstract class Hentairead :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = mangasPage("$baseUrl/hentai/${searchPage(page)}?sortby=views")

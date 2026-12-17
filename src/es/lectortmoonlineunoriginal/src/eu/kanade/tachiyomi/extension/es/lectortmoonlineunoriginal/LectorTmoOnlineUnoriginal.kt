@@ -20,7 +20,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class LectorTmoOnlineUnoriginal : KeiSource() {
-
     private val apiUrl get() = "$baseUrl/api"
 
     // The site shows its covers and pages with referrerpolicy="no-referrer": their CDN refuses a Referer from the site

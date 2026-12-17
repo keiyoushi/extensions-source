@@ -13,7 +13,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class PinkSeaUnicorn : Madara() {
-
     override val chapterDateFormat = DateTimeFormatter.ofPattern("MMMM dd, yyyy", Locale.forLanguageTag("pt-BR"))
     override val chapterMode = ChapterMode.MangaAjax
 

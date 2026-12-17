@@ -32,7 +32,6 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @Source
 abstract class Ikmmh : KeiSource() {
-
     // Non-Android/iOS user agents get a not-found page
     override fun Headers.Builder.configureHeaders(): Headers.Builder = setMobileUserAgent()
 

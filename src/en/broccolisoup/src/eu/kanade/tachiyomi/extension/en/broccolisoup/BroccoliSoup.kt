@@ -18,7 +18,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class BroccoliSoup : KeiSource() {
-
     override val supportsLatest = false
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(TextInterceptor())

@@ -11,7 +11,6 @@ import keiyoushi.utils.getPreferencesLazy
 abstract class MonochromeCustom :
     MonochromeCMS(),
     ConfigurableSource {
-
     override val apiUrl: String
         get() = preferences.getString("apiUrl", DEMO_API_URL)!!
 

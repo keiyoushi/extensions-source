@@ -21,7 +21,6 @@ import org.jsoup.parser.Parser
 
 @Source
 abstract class EveriaClubCom : KeiSource() {
-
     private val Element.imgSrc: String?
         get() = when {
             hasAttr("data-original") -> attr("data-original")

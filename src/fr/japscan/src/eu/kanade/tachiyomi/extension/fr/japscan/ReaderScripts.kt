@@ -571,8 +571,6 @@ internal fun webtoonDriver(interfaceName: String, urlSegment: String) = $$"""
                                 var domMode = isWebtoon ? 'webtoon' : 'paginated';
                                 window.__jlog('[japscan] mode: webtoon=' + isWebtoon + ' pages=' + dImgContainers.length + ' urlHint=' + hintMode + ' dom=' + domMode + (hintMode !== domMode ? ' MISMATCH' : '') + ' after ' + waited + ' ms');
 
-
-
                                 if (isWebtoon) {
                                     var total = dImgContainers.length;
                                     // Drop the hidden single-reader subtree to keep its stale

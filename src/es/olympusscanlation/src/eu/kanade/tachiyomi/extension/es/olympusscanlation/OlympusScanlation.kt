@@ -30,7 +30,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class OlympusScanlation : KeiSource() {
-
     private val preferences = getPreferences()
 
     override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> {

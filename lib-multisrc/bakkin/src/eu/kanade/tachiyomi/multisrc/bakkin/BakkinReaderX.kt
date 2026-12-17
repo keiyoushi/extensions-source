@@ -23,7 +23,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 abstract class BakkinReaderX :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsLatest = false
 
     private val userAgent = "Mozilla/5.0 (" +

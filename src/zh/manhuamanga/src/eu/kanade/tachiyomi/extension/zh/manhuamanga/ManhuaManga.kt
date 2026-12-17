@@ -24,7 +24,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class ManhuaManga : MCCMSWeb() {
-
     override val config = MCCMSConfig(lazyLoadImageAttr = "data-src")
 
     // The cover server answers 567 without the site as Referer

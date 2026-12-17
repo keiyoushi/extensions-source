@@ -11,7 +11,6 @@ import java.io.IOException
 
 // Port of the site's /__gatekeeper_challenge/ browser check (challenge.js + worker.js)
 object GatekeeperInterceptor : Interceptor {
-
     private val lastSolve = HashMap<String, Long>()
 
     override fun intercept(chain: Interceptor.Chain): Response {

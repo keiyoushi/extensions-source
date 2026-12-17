@@ -24,7 +24,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class Plumics : KeiSource() {
-
     private val apiUrl get() = "$baseUrl/api"
 
     // The API allows 240 requests a minute, page images included.

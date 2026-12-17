@@ -34,7 +34,6 @@ import kotlin.random.Random
 abstract class Atsumaru :
     KeiSource(),
     ConfigurableSource {
-
     private val baseUrlHost get() = baseUrl.toHttpUrl().host
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == baseUrlHost }

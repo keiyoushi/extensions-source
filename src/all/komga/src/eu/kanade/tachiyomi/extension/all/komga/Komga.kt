@@ -57,7 +57,6 @@ class Komga(
 ) : KeiSource(),
     ConfigurableSource,
     UnmeteredSource {
-
     internal val preferences: SharedPreferences by getPreferencesLazy()
 
     private val displayName by lazy { preferences.getString(PREF_DISPLAY_NAME, "")!! }

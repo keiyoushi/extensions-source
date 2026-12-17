@@ -15,7 +15,6 @@ import java.util.Locale
 abstract class KeyoappBase :
     KeiSource(),
     ConfigurableSource {
-
     protected val preferences = getPreferences()
 
     open val dateFormat = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH)

@@ -26,7 +26,6 @@ import okhttp3.Response
 
 @Source
 abstract class Alkhariqun : KeiSource() {
-
     override val supportsLatest = false
 
     override val supportsFilterFetching = true

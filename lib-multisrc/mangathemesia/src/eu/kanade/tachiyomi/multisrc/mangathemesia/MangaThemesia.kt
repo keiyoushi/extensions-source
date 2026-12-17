@@ -41,7 +41,6 @@ import java.util.Locale
 
 // Formerly WPMangaStream & WPMangaReader -> MangaThemesia
 abstract class MangaThemesia : KeiSource() {
-
     open val mangaUrlDirectory: String = "/manga"
 
     open val datePattern = "MMMM d, yyyy"

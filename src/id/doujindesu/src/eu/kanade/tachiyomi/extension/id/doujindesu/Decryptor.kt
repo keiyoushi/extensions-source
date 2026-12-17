@@ -9,7 +9,6 @@ import java.nio.charset.StandardCharsets
 import kotlin.math.abs
 
 class Decryptor(private val apiUrlProvider: () -> String) {
-
     fun xorInterceptor() = Interceptor { chain ->
         val request = chain.request()
         if (!request.url.toString().contains(apiUrlProvider())) return@Interceptor chain.proceed(request)

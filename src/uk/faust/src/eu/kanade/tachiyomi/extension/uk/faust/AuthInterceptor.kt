@@ -25,7 +25,6 @@ class AuthInterceptor(
     private val clientProvider: () -> OkHttpClient,
     private val baseUrlProvider: () -> String,
 ) : Interceptor {
-
     private val domain: HttpUrl get() = baseUrlProvider().toHttpUrl()
 
     private val secretBytes by lazy {

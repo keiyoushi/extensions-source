@@ -16,7 +16,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class AesirScans : ZeistManga() {
-
     // The site's popular posts widget fails to render
     override val supportsLatest = false
 

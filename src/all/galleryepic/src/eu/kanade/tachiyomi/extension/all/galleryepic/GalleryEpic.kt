@@ -39,7 +39,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class GalleryEpic : KeiSource() {
-
     // ============================== Popular ==============================
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = cosplayPage(page, "/$lang/cosplays/$page")

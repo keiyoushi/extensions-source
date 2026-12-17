@@ -22,7 +22,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class MythToons : KeiSource() {
-
     override val supportsFilterFetching = true
 
     // The site's view ranking also holds removed series, so the catalogue is sorted by it

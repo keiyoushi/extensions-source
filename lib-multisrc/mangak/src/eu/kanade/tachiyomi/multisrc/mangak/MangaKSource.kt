@@ -33,7 +33,6 @@ import kotlin.time.Clock
 abstract class MangaKSource :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsFilterFetching = true
     override val supportsRelatedMangas = true
     protected open val apiUrl: String

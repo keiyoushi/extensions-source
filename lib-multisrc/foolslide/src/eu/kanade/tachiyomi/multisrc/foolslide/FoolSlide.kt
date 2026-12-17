@@ -36,7 +36,6 @@ import java.util.Locale
 abstract class FoolSlide :
     KeiSource(),
     ConfigurableSource {
-
     protected open val urlModifier = ""
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {

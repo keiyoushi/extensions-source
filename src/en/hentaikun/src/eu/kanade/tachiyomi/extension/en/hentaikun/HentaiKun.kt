@@ -24,7 +24,6 @@ import java.util.Locale
 
 @Source
 abstract class HentaiKun : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = addNetworkInterceptor { chain ->
         val request = chain.request()
         val pathSegments = request.url.pathSegments

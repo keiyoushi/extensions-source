@@ -26,7 +26,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class Mangaplexe : KeiSource() {
-
     // The site stopped publishing in July 2022
     override val supportsLatest = false
 

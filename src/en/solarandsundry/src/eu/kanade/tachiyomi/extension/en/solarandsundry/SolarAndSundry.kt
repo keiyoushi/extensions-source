@@ -20,7 +20,6 @@ private const val ARCHIVE_URL = "https://sas.ewanb.me"
 
 @Source
 abstract class SolarAndSundry : KeiSource() {
-
     override val supportsLatest = false
 
     @Serializable

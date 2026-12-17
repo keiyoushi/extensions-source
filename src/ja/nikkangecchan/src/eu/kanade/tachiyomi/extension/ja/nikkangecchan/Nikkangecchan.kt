@@ -15,7 +15,6 @@ import okhttp3.Request
 
 @Source
 abstract class Nikkangecchan : KeiSource() {
-
     override val supportsLatest = false
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()

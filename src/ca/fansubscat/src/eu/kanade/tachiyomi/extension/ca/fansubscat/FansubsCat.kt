@@ -5,6 +5,5 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class FansubsCat : FansubsCat() {
-
     override val isHentaiSite = false
 }

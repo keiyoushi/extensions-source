@@ -7,7 +7,6 @@ import okio.Buffer
 import kotlin.time.Clock
 
 class Reader15(private val ticket: String, private val sid: String) {
-
     fun cardsBody(): RequestBody = request(Message.CARDS) { timestamp ->
         writeIntLe(fnv1a("$ticket:0:15:$timestamp$LIST_SUFFIX"))
     }

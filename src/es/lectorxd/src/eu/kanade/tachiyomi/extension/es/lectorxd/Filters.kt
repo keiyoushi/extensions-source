@@ -6,7 +6,6 @@ import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
 
 internal object Filters {
-
     class Type :
         Filter.Select<String>(
             "Tipo",

@@ -39,7 +39,6 @@ class SeriesDto(
     private val artist: String? = null,
     private val genres: List<String>? = null,
 ) {
-
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = "/series/$slug"
         this.title = this@SeriesDto.title
@@ -80,7 +79,6 @@ class ChapterDto(
     private val createdAt: String? = null,
     private val thumbnailUrl: String? = null,
 ) {
-
     fun toSChapter(seriesSlug: String, baseUrl: String) = SChapter.create().apply {
         val formattedNumber = this@ChapterDto.chapterNumber.toFloatOrNull()?.toString()?.removeSuffix(".0")
             ?: this@ChapterDto.chapterNumber

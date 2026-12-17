@@ -39,7 +39,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class OniSaga : KeiSource() {
-
     // The site's pages take up to 20 s to render and the "all" source loads every language at once; images are not limited
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 2, period = 1.seconds) {
         it.host == baseUrl.toHttpUrl().host && !it.encodedPath.startsWith("/api/media/")

@@ -30,7 +30,6 @@ import java.util.Locale
 private class AjaxResponse(val data: String? = null)
 
 abstract class ScanReader : KeiSource() {
-
     // ====================== Popular ======================
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {

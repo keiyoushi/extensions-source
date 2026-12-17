@@ -24,7 +24,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class Ritto : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = getCatalog(page) { addQueryParameter("orden", "vistas") }
 
     override suspend fun getLatestMangaList(page: Int) = getCatalog(page) { addQueryParameter("orden", "reciente") }

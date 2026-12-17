@@ -39,7 +39,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Yupmanga : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(1)
 
     private val apiHeaders: Headers

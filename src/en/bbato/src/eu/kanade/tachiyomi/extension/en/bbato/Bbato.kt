@@ -23,7 +23,6 @@ import java.util.Locale
 
 @Source
 abstract class Bbato : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         rateLimit(2)
     }

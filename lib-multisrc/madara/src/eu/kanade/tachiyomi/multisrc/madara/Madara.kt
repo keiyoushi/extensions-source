@@ -16,7 +16,6 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
 
 abstract class Madara : MadaraBase() {
-
     protected open val pageSize = 25
 
     private enum class BrowseMode {

@@ -14,7 +14,6 @@ import keiyoushi.utils.asJsoup
 
 @Source
 abstract class PatchFriday : KeiSource() {
-
     override val supportsLatest = false
     private fun createManga(): SManga = SManga.create().apply {
         initialized = true

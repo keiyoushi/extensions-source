@@ -23,7 +23,6 @@ import org.jsoup.nodes.TextNode
 
 @Source
 abstract class HistoryOfHyrule : KeiSource() {
-
     // The site lists its publications by category, without dates
     override val supportsLatest = false
 

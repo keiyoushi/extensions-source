@@ -31,7 +31,6 @@ import okhttp3.Response
 abstract class HeanCms :
     KeiSource(),
     ConfigurableSource {
-
     protected open val apiUrl: String
         get() = baseUrl.replace("://", "://api.")
 

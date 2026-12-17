@@ -23,7 +23,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class Ranoa : KeiSource() {
-
     // A few works, all on one page
     override val supportsLatest = false
 

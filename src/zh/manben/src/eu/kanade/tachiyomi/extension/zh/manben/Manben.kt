@@ -26,7 +26,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class Manben : KeiSource() {
-
     private val apiHeaders get() = headersBuilder().set("X-Requested-With", "XMLHttpRequest").build()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(page, sort = "4")

@@ -11,7 +11,6 @@ const val ASSET_TOKEN_HEADER = "x-reader-asset-token"
 
 // Page tokens last five minutes: a page asked for later gets a fresh one from its chapter's manifest
 class AssetTokenInterceptor : Interceptor {
-
     private var latestManifest: Pair<String, Map<String, String>>? = null
 
     override fun intercept(chain: Interceptor.Chain): Response {

@@ -36,8 +36,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class GolgeBahcesi : KeiSource() {
-    override val altTitlesHeading = "Alternatif Adlar"
-
     private val apiBaseUrl get() = "https://api.${baseUrl.toHttpUrl().host}/api"
 
     override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", SortFilter.POPULAR)

@@ -47,8 +47,6 @@ abstract class Dynasty :
     ConfigurableSource {
     override val supportsRelatedMangas = true
 
-    override val altTitlesHeading = "Aliases"
-
     private val preferences by getPreferencesLazy()
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = this

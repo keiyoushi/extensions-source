@@ -19,7 +19,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class D9Comics : KeiSource() {
-
     // The site writes Portuguese as "pt"
     private val siteLang get() = lang.substringBefore('-')
 

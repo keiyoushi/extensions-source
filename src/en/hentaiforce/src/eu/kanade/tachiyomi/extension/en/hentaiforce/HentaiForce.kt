@@ -30,7 +30,6 @@ import java.time.temporal.ChronoUnit
 
 @Source
 abstract class HentaiForce : KeiSource() {
-
     override val supportsRelatedMangas = true
 
     private val baseUrlHost get() = baseUrl.toHttpUrl().host

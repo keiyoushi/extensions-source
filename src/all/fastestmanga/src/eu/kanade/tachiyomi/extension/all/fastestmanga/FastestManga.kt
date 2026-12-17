@@ -15,7 +15,6 @@ import java.util.Locale
 
 @Source
 abstract class FastestManga : MadaraNoAjax() {
-
     // admin-ajax.php answers 404 on every language site
     override val sendViewCount = false
 

@@ -17,7 +17,6 @@ import kotlin.time.Duration.Companion.seconds
  * through OkHttp, without WebView's X-Requested-With. Its token only lasts a few minutes.
  */
 internal class WafInterceptor(private val client: () -> OkHttpClient) : Interceptor {
-
     // The WebView's own requests to the site don't come back here
     private val proxyClient by lazy {
         client().newBuilder().apply { interceptors().remove(this@WafInterceptor) }.build()

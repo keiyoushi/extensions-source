@@ -24,7 +24,6 @@ import org.jsoup.nodes.Element
 abstract class MangaDistrict :
     MadaraNoAjax(),
     ConfigurableSource {
-
     override val mangaSubString = "series"
     override val genreDirectory = "publication-genre"
     override fun nextPageSelector() = ".wp-pagenavi a.last"

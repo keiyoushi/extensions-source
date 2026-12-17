@@ -25,7 +25,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class MHkami : KeiSource() {
-
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", getFilterList())

@@ -33,7 +33,6 @@ import org.jsoup.nodes.Document
 abstract class HentaiTnT :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {

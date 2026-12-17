@@ -21,7 +21,6 @@ import org.jsoup.parser.Parser
 
 @Source
 abstract class Kusowanka : KeiSource() {
-
     // Popular is the latest posts: the site's popular and top-rated lists are mostly videos and posts kept for members
     override val supportsLatest = false
 

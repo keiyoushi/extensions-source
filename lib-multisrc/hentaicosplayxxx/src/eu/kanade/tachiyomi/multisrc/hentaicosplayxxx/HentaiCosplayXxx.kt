@@ -26,7 +26,6 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 abstract class HentaiCosplayXxx : KeiSource() {
-
     private val dateCache = ConcurrentHashMap<String, String>()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = parseListing(client.get("$baseUrl/ranking/page/$page/", Fetch.DOCUMENT))

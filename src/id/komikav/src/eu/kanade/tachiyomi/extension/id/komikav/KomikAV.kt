@@ -32,7 +32,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class KomikAV : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(4)
 
     override suspend fun getPopularMangaList(page: Int) = mangaList("$baseUrl/popular/".toHttpUrl(), page)

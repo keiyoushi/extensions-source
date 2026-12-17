@@ -30,7 +30,6 @@ import java.io.IOException
 abstract class HentaiHand :
     KeiSource(),
     ConfigurableSource {
-
     abstract val chapters: Boolean
 
     protected open val hhLangId: List<Int> = emptyList()

@@ -29,7 +29,6 @@ class ImageInterceptor(
     // A new visit to the reader for a chapter, given the seed of the stale one
     private val renewSession: (chapterKey: String, staleSeed: String) -> ReaderSession?,
 ) : Interceptor {
-
     private val liveTokens = ConcurrentHashMap<String, LiveToken>()
 
     override fun intercept(chain: Interceptor.Chain): Response {

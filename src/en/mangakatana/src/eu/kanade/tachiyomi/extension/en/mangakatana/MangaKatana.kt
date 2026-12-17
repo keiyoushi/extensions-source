@@ -34,7 +34,6 @@ import kotlin.time.Duration.Companion.seconds
 abstract class MangaKatana :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     private val imageArrayNameRegex = Regex("""data-src['"],\s*(\w+)""")

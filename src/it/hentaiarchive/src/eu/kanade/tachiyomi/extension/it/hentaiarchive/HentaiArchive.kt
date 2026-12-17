@@ -22,7 +22,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class HentaiArchive : KeiSource() {
-
     override val supportsLatest = false
 
     // ============================== Popular ===============================

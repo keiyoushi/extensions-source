@@ -38,7 +38,6 @@ import org.jsoup.nodes.TextNode
 
 @Source
 abstract class CloudInsect : KeiSource() {
-
     private val siteLang: String
         get() = lang.replace("-", "")
 

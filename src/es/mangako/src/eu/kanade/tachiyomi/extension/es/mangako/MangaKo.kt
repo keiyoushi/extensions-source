@@ -25,7 +25,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class MangaKo : KeiSource() {
-
     // The API allows 300 requests per minute
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 5, period = 1.seconds) { it.host == API_URL.host }
 

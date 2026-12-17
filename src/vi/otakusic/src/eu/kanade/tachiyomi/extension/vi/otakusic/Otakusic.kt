@@ -30,7 +30,6 @@ import java.util.Locale
 
 @Source
 abstract class Otakusic : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
         rateLimit(3)
     }

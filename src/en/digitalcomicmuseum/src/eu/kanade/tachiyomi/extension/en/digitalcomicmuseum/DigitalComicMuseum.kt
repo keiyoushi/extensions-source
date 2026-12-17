@@ -17,7 +17,6 @@ import okhttp3.MultipartBody
 
 @Source
 abstract class DigitalComicMuseum : KeiSource() {
-
     // Latest
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {

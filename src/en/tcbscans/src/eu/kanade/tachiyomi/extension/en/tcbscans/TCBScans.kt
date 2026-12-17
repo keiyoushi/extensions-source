@@ -22,7 +22,6 @@ import java.io.File
 
 @Source
 abstract class TCBScans : KeiSource() {
-
     override val supportsLatest = false
 
     override fun OkHttpClient.Builder.configureClient() = addNetworkInterceptor { chain ->

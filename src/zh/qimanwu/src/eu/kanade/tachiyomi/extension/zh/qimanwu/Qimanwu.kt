@@ -30,7 +30,6 @@ import java.util.Locale
 
 @Source
 abstract class Qimanwu : MCCMSWeb() {
-
     override val config = MCCMSConfig(encryptedPageList = true)
 
     // The image host refuses requests without the site as Referer

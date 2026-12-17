@@ -15,7 +15,6 @@ import java.util.Locale
 
 @Source
 abstract class Mangapoi : ZManga() {
-
     override val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH)
 
     override val typeFilterValues = arrayOf(

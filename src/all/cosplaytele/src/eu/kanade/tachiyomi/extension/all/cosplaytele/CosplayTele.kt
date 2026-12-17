@@ -26,7 +26,6 @@ import java.util.Locale
 
 @Source
 abstract class CosplayTele : KeiSource() {
-
     private val popularPageLimit = 20
 
     // ========================= Popular =========================

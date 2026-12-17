@@ -21,7 +21,6 @@ import java.util.Locale
 
 @Source
 abstract class MangaKawaii : KeiSource() {
-
     // ============================== Popular ==============================
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/mangas".toHttpUrl().newBuilder()

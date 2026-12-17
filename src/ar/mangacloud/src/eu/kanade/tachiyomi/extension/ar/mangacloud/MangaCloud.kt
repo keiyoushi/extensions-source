@@ -18,7 +18,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class MangaCloud : KeiSource() {
-
     private val firestore = Firestore(PROJECT_ID, apiKey = API_KEY, client = { client }, headers = { headers })
 
     // Keyed by orderBy: Popular and Latest page independently

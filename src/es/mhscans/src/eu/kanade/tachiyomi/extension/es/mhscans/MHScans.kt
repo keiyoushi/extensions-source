@@ -29,7 +29,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class MHScans : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(1, 3.seconds) {
         it.host == baseUrl.toHttpUrl().host && !it.encodedPath.startsWith("/uploads/")
     }

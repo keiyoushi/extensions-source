@@ -10,7 +10,6 @@ import java.util.Locale
 import kotlin.time.Clock
 
 class SignInterceptor(private val apiHost: String) : Interceptor {
-
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
 

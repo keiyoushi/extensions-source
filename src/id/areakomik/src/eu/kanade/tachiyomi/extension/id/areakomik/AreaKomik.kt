@@ -23,8 +23,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class AreaKomik : KeiSource() {
-    override val altTitlesHeading = "Judul alternatif"
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(pageUrl(page, "komik-terpopuler").build())
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(pageUrl(page).build(), LATEST_SELECTOR)

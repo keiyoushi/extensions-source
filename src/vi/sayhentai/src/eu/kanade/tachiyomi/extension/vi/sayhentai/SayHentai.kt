@@ -15,7 +15,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class SayHentai : ManhwaZ() {
-
     override val mangaDetailsAuthorHeading = "Tác giả"
 
     override val mangaDetailsStatusHeading = "Trạng thái"

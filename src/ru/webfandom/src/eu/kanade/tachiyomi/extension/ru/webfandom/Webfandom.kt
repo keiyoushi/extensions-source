@@ -21,7 +21,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class Webfandom : KeiSource() {
-
     private val apiUrl get() = "https://${baseUrl.toHttpUrl().host}/api/v1"
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = requestCatalog(page, "-views")

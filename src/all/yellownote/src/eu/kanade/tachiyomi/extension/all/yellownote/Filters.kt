@@ -20,7 +20,6 @@ class CategorySelector(name: String, values: Array<CategoryOption>) : Filter.Sel
 }
 
 object Filters {
-
     fun createSortSelector(intl: Intl) = SortSelector(
         intl["filter.sort.title"],
         arrayOf(

@@ -34,8 +34,6 @@ import java.util.Locale
 
 @Source
 abstract class ZonaTmoOrgUnoriginal : KeiSource() {
-    override val altTitlesHeading = "Títulos alternativos"
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         rateLimit(2) { it.host == baseUrl.toHttpUrl().host }
     }

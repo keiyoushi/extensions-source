@@ -24,7 +24,6 @@ private val dateFormat = DateTimeFormatter.ofPattern("M/d/yyyy", Locale.ENGLISH)
 
 @Source
 abstract class OhJoySexToy : KeiSource() {
-
     // Browse
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {

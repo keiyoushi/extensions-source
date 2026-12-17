@@ -30,7 +30,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class LxMangaOrg : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
         rateLimit(5)
     }

@@ -32,8 +32,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class ArgosComics : KeiSource() {
-    override val altTitlesHeading = "Titulos alternativos"
-
     override fun OkHttpClient.Builder.configureClient() = readTimeout(2.minutes)
         .addInterceptor { chain ->
             val response = chain.proceed(chain.request())

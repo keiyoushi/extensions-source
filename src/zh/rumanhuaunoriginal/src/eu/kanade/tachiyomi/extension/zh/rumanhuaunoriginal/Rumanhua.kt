@@ -30,7 +30,6 @@ import java.time.format.DateTimeFormatter
 // The name and logo of 如漫画 (rumanhua.com, now rumanhua2.com) on another site with its own catalogue
 @Source
 abstract class Rumanhua : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getList("custom/top", page)
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getList("custom/update", page)

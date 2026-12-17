@@ -22,7 +22,6 @@ import java.util.Locale
 
 @Source
 abstract class Junmeitu : KeiSource() {
-
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ENGLISH)
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList("$baseUrl/beauty/index-$page.html")

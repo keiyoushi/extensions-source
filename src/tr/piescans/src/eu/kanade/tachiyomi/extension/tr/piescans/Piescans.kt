@@ -31,7 +31,6 @@ import java.util.Locale
 
 @Source
 abstract class Piescans : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         addInterceptor(ImageInterceptor())
     }

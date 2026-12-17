@@ -27,7 +27,6 @@ import java.util.Locale
 
 @Source
 abstract class KemonoCafe : KeiSource() {
-
     override val supportsLatest = false
 
     private val siteHost get() = baseUrl.toHttpUrl().host

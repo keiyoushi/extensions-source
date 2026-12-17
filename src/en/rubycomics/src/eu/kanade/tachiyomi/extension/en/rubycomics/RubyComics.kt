@@ -15,7 +15,6 @@ import org.jsoup.nodes.Document
 abstract class RubyComics :
     Madara(),
     ConfigurableSource {
-
     override val ajaxTemplate = "wp-manga/content/content-archive"
     override val chapterMode = ChapterMode.MangaAjax
     override val mangaDetailsSelectorDescription = "div.description-summary div.limit-html"

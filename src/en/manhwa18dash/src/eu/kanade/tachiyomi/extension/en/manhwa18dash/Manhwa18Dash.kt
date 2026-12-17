@@ -29,7 +29,6 @@ import java.util.Locale
 
 @Source
 abstract class Manhwa18Dash : KeiSource() {
-
     override val supportsFilterFetching = true
 
     override val supportsRelatedMangas = true

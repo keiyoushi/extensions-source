@@ -18,7 +18,6 @@ import java.util.Locale
 
 @Source
 abstract class DarkScience : KeiSource() {
-
     override val supportsLatest = false
 
     private fun initTheManga(manga: SManga): SManga = manga.apply {

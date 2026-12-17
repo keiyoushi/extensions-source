@@ -42,7 +42,6 @@ import kotlin.time.Duration.Companion.minutes
 abstract class Pam :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy {
         if (contains(OLD_HIDE_PREMIUM_PREF)) edit().remove(OLD_HIDE_PREMIUM_PREF).apply()
     }

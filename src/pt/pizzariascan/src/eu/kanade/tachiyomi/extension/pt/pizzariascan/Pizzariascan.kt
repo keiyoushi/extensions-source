@@ -7,7 +7,6 @@ import java.util.Locale
 
 @Source
 abstract class Pizzariascan : MangaWork() {
-
     override val seriesPath = "todas-as-obras"
 
     override fun getOrderFilterOptions() = orderFilterOptions

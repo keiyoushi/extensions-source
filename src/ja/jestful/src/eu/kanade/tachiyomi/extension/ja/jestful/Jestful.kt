@@ -26,8 +26,6 @@ import java.util.Locale
 
 @Source
 abstract class Jestful : KeiSource() {
-    override val altTitlesHeading = "Associated Name(s)"
-
     // ================================= Browse ================================
     private fun listUrl(page: Int, sort: String) = "$baseUrl/manga-list.html?page=$page&sort=$sort&sort_type=DESC"
 

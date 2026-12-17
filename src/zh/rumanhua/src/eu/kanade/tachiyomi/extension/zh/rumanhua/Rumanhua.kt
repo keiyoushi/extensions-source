@@ -5,6 +5,5 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class Rumanhua : MMLook() {
-
     override val useLegacyMangaUrl = true
 }

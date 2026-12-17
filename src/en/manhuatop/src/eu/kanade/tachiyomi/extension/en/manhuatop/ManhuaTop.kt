@@ -28,7 +28,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class ManhuaTop : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(4) { it.encodedPath.startsWith("/api/") }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("trending-week")))

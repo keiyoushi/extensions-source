@@ -25,7 +25,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class BocchiManga : KeiSource() {
-
     override val supportsLatest = false
 
     override val supportsFilterFetching = true

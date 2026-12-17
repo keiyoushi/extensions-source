@@ -10,7 +10,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class Panomic : Koi() {
-
     override val mangaPath = "truyen"
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3)

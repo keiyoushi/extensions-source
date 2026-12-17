@@ -16,7 +16,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class ZealPlane : KeiSource() {
-
     private val apiUrl get() = baseUrl.replace("://www.", "://api.") + "/api"
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = series().sortedByDescending { it.views }.toMangasPage()

@@ -17,7 +17,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class PornComix : KeiSource() {
-
     override val supportsLatest = false
 
     // ======================== Popular ========================

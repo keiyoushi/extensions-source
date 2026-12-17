@@ -28,7 +28,6 @@ import kotlin.time.Instant
 abstract class TaddyInk :
     KeiSource(),
     ConfigurableSource {
-
     private val taddyLang = ""
 
     override val supportsLatest = false

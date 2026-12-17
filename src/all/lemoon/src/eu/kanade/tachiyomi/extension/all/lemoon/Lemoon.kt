@@ -21,7 +21,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class Lemoon : KeiSource() {
-
     private val apiHeaders: Headers
         get() = headersBuilder()
             .set("app-name-code", "lemoon-web")

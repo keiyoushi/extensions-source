@@ -69,7 +69,6 @@ class HeanCmsSeriesDto(
     @SerialName("release_year") private val releaseYear: String? = null,
     private val badge: String? = null,
 ) {
-
     // Badge text is free-form ("DOUJINSHI", "Doujinhsi", "DOUJIN")
     fun format(): String {
         val badge = badge?.trim()?.lowercase().orEmpty()

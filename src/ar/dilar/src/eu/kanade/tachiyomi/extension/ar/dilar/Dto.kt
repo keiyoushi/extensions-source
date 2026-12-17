@@ -34,7 +34,6 @@ class SeriesDto(
     @SerialName("translation_status") private val translationStatus: String? = null,
     private val seriesType: SeriesTypeDto? = null,
 ) {
-
     fun isNovel() = seriesType?.title == "رواية"
 
     context(source: Dilar)

@@ -28,7 +28,6 @@ import java.time.temporal.ChronoUnit
 
 @Source
 abstract class Mangarawbest : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(page, "", "-views", STATUS_ALL)
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(page, "", "-updated_at", STATUS_ALL)

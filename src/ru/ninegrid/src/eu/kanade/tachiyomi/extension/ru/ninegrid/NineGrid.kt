@@ -26,7 +26,6 @@ import kotlin.time.Instant
 abstract class NineGrid :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences = getPreferences()
 
     private val apiKey: String

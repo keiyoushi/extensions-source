@@ -30,7 +30,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class Acgn : KeiSource() {
-
     override val supportsLatest = false
 
     override val supportsRelatedMangas = true

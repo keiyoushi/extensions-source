@@ -29,7 +29,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class Mangabay : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         addInterceptor(DleGuardResolver.interceptor(baseUrl))
         addInterceptor { chain ->

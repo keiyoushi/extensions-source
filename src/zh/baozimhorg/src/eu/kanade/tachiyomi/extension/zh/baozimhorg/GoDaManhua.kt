@@ -15,7 +15,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class GoDaManhua : GoDa() {
-
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(
         Interceptor { chain ->
             val response = chain.proceed(chain.request())

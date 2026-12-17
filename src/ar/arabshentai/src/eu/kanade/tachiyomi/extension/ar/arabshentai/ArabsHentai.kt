@@ -28,8 +28,6 @@ import java.util.Locale
 
 @Source
 abstract class ArabsHentai : KeiSource() {
-    override val altTitlesHeading = "أسماء أُخرى"
-
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ROOT)
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2)

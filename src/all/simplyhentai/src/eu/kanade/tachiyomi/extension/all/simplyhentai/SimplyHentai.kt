@@ -26,7 +26,6 @@ import kotlin.time.Instant
 abstract class SimplyHentai :
     KeiSource(),
     ConfigurableSource {
-
     private val langName: String
         get() = when (lang) {
             "en" -> "english"

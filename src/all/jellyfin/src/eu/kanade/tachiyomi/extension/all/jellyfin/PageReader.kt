@@ -33,7 +33,6 @@ class PageReader(
     private val cacheDir: File,
     private val download: (id: String, target: File) -> Unit,
 ) : Interceptor {
-
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val fragment = request.url.fragment ?: return chain.proceed(request)

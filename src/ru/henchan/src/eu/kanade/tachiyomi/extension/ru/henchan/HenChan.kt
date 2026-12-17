@@ -23,7 +23,6 @@ import java.util.Locale
 
 @Source
 abstract class HenChan : MultiChan() {
-
     override val siteDomains = listOf("hentaichan.live", "h-chan.me")
 
     override fun popularMangaUrl(page: Int) = "$baseUrl/manga/newest&n=favdesc?offset=${20 * (page - 1)}"

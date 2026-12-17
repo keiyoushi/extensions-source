@@ -30,7 +30,6 @@ import java.util.concurrent.ConcurrentHashMap
 
 @Source
 abstract class QtoonUnoriginal : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == baseUrl.toHttpUrl().host }
 
     // The site page each listing page starts from: see getListing

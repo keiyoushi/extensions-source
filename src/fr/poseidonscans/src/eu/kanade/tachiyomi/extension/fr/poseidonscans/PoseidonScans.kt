@@ -32,7 +32,6 @@ import java.util.Locale
 abstract class PoseidonScans :
     KeiSource(),
     ConfigurableSource {
-
     val rscHeaders: Headers get() = headers.newBuilder().add("RSC", "1").build()
 
     private val preferences: SharedPreferences by getPreferencesLazy()

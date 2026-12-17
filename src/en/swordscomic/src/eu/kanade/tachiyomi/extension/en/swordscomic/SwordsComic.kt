@@ -20,7 +20,6 @@ import java.util.Locale
 
 @Source
 abstract class SwordsComic : KeiSource() {
-
     override val supportsLatest = false
     override fun OkHttpClient.Builder.configureClient() = apply {
         addInterceptor(TextInterceptor())

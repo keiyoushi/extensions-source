@@ -38,7 +38,6 @@ import org.jsoup.nodes.Element
 abstract class Mangastash :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(5)

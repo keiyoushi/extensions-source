@@ -13,7 +13,6 @@ import java.io.IOException
 
 /** Puts back the tiles of "drm" pages; the page's decrypted scramble seed comes in the URL fragment. */
 class ScrambleInterceptor : Interceptor {
-
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val seed = request.url.fragment ?: return chain.proceed(request)

@@ -15,7 +15,6 @@ import keiyoushi.utils.getPreferencesLazy
 
 @Source
 abstract class OOTS : KeiSource() {
-
     override val supportsLatest = false
     private val preferences by getPreferencesLazy()
 

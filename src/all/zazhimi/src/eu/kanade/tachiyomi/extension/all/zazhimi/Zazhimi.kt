@@ -27,7 +27,6 @@ import java.nio.charset.Charset
 
 @Source
 abstract class Zazhimi : KeiSource() {
-
     private val domain get() = baseUrl.toHttpUrl().topPrivateDomain()
 
     private val apiUrl get() = "https://android2026.$domain/api"

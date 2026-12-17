@@ -26,7 +26,6 @@ import org.jsoup.Jsoup
 
 @Source
 abstract class MangaOrigin : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList())

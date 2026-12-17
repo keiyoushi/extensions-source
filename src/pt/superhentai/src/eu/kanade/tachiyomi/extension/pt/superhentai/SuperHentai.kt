@@ -28,7 +28,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class SuperHentai : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = mangaListParse(client.get(listUrl("", page), Fetch.DOCUMENT).asJsoup())

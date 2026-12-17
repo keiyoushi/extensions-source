@@ -20,7 +20,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class Zerobyw : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> = listOf(client.get(LATEST_DOMAIN_URL, Fetch.DOCUMENT).body.string())

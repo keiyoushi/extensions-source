@@ -20,7 +20,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class RawINU : FMReader() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::ddosChallengeInterceptor)
         .addCookie("smartlink_shown" to "1")
         .rateLimit(2) { it.host == baseUrl.toHttpUrl().host }

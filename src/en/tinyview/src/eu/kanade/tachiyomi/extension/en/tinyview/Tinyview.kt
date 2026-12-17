@@ -19,7 +19,6 @@ import kotlin.time.Clock
 
 @Source
 abstract class Tinyview : KeiSource() {
-
     // The site's feeds come from its API, which needs a Firebase token: only its directory of series is public
     override val supportsLatest = false
 

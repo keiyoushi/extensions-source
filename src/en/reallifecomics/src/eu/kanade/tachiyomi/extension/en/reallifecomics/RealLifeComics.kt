@@ -21,7 +21,6 @@ import java.util.Locale
 
 @Source
 abstract class RealLifeComics : KeiSource() {
-
     override val supportsLatest = false
 
     private val dateFormat = DateTimeFormatter.ofPattern("MMMM yyyy d", Locale.US)

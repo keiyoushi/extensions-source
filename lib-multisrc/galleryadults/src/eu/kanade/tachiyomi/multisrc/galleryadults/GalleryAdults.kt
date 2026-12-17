@@ -42,7 +42,6 @@ import java.time.format.DateTimeFormatter
 abstract class GalleryAdults :
     KeiSource(),
     ConfigurableSource {
-
     protected open val mangaLang: String = LANGUAGE_MULTI
 
     protected open val dateFormat: DateTimeFormatter? = null

@@ -20,7 +20,6 @@ internal class AnubisInterceptor(
     private val baseUrl: HttpUrl,
     private val sourceHeaders: () -> Headers,
 ) : Interceptor {
-
     private var passedAt = Instant.DISTANT_PAST
 
     override fun intercept(chain: Interceptor.Chain): Response {

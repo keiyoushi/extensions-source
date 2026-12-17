@@ -39,7 +39,6 @@ import kotlin.time.Duration.Companion.seconds
  */
 @Source
 abstract class HentaiIta : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 2, period = 1.seconds)
 
     override fun getHomeUrl(): String = "$baseUrl/it/"

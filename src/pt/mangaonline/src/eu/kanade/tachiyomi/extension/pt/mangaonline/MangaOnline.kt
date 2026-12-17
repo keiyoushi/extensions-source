@@ -24,7 +24,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class MangaOnline : KeiSource() {
-
     // WordPress builds the pages on each request, the images are static files
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3, 1.seconds) { !it.encodedPath.startsWith("/wp-content/") }
 

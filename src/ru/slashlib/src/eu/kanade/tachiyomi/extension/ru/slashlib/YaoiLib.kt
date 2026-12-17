@@ -5,6 +5,5 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class YaoiLib : LibGroup() {
-
     override val siteId: Int = 2 // Important in api calls
 }

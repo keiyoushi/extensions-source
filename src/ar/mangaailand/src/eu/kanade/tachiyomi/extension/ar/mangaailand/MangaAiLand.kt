@@ -6,7 +6,6 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class MangaAiLand : ZeistManga() {
-
     override val hasFilters = true
     override val hasLanguageFilter = false
 

@@ -44,7 +44,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class DCUniverseInfinite : KeiSource() {
-
     private val apiUrl get() = "$baseUrl/api"
     private val apiHost get() = baseUrl.toHttpUrl().host
 

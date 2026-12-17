@@ -25,7 +25,6 @@ import kotlin.time.Duration.Companion.minutes
 
 @Source
 abstract class EchoManga : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         addInterceptor(::base64ImageInterceptor)
     }
@@ -226,7 +225,6 @@ abstract class EchoManga : KeiSource() {
                 window.$interfaceName.postMessage(message);
 
             const getBlockReason = () => {
-
                 if (document.querySelector(
                     '[role="dialog"][aria-labelledby="gate-modal-title"]'
                 )) {

@@ -12,7 +12,6 @@ internal val newlineRegex = """\R""".toRegex(RegexOption.IGNORE_CASE)
 
 @Suppress("NOTHING_TO_INLINE")
 object ProjectSukiFilters {
-
     internal sealed interface ProjectSukiFilter {
         fun HttpUrl.Builder.applyFilter()
         val headers: List<Filter.Header> get() = emptyList()

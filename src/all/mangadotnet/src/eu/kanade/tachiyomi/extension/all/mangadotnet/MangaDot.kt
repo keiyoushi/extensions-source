@@ -56,7 +56,6 @@ import kotlin.time.Instant
 abstract class MangaDot :
     KeiSource(),
     ConfigurableSource {
-
     // =============================== Setup ===============================
     private val preferences: SharedPreferences = getPreferences {
         val oldChapterKey = "pref_fetch_volume"

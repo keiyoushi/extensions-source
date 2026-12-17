@@ -21,7 +21,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class DBNewHope : KeiSource() {
-
     private data class LangEntry(
         val title: String,
         val listPath: String,

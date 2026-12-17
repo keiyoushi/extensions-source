@@ -25,7 +25,6 @@ import java.util.Locale
 
 @Source
 abstract class MonoManga : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2)
 
     private val rscHeaders: Headers

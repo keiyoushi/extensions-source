@@ -40,7 +40,6 @@ import java.util.Locale
 abstract class Manwa :
     KeiSource(),
     ConfigurableSource {
-
     private val rewriteOctetStream: Interceptor = Interceptor { chain ->
         val originalResponse: Response = chain.proceed(chain.request())
         if (originalResponse.request.url.toString().endsWith("?v=20220724")) {

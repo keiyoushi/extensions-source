@@ -32,7 +32,6 @@ import org.jsoup.nodes.Element
 abstract class AethonWebcomics :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsFilterFetching = true
 
     private val preferences by getPreferencesLazy()

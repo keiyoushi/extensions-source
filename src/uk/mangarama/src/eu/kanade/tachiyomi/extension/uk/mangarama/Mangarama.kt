@@ -32,7 +32,6 @@ import java.time.format.DateTimeFormatter
 abstract class Mangarama :
     Madara(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     override val chapterMode = ChapterMode.MangaAjax

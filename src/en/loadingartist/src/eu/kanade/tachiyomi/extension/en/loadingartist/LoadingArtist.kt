@@ -19,7 +19,6 @@ import java.util.Locale
 
 @Source
 abstract class LoadingArtist : KeiSource() {
-
     override val supportsLatest = false
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ENGLISH)
 

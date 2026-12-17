@@ -13,7 +13,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Cocomic : Madara() {
-
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(::wwwrootImageFallback)
         .rateLimit(1, 2.seconds) { it.host == baseUrl.toHttpUrl().host && !it.encodedPath.startsWith("/wp-content/uploads/") && !it.encodedPath.startsWith("$WWWROOT/") }
 

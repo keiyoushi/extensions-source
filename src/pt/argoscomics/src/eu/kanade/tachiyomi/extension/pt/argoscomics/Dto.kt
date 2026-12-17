@@ -68,7 +68,6 @@ class MangaDetailsDto(
     private val authors: List<Value> = emptyList(),
     val isUpcoming: Boolean? = null,
 ) {
-
     fun toSManga() = SManga.create().apply {
         this.title = this@MangaDetailsDto.title
         this.thumbnailUrl = this@MangaDetailsDto.thumbnail

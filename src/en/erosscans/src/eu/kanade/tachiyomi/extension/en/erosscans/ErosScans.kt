@@ -7,6 +7,5 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class ErosScans : MangaThemesia() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3)
 }

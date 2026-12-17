@@ -22,7 +22,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class AhriGallery : KeiSource() {
-
     // The site keeps its language filter in a cookie
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addCookie("lang_filter" to siteLanguage)
 

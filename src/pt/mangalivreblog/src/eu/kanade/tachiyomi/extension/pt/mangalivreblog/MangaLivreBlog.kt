@@ -24,7 +24,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class MangaLivreBlog : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2, 1.seconds)
 
     // ============================== Popular ================================

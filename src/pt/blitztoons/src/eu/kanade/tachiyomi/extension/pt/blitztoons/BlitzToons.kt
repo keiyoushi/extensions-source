@@ -28,7 +28,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class BlitzToons : KeiSource() {
-
     override val supportsFilterFetching = true
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(catalogUrl("populares", page))

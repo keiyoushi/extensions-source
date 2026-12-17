@@ -27,7 +27,6 @@ import org.jsoup.nodes.Element
 abstract class Gensura :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     private val advSearchURL get() = "$baseUrl/advanced-search"

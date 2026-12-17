@@ -30,7 +30,6 @@ import java.util.Locale
 
 @Source
 abstract class DongManga : KeiSource() {
-
     private val xhrHeaders get() = headersBuilder().set("X-Requested-With", "XMLHttpRequest").build()
 
     override val supportsFilterFetching = true

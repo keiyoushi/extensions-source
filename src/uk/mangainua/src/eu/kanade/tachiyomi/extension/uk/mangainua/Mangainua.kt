@@ -37,7 +37,6 @@ import java.util.Calendar
 abstract class Mangainua :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy {
         if (contains("site_hidden_tags_search")) {
             edit().remove("site_hidden_tags_search").apply()

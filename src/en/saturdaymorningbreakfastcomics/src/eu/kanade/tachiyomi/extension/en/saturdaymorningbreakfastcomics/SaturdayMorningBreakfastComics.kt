@@ -28,7 +28,6 @@ import java.util.Locale
  */
 @Source
 abstract class SaturdayMorningBreakfastComics : KeiSource() {
-
     override val supportsLatest = false
 
     override fun OkHttpClient.Builder.configureClient() = apply {

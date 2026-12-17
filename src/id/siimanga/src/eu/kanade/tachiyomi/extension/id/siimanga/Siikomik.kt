@@ -36,7 +36,6 @@ import kotlin.time.Instant
 abstract class Siikomik :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsFilterFetching = true
 
     private val preferences by getPreferencesLazy()

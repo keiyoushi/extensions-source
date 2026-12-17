@@ -22,7 +22,6 @@ import java.util.Locale
 
 @Source
 abstract class KuraManga : KeiSource() {
-
     // ============================== Popular ===============================
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()

@@ -34,7 +34,6 @@ import org.jsoup.nodes.Document
 abstract class WebtoonClub :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("popular"), RatingFilter(preferences.rating)))

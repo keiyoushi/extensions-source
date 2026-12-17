@@ -17,7 +17,6 @@ import kotlin.time.Clock
 
 /** The site reader's ECDH P-256 channel: page request proofs and image key unwrapping. */
 internal class ReaderChannel {
-
     private val keyPair = KeyPairGenerator.getInstance("EC").run {
         initialize(ECGenParameterSpec("secp256r1"))
         generateKeyPair()

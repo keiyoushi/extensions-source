@@ -17,7 +17,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class Schlockmercenary : KeiSource() {
-
     override val supportsLatest = false
 
     // Books

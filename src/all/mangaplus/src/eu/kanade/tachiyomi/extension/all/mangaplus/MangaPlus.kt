@@ -39,7 +39,6 @@ import java.util.UUID
 abstract class MangaPlus :
     KeiSource(),
     ConfigurableSource {
-
     private val internalLangName: String
         get() = when (lang) {
             "en" -> "eng"

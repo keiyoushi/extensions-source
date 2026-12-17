@@ -18,7 +18,6 @@ import java.time.ZoneId
 
 @Source
 abstract class NetTruyenViet : WPComics() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(5)
 
     override val dateZone: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")

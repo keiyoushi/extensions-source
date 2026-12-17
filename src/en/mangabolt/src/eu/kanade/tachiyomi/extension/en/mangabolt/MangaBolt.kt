@@ -21,7 +21,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class MangaBolt : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(page, "", emptyList())
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(page, "", listOf("sort" to "updated"))

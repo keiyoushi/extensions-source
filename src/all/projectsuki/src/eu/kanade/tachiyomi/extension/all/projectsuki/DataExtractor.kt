@@ -105,7 +105,6 @@ internal fun <E> Iterable<E>.switchingPoints(predicate: (E) -> Boolean): List<Sw
 
 @Suppress("MemberVisibilityCanBePrivate")
 class DataExtractor(val extractionElement: Element) {
-
     private val url: HttpUrl = extractionElement.ownerDocument()?.location()?.toHttpUrlOrNull() ?: reportErrorToUser {
         buildString {
             append("DataExtractor class requires an \"extractionElement\" element ")
@@ -193,7 +192,6 @@ class DataExtractor(val extractionElement: Element) {
 
     @Suppress("RegExpUnnecessaryNonCapturingGroup")
     sealed class BookDetail {
-
         open fun tryFind(extractor: DataExtractor): Collection<Element> = emptyList()
 
         abstract val regex: Regex
@@ -416,7 +414,6 @@ class DataExtractor(val extractionElement: Element) {
     }
 
     sealed class ChaptersTableColumnDataType(val required: Boolean) {
-
         abstract fun isRepresentedBy(from: String): Boolean
 
         object Chapter : ChaptersTableColumnDataType(required = true) {

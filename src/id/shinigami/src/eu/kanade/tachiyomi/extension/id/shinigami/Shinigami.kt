@@ -31,8 +31,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class Shinigami : KeiSource() {
-    override val altTitlesHeading = "Alternative Title(s)"
-
     private val apiUrl = "https://api.shinigami.io"
     private val siteDomain get() = baseUrl.toHttpUrl().host.substringAfter(".")
 

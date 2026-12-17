@@ -18,7 +18,6 @@ open class CheckBoxFilter(
     values.map { CheckBoxItem(it.first, it.second) },
 ),
     UrlPartFilter {
-
     override fun addFilterToUrl(url: StringBuilder): Boolean {
         val checked = state.filter { it.state }
         if (checked.isEmpty()) return false
@@ -44,7 +43,6 @@ class PublisherFilter(values: List<Pair<String, Int>>) :
         },
     ),
     UrlPartFilter {
-
     override fun addFilterToUrl(url: StringBuilder): Boolean {
         val selected = state.flatMap { child ->
             child.state.filter { it.state }.map { it.value }
@@ -68,7 +66,6 @@ class YearFilter :
         ),
     ),
     UrlPartFilter {
-
     override fun addFilterToUrl(url: StringBuilder): Boolean {
         var applied = false
         val currentYear = Calendar.getInstance().get(Calendar.YEAR)

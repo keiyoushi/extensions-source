@@ -44,7 +44,6 @@ import kotlin.time.TimeSource
 abstract class DoroToons :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     override val supportsFilterFetching = true

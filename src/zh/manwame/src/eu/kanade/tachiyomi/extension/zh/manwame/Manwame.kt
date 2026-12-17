@@ -35,7 +35,6 @@ import kotlin.time.Duration.Companion.minutes
 
 @Source
 abstract class Manwame : KeiSource() {
-
     override val supportsFilterFetching = true
 
     override fun OkHttpClient.Builder.configureClient() = apply {

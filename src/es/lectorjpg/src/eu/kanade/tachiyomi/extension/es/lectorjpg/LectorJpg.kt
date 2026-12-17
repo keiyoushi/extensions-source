@@ -31,7 +31,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class LectorJpg : KeiSource() {
-
     private val apiUrl = "https://api.visorjpg.lat"
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3, 1.seconds) {

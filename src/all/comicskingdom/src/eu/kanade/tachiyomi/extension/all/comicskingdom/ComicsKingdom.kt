@@ -30,7 +30,6 @@ import kotlin.math.roundToInt
 abstract class ComicsKingdom :
     KeiSource(),
     ConfigurableSource {
-
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT)
     private val compactChapterCountRegex = Regex("\"totalItems\":(\\d+)")
     private val thumbnailUrlRegex = Regex("thumbnailUrl\":\"(\\S+)\",\"dateP")

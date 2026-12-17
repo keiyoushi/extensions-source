@@ -42,7 +42,6 @@ import kotlin.time.Clock
 abstract class Toptoon :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsFilterFetching = true
 
     private val preferences by getPreferencesLazy()

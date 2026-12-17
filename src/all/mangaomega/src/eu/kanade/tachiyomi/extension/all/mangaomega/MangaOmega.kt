@@ -41,7 +41,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class MangaOmega : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 4, period = 1.seconds)
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(

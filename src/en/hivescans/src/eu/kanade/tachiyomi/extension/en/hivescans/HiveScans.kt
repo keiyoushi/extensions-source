@@ -8,7 +8,6 @@ import okhttp3.Request
 
 @Source
 abstract class HiveScans : Iken() {
-
     override fun getImageRequest(page: Page): Request = Request.Builder()
         .url(page.imageUrl!!)
         .headers(headers)

@@ -24,7 +24,6 @@ import org.jsoup.parser.Parser
 
 @Source
 abstract class Longjinman : KeiSource() {
-
     // Every page lists the site's backup domains in its footer
     override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         .select("#friendlink a[href^=https://]")

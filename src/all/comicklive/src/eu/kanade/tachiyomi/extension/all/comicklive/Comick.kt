@@ -38,7 +38,6 @@ import kotlin.time.Instant
 abstract class Comick :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences = getPreferences()
 
     override fun OkHttpClient.Builder.configureClient() = apply {

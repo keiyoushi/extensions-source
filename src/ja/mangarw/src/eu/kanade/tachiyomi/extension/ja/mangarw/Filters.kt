@@ -13,7 +13,6 @@ internal open class UriPartFilter(
     private val vals: Array<Pair<String, String>>,
 ) : Filter.Select<String>(displayName, vals.map { it.first }.toTypedArray()),
     QueryFilter {
-
     override fun applyTo(builder: HttpUrl.Builder) {
         val value = vals[state].second
         if (value.isNotEmpty()) builder.addQueryParameter(queryParam, value)
@@ -57,7 +56,6 @@ internal class TypeFilter :
 internal class AdultFilter :
     Filter.CheckBox("18+ コンテンツ"),
     QueryFilter {
-
     override fun applyTo(builder: HttpUrl.Builder) {
         if (state) builder.addQueryParameter("isAdult", "true")
     }

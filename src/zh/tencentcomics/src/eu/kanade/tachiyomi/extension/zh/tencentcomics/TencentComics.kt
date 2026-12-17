@@ -27,7 +27,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class TencentComics : KeiSource() {
-
     private val desktopUrl = "https://ac.qq.com"
 
     override fun Headers.Builder.configureHeaders(): Headers.Builder = setDesktopUserAgent()

@@ -24,7 +24,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class IniOtaku : ZeistManga() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3) { it.host == baseUrl.toHttpUrl().host }
 
     override val popularMangaSelector = "div.PopularPosts div.grid > article"

@@ -39,7 +39,6 @@ import java.util.Locale
 abstract class NovelCool :
     KeiSource(),
     ConfigurableSource {
-
     private val siteLang: String get() = if (lang == "pt-BR") "br" else lang
 
     private val apiUrl = "https://api.novelcool.com"

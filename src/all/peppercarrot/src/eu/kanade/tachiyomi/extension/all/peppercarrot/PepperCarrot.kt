@@ -31,7 +31,6 @@ import java.util.concurrent.TimeUnit
 abstract class PepperCarrot :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsLatest = false
 
     private val preferences by getPreferencesLazy()

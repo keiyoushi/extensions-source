@@ -22,7 +22,6 @@ import java.io.IOException
  * through the URL fragment (never sent to the server) as `#scramble=<lang>,<stripHeight>,<salt>`.
  */
 class ScrambleInterceptor : Interceptor {
-
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
 

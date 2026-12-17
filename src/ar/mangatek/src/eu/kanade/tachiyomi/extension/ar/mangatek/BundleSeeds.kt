@@ -13,7 +13,6 @@ import keiyoushi.utils.sha256
 // The WASM module is a concatenation too; its hash checks the decoding and that the algorithm
 // the port implements is still the one the bundle uses.
 object BundleSeeds {
-
     class Seeds(val proofSalt: String, val readerSeed: String)
 
     fun extract(js: String): Seeds = Bundle(js).seeds()

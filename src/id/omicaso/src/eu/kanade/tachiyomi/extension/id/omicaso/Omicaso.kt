@@ -26,7 +26,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class Omicaso : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val catalog = client.get("$baseUrl/api/manga.php?page=1&limit=1&mode=all", Fetch.XHR).parseAs<CatalogDto>()
         return MangasPage(catalog.sections.trending.all.map { it.toSManga() }, false)

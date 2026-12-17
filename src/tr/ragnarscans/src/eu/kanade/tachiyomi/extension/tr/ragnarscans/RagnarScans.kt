@@ -5,7 +5,6 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class RagnarScans : InitManga() {
-
     override val mangaUrlDirectory = "manga"
 
     override val popularUrlSlug = "webtoon-siralamasi"

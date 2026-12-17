@@ -7,7 +7,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class MaidSamaMangaOnline : SoloManga() {
-
     override val mangaTitle = "Maid Sama"
 
     private val specialRegex = Regex("""Oneshot Special (\d+)""")

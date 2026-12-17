@@ -29,7 +29,6 @@ import org.jsoup.nodes.Element
 abstract class Kensscan :
     MadaraNoAjax(),
     ConfigurableSource {
-
     private val preferences = getPreferences()
 
     override val altTitlesHeading get() = intl["alt_names_heading"].removeSuffix(":")

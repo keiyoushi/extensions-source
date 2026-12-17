@@ -18,7 +18,6 @@ private const val SORT_POPULARITY = 3
 
 @Source
 abstract class MLBBLore : KeiSource() {
-
     private val apiUrl = "https://api.mobilelegends.com"
     private val pageSize = 5
 

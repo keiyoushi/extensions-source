@@ -28,7 +28,6 @@ import java.util.Locale
 abstract class DassouScan :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     private val hidePremium: Boolean

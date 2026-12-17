@@ -25,7 +25,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class YiqiqiManhua : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         // The view ranking (漫畫觀看排行) is only in the sidebar of the post pages
         val newestPostUrl = restUrl("/wp/v2/posts")

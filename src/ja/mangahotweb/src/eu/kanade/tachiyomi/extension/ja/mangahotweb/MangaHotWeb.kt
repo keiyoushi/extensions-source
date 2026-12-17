@@ -29,7 +29,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class MangaHotWeb : KeiSource() {
-
     override val supportsLatest = false
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(ImageInterceptor())

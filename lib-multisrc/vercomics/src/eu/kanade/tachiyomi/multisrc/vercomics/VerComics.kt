@@ -18,7 +18,6 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
 abstract class VerComics : KeiSource() {
-
     override val supportsLatest: Boolean = false
 
     protected open val urlSuffix = ""

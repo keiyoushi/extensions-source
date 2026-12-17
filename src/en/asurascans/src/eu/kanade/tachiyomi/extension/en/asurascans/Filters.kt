@@ -122,7 +122,6 @@ open class UriSortFilter(
     ),
 ),
     UriFilter {
-
     override fun addToUri(builder: HttpUrl.Builder) {
         val state = state ?: return
 

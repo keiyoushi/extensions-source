@@ -15,7 +15,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class ElanSchool : KeiSource() {
-
     override val supportsLatest = false
     private fun mangaInfo(page: Int) = SManga.create().apply {
         url = "/chapters/?dps_paged=$page"

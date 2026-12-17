@@ -28,7 +28,6 @@ import org.jsoup.select.Evaluator
 import kotlin.time.Duration.Companion.milliseconds
 
 abstract class MCCMSWeb : KeiSource() {
-
     protected open val config: MCCMSConfig = MCCMSConfig()
 
     init {

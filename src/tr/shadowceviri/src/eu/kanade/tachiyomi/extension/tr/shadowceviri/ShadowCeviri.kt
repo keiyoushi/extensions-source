@@ -5,7 +5,6 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class ShadowCeviri : ZeistManga() {
-
     // Popular
     override val popularMangaSelector = ".PopularPosts article"
     override val popularMangaSelectorTitle = ".post-title a"

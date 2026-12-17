@@ -32,7 +32,6 @@ import org.jsoup.select.Evaluator
 abstract class Mangabz :
     MangabzTheme(),
     ConfigurableSource {
-
     private val mirror: Mirror
         get() = when (baseUrl.toHttpUrl().host) {
             "mangabz.com" -> Mirror("mangabz.com", "bz/", "mangabz_lang")

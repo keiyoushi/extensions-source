@@ -27,7 +27,6 @@ import kotlin.time.Duration.Companion.seconds
 abstract class Tailspace :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 5, period = 1.seconds)

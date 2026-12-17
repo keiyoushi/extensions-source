@@ -20,7 +20,6 @@ import okhttp3.Response
 
 /** MangAdventure base source. */
 abstract class MangAdventure : KeiSource() {
-
     /** The site's manga categories. */
     protected open val categories = DEFAULT_CATEGORIES
 

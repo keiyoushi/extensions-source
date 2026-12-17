@@ -20,7 +20,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Response
 
 abstract class FansubsCat : KeiSource() {
-
     protected open val apiBaseUrl: String
         get() = baseUrl.replace("https://manga.", "https://api.")
 
@@ -236,7 +235,6 @@ abstract class FansubsCat : KeiSource() {
     private class MangaTypeFilter(collection: String, mangaTypes: List<MangaType>) :
         Filter.Group<MangaType>(collection, mangaTypes),
         UrlQueryFilter {
-
         override fun addQueryParameter(url: HttpUrl.Builder) {
             var oneShotSelected = false
             var serializedSelected = false
@@ -260,7 +258,6 @@ abstract class FansubsCat : KeiSource() {
     private class StateFilter(collection: String, states: List<State>) :
         Filter.Group<State>(collection, states),
         UrlQueryFilter {
-
         override fun addQueryParameter(url: HttpUrl.Builder) {
             state.forEach { state ->
                 if (state.state) {
@@ -273,7 +270,6 @@ abstract class FansubsCat : KeiSource() {
     private class DemographyFilter(collection: String, demographies: List<Demography>) :
         Filter.Group<Demography>(collection, demographies),
         UrlQueryFilter {
-
         override fun addQueryParameter(url: HttpUrl.Builder) {
             state.forEach { demography ->
                 if (demography.state) {
@@ -286,7 +282,6 @@ abstract class FansubsCat : KeiSource() {
     private class GenreTagFilter(collection: String, tags: List<Tag>) :
         Filter.Group<Tag>(collection, tags),
         UrlQueryFilter {
-
         override fun addQueryParameter(url: HttpUrl.Builder) {
             state.forEach { tag ->
                 if (tag.isIncluded()) {
@@ -301,7 +296,6 @@ abstract class FansubsCat : KeiSource() {
     private class ThemeTagFilter(collection: String, tags: List<Tag>) :
         Filter.Group<Tag>(collection, tags),
         UrlQueryFilter {
-
         override fun addQueryParameter(url: HttpUrl.Builder) {
             state.forEach { tag ->
                 if (tag.isIncluded()) {

@@ -82,8 +82,6 @@ import kotlin.time.TimeSource
 abstract class Procomic :
     KeiSource(),
     ConfigurableSource {
-    override val altTitlesHeading = "عناوين بديلة"
-
     private val preferences by getPreferencesLazy {
         // The device keys of the app-API versions.
         edit().remove("device_id").remove("device_key").remove("device_public_key").remove("attest_at").apply()

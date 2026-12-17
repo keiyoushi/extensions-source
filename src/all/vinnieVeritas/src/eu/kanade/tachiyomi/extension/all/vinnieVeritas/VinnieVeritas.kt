@@ -14,7 +14,6 @@ import keiyoushi.utils.asJsoup
 
 @Source
 abstract class VinnieVeritas : KeiSource() {
-
     override val supportsLatest = false
     companion object {
         private val ONCLICK_REGEX = Regex("""changeToComic\("(.+?)"\)""")

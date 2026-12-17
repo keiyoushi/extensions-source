@@ -25,7 +25,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 abstract class Manga18 : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = popularMangaParse(client.get("$baseUrl/list-manga/$page?order_by=views", Fetch.DOCUMENT).asJsoup())
 
     protected open fun popularMangaParse(document: Document): MangasPage {

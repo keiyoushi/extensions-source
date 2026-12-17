@@ -7,7 +7,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class DojingNet : MangaThemesia() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(4)
 
     override val hasProjectPage = true

@@ -24,7 +24,6 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
 abstract class HentaiThai : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(LayerInterceptor())
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = if (page == 1) {

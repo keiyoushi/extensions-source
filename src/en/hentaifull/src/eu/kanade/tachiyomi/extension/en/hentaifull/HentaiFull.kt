@@ -30,7 +30,6 @@ import java.util.Locale
 
 @Source
 abstract class HentaiFull : KeiSource() {
-
     override val supportsFilterFetching = true
 
     // The site's Top Hentai Manhwa and Top Hentai Manga lists

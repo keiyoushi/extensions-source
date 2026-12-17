@@ -26,7 +26,6 @@ class Comic(
     val chapters: List<Chapter>?,
     // val poster_url: String? = null,
 ) {
-
     fun region() = when (region) {
         "jp" -> "日漫"
         "kr" -> "韩漫"

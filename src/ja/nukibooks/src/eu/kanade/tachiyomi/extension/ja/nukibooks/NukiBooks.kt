@@ -21,7 +21,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class NukiBooks : KeiSource() {
-
     // The site's ranking, a single page of 100
     override suspend fun getPopularMangaList(page: Int) = getGalleryList(listUrl("articles/rank"), page)
 

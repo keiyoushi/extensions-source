@@ -8,7 +8,6 @@ import kotlin.math.roundToInt
 
 // Port of the site reader's "canva" mode
 object CanvaDescrambler {
-
     private const val TARGET = 222
     private const val SEG_MAX = 259
     private const val SEG_MIN = 185

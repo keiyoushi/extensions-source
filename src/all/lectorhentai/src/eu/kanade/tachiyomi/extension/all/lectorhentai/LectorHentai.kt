@@ -26,7 +26,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class LectorHentai : MangaThemesia() {
-
     private val siteLang get() = LANGUAGES.getValue(lang)
 
     override val latestFilter get() = FilterList(OrderByFilter("", orderByFilterOptions, "latest"))

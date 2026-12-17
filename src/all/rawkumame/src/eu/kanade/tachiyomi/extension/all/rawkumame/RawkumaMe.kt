@@ -22,7 +22,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class RawkumaMe : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(TextOverlayInterceptor { baseUrl })
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = browse(page, "popular")

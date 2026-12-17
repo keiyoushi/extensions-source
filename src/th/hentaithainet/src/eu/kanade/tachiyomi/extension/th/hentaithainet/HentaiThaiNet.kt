@@ -9,7 +9,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class HentaiThaiNet : HentaiThai() {
-
     override fun latestUrl(page: Int): HttpUrl = forumUrl()
         .addQueryParameter("board", "1.${(page - 1) * PAGE_SIZE}")
         .build()

@@ -26,7 +26,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class BullyManga : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3)
 
     // ========================= Popular =========================

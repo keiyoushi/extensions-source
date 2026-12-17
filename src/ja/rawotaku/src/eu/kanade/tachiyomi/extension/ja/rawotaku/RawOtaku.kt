@@ -11,7 +11,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class RawOtaku : MangaReader() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2)
 
     override fun addPage(page: Int, builder: HttpUrl.Builder) {

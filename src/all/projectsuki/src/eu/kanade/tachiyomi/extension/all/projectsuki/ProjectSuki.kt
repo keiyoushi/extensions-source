@@ -142,7 +142,6 @@ internal const val UNKNOWN_LANGUAGE: String = "unknown"
 abstract class ProjectSuki :
     KeiSource(),
     ConfigurableSource {
-
     private val sharedPreferences by getPreferencesLazy()
     private val preferences by lazy { ProjectSukiPreferences(sharedPreferences) }
 

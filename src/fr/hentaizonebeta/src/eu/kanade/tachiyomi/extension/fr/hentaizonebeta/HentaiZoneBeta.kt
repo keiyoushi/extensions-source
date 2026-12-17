@@ -17,7 +17,6 @@ import org.jsoup.Jsoup
 
 @Source
 abstract class HentaiZoneBeta : KeiSource() {
-
     // ============================== Popular ===============================
 
     private var popularCursor: String? = null

@@ -18,7 +18,6 @@ class SourceCategorySelector(
     name: String,
     categories: List<SourceCategory>,
 ) : Filter.Select<SourceCategory>(name, categories.toTypedArray()) {
-
     val selectedCategory: SourceCategory?
         get() = if (state > 0) values[state] else null
 

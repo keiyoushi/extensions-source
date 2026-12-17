@@ -59,8 +59,6 @@ abstract class Kagane :
 
     private val apiUrl get() = "$baseUrl/api/v2"
 
-    override val altTitlesHeading = "Associated Name(s)"
-
     private val prefs = getPreferences()
 
     override fun OkHttpClient.Builder.configureClient() = apply {

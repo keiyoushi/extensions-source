@@ -16,7 +16,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class KoronaxScan : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = fetchMangas().sortedByDescending { it.ratingValue }.toMangasPage()
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = fetchMangas().sortedByDescending { it.latestChapterAt }.toMangasPage()

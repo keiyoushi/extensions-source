@@ -38,7 +38,6 @@ import java.util.Locale
 abstract class Ono :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsLatest = false
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(::authInterceptor)

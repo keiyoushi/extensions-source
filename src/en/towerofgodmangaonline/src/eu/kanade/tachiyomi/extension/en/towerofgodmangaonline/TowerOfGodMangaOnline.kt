@@ -10,7 +10,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class TowerOfGodMangaOnline : MangaCatalog() {
-
     override val sourceList = listOf(
         Pair("Tower of God", baseUrl),
     )

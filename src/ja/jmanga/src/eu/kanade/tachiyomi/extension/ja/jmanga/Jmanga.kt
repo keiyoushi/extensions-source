@@ -6,7 +6,6 @@ import okhttp3.HttpUrl
 
 @Source
 abstract class Jmanga : MangaReader() {
-
     override fun addPage(page: Int, builder: HttpUrl.Builder) {
         builder.addQueryParameter("p", page.toString())
     }

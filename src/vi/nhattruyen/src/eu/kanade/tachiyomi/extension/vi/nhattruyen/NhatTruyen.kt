@@ -5,7 +5,6 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class NhatTruyen : WPComics() {
-
     override val popularPath = "truyen-tranh-hot"
 
     override val useChapterListApi = true

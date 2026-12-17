@@ -16,7 +16,6 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
 abstract class SoloManga : KeiSource() {
-
     override val supportsLatest = false
 
     protected abstract val mangaTitle: String

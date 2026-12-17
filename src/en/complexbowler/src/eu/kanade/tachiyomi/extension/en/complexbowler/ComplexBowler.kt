@@ -21,7 +21,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class ComplexBowler : KeiSource() {
-
     // The home page is the site's only list: the group's few projects
     override val supportsLatest = false
 

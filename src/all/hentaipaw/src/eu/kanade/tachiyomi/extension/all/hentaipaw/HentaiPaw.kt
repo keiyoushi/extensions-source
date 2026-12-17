@@ -22,7 +22,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class HentaiPaw : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = getListing(searchUrl("", SortOption.POPULAR), page)
 
     override suspend fun getLatestMangaList(page: Int) = getListing(baseUrl.toHttpUrl(), page)

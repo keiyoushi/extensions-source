@@ -34,7 +34,6 @@ private val dateFormat = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.US)
 
 @Source
 abstract class MyReadingManga : KeiSource() {
-
     private val langSlug get() = LANG_SLUGS.getValue(lang)
 
     private var langTermId: Int? = null

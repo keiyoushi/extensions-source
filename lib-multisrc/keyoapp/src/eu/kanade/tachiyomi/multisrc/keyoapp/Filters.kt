@@ -13,7 +13,6 @@ open class MultiSelectFilter(
     name,
     vals.map { Selection(it.key, it.value) },
 ) {
-
     fun addToUri(builder: HttpUrl.Builder) {
         val checked = state.filter { it.state }
         checked.forEach {
@@ -39,7 +38,6 @@ class SelectFilter(
     private val param: String,
     private val options: List<Pair<String, String>>,
 ) : Filter.Select<String>(name, options.map { it.first }.toTypedArray()) {
-
     fun addToUri(builder: HttpUrl.Builder) {
         if (state != 0) builder.addQueryParameter(param, options[state].second)
     }

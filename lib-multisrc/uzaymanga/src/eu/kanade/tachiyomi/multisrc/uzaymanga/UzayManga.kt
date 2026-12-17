@@ -23,7 +23,6 @@ import okhttp3.OkHttpClient
 private const val PAGE_SIZE = 20
 
 abstract class UzayManga : KeiSource() {
-
     protected open val cdnUrl: String? = null
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3)

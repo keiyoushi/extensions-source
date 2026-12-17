@@ -27,7 +27,6 @@ import java.util.Locale
 
 @Source
 abstract class TheHentai : KeiSource() {
-
     private val host get() = baseUrl.toHttpUrl().host
 
     // The site only lists its posts by date

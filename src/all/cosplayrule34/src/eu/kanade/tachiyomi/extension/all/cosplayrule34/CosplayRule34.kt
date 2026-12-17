@@ -33,7 +33,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class CosplayRule34 : KeiSource() {
-
     private val baseHttpUrl get() = baseUrl.toHttpUrl()
 
     // Pages and the photo API answer 503 to bursts; images aren't limited

@@ -23,7 +23,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class InfiniteScan : KeiSource() {
-
     override val supportsLatest = false
 
     private class Site(val series: List<String>, val imageHost: String)

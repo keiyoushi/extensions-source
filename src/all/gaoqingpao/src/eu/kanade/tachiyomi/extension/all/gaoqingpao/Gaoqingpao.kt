@@ -27,7 +27,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class Gaoqingpao : KeiSource() {
-
     // Every listing is served in a random order.
     override val supportsLatest = false
 

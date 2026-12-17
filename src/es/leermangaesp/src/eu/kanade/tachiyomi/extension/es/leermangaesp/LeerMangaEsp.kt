@@ -29,8 +29,6 @@ import java.util.Locale
 
 @Source
 abstract class LeerMangaEsp : KeiSource() {
-    override val altTitlesHeading = "Títulos alternativos"
-
     // The site's session cookie grows with every series opened until its pages answer 502
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addCookie("sessionid" to "")
 

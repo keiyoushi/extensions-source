@@ -26,7 +26,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class ZipComic : KeiSource() {
-
     // No ranking on the site: Popular is its list of ongoing series by last update, which the home page starts
     override val supportsLatest = false
 

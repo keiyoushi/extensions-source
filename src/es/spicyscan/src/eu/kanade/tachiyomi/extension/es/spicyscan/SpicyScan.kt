@@ -20,7 +20,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class SpicyScan : KeiSource() {
-
     private val apiBaseUrl = "https://back.spicyseries.com"
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2)

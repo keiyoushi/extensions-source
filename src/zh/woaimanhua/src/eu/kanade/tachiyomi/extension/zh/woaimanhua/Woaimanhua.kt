@@ -24,7 +24,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class Woaimanhua : KeiSource() {
-
     // The ranking is a single page; its second list ranks by popularity
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mangas = client.get("$baseUrl/rank", Fetch.DOCUMENT).asJsoup().select("#rankList_2 > a").map { it.toSManga() }

@@ -24,7 +24,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class YureiScan : KeiSource() {
-
     // The series page lists every series at once
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mangas = client.get("$baseUrl/manga_list.php", Fetch.DOCUMENT).asJsoup()

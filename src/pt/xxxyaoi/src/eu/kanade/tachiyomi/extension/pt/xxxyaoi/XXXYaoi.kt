@@ -56,8 +56,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class XXXYaoi : KeiSource() {
-    override val altTitlesHeading = "Nomes alternativos"
-
     override val supportsFilterFetching = true
 
     override val supportsRelatedMangas = true

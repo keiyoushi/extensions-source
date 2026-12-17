@@ -18,7 +18,6 @@ private typealias IsWord = Boolean
 
 @Suppress("MemberVisibilityCanBePrivate")
 class SmartBookSearchHandler(val rawQuery: String, val rawBooksData: Map<BookID, BookTitle>) {
-
     data class WordsData(val words: List<String>, val extra: List<String>, val wordRanges: List<IntRange>)
 
     data class CollatedElement<Cat>(val value: String, val range: IntRange, val origin: String, val category: Cat)

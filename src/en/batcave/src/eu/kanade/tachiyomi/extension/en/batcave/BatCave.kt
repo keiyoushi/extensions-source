@@ -31,7 +31,6 @@ import java.util.Calendar
 
 @Source
 abstract class BatCave : KeiSource() {
-
     // Use client to sync cookies with WebView and intercept the DLE Guard redirect.
     override fun OkHttpClient.Builder.configureClient() = apply {
         addInterceptor(DleGuardResolver.interceptor(baseUrl))

@@ -22,7 +22,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class RevistasEQuadrinhos : KeiSource() {
-
     // ============================== Popular ==============================
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().apply {

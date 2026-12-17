@@ -25,7 +25,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 abstract class LGBToon :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     private val subgenre get() = preferences.getString(SUBGENRE_PREF, "")!!.ifEmpty { null }

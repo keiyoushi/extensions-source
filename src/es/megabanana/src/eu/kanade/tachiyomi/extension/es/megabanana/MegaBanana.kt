@@ -22,7 +22,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class MegaBanana : KeiSource() {
-
     private val host get() = baseUrl.toHttpUrl().host
 
     private val apiUrl get() = "$baseUrl/wp-json"

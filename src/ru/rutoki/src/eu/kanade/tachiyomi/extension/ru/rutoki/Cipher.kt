@@ -7,7 +7,6 @@ import okhttp3.FormBody
 
 /** The site client's request and response encoding for its `/re/` endpoints */
 object Cipher {
-
     private val LATIN1 = Charsets.ISO_8859_1
 
     /** Session token from a listing page's `#jwprqzo[data-kyhwme]` */

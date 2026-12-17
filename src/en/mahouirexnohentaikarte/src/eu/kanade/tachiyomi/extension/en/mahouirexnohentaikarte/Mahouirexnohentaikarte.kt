@@ -19,7 +19,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class Mahouirexnohentaikarte : KeiSource() {
-
     override val supportsLatest = false
     private fun singleManga() = SManga.create().apply {
         url = MANGA_URL

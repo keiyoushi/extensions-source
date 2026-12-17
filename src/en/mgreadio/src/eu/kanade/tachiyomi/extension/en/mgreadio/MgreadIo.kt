@@ -17,7 +17,6 @@ import java.time.ZoneOffset
 
 @Source
 abstract class MgreadIo : InitManga() {
-
     override val mangaUrlDirectory = "manga"
 
     override val popularUrlSlug = "manga-ranking"

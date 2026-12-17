@@ -43,7 +43,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class TruyenTVN : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(5)
 
     private val ajaxHeaders: Headers

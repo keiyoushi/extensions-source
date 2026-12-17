@@ -31,7 +31,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class Hypercomic : KeiSource() {
-
     // The site's own list requests send this header.
     private val ajaxHeaders: Headers
         get() = headers.newBuilder().set("X-Requested-With", "XMLHttpRequest").build()

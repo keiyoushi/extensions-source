@@ -30,7 +30,6 @@ import org.jsoup.select.Evaluator
 abstract class Guya :
     KeiSource(),
     ConfigurableSource {
-
     override fun Headers.Builder.configureHeaders(): Headers.Builder = set(
         "User-Agent",
         "(Android ${Build.VERSION.RELEASE}; " +

@@ -14,7 +14,6 @@ import java.io.IOException
 
 @Source
 abstract class Komiktap : MangaThemesia() {
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         addInterceptor(::sucuriInterceptor)
         addInterceptor { chain ->

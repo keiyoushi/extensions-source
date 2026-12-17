@@ -29,7 +29,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class PieComics : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         addInterceptor(SpeedBinbInterceptor())
     }

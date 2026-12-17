@@ -47,7 +47,6 @@ abstract class Seanime :
     KeiSource(),
     ConfigurableSource,
     UnmeteredSource {
-
     override val supportsLatest = false
 
     override val supportsRelatedMangas = true

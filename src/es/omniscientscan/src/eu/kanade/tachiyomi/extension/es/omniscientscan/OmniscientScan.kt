@@ -30,7 +30,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class OmniscientScan : KeiSource() {
-
     override val supportsFilterFetching = true
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getLibrary("", FilterList(SortFilter(SORT_VISITS)))

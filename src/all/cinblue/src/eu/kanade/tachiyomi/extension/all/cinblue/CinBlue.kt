@@ -20,7 +20,6 @@ import okhttp3.Request
 
 @Source
 abstract class CinBlue : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = search(page, "", "popular-today")
 
     override suspend fun getLatestMangaList(page: Int) = search(page, "", "date")

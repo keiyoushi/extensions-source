@@ -66,7 +66,6 @@ class SearchDto(
         @SerialName("alternate_titles")
         val alternateTitles: List<String> = emptyList(),
     ) {
-
         fun toSManga(apiUrl: String, showSource: Boolean, sources: Map<String, String>, cleanTitle: Boolean): SManga = SManga.create().apply {
             title = if (showSource && !sources.isEmpty()) "${this@Book.title.trim()} [${sources[this@Book.sourceId]}]" else this@Book.title.clean(cleanTitle)
             url = id
@@ -91,7 +90,6 @@ class TrackerDto(
         @SerialName("cover_image_id")
         val coverImage: String? = null,
     ) {
-
         fun toSManga(apiUrl: String, showSource: Boolean, sources: Map<String, String>, cleanTitle: Boolean): SManga = SManga.create().apply {
             title = if (showSource && !sources.isEmpty()) "${this@Book.title.trim()} [${sources[this@Book.sourceId]}]" else this@Book.title.clean(cleanTitle)
             url = id

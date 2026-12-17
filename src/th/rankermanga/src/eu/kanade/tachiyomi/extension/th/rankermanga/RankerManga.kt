@@ -18,7 +18,6 @@ import java.util.Locale
 
 @Source
 abstract class RankerManga : ZManga() {
-
     override val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH)
 
     // The site has no advanced search page: popular is the home page's ranking

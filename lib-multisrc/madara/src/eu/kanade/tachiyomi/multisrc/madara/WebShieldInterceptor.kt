@@ -16,7 +16,6 @@ internal class WebShieldInterceptor(
     private val errorMessage: String,
     private val client: () -> OkHttpClient,
 ) : Interceptor {
-
     // Host to when its check was last answered, and to when an answer last failed
     private val solvedAt = HashMap<String, TimeSource.Monotonic.ValueTimeMark>()
     private val failedAt = HashMap<String, TimeSource.Monotonic.ValueTimeMark>()

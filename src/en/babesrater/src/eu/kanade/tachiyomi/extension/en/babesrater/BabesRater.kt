@@ -25,7 +25,6 @@ import org.jsoup.nodes.Document
 // A babe is an entry; her galleries and the pages of her picture lists are its chapters
 @Source
 abstract class BabesRater : KeiSource() {
-
     override val supportsLatest = false
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3) { it.host == baseUrl.toHttpUrl().host }

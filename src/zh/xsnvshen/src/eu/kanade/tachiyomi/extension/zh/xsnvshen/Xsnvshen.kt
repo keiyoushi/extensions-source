@@ -34,7 +34,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class Xsnvshen : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getAlbumList("album/", page)
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getAlbumList("album/new/", page)

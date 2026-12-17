@@ -51,7 +51,6 @@ import kotlin.time.TimeSource
 abstract class Toonsutra :
     KeiSource(),
     ConfigurableSource {
-
     override val altTitlesHeading get() = intl["alt_titles"]
 
     private val preferences: SharedPreferences by getPreferencesLazy()

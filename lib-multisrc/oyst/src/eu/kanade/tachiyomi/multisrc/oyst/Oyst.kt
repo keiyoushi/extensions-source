@@ -34,7 +34,6 @@ import java.text.Normalizer
 import kotlin.time.Duration.Companion.seconds
 
 abstract class Oyst : KeiSource() {
-
     // The reader's endpoints only answer the site's own scripts.
     private val readerHeaders: Headers get() = headersBuilder().set("X-Requested-With", "XMLHttpRequest").build()
 

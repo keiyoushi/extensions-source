@@ -55,7 +55,6 @@ import javax.crypto.spec.SecretKeySpec
 import kotlin.coroutines.cancellation.CancellationException
 
 abstract class MadaraBase : KeiSource() {
-
     protected open val supportsPostId = true
 
     enum class ChapterMode {

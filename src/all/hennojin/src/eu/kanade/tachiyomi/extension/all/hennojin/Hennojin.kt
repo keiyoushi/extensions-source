@@ -22,7 +22,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class Hennojin : KeiSource() {
-
     // Popular is latest
     override val supportsLatest = false
 

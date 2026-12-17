@@ -20,7 +20,6 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
 abstract class MoonlightTL : KeiSource() {
-
     protected val intl = Intl(
         lang,
         setOf("en", "es"),

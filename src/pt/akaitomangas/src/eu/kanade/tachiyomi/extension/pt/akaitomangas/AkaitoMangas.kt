@@ -33,7 +33,6 @@ import java.io.IOException
 
 @Source
 abstract class AkaitoMangas : KeiSource() {
-
     override val supportsFilterFetching = true
 
     // ============================== Popular ==============================

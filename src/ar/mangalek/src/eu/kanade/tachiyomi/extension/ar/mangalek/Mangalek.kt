@@ -9,7 +9,6 @@ import java.util.Locale
 
 @Source
 abstract class Mangalek : Madara() {
-
     override val filterNonMangaItems get() = false
 
     override val chapterMode = ChapterMode.MangaAjax

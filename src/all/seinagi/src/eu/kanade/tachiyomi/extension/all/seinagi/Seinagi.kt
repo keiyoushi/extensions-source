@@ -12,7 +12,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class Seinagi : FoolSlide() {
-
     // Series and chapter links, on the source's own subdomain
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null

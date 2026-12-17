@@ -26,7 +26,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Rule34Comic : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = getAlbumList(siteUrl(), HOME_BLOCK, "album_viewed", page)
 
     override suspend fun getLatestMangaList(page: Int) = getAlbumList(siteUrl(), HOME_BLOCK, "post_date", page)

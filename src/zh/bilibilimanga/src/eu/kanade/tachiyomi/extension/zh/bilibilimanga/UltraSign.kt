@@ -9,7 +9,6 @@ import keiyoushi.utils.readIntLittleEndian
  * and the 11 hex digits of the timestamp overwrite fixed positions in them.
  */
 object UltraSign {
-
     fun sign(body: String, ts: Long): String {
         val queryHash = hash(SIGNED_QUERY + ts.toString(16))
         val bodyHash = hash(body + (ts ushr 7).toString(2))

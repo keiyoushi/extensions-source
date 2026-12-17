@@ -22,7 +22,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class JuraTempest : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 3, period = 1.seconds)
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/explore/${manga.url.removePrefix("/explore/").trim('/')}"

@@ -36,7 +36,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class Fanon : KeiSource() {
-
     override val supportsFilterFetching = true
 
     // Next page's cursor and the listing it belongs to

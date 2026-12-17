@@ -16,7 +16,6 @@ import okhttp3.Response
 
 @Source
 abstract class Hiperdex : Hiper() {
-
     override fun Headers.Builder.configureHeaders(): Headers.Builder = this
         .set("x-cfg-auth", "yceqt7qgu004")
 

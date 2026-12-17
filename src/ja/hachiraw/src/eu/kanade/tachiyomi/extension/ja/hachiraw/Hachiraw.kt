@@ -23,7 +23,6 @@ import java.util.Locale
 
 @Source
 abstract class Hachiraw : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(
         page,
         "",

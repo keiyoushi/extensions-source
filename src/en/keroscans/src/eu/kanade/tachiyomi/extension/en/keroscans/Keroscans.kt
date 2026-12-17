@@ -36,7 +36,6 @@ import kotlin.time.Instant
 abstract class Keroscans :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getApiMangasPage(page, "popular")

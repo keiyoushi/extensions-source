@@ -75,7 +75,6 @@ import kotlin.time.Instant
 abstract class NamiComi :
     KeiSource(),
     ConfigurableSource {
-
     private val domain get() = baseUrl.toHttpUrl().host
     private val apiUrl get() = "https://api.$domain"
     private val cdnUrl get() = "https://uploads.$domain"

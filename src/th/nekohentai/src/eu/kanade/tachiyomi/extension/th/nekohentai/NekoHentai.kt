@@ -32,7 +32,6 @@ import java.time.ZonedDateTime
 
 @Source
 abstract class NekoHentai : KeiSource() {
-
     override val supportsFilterFetching = true
 
     override val supportsRelatedMangas = true

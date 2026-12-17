@@ -35,7 +35,6 @@ import java.util.Locale
 
 @Source
 abstract class BabeSource : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3) { it.host == baseUrl.toHttpUrl().host && !it.encodedPath.startsWith("/media/") }
         .addNetworkInterceptor { chain ->
             val response = chain.proceed(chain.request())

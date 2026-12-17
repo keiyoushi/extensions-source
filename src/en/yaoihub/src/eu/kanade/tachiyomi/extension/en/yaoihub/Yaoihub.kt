@@ -27,7 +27,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class Yaoihub : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(1, 2.seconds) { !it.encodedPath.startsWith("/uploads/") }
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = browse("popular", page)

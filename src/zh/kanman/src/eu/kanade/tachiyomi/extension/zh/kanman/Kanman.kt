@@ -31,7 +31,6 @@ import java.util.concurrent.ConcurrentHashMap
 
 @Source
 abstract class Kanman : KeiSource() {
-
     // Last page of the site's listing, last non-empty page of each full list, and where its next page starts
     @Volatile
     private var listingLastPage: Int? = null

@@ -34,7 +34,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class OceComic : KeiSource() {
-
     private val botCheck = Interceptor { passBotCheck(it) }
 
     // The bot check's own requests go back to its WebView, not through the interceptor running it

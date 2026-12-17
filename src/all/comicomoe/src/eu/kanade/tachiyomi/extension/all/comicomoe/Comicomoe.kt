@@ -48,7 +48,6 @@ import kotlin.time.Duration.Companion.seconds
 abstract class Comicomoe :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     private val apiUrl get() = baseUrl.toHttpUrl().newBuilder().addPathSegment("api")

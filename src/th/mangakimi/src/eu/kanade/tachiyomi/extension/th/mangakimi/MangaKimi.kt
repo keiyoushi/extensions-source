@@ -22,7 +22,6 @@ import java.io.IOException
 
 @Source
 abstract class MangaKimi : MangaThemesia() {
-
     override fun OkHttpClient.Builder.configureClient() = addNetworkInterceptor(::imageDescrambler)
 
     // Pages

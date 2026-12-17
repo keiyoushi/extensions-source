@@ -5,7 +5,6 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class MurimScan : ZeistManga() {
-
     override val supportsLatest = false
 
     override val mangaDetailsSelector = "main"

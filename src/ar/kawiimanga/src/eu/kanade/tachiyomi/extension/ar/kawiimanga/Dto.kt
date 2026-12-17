@@ -36,7 +36,6 @@ class Manga(
     private val rating: Double? = null,
     val chapters: List<Chapter> = emptyList(),
 ) {
-
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@Manga.title
@@ -88,7 +87,6 @@ class Chapter(
     private val number: Float,
     private val createdAt: String,
 ) {
-
     fun toSChapter(slug: String) = SChapter.create().apply {
         val numberText = this@Chapter.number.toString().removeSuffix(".0")
         url = "$slug/$numberText"

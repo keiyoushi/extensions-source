@@ -26,7 +26,6 @@ import java.util.Locale
 
 @Source
 abstract class HentaiYoga : KeiSource() {
-
     // The site lists series by update only
     override val supportsLatest = false
 

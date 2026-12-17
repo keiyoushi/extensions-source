@@ -24,7 +24,6 @@ import okhttp3.Request
 
 @Source
 abstract class Seitoon : KeiSource() {
-
     override val supportsFilterFetching = true
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(AssetTokenInterceptor())

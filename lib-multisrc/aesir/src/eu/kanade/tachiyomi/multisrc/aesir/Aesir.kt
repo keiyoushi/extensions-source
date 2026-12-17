@@ -26,7 +26,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 abstract class Aesir : KeiSource() {
-
     protected abstract val apiUrl: String
 
     protected abstract val cdnUrl: String

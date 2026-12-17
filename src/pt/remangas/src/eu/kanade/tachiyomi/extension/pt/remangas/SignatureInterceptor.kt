@@ -8,7 +8,6 @@ import okhttp3.Response
 import java.io.IOException
 
 class SignatureInterceptor(private val baseUrl: () -> String) : Interceptor {
-
     @Volatile
     private var signer: Signer? = null
 

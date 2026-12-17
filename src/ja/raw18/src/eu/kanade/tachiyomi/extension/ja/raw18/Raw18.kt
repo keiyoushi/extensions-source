@@ -13,7 +13,6 @@ import java.util.Locale
 
 @Source
 abstract class Raw18 : WPComics() {
-
     override val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'", Locale.JAPANESE)
 
     override val gmtOffset = null

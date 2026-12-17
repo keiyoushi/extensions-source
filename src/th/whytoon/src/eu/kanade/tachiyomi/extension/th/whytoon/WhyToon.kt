@@ -24,7 +24,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class WhyToon : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = search(SearchQuery(sort = "popularity", page = page, limit = PAGE_SIZE))
 
     override suspend fun getLatestMangaList(page: Int) = search(SearchQuery(sort = "recent", page = page, limit = PAGE_SIZE))

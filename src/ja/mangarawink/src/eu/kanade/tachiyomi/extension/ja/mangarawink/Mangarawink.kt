@@ -22,7 +22,6 @@ import java.time.temporal.ChronoUnit
 
 @Source
 abstract class Mangarawink : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(page) {
         addQueryParameter("sort", "10")
     }

@@ -26,7 +26,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class AnimeBbg : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
     // The catalogue's own order: recently updated first

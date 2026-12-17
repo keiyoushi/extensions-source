@@ -19,7 +19,6 @@ import org.jsoup.nodes.Element
 // so this source cannot live on the madaralegacy theme anymore.
 @Source
 abstract class RawDEX : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = fetchBrowsePage("$baseUrl/manga/page/$page/?m_orderby=views")
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = fetchBrowsePage("$baseUrl/manga/page/$page/?m_orderby=latest")

@@ -24,7 +24,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class Chikari : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder {
         rateLimit(permits = 1, period = 2.seconds) { it.host == baseUrl.toHttpUrl().host }
         return addInterceptor(::verificationInterceptor)

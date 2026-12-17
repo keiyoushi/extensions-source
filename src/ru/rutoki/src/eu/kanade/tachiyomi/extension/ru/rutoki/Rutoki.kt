@@ -42,8 +42,6 @@ import java.util.Locale
 abstract class Rutoki :
     KeiSource(),
     ConfigurableSource {
-    override val altTitlesHeading = "Другие названия"
-
     private val preferences by getPreferencesLazy()
 
     private val sessionMutex = Mutex()

@@ -24,7 +24,6 @@ import java.text.Normalizer
 
 @Source
 abstract class Gcomics : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(catalog(webtoons = true, comics = true), false)

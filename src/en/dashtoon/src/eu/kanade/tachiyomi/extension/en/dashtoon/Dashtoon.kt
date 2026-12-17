@@ -37,7 +37,6 @@ import okhttp3.Response
 abstract class Dashtoon :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsLatest = false
 
     private val preferences = getPreferences()

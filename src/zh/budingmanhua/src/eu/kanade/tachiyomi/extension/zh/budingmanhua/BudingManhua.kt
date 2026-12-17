@@ -23,7 +23,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class BudingManhua : KeiSource() {
-
     override val supportsLatest = false
 
     // The site's ranking only holds old series whose image hosts are gone, so its list by last update is used

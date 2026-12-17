@@ -34,7 +34,6 @@ import java.time.temporal.ChronoUnit
 
 @Source
 abstract class AchyManga : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::descrambleImage)
 
     // The site only ranks its Spanish series

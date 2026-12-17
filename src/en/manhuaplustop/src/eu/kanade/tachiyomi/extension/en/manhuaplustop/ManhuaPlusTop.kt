@@ -29,7 +29,6 @@ import java.time.ZonedDateTime
 
 @Source
 abstract class ManhuaPlusTop : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = allManga(page, "views")
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = allManga(page, "latest-updated")

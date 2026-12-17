@@ -15,7 +15,6 @@ internal open class UriSelectFilter(
     private val options: Array<Pair<String, String>>,
 ) : Filter.Select<String>(name, options.map { it.first }.toTypedArray()),
     UriFilter {
-
     override fun applyTo(builder: HttpUrl.Builder) {
         val value = options[state].second
         if (value.isNotEmpty()) {
@@ -57,7 +56,6 @@ internal class SortFilter :
         Selection(0, ascending = false),
     ),
     UriFilter {
-
     override fun applyTo(builder: HttpUrl.Builder) {
         val orderBy = when (state?.index) {
             1 -> "modified"
@@ -77,7 +75,6 @@ internal class YearFilter(years: List<TaxonomyOption>) :
         (listOf("Any") + years.map { it.name }).toTypedArray(),
     ),
     UriFilter {
-
     private val ids: List<Int> = listOf(-1) + years.map { it.id }
 
     override fun applyTo(builder: HttpUrl.Builder) {
@@ -91,7 +88,6 @@ internal class GenreEntry(val term: TaxonomyOption) : Filter.TriState(term.name,
 internal class GenreFilterGroup(genres: List<TaxonomyOption>) :
     Filter.Group<GenreEntry>("Genres", genres.map(::GenreEntry)),
     UriFilter {
-
     override fun applyTo(builder: HttpUrl.Builder) {
         val includes = state.filter { it.state == STATE_INCLUDE }
         val excludes = state.filter { it.state == STATE_EXCLUDE }

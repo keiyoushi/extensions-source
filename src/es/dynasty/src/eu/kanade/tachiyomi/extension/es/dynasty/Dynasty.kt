@@ -22,7 +22,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class Dynasty : KeiSource() {
-
     override fun Headers.Builder.configureHeaders() = add("Accept", "application/json, text/plain, */*")
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = mangaPageParse("$baseUrl/api/mangas?page=$page&limit=20&sort=popular".toHttpUrl(), page)

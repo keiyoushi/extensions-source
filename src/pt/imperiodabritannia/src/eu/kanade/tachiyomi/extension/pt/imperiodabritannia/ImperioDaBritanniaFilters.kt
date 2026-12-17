@@ -5,7 +5,6 @@ import eu.kanade.tachiyomi.multisrc.mangotheme.MangoThemeTagFilterOption
 internal typealias ImperioTagFilterOption = MangoThemeTagFilterOption
 
 internal object ImperioDaBritanniaFilters {
-
     val statusOptions = arrayOf(
         "Todos" to "",
         "Ativo" to "6",

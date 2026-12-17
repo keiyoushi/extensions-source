@@ -18,7 +18,6 @@ import org.jsoup.parser.Parser
 
 @Source
 abstract class ComicsGate : KeiSource() {
-
     override val supportsLatest = false
 
     private val postsUrl get() = "$baseUrl/home/wp-json/wp/v2/posts".toHttpUrl()

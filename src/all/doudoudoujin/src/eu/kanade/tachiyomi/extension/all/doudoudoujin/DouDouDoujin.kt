@@ -25,7 +25,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class DouDouDoujin : KeiSource() {
-
     // The site lists its series newest first, with no other order
     override val supportsLatest = false
 

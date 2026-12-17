@@ -27,7 +27,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class NakedPics : KeiSource() {
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3) { it.host == baseUrl.toHttpUrl().host }
 
     override suspend fun getPopularMangaList(page: Int) = getListing(siteUrl("popular"), page)

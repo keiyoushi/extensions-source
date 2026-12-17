@@ -18,7 +18,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class MangaTepesi : KeiSource() {
-
     private val apiUrl get() = baseUrl.replaceFirst("://", "://api.")
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("azalan-siralama", "tum-turler", "")

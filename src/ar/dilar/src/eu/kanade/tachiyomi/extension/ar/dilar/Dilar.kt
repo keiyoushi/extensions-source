@@ -21,7 +21,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class Dilar : KeiSource() {
-
     // Popular
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {

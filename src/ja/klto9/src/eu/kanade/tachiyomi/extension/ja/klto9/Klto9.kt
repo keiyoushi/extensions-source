@@ -26,7 +26,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class Klto9 : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/manga-list.html".toHttpUrl().newBuilder()
             .addQueryParameter("listType", "pagination")

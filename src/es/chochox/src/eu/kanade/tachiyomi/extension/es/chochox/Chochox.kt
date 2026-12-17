@@ -5,7 +5,6 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class Chochox : VerComics() {
-
     override val urlSuffix = "porno"
     override val genreSuffix = "tag"
     override val useSuffixOnSearch = false

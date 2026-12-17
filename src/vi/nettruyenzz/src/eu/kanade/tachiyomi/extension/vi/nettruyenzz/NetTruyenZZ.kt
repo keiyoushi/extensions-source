@@ -24,7 +24,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class NetTruyenZZ : KeiSource() {
-
     override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".rank-list a.rank-item").map { item ->

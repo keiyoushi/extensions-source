@@ -26,7 +26,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class MangaVault : KeiSource() {
-
     override val supportsFilterFetching = true
 
     // The site's only ranking is the home page's trending series of the week

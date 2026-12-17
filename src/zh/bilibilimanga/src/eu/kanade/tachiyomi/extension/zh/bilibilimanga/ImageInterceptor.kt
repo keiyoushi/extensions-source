@@ -11,7 +11,6 @@ import java.security.PrivateKey
 
 // Decrypts the images ImageToken hands out with a `cpx` parameter.
 class ImageInterceptor(private val privateKey: PrivateKey) : Interceptor {
-
     override fun intercept(chain: Interceptor.Chain): Response {
         val response = chain.proceed(chain.request())
         val url = response.request.url

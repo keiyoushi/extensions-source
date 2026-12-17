@@ -17,7 +17,6 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 
 class TileScrambleInterceptor : Interceptor {
-
     private val mediaType = "image/png".toMediaType()
 
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -38,7 +37,6 @@ class TileScrambleInterceptor : Interceptor {
 }
 
 private object TicketDecoder {
-
     private val STATIC_KEY = "bbbd0365d81d8dafda24f7f8d0c16974eaad26faf3610152af92f4571f6dcf45".decodeHex()
 
     fun decrypt(ticketB64: String, nonceB64: String): String {
@@ -54,7 +52,6 @@ private object TicketDecoder {
 }
 
 private class ChaCha8Rng(key: ByteArray) {
-
     private val base = intArrayOf(0x61707865, 0x3320646e, 0x79622d32, 0x6b206574) +
         IntArray(8) { key.readIntLittleEndian(it * 4) } + intArrayOf(0, 0, 0, 0)
 
@@ -105,7 +102,6 @@ private class ChaCha8Rng(key: ByteArray) {
 }
 
 private object ScramblePermutation {
-
     fun sourceToDest(seedAsciiHex: String, tileCount: Int): IntArray {
         val rng = ChaCha8Rng(seedAsciiHex.sha256())
 
@@ -126,7 +122,6 @@ private object ScramblePermutation {
 }
 
 private object TileRestorer {
-
     fun restore(scrambled: ByteArray, info: ScrambleInfo): ByteArray {
         val bitmap = BitmapFactory.decodeByteArray(
             scrambled,

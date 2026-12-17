@@ -60,7 +60,6 @@ import kotlin.time.Duration.Companion.milliseconds
 abstract class InitManga :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     private val intl = Intl(

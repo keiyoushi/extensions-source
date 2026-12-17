@@ -14,7 +14,6 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 abstract class MonochromeCMS : KeiSource() {
-
     override val supportsLatest = false
 
     protected open val apiUrl: String

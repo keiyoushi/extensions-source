@@ -16,7 +16,6 @@ import keiyoushi.utils.parseAs
 
 @Source
 abstract class TheGirlFromRandomChattingMangaOnline : KeiSource() {
-
     override val supportsLatest = false
 
     override suspend fun getPopularMangaList(page: Int) = MangasPage(listOf(createManga()), false)

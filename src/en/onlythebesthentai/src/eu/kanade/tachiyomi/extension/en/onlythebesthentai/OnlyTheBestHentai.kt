@@ -26,7 +26,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class OnlyTheBestHentai : KeiSource() {
-
     private val challengeInterceptor = Interceptor { chain ->
         val response = chain.proceed(chain.request())
         val peek = response.peekBody(512).string()

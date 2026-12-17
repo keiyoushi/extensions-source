@@ -32,7 +32,6 @@ import okhttp3.OkHttpClient
 abstract class ReadRealm :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences by getPreferencesLazy()
 
     override val supportsRelatedMangas = true

@@ -34,7 +34,6 @@ import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 
 abstract class CrunchyScanSt : KeiSource() {
-
     private val verificationLock = Mutex()
 
     @Volatile

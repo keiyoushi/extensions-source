@@ -34,7 +34,6 @@ import okhttp3.Response
 abstract class KhoTruyen :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     private val contentMode: ContentMode

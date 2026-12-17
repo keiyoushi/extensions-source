@@ -29,8 +29,6 @@ import okhttp3.OkHttpClient
 abstract class OrtegaScans :
     KeiSource(),
     ConfigurableSource {
-    override val altTitlesHeading = "Noms alternatifs"
-
     private val preferences = getPreferences()
 
     private val rscHeaders get() = headersBuilder().add("rsc", "1").build()

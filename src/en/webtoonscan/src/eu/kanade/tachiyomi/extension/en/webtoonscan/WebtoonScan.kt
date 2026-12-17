@@ -20,8 +20,6 @@ abstract class WebtoonScan : Madara() {
 
     override val chapterDateFormat = DateTimeFormatter.ofPattern("d MMM yy", Locale.ENGLISH)
 
-    override val altTitlesHeading = "Alternative Name(s)"
-
     override fun parseDetails(
         document: Document,
         id: String,
