@@ -76,6 +76,12 @@ class SeriesDetailsDto(
             formatTags.mapTo(this) { it.label }
             categories.mapTo(this) { it.name }
         },
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        },
         status = when (status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

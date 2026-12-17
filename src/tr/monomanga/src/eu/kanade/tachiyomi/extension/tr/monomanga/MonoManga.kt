@@ -120,6 +120,12 @@ abstract class MonoManga : KeiSource() {
             )
         }
         genres = tags
+        originalLanguage = when (dto.manga.type?.lowercase(Locale.ROOT)) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
 
         status = when (dto.manga.status?.lowercase(Locale.ROOT)) {
             "ongoing" -> SManga.Status.ONGOING

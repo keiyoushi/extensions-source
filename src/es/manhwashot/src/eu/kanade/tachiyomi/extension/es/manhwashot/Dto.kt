@@ -62,6 +62,12 @@ class MangaDetailsDto(
             manga.type?.let { add(it) }
             addAll(manga.genres.mapNotNull { it.name })
         },
+        originalLanguage = when (manga.type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        },
         status = parseStatus(manga.status),
         description = MarkdownDescription.Builder()
             .description(manga.description)

@@ -169,6 +169,12 @@ abstract class Shinigami : KeiSource() {
             stats = SManga.Stats(views = mangaDetails.viewCount, followers = mangaDetails.bookmarkCount)
 
             genres = (mangaDetails.taxonomy["Genre"].orEmpty() + mangaDetails.taxonomy["Format"].orEmpty()).map { it.name }
+            originalLanguage = when (mangaDetails.taxonomy["Format"]?.singleOrNull()?.name?.lowercase()) {
+                "manga" -> "ja"
+                "manhwa" -> "ko"
+                "manhua" -> "zh"
+                else -> null
+            }
         }
     }
 

@@ -76,6 +76,11 @@ class TitleDto(
             else -> SManga.Status.UNKNOWN
         },
         genres = (listOfNotNull(TYPES[language], demographic?.replaceFirstChar(Char::uppercase)) + tags),
+        originalLanguage = when (language) {
+            "" -> null
+            "zh-hk" -> "zh-HK"
+            else -> language
+        },
         altTitles = listOf(altTitle),
         externalLinks = listOf(SManga.ExternalLink("MangaDex", "https://mangadex.org/title/$id")),
         description = MarkdownDescription.Builder()

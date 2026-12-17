@@ -130,6 +130,12 @@ internal fun SeriesDetail.toSManga(): SManga = SManga.create().apply {
     author = authors.takeIf(List<NameId>::isNotEmpty)?.joinToString { it.name }
     artist = artists.takeIf(List<NameId>::isNotEmpty)?.joinToString { it.name }
     genres = this@toSManga.genres.takeIf(List<Genre>::isNotEmpty)?.map { it.name }.orEmpty()
+    originalLanguage = when (type?.lowercase()) {
+        "manga" -> "ja"
+        "manhwa" -> "ko"
+        "manhua" -> "zh"
+        else -> null
+    }
     description = buildString {
         synopsis?.takeIf(String::isNotBlank)?.let { append(it) }
         type?.takeIf(String::isNotBlank)?.let {

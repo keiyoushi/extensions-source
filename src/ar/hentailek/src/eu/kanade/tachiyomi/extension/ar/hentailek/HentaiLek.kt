@@ -111,6 +111,11 @@ abstract class HentaiLek : KeiSource() {
             else -> SManga.Status.UNKNOWN
         }
         genres = (genres() + listOfNotNull(info("النوع")))
+        originalLanguage = when (info("النوع")) {
+            "مانجا" -> "ja"
+            "مانهوا" -> "ko"
+            else -> null
+        }
         initialized = true
     }
 

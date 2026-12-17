@@ -70,6 +70,12 @@ class SeriesDetailsDto(
         author = author?.takeUnless { it == "-" },
         artist = artist?.takeUnless { it == "-" },
         genres = listOfNotNull(type) + genres?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty(),
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        },
         status = when (status) {
             "Ongoing" -> SManga.Status.ONGOING
             "Completed" -> SManga.Status.COMPLETED

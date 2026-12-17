@@ -133,6 +133,12 @@ abstract class LectorTmoUnoriginal : KeiSource() {
             badges.filter { it.lowercase(Locale.ROOT) !in statuses } +
                 select("main div:has(> h1) ~ div a[href*=/manga-genre/]").map { it.text() }
             )
+        originalLanguage = when (badges.firstOrNull()?.lowercase(Locale.ROOT)) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
 
         val synopsis = selectFirst("main h2:contains(Sinopsis) + div")
         description = (synopsis?.selectFirst("[data-syn-full]") ?: synopsis)

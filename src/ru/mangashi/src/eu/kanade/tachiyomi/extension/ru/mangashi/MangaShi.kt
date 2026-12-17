@@ -176,6 +176,14 @@ abstract class MangaShi : KeiSource() {
             .filter(String::isNotEmpty)
             .distinct()
             .map { it.removePrefix("#").lowercase(Locale.ROOT) }
+        originalLanguage = typeText?.lowercase(Locale.ROOT)?.let {
+            when {
+                "манга" in it -> "ja"
+                "манхва" in it -> "ko"
+                "маньхуа" in it -> "zh"
+                else -> null
+            }
+        }
 
         description = Jsoup.parseBodyFragment(
             document.selectFirst("div.leading-relaxed[x-ref*=\"descDesktop\"]")

@@ -167,6 +167,12 @@ class MangaItem(
         genres = termMap["genre"]
             ?.sortedBy { it.lowercase() }
             ?.map { it.toTitleCase() }.orEmpty()
+        originalLanguage = when (this@MangaItem.type.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
     }
 }
 

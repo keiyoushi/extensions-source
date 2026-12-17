@@ -31,6 +31,12 @@ class SeriesDto(
         artist = artist?.ifEmpty { null },
         status = parseStatus(status),
         genres = buildGenre(genres, type),
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        },
         altTitles = alternativeTitles,
         rating = SManga.Rating.of(rating?.takeIf { ratingCount != 0 }, max = 10, votes = ratingCount),
         description = MarkdownDescription.Builder()

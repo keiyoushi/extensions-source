@@ -26,5 +26,11 @@ class MangaDto(
         title = titulo,
         thumbnailUrl = portada?.let { "$imageBaseUrl/$it" },
         genres = listOfNotNull(tipo, demografia) + generos.orEmpty(),
+        originalLanguage = when (tipo?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        },
     )
 }

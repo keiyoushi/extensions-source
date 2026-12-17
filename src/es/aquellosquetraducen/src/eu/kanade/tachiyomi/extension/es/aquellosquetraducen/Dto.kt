@@ -46,6 +46,12 @@ class WorkDto(
             .description(sinopsis)
             .build()
         genres = (listOfNotNull(tipo) + this@WorkDto.genres)
+        originalLanguage = when (tipo?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (estado) {
             "emision" -> SManga.Status.ONGOING
             "pausa" -> SManga.Status.ON_HIATUS

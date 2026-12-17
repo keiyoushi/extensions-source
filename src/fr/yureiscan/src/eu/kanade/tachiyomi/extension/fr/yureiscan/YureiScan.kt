@@ -106,6 +106,12 @@ abstract class YureiScan : KeiSource() {
         author = info["Auteur"]
         artist = info["Artiste"]
         genres = select(".genres-list .genre-tag").map { it.text() }
+        originalLanguage = when (info["Type"]?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (info["Statut"]?.lowercase()) {
             "en cours" -> SManga.Status.ONGOING
             "terminé" -> SManga.Status.COMPLETED

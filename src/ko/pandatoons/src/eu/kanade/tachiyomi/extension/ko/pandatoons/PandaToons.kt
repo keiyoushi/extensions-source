@@ -108,6 +108,12 @@ abstract class PandaToons : KeiSource() {
         author = detail.people("작가")
         artist = detail.people("그림")
         genres = detail.select(".genre-tags .tag").map { it.text() }
+        originalLanguage = when (detail.fact("유형")?.text()?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (detail.fact("상태")?.text()) {
             "연재중" -> SManga.Status.ONGOING
             "완결" -> SManga.Status.COMPLETED

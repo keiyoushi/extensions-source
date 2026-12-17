@@ -57,6 +57,12 @@ class SeriesDto(
         thumbnailUrl = image
         author = this@SeriesDto.author?.takeUnless { it.isBlank() }
         genres = (this@SeriesDto.genre + themes + demographic).distinct()
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@SeriesDto.status?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

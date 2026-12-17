@@ -84,6 +84,12 @@ abstract class SpnManga : KeiSource() {
         // The type (Manga, Manhwa...) comes first in "Manga · Shōnen", or "Manhua ·" without a demographic
         val type = detail.selectFirst(".eyebrow")?.text()?.substringBefore("·")?.trim()
         genres = (listOfNotNull(type) + detail.select(".chips a.chip").map { it.text() })
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (detail.selectFirst(".detail__facts [data-status]")?.attr("data-status")) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

@@ -138,6 +138,12 @@ abstract class Softkomik : KeiSource() {
             author = manga.author
             description = manga.sinopsis
             genres = manga.genre.orEmpty()
+            originalLanguage = when (manga.type?.lowercase()) {
+                "manga" -> "ja"
+                "manhwa" -> "ko"
+                "manhua" -> "zh"
+                else -> null
+            }
             status = when (manga.status?.lowercase()) {
                 "ongoing" -> SManga.Status.ONGOING
                 "tamat" -> SManga.Status.COMPLETED

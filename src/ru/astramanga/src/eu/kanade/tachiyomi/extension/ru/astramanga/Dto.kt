@@ -67,6 +67,12 @@ class TitleDto(
             this@TitleDto.genres?.mapNotNull { it.name }?.let { addAll(it) }
             tags?.mapNotNull { it.name }?.let { addAll(it) }
         }.filter { it.isNotBlank() }.distinct()
+        originalLanguage = when (type) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = parseStatus(this@TitleDto.status)
         memo = buildJsonObject {
             put("id", id)

@@ -138,6 +138,12 @@ class SeriesDto(
         genres = (genres.map { it.name } + type.replaceFirstChar { it.uppercase() })
             .filter(String::isNotBlank)
             .distinct(),
+        originalLanguage = when (type.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        },
     )
 }
 

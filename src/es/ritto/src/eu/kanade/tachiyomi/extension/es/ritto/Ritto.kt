@@ -105,6 +105,12 @@ abstract class Ritto : KeiSource() {
         author = info["Autor"]
         artist = info["Arte"]
         genres = (listOfNotNull(info["Tipo"]) + select(".obra-head__generos a").map { it.text() })
+        originalLanguage = when (info["Tipo"]?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (info["Estado"]) {
             "En emisión" -> SManga.Status.ONGOING
             "Finalizado" -> SManga.Status.COMPLETED

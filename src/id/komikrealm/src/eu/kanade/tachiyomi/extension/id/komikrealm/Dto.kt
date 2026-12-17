@@ -71,6 +71,12 @@ class Series(
         author = names["author"]?.joinToString()
         artist = names["artist"]?.joinToString()
         genres = (listOf(type) + names["genre"].orEmpty())
+        originalLanguage = when (type.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         description = MarkdownDescription.Builder()
             .description(synopsis)
             .build()

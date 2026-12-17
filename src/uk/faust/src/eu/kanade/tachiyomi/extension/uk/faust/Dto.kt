@@ -107,6 +107,12 @@ class SMangaDto(
             this@SMangaDto.genres?.map { it.name }?.let { addAll(it) }
             tags?.map { it.name }?.let { addAll(it) }
         }
+        originalLanguage = when (mangaType?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (translationStatus) {
             "Inactive" -> SManga.Status.CANCELLED
             "Translated" -> SManga.Status.COMPLETED

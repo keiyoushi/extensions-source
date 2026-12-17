@@ -68,6 +68,12 @@ class SeriesDto(
         this.artist = artist
         genres = (listOf(path.split('/')[1].replaceFirstChar { it.uppercase() }) + tags)
             .distinctBy { it.lowercase() }
+        originalLanguage = when (path.split('/')[1]) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (info.creativeWorkStatus) {
             "ongoing" -> SManga.Status.ONGOING
             "complete" -> SManga.Status.COMPLETED

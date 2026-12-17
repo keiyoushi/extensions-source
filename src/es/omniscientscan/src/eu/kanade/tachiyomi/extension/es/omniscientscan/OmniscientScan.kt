@@ -107,6 +107,12 @@ abstract class OmniscientScan : KeiSource() {
         title = selectFirst("h1.fx-title")!!.text()
         thumbnailUrl = selectFirst(".fx-cover img.cover")?.absUrl("src")
         genres = detail("Género")?.split(",")?.mapNotNull { it.trim().ifEmpty { null } }.orEmpty()
+        originalLanguage = when (detail("Tipo")?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = selectFirst(".fx-dl div:has(dt:containsOwn(Estado)) .ok")?.let {
             when {
                 it.hasClass("end") -> SManga.Status.COMPLETED

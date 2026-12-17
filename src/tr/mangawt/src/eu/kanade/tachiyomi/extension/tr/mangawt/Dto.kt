@@ -41,6 +41,12 @@ class MangaDto(
             type?.let(::add)
             addAll(this@MangaDto.genres)
         }
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         description = this@MangaDto.description?.trim()
         altTitles = this@MangaDto.altTitles
         status = when (this@MangaDto.status) {

@@ -66,6 +66,12 @@ abstract class IniOtaku : ZeistManga() {
         author = author?.removeSuffix(" (Story)")
         artist = artist?.removeSuffix(" (Art)")
         rating = SManga.Rating.of(document.selectFirst("[itemprop=ratingValue]")?.text()?.removePrefix("Score ")?.toDoubleOrNull(), max = 10)
+        originalLanguage = when (document.extraInfo("Country")?.lowercase()) {
+            "jepang" -> "ja"
+            "korea", "korea selatan" -> "ko"
+            "china", "tiongkok" -> "zh"
+            else -> null
+        }
         description = MarkdownDescription.Builder()
             .info(document.extraInfo("Country"), document.extraInfo("Published"))
             .separator()

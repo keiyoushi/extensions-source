@@ -36,6 +36,12 @@ class SeriesDto(
         this.author = this@SeriesDto.author
         this.artist = this@SeriesDto.artist
         this.genres = this@SeriesDto.genres?.mapNotNull { it.genre?.name }.orEmpty()
+        this.originalLanguage = when (type) {
+            "MANGA" -> "ja"
+            "MANHWA" -> "ko"
+            "MANHUA" -> "zh"
+            else -> null
+        }
         this.status = when (this@SeriesDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED

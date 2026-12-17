@@ -71,6 +71,12 @@ class MangaDetailsDto(
             type?.let { add(it.replaceFirstChar(Char::uppercase)) }
             genres.mapTo(this) { it.name }
         },
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        },
         altTitles = alternativeTitles,
         rating = SManga.Rating.of(ratingAverage?.takeIf { ratingCount != 0 }, max = 5, votes = ratingCount),
         description = MarkdownDescription.Builder()

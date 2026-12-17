@@ -125,6 +125,12 @@ abstract class LeerMangaEsp : KeiSource() {
                 document.body().attrOrNull("data-manga-tipo"),
                 document.body().attrOrNull("data-manga-demografia"),
             ) + document.select("#info-generos .genero-item").map { it.text() },
+            originalLanguage = when (document.body().attrOrNull("data-manga-tipo")?.lowercase()) {
+                "manga" -> "ja"
+                "manhwa" -> "ko"
+                "manhua" -> "zh"
+                else -> null
+            },
             status = parseStatus(document.selectFirst("#info-block .status-text")?.text()),
             initialized = true,
         )

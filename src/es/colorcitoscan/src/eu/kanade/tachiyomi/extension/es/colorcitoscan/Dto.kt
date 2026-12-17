@@ -97,6 +97,12 @@ class ProjectDetailsDto(
                 genders.mapNotNull { it.gender?.name }
             )
             .distinct()
+        originalLanguage = when (origins.firstNotNullOfOrNull { it.origin?.name }?.substringBefore(" ")?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         author = autors.mapNotNull { it.name }.joinToString().takeIf { it.isNotBlank() }
         artist = artists.mapNotNull { it.name }.joinToString().takeIf { it.isNotBlank() }
     }
