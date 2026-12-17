@@ -46,6 +46,16 @@ interface SManga {
      */
     var contentRating: ContentRating?
 
+    /**
+     * Source-provided rating of the manga.
+     *
+     * `null` if the source has no rating for it.
+     *
+     * @see Rating
+     * @since tachiyomix 1.7
+     */
+    var rating: Rating?
+
     var description: String?
 
     @Deprecated("Provide SManga.genres instead")
@@ -97,6 +107,18 @@ interface SManga {
     var memo: JsonObject
 
     var initialized: Boolean
+
+    /**
+     * Rating of a manga on the source.
+     *
+     * @property score Percentile score, between 0 and 100.
+     * @property votes Number of ratings behind [score], `null` if unknown.
+     * @since tachiyomix 1.7
+     */
+    class Rating(
+        val score: Int,
+        val votes: Int? = null,
+    )
 
     /**
      * Trackers a source can give the manga's id for in [SManga.trackers].

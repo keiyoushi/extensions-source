@@ -1,6 +1,7 @@
 package keiyoushi.source.model
 
 import kotlinx.serialization.json.JsonObject
+import kotlin.math.roundToInt
 
 /**
  * A manga as sources build it. [KeiSource][keiyoushi.source.KeiSource] hands it to the app as the lib's `SManga`.
@@ -16,6 +17,7 @@ class SManga(
     var author: String? = null,
     var status: Status = Status.UNKNOWN,
     var contentRating: ContentRating? = null,
+    var rating: Rating? = null,
     var description: String? = null,
     var genres: List<String> = emptyList(),
     var trackers: Trackers = Trackers(),
@@ -39,6 +41,20 @@ class SManga(
         PUBLISHING_FINISHED,
         CANCELLED,
         ON_HIATUS,
+    }
+
+    /** The source's rating of the manga: [score] from 0 to 100, and the number of [votes] behind it if known. */
+    class Rating(
+        val score: Int,
+        val votes: Int? = null,
+    ) {
+        companion object {
+            /** [value] on a scale of 0 to [max] as a [Rating], or `null` when [value] is `null` or not a number. */
+            fun of(value: Number?, max: Number, votes: Number? = null): Rating? {
+                val score = value?.toDouble()?.takeIf { it.isFinite() }?.let { it * 100 / max.toDouble() } ?: return null
+                return Rating(score.roundToInt().coerceIn(0, 100), votes?.toInt())
+            }
+        }
     }
 
     /** The manga's id on each tracker, as the tracker's API uses it; `null` where the source doesn't know it. */

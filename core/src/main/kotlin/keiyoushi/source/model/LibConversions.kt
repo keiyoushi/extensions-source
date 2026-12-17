@@ -20,6 +20,7 @@ internal fun SManga.toLib(): LibSManga = LibSManga.create().also {
     it.author = author
     it.status = status.toLib()
     if (AppSupport.contentRating) it.contentRating = contentRating?.toLib()
+    if (AppSupport.rating) it.rating = rating?.let { rating -> LibSManga.Rating(rating.score, rating.votes) }
     it.description = libDescription()
     if (AppSupport.genres) {
         it.genres = genres
@@ -43,6 +44,7 @@ internal fun LibSManga.toCore(): SManga = SManga(
     author = author,
     status = status.toCoreStatus(),
     contentRating = if (AppSupport.contentRating) contentRating?.toCore() else null,
+    rating = if (AppSupport.rating) rating?.let { SManga.Rating(it.score, it.votes) } else null,
     description = description,
     genres = if (AppSupport.genres) genres else genre.splitList(),
     trackers = if (AppSupport.trackers) trackers.toCore() else SManga.Trackers(),
@@ -61,9 +63,11 @@ private fun SManga.libAltTitles(): List<String> = altTitles.map { it.trim() }
  * tachiyomix 1.7, so moving a source onto them hides nothing in older apps.
  */
 internal fun SManga.libDescription(): String? {
+    val rating = rating.takeUnless { AppSupport.rating }
     val altTitles = if (AppSupport.altTitles) emptyList() else libAltTitles()
-    if (altTitles.isEmpty()) return description
+    if (rating == null && altTitles.isEmpty()) return description
     return MarkdownDescription.Builder()
+        .rating(rating?.let { it.score / 10.0 }, votes = rating?.votes)
         .markdown(description)
         .altTitles(altTitles)
         .build()
