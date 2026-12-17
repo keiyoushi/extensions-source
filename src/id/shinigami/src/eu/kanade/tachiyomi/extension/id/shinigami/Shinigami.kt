@@ -31,6 +31,8 @@ import kotlin.time.Instant
 
 @Source
 abstract class Shinigami : KeiSource() {
+    override val altTitlesHeading = "Alternative Title(s)"
+
     private val apiUrl = "https://api.shinigami.io"
     private val siteDomain get() = baseUrl.toHttpUrl().host.substringAfter(".")
 
@@ -152,21 +154,19 @@ abstract class Shinigami : KeiSource() {
             artist = mangaDetails.taxonomy["Artist"]?.joinToString { it.name }.orEmpty()
             status = mangaDetails.status.toStatus()
             val format = mangaDetails.taxonomy["Format"]?.joinToString { it.name }
+            rating = SManga.Rating.of(
+                mangaDetails.weightedScore
+                    ?.takeIf { it > 0 }
+                    ?.let { String.format(Locale.US, "%.1f", it).toDouble() },
+                max = 10,
+                votes = mangaDetails.ratingCount?.takeIf { it > 0 },
+            )
+            altTitles = mangaDetails.altTitle?.split("|").orEmpty()
             description = MarkdownDescription.Builder()
                 .description(mangaDetails.description)
-                .rating(
-                    mangaDetails.weightedScore
-                        ?.takeIf { it > 0 }
-                        ?.let { String.format(Locale.US, "%.1f", it).toDouble() },
-                    votes = mangaDetails.ratingCount?.takeIf { it > 0 },
-                )
                 .field("Bookmark", mangaDetails.bookmarkCount?.let(::compactCount))
                 .field("Views", mangaDetails.viewCount?.let(::compactCount))
                 .info(format)
-                .altTitles(
-                    mangaDetails.altTitle?.split("|").orEmpty(),
-                    label = "Alternative Title(s)",
-                )
                 .build()
 
             genres = (mangaDetails.taxonomy["Genre"].orEmpty() + mangaDetails.taxonomy["Format"].orEmpty()).map { it.name }

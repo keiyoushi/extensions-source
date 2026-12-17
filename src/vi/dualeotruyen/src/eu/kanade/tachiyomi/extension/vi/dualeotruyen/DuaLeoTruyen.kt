@@ -38,6 +38,8 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class DuaLeoTruyen : KeiSource() {
+    override val altTitlesHeading = "Tên khác"
+
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(5)
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = mangaListParse(client.get("$baseUrl/truyen-tranh-hot?page=$page", Fetch.DOCUMENT).asJsoup())
@@ -103,10 +105,10 @@ abstract class DuaLeoTruyen : KeiSource() {
     ).apply {
         genres = document.select(".list-tag-story a")
             .map { it.text() }
+        altTitles = document.infoItem("Tên Khác")?.split(",").orEmpty()
+        extraInfo = listOf(SManga.ExtraInfo("Nhóm dịch", document.infoItem("Nhóm dịch")))
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".story-detail-info"))
-            .field("Nhóm dịch", document.infoItem("Nhóm dịch"))
-            .altTitles(document.infoItem("Tên Khác")?.split(",").orEmpty(), "Tên khác")
             .build()
         status = parseStatus(document.infoItem("Tình trang"))
         thumbnailUrl = document.selectFirst(".box_info_left .img img")?.absUrl("src")

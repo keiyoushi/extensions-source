@@ -40,6 +40,7 @@ import kotlin.time.Instant
 
 @Source
 abstract class HattoriScans : KeiSource() {
+    override val altTitlesHeading = "Alternatif isimler"
 
     override val supportsFilterFetching = true
 

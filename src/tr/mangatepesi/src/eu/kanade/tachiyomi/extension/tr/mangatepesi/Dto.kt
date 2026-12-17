@@ -38,9 +38,9 @@ class MangaDto(
             "Sezon Finali" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
+        extraInfo = listOf(SManga.ExtraInfo("Yıl", mangaStartDate))
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)
-            .field("Yıl", mangaStartDate)
             .build()
     }
 }

@@ -31,10 +31,10 @@ class SeriesDto(
         artist = artist?.ifEmpty { null },
         status = parseStatus(status),
         genres = buildGenre(genres, type),
+        altTitles = alternativeTitles,
+        rating = SManga.Rating.of(rating?.takeIf { ratingCount != 0 }, max = 10, votes = ratingCount),
         description = MarkdownDescription.Builder()
-            .rating(rating?.takeIf { ratingCount != 0 }, votes = ratingCount)
             .description(description)
-            .altTitles(alternativeTitles, "Alternatif Adlar")
             .build(),
     )
 

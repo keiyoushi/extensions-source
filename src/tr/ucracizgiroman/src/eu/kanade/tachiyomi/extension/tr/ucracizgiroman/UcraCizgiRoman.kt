@@ -122,13 +122,15 @@ abstract class UcraCizgiRoman : KeiSource() {
             ?.map { Jsoup.parseBodyFragment(it).text() }
             .orEmpty()
         val fields = lines.mapNotNull { FIELD_REGEX.matchEntire(it)?.destructured }.associate { (name, value) -> name to value }
+        extraInfo = listOf(
+            SManga.ExtraInfo("Ana seri", fields["ANA SERİ"]),
+            SManga.ExtraInfo("Yayınevi", fields["YAYINEVİ"]),
+            SManga.ExtraInfo("Yayın yılı", fields["YAYIN YILI"]),
+            SManga.ExtraInfo("Seri", fields["SERİ"]),
+        )
         description = MarkdownDescription.Builder()
             .description(lines.filterNot(FIELD_REGEX::matches).joinToString("\n").trim())
-            .field("Ana seri", fields["ANA SERİ"])
             .field("Orijinal isim", fields["ORİJİNAL İSİM"])
-            .field("Yayınevi", fields["YAYINEVİ"])
-            .field("Yayın yılı", fields["YAYIN YILI"])
-            .field("Seri", fields["SERİ"])
             .build()
         status = when (fields["DURUM"]?.lowercase(TURKISH)) {
             "devam ediyor" -> SManga.Status.ONGOING

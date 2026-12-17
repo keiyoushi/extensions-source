@@ -41,6 +41,8 @@ abstract class Comicaso :
     KeiSource(),
     ConfigurableSource {
 
+    override val altTitlesHeading = "Judul alternatif"
+
     private val preferences by getPreferencesLazy()
 
     private val scope get() = preferences.getString(PREF_SCOPE, SCOPE_GENERAL)!!
@@ -148,9 +150,9 @@ abstract class Comicaso :
         val (statuses, types) = select(".detail-capsules span").map { it.text() }.partition { it.lowercase() in STATUSES }
         status = STATUSES[statuses.firstOrNull()?.lowercase()] ?: SManga.Status.UNKNOWN
         genres = (types + select(".detail-genres a").map { it.text() })
+        altTitles = selectFirst(".detail-alternative")?.wholeText()?.lines().orEmpty()
         description = MarkdownDescription.Builder()
             .description(selectFirst("p.synopsis"), keepNewlines = true)
-            .altTitles(selectFirst(".detail-alternative")?.wholeText()?.lines().orEmpty(), "Judul alternatif")
             .build()
     }
 

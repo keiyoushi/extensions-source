@@ -151,8 +151,8 @@ abstract class DeDe : KeiSource() {
             author = document.infoValue("Tác giả"),
             genres = document.genres(),
             status = status,
+            rating = SManga.Rating.of(document.ratingScore(), max = 5),
             description = MarkdownDescription.Builder()
-                .rating(document.ratingScore(), max = 5)
                 .info(document.viewCount()?.let { "Lượt xem: $it" })
                 .separator()
                 .description(document.sectionElement("Tóm tắt"))

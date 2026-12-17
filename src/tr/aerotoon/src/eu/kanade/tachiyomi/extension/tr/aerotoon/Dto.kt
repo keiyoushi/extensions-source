@@ -55,11 +55,11 @@ class SeriesDto(
             "cancelled" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
+        rating = SManga.Rating.of(this@SeriesDto.rating, max = 5)
         // Alternative names are one free text, and some of them contain commas
+        altTitles = listOfNotNull(altNames)
         description = MarkdownDescription.Builder()
-            .rating(this@SeriesDto.rating, max = 5)
             .description(this@SeriesDto.description)
-            .altTitles(listOfNotNull(altNames))
             .build()
     }
 }

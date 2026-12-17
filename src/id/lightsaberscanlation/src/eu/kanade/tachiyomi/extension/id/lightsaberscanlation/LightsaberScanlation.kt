@@ -19,6 +19,8 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class LightsaberScanlation : ZeistManga() {
+    override val altTitlesHeading = "Judul Alternatif"
+
     // Some posts close the reader label early with stray </div>s; every page image carries this attribute
     override val pageListSelector = "img[data-original-height]"
 
@@ -51,15 +53,14 @@ abstract class LightsaberScanlation : ZeistManga() {
             .filter { it.isNotEmpty() }
             .joinToString("\n")
         author = AUTHOR_REGEX.find(header)?.groupValues?.get(1)
-        val altTitles = header.replace(AUTHOR_REGEX, "").lines()
+        altTitles = header.replace(AUTHOR_REGEX, "").lines()
             .filter { it.isNotEmpty() }
             .flatMap { it.substringAfter(":").split(";") }
             .map { it.trim() }
 
+        rating = SManga.Rating.of(document.selectFirst("span[data-icon*=star] ~ span:not([data-icon])")?.text()?.toDoubleOrNull()?.takeIf { it > 0 }, max = 10)
         description = MarkdownDescription.Builder()
-            .rating(document.selectFirst("span[data-icon*=star] ~ span:not([data-icon])")?.text()?.toDoubleOrNull()?.takeIf { it > 0 })
             .markdown(document.select(mangaDetailsSelectorDescription).joinToString("\n\n") { it.toMarkdown() })
-            .altTitles(altTitles, "Judul Alternatif")
             .build()
     }
 

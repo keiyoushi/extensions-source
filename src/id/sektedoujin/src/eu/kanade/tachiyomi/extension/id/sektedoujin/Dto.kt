@@ -76,9 +76,9 @@ class SeriesDetailsDto(
             "Hiatus" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         },
+        altTitles = altTitle?.split(",").orEmpty(),
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .altTitles(altTitle?.split(",").orEmpty(), "Judul Alternatif")
             .build(),
     )
 }

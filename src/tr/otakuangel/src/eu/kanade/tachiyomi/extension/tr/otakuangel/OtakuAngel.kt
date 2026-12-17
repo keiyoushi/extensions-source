@@ -17,6 +17,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class OtakuAngel : KeiSource() {
+    override val altTitlesHeading = "Alternatif isimler"
 
     private val host get() = baseUrl.toHttpUrl().host
 

@@ -73,8 +73,8 @@ class MangaDetailDto(
         artist = artist,
         status = status.toStatus(),
         genres = genre.orEmpty(),
+        rating = SManga.Rating.of(rating?.toDoubleOrNull(), max = 10),
         description = MarkdownDescription.Builder()
-            .rating(rating?.toDoubleOrNull())
             .info(type, published, serialization)
             .separator()
             .description(sinopsis)

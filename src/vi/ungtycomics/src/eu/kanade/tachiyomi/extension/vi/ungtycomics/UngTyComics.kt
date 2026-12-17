@@ -104,12 +104,12 @@ abstract class UngTyComics : KeiSource() {
             else -> SManga.Status.UNKNOWN
         }
         if (status == SManga.Status.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+        rating = SManga.Rating.of(
+            document.selectFirst("#averagerate")?.text()?.toDoubleOrNull(),
+            max = 5,
+            votes = document.selectFirst("#countrate")?.text()?.toIntOrNull(),
+        )
         description = MarkdownDescription.Builder()
-            .rating(
-                document.selectFirst("#averagerate")?.text()?.toDoubleOrNull(),
-                max = 5,
-                votes = document.selectFirst("#countrate")?.text()?.toIntOrNull(),
-            )
             .description(document.selectFirst(".comics-description"))
             .build()
     }

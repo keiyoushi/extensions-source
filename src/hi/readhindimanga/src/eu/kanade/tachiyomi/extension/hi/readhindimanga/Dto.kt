@@ -37,10 +37,10 @@ class MangaDto(
             "ongoing" -> SManga.Status.ONGOING
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = altTitles()
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)
             .info(year?.toString(), type?.replaceFirstChar(Char::uppercaseChar))
-            .altTitles(altTitles())
             .build()
     }
 

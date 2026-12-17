@@ -76,10 +76,10 @@ class TitleDto(
             else -> SManga.Status.UNKNOWN
         },
         genres = (listOfNotNull(TYPES[language], demographic?.replaceFirstChar(Char::uppercase)) + tags),
+        altTitles = listOf(altTitle),
+        externalLinks = listOf(SManga.ExternalLink("MangaDex", "https://mangadex.org/title/$id")),
         description = MarkdownDescription.Builder()
             .description(descId.ifEmpty { desc["en"] })
-            .altTitles(listOf(altTitle), "Judul Alternatif")
-            .links(listOf("MangaDex" to "https://mangadex.org/title/$id"), "Tautan")
             .build(),
         initialized = true,
     )

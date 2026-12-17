@@ -46,6 +46,8 @@ import java.util.Locale
 abstract class ComX :
     KeiSource(),
     ConfigurableSource {
+    override val altTitlesHeading = "Оригинальное название"
+
     private val preferences: SharedPreferences = getPreferences()
 
     override fun OkHttpClient.Builder.configureClient() = apply {
@@ -198,16 +200,17 @@ abstract class ComX :
         title = document.selectFirst("header.page__header h1")!!.text()
         thumbnailUrl = document.selectFirst("div.page__poster img")?.imgAttr()
 
+        rating = SManga.Rating.of(
+            document.selectFirst(".page__activity-votes")?.ownText()?.toFloatOrNull()?.times(2),
+            max = 10,
+            votes = document.selectFirst(".page__activity-votes span > span")?.text()?.toIntOrNull(),
+        )
+        altTitles = listOfNotNull(document.selectFirst(".page__title-original")?.textOrNull())
         description = MarkdownDescription.Builder()
-            .rating(
-                document.selectFirst(".page__activity-votes")?.ownText()?.toFloatOrNull()?.times(2),
-                votes = document.selectFirst(".page__activity-votes span > span")?.text()?.toIntOrNull(),
-            )
             .info(document.getPageListItem("Год"), document.getPageListItem("Издатель"))
             .separator()
             .description(document.selectFirst("div.page__text"))
             .field("Тип выпуска", document.getPageListItem("Тип выпуска"))
-            .altTitles(listOfNotNull(document.selectFirst(".page__title-original")?.textOrNull()), "Оригинальное название")
             .build()
 
         author = document.getPageListItem("Автор")

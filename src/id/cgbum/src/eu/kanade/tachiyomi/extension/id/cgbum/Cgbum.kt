@@ -35,6 +35,7 @@ import java.security.SecureRandom
 
 @Source
 abstract class Cgbum : KeiSource() {
+    override val altTitlesHeading = "Judul alternatif"
 
     private val sid = ByteArray(24).also(SecureRandom()::nextBytes).toHexString()
 
@@ -129,9 +130,9 @@ abstract class Cgbum : KeiSource() {
             document.select(".comic-genres a.genre-pill").mapTo(this) { it.text() }
         },
         status = parseStatus(document.selectFirst(".comic-cover .badge-status")?.text()),
+        altTitles = document.selectFirst("p.comic-alt-title")?.text()?.split(",").orEmpty(),
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".synopsis-content"))
-            .altTitles(document.selectFirst("p.comic-alt-title")?.text()?.split(",").orEmpty(), "Judul alternatif")
             .build(),
     )
 

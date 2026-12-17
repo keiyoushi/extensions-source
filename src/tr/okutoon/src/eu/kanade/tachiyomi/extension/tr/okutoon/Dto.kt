@@ -64,12 +64,12 @@ class SeriesDetailsDto(
         title = title,
         thumbnailUrl = coverUrl,
         author = author?.takeIf { it != "Bilinmiyor" },
+        altTitles = altTitle?.split(" · ").orEmpty(),
+        rating = SManga.Rating.of(ratingAvg.takeIf { ratingCount > 0 }, max = 5, votes = ratingCount),
+        externalLinks = listOfNotNull(sourceCredit?.let { SManga.ExternalLink(it.name, it.url) }),
         description = MarkdownDescription.Builder()
-            .rating(ratingAvg.takeIf { ratingCount > 0 }, max = 5, votes = ratingCount)
             .info("Yapay zeka çevirisi".takeIf { isAiTranslated })
             .description(descriptionHtml?.let { Jsoup.parseBodyFragment(it, baseUrl).body() })
-            .altTitles(altTitle?.split(" · ").orEmpty(), label = "Alternatif Adlar")
-            .links(listOfNotNull(sourceCredit?.let { it.name to it.url }), label = "Kaynak")
             .build(),
         genres = buildList {
             type?.let { add(it.replaceFirstChar(Char::uppercase)) }

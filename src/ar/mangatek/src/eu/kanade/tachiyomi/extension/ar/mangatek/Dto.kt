@@ -69,14 +69,12 @@ class MangaData(
     fun toSManga(url: String) = SManga.create().apply {
         this.url = url
         title = this@MangaData.title
+        altTitles = (listOfNotNull(titleAr) + alternativeTitles.orEmpty().split('|'))
+            .map(String::trim)
+            .filter { it.isNotEmpty() && it != this@MangaData.title }
         description = MarkdownDescription.Builder()
             .info(year?.toString(), type?.replaceFirstChar(Char::uppercaseChar))
             .description(this@MangaData.description)
-            .altTitles(
-                (listOfNotNull(titleAr) + alternativeTitles.orEmpty().split('|'))
-                    .map(String::trim)
-                    .filter { it.isNotEmpty() && it != this@MangaData.title },
-            )
             .build()
         genres = tags.map { it.name }
         thumbnailUrl = cover

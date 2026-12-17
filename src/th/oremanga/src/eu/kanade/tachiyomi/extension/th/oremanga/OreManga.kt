@@ -32,6 +32,7 @@ import kotlin.time.Instant
 
 @Source
 abstract class OreManga : KeiSource() {
+    override val altTitlesHeading = "ชื่ออื่น"
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::descrambleImage)
 

@@ -25,6 +25,7 @@ import java.util.Calendar
 
 @Source
 abstract class Gafeland : KeiSource() {
+    override val altTitlesHeading = "Alternatif isim"
 
     // The archive's sort and filter parameters (/seriler/?orderby=...) answer 429 after a few requests
     override suspend fun getPopularMangaList(page: Int): MangasPage {
@@ -88,9 +89,9 @@ abstract class Gafeland : KeiSource() {
             artist = info?.infoValue("Çizer"),
             status = parseStatus(document.selectFirst(".ymk-qm-item:has(.ymk-qm-label:contains(Durum)) .ymk-qm-value")?.text()),
             genres = document.select(".ymk-series-genre-pill span").map { it.text() },
+            altTitles = listOfNotNull(alternative),
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst(".ymk-series-synopsis-content"))
-                .altTitles(listOfNotNull(alternative), "Alternatif isim")
                 .build(),
         )
     }

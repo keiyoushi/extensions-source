@@ -117,11 +117,11 @@ abstract class DongManga : KeiSource() {
             "จบแล้ว" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
-        val altTitles = header.selectFirst(".dz8-sh-alt")?.text()?.substringAfter(": ")
+        altTitles = header.selectFirst(".dz8-sh-alt")?.text()?.substringAfter(": ")
             ?.split(ALT_TITLE_SEPARATOR)?.map { it.trim() }?.filter { it.isNotEmpty() && it != title }
+            .orEmpty()
         description = MarkdownDescription.Builder()
             .description(header.selectFirst("#dz8desc"))
-            .altTitles(altTitles.orEmpty())
             .build()
     }
 

@@ -68,10 +68,10 @@ class SeriesDto(
         title = this@SeriesDto.title
         thumbnailUrl = coverUrl?.let { coverProxyUrl(apiUrl, it) }
         author = credit?.author?.name
+        extraInfo = listOf(SManga.ExtraInfo("Kaynak", sourceName))
         description = MarkdownDescription.Builder()
             .info("Bölümler kaynak sitede okunur".takeIf { linkOnly })
             .description(this@SeriesDto.description)
-            .field("Kaynak", sourceName)
             .build()
         genres = (listOfNotNull(format?.replaceFirstChar { it.titlecase(Locale.ROOT) }) + this@SeriesDto.genres.orEmpty()).distinct()
         status = when (this@SeriesDto.status?.lowercase()) {

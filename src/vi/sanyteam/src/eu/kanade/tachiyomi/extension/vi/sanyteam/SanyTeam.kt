@@ -82,9 +82,9 @@ abstract class SanyTeam : KeiSource() {
             "đã hoàn" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
+        altTitles = document.info("Tên Khác")?.split(", ").orEmpty()
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".infox .desc .entry-content"))
-            .altTitles(document.info("Tên Khác")?.split(", ").orEmpty())
             .build()
     }
 
