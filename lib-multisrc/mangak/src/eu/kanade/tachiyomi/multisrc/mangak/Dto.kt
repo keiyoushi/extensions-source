@@ -122,12 +122,12 @@ class InitialMangaDto(
             else -> SManga.Status.UNKNOWN
         },
         description = MarkdownDescription.Builder()
-            .rating(rating.takeIf { (ratingsCount ?: 0) > 0 }, max = 5, votes = ratingsCount)
             .info(releaseDate, contentRating?.replaceFirstChar(Char::uppercase))
             .markdown(summary)
-            .altTitles(altNames.orEmpty().map { it.name }.filter { it != name })
-            .links(trackers.orEmpty().map { (TRACKER_NAMES[it.slug] ?: it.slug) to it.url })
             .build(),
+        rating = SManga.Rating.of(rating.takeIf { (ratingsCount ?: 0) > 0 }, max = 5, votes = ratingsCount),
+        altTitles = altNames.orEmpty().map { it.name }.filter { it != name },
+        externalLinks = trackers.orEmpty().map { SManga.ExternalLink(TRACKER_NAMES[it.slug] ?: it.slug, it.url) },
         memo = buildJsonObject { put("id", id) },
     )
 }

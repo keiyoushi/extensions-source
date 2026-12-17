@@ -56,8 +56,8 @@ class MangaDetailResponseDto(
         status = if (detail.mangaStatus) SManga.Status.COMPLETED else SManga.Status.ONGOING
         description = MarkdownDescription.Builder()
             .description(detail.mangaDescription)
-            .altTitles(detail.mangaOthersName.orEmpty().split(',', ';'))
             .build()
+        altTitles = detail.mangaOthersName.orEmpty().split(',', ';')
     }
 }
 

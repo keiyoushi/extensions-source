@@ -54,10 +54,10 @@ class MangaDetailsDto(
         genres = genreOf(type, this@MangaDetailsDto.genres)
         status = statusOf(this@MangaDetailsDto.status)
         description = MarkdownDescription.Builder()
-            .field("Released", releaseYear?.toString())
             .description(this@MangaDetailsDto.description?.let { Jsoup.parseBodyFragment(it).body() })
-            .altTitles(listOfNotNull(this@MangaDetailsDto.altTitles))
             .build()
+        altTitles = listOfNotNull(this@MangaDetailsDto.altTitles)
+        extraInfo = listOf(SManga.ExtraInfo("Released", releaseYear?.toString()))
     }
 }
 

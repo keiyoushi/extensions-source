@@ -35,6 +35,8 @@ import kotlin.time.Instant
 
 abstract class Catharsis : KeiSource() {
 
+    override val altTitlesHeading = "Nombres alternativos"
+
     protected abstract val apiUrl: String
 
     // What the site's own API calls send

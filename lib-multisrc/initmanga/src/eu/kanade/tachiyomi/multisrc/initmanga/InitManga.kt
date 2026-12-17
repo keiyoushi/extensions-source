@@ -88,6 +88,8 @@ abstract class InitManga :
 
     protected open val altTitleLabel = "Alternatif Başlık"
 
+    override val altTitlesHeading get() = altTitleLabel
+
     protected open val siteZone: ZoneId = ZoneId.of("Europe/Istanbul")
 
     protected fun OkHttpClient.Builder.addImageDecryptInterceptor(): OkHttpClient.Builder = addInterceptor(::decryptImage)
@@ -177,8 +179,8 @@ abstract class InitManga :
             status = parseStatus(this),
             description = MarkdownDescription.Builder()
                 .description(selectFirst("div#manga-description"))
-                .altTitles(selectFirst("span#comic-othername")?.text()?.split("; ", ", ", " | ", " / ").orEmpty(), altTitleLabel)
                 .build(),
+            altTitles = selectFirst("span#comic-othername")?.text()?.split("; ", ", ", " | ", " / ").orEmpty(),
             genres = select("div#genre-tags a:not(.uk-disabled)").map { it.text() },
         ).apply { memo = buildJsonObject { put(POST_ID_MEMO, postId) } }
     }
