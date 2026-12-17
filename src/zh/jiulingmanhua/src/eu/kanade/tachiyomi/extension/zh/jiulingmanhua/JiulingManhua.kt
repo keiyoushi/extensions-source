@@ -16,8 +16,6 @@ import org.jsoup.nodes.Element
 
 @Source
 abstract class JiulingManhua : SinMH() {
-    override val altTitlesHeading = "别名"
-
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host && url.host != mobileUrl.toHttpUrl().host) return null
         val slug = url.pathSegments.takeIf { it.firstOrNull() == "manhua" }?.getOrNull(1)?.ifEmpty { null } ?: return null

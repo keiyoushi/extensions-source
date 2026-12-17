@@ -27,9 +27,6 @@ import java.util.Locale
 
 @Source
 abstract class MangaMen : KeiSource() {
-
-    override val altTitlesHeading = "Альтернативные названия"
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
         rateLimit(2)
     }

@@ -27,8 +27,6 @@ import java.util.Locale
 
 @Source
 abstract class PandaToons : KeiSource() {
-    override val altTitlesHeading = "다른 제목"
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = getBrowse(page, listOf("sort" to "popular"))
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = getBrowse(page, listOf("sort" to "updated"))

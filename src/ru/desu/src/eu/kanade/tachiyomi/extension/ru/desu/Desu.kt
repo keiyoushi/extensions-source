@@ -37,9 +37,6 @@ import kotlin.time.Duration.Companion.seconds
 abstract class Desu :
     KeiSource(),
     ConfigurableSource {
-
-    override val altTitlesHeading = "Альтернативные названия"
-
     private val preferences by getPreferencesLazy()
 
     override fun Headers.Builder.configureHeaders() = apply {

@@ -18,9 +18,6 @@ import okhttp3.Response
 
 @Source
 abstract class WaManga : KeiSource() {
-
-    override val altTitlesHeading = "Альтернативные названия"
-
     // ─────────────────────────────────────────────────────────────────────────
     // Catalog
     // ─────────────────────────────────────────────────────────────────────────

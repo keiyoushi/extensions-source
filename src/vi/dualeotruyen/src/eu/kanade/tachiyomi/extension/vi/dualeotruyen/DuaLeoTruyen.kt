@@ -38,8 +38,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class DuaLeoTruyen : KeiSource() {
-    override val altTitlesHeading = "Tên khác"
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(5)
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = mangaListParse(client.get("$baseUrl/truyen-tranh-hot?page=$page", Fetch.DOCUMENT).asJsoup())

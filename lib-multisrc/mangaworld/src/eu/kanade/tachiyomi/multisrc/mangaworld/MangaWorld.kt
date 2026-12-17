@@ -30,9 +30,6 @@ private val dateFormat = DateTimeFormatterBuilder()
     .toFormatter(Locale.ITALY)
 
 abstract class MangaWorld : KeiSource() {
-
-    override val altTitlesHeading = "Titoli alternativi"
-
     override val supportsLatest = true
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(CookieRedirectInterceptor(network.client))

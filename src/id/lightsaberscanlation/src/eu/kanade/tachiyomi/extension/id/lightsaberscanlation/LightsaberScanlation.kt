@@ -19,8 +19,6 @@ import org.jsoup.nodes.Document
 
 @Source
 abstract class LightsaberScanlation : ZeistManga() {
-    override val altTitlesHeading = "Judul Alternatif"
-
     // Some posts close the reader label early with stray </div>s; every page image carries this attribute
     override val pageListSelector = "img[data-original-height]"
 

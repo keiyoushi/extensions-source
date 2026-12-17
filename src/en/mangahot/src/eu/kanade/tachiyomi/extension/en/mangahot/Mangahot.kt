@@ -22,7 +22,6 @@ import java.util.Locale
 
 @Source
 abstract class Mangahot : Madara() {
-
     override val genreDirectory = "genre"
     override val chapterMode = ChapterMode.AdminAjaxGetChapters
     override val chapterDateFormat = DateTimeFormatter.ofPattern("d MMM yy", Locale.ENGLISH)

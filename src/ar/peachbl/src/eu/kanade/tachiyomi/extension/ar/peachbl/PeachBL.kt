@@ -30,9 +30,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class PeachBL : KeiSource() {
-
-    override val altTitlesHeading = "أسماء أخرى"
-
     // The image script throttles readers who go too fast
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 3) { it.encodedPath.endsWith("/img.php") }
 

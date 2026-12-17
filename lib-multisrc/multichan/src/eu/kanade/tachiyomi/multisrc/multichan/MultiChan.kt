@@ -23,7 +23,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 abstract class MultiChan : KeiSource() {
-
     override val altTitlesHeading = "Другие названия"
 
     /** The site's domains; the first one's robots.txt names the current host */

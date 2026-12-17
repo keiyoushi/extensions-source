@@ -36,8 +36,6 @@ import kotlin.time.Duration.Companion.minutes
 
 @Source
 abstract class StellarSaber : KeiSource() {
-    override val altTitlesHeading = "أسماء أخرى"
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::imageInterceptor)
 
     private fun listingUrl(page: Int, sort: String): HttpUrl = baseUrl.toHttpUrl().newBuilder().apply {

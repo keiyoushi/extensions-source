@@ -34,6 +34,8 @@ data class PartialLocaleStrings(
     val customUrlTitle: String? = null,
     val customUrlDialogMessage: String? = null,
     val filterFetchHint: String? = null,
+    val altTitlesHeading: String? = null,
+    val linksHeading: String? = null,
 )
 
 data class LocaleStrings(
@@ -41,6 +43,8 @@ data class LocaleStrings(
     val customUrlTitle: String,
     val customUrlDialogMessage: String,
     val filterFetchHint: String,
+    val altTitlesHeading: String,
+    val linksHeading: String,
 )
 
 @Serializable
@@ -106,6 +110,8 @@ class SourceProcessor(
             customUrlTitle = locale?.customUrlTitle ?: en.customUrlTitle!!,
             customUrlDialogMessage = locale?.customUrlDialogMessage ?: en.customUrlDialogMessage!!,
             filterFetchHint = locale?.filterFetchHint ?: en.filterFetchHint!!,
+            altTitlesHeading = locale?.altTitlesHeading ?: en.altTitlesHeading!!,
+            linksHeading = locale?.linksHeading ?: en.linksHeading!!,
         )
     }
 
@@ -329,6 +335,18 @@ class SourceProcessor(
                     .getter(FunSpec.getterBuilder().addStatement("return %S", stringsForLang(source.lang).filterFetchHint).build())
                     .build(),
             )
+        }
+
+        // A source or theme may override these with the site's own labels
+        val headings = stringsForLang(source.lang)
+        for ((property, value) in listOf("altTitlesHeading" to headings.altTitlesHeading, "linksHeading" to headings.linksHeading)) {
+            if (property !in overridden) {
+                addProperty(
+                    PropertySpec.builder(property, String::class.asClassName(), KModifier.OVERRIDE, KModifier.PROTECTED)
+                        .getter(FunSpec.getterBuilder().addStatement("return %S", value).build())
+                        .build(),
+                )
+            }
         }
 
         if ("name" in overridden) {

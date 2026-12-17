@@ -23,7 +23,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class Risentoons : KeiSource() {
-
     override val altTitlesHeading = "Nomes alternativos"
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2)

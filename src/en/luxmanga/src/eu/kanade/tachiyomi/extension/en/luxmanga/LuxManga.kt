@@ -30,7 +30,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 abstract class LuxManga :
     KeiSource(),
     ConfigurableSource {
-
     override val altTitlesHeading = "Also known as"
 
     override val supportsFilterFetching = true

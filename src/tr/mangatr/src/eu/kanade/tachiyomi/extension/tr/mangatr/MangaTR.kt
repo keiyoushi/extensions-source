@@ -38,7 +38,6 @@ import java.util.Locale
 
 @Source
 abstract class MangaTR : KeiSource() {
-
     override val altTitlesHeading = "Alternatif İsimler"
 
     override fun OkHttpClient.Builder.configureClient() = apply {

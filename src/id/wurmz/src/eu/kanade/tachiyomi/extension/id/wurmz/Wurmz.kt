@@ -30,7 +30,6 @@ import java.util.Locale
 
 @Source
 abstract class Wurmz : KeiSource() {
-
     override val altTitlesHeading = "Nama Alternatif"
 
     private val rscHeaders: Headers

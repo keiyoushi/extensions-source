@@ -27,8 +27,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class PandaSuki : KeiSource() {
-    override val altTitlesHeading = "Títulos alternativos"
-
     private val host get() = baseUrl.toHttpUrl().host
 
     private val apiUrl get() = "$baseUrl/wp-json/wp/v2"

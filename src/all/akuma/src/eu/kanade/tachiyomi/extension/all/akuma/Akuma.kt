@@ -43,7 +43,6 @@ import kotlin.time.Duration.Companion.seconds
 abstract class Akuma :
     KeiSource(),
     ConfigurableSource {
-
     override val altTitlesHeading = "Full titles"
 
     private val akumaLang: String

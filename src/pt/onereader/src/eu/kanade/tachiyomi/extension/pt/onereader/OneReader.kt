@@ -55,9 +55,6 @@ import kotlin.time.Instant
 abstract class OneReader :
     KeiSource(),
     ConfigurableSource {
-
-    override val altTitlesHeading = "Títulos alternativos"
-
     private val preferences by getPreferencesLazy()
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::pageInterceptor)

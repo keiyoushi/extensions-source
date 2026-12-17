@@ -23,8 +23,6 @@ import java.text.Normalizer
 
 @Source
 abstract class Roxinha : KeiSource() {
-    override val altTitlesHeading = "Títulos alternativos"
-
     private val apiUrl = "$baseUrl/api"
 
     private var token: String? = null

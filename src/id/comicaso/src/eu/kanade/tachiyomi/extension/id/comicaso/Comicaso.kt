@@ -40,7 +40,6 @@ import kotlin.time.Instant
 abstract class Comicaso :
     KeiSource(),
     ConfigurableSource {
-
     override val altTitlesHeading = "Judul alternatif"
 
     private val preferences by getPreferencesLazy()

@@ -21,8 +21,6 @@ import okhttp3.OkHttpClient
 
 @Source
 abstract class SekteDoujin : KeiSource() {
-    override val altTitlesHeading = "Judul Alternatif"
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(4)
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {

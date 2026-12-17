@@ -13,7 +13,6 @@ import java.util.Locale
 
 @Source
 abstract class WebtoonScan : Madara() {
-
     override val mangaSubString = "manhwa"
     override val genreDirectory = "genre"
     override val chapterMode = ChapterMode.AdminAjaxGetChapters

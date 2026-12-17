@@ -19,7 +19,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class ThriveMoe : KeiSource() {
-    override val altTitlesHeading = "Judul Alternatif"
     override val linksHeading = "Tautan"
 
     private val cdnUrl get() = "https://cdn.${baseUrl.toHttpUrl().host}"

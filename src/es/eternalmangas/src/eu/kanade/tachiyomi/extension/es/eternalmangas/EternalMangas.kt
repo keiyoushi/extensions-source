@@ -25,7 +25,6 @@ import kotlin.time.Instant
 
 @Source
 abstract class EternalMangas : KeiSource() {
-
     override val altTitlesHeading = "Título alternativo"
 
     override val supportRelatedMangasBySearch = true

@@ -27,9 +27,6 @@ import org.jsoup.nodes.Element
 import java.time.ZonedDateTime
 
 abstract class ManhwaIndo : KeiSource() {
-
-    override val altTitlesHeading = "Judul Alternatif"
-
     override fun OkHttpClient.Builder.configureClient() = rateLimit(4) { it.host == baseUrl.toHttpUrl().host }
 
     override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter(1)))

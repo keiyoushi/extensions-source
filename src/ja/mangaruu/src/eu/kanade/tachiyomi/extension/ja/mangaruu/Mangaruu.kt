@@ -43,8 +43,6 @@ import kotlin.time.Instant
 abstract class Mangaruu :
     KeiSource(),
     ConfigurableSource {
-    override val altTitlesHeading = "別名"
-
     private val preferences by getPreferencesLazy()
 
     private val showAdult get() = preferences.getBoolean(PREF_ADULT, false)

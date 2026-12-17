@@ -45,7 +45,6 @@ import org.jsoup.nodes.Document
 abstract class Dynasty :
     KeiSource(),
     ConfigurableSource {
-
     override val supportsRelatedMangas = true
 
     override val altTitlesHeading = "Aliases"

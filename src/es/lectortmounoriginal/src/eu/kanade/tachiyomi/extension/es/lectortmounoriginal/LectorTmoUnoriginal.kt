@@ -36,7 +36,6 @@ import java.util.Locale
 
 @Source
 abstract class LectorTmoUnoriginal : KeiSource() {
-
     override val altTitlesHeading = "Título original"
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == baseUrl.toHttpUrl().host }

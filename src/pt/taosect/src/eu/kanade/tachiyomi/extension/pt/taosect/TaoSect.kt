@@ -30,7 +30,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class TaoSect : KeiSource() {
-
     override val altTitlesHeading = "Título original"
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(1, 2.seconds)

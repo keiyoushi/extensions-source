@@ -39,7 +39,6 @@ import java.util.Locale
 
 @Source
 abstract class SpoilerPlus : KeiSource() {
-
     override val altTitlesHeading = "別の名前"
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(ImageInterceptor())

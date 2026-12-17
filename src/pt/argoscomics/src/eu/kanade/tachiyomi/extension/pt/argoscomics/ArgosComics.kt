@@ -32,7 +32,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class ArgosComics : KeiSource() {
-
     override val altTitlesHeading = "Titulos alternativos"
 
     override fun OkHttpClient.Builder.configureClient() = readTimeout(2.minutes)
@@ -204,7 +203,6 @@ abstract class ArgosComics : KeiSource() {
     private class TokenManager(
         private val preferences: SharedPreferences,
     ) {
-
         private fun get(key: String): Token? = preferences.getString(key, null)
             ?.parseAs<Token>()
             ?.takeUnless(Token::isExpired)

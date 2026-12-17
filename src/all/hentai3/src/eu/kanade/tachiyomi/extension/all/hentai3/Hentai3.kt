@@ -32,7 +32,6 @@ import java.io.IOException
 abstract class Hentai3 :
     KeiSource(),
     ConfigurableSource {
-
     override val altTitlesHeading = "Full Title"
 
     override val linksHeading = "Code"

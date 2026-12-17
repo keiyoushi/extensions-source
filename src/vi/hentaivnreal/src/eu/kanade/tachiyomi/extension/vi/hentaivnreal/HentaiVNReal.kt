@@ -26,9 +26,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class HentaiVNReal : KeiSource() {
-
-    override val altTitlesHeading = "Tên khác"
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3)
 
     // ============================== Popular ===============================

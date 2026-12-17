@@ -24,7 +24,6 @@ import java.util.Locale
 
 @Source
 abstract class ManGeek : KeiSource() {
-
     override val altTitlesHeading = "Título alternativo"
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {

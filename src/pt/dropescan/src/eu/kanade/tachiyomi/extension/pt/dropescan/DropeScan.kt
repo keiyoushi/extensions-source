@@ -24,8 +24,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class DropeScan : KeiSource() {
-    override val altTitlesHeading = "Títulos alternativos"
-
     override suspend fun getPopularMangaList(page: Int): MangasPage = obras(page) {}
 
     override suspend fun getLatestMangaList(page: Int): MangasPage {

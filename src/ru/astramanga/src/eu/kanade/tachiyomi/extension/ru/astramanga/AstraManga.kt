@@ -25,7 +25,6 @@ import kotlin.math.ceil
 
 @Source
 abstract class AstraManga : KeiSource() {
-
     override val altTitlesHeading = "Другие названия"
 
     private val domain get() = baseUrl.toHttpUrl().host

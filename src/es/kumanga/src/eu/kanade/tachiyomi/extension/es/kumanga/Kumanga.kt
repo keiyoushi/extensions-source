@@ -33,8 +33,6 @@ import kotlin.coroutines.cancellation.CancellationException
 
 @Source
 abstract class Kumanga : KeiSource() {
-    override val altTitlesHeading = "Nombres alternativos"
-
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(2)
 
     private val redirectClient by lazy { client.newBuilder().followRedirects(false).build() }

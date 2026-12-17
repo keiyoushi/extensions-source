@@ -62,8 +62,6 @@ import kotlin.time.Duration.Companion.minutes
 abstract class MangaDash :
     KeiSource(),
     ConfigurableSource {
-    override val altTitlesHeading = "Títulos alternativos"
-
     private val preferences by getPreferencesLazy()
 
     private val cacheDir: File by lazy {

@@ -484,8 +484,8 @@ abstract class KeiSource : HttpSource() {
     protected open val supportRelatedMangasBySearch get() = false
 
     /**
-     * Headings of the alternative titles and the links that apps without tachiyomix 1.7 show in the description, in
-     * the source's language.
+     * Headings of the alternative titles and the links that apps without tachiyomix 1.7 show in the description.
+     * Generated for the source's language from `core/translations/strings.json`.
      */
     protected open val altTitlesHeading: String get() = "Alternative Names"
 

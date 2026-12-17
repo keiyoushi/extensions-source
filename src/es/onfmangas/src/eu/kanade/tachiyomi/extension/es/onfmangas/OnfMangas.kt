@@ -44,8 +44,6 @@ import kotlin.time.Clock
 abstract class OnfMangas :
     KeiSource(),
     ConfigurableSource {
-    override val altTitlesHeading = "Nombres alternativos"
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::onfTokenInterceptor)

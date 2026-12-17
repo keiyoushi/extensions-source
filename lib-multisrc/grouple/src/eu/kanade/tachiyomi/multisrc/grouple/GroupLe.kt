@@ -44,7 +44,6 @@ import kotlin.time.Clock
 abstract class GroupLe :
     KeiSource(),
     ConfigurableSource {
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     protected open val siteId: Int get() = 0
@@ -267,7 +266,6 @@ abstract class GroupLe :
     }
 
     // ============================== Manga Details ===============================
-    override val altTitlesHeading = "Альтернативные названия"
 
     protected open val tagsSelector: String = ".creation-element-tags .creation-element-tags__item:not(.creation-element-tags__item--misc) span:not(.text-secondary)"
     protected open val descriptionSelector: String = "div[itemprop=description].content-reset"

@@ -27,9 +27,6 @@ import okhttp3.OkHttpClient
 abstract class TomiloLib :
     KeiSource(),
     ConfigurableSource {
-
-    override val altTitlesHeading = "Альтернативные названия"
-
     private val apiUrl get() = "$baseUrl/api"
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3)

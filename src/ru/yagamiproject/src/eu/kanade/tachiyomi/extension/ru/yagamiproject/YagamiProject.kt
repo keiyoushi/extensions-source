@@ -24,9 +24,6 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class YagamiProject : KeiSource() {
-
-    override val altTitlesHeading = "Альтернативные названия"
-
     // Popular
     override suspend fun getPopularMangaList(page: Int): MangasPage = searchMangaParse(client.get("$baseUrl/list-new/$page", Fetch.DOCUMENT).asJsoup())
 

@@ -39,8 +39,6 @@ import java.util.Locale
 abstract class CuuTruyenMoe :
     KeiSource(),
     ConfigurableSource {
-    override val altTitlesHeading = "Tên khác"
-
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(5)

@@ -48,9 +48,6 @@ import java.util.Locale
 abstract class MangaBuff :
     KeiSource(),
     ConfigurableSource {
-
-    override val altTitlesHeading = "Альтернативные названия"
-
     override fun OkHttpClient.Builder.configureClient() = apply {
         addInterceptor(::tokenInterceptor)
         addInterceptor(::gifToWebpInterceptor)

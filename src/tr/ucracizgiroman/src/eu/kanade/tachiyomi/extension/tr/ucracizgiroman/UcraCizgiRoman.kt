@@ -48,7 +48,6 @@ import kotlin.time.Duration.Companion.hours
 
 @Source
 abstract class UcraCizgiRoman : KeiSource() {
-
     override val altTitlesHeading = "Orijinal isim"
 
     private val pdfCache by lazy { File(applicationContext.cacheDir, "ucracizgiroman_pdf").apply { mkdirs() } }

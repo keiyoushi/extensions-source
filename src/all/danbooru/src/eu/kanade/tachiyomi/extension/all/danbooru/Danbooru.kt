@@ -36,7 +36,6 @@ import kotlin.time.Instant
 abstract class Danbooru :
     KeiSource(),
     ConfigurableSource {
-
     override val linksHeading = "Source"
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(4) { it.host == baseUrl.toHttpUrl().host }

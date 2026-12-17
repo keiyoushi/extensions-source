@@ -50,8 +50,6 @@ abstract class BiliManga :
     ConfigurableSource {
     private val preferences by getPreferencesLazy()
 
-    override val altTitlesHeading = "别名"
-
     override val linksHeading = "輕小說"
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {

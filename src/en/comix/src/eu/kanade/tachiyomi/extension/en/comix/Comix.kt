@@ -56,7 +56,6 @@ import kotlin.time.TimeSource
 abstract class Comix :
     KeiSource(),
     ConfigurableSource {
-
     override val linksHeading = "Trackers"
 
     private val preferences: SharedPreferences by getPreferencesLazy {

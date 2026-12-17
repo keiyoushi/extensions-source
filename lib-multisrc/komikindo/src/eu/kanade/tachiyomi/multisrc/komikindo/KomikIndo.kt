@@ -28,9 +28,6 @@ import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 
 abstract class KomikIndo : KeiSource() {
-
-    override val altTitlesHeading = "Judul Alternatif"
-
     protected open val mangaListPath = "daftar-manga"
 
     private val dateFormat = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
