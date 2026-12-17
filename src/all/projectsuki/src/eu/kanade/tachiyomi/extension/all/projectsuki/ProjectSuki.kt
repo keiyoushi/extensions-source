@@ -310,12 +310,25 @@ abstract class ProjectSuki :
                 appendLine(DESCRIPTION_DIVIDER)
                 appendLine()
 
-                data.details.values.forEach { (label, value) ->
+                listOf(DataExtractor.BookDetail.Status, DataExtractor.BookDetail.Origin).forEach { detail ->
+                    val (label, value) = data.details[detail] ?: return@forEach
                     append(label)
                     append("  ")
                     append(value.trim())
                     appendLine()
                 }
+            }
+            altTitles = listOfNotNull(data.details[DataExtractor.BookDetail.AltTitle]?.detailData)
+            rating = data.details[DataExtractor.BookDetail.UserRating]?.detailData
+                ?.substringBefore('/')?.toIntOrNull()
+                ?.let { SManga.Rating.of(it, 5) }
+            extraInfo = listOf(
+                DataExtractor.BookDetail.ReleaseYear,
+                DataExtractor.BookDetail.Views,
+                DataExtractor.BookDetail.Official,
+                DataExtractor.BookDetail.Purchase,
+            ).mapNotNull { detail ->
+                data.details[detail]?.let { (label, value) -> SManga.ExtraInfo(label.removeSuffix(":"), value) }
             }
 
             updateStrategy = when (status) {

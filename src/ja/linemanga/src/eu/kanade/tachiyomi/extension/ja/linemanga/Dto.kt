@@ -86,13 +86,11 @@ class Product(
             if (!periodicDescription.isNullOrBlank()) {
                 append("\n\n$periodicDescription")
             }
-            if (!publisherName.isNullOrBlank()) {
-                append("\n\nPublisher: $publisherName")
-            }
             if (isRestricted18 == true) {
                 append("\n\n18+")
             }
         }
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", publisherName))
         genres = listOfNotNull(genreName)
         status = when (conclusion) {
             true -> SManga.Status.COMPLETED

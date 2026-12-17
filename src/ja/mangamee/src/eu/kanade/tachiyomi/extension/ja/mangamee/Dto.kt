@@ -61,12 +61,8 @@ class DetailResponse(
     fun toSManga() = SManga.create().apply {
         title = titles.name
         author = titles.mangaka
-        description = buildString {
-            titles.descriptionText?.let { append(it) }
-            if (titles.kanaName != null) {
-                append("\n\nAlternative Title: ${titles.kanaName}")
-            }
-        }
+        description = titles.descriptionText
+        altTitles = listOfNotNull(titles.kanaName)
         thumbnailUrl = titles.thumbnail
         genres = tags?.map { it.name }.orEmpty()
     }

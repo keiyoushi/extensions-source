@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "XCOMIC"
-    versionCode = 11
+    versionCode = 12
     contentWarning = ContentWarning.MIXED
 
     listOf(

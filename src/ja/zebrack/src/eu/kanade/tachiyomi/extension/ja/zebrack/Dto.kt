@@ -140,13 +140,8 @@ class MangaDetails(
     fun toSManga() = SManga.create().apply {
         title = name
         author = authors?.replace(",", ", ")
-        description = buildString {
-            info?.text?.let { append(it) }
-
-            if (!publisher.isNullOrBlank()) {
-                append("\n\nPublisher/Label: $publisher ")
-            }
-        }
+        description = info?.text
+        extraInfo = listOf(SManga.ExtraInfo("Publisher/Label", publisher))
         genres = info?.genres?.mapNotNull { it.genreName }.orEmpty()
         status = if (update != null) SManga.Status.ONGOING else SManga.Status.UNKNOWN
         thumbnailUrl = thumbnail?.portrait

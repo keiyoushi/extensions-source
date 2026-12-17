@@ -132,18 +132,8 @@ abstract class ToonLook : KeiSource() {
         title = document.selectFirst(".manga-titles h1")!!.text()
         thumbnailUrl = document.selectFirst("img[src*='/img/cover/']")?.absUrl("src")
 
-        description = buildString {
-            document.selectFirst(".manga-desc__content")?.text()?.let { append(it) }
-
-            document.selectFirst(".manga-titles h2")?.textOrNull()?.let {
-                if (isNotEmpty()) {
-                    appendLine()
-                    appendLine()
-                }
-                appendLine("Alternative Titles:")
-                it.split(", ").forEach { title -> appendLine("- $title") }
-            }
-        }
+        description = document.selectFirst(".manga-desc__content")?.text()
+        altTitles = document.selectFirst(".manga-titles h2")?.textOrNull()?.split(", ").orEmpty()
 
         genres = document.select(".manga-genres a").map { it.text() }
         author = document.select("div.items-start a[rel=tag][href*='/manga-author/'] > span:first-child").joinToString { it.text() }.ifEmpty { null }

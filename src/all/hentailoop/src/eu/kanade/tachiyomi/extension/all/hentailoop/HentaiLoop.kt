@@ -322,40 +322,28 @@ abstract class HentaiLoop : KeiSource() {
             status = SManga.Status.COMPLETED
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             thumbnailUrl = document.selectFirst(".manga-thumb img")?.imgAttr()
-            description = buildString {
-                document.selectFirst(".manga-subtitle")?.text()?.also {
-                    append("Alternative Name: ")
-                    append(it)
-                    append("\n")
-                }
-                document.selectFirst(".pre-meta .counter")?.text()?.also(::appendLine)
-                document.selectFirst(".pre-meta .manga-views")?.text()?.also(::appendLine)
-                document.selectFirst(".pre-meta .manga-updated")?.text()?.also(::appendLine)
-                document.selectFirst(".rating-buttons span#likes")?.text()?.also {
-                    append("Dislikes: ")
-                    append(it)
-                    append("\n")
-                }
-                document.selectFirst(".rating-buttons span#dislikes")?.text()?.also {
-                    append("Likes: ")
-                    append(it)
-                    append("\n")
-                }
-                document.select(".manga-term-content:not(:has(> a[href*=/tag]))").forEach { div ->
+            altTitles = listOfNotNull(document.selectFirst(".manga-subtitle")?.text())
+            stats = SManga.Stats(likes = document.selectFirst(".rating-buttons span#likes")?.text()?.toLongOrNull())
+            val terms = document.select(".manga-term-content:not(:has(> a[href*=/tag])):not(:has(> a[href*=/genres/]))")
+                .mapNotNull { div ->
                     val name = div.previousElementSibling()?.takeIf { it.hasClass("manga-term-name") }
-                        ?: return@forEach
-                    val content = div.selectFirst("a")?.text()
-                        ?: return@forEach
-                    append(name.text())
-                    append(": ")
-                    append(content)
-                    append("\n")
+                        ?: return@mapNotNull null
+                    val link = div.selectFirst("a") ?: return@mapNotNull null
+                    Triple(name.text(), link.text(), "/languages/" in link.attr("href"))
                 }
-                genres = buildList {
-                    document.select(".manga-term-content a[href*=/genres/]").mapTo(this) { it.text() }
-                    document.select(".manga-term-content a[href*=/languages/]").mapTo(this) { it.text() }
-                    document.select(".manga-term-content a[href*=/tag/]").mapTo(this) { it.text() }
+            description = terms.filter { it.third }.joinToString("\n") { "${it.first}: ${it.second}" }
+            extraInfo = buildList {
+                document.select(".pre-meta .counter, .pre-meta .manga-views, .pre-meta .manga-updated").forEach {
+                    val text = it.text()
+                    add(SManga.ExtraInfo(text.substringBefore(':').trim(), text.substringAfter(':').trim()))
                 }
+                add(SManga.ExtraInfo("Dislikes", document.selectFirst(".rating-buttons span#dislikes")?.text()))
+                terms.filterNot { it.third }.forEach { add(SManga.ExtraInfo(it.first, it.second)) }
+            }
+            genres = buildList {
+                document.select(".manga-term-content a[href*=/genres/]").mapTo(this) { it.text() }
+                document.select(".manga-term-content a[href*=/languages/]").mapTo(this) { it.text() }
+                document.select(".manga-term-content a[href*=/tag/]").mapTo(this) { it.text() }
             }
         }
 

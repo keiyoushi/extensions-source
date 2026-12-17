@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "MangaDot"
-    versionCode = 34
+    versionCode = 35
     contentWarning = ContentWarning.MIXED
     pkgName = "en.mangadotnet"
 

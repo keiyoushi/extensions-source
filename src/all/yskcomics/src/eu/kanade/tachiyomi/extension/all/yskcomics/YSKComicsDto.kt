@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.extension.all.yskcomics
 
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
-import keiyoushi.utils.ratingStars
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
@@ -35,19 +34,7 @@ class NamedEntity(
     val name: String,
 )
 
-private fun getRatingString(rate: String, rateCount: Int): String {
-    val ratingValue = rate.toDoubleOrNull() ?: 0.0
-    return if (ratingValue > 0.0) {
-        buildString {
-            append("${ratingStars(ratingValue, max = 5)} $rate")
-            if (rateCount > 0) {
-                append(" ($rateCount)")
-            }
-        }
-    } else {
-        ""
-    }
-}
+private fun parseRating(rate: String, rateCount: Int?): SManga.Rating? = SManga.Rating.of(rate.toDoubleOrNull()?.takeIf { it > 0.0 }, 5, rateCount?.takeIf { it > 0 })
 
 // ---
 
@@ -66,21 +53,12 @@ class MangaPopularRaw(
         url = "/$lang/comic/$slug"
         title = fullName
         author = writer.name
-        description = buildString {
-            val ratingStr = getRatingString(rate, 0)
-            if (ratingStr.isNotEmpty()) {
-                append(ratingStr, "\n")
-            }
-            append("Publisher: ", publisher.name, "\n")
-
-            append("\n")
-
-            val plainText = Jsoup
-                .parseBodyFragment(this@MangaPopularRaw.description)
-                .wholeText()
-                .trim()
-            append(plainText)
-        }
+        description = Jsoup
+            .parseBodyFragment(this@MangaPopularRaw.description)
+            .wholeText()
+            .trim()
+        rating = parseRating(rate, null)
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", publisher.name))
         genres = this@MangaPopularRaw.genres.map { it.name }
         status = SManga.Status.UNKNOWN
         thumbnailUrl = image
@@ -101,13 +79,7 @@ class MangaLatestRaw(
         url = "/$lang/comic/$slug"
         title = fullName
         author = writer
-        description = buildString {
-            val ratingStr = getRatingString(rate, rateCount)
-            if (ratingStr.isNotEmpty()) {
-                append(ratingStr, "\n")
-            }
-            trimEnd()
-        }
+        rating = parseRating(rate, rateCount)
         genres = this@MangaLatestRaw.genres.map { it.name }
         status = SManga.Status.UNKNOWN
         thumbnailUrl = image
@@ -162,22 +134,17 @@ class DetailsRaw(
                 append("**Sorry, this content is not available in ", language, ".**\n\n")
             }
 
-            val ratingString = getRatingString(rate, rateCount)
-            if (ratingString.isNotEmpty()) {
-                append(ratingString, "\n")
-            }
-
-            append("Publisher: ", publisher.name, "\n")
-            append("Published at: ", publishedAt, "\n")
-
-            append("\n")
-
             val plainText = Jsoup
                 .parseBodyFragment(this@DetailsRaw.description)
                 .wholeText()
                 .trim()
             append(plainText)
         }
+        rating = parseRating(rate, rateCount)
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publisher", publisher.name),
+            SManga.ExtraInfo("Published at", publishedAt),
+        )
         genres = this@DetailsRaw.genres.map { it.name }
         status = when (this@DetailsRaw.status) {
             "ongoing" -> SManga.Status.ONGOING
