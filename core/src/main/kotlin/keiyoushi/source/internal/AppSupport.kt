@@ -20,6 +20,7 @@ internal object AppSupport {
     var trackers = LibSManga::class.java.has("getTrackers")
     var contentRating = LibSManga::class.java.has("getContentRating")
     var rating = LibSManga::class.java.has("getRating")
+    var stats = LibSManga::class.java.has("getStats")
 
     // Setters: pre-1.7 Mihon's SManga has a getGenres() helper of its own
     var genres = LibSManga::class.java.has("setGenres", List::class.java)
