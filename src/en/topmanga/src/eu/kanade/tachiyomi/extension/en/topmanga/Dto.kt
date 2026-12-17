@@ -84,6 +84,12 @@ class SeriesDto(
         thumbnailUrl = cover
         author = authors.joinToString().ifEmpty { null }
         genres = (listOfNotNull(type?.replaceFirstChar { it.uppercase() }) + this@SeriesDto.genres.map { it.toGenreName() })
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@SeriesDto.status.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

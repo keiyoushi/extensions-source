@@ -137,6 +137,12 @@ abstract class RizzComic : MangaThemesiaAlt() {
                         add(genreOptions.firstOrNull { it.second == gId }?.first)
                     }
                 }.filterNotNull()
+                originalLanguage = when (comic.type?.lowercase()) {
+                    "manga" -> "ja"
+                    "manhwa" -> "ko"
+                    "manhua" -> "zh"
+                    else -> null
+                }
                 initialized = true
             }
         }

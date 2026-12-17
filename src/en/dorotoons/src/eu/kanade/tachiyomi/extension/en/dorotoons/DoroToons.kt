@@ -121,6 +121,12 @@ abstract class DoroToons :
         genres = (listOfNotNull(document.fact("Type")) + main.select(".genres a.tag").map { it.text() })
             .distinct()
         status = parseStatus(document.fact("Status"))
+        originalLanguage = when (document.fact("Type")?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         val score = main.selectFirst(".sp-stat-score b")?.text()?.removePrefix("★")?.trim()?.toDoubleOrNull()
         val votes = main.selectFirst(".sp-stat-score span")?.text()?.substringBefore(' ')?.replace(",", "")?.toIntOrNull()
         description = MarkdownDescription.Builder()

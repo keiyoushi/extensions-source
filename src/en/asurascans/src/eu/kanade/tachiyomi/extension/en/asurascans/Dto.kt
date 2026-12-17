@@ -70,6 +70,12 @@ class MangaDetailsDto(
             type?.replaceFirstChar { it.uppercase() }?.let { add(it) }
             this@MangaDetailsDto.genres?.map { it.name }?.let { addAll(it) }
         }
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = parseStatus()
         initialized = true
     }

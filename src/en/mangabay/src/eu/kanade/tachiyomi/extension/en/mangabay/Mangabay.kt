@@ -200,6 +200,12 @@ abstract class Mangabay : KeiSource() {
         val tagGenres = document.select(".page__list > div:has(> dt:containsOwn(Genres)) > dd > a")
             .map { it.text().replaceFirstChar(Char::uppercaseChar) }
         genres = (listOfNotNull(type) + tagGenres)
+        originalLanguage = when (document.infoValue("Language")?.lowercase()) {
+            "japanese" -> "ja"
+            "korean" -> "ko"
+            "chinese" -> "zh"
+            else -> null
+        }
 
         status = when (document.infoValue("Status")?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING

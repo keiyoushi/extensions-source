@@ -121,6 +121,12 @@ class Manga(
                         }
                     }
             }
+            originalLanguage = when (type?.lowercase()) {
+                "manga" -> "ja"
+                "manhwa" -> "ko"
+                "manhua" -> "zh"
+                else -> null
+            }
             status = when (this@Manga.status) {
                 "Ongoing" -> SManga.Status.ONGOING
                 "Completed" -> SManga.Status.COMPLETED

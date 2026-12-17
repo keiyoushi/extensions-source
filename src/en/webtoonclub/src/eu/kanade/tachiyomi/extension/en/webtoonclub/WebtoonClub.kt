@@ -123,6 +123,12 @@ abstract class WebtoonClub :
         thumbnailUrl = book.image
         author = book.author.joinToString { it.name }.ifEmpty { null }
         genres = (listOfNotNull(document.fact("Type")) + book.genre).distinct()
+        originalLanguage = when (document.fact("Type")?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (document.fact("Status")?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

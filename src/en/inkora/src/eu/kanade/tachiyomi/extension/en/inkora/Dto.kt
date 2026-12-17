@@ -61,6 +61,12 @@ class InfoDto(
         artist = artists.joinToString().ifEmpty { null }
         genres = (listOfNotNull(type) + this@InfoDto.genres.map { it.replace('_', ' ').replaceFirstChar(Char::uppercase) })
             .distinct()
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@InfoDto.status) {
             "releasing", "ongoing" -> SManga.Status.ONGOING
             "finished", "completed" -> SManga.Status.COMPLETED

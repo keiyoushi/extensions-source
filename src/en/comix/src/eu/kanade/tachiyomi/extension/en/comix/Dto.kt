@@ -88,6 +88,7 @@ class Manga(
         status = parseStatus(),
         thumbnailUrl = poster?.from(baseUrl),
         genres = getGenres(),
+        originalLanguage = this@Manga.originalLanguage?.ifEmpty { null },
     )
 
     fun toBasicSManga(baseUrl: HttpUrl) = SManga(

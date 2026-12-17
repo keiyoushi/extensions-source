@@ -116,6 +116,12 @@ abstract class WeebCentral :
                 thumbnailUrl = sourceImg()
                 author = select("ul > li:has(strong:contains(Author)) > span > a").joinToString { it.text() }
                 genres = select("ul > li:has(strong:contains(Tag),strong:contains(Type)) a").map { it.text() }
+                originalLanguage = when (selectFirst("ul > li:has(strong:contains(Type)) a")?.text()?.lowercase()) {
+                    "manga" -> "ja"
+                    "manhwa" -> "ko"
+                    "manhua" -> "zh"
+                    else -> null
+                }
                 status = selectFirst("ul > li:has(strong:contains(Status)) > a").parseStatus()
             }
 

@@ -126,6 +126,15 @@ abstract class Mangastash :
                 .sortedBy { TAG_GROUP_ORDER.indexOf(it.selectFirst(".tag-category")?.text()).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE }
                 .flatMap { group -> group.select("a.tag-chip").map { it.text() } }
                 .distinct()
+            originalLanguage = page.select(".series-tags .tag-group:has(.tag-category:containsOwn(Formats:)) a.tag-chip")
+                .firstNotNullOfOrNull {
+                    when (it.text().lowercase()) {
+                        "manga" -> "ja"
+                        "manhwa" -> "ko"
+                        "manhua" -> "zh"
+                        else -> null
+                    }
+                }
             val rating = page.selectFirst(".rating-average")?.text()?.let(RATING_REGEX::find)
             description = MarkdownDescription.Builder()
                 .info(*(badges.filter { it.lowercase() !in STATUSES } + page.select(".series-rankings span").map { it.text() }).toTypedArray())
