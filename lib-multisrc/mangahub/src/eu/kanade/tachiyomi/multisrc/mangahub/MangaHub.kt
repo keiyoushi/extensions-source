@@ -243,20 +243,8 @@ abstract class MangaHub : KeiSource() {
             else -> SManga.Status.UNKNOWN
         }
 
-        description = buildString {
-            this@toSManga.description?.let(::append)
-
-            val altTitles = alternativeTitle
-                ?.split(";")
-                ?.mapNotNull { it.trim().takeIf(String::isNotEmpty) }
-                .orEmpty()
-
-            if (altTitles.isNotEmpty()) {
-                if (isNotBlank()) append("\n\n")
-                append("Alternative Names:\n")
-                append(altTitles.joinToString("\n") { "- $it" })
-            }
-        }
+        description = this@toSManga.description
+        altTitles = alternativeTitle?.split(";").orEmpty()
     }
 
     private fun ApiMangaData.toChapterList(): List<SChapter> = chapters!!.map {

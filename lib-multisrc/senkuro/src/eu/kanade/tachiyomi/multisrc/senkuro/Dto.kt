@@ -72,13 +72,8 @@ class TachiyomiMangaDto(
         author = mainStaff?.filter { "STORY" in it.roles || "STORY_AND_ART" in it.roles || "ORIGINAL_CREATOR" in it.roles }?.joinToString { it.person.name }
         artist = mainStaff?.filter { "ART" in it.roles || "STORY_AND_ART" in it.roles }?.joinToString { it.person.name }
 
-        description = buildString {
-            val altName = alternativeNames?.joinToString(" / ") { it.content }
-            if (!altName.isNullOrEmpty()) {
-                append("Альтернативные названия:\n", altName, "\n\n")
-            }
-            append(localizations?.find { it.lang == "RU" }?.description.orEmpty())
-        }
+        description = localizations?.find { it.lang == "RU" }?.description
+        altTitles = alternativeNames?.map { it.content }.orEmpty()
 
         status = parseStatus(this@TachiyomiMangaDto.status)
         genres = listOfNotNull(

@@ -28,6 +28,8 @@ abstract class MoonlightTL : KeiSource() {
         this::class.java.classLoader!!,
     )
 
+    override val altTitlesHeading get() = intl["alternative_names"]
+
     private val seriesPath = "/ver"
 
     // novel chapters are text without images, so they always end up as "No pages found"
@@ -109,7 +111,7 @@ abstract class MoonlightTL : KeiSource() {
         val slug = manga.url.substringAfterLast('/')
         val series = client.get("$baseUrl/api/showProject/$slug", Fetch.XHR).parseAs<ResponseDto<SeriesDto>>().response
         return SMangaUpdate(
-            series.toSMangaDetails(intl),
+            series.toSMangaDetails(),
             series.chapters.map { it.toSChapter(seriesPath, series.slug, intl) },
         )
     }

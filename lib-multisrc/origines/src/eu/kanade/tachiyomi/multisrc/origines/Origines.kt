@@ -31,6 +31,8 @@ import java.util.Locale
  */
 abstract class Origines : KeiSource() {
 
+    override val altTitlesHeading = "Nom alternatif"
+
     /**
      * Path prefix the entries live under, `<baseUrl>/<mangaPath>/<slug>/`.
      */
@@ -191,14 +193,8 @@ abstract class Origines : KeiSource() {
         thumbnailUrl = document.selectFirst("div.ori-sr-cover img")?.absUrl("src")
         author = infos["auteur"] ?: infos["scénario"]
         artist = infos["artiste"] ?: infos["dessin"]
-        description = buildString {
-            document.select("div.ori-sr-syn-texte p").eachText().forEach(::appendLine)
-
-            infos["nom alternatif"]?.takeIf(String::isNotBlank)?.let {
-                appendLine()
-                append("Nom alternatif: ", it)
-            }
-        }.trim()
+        description = document.select("div.ori-sr-syn-texte p").eachText().joinToString("\n")
+        altTitles = listOfNotNull(infos["nom alternatif"])
         genres = document.select("div.ori-sr-genres a.ori-sr-genre").eachText()
             .plus(infos["type"].orEmpty())
             .filter(String::isNotBlank)

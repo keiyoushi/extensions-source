@@ -27,6 +27,8 @@ import java.util.Locale
 
 abstract class Senkuro : KeiSource() {
 
+    override val altTitlesHeading = "Альтернативные названия"
+
     override val supportsLatest = false
 
     override fun Headers.Builder.configureHeaders() = set("User-Agent", "Tachiyomi (+https://github.com/keiyoushi/extensions-source)")

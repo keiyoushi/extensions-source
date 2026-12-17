@@ -169,16 +169,13 @@ abstract class YiiMadara : KeiSource() {
             "completed" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN
         }
-        val synopsis = document.selectFirst(".dsct, .ss-manga, .post-content_item .entry-content")?.let { block ->
+        description = document.selectFirst(".dsct, .ss-manga, .post-content_item .entry-content")?.let { block ->
             block.select("p").ifEmpty { listOf(block) }
                 .mapNotNull { it.textOrNull() }
                 .joinToString("\n\n")
                 .ifEmpty { null }
         }
-        val altNames = document.info("Alternative")?.value()
-        description = listOfNotNull(synopsis, altNames?.let { "Alternative names: $it" })
-            .joinToString("\n\n")
-            .ifEmpty { null }
+        altTitles = listOfNotNull(document.info("Alternative")?.value())
     }
 
     // Rows are either a .summary-heading/.summary-content pair or a <b> label followed by the value,
