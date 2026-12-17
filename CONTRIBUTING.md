@@ -645,8 +645,8 @@ reference, also published as the [API reference](https://keiyoushi.github.io/ext
 - Use `runWebView` rather than creating a `WebView`, and `extractNextJs` rather than scraping a Next.js page's HTML.
 - New sources keep an id or slug in `url` and the rest in `memo` (see [Stored URLs and `memo`](#stored-urls-and-memo));
   take links with `element.absUrl("href")`, not `baseUrl` plus a path.
-- Add `GraphQLErrorInterceptor` in `configureClient` to turn non-2xx GraphQL error replies into a `GraphQLException`; a
-  2xx reply with `errors` still needs `parseGraphQLAs`.
+- Add `GraphQLErrorInterceptor` in `configureClient` to show the GraphQL message of a non-2xx error reply; the source
+  gets an `IOException`, not a `GraphQLException`. A 2xx reply with `errors` still needs `parseGraphQLAs`.
 - JSON models: see [DTOs](#dtos).
 
 #### Additional dependencies
