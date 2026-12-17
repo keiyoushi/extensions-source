@@ -39,7 +39,8 @@ fun parseStatus(status: String?) = when (status?.lowercase()) {
     "ongoing" -> SManga.Status.ONGOING
     "hiatus" -> SManga.Status.ON_HIATUS
     "completed" -> SManga.Status.COMPLETED
-    "canceled", "dropped" -> SManga.Status.CANCELLED
+    "canceled" -> SManga.Status.CANCELLED
+    "dropped" -> SManga.Status.DROPPED
     else -> SManga.Status.UNKNOWN
 }
 

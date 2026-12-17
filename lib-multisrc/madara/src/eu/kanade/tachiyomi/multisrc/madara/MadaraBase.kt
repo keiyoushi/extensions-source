@@ -659,15 +659,22 @@ abstract class MadaraBase : KeiSource() {
         "đang chờ", "متوقف", "en pause", "заморожено", "en attente", "tạm dừng",
     )
     protected open val cancelledStatus = arrayOf(
-        "canceled", "cancelled", "cancelado", "iptal edildi", "đã hủy", "ملغي",
-        "abandonné", "заброшено", "annulé",
+        "canceled",
+        "cancelled",
+        "cancelado",
+        "iptal edildi",
+        "đã hủy",
+        "ملغي",
+        "annulé",
     )
+    protected open val droppedStatus = arrayOf("abandonné", "заброшено")
 
     protected fun String.toStatus(): SManga.Status = when {
         completedStatus.any { contains(it, true) } -> SManga.Status.COMPLETED
         ongoingStatus.any { contains(it, true) } -> SManga.Status.ONGOING
         hiatusStatus.any { contains(it, true) } -> SManga.Status.ON_HIATUS
         cancelledStatus.any { contains(it, true) } -> SManga.Status.CANCELLED
+        droppedStatus.any { contains(it, true) } -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

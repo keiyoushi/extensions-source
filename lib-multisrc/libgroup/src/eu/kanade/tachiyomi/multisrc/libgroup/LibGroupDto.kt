@@ -164,7 +164,9 @@ class Manga(
     private fun parseStatus(isLicensed: Boolean, statusTranslate: String, statusTitle: String): SManga.Status = when {
         isLicensed -> SManga.Status.LICENSED
 
-        ((statusTranslate == "Завершён") && (statusTitle == "Приостановлен")) || (statusTranslate == "Заморожен") || (statusTranslate == "Заброшен") -> SManga.Status.ON_HIATUS
+        ((statusTranslate == "Завершён") && (statusTitle == "Приостановлен")) || (statusTranslate == "Заморожен") -> SManga.Status.ON_HIATUS
+
+        (statusTranslate == "Заброшен") -> SManga.Status.DROPPED
 
         (statusTranslate == "Завершён") && (statusTitle == "Выпуск прекращён") -> SManga.Status.CANCELLED
 
@@ -178,7 +180,7 @@ class Manga(
 
         else -> when (statusTitle) {
             "Онгоинг" -> SManga.Status.ONGOING
-            "Анонс" -> SManga.Status.ONGOING
+            "Анонс" -> SManga.Status.UPCOMING
             "Завершён" -> SManga.Status.COMPLETED
             "Приостановлен" -> SManga.Status.ON_HIATUS
             "Выпуск прекращён" -> SManga.Status.CANCELLED

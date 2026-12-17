@@ -75,7 +75,7 @@ class CompleteMangaDto(
         status = when (titleStatus.orEmpty()) {
             "Онґоїнґ" -> SManga.Status.ONGOING
             "Завершено" -> SManga.Status.COMPLETED
-            "Покинуто" -> SManga.Status.CANCELLED
+            "Покинуто" -> SManga.Status.DROPPED
             "Призупинено" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }

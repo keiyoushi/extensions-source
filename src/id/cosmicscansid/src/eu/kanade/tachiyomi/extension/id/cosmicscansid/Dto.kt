@@ -86,7 +86,7 @@ private fun String?.toStatus(): SManga.Status = when (this?.lowercase(Locale.ROO
     "ongoing" -> SManga.Status.ONGOING
     "completed", "complete" -> SManga.Status.COMPLETED
     "hiatus", "on hiatus", "on-hold", "on hold" -> SManga.Status.ON_HIATUS
-    "dropped" -> SManga.Status.CANCELLED
+    "dropped" -> SManga.Status.DROPPED
     else -> SManga.Status.UNKNOWN
 }
 

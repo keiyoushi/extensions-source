@@ -50,7 +50,7 @@ class SeriesDto(
         status = when (translationStatus) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
-            "dropped" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             "hiatus" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }

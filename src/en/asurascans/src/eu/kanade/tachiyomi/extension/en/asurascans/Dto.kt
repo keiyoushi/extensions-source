@@ -78,7 +78,8 @@ class MangaDetailsDto(
         "ongoing" -> SManga.Status.ONGOING
         "completed" -> SManga.Status.COMPLETED
         "hiatus" -> SManga.Status.ON_HIATUS
-        "dropped", "axed" -> SManga.Status.CANCELLED
+        "axed" -> SManga.Status.CANCELLED
+        "dropped" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 }

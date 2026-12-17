@@ -219,12 +219,13 @@ abstract class FMReader : KeiSource() {
         val ongoingWords = setOf(
             "ongoing", "on going", "updating", "incomplete",
             "chưa hoàn thành", "đang cập nhật", "Đang tiến hành",
-            "devam ediyor", "Çevirisi Bırakıldı", "Çevirisi Yok",
+            "devam ediyor", "Çevirisi Yok",
         )
         return when {
             status == null -> SManga.Status.UNKNOWN
             completedWords.any { it.equals(status, ignoreCase = true) } -> SManga.Status.COMPLETED
             ongoingWords.any { it.equals(status, ignoreCase = true) } -> SManga.Status.ONGOING
+            status.equals("Çevirisi Bırakıldı", ignoreCase = true) -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }

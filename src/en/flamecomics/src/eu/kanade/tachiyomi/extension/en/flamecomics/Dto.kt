@@ -78,7 +78,7 @@ class SeriesDto(
         artist = this@SeriesDto.artist?.joinToString()
         status = when (this@SeriesDto.status.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
-            "dropped" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             "hiatus" -> SManga.Status.ON_HIATUS
             "completed" -> SManga.Status.COMPLETED
             else -> SManga.Status.UNKNOWN

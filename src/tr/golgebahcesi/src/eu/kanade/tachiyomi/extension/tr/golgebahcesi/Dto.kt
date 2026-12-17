@@ -42,7 +42,7 @@ class SeriesDto(
         "ONGOING" -> SManga.Status.ONGOING
         "COMPLETED" -> SManga.Status.COMPLETED
         "HIATUS" -> SManga.Status.ON_HIATUS
-        "DROPPED" -> SManga.Status.CANCELLED
+        "DROPPED" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

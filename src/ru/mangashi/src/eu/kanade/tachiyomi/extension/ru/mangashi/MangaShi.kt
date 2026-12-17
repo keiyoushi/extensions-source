@@ -189,7 +189,7 @@ abstract class MangaShi : KeiSource() {
             txt.contains("онгоинг") || txt.contains("выпускается") || txt.contains("продолжается") -> SManga.Status.ONGOING
             txt.contains("завершен") || txt.contains("завершён") || txt.contains("завершена") -> SManga.Status.COMPLETED
             txt.contains("заморож") || txt.contains("приостановл") || txt.contains("хиатус") -> SManga.Status.ON_HIATUS
-            txt.contains("заброш") -> SManga.Status.CANCELLED
+            txt.contains("заброш") -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }

@@ -38,7 +38,7 @@ class MangaDto(
         status = when (this@MangaDto.status) {
             "مستمر" -> SManga.Status.ONGOING
             "مكتمل" -> SManga.Status.COMPLETED
-            "متروك", "متروكة" -> SManga.Status.CANCELLED
+            "متروك", "متروكة" -> SManga.Status.DROPPED
             "معلق" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }

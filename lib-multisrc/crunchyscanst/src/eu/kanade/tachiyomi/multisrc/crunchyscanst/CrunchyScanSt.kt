@@ -110,7 +110,7 @@ abstract class CrunchyScanSt : KeiSource() {
             "En Cours" -> SManga.Status.ONGOING
             "Terminé" -> SManga.Status.COMPLETED
             "En Pause" -> SManga.Status.ON_HIATUS
-            "Abandonné" -> SManga.Status.CANCELLED
+            "Abandonné" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }

@@ -73,7 +73,8 @@ class ComicSeriesLd(
             "en cours", "ongoing" -> SManga.Status.ONGOING
             "terminé", "termine", "completed" -> SManga.Status.COMPLETED
             "en pause", "hiatus", "on hiatus" -> SManga.Status.ON_HIATUS
-            "annulé", "annule", "abandonné", "abandonne", "cancelled" -> SManga.Status.CANCELLED
+            "annulé", "annule", "cancelled" -> SManga.Status.CANCELLED
+            "abandonné", "abandonne" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
         genres = (listOfNotNull(typeLabel.toTypeLabel()) + this@ComicSeriesLd.genre)

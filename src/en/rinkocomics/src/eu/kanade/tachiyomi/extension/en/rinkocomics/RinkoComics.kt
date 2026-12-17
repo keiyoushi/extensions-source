@@ -257,7 +257,7 @@ abstract class RinkoComics :
     private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase(Locale.ROOT)) {
         "ongoing" -> SManga.Status.ONGOING
         "completed" -> SManga.Status.COMPLETED
-        "dropped" -> SManga.Status.CANCELLED
+        "dropped" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

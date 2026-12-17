@@ -222,7 +222,8 @@ abstract class MangaMen : KeiSource() {
         "онгоинг", "продолжается" -> SManga.Status.ONGOING
         "завершён", "завершен", "закончен" -> SManga.Status.COMPLETED
         "приостановлен", "заморожен" -> SManga.Status.ON_HIATUS
-        "заброшен", "выпуск прекращён", "выпуск прекращен" -> SManga.Status.CANCELLED
+        "выпуск прекращён", "выпуск прекращен" -> SManga.Status.CANCELLED
+        "заброшен" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 

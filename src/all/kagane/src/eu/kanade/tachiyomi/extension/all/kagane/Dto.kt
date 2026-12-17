@@ -273,7 +273,7 @@ class DetailsDto(
         "ONGOING" -> SManga.Status.ONGOING
         "COMPLETED" -> SManga.Status.COMPLETED
         "HIATUS" -> SManga.Status.ON_HIATUS
-        "ABANDONED" -> SManga.Status.CANCELLED
+        "ABANDONED" -> SManga.Status.DROPPED
         else -> SManga.Status.UNKNOWN
     }
 }

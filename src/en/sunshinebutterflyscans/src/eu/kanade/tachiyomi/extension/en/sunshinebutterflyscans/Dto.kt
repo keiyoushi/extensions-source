@@ -37,7 +37,7 @@ class EntryDto(
     private fun String.toStatus(): SManga.Status = when (this) {
         "current" -> SManga.Status.ONGOING
         "complete" -> SManga.Status.COMPLETED
-        "dropped" -> SManga.Status.CANCELLED
+        "dropped" -> SManga.Status.DROPPED
         "licensed" -> SManga.Status.LICENSED
         else -> SManga.Status.UNKNOWN
     }

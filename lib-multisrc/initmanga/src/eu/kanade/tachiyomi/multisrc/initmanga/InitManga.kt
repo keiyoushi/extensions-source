@@ -215,7 +215,7 @@ abstract class InitManga :
             "ongoing", "caught_up" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED
             "season_end", "source_hiatus" -> SManga.Status.ON_HIATUS
-            "dropped" -> SManga.Status.CANCELLED
+            "dropped" -> SManga.Status.DROPPED
             else -> SManga.Status.UNKNOWN
         }
     }

@@ -34,7 +34,7 @@ class MangaDto(
         status = when (mangaStatus?.trim()) {
             "Devam Ediyor", "Güncel" -> SManga.Status.ONGOING
             "Tamamlandı" -> SManga.Status.COMPLETED
-            "Bırakıldı" -> SManga.Status.CANCELLED
+            "Bırakıldı" -> SManga.Status.DROPPED
             "Sezon Finali" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }

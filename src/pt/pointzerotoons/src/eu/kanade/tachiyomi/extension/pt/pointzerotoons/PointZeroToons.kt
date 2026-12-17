@@ -103,7 +103,8 @@ abstract class PointZeroToons : KeiSource() {
                 "ongoing", "on-going" -> SManga.Status.ONGOING
                 "completed" -> SManga.Status.COMPLETED
                 "hiatus" -> SManga.Status.ON_HIATUS
-                "dropped", "canceled" -> SManga.Status.CANCELLED
+                "canceled" -> SManga.Status.CANCELLED
+                "dropped" -> SManga.Status.DROPPED
                 else -> SManga.Status.UNKNOWN
             }
         }

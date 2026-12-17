@@ -193,7 +193,8 @@ abstract class FuzzyDoodle : KeiSource() {
 
         return when {
             listOf("ongoing", "مستمر", "en cours").any { contains(it, true) } -> SManga.Status.ONGOING
-            listOf("dropped", "cancelled", "متوقف").any { contains(it, true) } -> SManga.Status.CANCELLED
+            listOf("cancelled", "متوقف").any { contains(it, true) } -> SManga.Status.CANCELLED
+            listOf("dropped").any { contains(it, true) } -> SManga.Status.DROPPED
             listOf("completed", "مكتمل", "terminé").any { contains(it, true) } -> SManga.Status.COMPLETED
             listOf("hiatus").any { contains(it, true) } -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN

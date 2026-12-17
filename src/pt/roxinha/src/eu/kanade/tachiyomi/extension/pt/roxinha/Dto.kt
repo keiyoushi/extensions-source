@@ -50,7 +50,8 @@ class MangaDto(
         status = when (status?.trim()?.lowercase()) {
             "ongoing", "publishing", "currently_publishing", "em_andamento", "em andamento", "lancamento", "lançamento" -> SManga.Status.ONGOING
             "completed", "complete", "finished", "finished_publishing", "completo" -> SManga.Status.COMPLETED
-            "cancelled", "canceled", "dropped", "discontinued", "cancelado", "dropado" -> SManga.Status.CANCELLED
+            "cancelled", "canceled", "discontinued", "cancelado" -> SManga.Status.CANCELLED
+            "dropped", "dropado" -> SManga.Status.DROPPED
             "hiatus", "on_hiatus", "hiato" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         },

@@ -120,9 +120,11 @@ class ImageDto(
 )
 
 private fun statusOf(status: String) = when (status) {
-    "ONGOING", "MASS_RELEASED", "COMING_SOON" -> SManga.Status.ONGOING
+    "ONGOING", "MASS_RELEASED" -> SManga.Status.ONGOING
+    "COMING_SOON" -> SManga.Status.UPCOMING
     "COMPLETED" -> SManga.Status.COMPLETED
     "HIATUS" -> SManga.Status.ON_HIATUS
-    "CANCELLED", "DROPPED" -> SManga.Status.CANCELLED
+    "CANCELLED" -> SManga.Status.CANCELLED
+    "DROPPED" -> SManga.Status.DROPPED
     else -> SManga.Status.UNKNOWN
 }
