@@ -57,10 +57,8 @@ class MangaResponseItem(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         title = this@MangaResponseItem.title.titleNm
         author = authors?.joinToString { it.authorNm }
-        description = buildString {
-            detail.titleExplanationLong?.let { append(Jsoup.parseBodyFragment(it).text()) }
-            if (detail.adultLevel == 1) append("\n\nRating: 18+")
-        }
+        description = detail.titleExplanationLong?.let { Jsoup.parseBodyFragment(it).text() }
+        if (detail.adultLevel == 1) contentRating = SManga.ContentRating.Adults
         extraInfo = listOf(
             SManga.ExtraInfo("Magazine", detail.magazineNm),
             SManga.ExtraInfo("Label", detail.labelNm),

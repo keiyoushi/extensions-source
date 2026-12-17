@@ -115,11 +115,14 @@ abstract class OmniscientScan : KeiSource() {
             }
         } ?: SManga.Status.UNKNOWN
         description = MarkdownDescription.Builder()
-            .info(detail("Tipo"), detail("Publicado"))
+            .info(detail("Tipo"))
             .description(selectFirst("#fxSynText")?.text())
             .build()
         rating = SManga.Rating.of(selectFirst(".fx-stats [data-rt-score]")?.text()?.toDoubleOrNull(), max = 5, votes = selectFirst(".fx-stats [data-rt-votes]")?.text()?.toIntOrNull())
-        extraInfo = listOf(SManga.ExtraInfo("Scan", select(".scan-team-body strong").map { it.text() }))
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publicado", detail("Publicado")),
+            SManga.ExtraInfo("Scan", select(".scan-team-body strong").map { it.text() }),
+        )
         altTitles = listOfNotNull(selectFirst("p.fx-alt")?.textOrNull())
     }
 

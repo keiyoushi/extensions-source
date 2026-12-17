@@ -113,11 +113,14 @@ abstract class Ritto : KeiSource() {
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .info(info["Tipo"], info["Publicada"])
+            .info(info["Tipo"])
             .description(selectFirst(".sinopsis__texto"))
             .build()
         rating = SManga.Rating.of(definitions(".obra-metricas")["Nota media"]?.replace(',', '.')?.toDouble(), max = 10)
-        extraInfo = listOf(SManga.ExtraInfo("Scan", select(".obra-credito__scan a").map { it.text() }))
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publicada", info["Publicada"]),
+            SManga.ExtraInfo("Scan", select(".obra-credito__scan a").map { it.text() }),
+        )
         altTitles = listOfNotNull(selectFirst(".obra-head__autor i")?.textOrNull())
         externalLinks = select(".info-links a").mapNotNull { link -> link.selectFirst("span")?.let { SManga.ExternalLink(it.text(), link.absUrl("href")) } }
     }

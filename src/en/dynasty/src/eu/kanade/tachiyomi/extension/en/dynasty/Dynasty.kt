@@ -403,12 +403,8 @@ abstract class Dynasty :
                     },
                 )
                 .field("Type", data.type)
-                .apply {
-                    for ((type, values) in others.groupBy { it.first }) {
-                        field(type, values.map { it.second })
-                    }
-                }
                 .build()
+            extraInfo = others.groupBy { it.first }.map { (type, values) -> SManga.ExtraInfo(type, values.map { it.second }) }
             altTitles = data.aliases
             genres = tags.toList()
             status = when {
@@ -474,13 +470,9 @@ abstract class Dynasty :
             artist = author
             description = MarkdownDescription.Builder()
                 .field("Type", CHAPTER_TYPE)
-                .apply {
-                    for ((type, values) in others.groupBy { it.first }) {
-                        field(type, values.map { it.second })
-                    }
-                }
                 .build()
-            extraInfo = listOf(SManga.ExtraInfo("Released", data.releasedOn))
+            extraInfo = others.groupBy { it.first }.map { (type, values) -> SManga.ExtraInfo(type, values.map { it.second }) } +
+                SManga.ExtraInfo("Released", data.releasedOn)
             genres = tags.toList()
             thumbnailUrl = buildCoverUrl(data.pages.first().url)
             status = SManga.Status.COMPLETED

@@ -17,6 +17,7 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.languageTag
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonString
 import keiyoushi.utils.toMangaLanguage
 import keiyoushi.utils.tryParse
@@ -326,7 +327,10 @@ abstract class HentaiLoop : KeiSource() {
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             thumbnailUrl = document.selectFirst(".manga-thumb img")?.imgAttr()
             altTitles = listOfNotNull(document.selectFirst(".manga-subtitle")?.text())
-            stats = SManga.Stats(likes = document.selectFirst(".rating-buttons span#likes")?.text()?.toLongOrNull())
+            stats = SManga.Stats(
+                views = document.selectFirst(".pre-meta .manga-views")?.text()?.substringAfter(':')?.parseCount(),
+                likes = document.selectFirst(".rating-buttons span#likes")?.text()?.toLongOrNull(),
+            )
             val terms = document.select(".manga-term-content:not(:has(> a[href*=/tag])):not(:has(> a[href*=/genres/]))")
                 .mapNotNull { div ->
                     val name = div.previousElementSibling()?.takeIf { it.hasClass("manga-term-name") }
@@ -336,7 +340,7 @@ abstract class HentaiLoop : KeiSource() {
                 }
             description = terms.filter { it.third }.joinToString("\n") { "${it.first}: ${it.second}" }
             extraInfo = buildList {
-                document.select(".pre-meta .counter, .pre-meta .manga-views, .pre-meta .manga-updated").forEach {
+                document.select(".pre-meta .counter, .pre-meta .manga-updated").forEach {
                     val text = it.text()
                     add(SManga.ExtraInfo(text.substringBefore(':').trim(), text.substringAfter(':').trim()))
                 }

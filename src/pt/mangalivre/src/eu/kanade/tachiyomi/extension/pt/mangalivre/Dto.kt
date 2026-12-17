@@ -59,12 +59,13 @@ class MangaDto(
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .info(type, releaseYear)
+            .info(type)
             .separator()
             .description(this@MangaDto.description)
             .build()
         rating = SManga.Rating.of(this@MangaDto.rating?.takeIf { voteCount != 0 }, max = 5, votes = voteCount)
         altTitles = listOfNotNull(alternativeTitle, this@MangaDto.title) - shownTitle
+        extraInfo = listOf(SManga.ExtraInfo("Ano", releaseYear))
     }
 
     fun toSChapterList(): List<SChapter> = chapters.orEmpty().map { it.toSChapter(slug, id) }

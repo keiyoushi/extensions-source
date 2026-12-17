@@ -39,8 +39,8 @@ class ComicData(
         genres = (category.map { it.name } + GENRE_TYPES.flatMap { tagNames[it].orEmpty() })
         description = MarkdownDescription.Builder()
             .info(this@ComicData.language.firstOrNull()?.name, "${imgs.size} pages")
-            .field("Favorites", favorites)
             .build()
+        stats = SManga.Stats(likes = favorites?.toLongOrNull())
         rating = SManga.Rating.of(score?.toDoubleOrNull()?.takeIf { votes > 0 }, max = 10, votes = votes)
         if (lang == "all") {
             language = this@ComicData.language.mapNotNull { languageTag(it.name) }.toMangaLanguage()

@@ -9,7 +9,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import java.util.Locale
 import kotlin.time.Instant
 
 @Serializable
@@ -96,11 +95,13 @@ class BookDto(
             labels.filter { it.kind == "TAG" }.mapTo(this) { it.name }
         }.distinct()
         description = MarkdownDescription.Builder()
-            .info(year?.toString(), COUNTRIES[country], "Просмотры ${viewsCount.compact()}", "Лайки ${likesCount.compact()}")
+            .info(COUNTRIES[country])
             .description(this@BookDto.description)
             .build()
         rating = SManga.Rating.of(averageRating?.takeIf { ratingVotesCount != 0 }, max = 10, votes = ratingVotesCount)
+        stats = SManga.Stats(views = viewsCount.toLong(), likes = likesCount.toLong())
         extraInfo = listOf(
+            SManga.ExtraInfo("Год", year?.toString()),
             SManga.ExtraInfo("Журнал", relations.publishers("MAGAZINE")),
             SManga.ExtraInfo("Издатель", relations.publishers("PUBLISHER")),
         )
@@ -131,21 +132,6 @@ class NameDto(
         "original" -> original
         else -> ru
     } ?: all.first()
-}
-
-// Counts as the site shows them: 4.06M, 182k, 1.09k
-private fun Int.compact(): String {
-    val (value, suffix) = when {
-        this >= 999_500 -> this / 1_000_000.0 to "M"
-        this >= 1_000 -> this / 1_000.0 to "k"
-        else -> return toString()
-    }
-    val decimals = when {
-        value < 10 -> 2
-        value < 100 -> 1
-        else -> 0
-    }
-    return "%.${decimals}f".format(Locale.ROOT, value).trimEnd('0').trimEnd('.') + suffix
 }
 
 @Serializable

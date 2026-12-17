@@ -31,6 +31,8 @@ import java.time.format.DateTimeFormatter
 @Source
 abstract class PeachBL : KeiSource() {
 
+    override val altTitlesHeading = "أسماء أخرى"
+
     // The image script throttles readers who go too fast
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 3) { it.encodedPath.endsWith("/img.php") }
 
@@ -117,11 +119,11 @@ abstract class PeachBL : KeiSource() {
             "stopped" -> SManga.Status.ON_HIATUS
             else -> SManga.Status.UNKNOWN
         }
-        // The site joins the alternative names with spaces, so they can't be split into a list
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".wt-synopsis-body"))
-            .field("أسماء أخرى", document.selectFirst(".wt-alt[data-full]")?.attr("data-full"))
             .build()
+        // The site joins the alternative names with spaces, so they can't be split into a list
+        altTitles = listOfNotNull(document.selectFirst(".wt-alt[data-full]")?.attr("data-full"))
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

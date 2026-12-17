@@ -17,6 +17,7 @@ import keiyoushi.source.model.SManga.Status.COMPLETED
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.utils.parseCount
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Response
@@ -175,10 +176,8 @@ abstract class Gensura :
                 SManga.ExtraInfo("Circles", document.select("a[href*=/circles/]").eachText()),
                 SManga.ExtraInfo("Main Series", mainSeries.takeIf { showAllChapters() }),
             )
-            description = buildString {
-                append(document.select("tr:contains(page)").text(), "\n")
-                append(document.select("tr:contains(view)").text(), "\n")
-            }
+            description = document.select("tr:contains(page)").text()
+            stats = SManga.Stats(views = document.select("tr:contains(view)").text().substringAfterLast(' ').parseCount())
             thumbnailUrl = document.selectFirst("img[src*=thumbnail].w-96")?.absUrl("src")
             status = COMPLETED
         }

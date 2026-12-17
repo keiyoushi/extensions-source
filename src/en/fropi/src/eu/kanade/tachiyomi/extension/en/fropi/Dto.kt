@@ -53,12 +53,23 @@ class SeriesDto(
             else -> SManga.Status.UNKNOWN
         },
         description = MarkdownDescription.Builder()
-            .info(year?.toString(), ageLabel(ageRating), likes?.let { "$it likes" }, views?.let { "$it views" })
+            .info(ageLabel(ageRating))
             .description(description)
             .build(),
         altTitles = altTitles,
         rating = SManga.Rating.of(rating, max = 10, votes = votes),
-        extraInfo = listOf(SManga.ExtraInfo("Publishers", publishers)),
+        contentRating = when (ageRating) {
+            "all_ages" -> SManga.ContentRating.Everyone
+            "teen_13", "teen_15", "teen_16" -> SManga.ContentRating.Teen
+            "mature_18" -> SManga.ContentRating.Mature
+            "adult_21" -> SManga.ContentRating.Adults
+            else -> null
+        },
+        stats = SManga.Stats(views = views?.toLong(), likes = likes?.toLong()),
+        extraInfo = listOf(
+            SManga.ExtraInfo("Year", year?.toString()),
+            SManga.ExtraInfo("Publishers", publishers),
+        ),
         genres = (listOfNotNull(typeLabel(type)) + genres + tags).distinctBy { it.lowercase() },
         originalLanguage = when (type?.lowercase()) {
             "manga" -> "ja"

@@ -202,9 +202,17 @@ abstract class Danbooru :
         author = document.select("ul.artist-tag-list a.search-tag").joinToString { it.text() }.ifEmpty { null }
         artist = author
         genres = document.select("#tag-list ul:not(.artist-tag-list) a.search-tag").map { it.text() }
+        val ageRating = document.selectFirst("#post-info-rating")?.ownText()?.substringAfter(": ")
         description = MarkdownDescription.Builder()
-            .field("Rating", document.selectFirst("#post-info-rating")?.ownText()?.substringAfter(": "))
+            .field("Rating", ageRating)
             .build()
+        contentRating = when (ageRating) {
+            "General" -> SManga.ContentRating.Everyone
+            "Sensitive" -> SManga.ContentRating.Teen
+            "Questionable" -> SManga.ContentRating.Mature
+            "Explicit" -> SManga.ContentRating.Adults
+            else -> null
+        }
         externalLinks = listOfNotNull(source?.let { SManga.ExternalLink(it.text(), it.absUrl("href")) })
         thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

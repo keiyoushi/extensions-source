@@ -18,6 +18,7 @@ import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.utils.parseCount
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -322,9 +323,9 @@ abstract class ProjectSuki :
             rating = data.details[DataExtractor.BookDetail.UserRating]?.detailData
                 ?.substringBefore('/')?.toIntOrNull()
                 ?.let { SManga.Rating.of(it, 5) }
+            stats = SManga.Stats(views = data.details[DataExtractor.BookDetail.Views]?.detailData?.parseCount())
             extraInfo = listOf(
                 DataExtractor.BookDetail.ReleaseYear,
-                DataExtractor.BookDetail.Views,
                 DataExtractor.BookDetail.Official,
                 DataExtractor.BookDetail.Purchase,
             ).mapNotNull { detail ->

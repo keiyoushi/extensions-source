@@ -62,7 +62,7 @@ class ItemDto(
         // Reviews posted without a rating carry 0 stars
         val stars = reviews.mapNotNull { review -> review.stars.toIntOrNull()?.takeIf { it > 0 } }
         description = MarkdownDescription.Builder()
-            .info(metadata.date, metadata.language.joinToString())
+            .info(metadata.language.joinToString())
             .description(Jsoup.parseBodyFragment(metadata.description.joinToString("<br>"), baseUrl).body())
             .links(listOf("License" to metadata.licenseurl))
             .build()
@@ -72,6 +72,7 @@ class ItemDto(
             .mapNotNull { LANGUAGE_TAGS[it.trim().lowercase()] }
             .toMangaLanguage()
         extraInfo = listOf(
+            SManga.ExtraInfo("Date", metadata.date),
             SManga.ExtraInfo("Publisher", metadata.publisher),
             SManga.ExtraInfo("Contributor", metadata.contributor),
             SManga.ExtraInfo("Notes", metadata.notes),

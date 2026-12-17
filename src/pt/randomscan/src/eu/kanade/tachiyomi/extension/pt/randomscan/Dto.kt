@@ -72,11 +72,12 @@ class MangaDetail(
             else -> SManga.Status.UNKNOWN
         },
         description = MarkdownDescription.Builder()
-            .info(tipo, rank?.let { "$it° rank" }, ano?.toString())
+            .info(tipo, rank?.let { "$it° rank" })
             .description(sinopse)
             .build(),
         altTitles = alternativo?.split(", ").orEmpty(),
         extraInfo = listOf(
+            SManga.ExtraInfo("Ano", ano?.toString()),
             SManga.ExtraInfo("Estúdio", estudio),
             SManga.ExtraInfo("Dia de lançamento", dia?.takeUnless { it == "Não Definido" }),
         ),

@@ -49,6 +49,8 @@ import kotlin.time.Duration.Companion.hours
 @Source
 abstract class UcraCizgiRoman : KeiSource() {
 
+    override val altTitlesHeading = "Orijinal isim"
+
     private val pdfCache by lazy { File(applicationContext.cacheDir, "ucracizgiroman_pdf").apply { mkdirs() } }
 
     private val pdfLock = Mutex()
@@ -130,8 +132,8 @@ abstract class UcraCizgiRoman : KeiSource() {
         )
         description = MarkdownDescription.Builder()
             .description(lines.filterNot(FIELD_REGEX::matches).joinToString("\n").trim())
-            .field("Orijinal isim", fields["ORİJİNAL İSİM"])
             .build()
+        altTitles = listOfNotNull(fields["ORİJİNAL İSİM"])
         status = when (fields["DURUM"]?.lowercase(TURKISH)) {
             "devam ediyor" -> SManga.Status.ONGOING
             "tamamlandı" -> SManga.Status.COMPLETED

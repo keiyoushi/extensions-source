@@ -69,9 +69,12 @@ class ObraDto(
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .info(year?.toString(), demographic?.takeUnless { it == "Not Applicable" })
             .description(synopsis)
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Ano", year?.toString()),
+            SManga.ExtraInfo("Demografia", demographic?.takeUnless { it == "Not Applicable" }),
+        )
         altTitles = otherTitles.orEmpty().mapNotNull { it.name }
     }
 }

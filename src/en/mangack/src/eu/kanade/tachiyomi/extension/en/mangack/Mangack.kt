@@ -14,6 +14,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
 import kotlinx.coroutines.async
@@ -149,27 +150,16 @@ abstract class Mangack : KeiSource() {
                 val value = if ("Warning" in rawValue) "" else rawValue
                 label to value
             }
-            description = buildDescription(doc)
+            description = doc.selectFirst("meta[property=og:description]")?.attr("content")?.trim()?.ifEmpty { null }
+            stats = SManga.Stats(views = followText(doc, "Views"), followers = followText(doc, "Followers"))
             altTitles = listOfNotNull(infobox["Alternative"])
             extraInfo = listOf(SManga.ExtraInfo("Year", infobox["Realized in"]))
         }
     }
 
-    private fun buildDescription(doc: Document): String? {
-        val synopsis = doc.selectFirst("meta[property=og:description]")?.attr("content")?.trim()
-
-        val followers = doc.select(".follow-text")
-            .firstOrNull { it.text().startsWith("Followers", ignoreCase = true) }?.text()
-        val views = doc.select(".follow-text")
-            .firstOrNull { it.text().startsWith("Views", ignoreCase = true) }?.text()
-
-        val parts = buildList {
-            synopsis?.takeIf { it.isNotEmpty() }?.let(::add)
-            followers?.takeIf { it.isNotEmpty() }?.let(::add)
-            views?.takeIf { it.isNotEmpty() }?.let(::add)
-        }
-        return parts.joinToString("\n\n").ifEmpty { null }
-    }
+    private fun followText(doc: Document, label: String): Long? = doc.select(".follow-text")
+        .firstOrNull { it.text().startsWith(label, ignoreCase = true) }
+        ?.text()?.substring(label.length)?.trimStart(':', ' ')?.parseCount()
 
     // =============================== Chapters ===============================
 

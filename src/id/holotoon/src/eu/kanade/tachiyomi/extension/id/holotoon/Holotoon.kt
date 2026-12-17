@@ -36,6 +36,8 @@ import java.util.Calendar
 
 @Source
 abstract class Holotoon : KeiSource() {
+    override val altTitlesHeading = "Judul alternatif"
+
     // Client hint Chrome sends with its User-Agent, required on /read/
     override fun Headers.Builder.configureHeaders() = apply {
         CHROME_VERSION_REGEX.find(get("User-Agent").orEmpty())?.let {
@@ -214,7 +216,6 @@ abstract class Holotoon : KeiSource() {
         val description = MarkdownDescription.Builder()
             .description(synopsis?.attr("data-sr")?.ifEmpty { null }?.let { String(Base64.getDecoder().decode(it)) })
             .description(synopsis?.takeUnless { it.hasAttr("data-sr") }, keepNewlines = true)
-            .field("Judul alternatif", document.selectFirst("p:has(> span:containsOwn(Judul alternatif))")?.ownText())
             .build()
 
         val genreElements = detailsRoot?.select("a[href*='genre=']").orEmpty()
@@ -226,6 +227,7 @@ abstract class Holotoon : KeiSource() {
             artist = ARTIST_REGEX.find(metadata)?.groupValues?.getOrNull(1)?.trim()?.takeIf(String::isNotBlank)
             genres = genreElements.map { it.text() }.filter(String::isNotBlank).distinct()
             this.description = description
+            altTitles = listOfNotNull(document.selectFirst("p:has(> span:containsOwn(Judul alternatif))")?.ownText())
             status = parseStatus(detailsRoot ?: document)
             thumbnailUrl = document.select("img")
                 .firstOrNull { it.attr("alt").trim().equals(title, ignoreCase = true) }

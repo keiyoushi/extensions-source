@@ -49,14 +49,11 @@ class ComicDto(
             .distinct()
         status = if (isCompleted) SManga.Status.COMPLETED else SManga.Status.ONGOING
         description = MarkdownDescription.Builder()
-            .info(
-                information.viewCount?.let { "$it views" },
-                information.likeCount?.let { "$it likes" },
-                "Uncensored".takeIf { information.isUncensored == 1 },
-            )
+            .info("Uncensored".takeIf { information.isUncensored == 1 })
             .description(information.description)
             .build()
         rating = SManga.Rating.of(information.score, max = 10)
+        stats = SManga.Stats(views = information.viewCount, likes = information.likeCount)
     }
 }
 

@@ -13,6 +13,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -121,18 +122,13 @@ abstract class ManhwaRead : KeiSource() {
             val publishers = document.select("#mangaSummary .text-primary:contains(Publisher:) + .flex a span:first-child")
             extraInfo = listOf(SManga.ExtraInfo(if (publishers.size > 1) "Publishers" else "Publisher", publishers.eachText()))
             altTitles = document.selectFirst("#mangaSummary .manga-titles h2")?.text()?.split("|").orEmpty()
+            stats = SManga.Stats(
+                views = metrics?.selectFirst(".fa-eye + span")?.text()?.parseCount(),
+                followers = metrics?.selectFirst(".w-5.h-5 + span")?.text()?.parseCount(),
+            )
             description = buildString {
-                metrics?.selectFirst(".fa-eye + span")?.text()?.also { views ->
-                    if (isNotEmpty()) append("\n")
-                    append("Views: ", views)
-                }
                 metrics?.selectFirst(".fa-comments + span")?.text()?.also { comments ->
-                    if (isNotEmpty()) append("\n")
                     append("Comments: ", comments)
-                }
-                metrics?.selectFirst(".w-5.h-5 + span")?.text()?.also { bookmarks ->
-                    if (isNotEmpty()) append("\n")
-                    append("Bookmarks: ", bookmarks)
                 }
 
                 document.selectFirst("#mangaDesc > .manga-desc__content")?.text()?.also {

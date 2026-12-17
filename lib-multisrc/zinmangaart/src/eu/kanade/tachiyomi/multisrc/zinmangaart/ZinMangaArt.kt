@@ -16,6 +16,7 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.parseCount
 import keiyoushi.utils.string
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
@@ -197,8 +198,8 @@ abstract class ZinMangaArt : KeiSource() {
             ?.textOrNull()
         description = MarkdownDescription.Builder()
             .description(mainPlot)
-            .field("View", viewCount)
             .build()
+        stats = SManga.Stats(views = viewCount?.parseCount())
         this.rating = SManga.Rating.of(rating, max = 5, votes = ratingVotes)
         this.altTitles = altTitles
         extraInfo = listOf(SManga.ExtraInfo("Release", release))

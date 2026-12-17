@@ -39,6 +39,8 @@ import java.util.Locale
 abstract class CuuTruyenMoe :
     KeiSource(),
     ConfigurableSource {
+    override val altTitlesHeading = "Tên khác"
+
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(5)
@@ -133,8 +135,8 @@ abstract class CuuTruyenMoe :
         thumbnailUrl = document.selectFirst("div.cover-frame div.cover, div.cover-frame")?.extractBackgroundImage(),
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("div.mg-plot")?.apply { selectFirst("> p.font-semibold")?.remove() })
-            .field("Tên khác", document.infoRow("Tên khác:")?.selectFirst("> span:not(.font-semibold)")?.text())
             .build(),
+        altTitles = listOfNotNull(document.infoRow("Tên khác:")?.selectFirst("> span:not(.font-semibold)")?.text()),
         extraInfo = listOf(SManga.ExtraInfo("Nhóm dịch", document.infoRow("Nhóm dịch:")?.select("a")?.joinTextOrNull())),
         status = when (document.infoRow("Tình trạng:")?.selectFirst("a")?.text()) {
             "Đã hoàn thành" -> SManga.Status.COMPLETED
