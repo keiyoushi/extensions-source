@@ -77,6 +77,14 @@ interface SManga {
     var externalLinks: List<ExternalLink>
 
     /**
+     * Labelled information about the manga that has no property of its own. Defaults to an empty list.
+     *
+     * @see ExtraInfo
+     * @since tachiyomix 1.7
+     */
+    var extraInfo: List<ExtraInfo>
+
+    /**
      * Ids of the manga on trackers, keyed by tracker.
      *
      * Lets the app link the manga to its tracker entries directly, instead of asking the user to
@@ -148,6 +156,18 @@ interface SManga {
         val label: String,
         val url: String,
         val language: String? = null,
+    )
+
+    /**
+     * Entry of [SManga.extraInfo].
+     *
+     * @property label What the value is, shown to the user as given.
+     * @property value Value of the entry, shown to the user as given.
+     * @since tachiyomix 1.7
+     */
+    class ExtraInfo(
+        val label: String,
+        val value: String,
     )
 
     /**

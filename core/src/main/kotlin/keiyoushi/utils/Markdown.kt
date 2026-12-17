@@ -113,7 +113,7 @@ object MarkdownDescription {
         )
 
         /** Adds [values], separated by commas, after a bold [label]. */
-        fun field(label: String, values: Collection<String>) = field(label, values.filterNot { it.isBlank() }.joinToString { it.trim() })
+        fun field(label: String, values: Collection<String>) = field(label, values.joinValues())
 
         /** Adds [titles] as a list, without blanks and repeats. */
         fun altTitles(titles: Collection<String>, label: String = "Alternative Names") = add(
@@ -150,6 +150,9 @@ private fun markdownList(label: String, items: List<String>): String? {
     if (lines.isEmpty()) return null
     return lines.joinToString("\n", prefix = "**${label.escapeMarkdown()}:**\n") { "- $it" }
 }
+
+// Several values of one field, as the builder and SManga.ExtraInfo show them
+internal fun Collection<String>.joinValues(): String = filterNot { it.isBlank() }.joinToString { it.trim() }
 
 /** Formats [rating], out of [max], as five stars with half stars. */
 fun ratingStars(rating: Double, max: Int = 10): String {

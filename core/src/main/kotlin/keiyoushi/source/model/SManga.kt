@@ -1,5 +1,6 @@
 package keiyoushi.source.model
 
+import keiyoushi.utils.joinValues
 import kotlinx.serialization.json.JsonObject
 import kotlin.math.roundToInt
 
@@ -21,6 +22,7 @@ class SManga(
     var description: String? = null,
     var genres: List<String> = emptyList(),
     var externalLinks: List<ExternalLink> = emptyList(),
+    var extraInfo: List<ExtraInfo> = emptyList(),
     var trackers: Trackers = Trackers(),
     var stats: Stats = Stats(),
     var readingMode: ReadingMode? = null,
@@ -68,6 +70,18 @@ class SManga(
         val url: String?,
         val language: String? = null,
     )
+
+    /**
+     * A labelled fact about the manga that has no member of its own, such as its publisher. [label] and [value] are
+     * shown as given; an entry with a `null` or blank [value] is left out.
+     */
+    class ExtraInfo(
+        val label: String,
+        val value: String?,
+    ) {
+        /** An entry listing [values], separated by commas. */
+        constructor(label: String, values: Collection<String>) : this(label, values.joinValues())
+    }
 
     /** The manga's id on each tracker, as the tracker's API uses it; `null` where the source doesn't know it. */
     class Trackers(
