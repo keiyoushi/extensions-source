@@ -23,7 +23,13 @@ import okio.buffer
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
+/**
+ * The app's shared [ProtoBuf]. Default for the `ByteArray` and Base64 helpers in this file; the streaming helpers
+ * (`BufferedSource`/`BufferedSink`/`Response`/`ResponseBody`, [toRequestBodyProto]) use their own codec and ignore it.
+ * Declare a separate instance only for a configuration this one lacks.
+ */
 val protoInstance: ProtoBuf = Injekt.get()
+
 val PROTOBUF_MEDIA_TYPE = "application/protobuf".toMediaType()
 
 @PublishedApi
@@ -48,31 +54,46 @@ inline fun <reified T : Any> T.encodeProto(proto: ProtoBuf = protoInstance): Byt
 
 /**
  * Decodes this [BufferedSource] into an object of type [T] using Protobuf deserialization.
+ * Does not close the source.
+ *
+ * Uses the built-in streaming codec, not [protoInstance]. Honours `@ProtoNumber` and `@ProtoType` on properties and
+ * packed or unpacked repeated fields; skips unknown fields. Enum values are read as the entry's ordinal; `@ProtoNumber` on
+ * enum entries is ignored. No serializers module: contextual serializers are unavailable.
  *
  * @param byteCount Limits decoding to the first [byteCount] bytes. Defaults to `-1`, meaning the message ends where the source does.
+ * @throws java.io.IOException on malformed input, or if [T] contains a map or a polymorphic (including `@ProtoOneOf`) property
+ * @throws kotlinx.serialization.SerializationException if a required field is missing or an enum number has no entry
  */
 inline fun <reified T> BufferedSource.decodeProto(byteCount: Long = -1L): T = decodeProto(serializer<T>(), byteCount)
 
 /**
  * Encodes [value] into this [BufferedSink] using Protobuf serialization.
  *
+ * Uses the built-in streaming codec, not [protoInstance]. Honours `@ProtoNumber`, `@ProtoType`, `@ProtoPacked` and
+ * `@ProtoOneOf` on properties. Enum values are written as the entry's ordinal; `@ProtoNumber` on enum entries is ignored.
+ * No serializers module. Maps aren't supported: they are written wrong, without an error.
+ *
  * @param encodeDefaults Whether properties still holding their default value are encoded.
+ * @throws java.io.IOException if [value] contains a polymorphic property without `@ProtoOneOf`
  */
 inline fun <reified T> BufferedSink.encodeProto(value: T, encodeDefaults: Boolean = false) = encodeProto(serializer<T>(), value, encodeDefaults)
 
 /**
  * Parses the response body into an object of type [T] using Protobuf deserialization.
  *
- * The response is automatically closed after reading.
+ * The response is automatically closed after reading. Decodes with [BufferedSource.decodeProto]; does not check the
+ * status code.
  */
 inline fun <reified T> Response.parseAsProto(): T = use { it.body.source().decodeProto<T>() }
 
 /**
  * Parses the response body into an object of type [T] using Protobuf deserialization.
  *
- * The response is automatically closed after reading.
+ * The response is automatically closed after reading. Decodes with [BufferedSource.decodeProto]; does not check the
+ * status code.
  *
- * @param transform A function to transform the raw [BufferedSource] before it is decoded.
+ * @param transform A function to transform the raw [BufferedSource] before it is decoded, e.g. to skip a length prefix
+ * or wrap a decompressor.
  */
 inline fun <reified T> Response.parseAsProto(transform: (BufferedSource) -> Source): T = use { transform(it.body.source()).buffer().decodeProto<T>() }
 
@@ -86,7 +107,8 @@ inline fun <reified T> ResponseBody.parseAsProto(): T = use { it.source().decode
 /**
  * Encodes the object into a Protobuf [RequestBody] with the given [mediaType].
  *
- * The body is encoded directly into the request sink, so [RequestBody.contentLength] returns `-1` and it is sent chunked.
+ * The body is encoded with [BufferedSink.encodeProto] directly into the request sink, so [RequestBody.contentLength]
+ * returns `-1` and it is sent chunked.
  *
  * @param mediaType The [MediaType] to use for the request body. Defaults to [PROTOBUF_MEDIA_TYPE] (`application/protobuf`).
  * @param encodeDefaults Whether properties still holding their default value are encoded.
@@ -104,9 +126,10 @@ inline fun <reified T : Any> T.toRequestBodyProto(mediaType: MediaType = PROTOBU
 /**
  * Decodes a Base64-encoded string into an object of type [T] using Protobuf deserialization.
  *
- * The string is expected to be encoded with [Base64.NO_WRAP].
+ * The string is expected to be encoded with [Base64.NO_WRAP] (standard alphabet, not URL-safe).
  *
  * @param proto The [ProtoBuf] instance to use for deserialization.
+ * @throws IllegalArgumentException if this is not valid Base64
  */
 inline fun <reified T> String.decodeProtoBase64(proto: ProtoBuf = protoInstance): T = Base64.decode(this, Base64.NO_WRAP).decodeProto(proto)
 

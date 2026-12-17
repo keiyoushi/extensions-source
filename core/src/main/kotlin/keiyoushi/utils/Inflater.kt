@@ -10,6 +10,7 @@ import java.util.zip.Inflater
  *
  * @param nowrap `true` for a raw DEFLATE stream, `false` (default) for zlib
  * @return a [Buffer] holding the decompressed bytes
+ * @throws java.io.IOException on corrupt data; [java.io.EOFException] if the stream ends early
  */
 fun Source.inflate(nowrap: Boolean = false): Buffer = InflaterSource(this, Inflater(nowrap)).use { Buffer().apply { writeAll(it) } }
 
@@ -18,5 +19,6 @@ fun Source.inflate(nowrap: Boolean = false): Buffer = InflaterSource(this, Infla
  *
  * @param nowrap `true` for a raw DEFLATE stream, `false` (default) for zlib
  * @return the decompressed bytes
+ * @throws java.io.IOException as [Source.inflate]
  */
 fun ByteArray.inflate(nowrap: Boolean = false): ByteArray = Buffer().write(this).inflate(nowrap).readByteArray()

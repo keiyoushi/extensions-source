@@ -196,7 +196,7 @@ class JsonDetector :
         val LOCAL_JSON = issue<JsonDetector>(
             "KeiLocalJsonInstance",
             "Local `Json`/`ProtoBuf` instance",
-            "Use the `keiyoushi.utils` helpers (`parseAs`, `toJsonString`, `toJsonRequestBody`, `parseAsProto`), which use the shared instances.",
+            "Use the `keiyoushi.utils` helpers (`parseAs`, `toJsonString`, `toJsonRequestBody`, `parseAsProto`), instead of a local instance.",
             severity = Severity.ERROR,
         )
 
