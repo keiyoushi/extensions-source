@@ -7,16 +7,19 @@ import org.junit.Test
 
 class LibConversionsTest {
     private val altTitles = AppSupport.altTitles
+    private val rating = AppSupport.rating
 
     @After
     fun restore() {
         AppSupport.altTitles = altTitles
+        AppSupport.rating = rating
     }
 
     @Test
     fun `apps with the members get the description as it is`() {
         AppSupport.altTitles = true
-        val manga = SManga("/a", "Title", altTitles = listOf("Other"), description = "Story.")
+        AppSupport.rating = true
+        val manga = SManga("/a", "Title", altTitles = listOf("Other"), rating = SManga.Rating(80), description = "Story.")
         assertEquals("Story.", manga.libDescription())
     }
 
@@ -28,8 +31,24 @@ class LibConversionsTest {
     }
 
     @Test
+    fun `older apps get the rating in the description`() {
+        AppSupport.rating = false
+        val manga = SManga("/a", "Title", rating = SManga.Rating.of(4.3, max = 5, votes = 12), description = "Story.")
+        assertEquals("★★★★✬ 8.6 (12)\n\nStory.", manga.libDescription())
+    }
+
+    @Test
+    fun `ratings scale to 0 to 100`() {
+        assertEquals(86, SManga.Rating.of(4.3, max = 5)!!.score)
+        assertEquals(100, SManga.Rating.of(11, max = 10)!!.score)
+        assertEquals(null, SManga.Rating.of(Double.NaN, max = 10))
+        assertEquals(null, SManga.Rating.of(null, max = 10))
+    }
+
+    @Test
     fun `nothing to add keeps the description`() {
         AppSupport.altTitles = false
+        AppSupport.rating = false
         assertEquals(" Story. ", SManga("/a", "Title", description = " Story. ").libDescription())
         assertEquals(null, SManga("/a", "Title").libDescription())
     }
