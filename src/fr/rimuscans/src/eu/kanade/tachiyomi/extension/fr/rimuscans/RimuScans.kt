@@ -30,6 +30,8 @@ abstract class RimuScans :
     KeiSource(),
     ConfigurableSource {
 
+    override val altTitlesHeading = "Titres alternatifs"
+
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     // =============================== Popular ==============================

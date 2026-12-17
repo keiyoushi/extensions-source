@@ -26,6 +26,8 @@ import kotlin.time.Duration.Companion.seconds
 @Source
 abstract class ArazNovel : KeiSource() {
 
+    override val altTitlesHeading = "Alternatif isimler"
+
     private val apiUrl get() = "$baseUrl/wp-json/aotori/v1/serie"
 
     override suspend fun getPopularMangaList(page: Int) = browse(page, "views")

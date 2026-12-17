@@ -65,16 +65,8 @@ class ComicSeriesLd(
     fun toSManga(baseUrl: String, typeLabel: String?, statusLabel: String?) = SManga.create().apply {
         title = name
         thumbnailUrl = image.toAbsoluteUrl(baseUrl)
-        description = buildString {
-            val desc = this@ComicSeriesLd.description.trim()
-            if (desc.isNotEmpty()) append(desc)
-            val alts = alternateName.filter { it.isNotBlank() }
-            if (alts.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Titres alternatifs : ")
-                append(alts.joinToString())
-            }
-        }.ifEmpty { null }
+        description = this@ComicSeriesLd.description.trim().ifEmpty { null }
+        altTitles = alternateName
         author = this@ComicSeriesLd.author?.name?.trim()?.takeIf { it.isNotEmpty() }
         artist = illustrator?.name?.trim()?.takeIf { it.isNotEmpty() }
         status = when (statusLabel?.lowercase()) {

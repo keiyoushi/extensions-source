@@ -140,13 +140,8 @@ abstract class Bacami : KeiSource() {
         genres = content.select("nav > span > a").map { it.text() }
         status = parseStatus(document)
 
-        val altTitle = content.select("p.manga-altname").text()
-        val desc = content.select("p.manga-description").text()
-        description = if (altTitle.isNotEmpty()) {
-            if (desc.isNotEmpty()) "$desc\n\nAlternative Title: $altTitle" else "Alternative Title: $altTitle"
-        } else {
-            desc
-        }
+        altTitles = listOf(content.select("p.manga-altname").text())
+        description = content.select("p.manga-description").text()
         initialized = true
     }
 

@@ -19,6 +19,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 @Source
 abstract class ManhwaWeb : KeiSource() {
 
+    override val altTitlesHeading = "Nombres alternativos"
+
     private val apiUrl = "https://api.manhwaweb.com"
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {

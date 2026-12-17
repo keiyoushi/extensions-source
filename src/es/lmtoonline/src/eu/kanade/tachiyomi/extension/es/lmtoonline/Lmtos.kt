@@ -22,6 +22,8 @@ import kotlin.time.Duration.Companion.seconds
 @Source
 abstract class Lmtos : KeiSource() {
 
+    override val altTitlesHeading = "Nombres alternativos"
+
     override fun OkHttpClient.Builder.configureClient() = rateLimit(3, 1.seconds) { it.host == baseUrl.toHttpUrl().host }
 
     override suspend fun getPopularMangaList(page: Int) = fetchSeries(page, "", FilterList(), "rating")

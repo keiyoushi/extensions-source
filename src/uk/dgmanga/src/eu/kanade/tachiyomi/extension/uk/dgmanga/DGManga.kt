@@ -28,6 +28,9 @@ import kotlin.text.ifEmpty
 abstract class DGManga :
     KeiSource(),
     ConfigurableSource {
+
+    override val altTitlesHeading = "Альтернативні назви"
+
     private val domain get() = baseUrl.toHttpUrl().host
     private val apiUrl get() = "https://$domain/api"
 

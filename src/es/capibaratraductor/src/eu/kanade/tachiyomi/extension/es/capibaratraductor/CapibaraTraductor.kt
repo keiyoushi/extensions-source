@@ -39,6 +39,10 @@ import kotlin.time.Clock
 @Source
 abstract class CapibaraTraductor : KeiSource() {
 
+    override val altTitlesHeading = "Título alternativo"
+
+    override val linksHeading = "Enlaces"
+
     private val baseUrlHost get() = baseUrl.toHttpUrl().host
 
     override fun OkHttpClient.Builder.configureClient() = apply {

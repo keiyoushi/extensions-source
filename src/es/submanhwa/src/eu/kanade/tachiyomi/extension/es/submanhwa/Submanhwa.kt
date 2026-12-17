@@ -30,6 +30,9 @@ import java.util.Locale
 
 @Source
 abstract class Submanhwa : KeiSource() {
+
+    override val altTitlesHeading = "Nombres alternativos"
+
     private val dateFormat = DateTimeFormatter.ofPattern("d MMM. yyyy", Locale.ENGLISH)
 
     override fun Headers.Builder.configureHeaders(): Headers.Builder = add("Accept-Language", "es-PE,es;q=0.9,en-US;q=0.8,en;q=0.7")
@@ -133,8 +136,8 @@ abstract class Submanhwa : KeiSource() {
             description = MarkdownDescription.Builder()
                 .info(*stats.toTypedArray())
                 .description(document.selectFirst(".sr-summary > p")?.text())
-                .altTitles(altNames, "Nombres alternativos")
                 .build(),
+            altTitles = altNames,
             status = when {
                 info?.selectFirst(".ongoing") != null -> SManga.Status.ONGOING
                 info?.selectFirst(".ended") != null -> SManga.Status.COMPLETED

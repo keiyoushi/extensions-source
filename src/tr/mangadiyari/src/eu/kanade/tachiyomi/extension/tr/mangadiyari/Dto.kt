@@ -51,16 +51,10 @@ class SeriesDto(
             type?.let { add(it.replaceFirstChar(Char::uppercase)) }
             addAll(this@SeriesDto.genres)
         }
-        description = buildString {
-            this@SeriesDto.description?.let {
-                append(Jsoup.parseBodyFragment(it).wholeText().replace(PARAGRAPH_GAP, "\n\n").trim())
-            }
-            if (!altNames.isNullOrBlank()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternatif isimler: ")
-                append(altNames)
-            }
-        }.ifBlank { null }
+        description = this@SeriesDto.description?.let {
+            Jsoup.parseBodyFragment(it).wholeText().replace(PARAGRAPH_GAP, "\n\n").trim()
+        }
+        altTitles = listOfNotNull(altNames)
         status = when (this@SeriesDto.status) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

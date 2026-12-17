@@ -38,6 +38,8 @@ abstract class Faust :
     KeiSource(),
     ConfigurableSource {
 
+    override val altTitlesHeading = "Альтернативні назви"
+
     private val domain get() = baseUrl.toHttpUrl()
     private val apiUrl get() = "https://${domain.host}/api"
 

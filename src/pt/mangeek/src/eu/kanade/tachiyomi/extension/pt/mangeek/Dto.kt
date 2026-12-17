@@ -56,16 +56,8 @@ internal class MangaDto(
         }
 
         if (details) {
-            description = buildString {
-                alternativeTitle
-                    ?.takeIf { it.isNotBlank() && !it.equals(this@MangaDto.title, ignoreCase = true) }
-                    ?.let {
-                        append("Título alternativo: ")
-                        append(it)
-                        append("\n\n")
-                    }
-                append(this@MangaDto.description)
-            }
+            description = this@MangaDto.description
+            altTitles = listOfNotNull(alternativeTitle)
             genres = tags
             initialized = true
         }

@@ -59,14 +59,9 @@ class TitleDto(
         title = name
         thumbnailUrl = coverUrl(mediaUrl)
         author = publishingHouse?.name ?: publishers?.firstOrNull()?.name
-        description = buildString {
-            secondaryName?.takeIf { it.isNotBlank() }?.let { appendLine("Альт. название: $it") }
-            alternativeNames?.takeIf { it.isNotEmpty() }
-                ?.let { appendLine("Другие названия: ${it.joinToString()}") }
-            year?.let { appendLine("Год выпуска: $it") }
-            if (isNotEmpty()) appendLine()
-            append(this@TitleDto.description?.trim().orEmpty())
-        }.trim()
+        description = this@TitleDto.description
+        altTitles = listOfNotNull(secondaryName) + alternativeNames.orEmpty()
+        extraInfo = listOf(SManga.ExtraInfo("Год выпуска", year?.toString()))
         genres = buildList {
             type?.let { add(typeName(it)) }
             this@TitleDto.genres?.mapNotNull { it.name }?.let { addAll(it) }

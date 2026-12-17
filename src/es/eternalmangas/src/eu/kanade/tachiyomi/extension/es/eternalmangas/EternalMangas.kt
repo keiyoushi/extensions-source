@@ -26,6 +26,8 @@ import kotlin.time.Instant
 @Source
 abstract class EternalMangas : KeiSource() {
 
+    override val altTitlesHeading = "Título alternativo"
+
     override val supportRelatedMangasBySearch = true
 
     override suspend fun getPopularMangaList(page: Int): MangasPage {
@@ -96,13 +98,8 @@ abstract class EternalMangas : KeiSource() {
             "cancelado", "abandonado" -> SManga.Status.CANCELLED
             else -> SManga.Status.UNKNOWN
         }
-        description = buildString {
-            selectFirst("#resume-content")?.textOrNull()?.let(::append)
-            selectFirst("p:has(+ h1)")?.textOrNull()?.let { altTitle ->
-                if (isNotEmpty()) append("\n\n")
-                append("Título alternativo: ", altTitle)
-            }
-        }.ifEmpty { null }
+        description = selectFirst("#resume-content")?.textOrNull()
+        altTitles = listOfNotNull(selectFirst("p:has(+ h1)")?.textOrNull())
     }
 
     private fun Document.toChapters(): List<SChapter> {

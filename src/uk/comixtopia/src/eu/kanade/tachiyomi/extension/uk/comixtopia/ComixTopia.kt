@@ -26,6 +26,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Source
 abstract class ComixTopia : KeiSource() {
+
+    override val altTitlesHeading = "Оригінальна назва"
+
     private val apiUrl get() = "https://supa.${baseUrl.toHttpUrl().host}/rest/v1"
 
     private val apiHeaders: Headers get() = headersBuilder()

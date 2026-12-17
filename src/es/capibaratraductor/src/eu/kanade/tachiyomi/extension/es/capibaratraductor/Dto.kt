@@ -61,25 +61,23 @@ class SeriesDto(
         status = parseStatus(this@SeriesDto.status)
         description = buildString {
             listOfNotNull(
-                mal?.score?.let { "★ $it (MAL)" },
                 "Oneshot".takeIf { isOneShot },
                 "Anime".takeIf { hasAnime },
             ).also { if (it.isNotEmpty()) append(it.joinToString(" · "), "\n\n") }
 
-            this@SeriesDto.description?.let { append(it.trim(), "\n\n") }
-
-            alternativeTitle?.takeIf { it.isNotBlank() }?.let {
-                append("**Título alternativo:**\n- ", it.trim(), "\n\n")
-            }
-
-            listOfNotNull(
-                manga.anilistId?.let { "[AniList](https://anilist.co/manga/$it)" },
-                manga.malMangaId?.let { "[MyAnimeList](https://myanimelist.net/manga/$it)" },
-                malAnimeUrl?.let { "[MyAnimeList (anime)]($it)" },
-            ).also { links ->
-                if (links.isNotEmpty()) append("**Enlaces:**\n", links.joinToString("\n") { "- $it" })
-            }
+            this@SeriesDto.description?.let { append(it.trim()) }
         }.trim().ifEmpty { null }
+        rating = SManga.Rating.of(mal?.score, max = 10)
+        altTitles = listOfNotNull(alternativeTitle)
+        externalLinks = listOfNotNull(
+            manga.anilistId?.let { SManga.ExternalLink("AniList", "https://anilist.co/manga/$it") },
+            manga.malMangaId?.let { SManga.ExternalLink("MyAnimeList", "https://myanimelist.net/manga/$it") },
+            malAnimeUrl?.let { SManga.ExternalLink("MyAnimeList (anime)", it) },
+        )
+        trackers = SManga.Trackers(
+            aniList = manga.anilistId?.toString(),
+            myAnimeList = manga.malMangaId?.toString(),
+        )
         genres = (listOfNotNull(manga.bookType, manga.demography) + this@SeriesDto.genres.orEmpty())
             .map { it.name }
         author = manga.authors?.joinToString { it.name }

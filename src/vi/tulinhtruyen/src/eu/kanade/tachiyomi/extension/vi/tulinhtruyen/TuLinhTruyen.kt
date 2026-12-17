@@ -31,6 +31,8 @@ abstract class TuLinhTruyen :
     KeiSource(),
     ConfigurableSource {
 
+    override val altTitlesHeading = "Tên khác"
+
     private val preferences by getPreferencesLazy()
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {

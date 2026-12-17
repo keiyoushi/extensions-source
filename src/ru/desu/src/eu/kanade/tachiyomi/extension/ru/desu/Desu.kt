@@ -19,7 +19,6 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.ratingStars
 import keiyoushi.utils.string
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
@@ -39,6 +38,8 @@ abstract class Desu :
     KeiSource(),
     ConfigurableSource {
 
+    override val altTitlesHeading = "Альтернативные названия"
+
     private val preferences by getPreferencesLazy()
 
     override fun Headers.Builder.configureHeaders() = apply {
@@ -53,8 +54,6 @@ abstract class Desu :
     private fun MangaDetDto.toSManga(
         authorsStr: String? = authors?.joinToString { it.name },
     ): SManga {
-        val ratingValue = score?.value ?: 0.0f
-
         val rawAgeStop = when (content_rating) {
             "no" -> ""
             else -> content_rating?.replace("_plus", "+") ?: ""
@@ -69,14 +68,6 @@ abstract class Desu :
             else -> "Манга"
         }
 
-        var altName = ""
-
-        if (!synonyms.isNullOrEmpty()) {
-            altName = "Альтернативные названия:\n" +
-                synonyms.joinToString(separator = " / ") +
-                "\n\n"
-        }
-
         return SManga.create().also { manga ->
             manga.title = if (isEng.equals("rus")) {
                 russian
@@ -85,13 +76,9 @@ abstract class Desu :
             }
             manga.url = "/$id"
             manga.thumbnailUrl = cover.preview
-            val totalVotes = score?.votes ?: 0L
-            manga.description = if (isEng.equals("rus")) {
-                name
-            } else {
-                russian
-            } + "\n" + ratingStars(ratingValue.toDouble()) + " " + ratingValue + " (голосов: " +
-                totalVotes + ")\n" + altName + description
+            manga.description = description
+            manga.altTitles = listOf(if (isEng.equals("rus")) name else russian) + synonyms.orEmpty()
+            manga.rating = SManga.Rating.of(score?.value, max = 10, votes = score?.votes)
             manga.genres = listOf(category, rawAgeStop).filter { it.isNotEmpty() } + genres?.map { it.name }.orEmpty()
             manga.status = when (trans_status) {
                 "continued" -> SManga.Status.ONGOING

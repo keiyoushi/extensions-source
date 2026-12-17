@@ -24,6 +24,8 @@ import okhttp3.OkHttpClient
 @Source
 abstract class Toontaku : KeiSource() {
 
+    override val altTitlesHeading = "Alternatif isimler"
+
     private val apiUrl get() = "$baseUrl/api"
 
     override fun OkHttpClient.Builder.configureClient() = apply {

@@ -64,10 +64,8 @@ class SMangaDto(
         url = id
         title = this@SMangaDto.title
         thumbnailUrl = cover
-        description = buildString {
-            append(this@SMangaDto.description)
-            append("\n\nАльтернативні назви: ${alternativeTitles?.joinToString(",")}")
-        }
+        description = this@SMangaDto.description
+        altTitles = alternativeTitles?.toList().orEmpty()
         author = authorRef?.joinToString { it.name.toString() }?.takeIf { it.isNotBlank() }
         artist = illustratorRef?.joinToString { it.name.toString() }?.takeIf { it.isNotBlank() }
         genres = buildList {

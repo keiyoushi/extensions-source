@@ -25,6 +25,8 @@ import okhttp3.OkHttpClient
 @Source
 abstract class MangaStop : KeiSource() {
 
+    override val altTitlesHeading = "Títulos alternativos"
+
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
         rateLimit(2)
     }

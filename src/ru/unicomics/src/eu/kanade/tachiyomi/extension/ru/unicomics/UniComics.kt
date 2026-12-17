@@ -176,10 +176,8 @@ abstract class UniComics : KeiSource() {
             }.toMap()
             author = infoMap["Издательство"]
 
-            description = buildString {
-                if (!titleEn.isNullOrEmpty()) append(titleEn).append("\n\n")
-                document.selectFirst(".series-description")?.text()?.let { append(it) }
-            }
+            altTitles = listOfNotNull(titleEn)
+            description = document.selectFirst(".series-description")?.text()
         }
         initialized = true
     }
