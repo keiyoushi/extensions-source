@@ -163,7 +163,14 @@ abstract class YiiMadara : KeiSource() {
         thumbnailUrl = document.selectFirst(".summary_image img")?.imgUrl()
         author = document.info("Author")?.names()
         artist = document.info("Artist")?.names()
-        genres = document.info("Genre")?.nameList().orEmpty() + listOfNotNull(document.info("Type")?.value())
+        val type = document.info("Type")?.value()
+        genres = document.info("Genre")?.nameList().orEmpty() + listOfNotNull(type)
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (document.info("Status")?.text()?.lowercase()) {
             "ongoing" -> SManga.Status.ONGOING
             "completed" -> SManga.Status.COMPLETED

@@ -86,6 +86,14 @@ class TachiyomiMangaDto(
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .map { it.replaceFirstChar { char -> if (char.isLowerCase()) char.titlecase(Locale.getDefault()) else char.toString() } }
+        originalLanguage = when (type) {
+            "MANGA" -> "ja"
+            "MANHWA" -> "ko"
+            "MANHUA" -> "zh"
+            "OEL_MANGA" -> "en"
+            "RU_MANGA" -> "ru"
+            else -> null
+        }
     }
 }
 

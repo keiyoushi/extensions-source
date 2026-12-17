@@ -275,6 +275,15 @@ abstract class ZeistManga : KeiSource() {
             }.trim()
             genres = profileManga.select(mangaDetailsSelectorGenres)
                 .map { it.text() }
+            // The type filter's labels
+            originalLanguage = genres.firstNotNullOfOrNull {
+                when (it.lowercase()) {
+                    "manga" -> "ja"
+                    "manhwa" -> "ko"
+                    "manhua" -> "zh"
+                    else -> null
+                }
+            }
             author = profileManga.selectFirst(mangaDetailsSelectorAuthor)?.text()
             artist = profileManga.selectFirst(mangaDetailsSelectorArtist)?.text()
             status = parseStatus(profileManga.selectFirst(mangaDetailsSelectorStatus)?.text() ?: "")

@@ -51,6 +51,14 @@ class Manga(
             addAll(embedded.getTerms("genre"))
             addAll(embedded.getTerms("type"))
         }.toList()
+        originalLanguage = embedded.getTerms("type").firstNotNullOfOrNull {
+            when (it.lowercase()) {
+                "manga" -> "ja"
+                "manhwa" -> "ko"
+                "manhua" -> "zh"
+                else -> null
+            }
+        }
         status = with(embedded.getTerms("status")) {
             when {
                 contains("Ongoing") -> SManga.Status.ONGOING

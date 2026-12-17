@@ -14,6 +14,7 @@ import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.nodes.Document
@@ -135,6 +136,14 @@ abstract class MangaWorld : KeiSource() {
             genres = listOf("a[href*='type=']", ".hero-chips a").flatMap {
                 infoElement.select(it)
             }.map { it.text() }
+            originalLanguage = when (infoElement.selectFirst("a[href*='type=']")?.absUrl("href")?.toHttpUrlOrNull()?.queryParameter("type")) {
+                "manga" -> "ja"
+                "manhwa" -> "ko"
+                "manhua" -> "zh"
+                "thai" -> "th"
+                "vietnamese" -> "vi"
+                else -> null
+            }
 
             val statusText = infoElement.selectFirst(".manga-facts a[href*='status=']")?.text()
             status = parseStatus(statusText)

@@ -94,6 +94,13 @@ class BookDto(
             labels.filter { it.kind == "GENRE" }.mapTo(this) { it.name }
             labels.filter { it.kind == "TAG" }.mapTo(this) { it.name }
         }.distinct()
+        originalLanguage = when (country) {
+            "JAPAN" -> "ja"
+            "KOREA" -> "ko"
+            "CHINA" -> "zh"
+            "RUSSIA" -> "ru"
+            else -> null
+        }
         description = MarkdownDescription.Builder()
             .info(COUNTRIES[country])
             .description(this@BookDto.description)

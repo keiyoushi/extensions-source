@@ -198,6 +198,17 @@ class MangaDto(
             addAll(this@MangaDto.genres.map { it.displayName })
             addAll(tags.map { it.displayName })
         }.distinct()
+        originalLanguage = when (origin) {
+            "JAPANESE" -> "ja"
+            "KOREAN" -> "ko"
+            "CHINESE" -> "zh"
+            else -> when (type) {
+                "MANGA" -> "ja"
+                "MANHWA" -> "ko"
+                "MANHUA" -> "zh"
+                else -> null
+            }
+        }
         description = MarkdownDescription.Builder()
             // Scored out of 10, shown by the site as five stars
             .rating(this@MangaDto.rating.takeIf { it > 0 }?.div(2), max = 5, votes = ratingCount)

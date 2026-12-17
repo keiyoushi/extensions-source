@@ -51,6 +51,12 @@ class SeriesDto(
         author = this@SeriesDto.author.toPerson()
         artist = this@SeriesDto.artist.toPerson()
         genres = (listOfNotNull(type) + this@SeriesDto.genre).distinct()
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         status = when (this@SeriesDto.status?.lowercase()) {
             "devam ediyor", "güncel", "ongoing" -> SManga.Status.ONGOING
             "tamamlandı" -> SManga.Status.COMPLETED
