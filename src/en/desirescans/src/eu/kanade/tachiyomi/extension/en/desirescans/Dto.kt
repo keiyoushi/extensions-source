@@ -65,10 +65,12 @@ class SeriesDetailsDto(
         }
         description = MarkdownDescription.Builder()
             .description(this@SeriesDetailsDto.description)
-            .field("Type", type?.lowercase()?.replaceFirstChar(Char::uppercase))
-            .field("Origin", origin?.lowercase()?.replaceFirstChar(Char::uppercase))
-            .field("Tags", tags.map { it.name })
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Type", type?.lowercase()?.replaceFirstChar(Char::uppercase)),
+            SManga.ExtraInfo("Origin", origin?.lowercase()?.replaceFirstChar(Char::uppercase)),
+            SManga.ExtraInfo("Tags", tags.map { it.name }),
+        )
         altTitles = listOfNotNull(altTitle, originalTitle) + aliases
         status = when (this@SeriesDetailsDto.status) {
             "ONGOING" -> SManga.Status.ONGOING

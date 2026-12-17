@@ -94,11 +94,11 @@ abstract class HentaiYoga : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst(".manga-description")?.textOrNull())
-            .field("Origin", document.info("Origin"))
             .build()
         extraInfo = listOf(
             SManga.ExtraInfo("Color", document.info("Color")),
             SManga.ExtraInfo("Censorship", document.info("Censorship")),
+            SManga.ExtraInfo("Origin", document.info("Origin")),
         )
     }
 

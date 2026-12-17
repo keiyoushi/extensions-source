@@ -217,12 +217,14 @@ class MangaDto(
                 "Mature".takeIf { isMature },
                 salePercent?.takeIf { it > 0 }?.let { "Sale: $it%" },
             )
-            .field("Type", type.toLabel())
-            .field("Origin", origin.toLabel())
             .separator()
             .description(this@MangaDto.description?.let { Jsoup.parseBodyFragment(it, baseUrl).body() })
             .altTitles((listOfNotNull(originalTitle) + aliases).filterNot { it.trim().equals(title, ignoreCase = true) })
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Type", type.toLabel()),
+            SManga.ExtraInfo("Origin", origin.toLabel()),
+        )
     }
 }
 

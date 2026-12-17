@@ -77,9 +77,9 @@ abstract class WhyToon : KeiSource() {
         val rating = infoValue("คะแนน")?.let { RATING_REGEX.matchEntire(it) }?.groupValues?.takeIf { it[2] != "0" }
         this.rating = SManga.Rating.of(rating?.get(1)?.toDouble(), max = 5, votes = rating?.get(2)?.toInt())
         description = MarkdownDescription.Builder()
-            .field("เรตอายุ", infoValue("เรตอายุ:"))
             .description(selectFirst("h2:containsOwn(เรื่องย่อ) + div"))
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("เรตอายุ", infoValue("เรตอายุ:")))
     }
 
     private fun Document.infoValue(label: String) = selectFirst("span:matchesOwn(^$label$)")?.nextElementSibling()?.text()

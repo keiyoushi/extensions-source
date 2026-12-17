@@ -18,7 +18,6 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -253,10 +252,6 @@ abstract class Akuma :
             author = document.select(".group~.value").eachText().joinToString().ifEmpty { null },
             artist = document.select(".artist~.value").eachText().joinToString().ifEmpty { null },
             genres = (males + females + others),
-            description = MarkdownDescription.Builder()
-                .field("Language", languages)
-                .field("Category", document.selectFirst(".info-list .value")?.text())
-                .build(),
             altTitles = listOfNotNull(fullTitle, document.selectFirst(".entry-title + span")?.text()),
             language = if (lang == "all") {
                 languages.mapNotNull { languageTag(it) }.toMangaLanguage()
@@ -268,6 +263,8 @@ abstract class Akuma :
                 SManga.ExtraInfo("Upload Date", document.selectFirst(".date .value > time")?.text()?.let { "$it UTC" }),
                 SManga.ExtraInfo("Parodies", document.select(".parody~.value").eachText()),
                 SManga.ExtraInfo("Characters", document.select(".character~.value").eachText()),
+                SManga.ExtraInfo("Language", languages),
+                SManga.ExtraInfo("Category", document.selectFirst(".info-list .value")?.text()),
             ),
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
         )

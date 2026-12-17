@@ -203,9 +203,7 @@ abstract class Danbooru :
         artist = author
         genres = document.select("#tag-list ul:not(.artist-tag-list) a.search-tag").map { it.text() }
         val ageRating = document.selectFirst("#post-info-rating")?.ownText()?.substringAfter(": ")
-        description = MarkdownDescription.Builder()
-            .field("Rating", ageRating)
-            .build()
+        extraInfo = listOf(SManga.ExtraInfo("Rating", ageRating))
         contentRating = when (ageRating) {
             "General" -> SManga.ContentRating.Everyone
             "Sensitive" -> SManga.ContentRating.Teen

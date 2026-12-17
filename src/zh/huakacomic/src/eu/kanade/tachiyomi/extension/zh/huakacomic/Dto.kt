@@ -52,12 +52,12 @@ class ComicDto(
         author = authors.joinToString().ifEmpty { null },
         description = MarkdownDescription.Builder()
             .description(description)
-            .field("语言", languages.map { LANGUAGES[it] ?: it })
             .build(),
         extraInfo = listOf(
             SManga.ExtraInfo("花号", huaCode),
             SManga.ExtraInfo("汉化组", translationTeams),
             SManga.ExtraInfo("骑士", creator?.displayName),
+            SManga.ExtraInfo("语言", languages.map { LANGUAGES[it] ?: it }),
         ),
         stats = SManga.Stats(views = totalReads?.toLong(), likes = totalLikes?.toLong(), followers = totalBookmarks?.toLong()),
         genres = (categories + tags).distinct(),

@@ -14,7 +14,6 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
-import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstance
@@ -129,13 +128,11 @@ abstract class HentaiForce : KeiSource() {
         genres = (info.links("Category") + info.links("Tags")).distinct()
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
-        description = MarkdownDescription.Builder()
-            .field("Languages", info.links("Languages"))
-            .build()
         extraInfo = listOf(
             SManga.ExtraInfo("Parodies", info.links("Parodies")),
             SManga.ExtraInfo("Characters", info.links("Characters")),
             SManga.ExtraInfo("Pages", info.field("Pages")),
+            SManga.ExtraInfo("Languages", info.links("Languages")),
         )
     }
 

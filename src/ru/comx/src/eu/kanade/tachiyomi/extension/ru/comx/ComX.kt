@@ -210,8 +210,8 @@ abstract class ComX :
             .info(document.getPageListItem("Год"), document.getPageListItem("Издатель"))
             .separator()
             .description(document.selectFirst("div.page__text"))
-            .field("Тип выпуска", document.getPageListItem("Тип выпуска"))
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("Тип выпуска", document.getPageListItem("Тип выпуска")))
 
         author = document.getPageListItem("Автор")
         artist = document.getPageListItem("Художник")
