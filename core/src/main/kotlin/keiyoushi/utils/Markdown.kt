@@ -48,15 +48,16 @@ private fun String.escapeMarkdownBackticks() = replace(MARKDOWN_BACKTICK) { "\\$
  *
  * ```
  * description = MarkdownDescription.Builder()
- *     .rating(score, votes = votes)
  *     .info(year, type)
  *     .separator()
  *     .description(document.selectFirst(".synopsis")) // or plain text
- *     .field("Publisher", publisher)
- *     .altTitles(altTitles)
- *     .links(listOf("AniList" to anilistUrl, "MyAnimeList" to malUrl))
  *     .build()
  * ```
+ *
+ * A rating, view counts, alternative titles, links to other sites and labelled facts go on their `SManga` members
+ * (`rating`, `stats`, `altTitles`, `externalLinks`, `extraInfo`), which `KeiSource` writes into the description for
+ * apps without tachiyomix 1.7. [Builder.rating], [Builder.field], [Builder.altTitles] and [Builder.links] are for
+ * what has no member.
  *
  * Site text is escaped, except in [Builder.markdown]; spaces, parentheses and backticks in link URLs are percent-encoded.
  * [Builder.build] returns null when nothing was added.

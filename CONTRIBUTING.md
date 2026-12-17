@@ -110,6 +110,8 @@ reference, also published as the [API reference](https://keiyoushi.github.io/ext
 | Next.js page data               | `extractNextJs`, `extractNextJsRsc`                                                                 | [`utils/NextJs.kt`](core/src/main/kotlin/keiyoushi/utils/NextJs.kt)                                   |
 | Dates                           | `Instant.tryParse`, `tryParseDate`, `tryParseDateTime`, `tryParseZonedDateTime`                     | [`utils/Date.kt`](core/src/main/kotlin/keiyoushi/utils/Date.kt)                                       |
 | Descriptions (Markdown)         | `MarkdownDescription.Builder`, `toMarkdown`, `escapeMarkdown`, `ratingStars`                        | [`utils/Markdown.kt`](core/src/main/kotlin/keiyoushi/utils/Markdown.kt)                               |
+| Manga language tags             | `languageTag`, `toMangaLanguage`                                                                    | [`utils/Language.kt`](core/src/main/kotlin/keiyoushi/utils/Language.kt)                               |
+| View, like and follower counts  | `parseCount`                                                                                        | [`utils/Count.kt`](core/src/main/kotlin/keiyoushi/utils/Count.kt)                                     |
 | Legacy stored paths             | `getUrlWithoutDomain`                                                                               | [`source/model/UrlWithoutDomain.kt`](core/src/main/kotlin/keiyoushi/source/model/UrlWithoutDomain.kt) |
 | Filters                         | `firstInstance`, `firstInstanceOrNull`                                                              | [`utils/Collections.kt`](core/src/main/kotlin/keiyoushi/utils/Collections.kt)                         |
 | Preferences                     | `getPreferences`, `getPreferencesLazy`                                                              | [`utils/Preferences.kt`](core/src/main/kotlin/keiyoushi/utils/Preferences.kt)                         |
@@ -271,7 +273,21 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
   - `SManga.genres` is a list with one entry per genre or tag (`elements.map { it.text() }`, no `joinToString`).
   - `SManga.description` is Markdown: build it with `MarkdownDescription.Builder` or `toMarkdown`, and pass plain text
     through `escapeMarkdown`.
-  - `SManga.status` is an `SManga.Status` value, `SManga.Status.UNKNOWN` by default.
+  - `SManga.status` is an `SManga.Status` value, `SManga.Status.UNKNOWN` by default. A manga the site (often a
+    scanlator) stopped releasing is `DROPPED`, one whose publication ended early is `CANCELLED`, and one not started
+    yet is `UPCOMING` ([older apps](#apps-without-tachiyomix-17)).
+  - Set `SManga.altTitles` to the other titles the source lists for the manga, not in the description ([older apps](#apps-without-tachiyomix-17)).
+  - If the source rates the manga, set `SManga.rating` with `SManga.Rating.of(value, max, votes)`, `max` being the top
+    of the site's scale. Leave it `null` for an unrated manga, not `0` ([older apps](#apps-without-tachiyomix-17)).
+  - If the source counts views, likes or followers (subscribers, bookmarks) of the manga, set `SManga.stats`
+    (`SManga.Stats(views = 1200)`), leaving out counts it doesn't give ([older apps](#apps-without-tachiyomix-17)).
+  - Set `SManga.externalLinks` to the source's links to other sites about the manga (official site, stores, raw
+    source) as `SManga.ExternalLink(label, url)` ([older apps](#apps-without-tachiyomix-17)).
+  - Labelled facts with no member of their own (publisher, year, characters, parodies) go in `SManga.extraInfo` as
+    `SManga.ExtraInfo(label, value)` or `SManga.ExtraInfo(label, values)`, the label in the source's language ([older apps](#apps-without-tachiyomix-17)).
+  - In a source with `lang = "all"`, set `SManga.language` to the manga's language as an IETF BCP 47 tag (`en`,
+    `pt-BR`); other sources leave it `null`. Set `SManga.originalLanguage` when the source says what language the
+    manga first came out in; a type of Manga, Manhwa or Manhua gives `ja`, `ko` or `zh` ([older apps](#apps-without-tachiyomix-17)).
   - If the source gives an age rating, set `SManga.contentRating` (`Everyone`, `Teen`, `Mature` or `Adults`) and keep
     any rating genre tags ([older apps](#apps-without-tachiyomix-17)).
   - If the source links the manga to trackers, set `SManga.trackers` to each tracker's id for it
@@ -351,6 +367,10 @@ Set these regardless of the app. Apps built on an older tachiyomix handle them a
 | `SManga.trackers`                                         | Ignored.                                                            |
 | `SManga.banner`                                           | Not shown.                                                          |
 | `SManga.readingMode`                                      | Ignored.                                                            |
+| `SManga.Status.DROPPED`, `UPCOMING`                       | Sent as `CANCELLED` and `UNKNOWN`.                                  |
+| `SManga.altTitles`, `externalLinks`                       | In the description, under English headings.                         |
+| `SManga.rating`, `stats`, `extraInfo`                     | In the description.                                                 |
+| `SManga.language`, `originalLanguage`                     | Ignored; keep any language or type genre tags.                      |
 | `SChapter.thumbnail`                                      | Not shown.                                                          |
 | `SChapter.hasMusic`, `Page.musicKey`                      | No music; ` ♫` is appended to the chapter name.                     |
 | `supportsRelatedMangas`, `getRelatedMangaList`            | Not called, except on Komikku.                                      |
