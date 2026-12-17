@@ -9,6 +9,16 @@ interface SManga {
 
     var title: String
 
+    /**
+     * Alternative titles for the manga.
+     *
+     * This list can include official translations, romanizations,
+     * or other titles the series is known by in different regions or languages.
+     *
+     * @since tachiyomix 1.7
+     */
+    var altTitles: List<String>
+
     var thumbnail_url: String?
 
     /**
