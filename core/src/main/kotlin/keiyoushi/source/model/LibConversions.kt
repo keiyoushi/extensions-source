@@ -4,6 +4,8 @@ package keiyoushi.source.model
 
 import keiyoushi.source.internal.AppSupport
 import keiyoushi.utils.MarkdownDescription
+import java.text.NumberFormat
+import java.util.Locale
 import eu.kanade.tachiyomi.source.model.MangasPage as LibMangasPage
 import eu.kanade.tachiyomi.source.model.Page as LibPage
 import eu.kanade.tachiyomi.source.model.SChapter as LibSChapter
@@ -28,6 +30,7 @@ internal fun SManga.toLib(): LibSManga = LibSManga.create().also {
         it.genre = genres.joinToString().ifEmpty { null }
     }
     if (AppSupport.trackers) it.trackers = trackers.toLib()
+    if (AppSupport.stats) it.stats = LibSManga.Stats(stats.views, stats.likes, stats.followers)
     if (AppSupport.readingMode) it.readingMode = readingMode?.toLib()
     it.update_strategy = updateStrategy.toLib()
     it.memo = memo
@@ -48,6 +51,7 @@ internal fun LibSManga.toCore(): SManga = SManga(
     description = description,
     genres = if (AppSupport.genres) genres else genre.splitList(),
     trackers = if (AppSupport.trackers) trackers.toCore() else SManga.Trackers(),
+    stats = if (AppSupport.stats) SManga.Stats(stats.views, stats.likes, stats.followers) else SManga.Stats(),
     readingMode = if (AppSupport.readingMode) readingMode?.toCore() else null,
     updateStrategy = update_strategy.toCore(),
     memo = memo,
@@ -64,13 +68,25 @@ private fun SManga.libAltTitles(): List<String> = altTitles.map { it.trim() }
  */
 internal fun SManga.libDescription(): String? {
     val rating = rating.takeUnless { AppSupport.rating }
+    val stats = if (AppSupport.stats) emptyList() else stats.legacyText()
     val altTitles = if (AppSupport.altTitles) emptyList() else libAltTitles()
-    if (rating == null && altTitles.isEmpty()) return description
+    if (rating == null && stats.isEmpty() && altTitles.isEmpty()) return description
     return MarkdownDescription.Builder()
         .rating(rating?.let { it.score / 10.0 }, votes = rating?.votes)
+        .info(*stats.toTypedArray())
         .markdown(description)
         .altTitles(altTitles)
         .build()
+}
+
+// Symbols rather than words, which would need a language
+private fun SManga.Stats.legacyText(): List<String> {
+    val format = NumberFormat.getIntegerInstance(Locale.getDefault())
+    return listOfNotNull(
+        views?.let { "👁 ${format.format(it)}" },
+        likes?.let { "♥ ${format.format(it)}" },
+        followers?.let { "🔖 ${format.format(it)}" },
+    )
 }
 
 internal fun SChapter.toLib(): LibSChapter = LibSChapter.create().also {

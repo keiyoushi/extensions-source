@@ -21,6 +21,7 @@ class SManga(
     var description: String? = null,
     var genres: List<String> = emptyList(),
     var trackers: Trackers = Trackers(),
+    var stats: Stats = Stats(),
     var readingMode: ReadingMode? = null,
     var updateStrategy: UpdateStrategy = UpdateStrategy.ALWAYS_UPDATE,
     var memo: JsonObject = JsonObject(emptyMap()),
@@ -70,6 +71,15 @@ class SManga(
         val shikimori: String? = null,
         val animePlanet: String? = null,
         val novelUpdates: String? = null,
+    )
+
+    /** Counts for the manga on the source; `null` where the source doesn't give one. */
+    data class Stats(
+        /** Times the manga was viewed or read. */
+        val views: Long? = null,
+        val likes: Long? = null,
+        /** Users following the manga: subscribers, bookmarks. */
+        val followers: Long? = null,
     )
 
     enum class ContentRating {

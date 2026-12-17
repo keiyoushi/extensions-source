@@ -83,6 +83,13 @@ interface SManga {
     var trackers: Map<Tracker, String>
 
     /**
+     * Counts for the whole manga. Defaults to [Stats] with all counts unknown.
+     *
+     * @since tachiyomix 1.7
+     */
+    var stats: Stats
+
+    /**
      * Preferred reading mode provided by the source, or the majority from the source.
      *
      * Leave it `null` if the source provides entries of various modes and doesn't provide explicit data.
@@ -141,6 +148,20 @@ interface SManga {
         AnimePlanet,
         NovelUpdates,
     }
+
+    /**
+     * Counts for a manga on the source. A count is `null` if the source does not provide it.
+     *
+     * @property views Number of times the manga was viewed or read.
+     * @property likes Number of likes the manga received.
+     * @property followers Number of users following the manga, such as subscribers or bookmarks.
+     * @since tachiyomix 1.7
+     */
+    data class Stats(
+        val views: Long? = null,
+        val likes: Long? = null,
+        val followers: Long? = null,
+    )
 
     enum class ContentRating {
         /** Suitable for all ages. */
