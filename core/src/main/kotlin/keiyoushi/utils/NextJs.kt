@@ -346,7 +346,8 @@ private fun parseJsonAt(body: String, start: Int): Pair<JsonElement?, Int> {
 
 /**
  * Builds a [JsonElement] predicate inferred from [T]'s serial descriptor, matching any
- * [JsonObject] that contains all non-optional, non-nullable fields of [T].
+ * [JsonObject] that contains all non-optional, non-nullable fields of [T], under the serial name or a [JsonNames] alias.
+ * For `T = List<E>`, it matches a non-empty [JsonArray] whose first element matches that way for `E`.
  *
  * Used internally by the predicate-free overloads of [Document.extractNextJs],
  * [String.extractNextJsRsc], and [Response.extractNextJs].
@@ -405,7 +406,9 @@ internal inline fun <reified T> inferredNextJsPredicate(): (JsonElement) -> Bool
  * deserialized as [T] using the provided [deserializer], or `null` if none was found.
  *
  * Supports both the App Router (Next.js >= 13, RSC flight data via `self.__next_f.push`) and
- * the Pages Router (Next.js <= 12, JSON hydration via `<script id="__NEXT_DATA__">`).
+ * the Pages Router (Next.js <= 12, JSON hydration via `<script id="__NEXT_DATA__">`). The Pages Router data is read only
+ * when the page has no App Router data; its `props.pageProps` is searched before the whole object. Flight references
+ * are resolved before matching.
  *
  * @param T The target type to deserialize the matched element into.
  * @param predicate A function that receives each [JsonElement] candidate and returns `true`
@@ -413,8 +416,9 @@ internal inline fun <reified T> inferredNextJsPredicate(): (JsonElement) -> Bool
  * evaluated.
  * @param deserializer The [DeserializationStrategy] used to deserialize the matched element
  * into [T]. Prefer the [reified overload][extractNextJs] unless an explicit strategy is needed.
- * @return The first matching element deserialized as [T], or `null` if no match was found or
- * deserialization failed.
+ * @return The first matching element deserialized as [T], or `null` if no match was found.
+ * @throws kotlinx.serialization.SerializationException if the first matching element doesn't deserialize as [T]; later
+ * matches are not tried.
  */
 fun <T> Document.extractNextJs(
     predicate: (JsonElement) -> Boolean,
@@ -448,6 +452,7 @@ inline fun <reified T> Document.extractNextJs(
  * [explicit-deserializer overload][Document.extractNextJs] for full documentation.
  *
  * @param T Must be serializable via [kotlinx.serialization].
+ * @throws IllegalArgumentException if every field of [T] (of `E` for `T = List<E>`) is optional or nullable.
  */
 inline fun <reified T> Document.extractNextJs(): T? = extractNextJs(inferredNextJsPredicate<T>(), serializer<T>())
 
@@ -460,7 +465,8 @@ inline fun <reified T> Document.extractNextJs(): T? = extractNextJs(inferredNext
  *
  * Use this when the RSC payload is fetched directly as a `text/x-component` response rather
  * than embedded in an HTML document, which occurs when Next.js performs client-side navigation
- * via fetch rather than a full page load. For HTML documents, prefer [Document.extractNextJs].
+ * via fetch rather than a full page load; Next.js sends it for requests with the `rsc: 1` header. For HTML documents,
+ * prefer [Document.extractNextJs].
  *
  * @param T The target type to deserialize the matched element into.
  * @param predicate A function that receives each [JsonElement] candidate and returns `true`
@@ -468,8 +474,9 @@ inline fun <reified T> Document.extractNextJs(): T? = extractNextJs(inferredNext
  * evaluated.
  * @param deserializer The [DeserializationStrategy] used to deserialize the matched element
  * into [T]. Prefer the [reified overload][extractNextJsRsc] unless an explicit strategy is needed.
- * @return The first matching element deserialized as [T], or `null` if no match was found or
- * deserialization failed.
+ * @return The first matching element deserialized as [T], or `null` if no match was found.
+ * @throws kotlinx.serialization.SerializationException if the first matching element doesn't deserialize as [T]; later
+ * matches are not tried.
  */
 fun <T> String.extractNextJsRsc(
     predicate: (JsonElement) -> Boolean,
@@ -501,6 +508,7 @@ inline fun <reified T> String.extractNextJsRsc(
  * [explicit-deserializer overload][String.extractNextJsRsc] for full documentation.
  *
  * @param T Must be serializable via [kotlinx.serialization].
+ * @throws IllegalArgumentException if every field of [T] (of `E` for `T = List<E>`) is optional or nullable.
  */
 inline fun <reified T> String.extractNextJsRsc(): T? = extractNextJsRsc(inferredNextJsPredicate<T>(), serializer<T>())
 
@@ -509,6 +517,7 @@ inline fun <reified T> String.extractNextJsRsc(): T? = extractNextJsRsc(inferred
 /**
  * Consumes this [Response] body and extracts the first nested element that fulfills the given
  * [predicate], deserialized as [T] using the provided [deserializer], or `null` if none was found.
+ * Closes the response. Does not check the status code.
  *
  * Automatically dispatches to the appropriate extractor based on the `Content-Type` header:
  * - `text/x-component` — parsed as a raw RSC flight response via [String.extractNextJsRsc]
@@ -520,8 +529,8 @@ inline fun <reified T> String.extractNextJsRsc(): T? = extractNextJsRsc(inferred
  * evaluated.
  * @param deserializer The [DeserializationStrategy] used to deserialize the matched element
  * into [T]. Prefer the [reified overload][extractNextJs] unless an explicit strategy is needed.
- * @return The first matching element deserialized as [T], or `null` if no match was found,
- * deserialization failed, or the response body was null.
+ * @return The first matching element deserialized as [T], or `null` if no match was found.
+ * @throws kotlinx.serialization.SerializationException if the first matching element doesn't deserialize as [T].
  * @throws IllegalStateException if the `Content-Type` is neither `text/html` nor `text/x-component`.
  */
 fun <T> Response.extractNextJs(
@@ -554,5 +563,7 @@ inline fun <reified T> Response.extractNextJs(
  * [explicit-deserializer overload][Response.extractNextJs] for full documentation.
  *
  * @param T Must be serializable via [kotlinx.serialization].
+ * @throws IllegalArgumentException if every field of [T] (of `E` for `T = List<E>`) is optional or nullable; thrown
+ * before the body is read, leaving the response open.
  */
 inline fun <reified T> Response.extractNextJs(): T? = extractNextJs(inferredNextJsPredicate<T>(), serializer<T>())

@@ -57,6 +57,9 @@ private fun String.escapeMarkdownBackticks() = replace(MARKDOWN_BACKTICK) { "\\$
  *     .links(listOf("AniList" to anilistUrl, "MyAnimeList" to malUrl))
  *     .build()
  * ```
+ *
+ * Site text is escaped, except in [Builder.markdown]; spaces, parentheses and backticks in link URLs are percent-encoded.
+ * [Builder.build] returns null when nothing was added.
  */
 object MarkdownDescription {
     class Builder {
