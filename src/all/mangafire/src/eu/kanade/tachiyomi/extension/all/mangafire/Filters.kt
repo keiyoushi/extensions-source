@@ -153,46 +153,33 @@ class YearToFilter :
 class AuthorFilter : Filter.Text("Author / Artist")
 
 class SortFilter :
-    Filter.Select<String>(
+    Filter.Sort(
         "Sort by",
-        arrayOf(
-            "Latest update",
-            "Best match",
-            "Recently added",
-            "Title (A–Z)",
-            "Title (Z–A)",
-            "Year (newest)",
-            "Year (oldest)",
-            "Highest rated",
-            "Most viewed · 7 days",
-            "Most viewed · 30 days",
-            "Most viewed · all time",
-            "Most followed",
-            "Trending",
-            "Rank",
-        ),
-        1,
+        SORTS.map { it.first }.toTypedArray(),
+        Selection(1, false),
     ),
     UriFilter {
     override fun addToUri(builder: HttpUrl.Builder) {
-        val sortKey = when (state) {
-            0 -> "chapter_updated_at:desc"
-            1 -> "relevance:desc"
-            2 -> "created_at:desc"
-            3 -> "title:asc"
-            4 -> "title:desc"
-            5 -> "year:desc"
-            6 -> "year:asc"
-            7 -> "score:desc"
-            8 -> "views_7d:desc"
-            9 -> "views_30d:desc"
-            10 -> "views_total:desc"
-            11 -> "follows_total:desc"
-            12 -> "trending:desc"
-            13 -> "rank:asc"
-            else -> "chapter_updated_at:desc"
-        }
-        val parts = sortKey.split(":")
-        builder.addQueryParameter("order[${parts[0]}]", parts[1])
+        val field = SORTS[state?.index ?: 1].second
+        // Rank 1 is the best, so the descending choice lists it first
+        val ascending = (state?.ascending ?: false) != (field == "rank")
+        builder.addQueryParameter("order[$field]", if (ascending) "asc" else "desc")
+    }
+
+    private companion object {
+        val SORTS = listOf(
+            "Latest update" to "chapter_updated_at",
+            "Best match" to "relevance",
+            "Recently added" to "created_at",
+            "Title" to "title",
+            "Year" to "year",
+            "Rating" to "score",
+            "Views 7 days" to "views_7d",
+            "Views 30 days" to "views_30d",
+            "Views all time" to "views_total",
+            "Follows" to "follows_total",
+            "Trending" to "trending",
+            "Rank" to "rank",
+        )
     }
 }
