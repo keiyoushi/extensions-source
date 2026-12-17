@@ -51,7 +51,7 @@ class ContentRatingFilter(
     },
 ) : UriMultiSelectFilter(
     "Content Rating",
-    "content_rating[]",
+    "content_ratings[]",
     ratings.toTypedArray(),
 ) {
     init {
@@ -84,56 +84,46 @@ class GenreFilter :
             "Action" to "1",
             "Adult" to "268929",
             "Adventure" to "78",
-            "Avant Garde" to "3",
             "Boys Love" to "4",
             "Comedy" to "5",
             "Crime" to "268921",
-            "Demons" to "77",
             "Drama" to "6",
             "Ecchi" to "7",
             "Fantasy" to "79",
             "Girls Love" to "9",
-            "Gourmet" to "10",
-            "Harem" to "11",
             "Hentai" to "268930",
             "Historical" to "268922",
             "Horror" to "530",
             "Isekai" to "13",
-            "Iyashikei" to "531",
-            "Josei" to "15",
-            "Kids" to "532",
-            "Magic" to "539",
             "Magical Girls" to "268923",
-            "Mahou Shoujo" to "533",
-            "Martial Arts" to "534",
             "Mature" to "268931",
             "Mecha" to "19",
             "Medical" to "268924",
-            "Military" to "535",
-            "Music" to "21",
             "Mystery" to "22",
-            "Parody" to "23",
             "Philosophical" to "268925",
             "Psychological" to "536",
-            "Reverse Harem" to "25",
             "Romance" to "26",
-            "School" to "73",
             "Sci-Fi" to "28",
-            "Seinen" to "537",
-            "Shoujo" to "30",
-            "Shounen" to "31",
             "Slice of Life" to "538",
             "Smut" to "268932",
-            "Space" to "33",
             "Sports" to "34",
-            "Super Power" to "75",
             "Superhero" to "268926",
-            "Supernatural" to "76",
-            "Suspense" to "37",
             "Thriller" to "38",
             "Tragedy" to "268927",
-            "Vampire" to "39",
             "Wuxia" to "268928",
+        ),
+    )
+
+class DemographicFilter :
+    UriMultiSelectFilter(
+        "Demographics",
+        "demographics[]",
+        arrayOf(
+            "Josei" to "268919",
+            "Kodomo" to "340652",
+            "Seinen" to "268920",
+            "Shoujo" to "268917",
+            "Shounen" to "268918",
         ),
     )
 
@@ -240,40 +230,29 @@ class AuthorFilter : Filter.Text("Author / Artist")
 class SortFilter :
     Filter.Select<String>(
         "Sort by",
-        arrayOf(
-            "Latest update",
-            "Best match",
-            "Recently added",
-            "Title (A–Z)",
-            "Title (Z–A)",
-            "Year (newest)",
-            "Year (oldest)",
-            "Highest rated",
-            "Most viewed · 7 days",
-            "Most viewed · 30 days",
-            "Most viewed · all time",
-            "Most followed",
-        ),
+        SORTS.map { it.first }.toTypedArray(),
         1,
     ),
     UriFilter {
     override fun addToUri(builder: HttpUrl.Builder) {
-        val sortKey = when (state) {
-            0 -> "chapter_updated_at:desc"
-            1 -> "relevance:desc"
-            2 -> "created_at:desc"
-            3 -> "title:asc"
-            4 -> "title:desc"
-            5 -> "year:desc"
-            6 -> "year:asc"
-            7 -> "score:desc"
-            8 -> "views_7d:desc"
-            9 -> "views_30d:desc"
-            10 -> "views_total:desc"
-            11 -> "follows_total:desc"
-            else -> "chapter_updated_at:desc"
-        }
-        val parts = sortKey.split(":")
-        builder.addQueryParameter("order[${parts[0]}]", parts[1])
+        val (key, direction) = SORTS[state].second.split(":")
+        builder.addQueryParameter("order[$key]", direction)
+    }
+
+    companion object {
+        private val SORTS = listOf(
+            "Recently updated" to "chapter_updated_at:desc",
+            "Best match" to "relevance:desc",
+            "Recently added" to "created_at:desc",
+            "Title (A–Z)" to "title:asc",
+            "Year (newest)" to "year:desc",
+            "Highest rated" to "score:desc",
+            "Rank" to "rank:asc",
+            "Trending" to "trending:desc",
+            "Most viewed · 7 days" to "views_7d:desc",
+            "Most viewed · 30 days" to "views_30d:desc",
+            "Most viewed · all time" to "views_total:desc",
+            "Most followed" to "follows_total:desc",
+        )
     }
 }
