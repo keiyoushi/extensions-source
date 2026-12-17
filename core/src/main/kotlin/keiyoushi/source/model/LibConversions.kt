@@ -29,6 +29,9 @@ internal fun SManga.toLib(): LibSManga = LibSManga.create().also {
     } else {
         it.genre = genres.joinToString().ifEmpty { null }
     }
+    if (AppSupport.externalLinks) {
+        it.externalLinks = libExternalLinks().map { link -> LibSManga.ExternalLink(link.label, link.url!!, link.language) }
+    }
     if (AppSupport.trackers) it.trackers = trackers.toLib()
     if (AppSupport.stats) it.stats = LibSManga.Stats(stats.views, stats.likes, stats.followers)
     if (AppSupport.readingMode) it.readingMode = readingMode?.toLib()
@@ -50,6 +53,7 @@ internal fun LibSManga.toCore(): SManga = SManga(
     rating = if (AppSupport.rating) rating?.let { SManga.Rating(it.score, it.votes) } else null,
     description = description,
     genres = if (AppSupport.genres) genres else genre.splitList(),
+    externalLinks = if (AppSupport.externalLinks) externalLinks.map { SManga.ExternalLink(it.label, it.url, it.language) } else emptyList(),
     trackers = if (AppSupport.trackers) trackers.toCore() else SManga.Trackers(),
     stats = if (AppSupport.stats) SManga.Stats(stats.views, stats.likes, stats.followers) else SManga.Stats(),
     readingMode = if (AppSupport.readingMode) readingMode?.toCore() else null,
@@ -62,6 +66,10 @@ private fun SManga.libAltTitles(): List<String> = altTitles.map { it.trim() }
     .filter { it.isNotEmpty() && !it.equals(title.trim(), ignoreCase = true) }
     .distinct()
 
+private fun SManga.libExternalLinks(): List<SManga.ExternalLink> = externalLinks.mapNotNull { link ->
+    link.url?.trim()?.takeIf { it.isNotEmpty() }?.let { SManga.ExternalLink(link.label.trim(), it, link.language) }
+}
+
 /**
  * The description the app gets: members the app lacks are added to it as text, the way sources wrote them before
  * tachiyomix 1.7, so moving a source onto them hides nothing in older apps.
@@ -70,12 +78,14 @@ internal fun SManga.libDescription(): String? {
     val rating = rating.takeUnless { AppSupport.rating }
     val stats = if (AppSupport.stats) emptyList() else stats.legacyText()
     val altTitles = if (AppSupport.altTitles) emptyList() else libAltTitles()
-    if (rating == null && stats.isEmpty() && altTitles.isEmpty()) return description
+    val externalLinks = if (AppSupport.externalLinks) emptyList() else libExternalLinks()
+    if (rating == null && stats.isEmpty() && altTitles.isEmpty() && externalLinks.isEmpty()) return description
     return MarkdownDescription.Builder()
         .rating(rating?.let { it.score / 10.0 }, votes = rating?.votes)
         .info(*stats.toTypedArray())
         .markdown(description)
         .altTitles(altTitles)
+        .links(externalLinks.map { it.label to it.url })
         .build()
 }
 
