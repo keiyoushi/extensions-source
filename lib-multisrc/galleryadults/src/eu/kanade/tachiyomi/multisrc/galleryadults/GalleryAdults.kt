@@ -20,8 +20,10 @@ import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.utils.languageTag
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.toMangaLanguage
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -491,7 +493,14 @@ abstract class GalleryAdults :
             genres = getInfoList("Tags")
             author = getInfo("Artists").ifEmpty { getInfo("Groups") }
             description = getDescription(document)
+            language = galleryLanguage()
         }
+    }
+
+    /** The gallery's language as a BCP 47 tag, in a source with `lang = "all"`. */
+    private fun Element.galleryLanguage(): String? {
+        if (lang != "all") return null
+        return getInfoList("Languages").mapNotNull { languageTag(it) }.toMangaLanguage()
     }
 
     protected open fun Element.getCover() = selectFirst(".cover img")?.imgAttr()

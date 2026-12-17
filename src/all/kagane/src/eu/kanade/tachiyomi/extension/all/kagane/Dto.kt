@@ -229,6 +229,8 @@ class DetailsDto(
         val byAuthorRoles = seriesStaff.filter { it.roleIs(BOOK_CREATOR_ROLES) }
         val byArtistRoles = seriesStaff.filter { it.roleIs(ARTIST_ROLES) }
 
+        originalLanguage = this@DetailsDto.originalLanguage?.takeIf { it != "unk" }?.let { Locale.forLanguageTag(it).toLanguageTag() }
+            ?: FORMAT_LANGUAGES[format]
         description = MarkdownDescription.Builder().apply {
             markdown(this@DetailsDto.description?.let { Jsoup.parse(it.trim().replace("\n", "<br>")).wholeText() })
 
@@ -303,6 +305,8 @@ private val BOOK_CREATOR_ROLES = setOf("author", "story", "original creator")
 private val ARTIST_ROLES = setOf("artist", "art")
 
 private val CAMEL_CASE_WEIGHT = Regex("(?<!^)([A-Z])")
+
+private val FORMAT_LANGUAGES = mapOf("Manga" to "ja", "Manhwa" to "ko", "Manhua" to "zh")
 
 private fun Long.toCompactCount(): String = when {
     this >= 1_000_000_000 -> "%.1f".format(Locale.US, this / 1_000_000_000.0).removeSuffix(".0") + "B"

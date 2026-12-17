@@ -179,6 +179,8 @@ abstract class NamiComi :
                     ?.also { add(it) }
             }
 
+            originalLanguage = attr.originalLanguage?.let { Locale.forLanguageTag(it).toLanguageTag() }
+
             attributes.title.let { titleMap ->
                 title = titleMap[extLang] ?: titleMap["en"] ?: titleMap.values.first()
             }

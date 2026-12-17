@@ -2,6 +2,8 @@ package eu.kanade.tachiyomi.extension.all.pandachaika
 
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.UpdateStrategy
+import keiyoushi.utils.languageTag
+import keiyoushi.utils.toMangaLanguage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.Instant
@@ -46,7 +48,7 @@ class LongArchive(
     @SerialName("title_jpn") private val titleJpn: String?,
     private val uploader: String? = null,
 ) {
-    fun toSManga() = SManga.create().apply {
+    fun toSManga(lang: String) = SManga.create().apply {
         val groups = filterTags("group", tags = tags)
         val artists = filterTags("artist", tags = tags)
         val publishers = filterTags("publisher", tags = tags)
@@ -73,6 +75,9 @@ class LongArchive(
             SManga.ExtraInfo("Public Date", publicDate?.let { dateReformat.format(Instant.ofEpochSecond(it).atZone(ZoneId.systemDefault())) }),
             SManga.ExtraInfo("Posted", posted?.let { dateReformat.format(Instant.ofEpochSecond(it).atZone(ZoneId.systemDefault())) }),
         )
+        if (lang == "all") {
+            language = filterTagList("language", tags = tags).mapNotNull { languageTag(it.substringAfter(':')) }.toMangaLanguage()
+        }
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         initialized = true

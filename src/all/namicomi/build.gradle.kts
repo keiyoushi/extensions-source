@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "NamiComi"
-    versionCode = 3
+    versionCode = 4
     contentWarning = ContentWarning.SAFE
 
     listOf(

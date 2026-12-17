@@ -53,6 +53,7 @@ class SeriesDto(
         }
         genres = (metadata.genres + metadata.tags + booksMetadata.tags).sorted().distinct()
         description = metadata.summary.ifBlank { booksMetadata.summary }
+        language = metadata.language.ifBlank { null }
         booksMetadata.authors.groupBy({ it.role }, { it.name }).let { map ->
             author = map["writer"]?.distinct()?.joinToString()
             artist = map["penciller"]?.distinct()?.joinToString()

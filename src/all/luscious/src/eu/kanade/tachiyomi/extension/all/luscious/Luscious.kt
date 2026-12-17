@@ -23,6 +23,7 @@ import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.graphQLBody
 import keiyoushi.utils.graphQLGet
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.languageTag
 import keiyoushi.utils.parseGraphQLAs
 import keiyoushi.utils.toJsonElement
 import kotlinx.coroutines.async
@@ -274,6 +275,7 @@ abstract class Luscious :
             ),
             genres = genres,
             thumbnailUrl = data.cover.url,
+            language = data.language?.title?.lowercase()?.let { languageTag(it) }?.takeIf { lang == "all" },
         )
     }
 

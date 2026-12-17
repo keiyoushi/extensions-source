@@ -4,6 +4,7 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.toMangaLanguage
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -46,6 +47,7 @@ class PostDetailsDto(
         description = MarkdownDescription.Builder()
             .field("Language", languages.map { it.name() })
             .build()
+        language = languages.mapNotNull { LANGUAGE_TAGS[it.id] }.toMangaLanguage()
         thumbnailUrl = yoastHead?.cover()
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

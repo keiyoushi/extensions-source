@@ -16,8 +16,10 @@ import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.languageTag
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
+import keiyoushi.utils.toMangaLanguage
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -166,6 +168,7 @@ abstract class Naisho : KeiSource() {
                 .field("Category", tags["Category"].orEmpty())
                 .field("Language", tags["Language"].orEmpty())
                 .build()
+            language = tags["Language"].orEmpty().mapNotNull { languageTag(it) }.toMangaLanguage()
             extraInfo = listOf(SManga.ExtraInfo("Pages", article.selectFirst("section span:containsOwn(Pages) + span")?.text()))
             altTitles = listOfNotNull(article.selectFirst("header span")?.text()).filter { it != galleryTitle }
             status = SManga.Status.COMPLETED

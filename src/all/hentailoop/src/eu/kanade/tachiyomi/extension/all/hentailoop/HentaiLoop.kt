@@ -15,8 +15,10 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
+import keiyoushi.utils.languageTag
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonString
+import keiyoushi.utils.toMangaLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Call
@@ -320,6 +322,7 @@ abstract class HentaiLoop : KeiSource() {
             author = document.select(".manga-term-content a[href*=/artists/]").eachText().joinToString()
             artist = author
             status = SManga.Status.COMPLETED
+            language = document.select(".manga-term-content a[href*=/languages/]").mapNotNull { languageTag(it.text()) }.toMangaLanguage()
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             thumbnailUrl = document.selectFirst(".manga-thumb img")?.imgAttr()
             altTitles = listOfNotNull(document.selectFirst(".manga-subtitle")?.text())
@@ -428,5 +431,8 @@ abstract class HentaiLoop : KeiSource() {
         hasAttr("data-src") && attr("data-src").isNotBlank() -> absUrl("data-src")
         hasAttr("src") && attr("src").isNotBlank() -> absUrl("src")
         else -> null
+    }
+
+    companion object {
     }
 }

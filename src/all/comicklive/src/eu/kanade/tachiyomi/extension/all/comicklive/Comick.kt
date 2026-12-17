@@ -247,6 +247,12 @@ abstract class Comick :
                 .replace(Regex("(?<=[^:]{12})(?<!\\b[a-zA-Z]{1,10}):\\s+"), ":\n\n") // insert line breaks after colons
                 .trim()
             altTitles = data.titles.map { it.title }
+            originalLanguage = when (data.country.lowercase()) {
+                "jp" -> "ja"
+                "kr", "ko" -> "ko"
+                "cn" -> "zh"
+                else -> null
+            }
             genres = buildList {
                 when (data.country) {
                     "jp" -> add("Manga")

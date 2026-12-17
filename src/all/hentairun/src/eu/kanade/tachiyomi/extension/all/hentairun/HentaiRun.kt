@@ -15,6 +15,8 @@ import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.languageTag
+import keiyoushi.utils.toMangaLanguage
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -113,6 +115,9 @@ abstract class HentaiRun : KeiSource() {
             .field("Languages", info("Languages"))
             .field("Category", info("Category"))
             .build()
+        if (lang == "all") {
+            language = info("Languages").mapNotNull { languageTag(it) }.toMangaLanguage()
+        }
         extraInfo = listOf(
             SManga.ExtraInfo("Parodies", info("Parodies")),
             SManga.ExtraInfo("Characters", info("Characters")),

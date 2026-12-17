@@ -338,6 +338,15 @@ abstract class ProjectSuki :
 
             genres = data.details[DataExtractor.BookDetail.Genre]!!.detailData
                 .split(",").map { it.trim() }.filter { it.isNotEmpty() }
+
+            originalLanguage = data.details[DataExtractor.BookDetail.Origin]?.detailData?.let { origin ->
+                when {
+                    origin.matches(DataExtractor.BookDetail.Origin.koreaRegex) -> "ko"
+                    origin.matches(DataExtractor.BookDetail.Origin.chinaRegex) -> "zh"
+                    origin.matches(DataExtractor.BookDetail.Origin.japanRegex) -> "ja"
+                    else -> null
+                }
+            }
         }
     }
 

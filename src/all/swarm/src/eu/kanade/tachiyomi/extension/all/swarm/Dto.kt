@@ -90,6 +90,12 @@ class ComicDto(
         author = authors?.takeIf { it.isNotEmpty() }?.joinToString() ?: this@ComicDto.author?.takeIf { it.isNotBlank() }
         artist = artists?.takeIf { it.isNotEmpty() }?.joinToString() ?: this@ComicDto.artist?.takeIf { it.isNotBlank() }
         val typeName = type?.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         // Also holds numbers and the type ("1", "MANHWA")
         val demographicName = demographic?.takeIf { it.lowercase() in DEMOGRAPHICS }?.replaceFirstChar { it.uppercase() }
         genres = (listOfNotNull(typeName, demographicName) + this@ComicDto.genres.orEmpty() + tags.orEmpty())

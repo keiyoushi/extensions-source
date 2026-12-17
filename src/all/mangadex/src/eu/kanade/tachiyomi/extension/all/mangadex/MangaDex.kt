@@ -35,6 +35,7 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.get
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.toMangaLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -451,7 +452,19 @@ class MangaDex(
             status = getPublicationStatus(attr, volumes)
             genres = genreList
                 .filter(String::isNotEmpty)
+            originalLanguage = attr.originalLanguage.toLanguageTag()
+            if (dexLang == ALL_LANGUAGES) {
+                language = attr.availableTranslatedLanguages.filterNotNull().map { it.toLanguageTag() }.toMangaLanguage()
+            }
         }
+    }
+
+    /** MangaDex's language codes as BCP 47 tags. */
+    private fun String.toLanguageTag(): String = when (this) {
+        "zh-hk" -> "zh-Hant"
+        "es-la" -> "es-419"
+        "ja-ro", "ko-ro", "zh-ro" -> "${substringBefore('-')}-Latn"
+        else -> Locale.forLanguageTag(this).toLanguageTag()
     }
 
     private fun List<RelationshipDto>.names(type: String) = filter { it.type == type }

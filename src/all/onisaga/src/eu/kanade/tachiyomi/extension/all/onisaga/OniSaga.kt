@@ -22,6 +22,7 @@ import keiyoushi.utils.firstInstance
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.toJsonString
+import keiyoushi.utils.toMangaLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -114,8 +115,9 @@ abstract class OniSaga : KeiSource() {
         val slug = document.location().toHttpUrl().pathSegments[1]
         val title = gatedView<SlugInput, GatedTitleDto>(gate, "account/titleView", SlugInput(slug))
         val units = if (siteLanguage == null || siteLanguage == title.language) title.units.asReversed() else emptyList()
+        val titleLanguage = title.language
         return SMangaUpdate(
-            title.toSManga(slug),
+            title.toSManga(slug).apply { if (siteLanguage == null) language = titleLanguage },
             units.filter { it.releaseId != null }.map { unit ->
                 SChapter.create().apply {
                     url = "/read/$slug/${unit.releaseId}"
@@ -133,7 +135,17 @@ abstract class OniSaga : KeiSource() {
         thumbnailUrl = selectFirst("section[aria-labelledby=work-title] img[srcset]")?.absUrl("src")?.let { fullSizeCover(it) }
         author = series.author.joinToString { it.name }.ifEmpty { null }
         artist = series.creator.joinToString { it.name }.ifEmpty { null }
-        genres = (listOfNotNull(selectFirst("span[data-medium]:not([aria-hidden])")?.text()) + series.genre)
+        val medium = selectFirst("span[data-medium]:not([aria-hidden])")?.text()
+        genres = (listOfNotNull(medium) + series.genre)
+        originalLanguage = when (medium?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
+        if (siteLanguage == null) {
+            language = extractNextJs<ReadingStartDto>()?.alternatives.orEmpty().mapNotNull(::languageOf).toMangaLanguage()
+        }
         status = when (selectFirst("dt:matchesOwn(^Status$) + dd")?.text()?.lowercase()) {
             "publishing" -> SManga.Status.ONGOING
             "publication finished" -> SManga.Status.COMPLETED

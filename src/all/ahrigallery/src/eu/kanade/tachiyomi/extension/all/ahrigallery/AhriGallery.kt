@@ -106,7 +106,7 @@ abstract class AhriGallery : KeiSource() {
     ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         val comic = document.selectFirst("script:containsData(var comic_data)")!!.data().scriptValue("var comic_data = ").parseAs<ComicData>()
-        comic.toSManga(manga, document.selectFirst(".gallery_card img")?.absUrl("src"))
+        comic.toSManga(manga, document.selectFirst(".gallery_card img")?.absUrl("src"), lang)
         return SMangaUpdate(manga, listOf(comic.toSChapter(manga.url)))
     }
 

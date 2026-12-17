@@ -27,6 +27,8 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.getTurnstileToken
+import keiyoushi.utils.languageTag
+import keiyoushi.utils.toMangaLanguage
 import keiyoushi.utils.tryParse
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -209,6 +211,7 @@ abstract class Koakuma :
                 votes = rating?.selectFirst("span")?.text()?.substringBefore(' ')?.filter(Char::isDigit)?.toIntOrNull(),
             ),
             altTitles = listOfNotNull(selectFirst("#gallery-title + div[lang] span")?.text()),
+            language = tags["language"].orEmpty().mapNotNull { languageTag(it) }.toMangaLanguage(),
             extraInfo = listOf(
                 SManga.ExtraInfo("Published", head.selectFirst("time[datetime]")?.attr("datetime")?.substringBefore('T')),
                 SManga.ExtraInfo("Uploaded by", selectFirst("#gallery-box dt:containsOwn(Uploader) + dd")?.text()),

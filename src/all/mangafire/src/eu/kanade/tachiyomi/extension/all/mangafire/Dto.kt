@@ -103,6 +103,12 @@ class MangaDetailsDto(
             .build(),
         rating = rating?.takeIf { (it.count ?: 0) > 0 }?.let { SManga.Rating.of(it.average, max = 10, votes = it.count) },
         altTitles = altTitles.orEmpty(),
+        originalLanguage = when (type?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        },
         externalLinks = links.orEmpty().map { SManga.ExternalLink(it.name, it.url) },
         genres = buildList {
             type?.replaceFirstChar { it.uppercase() }?.let { add(it) }
