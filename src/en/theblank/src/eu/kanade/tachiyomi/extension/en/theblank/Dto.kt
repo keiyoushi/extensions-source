@@ -65,8 +65,8 @@ class SeriesDto(
         }
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .altTitles(alternativeTitles)
             .build()
+        altTitles = alternativeTitles
     }
 }
 

@@ -18,6 +18,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 @Source
 abstract class TidalScans : KeiSource() {
 
+    override val linksHeading = "Official"
+
     private val apiUrl get() = "$baseUrl/api/v1"
 
     // The whole catalogue is one small file, so there's a single page.

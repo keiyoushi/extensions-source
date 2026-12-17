@@ -130,11 +130,13 @@ abstract class HentaiForce : KeiSource() {
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         description = MarkdownDescription.Builder()
-            .field("Parodies", info.links("Parodies"))
-            .field("Characters", info.links("Characters"))
             .field("Languages", info.links("Languages"))
-            .field("Pages", info.field("Pages"))
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Parodies", info.links("Parodies")),
+            SManga.ExtraInfo("Characters", info.links("Characters")),
+            SManga.ExtraInfo("Pages", info.field("Pages")),
+        )
     }
 
     private fun Element.links(label: String) = select(".tag-container:containsOwn($label:) a.tag-btn").map { it.ownText() }

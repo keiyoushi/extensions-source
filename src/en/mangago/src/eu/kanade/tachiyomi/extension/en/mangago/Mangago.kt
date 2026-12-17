@@ -198,11 +198,11 @@ abstract class Mangago :
             }
 
             description = MarkdownDescription.Builder()
-                .rating(rating, votes = votes)
-                .field("Released", released)
                 .description(summary)
-                .altTitles(altNames)
                 .build()
+            this.rating = SManga.Rating.of(rating, max = 10, votes = votes)
+            extraInfo = listOf(SManga.ExtraInfo("Released", released))
+            altTitles = altNames
         }
     }
 

@@ -54,8 +54,8 @@ class WorkDto(
         }
         description = MarkdownDescription.Builder()
             .description(this@WorkDto.description)
-            .altTitles(this@WorkDto.altTitles, "Also known as")
             .build()
+        altTitles = this@WorkDto.altTitles
         genres = ((detailsGenres ?: this@WorkDto.genres).orEmpty().map { it.name } + tags)
             .distinctBy { it.lowercase() }
         memo = buildJsonObject { put("slug", slug) }

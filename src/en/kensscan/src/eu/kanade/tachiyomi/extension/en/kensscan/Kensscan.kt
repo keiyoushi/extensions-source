@@ -32,6 +32,8 @@ abstract class Kensscan :
 
     private val preferences = getPreferences()
 
+    override val altTitlesHeading get() = intl["alt_names_heading"].removeSuffix(":")
+
     override val supportsPostId = false
 
     override fun archiveSelector() = "div.manga-item, .c-tabs-item__content"
@@ -157,8 +159,8 @@ abstract class Kensscan :
         val alternative = card.selectFirst(".mg_alternative .summary-content")?.text()?.takeIf { it != title && !isUpdating(it) }
         description = MarkdownDescription.Builder()
             .markdown(description)
-            .altTitles(listOfNotNull(alternative), intl["alt_names_heading"].removeSuffix(":"))
             .build()
+        altTitles = listOfNotNull(alternative)
     }
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {

@@ -44,17 +44,15 @@ class Series(
         author = this@Series.author
         artist = this@Series.artist
         description = MarkdownDescription.Builder()
-            .rating(this@Series.rating?.takeIf { it > 0 })
             .info(publisher)
             .description(summary?.let { Jsoup.parseBodyFragment(it).body() })
-            .altTitles(listOfNotNull(alternativeTitle))
-            .links(
-                listOf(
-                    "MangaBaka" to mangaBakaId?.let { "https://mangabaka.org/$it" },
-                    "MyAnimeList" to malId?.let { "https://myanimelist.net/manga/$it" },
-                ),
-            )
             .build()
+        rating = SManga.Rating.of(this@Series.rating?.takeIf { it > 0 }, max = 10)
+        altTitles = listOfNotNull(alternativeTitle)
+        externalLinks = listOf(
+            SManga.ExternalLink("MangaBaka", mangaBakaId?.let { "https://mangabaka.org/$it" }),
+            SManga.ExternalLink("MyAnimeList", malId?.let { "https://myanimelist.net/manga/$it" }),
+        )
         genres = (listOfNotNull(type) + this@Series.genres + listOfNotNull("Adult".takeIf { isAdult })).distinct()
         status = when (this@Series.status) {
             "ongoing" -> SManga.Status.ONGOING

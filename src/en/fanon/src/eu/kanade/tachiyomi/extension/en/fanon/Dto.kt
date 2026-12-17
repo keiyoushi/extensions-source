@@ -57,8 +57,8 @@ class FanficCardDto(
         setFanfic(fanficSlug, name, updatedAt, creatorCredits, fandoms, containsAi)
         description = MarkdownDescription.Builder()
             .description(this@FanficCardDto.description)
-            .field("What if", whatIf)
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("What if", whatIf))
     }
 }
 
@@ -117,9 +117,9 @@ class FanficDto(
         description = MarkdownDescription.Builder()
             .info("$episodes episodes", views.takeIf { it > 0 }?.let { "$it views" }, followers?.let { "$it followers" })
             .description(this@FanficDto.description)
-            .field("What if", whatIf)
             .links(listOf("Adapted from" to adaptedFrom))
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("What if", whatIf))
         status = when (this@FanficDto.status) {
             "ONGOING" -> SManga.Status.ONGOING
             "COMPLETED" -> SManga.Status.COMPLETED

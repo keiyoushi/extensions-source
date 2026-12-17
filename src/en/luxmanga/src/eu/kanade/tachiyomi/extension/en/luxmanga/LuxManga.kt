@@ -31,6 +31,8 @@ abstract class LuxManga :
     KeiSource(),
     ConfigurableSource {
 
+    override val altTitlesHeading = "Also known as"
+
     override val supportsFilterFetching = true
 
     private val preferences by getPreferencesLazy()

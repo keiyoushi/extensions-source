@@ -134,11 +134,11 @@ abstract class MangaHome : KeiSource() {
         val votes = info.selectFirst(".count-number")?.text()?.let { votesRegex.find(it) }?.groupValues?.get(1)?.toInt()
         val rank = info.selectFirst("p:has(span:containsOwn(Rank))")?.ownText()?.toIntOrNull()
         description = MarkdownDescription.Builder()
-            .rating(info.selectFirst(".score-number")?.text()?.toDoubleOrNull()?.takeIf { votes != null }, max = 5, votes = votes)
             .info(rank?.let { "Rank #$it" })
             .description(middle.selectFirst("p.hide.mobile-none")?.wholeOwnText()?.lines()?.joinToString("\n") { it.trim() })
-            .altTitles(middle.selectFirst("p:has(> span:containsOwn(Alternative Name))")?.ownText()?.split(";").orEmpty())
             .build()
+        rating = SManga.Rating.of(info.selectFirst(".score-number")?.text()?.toDoubleOrNull()?.takeIf { votes != null }, max = 5, votes = votes)
+        altTitles = middle.selectFirst("p:has(> span:containsOwn(Alternative Name))")?.ownText()?.split(";").orEmpty()
     }
 
     private fun chapterList(document: Document): List<SChapter> = document.select("ul.detail-chlist > li").map { element ->

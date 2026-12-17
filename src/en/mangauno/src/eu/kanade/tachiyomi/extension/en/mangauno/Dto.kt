@@ -74,15 +74,13 @@ class MangaDetailsDto(
         thumbnailUrl = cover?.let { "$IMG_API_URL$it" }
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .altTitles(listOfNotNull(this@MangaDetailsDto.title, englishTitle, japaneseTitle).filter { it != this.title })
-            .links(
-                listOf(
-                    "AniList" to anilistId?.let { "https://anilist.co/manga/$it" },
-                    "MyAnimeList" to malId?.let { "https://myanimelist.net/manga/$it" },
-                    "MangaDex" to mangadexId?.let { "https://mangadex.org/title/$it" },
-                ),
-            )
             .build()
+        altTitles = listOfNotNull(this@MangaDetailsDto.title, englishTitle, japaneseTitle).filter { it != this.title }
+        externalLinks = listOf(
+            SManga.ExternalLink("AniList", anilistId?.let { "https://anilist.co/manga/$it" }),
+            SManga.ExternalLink("MyAnimeList", malId?.let { "https://myanimelist.net/manga/$it" }),
+            SManga.ExternalLink("MangaDex", mangadexId?.let { "https://mangadex.org/title/$it" }),
+        )
         author = this@MangaDetailsDto.author?.replace(" & ", ", ")
         artist = this@MangaDetailsDto.artist?.replace(" & ", ", ")
 

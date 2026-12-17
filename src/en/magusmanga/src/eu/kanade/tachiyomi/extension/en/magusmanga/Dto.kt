@@ -60,11 +60,11 @@ class SeriesDetailsDto(
         status = statusOf(status),
         genres = (listOf(type.lowercase().replaceFirstChar(Char::titlecase)) + genres.map { it.name }).distinct(),
         description = MarkdownDescription.Builder()
-            .rating(stats.averageRating, max = 5, votes = stats.reviewCount)
-            .field("Released", releaseDate)
             .description(description?.let { Jsoup.parseBodyFragment(it, baseUrl).body() })
-            .altTitles(alternativeTitles?.lines().orEmpty())
             .build(),
+        altTitles = alternativeTitles?.lines().orEmpty(),
+        rating = SManga.Rating.of(stats.averageRating, max = 5, votes = stats.reviewCount),
+        extraInfo = listOf(SManga.ExtraInfo("Released", releaseDate)),
     )
 }
 

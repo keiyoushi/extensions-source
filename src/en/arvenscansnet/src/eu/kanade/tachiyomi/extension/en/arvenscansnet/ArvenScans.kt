@@ -32,6 +32,8 @@ abstract class ArvenScans :
     KeiSource(),
     ConfigurableSource {
 
+    override val altTitlesHeading = "Also known as"
+
     private val preferences: SharedPreferences by getPreferencesLazy()
 
     private val apiUrl get() = "https://api.${baseUrl.toHttpUrl().host}"

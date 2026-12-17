@@ -105,8 +105,10 @@ abstract class Hypercomic : KeiSource() {
                     ?.filter { it.tagName() == "p" }
                     ?.joinToString("\n\n") { it.text() },
             )
-            .field("Publisher", info?.select("p")?.firstOrNull { it.selectFirst("strong")?.text() == "Publisher" }?.ownText())
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publisher", info?.select("p")?.firstOrNull { it.selectFirst("strong")?.text() == "Publisher" }?.ownText()),
+        )
     }
 
     private suspend fun fetchChapterList(id: String, firstPage: Document): List<SChapter> {

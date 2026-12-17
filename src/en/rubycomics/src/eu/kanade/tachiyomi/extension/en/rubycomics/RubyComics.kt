@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.multisrc.madara.Madara
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import keiyoushi.annotation.Source
 import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.getPreferencesLazy
 import org.jsoup.nodes.Document
@@ -26,13 +27,13 @@ abstract class RubyComics :
 
     override fun parseDetails(document: Document, id: String, preserveUrl: String?) = super.parseDetails(document, id, preserveUrl).apply {
         description = MarkdownDescription.Builder()
-            .rating(
-                document.selectFirst("#averagerate")?.text()?.toDoubleOrNull(),
-                max = 5,
-                votes = document.selectFirst("#countrate")?.text()?.toIntOrNull(),
-            )
             .markdown(description)
             .build()
+        rating = SManga.Rating.of(
+            document.selectFirst("#averagerate")?.text()?.toDoubleOrNull(),
+            max = 5,
+            votes = document.selectFirst("#countrate")?.text()?.toIntOrNull(),
+        )
     }
 
     override fun parseChapterList(document: Document, mangaPath: String): List<SChapter> {

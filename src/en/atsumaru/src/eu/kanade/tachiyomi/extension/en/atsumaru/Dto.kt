@@ -109,30 +109,30 @@ class MangaPageDto(
             else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(avgRating?.takeIf { it > 0 })
-            .field("Year", released?.takeIf { it > 0 }?.let { Instant.fromEpochMilliseconds(it).toJavaInstant().atZone(ZoneOffset.UTC).year.toString() })
             .field("Views", views)
             .separator()
             .markdown(synopsis)
-            .links(
-                listOf(
-                    "AniList" to anilistId?.let { "https://anilist.co/manga/$it" },
-                    "MyAnimeList" to malId?.let { "https://myanimelist.net/manga/$it" },
-                    "MangaUpdates" to mangaUpdatesId?.let { "https://www.mangaupdates.com/series/$it" },
-                    "MangaBaka" to mangaBakaId?.let { "https://mangabaka.org/$it" },
-                    "Kitsu" to kitsuId?.let { "https://kitsu.app/manga/$it" },
-                    "AnimeNewsNetwork" to annId?.let { "https://www.animenewsnetwork.com/encyclopedia/manga.php?id=$it" },
-                    "AnimePlanet" to apId?.let { "https://www.anime-planet.com/manga/$it" },
-                    "Kenmei" to kenmeiUrl,
-                ),
-            )
             .links(
                 relations.orEmpty().filter { it.manga.medium != "Novel" }
                     .map { "${it.typeName()}: ${it.manga.title}" to "$baseUrl/manga/${it.manga.id}" },
                 label = "Related",
             )
-            .altTitles(otherNames.filter { it != this@MangaPageDto.title })
             .build()
+        rating = SManga.Rating.of(avgRating?.takeIf { it > 0 }, max = 10)
+        extraInfo = listOf(
+            SManga.ExtraInfo("Year", released?.takeIf { it > 0 }?.let { Instant.fromEpochMilliseconds(it).toJavaInstant().atZone(ZoneOffset.UTC).year.toString() }),
+        )
+        externalLinks = listOf(
+            SManga.ExternalLink("AniList", anilistId?.let { "https://anilist.co/manga/$it" }),
+            SManga.ExternalLink("MyAnimeList", malId?.let { "https://myanimelist.net/manga/$it" }),
+            SManga.ExternalLink("MangaUpdates", mangaUpdatesId?.let { "https://www.mangaupdates.com/series/$it" }),
+            SManga.ExternalLink("MangaBaka", mangaBakaId?.let { "https://mangabaka.org/$it" }),
+            SManga.ExternalLink("Kitsu", kitsuId?.let { "https://kitsu.app/manga/$it" }),
+            SManga.ExternalLink("AnimeNewsNetwork", annId?.let { "https://www.animenewsnetwork.com/encyclopedia/manga.php?id=$it" }),
+            SManga.ExternalLink("AnimePlanet", apId?.let { "https://www.anime-planet.com/manga/$it" }),
+            SManga.ExternalLink("Kenmei", kenmeiUrl),
+        )
+        altTitles = otherNames.filter { it != this@MangaPageDto.title }
     }
 
     fun relatedManga(baseUrl: String): List<SManga> = (relations.orEmpty().map { it.manga } + recommendations.orEmpty() + similarManga.orEmpty())

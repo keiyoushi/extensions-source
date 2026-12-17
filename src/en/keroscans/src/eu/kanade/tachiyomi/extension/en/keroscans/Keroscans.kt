@@ -132,17 +132,15 @@ abstract class Keroscans :
                 details["Language"],
             )
             description(document.selectFirst(".ks-sp__summary")?.wholeText()?.trim())
-            altTitles(
-                detailsElement
-                    ?.select("h2:contains(Also known as) + ul li")
-                    ?.map { it.text().trim() }
-                    ?.filter { it.isNotEmpty() && !it.equals(title, ignoreCase = true) }
-                    ?.distinct()
-                    ?: emptyList(),
-            )
-            details["Chapters"]?.let { field("Chapters", it) }
             details["Views"]?.let { field("Views", it) }
         }.build()
+        altTitles = detailsElement
+            ?.select("h2:contains(Also known as) + ul li")
+            ?.map { it.text().trim() }
+            ?.filter { it.isNotEmpty() && !it.equals(title, ignoreCase = true) }
+            ?.distinct()
+            ?: emptyList()
+        extraInfo = listOf(SManga.ExtraInfo("Chapters", details["Chapters"]))
     }
 
     override suspend fun getMangaUpdate(

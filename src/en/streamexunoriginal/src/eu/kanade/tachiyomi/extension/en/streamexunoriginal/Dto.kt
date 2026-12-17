@@ -44,8 +44,8 @@ class MediaDto(
         description = MarkdownDescription.Builder()
             .description(this@MediaDto.description?.let { Jsoup.parseBodyFragment(it).body() })
             .field("Format", format?.replace('_', ' ')?.lowercase()?.replaceFirstChar(Char::uppercase))
-            .altTitles(this@MediaDto.title.others)
             .build()
+        altTitles = this@MediaDto.title.others
         status = when (this@MediaDto.status) {
             "RELEASING" -> SManga.Status.ONGOING
             "FINISHED" -> SManga.Status.COMPLETED

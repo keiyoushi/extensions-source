@@ -57,8 +57,8 @@ class Work(
         val altTitles = metadata?.alternativeTitles.orEmpty().filterNot { it.equals(this@Work.title, ignoreCase = true) }
         description = MarkdownDescription.Builder()
             .description(this@Work.description)
-            .altTitles(altTitles, "Also known as")
             .build()
+        this.altTitles = altTitles
     }
 }
 
