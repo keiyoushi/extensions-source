@@ -12,7 +12,7 @@ import eu.kanade.tachiyomi.source.model.SChapter as LibSChapter
 import eu.kanade.tachiyomi.source.model.SManga as LibSManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy as LibUpdateStrategy
 
-internal fun SManga.toLib(): LibSManga = LibSManga.create().also {
+internal fun SManga.toLib(headings: DescriptionHeadings): LibSManga = LibSManga.create().also {
     it.url = url
     it.title = title
     if (AppSupport.altTitles) it.altTitles = libAltTitles()
@@ -25,7 +25,7 @@ internal fun SManga.toLib(): LibSManga = LibSManga.create().also {
     if (AppSupport.originalLanguage) it.originalLanguage = originalLanguage
     if (AppSupport.contentRating) it.contentRating = contentRating?.toLib()
     if (AppSupport.rating) it.rating = rating?.let { rating -> LibSManga.Rating(rating.score, rating.votes) }
-    it.description = libDescription()
+    it.description = libDescription(headings)
     if (AppSupport.genres) {
         it.genres = genres
     } else {
@@ -81,11 +81,13 @@ private fun SManga.libExtraInfo(): List<SManga.ExtraInfo> = extraInfo.mapNotNull
     info.value?.trim()?.takeIf { it.isNotEmpty() }?.let { SManga.ExtraInfo(label, it) }
 }
 
+internal class DescriptionHeadings(val altTitles: String, val links: String)
+
 /**
  * The description the app gets: members the app lacks are added to it as text, the way sources wrote them before
  * tachiyomix 1.7, so moving a source onto them hides nothing in older apps.
  */
-internal fun SManga.libDescription(): String? {
+internal fun SManga.libDescription(headings: DescriptionHeadings): String? {
     val rating = rating.takeUnless { AppSupport.rating }
     val stats = if (AppSupport.stats) emptyList() else stats.legacyText()
     val altTitles = if (AppSupport.altTitles) emptyList() else libAltTitles()
@@ -99,8 +101,8 @@ internal fun SManga.libDescription(): String? {
         .info(*stats.toTypedArray())
         .markdown(description)
         .apply { extraInfo.forEach { field(it.label, it.value) } }
-        .altTitles(altTitles)
-        .links(externalLinks.map { it.label to it.url })
+        .altTitles(altTitles, label = headings.altTitles)
+        .links(externalLinks.map { it.label to it.url }, label = headings.links)
         .build()
 }
 
@@ -149,7 +151,7 @@ internal fun Page.toLib(): LibPage = LibPage(index, url, imageUrl, null).also {
 @Suppress("DEPRECATION")
 internal fun LibPage.toCore(): Page = Page(index, url, imageUrl, musicKey = if (AppSupport.pageMusic) musicKey else null)
 
-internal fun MangasPage.toLib(): LibMangasPage = LibMangasPage(mangas.map { it.toLib() }, hasNextPage)
+internal fun MangasPage.toLib(headings: DescriptionHeadings): LibMangasPage = LibMangasPage(mangas.map { it.toLib(headings) }, hasNextPage)
 
 internal fun LibMangasPage.toCore(): MangasPage = MangasPage(mangas.map { it.toCore() }, hasNextPage)
 

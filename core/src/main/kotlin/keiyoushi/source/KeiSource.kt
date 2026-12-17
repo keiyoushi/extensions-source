@@ -17,6 +17,7 @@ import keiyoushi.network.fetch
 import keiyoushi.network.kind
 import keiyoushi.source.internal.AppSupport
 import keiyoushi.source.internal.once
+import keiyoushi.source.model.DescriptionHeadings
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
@@ -217,7 +218,7 @@ abstract class KeiSource : HttpSource() {
      */
     abstract suspend fun getPopularMangaList(page: Int): MangasPage
 
-    final override suspend fun getPopularManga(page: Int): LibMangasPage = getPopularMangaList(page).toLib()
+    final override suspend fun getPopularManga(page: Int): LibMangasPage = getPopularMangaList(page).toLib(headings())
 
     /**
      * Whether the source supports fetching a list of latest manga updates.
@@ -232,7 +233,7 @@ abstract class KeiSource : HttpSource() {
      */
     abstract suspend fun getLatestMangaList(page: Int): MangasPage
 
-    final override suspend fun getLatestUpdates(page: Int): LibMangasPage = getLatestMangaList(page).toLib()
+    final override suspend fun getLatestUpdates(page: Int): LibMangasPage = getLatestMangaList(page).toLib(headings())
 
     /**
      * Fetches a page of manga matching the query and filters.
@@ -269,10 +270,10 @@ abstract class KeiSource : HttpSource() {
 
     final override suspend fun getSearchManga(page: Int, query: String, filters: FilterList): LibMangasPage {
         query.toHttpUrlOrNull()?.also { url ->
-            return getMangasByUrl(url, page).toLib()
+            return getMangasByUrl(url, page).toLib(headings())
         }
 
-        return getSearchMangaList(page, query, filters).toLib()
+        return getSearchMangaList(page, query, filters).toLib(headings())
     }
 
     private val filterFetchInFlight = AtomicBoolean(false)
@@ -445,13 +446,13 @@ abstract class KeiSource : HttpSource() {
             val update = getMangaUpdate(manga.toCore(), chapters.map { it.toCore() }, fetchDetails, fetchChapters)
             // Shared by details and related, so the source's details callback runs once
             val updatedManga = once(update.manga)
-            val details: suspend () -> LibSManga = { updatedManga().toLib() }
+            val details: suspend () -> LibSManga = { updatedManga().toLib(headings()) }
             val chapterList: suspend () -> List<LibSChapter> = { update.chapters().map { it.toLib() } }
 
             // The app runs the callbacks itself, only waiting for what it needs
             if (AppSupport.callbackUpdate) {
                 val related: (suspend () -> List<LibSManga>)? = if (supportsRelatedMangas) {
-                    { getRelatedMangaList(updatedManga()).map { it.toLib() } }
+                    { getRelatedMangaList(updatedManga()).map { it.toLib(headings()) } }
                 } else {
                     null
                 }
@@ -482,6 +483,17 @@ abstract class KeiSource : HttpSource() {
      */
     protected open val supportRelatedMangasBySearch get() = false
 
+    /**
+     * Headings of the alternative titles and the links that apps without tachiyomix 1.7 show in the description, in
+     * the source's language.
+     */
+    protected open val altTitlesHeading: String get() = "Alternative Names"
+
+    /** @see altTitlesHeading */
+    protected open val linksHeading: String get() = "Links"
+
+    private fun headings() = DescriptionHeadings(altTitlesHeading, linksHeading)
+
     @Deprecated("Hidden", level = DeprecationLevel.HIDDEN)
     final override val disableRelatedMangasBySearch get() = !supportRelatedMangasBySearch
 
@@ -498,7 +510,7 @@ abstract class KeiSource : HttpSource() {
      */
     open suspend fun getRelatedMangaList(manga: SManga): List<SManga> = emptyList()
 
-    final override suspend fun fetchRelatedMangaList(manga: LibSManga): List<LibSManga> = getRelatedMangaList(manga.toCore()).map { it.toLib() }
+    final override suspend fun fetchRelatedMangaList(manga: LibSManga): List<LibSManga> = getRelatedMangaList(manga.toCore()).map { it.toLib(headings()) }
 
     /**
      * Returns the absolute web URL for the provided manga.

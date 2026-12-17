@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class LibConversionsTest {
+    private val headings = DescriptionHeadings("Alternative Names", "Links")
     private val altTitles = AppSupport.altTitles
     private val rating = AppSupport.rating
     private val stats = AppSupport.stats
@@ -29,21 +30,21 @@ class LibConversionsTest {
         AppSupport.externalLinks = true
         AppSupport.extraInfo = true
         val manga = SManga("/a", "Title", altTitles = listOf("Other"), rating = SManga.Rating(80), description = "Story.")
-        assertEquals("Story.", manga.libDescription())
+        assertEquals("Story.", manga.libDescription(headings))
     }
 
     @Test
     fun `older apps get alt titles in the description`() {
         AppSupport.altTitles = false
         val manga = SManga("/a", "Title", altTitles = listOf(" Other ", "title", "Other", ""), description = "Story.")
-        assertEquals("Story.\n\n**Alternative Names:**\n- Other", manga.libDescription())
+        assertEquals("Story.\n\n**Alternative Names:**\n- Other", manga.libDescription(headings))
     }
 
     @Test
     fun `older apps get the rating in the description`() {
         AppSupport.rating = false
         val manga = SManga("/a", "Title", rating = SManga.Rating.of(4.3, max = 5, votes = 12), description = "Story.")
-        assertEquals("★★★★✬ 8.6 (12)\n\nStory.", manga.libDescription())
+        assertEquals("★★★★✬ 8.6 (12)\n\nStory.", manga.libDescription(headings))
     }
 
     @Test
@@ -51,7 +52,7 @@ class LibConversionsTest {
         AppSupport.rating = false
         AppSupport.stats = false
         val manga = SManga("/a", "Title", rating = SManga.Rating(86), stats = SManga.Stats(views = 120, followers = 7), description = "Story.")
-        assertEquals("★★★★✬ 8.6\n👁 120 · 🔖 7\n\nStory.", manga.libDescription())
+        assertEquals("★★★★✬ 8.6\n👁 120 · 🔖 7\n\nStory.", manga.libDescription(headings))
     }
 
     @Test
@@ -60,7 +61,7 @@ class LibConversionsTest {
         AppSupport.externalLinks = false
         val links = listOf(SManga.ExternalLink("Official", "https://example.com/a b"), SManga.ExternalLink("Store", " "))
         val manga = SManga("/a", "Title", altTitles = listOf("Other"), externalLinks = links)
-        assertEquals("**Alternative Names:**\n- Other\n\n**Links:**\n- [Official](https://example.com/a%20b)", manga.libDescription())
+        assertEquals("**Alternative Names:**\n- Other\n\n**Links:**\n- [Official](https://example.com/a%20b)", manga.libDescription(headings))
     }
 
     @Test
@@ -75,7 +76,18 @@ class LibConversionsTest {
         val manga = SManga("/a", "Title", altTitles = listOf("Other"), extraInfo = info, description = "Story.")
         assertEquals(
             "Story.\n\n**Publisher:** Shueisha · **Characters:** A, B\n\n**Alternative Names:**\n- Other",
-            manga.libDescription(),
+            manga.libDescription(headings),
+        )
+    }
+
+    @Test
+    fun `older apps get the source's headings`() {
+        AppSupport.altTitles = false
+        AppSupport.externalLinks = false
+        val manga = SManga("/a", "Title", altTitles = listOf("Other"), externalLinks = listOf(SManga.ExternalLink("Raw", "https://example.com")))
+        assertEquals(
+            "**Nomes alternativos:**\n- Other\n\n**Ligações:**\n- [Raw](https://example.com)",
+            manga.libDescription(DescriptionHeadings("Nomes alternativos", "Ligações")),
         )
     }
 
@@ -94,7 +106,7 @@ class LibConversionsTest {
         AppSupport.stats = false
         AppSupport.externalLinks = false
         AppSupport.extraInfo = false
-        assertEquals(" Story. ", SManga("/a", "Title", description = " Story. ").libDescription())
-        assertEquals(null, SManga("/a", "Title").libDescription())
+        assertEquals(" Story. ", SManga("/a", "Title", description = " Story. ").libDescription(headings))
+        assertEquals(null, SManga("/a", "Title").libDescription(headings))
     }
 }
