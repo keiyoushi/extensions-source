@@ -20,6 +20,7 @@ class SManga(
     var rating: Rating? = null,
     var description: String? = null,
     var genres: List<String> = emptyList(),
+    var externalLinks: List<ExternalLink> = emptyList(),
     var trackers: Trackers = Trackers(),
     var stats: Stats = Stats(),
     var readingMode: ReadingMode? = null,
@@ -57,6 +58,16 @@ class SManga(
             }
         }
     }
+
+    /**
+     * A link to another site about the manga, such as its official site or a store: what it is ([label], shown as
+     * given), its absolute [url], left out when `null` or blank, and the [language] tag of the site if it has one.
+     */
+    class ExternalLink(
+        val label: String,
+        val url: String?,
+        val language: String? = null,
+    )
 
     /** The manga's id on each tracker, as the tracker's API uses it; `null` where the source doesn't know it. */
     class Trackers(
