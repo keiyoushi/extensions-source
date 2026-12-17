@@ -13,8 +13,10 @@ internal class TurnstilePayload(
 
 @Serializable
 internal class TokenResponse(
-    val is_bot: Boolean = true,
-    val action_token: String?,
+    @SerialName("is_bot")
+    val isBot: Boolean = true,
+    @SerialName("action_token")
+    val actionToken: String?,
     val e: String?,
 )
 

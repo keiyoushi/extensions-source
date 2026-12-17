@@ -364,8 +364,8 @@ abstract class LxHentai : KeiSource() {
             }
         }
 
-        fun TokenResponse.actionToken(): String? {
-            action_token?.takeIf { it.isNotEmpty() }?.let { return it }
+        fun TokenResponse.resolveActionToken(): String? {
+            actionToken?.takeIf { it.isNotEmpty() }?.let { return it }
             val encrypted = e ?: return null
             return xorB64Decode(encrypted, viewer.mfKey)
                 ?.parseAs<EncryptedToken>()
@@ -375,8 +375,8 @@ abstract class LxHentai : KeiSource() {
         val getResponse = client.get(tokenUrl, tokenHeaders, Fetch.XHR, ensureSuccess = false)
         if (getResponse.isSuccessful) {
             val data = getResponse.parseAs<TokenResponse>()
-            if (!data.is_bot) {
-                data.actionToken()?.let { return it }
+            if (!data.isBot) {
+                data.resolveActionToken()?.let { return it }
             }
         } else {
             getResponse.close()
@@ -396,8 +396,8 @@ abstract class LxHentai : KeiSource() {
             val postResponse = client.post(tokenUrl, tokenHeaders, Fetch.XHR, payload, ensureSuccess = false)
             if (postResponse.isSuccessful) {
                 val data = postResponse.parseAs<TokenResponse>()
-                if (!data.is_bot) {
-                    data.actionToken()?.let { return it }
+                if (!data.isBot) {
+                    data.resolveActionToken()?.let { return it }
                 }
             } else {
                 postResponse.close()
