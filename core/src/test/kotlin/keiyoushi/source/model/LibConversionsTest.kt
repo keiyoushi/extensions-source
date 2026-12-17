@@ -10,6 +10,7 @@ class LibConversionsTest {
     private val rating = AppSupport.rating
     private val stats = AppSupport.stats
     private val externalLinks = AppSupport.externalLinks
+    private val extraInfo = AppSupport.extraInfo
 
     @After
     fun restore() {
@@ -17,6 +18,7 @@ class LibConversionsTest {
         AppSupport.rating = rating
         AppSupport.stats = stats
         AppSupport.externalLinks = externalLinks
+        AppSupport.extraInfo = extraInfo
     }
 
     @Test
@@ -25,6 +27,7 @@ class LibConversionsTest {
         AppSupport.rating = true
         AppSupport.stats = true
         AppSupport.externalLinks = true
+        AppSupport.extraInfo = true
         val manga = SManga("/a", "Title", altTitles = listOf("Other"), rating = SManga.Rating(80), description = "Story.")
         assertEquals("Story.", manga.libDescription())
     }
@@ -61,6 +64,22 @@ class LibConversionsTest {
     }
 
     @Test
+    fun `older apps get extra info in the description, after the story`() {
+        AppSupport.altTitles = false
+        AppSupport.extraInfo = false
+        val info = listOf(
+            SManga.ExtraInfo("Publisher", "Shueisha"),
+            SManga.ExtraInfo("Year", null),
+            SManga.ExtraInfo("Characters", listOf("A", " ", "B")),
+        )
+        val manga = SManga("/a", "Title", altTitles = listOf("Other"), extraInfo = info, description = "Story.")
+        assertEquals(
+            "Story.\n\n**Publisher:** Shueisha · **Characters:** A, B\n\n**Alternative Names:**\n- Other",
+            manga.libDescription(),
+        )
+    }
+
+    @Test
     fun `ratings scale to 0 to 100`() {
         assertEquals(86, SManga.Rating.of(4.3, max = 5)!!.score)
         assertEquals(100, SManga.Rating.of(11, max = 10)!!.score)
@@ -74,6 +93,7 @@ class LibConversionsTest {
         AppSupport.rating = false
         AppSupport.stats = false
         AppSupport.externalLinks = false
+        AppSupport.extraInfo = false
         assertEquals(" Story. ", SManga("/a", "Title", description = " Story. ").libDescription())
         assertEquals(null, SManga("/a", "Title").libDescription())
     }

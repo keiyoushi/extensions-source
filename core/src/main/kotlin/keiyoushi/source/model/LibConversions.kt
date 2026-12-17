@@ -32,6 +32,7 @@ internal fun SManga.toLib(): LibSManga = LibSManga.create().also {
     if (AppSupport.externalLinks) {
         it.externalLinks = libExternalLinks().map { link -> LibSManga.ExternalLink(link.label, link.url!!, link.language) }
     }
+    if (AppSupport.extraInfo) it.extraInfo = libExtraInfo().map { info -> LibSManga.ExtraInfo(info.label, info.value!!) }
     if (AppSupport.trackers) it.trackers = trackers.toLib()
     if (AppSupport.stats) it.stats = LibSManga.Stats(stats.views, stats.likes, stats.followers)
     if (AppSupport.readingMode) it.readingMode = readingMode?.toLib()
@@ -54,6 +55,7 @@ internal fun LibSManga.toCore(): SManga = SManga(
     description = description,
     genres = if (AppSupport.genres) genres else genre.splitList(),
     externalLinks = if (AppSupport.externalLinks) externalLinks.map { SManga.ExternalLink(it.label, it.url, it.language) } else emptyList(),
+    extraInfo = if (AppSupport.extraInfo) extraInfo.map { SManga.ExtraInfo(it.label, it.value) } else emptyList(),
     trackers = if (AppSupport.trackers) trackers.toCore() else SManga.Trackers(),
     stats = if (AppSupport.stats) SManga.Stats(stats.views, stats.likes, stats.followers) else SManga.Stats(),
     readingMode = if (AppSupport.readingMode) readingMode?.toCore() else null,
@@ -70,6 +72,11 @@ private fun SManga.libExternalLinks(): List<SManga.ExternalLink> = externalLinks
     link.url?.trim()?.takeIf { it.isNotEmpty() }?.let { SManga.ExternalLink(link.label.trim(), it, link.language) }
 }
 
+private fun SManga.libExtraInfo(): List<SManga.ExtraInfo> = extraInfo.mapNotNull { info ->
+    val label = info.label.trim().takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+    info.value?.trim()?.takeIf { it.isNotEmpty() }?.let { SManga.ExtraInfo(label, it) }
+}
+
 /**
  * The description the app gets: members the app lacks are added to it as text, the way sources wrote them before
  * tachiyomix 1.7, so moving a source onto them hides nothing in older apps.
@@ -79,11 +86,15 @@ internal fun SManga.libDescription(): String? {
     val stats = if (AppSupport.stats) emptyList() else stats.legacyText()
     val altTitles = if (AppSupport.altTitles) emptyList() else libAltTitles()
     val externalLinks = if (AppSupport.externalLinks) emptyList() else libExternalLinks()
-    if (rating == null && stats.isEmpty() && altTitles.isEmpty() && externalLinks.isEmpty()) return description
+    val extraInfo = if (AppSupport.extraInfo) emptyList() else libExtraInfo()
+    if (rating == null && stats.isEmpty() && altTitles.isEmpty() && externalLinks.isEmpty() && extraInfo.isEmpty()) {
+        return description
+    }
     return MarkdownDescription.Builder()
         .rating(rating?.let { it.score / 10.0 }, votes = rating?.votes)
         .info(*stats.toTypedArray())
         .markdown(description)
+        .apply { extraInfo.forEach { field(it.label, it.value) } }
         .altTitles(altTitles)
         .links(externalLinks.map { it.label to it.url })
         .build()
