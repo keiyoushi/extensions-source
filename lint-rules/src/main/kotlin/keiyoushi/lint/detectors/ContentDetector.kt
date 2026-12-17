@@ -108,7 +108,7 @@ class ContentDetector :
                     ABSOLUTE_URL,
                     node,
                     context.getLocation(node),
-                    "Store the ID/slug or a relative path (`setUrlWithoutDomain`), not an absolute URL",
+                    "Store the ID or slug (extra data in `memo`), not an absolute URL",
                 )
             }
             if (FRAGMENT.containsMatchIn(text)) {
