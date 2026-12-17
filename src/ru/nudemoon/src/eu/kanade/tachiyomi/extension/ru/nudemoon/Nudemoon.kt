@@ -113,7 +113,8 @@ abstract class Nudemoon : KeiSource() {
         val firstSegment = url.pathSegments.firstOrNull() ?: return null
         if (url.host == domain && firstSegment.endsWith(".html")) {
             val tmpManga = SManga.create().apply {
-                this.url = "/$firstSegment"
+                // The desktop site links to "<id>-<slug>.html", the lists to "<id>-online-<slug>.html"
+                this.url = "/" + firstSegment.replaceFirst(DESKTOP_LINK_REGEX, "$1-online-")
             }
             return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
@@ -232,6 +233,7 @@ abstract class Nudemoon : KeiSource() {
     companion object {
         private const val MANGA_SELECTOR = "table.news_pic2"
         private const val NEXT_PAGE_SELECTOR = "a.small:contains(>)"
+        private val DESKTOP_LINK_REGEX = """^(\d+)-(?!online-)""".toRegex()
         private val DATE_REGEX = """\b\d{1,2}\s+[А-Яа-яЁё]+\s+(?:19|20)\d{2}\b""".toRegex()
         private val dateFormat: DateTimeFormatter = DateTimeFormatterBuilder()
             .parseCaseInsensitive()
