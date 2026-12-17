@@ -146,11 +146,19 @@ class PictureListInfo(
 
 @Serializable
 class Picture(
+    val title: String?,
+    val url: String?,
+    val created: Double?,
     val thumbnails: List<Cover> = emptyList(),
     @SerialName("url_to_original")
     val urlToOriginal: String?,
     @SerialName("url_to_video")
     val urlToVideo: String?,
+)
+
+@Serializable
+class ApiError(
+    val error: String,
 )
 
 // AlbumGet
