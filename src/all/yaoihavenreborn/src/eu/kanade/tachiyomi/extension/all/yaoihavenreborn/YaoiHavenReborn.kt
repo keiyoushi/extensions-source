@@ -113,8 +113,8 @@ abstract class YaoiHavenReborn : KeiSource() {
         thumbnailUrl = document.pageImages().firstOrNull()
         description = MarkdownDescription.Builder()
             .field("Language", document.info("Language:"))
-            .field("Images", document.info("Image Count:"))
             .build()
+        extraInfo = listOf(SManga.ExtraInfo("Images", document.info("Image Count:")))
     }
 
     private fun Document.info(label: String) = select("v-row").firstOrNull { it.selectFirst("v-col")?.text() == label }

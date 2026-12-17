@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "SayManhwa"
-    versionCode = 5
+    versionCode = 6
     contentWarning = ContentWarning.MIXED
 
     listOf(

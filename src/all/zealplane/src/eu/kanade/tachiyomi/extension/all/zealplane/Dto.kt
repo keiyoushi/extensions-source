@@ -42,9 +42,12 @@ class ProjectDto(
             .distinctBy { it.lowercase() },
         description = MarkdownDescription.Builder()
             .description(description?.let { Jsoup.parseBodyFragment(it, baseUrl).body() })
-            .field("Publisher", publisher)
-            .links(listOf((license ?: "License") to licenseUrl, "Original source" to originalSource))
             .build(),
+        extraInfo = listOf(SManga.ExtraInfo("Publisher", publisher)),
+        externalLinks = listOf(
+            SManga.ExternalLink(license ?: "License", licenseUrl),
+            SManga.ExternalLink("Original source", originalSource),
+        ),
         initialized = true,
     )
 

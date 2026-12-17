@@ -43,6 +43,8 @@ abstract class Akuma :
     KeiSource(),
     ConfigurableSource {
 
+    override val altTitlesHeading = "Full titles"
+
     private val akumaLang: String
         get() = when (lang) {
             "en" -> "english"
@@ -249,14 +251,16 @@ abstract class Akuma :
             artist = document.select(".artist~.value").eachText().joinToString().ifEmpty { null },
             genres = (males + females + others),
             description = MarkdownDescription.Builder()
-                .altTitles(listOfNotNull(fullTitle, document.selectFirst(".entry-title + span")?.text()), label = "Full titles")
                 .field("Language", document.select(".language~.value").eachText())
-                .field("Pages", document.selectFirst(".pages .value")?.text())
-                .field("Upload Date", document.selectFirst(".date .value > time")?.text()?.let { "$it UTC" })
                 .field("Category", document.selectFirst(".info-list .value")?.text())
-                .field("Parodies", document.select(".parody~.value").eachText())
-                .field("Characters", document.select(".character~.value").eachText())
                 .build(),
+            altTitles = listOfNotNull(fullTitle, document.selectFirst(".entry-title + span")?.text()),
+            extraInfo = listOf(
+                SManga.ExtraInfo("Pages", document.selectFirst(".pages .value")?.text()),
+                SManga.ExtraInfo("Upload Date", document.selectFirst(".date .value > time")?.text()?.let { "$it UTC" }),
+                SManga.ExtraInfo("Parodies", document.select(".parody~.value").eachText()),
+                SManga.ExtraInfo("Characters", document.select(".character~.value").eachText()),
+            ),
             updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE,
         )
     }

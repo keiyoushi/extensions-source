@@ -54,7 +54,6 @@ class MangaDto(
         }
         val metadataLinks = metadata?.links.orEmpty().map { it.label to it.url } + listOfNotNull(metadata?.url?.let { metadata.providerName to it })
         description = MarkdownDescription.Builder()
-            .rating(metadata?.rating?.takeIf { (metadata.ratingCount ?: 0) > 0 }, votes = metadata?.ratingCount)
             .info(
                 year?.toString(),
                 this@MangaDto.contentRating.replaceFirstChar(Char::uppercase),
@@ -63,13 +62,13 @@ class MangaDto(
                 metadata?.followCount?.let { "$it follows" },
             )
             .description(metadata?.description?.takeIf(String::isNotBlank) ?: this@MangaDto.description)
-            .altTitles(this@MangaDto.altTitles.ifEmpty { metadata?.altTitles.orEmpty() }.map { it.title })
-            // The site merges both link lists, one per host
-            .links(
-                (links.map { it.label to it.url } + metadataLinks + listOfNotNull(mangaDexLink))
-                    .distinctBy { (_, url) -> url.toHttpUrlOrNull()?.host ?: url },
-            )
             .build()
+        rating = SManga.Rating.of(metadata?.rating?.takeIf { (metadata.ratingCount ?: 0) > 0 }, max = 10, votes = metadata?.ratingCount)
+        altTitles = this@MangaDto.altTitles.ifEmpty { metadata?.altTitles.orEmpty() }.map { it.title }
+        // The site merges both link lists, one per host
+        externalLinks = (links.map { it.label to it.url } + metadataLinks + listOfNotNull(mangaDexLink))
+            .distinctBy { (_, url) -> url.toHttpUrlOrNull()?.host ?: url }
+            .map { (label, url) -> SManga.ExternalLink(label, url) }
     }
 
     companion object {

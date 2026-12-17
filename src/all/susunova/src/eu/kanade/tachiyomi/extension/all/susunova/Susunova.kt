@@ -104,8 +104,8 @@ abstract class Susunova : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("p.whitespace-pre-line")?.text())
-            .altTitles(listOfNotNull(heading.nextElementSibling()?.takeIf { it.tagName() == "p" }?.text()))
             .build()
+        altTitles = listOfNotNull(heading.nextElementSibling()?.takeIf { it.tagName() == "p" }?.text())
     }
 
     private fun Document.infoValue(label: String): String? = select("div:has(> span:containsOwn($label)) > p").firstOrNull()?.text()

@@ -82,7 +82,6 @@ class ItemDto(
         genres = all.flatMap { it.genres + it.tags }.distinct()
         thumbnailUrl = all.firstNotNullOfOrNull { it.cover(baseUrl) }
         description = MarkdownDescription.Builder()
-            .rating(communityRating)
             .info(
                 years.minOrNull()?.let { first -> years.max().let { last -> if (first == last) "$first" else "$first–$last" } },
                 all.mapNotNull { it.officialRating }.distinct().joinToString().ifEmpty { null },
@@ -92,9 +91,10 @@ class ItemDto(
             .description(taglines.firstOrNull())
             .description(all.firstNotNullOfOrNull { it.overview }?.let { Jsoup.parseBodyFragment(it).body() })
             .separator()
-            .altTitles(all.mapNotNull { it.originalTitle }.distinct())
-            .links(externalUrls.map { it.name to it.url })
             .build()
+        rating = SManga.Rating.of(communityRating, max = 10)
+        altTitles = all.mapNotNull { it.originalTitle }.distinct()
+        externalLinks = externalUrls.map { SManga.ExternalLink(it.name, it.url) }
     }
 
     fun toSChapter(prefix: String?) = SChapter.create().apply {

@@ -60,14 +60,16 @@ class ItemDto(
         // Reviews posted without a rating carry 0 stars
         val stars = reviews.mapNotNull { review -> review.stars.toIntOrNull()?.takeIf { it > 0 } }
         description = MarkdownDescription.Builder()
-            .rating(stars.average(), max = 5, votes = stars.size)
             .info(metadata.date, metadata.language.joinToString())
             .description(Jsoup.parseBodyFragment(metadata.description.joinToString("<br>"), baseUrl).body())
-            .field("Publisher", metadata.publisher)
-            .field("Contributor", metadata.contributor)
-            .field("Notes", metadata.notes)
             .links(listOf("License" to metadata.licenseurl))
             .build()
+        rating = SManga.Rating.of(stars.average(), max = 5, votes = stars.size)
+        extraInfo = listOf(
+            SManga.ExtraInfo("Publisher", metadata.publisher),
+            SManga.ExtraInfo("Contributor", metadata.contributor),
+            SManga.ExtraInfo("Notes", metadata.notes),
+        )
     }
 
     fun toChapters(baseUrl: String): List<SChapter> {

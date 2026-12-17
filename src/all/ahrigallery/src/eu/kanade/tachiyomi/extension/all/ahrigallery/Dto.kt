@@ -36,13 +36,15 @@ class ComicData(
         author = (tagNames["group"] ?: tagNames["artist"])?.joinToString()
         genres = (category.map { it.name } + GENRE_TYPES.flatMap { tagNames[it].orEmpty() })
         description = MarkdownDescription.Builder()
-            .rating(score?.toDoubleOrNull()?.takeIf { votes > 0 }, votes = votes)
             .info(this@ComicData.language.firstOrNull()?.name, "${imgs.size} pages")
             .field("Favorites", favorites)
-            .field("Parodies", tagNames["parody"].orEmpty())
-            .field("Characters", tagNames["character"].orEmpty())
-            .altTitles(listOfNotNull(Parser.unescapeEntities(englishTitle, false).takeIf { japaneseTitle != null }))
             .build()
+        rating = SManga.Rating.of(score?.toDoubleOrNull()?.takeIf { votes > 0 }, max = 10, votes = votes)
+        extraInfo = listOf(
+            SManga.ExtraInfo("Parodies", tagNames["parody"].orEmpty()),
+            SManga.ExtraInfo("Characters", tagNames["character"].orEmpty()),
+        )
+        altTitles = listOfNotNull(Parser.unescapeEntities(englishTitle, false).takeIf { japaneseTitle != null })
         thumbnailUrl = cover
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE

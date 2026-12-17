@@ -72,8 +72,8 @@ class SeriesDetailsDto(
             description = MarkdownDescription.Builder()
                 .info(count, tags.namesOf(TAG_LANGUAGE))
                 .markdown(text?.dtextToMarkdown())
-                .altTitles(listOfNotNull(nameJa).filter { it != name })
                 .build()
+            altTitles = listOfNotNull(nameJa).filter { it != name }
         }
     }
 
@@ -164,10 +164,12 @@ class PoolDto(
                     favCount?.takeIf { it > 0 }?.let { "♥ $it" },
                 )
                 .markdown(text?.dtextToMarkdown())
-                .field("Circle", tags.namesOf(TAG_STUDIO))
-                .field("Characters", tags.namesOf(TAG_CHARACTER))
-                .altTitles(listOfNotNull(nameJa).filter { it != name })
                 .build()
+            extraInfo = listOf(
+                SManga.ExtraInfo("Circle", tags.namesOf(TAG_STUDIO)),
+                SManga.ExtraInfo("Characters", tags.namesOf(TAG_CHARACTER)),
+            )
+            altTitles = listOfNotNull(nameJa).filter { it != name }
         }
     }
 

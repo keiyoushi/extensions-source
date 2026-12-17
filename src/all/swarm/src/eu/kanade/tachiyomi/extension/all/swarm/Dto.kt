@@ -105,12 +105,14 @@ class ComicDto(
         }
         description = MarkdownDescription.Builder()
             .description(this@ComicDto.description)
-            .field("Year", year?.takeIf { it > 0 }?.toString())
-            .field("Publishers", publishers.orEmpty())
-            .field("Anime", anime?.let { listOfNotNull(it.start, it.end).joinToString(" to ") })
-            .altTitles(this@ComicDto.altTitles.orEmpty().filter { it.trim() != title })
-            .links(urls.orEmpty().mapNotNull(::parseLink).distinctBy { it.second })
             .build()
+        extraInfo = listOf(
+            SManga.ExtraInfo("Year", year?.takeIf { it > 0 }?.toString()),
+            SManga.ExtraInfo("Publishers", publishers.orEmpty()),
+            SManga.ExtraInfo("Anime", anime?.let { listOfNotNull(it.start, it.end).joinToString(" to ") }),
+        )
+        altTitles = this@ComicDto.altTitles.orEmpty().filter { it.trim() != title }
+        externalLinks = urls.orEmpty().mapNotNull(::parseLink).distinctBy { it.second }.map { SManga.ExternalLink(it.first, it.second) }
     }
 }
 

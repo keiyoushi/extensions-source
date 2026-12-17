@@ -173,10 +173,10 @@ abstract class MyReadingManga : KeiSource() {
         }
         description = MarkdownDescription.Builder()
             .description(heading)
-            // Groups aren't listed per part
-            .field("Scanlated by", header.select("a[href*=/group/]").map { it.text() })
             .description(document.select(".entry-content p:not(p:containsOwn(|)):not(.chapter-class + p)").joinToString("\n\n") { it.text() })
             .build()
+        // Groups aren't listed per part
+        extraInfo = listOf(SManga.ExtraInfo("Scanlated by", header.select("a[href*=/group/]").map { it.text() }))
         genres = header.select(".entry-categories a, a[href*=/genre/], .entry-tags a").map { it.text() }
     }
 

@@ -136,10 +136,13 @@ abstract class Rule34 :
                 description = MarkdownDescription.Builder()
                     .info(document.selectFirst("#stats li:contains(Rating:)")?.textOrNull())
                     .field("Score", document.selectFirst("#stats span[id^=psc]")?.textOrNull())
-                    .field("Size", document.selectFirst("#stats li:contains(Size:)")?.textOrNull()?.removePrefix("Size: "))
-                    .field("Uploader", document.selectFirst("#stats li:contains(Posted:) a")?.textOrNull())
-                    .field("Title", document.selectFirst("input#title")?.attrOrNull("value"))
-                    .links(document.select("#stats li:contains(Source:) a").map { "Source" to it.absUrl("href") }).build()
+                    .build()
+                extraInfo = listOf(
+                    SManga.ExtraInfo("Size", document.selectFirst("#stats li:contains(Size:)")?.textOrNull()?.removePrefix("Size: ")),
+                    SManga.ExtraInfo("Uploader", document.selectFirst("#stats li:contains(Posted:) a")?.textOrNull()),
+                    SManga.ExtraInfo("Title", document.selectFirst("input#title")?.attrOrNull("value")),
+                )
+                externalLinks = document.select("#stats li:contains(Source:) a").map { SManga.ExternalLink("Source", it.absUrl("href")) }
                 status = SManga.Status.COMPLETED
                 updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             }

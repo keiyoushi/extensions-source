@@ -37,10 +37,10 @@ class SeriesDto(
             .filter { it.isNotEmpty() }
             .distinct()
         description = MarkdownDescription.Builder()
-            .rating(this@SeriesDto.rating)
             .description(quote)
             .description(this@SeriesDto.description)
             .build()
+        rating = SManga.Rating.of(this@SeriesDto.rating, max = 10)
         status = if (isCompleted) SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 
