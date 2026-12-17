@@ -39,14 +39,17 @@ private suspend fun readZipDirectory(
  * Fetches and parses a remote ZIP's central directory over HTTP range requests.
  *
  * A single `bytes=-N` suffix request yields both the total size from Content-Range and the trailing
- * bytes, so the directory is read in one request unless it lies outside that tail.
+ * bytes, so the directory is read in one request unless it lies outside that tail. Handles ZIP64.
+ * Replaces downloading the whole archive into a `ZipInputStream`.
  *
  * @param url the archive URL
  * @param headers headers to send with every request
  * @param cacheControl the cache control settings for the requests
- * @param charset the charset of entry names not flagged as UTF-8, e.g. `Charset.forName("MS932")` for archives made by Japanese tools
+ * @param charset the charset of entry names not flagged as UTF-8, e.g. `Charset.forName("MS932")` for archives made by Japanese tools;
+ * names with a matching Info-ZIP Unicode Path extra field are read as UTF-8 regardless
  * @return the parsed [ZipDirectory], with absolute offsets
  * @throws IOException if the server ignores the Range header or the total size cannot be read from the Content-Range
+ * @throws eu.kanade.tachiyomi.network.HttpException on a non-2xx response
  * @throws java.util.zip.ZipException if the archive has no valid EOCD record
  */
 suspend fun OkHttpClient.zipDirectory(
@@ -72,6 +75,9 @@ suspend fun OkHttpClient.zipDirectory(
  * @param decode transform applied to the raw payload before inflation; identity by default
  * @return a [Source] yielding the entry's decompressed bytes
  * @throws IOException if the server ignores the Range header
+ * @throws eu.kanade.tachiyomi.network.HttpException on a non-2xx response
+ * @throws java.util.zip.ZipException as [readEntry]; reading the result fails as [readEntry]'s does
+ * @throws java.io.EOFException as [readEntry]
  */
 suspend fun OkHttpClient.readZipEntry(
     url: String,
@@ -87,7 +93,8 @@ suspend fun OkHttpClient.readZipEntry(
  *
  * @param url the archive URL
  * @param cacheControl the cache control settings for the requests
- * @param charset the charset of entry names not flagged as UTF-8
+ * @param charset the charset of entry names not flagged as UTF-8; names with a matching Info-ZIP Unicode Path extra field
+ * are read as UTF-8 regardless
  * @return the parsed [ZipDirectory], with absolute offsets
  */
 context(source: HttpSource)
@@ -119,7 +126,8 @@ suspend fun OkHttpClient.readZipEntry(
  * The body of this response to a range request. Closing it closes the response.
  *
  * @return the body's source
- * @throws IOException if the server ignored the Range header and sent the whole resource
+ * @throws IOException if the status isn't 206, e.g. the server ignored the Range header and sent the whole resource;
+ * the response is closed first
  */
 fun Response.rangeSource(): BufferedSource {
     if (code != HTTP_PARTIAL_CONTENT) {

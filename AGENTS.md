@@ -4,10 +4,12 @@ Before writing or modifying any extension, multisrc theme, or lib code in this r
 [CONTRIBUTING.md](CONTRIBUTING.md) in full**. It is the source of truth for conventions here and is
 updated frequently - do not rely on prior knowledge of this codebase or of Tachiyomi/Mihon
 extensions in general, since common patterns have changed.
+Then read the page under [`docs/`](CONTRIBUTING.md#guides) the task needs (module and `source {}` DSL, KeiSource,
+libs, themes).
 
 A few points that are easy to get wrong from stale training data:
 
-- **Sources must extend `KeiSource`**, never `HttpSource` directly - the build fails otherwise. See [KeiSource](CONTRIBUTING.md#keisource).
+- **Sources must extend `KeiSource`**, never `HttpSource` directly - the build fails otherwise. See [KeiSource](docs/keisource.md).
   - **Metadata is injected via KSP:** Do NOT manually declare or `override val name`, `lang`, `id`, or `baseUrl` in your `@Source` class. These are defined using `source {}` blocks in `build.gradle.kts` and injected automatically.
 - **`SourceFactory` is obsolete:** Do NOT implement `SourceFactory` to create multiple sources. Instead, add multiple `source {}` blocks in the extension's `build.gradle.kts`.
 - **Generated Preferences:** Do NOT write manual `SharedPreferences` logic for base URL mirrors or custom user URLs. Use `baseUrl { mirrors(...) }` or `baseUrl { custom(...) }` inside the `source {}` block in `build.gradle.kts`.
@@ -15,7 +17,7 @@ A few points that are easy to get wrong from stale training data:
 - **DTOs must be regular classes:** Do NOT use `data class` for `@Serializable` JSON/Protobuf DTOs (it bloats bytecode). Use a regular `class`, make fields `private` where possible, and only use `@SerialName` when the JSON key differs from the camelCase property name.
 - **No local JSON/Proto instances:** Do NOT create `private val json: Json by injectLazy()`. Use the shared `keiyoushi.utils` helpers like `response.parseAs<T>()`, `toJsonRequestBody()`, or `parseAsProto<T>()`.
 - Use `ext-bootstrap.py` to scaffold new extensions rather than hand-writing the module structure -
-  see [Using ext-bootstrap.py](CONTRIBUTING.md#using-ext-bootstrappy).
+  see [Using ext-bootstrap.py](docs/extension-module.md#using-ext-bootstrappy).
 - Prefer the helpers documented under
   [keiyoushi.utils (core utilities)](CONTRIBUTING.md#keiyoushiutils-core-utilities) (JSON parsing,
   HTTP requests, date parsing, GraphQL, WebView execution, etc.) over hand-rolled equivalents.

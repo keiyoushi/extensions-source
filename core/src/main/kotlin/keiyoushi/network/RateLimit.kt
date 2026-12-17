@@ -20,7 +20,13 @@ import kotlin.time.Duration.Companion.seconds
  * Adds a rate limit rule to the builder's [RateLimitInterceptor], creating it if this is the
  * first [rateLimit] call. Chain further calls for additional rules — the first rule whose
  * [shouldLimit] matches the request URL is applied, remaining rules are skipped, so define more
- * specific rules before broader ones:
+ * specific rules before broader ones. Used in `OkHttpClient.Builder.configureClient()`; set it just under what the site
+ * tolerates, since each user's requests share one IP.
+ *
+ * Limits network requests only: cache hits pass, and a call counts once, redirects and retries included. A request
+ * waiting for a slot blocks its OkHttp thread; a call cancelled meanwhile throws [IOException] when the wait ends instead
+ * of being sent. A builder from `newBuilder()` shares its client's limiter, so a rule added there applies to both clients.
+ *
  * ```
  * OkHttpClient.Builder()
  *     .rateLimit(5)  { it.host == "api.manga.example" }

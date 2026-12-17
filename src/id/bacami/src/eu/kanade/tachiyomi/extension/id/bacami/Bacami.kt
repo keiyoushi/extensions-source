@@ -92,7 +92,7 @@ abstract class Bacami : KeiSource() {
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? = runCatching {
         if (url.host != baseUrl.toHttpUrl().host) return null
-        if (url.pathSegments.none { it.isNotEmpty() }) return null
+        if (url.pathSegments.none { it.isNotEmpty() && it != "komik" }) return null
 
         val mangaPath = if (url.pathSegments.firstOrNull() == "komik") {
             url.encodedPath

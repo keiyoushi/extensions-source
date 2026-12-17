@@ -12,7 +12,10 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.source.model.UpdateStrategy
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.escapeMarkdown
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.json.JsonElement
@@ -31,7 +34,7 @@ abstract class Mitaku : KeiSource() {
 
     // ========================= Popular =========================
     override suspend fun getPopularMangaList(page: Int): MangasPage {
-        val url = "$baseUrl/category/ero-cosplay/page/$page".toHttpUrl()
+        val url = "$baseUrl/page/$page".toHttpUrl()
         return parseMangasPage(client.get(url, Fetch.DOCUMENT).asJsoup())
     }
 
@@ -109,6 +112,31 @@ abstract class Mitaku : KeiSource() {
             ?: throw Exception("Title is mandatory")
         setUrlWithoutDomain(document.location())
         genres = article.select("span.cat-links a, span.tag-links a").map { it.text() }
+        thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
+
+        val infoLines = article.select(".entry-content > p").map { p ->
+            p.text().split(":", limit = 2).map(String::trim)
+        }
+        author = infoLines.firstOrNull { it.first() == "Cosplayer" }?.getOrNull(1)
+        description = MarkdownDescription.Builder().apply {
+            val section = mutableListOf<String>()
+            fun addSection() {
+                markdown(section.joinToString("\n"))
+                section.clear()
+            }
+            infoLines.forEach { line ->
+                when {
+                    line.size == 1 && line.first().isEmpty() -> {
+                        addSection()
+                        separator()
+                    }
+                    line.size == 1 -> section += line.first().escapeMarkdown()
+                    line.first() !in DOWNLOAD_LABELS && line.last().isNotEmpty() ->
+                        section += "**${line.first().escapeMarkdown()}:** ${line.last().escapeMarkdown()}"
+                }
+            }
+            addSection()
+        }.build()
 
         status = SManga.Status.COMPLETED
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
@@ -137,7 +165,7 @@ abstract class Mitaku : KeiSource() {
     // ========================= Pages =========================
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val response = client.get(getChapterUrl(chapter), Fetch.DOCUMENT)
-        val pages = response.asJsoup().select(PAGE_SELECTOR)
+        return response.asJsoup().select(PAGE_SELECTOR)
             .mapIndexedNotNull { index, element ->
                 val imageUrl = element.absUrl("data-mfp-src").ifBlank { element.absUrl("href") }
                 if (imageUrl.isBlank()) {
@@ -146,12 +174,6 @@ abstract class Mitaku : KeiSource() {
                     Page(index, imageUrl = imageUrl)
                 }
             }
-
-        if (pages.isEmpty()) {
-            throw Exception("Page list not found")
-        }
-
-        return pages
     }
 
     private fun parseMangasPage(document: Document): MangasPage {
@@ -187,6 +209,7 @@ abstract class Mitaku : KeiSource() {
         private const val POST_SELECTOR = "div.article-container article"
         private const val NEXT_PAGE_SELECTOR = "div.wp-pagenavi a.page.larger"
         private const val PAGE_SELECTOR = "a.msacwl-img-link"
+        private val DOWNLOAD_LABELS = setOf("Password Download", "Ouo")
         private val NON_POST_PATH_PREFIXES = setOf(
             "category",
             "tag",
