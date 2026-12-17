@@ -17,6 +17,8 @@ class SManga(
     var artist: String? = null,
     var author: String? = null,
     var status: Status = Status.UNKNOWN,
+    var language: String? = null,
+    var originalLanguage: String? = null,
     var contentRating: ContentRating? = null,
     var rating: Rating? = null,
     var description: String? = null,
