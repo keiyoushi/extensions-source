@@ -856,37 +856,10 @@ Reference: KDoc of `addCookie` in [`network/Cookie.kt`](core/src/main/kotlin/kei
 
 ##### WebView execution - `runWebView` / `getLocalStorage`
 
-When a source needs a real browser environment (e.g. to solve a JS challenge, run obfuscated
-client-side code, or read a token out of `localStorage`), use `keiyoushi.utils.runWebView` instead
-of instantiating a `WebView` manually.
+When a source needs a real browser (a JS challenge, obfuscated client code, a token in `localStorage`), use
+`runWebView` instead of creating a `WebView` by hand.
 
-```kotlin
-import keiyoushi.utils.runWebView
-
-val html = runWebView<String> {
-    onPageFinished { url ->
-        evaluateJs("document.documentElement.outerHTML") { html ->
-            resolve(html)
-        }
-    }
-    loadUrl(targetUrl)
-}
-```
-
-- `runWebView(timeout, configure)` suspends until `resolve`/`reject` is called inside `configure`, or `timeout` (default 30s) elapses; it always runs on the main thread internally.
-- The `WebViewScope` DSL exposes:
-  - **Settings:** `javaScriptEnabled`, `domStorageEnabled`, `blockImages`, `useWideViewPort`, `loadWithOverviewMode`, `userAgent` (spoofs matching `Sec-CH-UA` client hints on Chromium 119+), `mixedContentMode`, and `setOriginMatchedHeader(name, value, allowedOriginRules)` (Chromium 142+, rejects the run if unsupported, so check `originMatchedHeaderSupported` first where the run can go on without it; sets a header on every request to the matching origins in place of WebView's own value; it is set on the WebView's profile, so it stays for every WebView of the app until the app is closed). Audio is always muted automatically across all `runWebView` instances (Chromium 122+).
-  - **Navigation hooks:** `onPageStarted`, `onPageFinished`, `onReceivedError`.
-  - **Request interception:** `interceptRequest` to inspect/replace/block resource loads (runs on a background thread). `proxyRequest(request, client) { ... }` sends a GET through a KeiSource client instead and hands the response to the WebView: the headers WebView passes, after the optional edit block, plus the browser headers of its `User-Agent`. WebView's own `X-Requested-With` is added after interception, so it isn't sent. It returns null for what it leaves to the WebView (other methods, subframes, stylesheets, fonts).
-  - **Pre-DOM JavaScript Injection** (like the bridges below, call these before `loadUrl`/`loadData`; they only apply to later navigations):
-    - `injectAtDocumentStart(script, allowedOriginRules)`: Injects JavaScript before any page or inline script runs on matching origins. Returns a `ScriptHandle` with `.remove()` to cancel future injections. Essential for hooking APIs (`window.fetch`, `XMLHttpRequest`, `WebSocket`, etc.) before anti-bot scripts execute. Requires Chromium 91+; on older engines (< Chromium 91), falls back to `onPageStarted` injection with debug logging - the fallback only reaches the main frame and may run after inline scripts.
-    - `addJavaScriptOnEvent(script, event, worldName, allowedOriginRules)`: Injects on `InjectionEvent.DOCUMENT_START` (default) or `InjectionEvent.DOCUMENT_END`, optionally targeting an isolated execution `worldName`. **Requires Chromium 146+**; has **no fallback** and immediately fails (`reject`s) on older engines.
-  - **JavaScript Bridges:**
-    - `webMessageBridge(name, allowedOriginRules, worldName, handler)`: Modern, asynchronous, origin-scoped 2-way message bridge (`window.<name>.postMessage(msg)` and `window.<name>.onmessage`). The handler receives `(message, replyProxy)` where `replyProxy.postMessage(reply)` and `replyProxy.evaluateJs(script)` can interact with the sender frame, and `replyProxy.sourceOrigin`/`replyProxy.isMainFrame` identify it. Both calls work from any thread, but a `replyProxy` belongs to the page that sent the message: calls may go unanswered once the frame navigates, so use a timeout and have the new page send a message. `replyProxy.evaluateJs` passes JSON text to its callback, gives null or the text `null` when the script failed or the page went away, and doesn't await promises. A simplified `(message) -> Unit` overload is also available. The handler runs on the main thread. The default `allowedOriginRules` of `*` lets every frame (including third-party iframes) post messages, so restrict it to the expected origin (e.g. `setOf("https://example.com")`) whenever a message can complete the run. Requires Chromium 116+ (`replyProxy.evaluateJs` requires Chromium 146+ and rejects otherwise); on older WebView engines (< Chromium 116), transparently falls back to an `addJavascriptInterface` bridge exposing `window.<name>.postMessage(message)` with debug logging (replying via `replyProxy` is unsupported on the fallback path and rejects; origin rules are ignored and the sender origin is null). With a `worldName`, the object exists only in that isolated world, so only scripts injected into the same world with `addJavaScriptOnEvent` can reach it; they share the page's DOM but none of its JavaScript. That requires Chromium 146+ and rejects otherwise, with no fallback.
-  - **Execution & Navigation:** `loadUrl`, `loadData`, `stopLoading`, `evaluateJs`, and `poll(interval)` to repeat checks on the main thread until resolved.
-  - **Showing the WebView:** `showToUser(area)` shows the run's WebView over the app for a check that wants a tap, `hideFromUser()` hides it again, with the page still running. Call `showToUser` on the main thread, e.g. from `poll` or `onPageFinished`. With `area`, a CSS selector, only that element shows, e.g. `TURNSTILE_AREA` for a Turnstile checkbox. Show it only once the check hasn't passed by itself for a few seconds. It returns false when the app isn't in the foreground or the user dismissed it for the same site in the last few minutes; the run's timeout waits while it's shown and the user is in the app, for at most three minutes after it was first shown, and the run fails with "Captcha cancelled" if the user dismisses it.
-- For the common case of just reading a `localStorage` value after loading a page, use the ready-made `getLocalStorage(url, key)` helper instead of writing your own `runWebView` call.
-- `runWebViewBlocking(call, ...)` exists for non-suspend call sites (e.g. inside an OkHttp interceptor where you must pass the interceptor's chain.call()) - only use it there, never from a suspend function.
+Reference: KDoc of `runWebView`, `WebViewScope`, `runWebViewBlocking`, `getLocalStorage` in [`utils/WebView.kt`](core/src/main/kotlin/keiyoushi/utils/WebView.kt); `getTurnstileToken`, `TURNSTILE_AREA` in [`utils/TurnstileHelper.kt`](core/src/main/kotlin/keiyoushi/utils/TurnstileHelper.kt).
 
 ##### Filter helpers - `firstInstance` / `firstInstanceOrNull`
 
