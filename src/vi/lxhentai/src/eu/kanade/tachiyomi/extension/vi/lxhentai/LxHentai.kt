@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
+import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
@@ -307,15 +308,16 @@ abstract class LxHentai : KeiSource() {
         if (secondQuote < 0 || secondQuote >= end) return null
         if (secondQuote - firstQuote - 1 > 512) return null
 
-        val hex = StringBuilder(end - start)
-        for (i in start until end) {
-            when (text[i]) {
-                in '0'..'9', in 'a'..'f', in 'A'..'F' -> hex.append(text[i])
-                '"', ',', ' ', '\t', '\n', '\r' -> Unit
-                else -> return null
+        val hex = buildString(end - start) {
+            for (i in start until end) {
+                when (text[i]) {
+                    in '0'..'9', in 'a'..'f', in 'A'..'F' -> append(text[i])
+                    '"', ',', ' ', '\t', '\n', '\r' -> Unit
+                    else -> return null
+                }
             }
         }
-        return hex.toString().takeIf { it.length >= 66 }
+        return hex.takeIf { it.length >= 66 }
     }
 
     private fun decodeHexPayload(hex: String): String? {
@@ -329,11 +331,11 @@ abstract class LxHentai : KeiSource() {
         for (i in out.indices) {
             out[i] = (bytes[i + 32].toInt() xor bytes[i % 32].toInt()).toByte()
         }
-        return String(out, Charsets.UTF_8).takeIf { it.isNotBlank() }
+        return out.decodeToString().takeIf { it.isNotBlank() }
     }
 
     private fun xorB64Decode(payload: String, key: String): String? = try {
-        String(Base64.decode(payload, Base64.DEFAULT).xor(key.toByteArray(Charsets.UTF_8)), Charsets.UTF_8)
+        Base64.decode(payload, Base64.DEFAULT).xor(key.encodeToByteArray()).decodeToString()
     } catch (_: Exception) {
         null
     }
@@ -353,7 +355,6 @@ abstract class LxHentai : KeiSource() {
             .set("Accept", "application/json")
             .set("Content-Type", "application/json")
             .set("X-CSRF-TOKEN", csrfToken)
-            .set("Referer", chapterUrl.toHttpUrlOrNull()?.toString() ?: chapterUrl)
             .set("Origin", baseUrl)
             .build()
 
@@ -372,7 +373,7 @@ abstract class LxHentai : KeiSource() {
                 ?.at
         }
 
-        val getResponse = client.get(tokenUrl, tokenHeaders, Fetch.XHR, ensureSuccess = false)
+        val getResponse = client.get(tokenUrl, tokenHeaders, Fetch.XHR.from(chapterUrl), ensureSuccess = false)
         if (getResponse.isSuccessful) {
             val data = getResponse.parseAs<TokenResponse>()
             if (!data.isBot) {
@@ -393,7 +394,7 @@ abstract class LxHentai : KeiSource() {
             )
 
             val payload = TurnstilePayload(turnstileResponse = turnstileToken).toJsonRequestBody()
-            val postResponse = client.post(tokenUrl, tokenHeaders, Fetch.XHR, payload, ensureSuccess = false)
+            val postResponse = client.post(tokenUrl, tokenHeaders, Fetch.XHR.from(chapterUrl), payload, ensureSuccess = false)
             if (postResponse.isSuccessful) {
                 val data = postResponse.parseAs<TokenResponse>()
                 if (!data.isBot) {
@@ -413,7 +414,6 @@ abstract class LxHentai : KeiSource() {
             .set("Content-Type", "application/json")
             .set("X-Livewire", "true")
             .set("X-CSRF-TOKEN", csrfToken)
-            .set("Referer", chapterUrl.toHttpUrlOrNull()?.toString() ?: chapterUrl)
             .set("Origin", baseUrl)
             .build()
 
@@ -442,7 +442,7 @@ abstract class LxHentai : KeiSource() {
             val response = client.post(
                 "$baseUrl/livewire/message/chapter-viewer-images",
                 manifestHeaders,
-                Fetch.XHR,
+                Fetch.XHR.from(chapterUrl),
                 message.toJsonRequestBody(),
             )
 
@@ -473,18 +473,19 @@ abstract class LxHentai : KeiSource() {
 
     override fun getImageRequest(page: Page): Request {
         val imageUrl = page.imageUrl ?: throw Exception("Không tìm thấy URL ảnh")
+        val chapterUrl = page.url.substringBefore('#')
         val actionToken = page.url.substringAfter('#', "")
         return Request.Builder()
             .url(imageUrl)
             .headers(imageHeaders(actionToken))
+            .fetch(Fetch.IMAGE.from(chapterUrl))
             .cacheControl(DEFAULT_CACHE_CONTROL)
             .build()
     }
 
     private fun imageHeaders(actionToken: String) = super.headersBuilder()
-        .add("Referer", "$baseUrl/")
-        .add("Origin", baseUrl)
-        .add("Token", actionToken.ifEmpty { "x" })
+        .set("Origin", baseUrl)
+        .set("Token", actionToken.ifEmpty { "x" })
         .build()
 
     // ============================== Filters ===============================
