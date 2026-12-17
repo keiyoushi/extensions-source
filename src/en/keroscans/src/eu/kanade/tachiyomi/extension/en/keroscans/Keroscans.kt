@@ -123,11 +123,14 @@ abstract class Keroscans :
             document.select("ul[aria-label=\"Genres\"] li").forEach { add(it.text().trim()) }
             document.select("ul[aria-label=\"Tags\"] li").forEach { add(it.text().substringAfter('#').trim()) }
         }.distinct()
+        originalLanguage = when (details["Type"]?.lowercase()) {
+            "manga" -> "ja"
+            "manhwa" -> "ko"
+            "manhua" -> "zh"
+            else -> null
+        }
         description = MarkdownDescription.Builder().apply {
             info(
-                // Currently, no manga has ratings, so the format is unknown. Use .rating() when format is known.
-                details["Rating"]?.takeIf { it != "Not rated yet" },
-                details["Released"],
                 details["Type"],
                 details["Format"],
                 details["Language"],
@@ -141,7 +144,12 @@ abstract class Keroscans :
             ?.filter { it.isNotEmpty() && !it.equals(title, ignoreCase = true) }
             ?.distinct()
             ?: emptyList()
-        extraInfo = listOf(SManga.ExtraInfo("Chapters", details["Chapters"]))
+        extraInfo = listOf(
+            // Currently, no manga has ratings, so the format is unknown. Use rating when format is known.
+            SManga.ExtraInfo("Rating", details["Rating"]?.takeIf { it != "Not rated yet" }),
+            SManga.ExtraInfo("Released", details["Released"]),
+            SManga.ExtraInfo("Chapters", details["Chapters"]),
+        )
     }
 
     override suspend fun getMangaUpdate(

@@ -45,6 +45,8 @@ abstract class WPComics : KeiSource() {
         classLoader = this::class.java.classLoader!!,
     )
 
+    override val altTitlesHeading get() = intl["OTHER_NAME"]
+
     protected fun List<String>.doesInclude(thisWord: String): Boolean = this.any { it.contains(thisWord, ignoreCase = true) }
 
     // ============================== Common ======================================
@@ -168,8 +170,8 @@ abstract class WPComics : KeiSource() {
                 info.select("div.detail-content div.shortened > *")
                     .ifEmpty { info.select("div.detail-content p") }
                     .forEach { description(it) }
-                field(intl["OTHER_NAME"], info.selectFirst("h2.other-name")?.text())
             }.build()
+            altTitles = listOfNotNull(info.selectFirst("h2.other-name")?.text())
         }
     }
 

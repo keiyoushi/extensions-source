@@ -25,6 +25,7 @@ import okhttp3.RequestBody
 
 @Source
 abstract class MangaBoomers : KeiSource() {
+    override val altTitlesHeading = "Alternativní názvy"
 
     override val supportsFilterFetching = true
 
