@@ -48,17 +48,17 @@ private fun <T> extractValueNextJs(
  * - `$$` -> Escaped string, drops the first `$`.
  * - `$undefined` -> JS `undefined`, resolved to JSON null.
  * - `$D<iso>` -> Date, drops `$D` to expose the ISO-8601 string (e.g. `kotlin.time.Instant`).
- * - `$n<digits>` -> BigInt, drops `$n` to expose the digit string ([ReactFlightBigInt]).
+ * - `$n<digits>` -> BigInt, drops `$n` to expose the digit string ([keiyoushi.utils.reactFlight.ReactFlightBigInt]).
  * - `$Infinity` / `$-Infinity` / `$NaN` / `$-0` -> drops `$`, exposes the token string
- *   ([ReactFlightNumber] parses it to the real `Double`; JSON itself has no Infinity/NaN).
+ *   ([keiyoushi.utils.reactFlight.ReactFlightNumber] parses it to the real `Double`; JSON itself has no Infinity/NaN).
  * - `$Q<id>` -> Map, the outlined model at `<id>` is an array of `[key, value]` entries.
  * - `$W<id>` -> Set, the outlined model at `<id>` is an array of values.
- * - `$L<id>` -> Lazy chunk ([ReactFlightServer]'s `serializeLazyID`), emitted for a subtree that
+ * - `$L<id>` -> Lazy chunk (`serializeLazyID` in React's `ReactFlightServer`), emitted for a subtree that
  *   didn't finish rendering synchronously (an async Server Component). React wraps the row at
  *   `<id>` in a `React.lazy`; we flatten it to the row's value.
  * - `$@<id>` -> Promise (`serializePromiseID`); the row at `<id>` carries the settled value.
  *   Both are always a bare hex id, never a `:<path>`.
- * - `$<id>` / `$<id>:<path>` -> Outlined model reference ([ReactFlightServer]'s `getOutlinedModel`).
+ * - `$<id>` / `$<id>:<path>` -> Outlined model reference (`getOutlinedModel` in React's `ReactFlightServer`).
  *   `<id>` is looked up in the ByteText [chunkCache] then the [modelCache]; any `:`-separated
  *   `<path>` segments walk into the model by object key or array index.
  *
@@ -110,7 +110,7 @@ private fun resolveNextJsRefs(
  * `<id>` added to the [resolving] cycle guard. Returns `null` if the reference can't be resolved.
  *
  * React elements travel on the wire as `["$", type, key, props]` tuples (the leading `"$"` is
- * [REACT_ELEMENT_TYPE]); the client turns them into element objects before walking. We mirror that
+ * `REACT_ELEMENT_TYPE`); the client turns them into element objects before walking. We mirror that
  * by mapping the `type`/`key`/`props` segments onto tuple indices 1/2/3. A reference encountered
  * mid-walk (e.g. a lazily-outlined `props`) is resolved before the next segment indexes into it.
  */
@@ -433,7 +433,7 @@ fun <T> Document.extractNextJs(
 }
 
 /**
- * Reified overload; infers [deserializer] from [T]. See the
+ * Reified overload; infers the `deserializer` from [T]. See the
  * [explicit-deserializer overload][Document.extractNextJs] for full documentation.
  *
  * @param T Must be serializable via [kotlinx.serialization].
@@ -486,7 +486,7 @@ fun <T> String.extractNextJsRsc(
 }
 
 /**
- * Reified overload; infers [deserializer] from [T]. See the
+ * Reified overload; infers the `deserializer` from [T]. See the
  * [explicit-deserializer overload][String.extractNextJsRsc] for full documentation.
  *
  * @param T Must be serializable via [kotlinx.serialization].
@@ -539,7 +539,7 @@ fun <T> Response.extractNextJs(
 }
 
 /**
- * Reified overload; infers [deserializer] from [T]. See the
+ * Reified overload; infers the `deserializer` from [T]. See the
  * [explicit-deserializer overload][Response.extractNextJs] for full documentation.
  *
  * @param T Must be serializable via [kotlinx.serialization].
