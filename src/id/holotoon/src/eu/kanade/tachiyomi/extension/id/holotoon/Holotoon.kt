@@ -268,7 +268,8 @@ abstract class Holotoon : KeiSource() {
         val rowNames = document.selectFirst("[data-chapter-row-cls]")!!
         val numberAttr = rowNames.attr("data-row-search-attr")
 
-        return document.getElementsByClass(rowNames.attr("data-chapter-row-cls")).map { row ->
+        // A fake newest chapter with a dead link hides in an inert template
+        return document.getElementsByClass(rowNames.attr("data-chapter-row-cls")).filter { it.closest("template") == null }.map { row ->
             SChapter.create().apply {
                 setUrlWithoutDomain(row.absUrl("href"))
                 name = row.child(0).select("span").map { it.text().removePrefix("—").trim() }
