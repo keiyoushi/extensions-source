@@ -14,9 +14,12 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 
 @Source
 abstract class Bakaloli : KeiSource() {
+
+    override fun OkHttpClient.Builder.configureClient() = addInterceptor(WebViewInterceptor(baseUrl) { headers["User-Agent"]!! })
 
     // The whole site is one folder tree (an h5ai index): every series is a folder of the root
     override suspend fun getPopularMangaList(page: Int) = MangasPage(series().map { it.toSManga(baseUrl) }, false)
@@ -55,7 +58,8 @@ abstract class Bakaloli : KeiSource() {
                 },
             )
         } else {
-            chapterFolders.map { it.toSChapter(baseUrl) }.sortedByDescending { it.chapterNumber }
+            // The site sorts them as text: 1, 10, 2
+            chapterFolders.sortedByDescending { it.number(baseUrl) }.map { it.toSChapter(baseUrl) }
         }
         return SMangaUpdate(folder.toSManga(baseUrl), chapterList)
     }
@@ -70,7 +74,7 @@ abstract class Bakaloli : KeiSource() {
     // The first item is the folder itself, then its content
     private suspend fun list(href: String): List<ItemDto> {
         val body = ListRequestDto("get", ListItemsDto(href, 1)).toJsonRequestBody()
-        return client.post("$baseUrl/", Fetch.XHR, body).parseAs<ListDto>().items
+        return client.post("$baseUrl/?", Fetch.XHR, body).parseAs<ListDto>().items
     }
 
     companion object {
