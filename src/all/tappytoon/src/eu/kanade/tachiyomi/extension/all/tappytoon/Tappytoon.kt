@@ -147,8 +147,9 @@ abstract class Tappytoon :
         return parseComics(response, link != null)
     }
 
+    // "original" covers are PNGs of about 4 MB, too heavy for lists of up to 200 series
     private fun parseComics(response: Response, hasNext: Boolean = false) = MangasPage(
-        response.parseAs<List<Comic>>().accessible.map { it.toSManga(intl["mature_login_note"]) },
+        response.parseAs<List<Comic>>().accessible.map { it.toSManga(intl["mature_login_note"], coverSize = "large") },
         hasNext,
     )
 
@@ -167,7 +168,7 @@ abstract class Tappytoon :
             .build()
         val comic = apiGet(comicUrl).parseAs<Comic>()
 
-        return SMangaUpdate(comic.toSManga(intl["mature_login_note"])) {
+        return SMangaUpdate(comic.toSManga(intl["mature_login_note"], coverSize = "original")) {
             if (fetchChapters) chapterList(comicUrl, comic.ageRating.canUserRead) else chapters
         }
     }
