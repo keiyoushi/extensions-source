@@ -1,8 +1,10 @@
 package eu.kanade.tachiyomi.extension.th.mangablackcat
 
+import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.source.model.MangasPage
@@ -10,20 +12,25 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.tryParseDate
-import kotlinx.serialization.Serializable
+import keiyoushi.utils.textOrNull
+import keiyoushi.utils.toJsonElement
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.json.JsonElement
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import org.jsoup.parser.Parser
-import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 @Source
 abstract class MangaBlackCat : KeiSource() {
@@ -48,34 +55,44 @@ abstract class MangaBlackCat : KeiSource() {
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val url = baseUrl.toHttpUrl().newBuilder()
-            .addPathSegment("search")
-            .addQueryParameter("q", query)
-            .addQueryParameter("page", page.toString())
-            .build()
+        // The search page ignores status and genres, and sorts differently from /manga
+        val url = baseUrl.toHttpUrl().newBuilder().apply {
+            if (query.isNotBlank()) {
+                addPathSegment("search")
+                addQueryParameter("q", query)
+                filters.firstInstanceOrNull<TypeFilter>()?.selected?.let { addQueryParameter("type", it) }
+                filters.firstInstanceOrNull<SearchSortFilter>()?.selected?.let { addQueryParameter("sort", it) }
+            } else {
+                addPathSegment("manga")
+                filters.firstInstanceOrNull<StatusFilter>()?.selected?.let { addQueryParameter("status", it) }
+                filters.firstInstanceOrNull<GenreFilter>()?.checkedIds?.forEach { addQueryParameter("genres[]", it) }
+                filters.firstInstanceOrNull<SortFilter>()?.selected?.let { addQueryParameter("sort", it) }
+            }
+            addQueryParameter("page", page.toString())
+        }.build()
 
         return parseMangaList(client.get(url, Fetch.DOCUMENT).asJsoup())
     }
 
     private fun parseMangaList(document: Document): MangasPage {
-        val manga = document.select("article.manga-card").mapNotNull { it.toSManga() }
-        val hasNextPage = document.selectFirst("a[rel=next], a[aria-label*=Next]") != null
+        val manga = document.select("article.manga-card").map { it.toSManga() }
+        val hasNextPage = document.selectFirst("a[rel=next]") != null
 
         return MangasPage(manga, hasNextPage)
     }
 
-    private fun Element.toSManga(): SManga? {
-        val link = selectFirst("a[href*=/manga/]") ?: return null
-        val image = selectFirst("img")
-        val rawTitle = image?.attr("alt")?.ifBlank { null }
-            ?: selectFirst("h3")?.text()
-            ?: link.attr("title")
+    private fun Element.toSManga(): SManga {
+        // The h3 can carry an "UP" badge; the cover's alt is the plain title
+        val image = selectFirst("img")!!
+        // The card shows the first genre and the view count, separated by a middot
+        val genre = selectFirst("p")?.text()?.substringBefore("·")?.trim()
 
-        return SManga.create().apply {
-            title = rawTitle.trim()
-            thumbnailUrl = image?.imgAttr()
-            setUrlWithoutDomain(link.attr("abs:href"))
-        }
+        return SManga(
+            url = getUrlWithoutDomain(selectFirst("a[href]")!!.absUrl("href")),
+            title = image.attrOrNull("alt")!!,
+            thumbnailUrl = image.absUrl("src"),
+            genres = listOfNotNull(genre?.takeIf { it.isNotEmpty() }),
+        )
     }
 
     override suspend fun getMangaUpdate(
@@ -84,209 +101,149 @@ abstract class MangaBlackCat : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val mangaUrl = getMangaUrl(manga)
-        val document = client.get(mangaUrl, Fetch.DOCUMENT).asJsoup()
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
 
-        return SMangaUpdate(
-            mangaDetailsParse(document, manga),
-            if (fetchChapters) chapterListParse(document, mangaUrl) else chapters,
-        )
-    }
-
-    private fun mangaDetailsParse(document: Document, manga: SManga): SManga = manga.apply {
-        title = document.selectFirst("article h1, main h1")?.text().orEmpty()
-        thumbnailUrl = document.selectFirst("article figure img, main figure img")?.imgAttr()
-        author = document.selectFirst("article span span.text-base-content, main span span.text-base-content")
-            ?.text()
-            ?.takeUnless { it.isBlank() }
-        status = parseStatus(
-            document.select("article span, main span")
-                .firstOrNull { element ->
-                    val text = element.text()
-                    text.contains("กำลังอัพเดท") || text.contains("จบแล้ว")
-                }
-                ?.text(),
-        )
-        description = document.select("article [class*=leading-relaxed], main [class*=leading-relaxed]")
-            .map { it.text() }
-            .firstOrNull { it.length > 80 }
-            .orEmpty()
-    }
-
-    private suspend fun chapterListParse(firstPage: Document, mangaUrl: String): List<SChapter> {
-        val requestedPages = mutableSetOf(mangaUrl)
-        val chapters = mutableListOf<SChapter>()
-        var document = firstPage
-
-        while (true) {
-            chapters += parseChapters(document)
-            val nextPageUrl = document.nextChapterPageUrl()
-            if (nextPageUrl == null || !requestedPages.add(nextPageUrl)) break
-
-            val nextPageHeaders = headersBuilder()
-                .set("Referer", document.location())
-                .build()
-            document = client.get(nextPageUrl, nextPageHeaders, Fetch.DOCUMENT).asJsoup()
+        return SMangaUpdate(mangaDetailsParse(document, manga)) {
+            if (fetchChapters) chapterListParse(document) else chapters
         }
-
-        return chapters
-            .distinctBy { it.url }
-            .sortedByDescending { it.chapterNumber }
     }
 
-    private fun parseChapters(document: Document): List<SChapter> {
-        val slugPath = document.location()
-            .substringBefore("?")
-            .substringAfter("$baseUrl/manga/", "")
-            .removeSuffix("/")
+    private fun mangaDetailsParse(document: Document, manga: SManga): SManga {
+        // Comment threads carry their own ld+json block
+        val jsonLd = document.select("script[type=application/ld+json]")
+            .map { it.data() }
+            .firstOrNull { "\"ComicSeries\"" in it }
+            ?.parseAs<ComicSeriesDto>()
 
-        // The fallback also matches the "first/latest chapter" buttons, so only use it when there are no chapter cards
-        return document.select("a.chapter-card-link[data-chapter-number]")
-            .map { it.toChapter() }
-            .ifEmpty { parseFallbackChapters(document, slugPath) }
-    }
+        // The aggregate rating is only in the rating-stars Livewire component's state
+        val rating = document.selectFirst("[wire:snapshot*=rating-stars]")
+            ?.attr("wire:snapshot")
+            ?.parseAs<RatingSnapshotDto>()
+            ?.data
+            ?.takeIf { it.count > 0 }
 
-    private fun Element.toChapter(): SChapter = SChapter.create().apply {
-        val chapterNumber = attr("data-chapter-number").toFloatOrNull()
-        setUrlWithoutDomain(attr("abs:href"))
-        name = selectFirst("h4")?.text().orEmpty().ifBlank {
-            "ตอนที่ ${chapterNumber?.toString()?.removeSuffix(".0").orEmpty()}"
-        }
-        this.chapterNumber = chapterNumber ?: parseChapterNumber(url)
-        dateUpload = selectFirst("p")?.text().parseChapterDate()
-    }
-
-    private fun parseFallbackChapters(document: Document, slugPath: String): List<SChapter> {
-        if (slugPath.isBlank()) return emptyList()
-
-        val chapterUrlRegex = Regex("""/manga/${Regex.escape(slugPath)}/(\d+(?:\.\d+)?)/*$""")
-
-        return document.select("a[href*=/manga/]")
-            .mapNotNull { link ->
-                val href = link.attr("abs:href")
-                val chapterNumber = chapterUrlRegex.find(href.substringBefore("?"))
-                    ?.groupValues
-                    ?.get(1)
-                    ?.toFloatOrNull()
-                    ?: return@mapNotNull null
-
-                val text = link.text()
-                if (!text.contains("ตอน") && !text.contains(chapterNumber.toString().removeSuffix(".0"))) {
-                    return@mapNotNull null
-                }
-
-                SChapter.create().apply {
-                    setUrlWithoutDomain(href)
-                    name = text.ifBlank { "ตอนที่ ${chapterNumber.toString().removeSuffix(".0")}" }
-                    this.chapterNumber = chapterNumber
-                }
+        return manga.apply {
+            title = document.selectFirst("article h1")!!.text()
+            thumbnailUrl = document.selectFirst("article figure img")?.absUrl("src")
+            // "Unknown" is the site's placeholder on series without an author
+            author = jsonLd?.author?.name?.takeUnless { it == "Unknown" }
+            status = when (document.asideValue("สถานะ")) {
+                "กำลังอัพเดท" -> SManga.Status.ONGOING
+                "จบแล้ว" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
+            description = MarkdownDescription.Builder().apply {
+                rating(rating?.average, max = 5, votes = rating?.count)
+                description(document.selectFirst("article [x-data*=expanded] > [class*=leading-relaxed]"))
+                separator()
+                field("ยอดวิว", document.asideValue("ยอดวิว"))
+            }.build()
+            // The site lists the type (manga, manhwa, manhua) last
+            genres = document.select("aside a[href*=/genre/]")
+                .sortedByDescending { it.absUrl("href").toHttpUrl().pathSegments.last() in TYPE_GENRES }
+                .map { it.text() }
+        }
     }
 
-    private fun Document.nextChapterPageUrl(): String? = selectFirst("nav[aria-label='Pagination Navigation'] a[rel=next]")
-        ?.attr("abs:href")
-        ?.takeUnless { it.isBlank() }
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != baseUrl.toHttpUrl().host) return null
+        val segments = url.pathSegments
+        if (segments.firstOrNull() != "manga") return null
+        val slug = segments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
+
+        val manga = SManga(url = "/manga/$slug", title = slug)
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+        return mangaDetailsParse(document, manga).apply { initialized = true }
+    }
+
+    // Pages list the chapters oldest first, 20 each; page 1 links the last page
+    private suspend fun chapterListParse(firstPage: Document): List<SChapter> {
+        val mangaUrl = firstPage.location()
+        val httpUrl = mangaUrl.toHttpUrl()
+        val lastPage = firstPage.select("a[href*=page=]")
+            .map { it.absUrl("href").toHttpUrl() }
+            .filter { it.encodedPath == httpUrl.encodedPath }
+            .mapNotNull { it.queryParameter("page")?.toIntOrNull() }
+            .maxOrNull() ?: 1
+        val otherPages = coroutineScope {
+            (2..lastPage).map { page ->
+                async {
+                    val url = httpUrl.newBuilder().addQueryParameter("page", page.toString()).build()
+                    client.get(url, Fetch.DOCUMENT.from(mangaUrl)).asJsoup()
+                }
+            }.awaitAll()
+        }
+
+        return (listOf(firstPage) + otherPages).flatMap(::parseChapters).reversed()
+    }
+
+    private fun parseChapters(document: Document): List<SChapter> = document.select("a.chapter-card-link[data-chapter-number]").map { card ->
+        SChapter(
+            url = getUrlWithoutDomain(card.absUrl("href")),
+            name = card.selectFirst("h4")!!.text(),
+            chapterNumber = card.attr("data-chapter-number").toFloatOrNull() ?: -1f,
+            dateUpload = card.selectFirst("p")?.text().parseRelativeDate(),
+        )
+    }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
         val chapterUrl = document.location()
 
-        val bootPages = BOOT_JSON_REGEX.findAll(document.html())
-            .mapNotNull { match -> decodeBootImage(match.groupValues[1]) }
-            .distinct()
-            .mapIndexed { index, imageUrl -> Page(index, chapterUrl, imageUrl) }
-            .toList()
-
-        if (bootPages.isNotEmpty()) return bootPages
-
-        return document.select("main img[src], .reader-protected img[src]")
-            .mapNotNull { img -> img.imgAttr().takeUnless { it.isBlank() } }
-            .filterNot { "/storage/chapter-thumbnails/" in it }
-            .distinct()
-            .mapIndexed { index, imageUrl -> Page(index, chapterUrl, imageUrl) }
+        return document.select(".reader-protected img[src]")
+            .mapIndexed { index, img -> Page(index, url = chapterUrl, imageUrl = img.absUrl("src")) }
     }
 
     override fun getImageRequest(page: Page): Request = super.getImageRequest(page).newBuilder()
-        .header("Referer", page.url)
+        .fetch(imageFetch.from(page.url))
         .build()
 
-    private fun parseStatus(status: String?): SManga.Status = when (val normalizedStatus = status?.lowercase(Locale.ROOT)) {
-        null -> SManga.Status.UNKNOWN
-        else -> when {
-            normalizedStatus.contains("กำลังอัพเดท") || normalizedStatus.contains("ongoing") -> SManga.Status.ONGOING
-            normalizedStatus.contains("จบแล้ว") || normalizedStatus.contains("completed") -> SManga.Status.COMPLETED
-            else -> SManga.Status.UNKNOWN
-        }
+    override val supportsFilterFetching = true
+
+    override suspend fun fetchFilterData(): JsonElement {
+        val url = baseUrl.toHttpUrl().newBuilder().addPathSegment("manga").build()
+        return client.get(url, Fetch.DOCUMENT).asJsoup()
+            .select("input[wire:model.live=selectedGenres]")
+            .map { GenreDto(id = it.attr("value"), name = it.parent()!!.text()) }
+            .toJsonElement()
     }
 
-    private fun String?.parseChapterDate(): Long {
-        val date = this?.trim()
-        return when {
-            date.isNullOrBlank() -> 0L
-            date.contains("ago", ignoreCase = true) -> parseRelativeDate(date)
-            else -> dateFormat.tryParseDate(date, ZoneId.of("Asia/Bangkok"))
-        }
-    }
+    override fun getFilterList(data: JsonElement?): FilterList = FilterList(
+        buildList {
+            add(Filter.Header("ค้นหา"))
+            add(TypeFilter())
+            add(SearchSortFilter())
+            add(Filter.Separator())
+            add(Filter.Header("มังงะทั้งหมด"))
+            add(SortFilter())
+            add(StatusFilter())
+            data?.parseAs<List<GenreDto>>()?.let { add(GenreFilter(it)) }
+        },
+    )
 
-    // e.g. "45m ago", "13h ago", "2d ago", "3w ago", "6mos ago", "1y ago"
-    private fun parseRelativeDate(date: String): Long {
-        val match = RELATIVE_DATE_REGEX.find(date.lowercase(Locale.ROOT)) ?: return 0L
-        val amount = match.groupValues[1].toLong()
+    private fun Document.asideValue(label: String): String? = select("aside dl dt")
+        .firstOrNull { it.text() == label }
+        ?.nextElementSibling()
+        ?.textOrNull()
+
+    // Every chapter date is relative ("3h ago", "2mos ago", "1yr ago")
+    private fun String?.parseRelativeDate(): Long {
+        val match = this?.let { RELATIVE_DATE_REGEX.find(it) } ?: return 0L
         val unit = when (match.groupValues[2]) {
-            "s", "sec", "secs", "second", "seconds" -> ChronoUnit.SECONDS
-            "m", "min", "mins", "minute", "minutes" -> ChronoUnit.MINUTES
-            "h", "hr", "hrs", "hour", "hours" -> ChronoUnit.HOURS
-            "d", "day", "days" -> ChronoUnit.DAYS
-            "w", "wk", "wks", "week", "weeks" -> ChronoUnit.WEEKS
-            "mo", "mos", "month", "months" -> ChronoUnit.MONTHS
-            "y", "yr", "yrs", "year", "years" -> ChronoUnit.YEARS
+            "s" -> ChronoUnit.SECONDS
+            "m" -> ChronoUnit.MINUTES
+            "h" -> ChronoUnit.HOURS
+            "d" -> ChronoUnit.DAYS
+            "w" -> ChronoUnit.WEEKS
+            "mo", "mos" -> ChronoUnit.MONTHS
+            "yr", "yrs" -> ChronoUnit.YEARS
             else -> return 0L
         }
-        return ZonedDateTime.now().minus(amount, unit).toInstant().toEpochMilli()
-    }
-
-    private fun parseChapterNumber(url: String): Float = url.removeSuffix("/")
-        .substringAfterLast("/")
-        .toFloatOrNull()
-        ?: -1f
-
-    private fun decodeBootImage(rawJsonString: String): String? {
-        val decoded = Parser.unescapeEntities(rawJsonString, false).decodeJavaScriptString()
-        return try {
-            decoded.parseAs<BootImageDto>().toImageUrl()
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    @Serializable
-    private class BootImageDto(
-        private val image: String? = null,
-    ) {
-        fun toImageUrl(): String? = image?.takeUnless { it.isBlank() }
-    }
-
-    private fun String.decodeJavaScriptString(): String = replace(UNICODE_ESCAPE_REGEX) { match ->
-        match.groupValues[1].toInt(16).toChar().toString()
-    }
-        .replace("\\/", "/")
-        .replace("\\'", "'")
-        .replace("\\n", "\n")
-        .replace("\\r", "\r")
-        .replace("\\t", "\t")
-        .replace("\\\\", "\\")
-
-    private fun Element.imgAttr(): String = when {
-        hasAttr("data-lazy-src") -> attr("abs:data-lazy-src")
-        hasAttr("data-src") -> attr("abs:data-src")
-        hasAttr("data-cfsrc") -> attr("abs:data-cfsrc")
-        else -> attr("abs:src")
+        return ZonedDateTime.now().minus(match.groupValues[1].toLong(), unit).toInstant().toEpochMilli()
     }
 
     private companion object {
-        val BOOT_JSON_REGEX = """boot:\s*JSON\.parse\('((?:\\'|[^'])*)'\)""".toRegex()
-        val UNICODE_ESCAPE_REGEX = """\\u([0-9a-fA-F]{4})""".toRegex()
         val RELATIVE_DATE_REGEX = """(\d+)\s*([a-z]+)\s+ago""".toRegex()
-        val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.forLanguageTag("th"))
+        val TYPE_GENRES = setOf("manga", "manhwa", "manhua")
     }
 }
