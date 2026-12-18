@@ -1,7 +1,16 @@
 package eu.kanade.tachiyomi.extension.all.mangafire
 
 import android.util.Base64
+import keiyoushi.utils.aesDecrypt
+import keiyoushi.utils.aesGcm
+import keiyoushi.utils.decodeHex
+import keiyoushi.utils.hmacSha256
+import keiyoushi.utils.inflate
 import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 
 class VrfSigner {
 
@@ -9,112 +18,37 @@ class VrfSigner {
         val request = chain.request()
         val url = request.url
 
-        if (url.encodedPath.startsWith("/api/")) {
-            val params = request.url.queryParameterNames
-                .flatMap { key ->
-                    request.url.queryParameterValues(key).map { key to it }
-                }
-                .sortedBy { it.first }
-
-            val sortedQueryUrl = buildString {
-                append(request.url.encodedPath.removePrefix("/api"))
-                if (params.isNotEmpty()) {
-                    append('?')
-                    var lastKey = ""
-                    var index = 0
-                    append(
-                        params.joinToString("&") { (key, value) ->
-                            // Put index in keys with suffix []
-                            val newKey = if (key.endsWith("[]")) {
-                                if (lastKey != key) index = 0
-                                lastKey = key
-                                key.replace("[]", "[${index++}]")
-                            } else {
-                                key
-                            }
-                            "$newKey=$value"
-                        },
-                    )
-                }
-            }
-
-            val builder = request.url.newBuilder().query(null)
-            params.forEach { (k, v) -> builder.addQueryParameter(k, v) }
-            builder.addQueryParameter("vrf", sign(sortedQueryUrl))
-
-            val newUrl = builder.build()
-            val newRequest = request.newBuilder().url(newUrl).build()
-            chain.proceed(newRequest)
-        } else {
-            chain.proceed(request)
-        }
-    }
-
-    fun sign(path: String): String {
-        var data = path.toByteArray(Charsets.UTF_8)
-
-        for ((table, key, iv) in STAGES) {
-            data = encryptStage(data, table, key, iv)
+        if (!url.encodedPath.startsWith("/api/")) {
+            return@Interceptor chain.proceed(request)
         }
 
-        return Base64.encodeToString(
-            data,
-            Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP,
+        // Number of 10-minute periods since the epoch, in base 36
+        val period = (Clock.System.now().epochSeconds / 10.minutes.inWholeSeconds).toString(36)
+        val target = url.encodedPath + url.encodedQuery?.let { "?$it" }.orEmpty()
+        val mac = "$period\n$target".hmacSha256(SIGN_KEY)
+        val vrf = "utl.$period." + Base64.encodeToString(mac, Base64.URL_SAFE or Base64.NO_WRAP).take(16)
+
+        val response = chain.proceed(
+            request.newBuilder()
+                .url(url.newBuilder().addQueryParameter("vrf", vrf).build())
+                .build(),
         )
-    }
-
-    private fun encryptStage(
-        data: ByteArray,
-        table: ByteArray,
-        key: ByteArray,
-        iv: Int,
-    ): ByteArray {
-        val out = ByteArray(data.size)
-        var prev = iv
-        val keySize = key.size
-
-        for (i in data.indices) {
-            prev = table[
-                (data[i].toInt() xor key[i % keySize].toInt() xor prev) and 0xFF,
-            ].toInt() and 0xFF
-            out[i] = prev.toByte()
+        if (response.header("x-enc") != "1") {
+            return@Interceptor response
         }
 
-        return out
+        // 12-byte IV, then AES-GCM over raw deflate
+        val body = response.body.bytes()
+        val json = body.copyOfRange(IV_SIZE, body.size)
+            .aesDecrypt(aesGcm(DATA_KEY, body.copyOf(IV_SIZE)))
+            .inflate(nowrap = true)
+        response.newBuilder().body(json.toResponseBody(JSON_MEDIA_TYPE)).build()
     }
 
     companion object {
-        private const val TABLE_1 =
-            "yINlmUNho8VYJT+ibTIP+9ESiULpVEtMOoD6U6lRE0R/xwXo/Xp9NrUgC4cw/Lmo33vUyjUE40kUoEWIr/fxfNNcq2s79ShQ5NhNrFnJ4hXPwOu/SuXzIbuTQKGFvfm08E9jvCfqAtoDqvQq3dVWPQFmJjgvkISBeXY3BgANR+yVnjGbcxZ47d6kLNfZPIayTq3/YGySb1KuVZodWp/WGNAO5pfMcpaK53Hhs0allBszaMaxuouOwdxbwgxIw6YunSsXjI05Yi0j9j4eHKfSXR8Ifo/Od+8iamRfCXTyvm7NGRGYdcQ0ywcK/u6RXhrbcCm4t2eCtrDgQVecJGkQ+A=="
-
-        private const val KEY_1 = "0Ec58JOY3uBzJK9m3zqIOpdlF7UFiax9DmA="
-
-        private const val TABLE_2 =
-            "IUFltCxD3Oc2cwCgkJffthaOg9cgPUb0LgW6H/VtfcF0kc5F25t+aWj6JH9VOhOaY0rAFdUxlDnl5BLNvwEJvQtP5qcw7vdb/K+chnbwnspSHT8mz5lqwz41TezG0hkO06FTjJZhsyNuFLDpD2ZZxQj/QIRcF90zpmQ7Byu483WsQqUE0C342HL+JXngRB6fRzxRyVTaKu83h7UYTJ0QMt6ixFh6S3F8gqkKwrGTL3jHNBsD45UnifK8+RGtishQV2K3rujLKEkiZxpr2dYcudFW4oFsDKhad3CLBvuyTqsCo4B7mL5IKQ1vXo/MOOvq1I1d8ar9X6Ttu5KF4fZgiA=="
-
-        private const val KEY_2 = "AAdjb1iPY8CiDmq9H34tKTBF8a3oDQ=="
-
-        private const val TABLE_3 =
-            "NQHlu1/wVO5EmkwQymF810qqY2xG1k2obcas4Z9mCsPEIFl9pRIjFxbJ7ybMHbBckT5Ton85E0FOeHezbh/mjlEYpmpnlXOS8dgrqeq2KfxImTh1YK9y0PeMNhzA1OQzSY9brYOJq/l2QnE/hwOeZIhPixVSKIUlDb5vLcH6RWKxkIEMuP0bDwIqQ71AJJaEaMJL7A6YtyIwoRT+L5v4aZzodN/0+3nOGsfblFjgxSfPzVDjNFeNl5P26+kEC/8AHgdrpAbt3hHz3HrRN1Y6e+JHgF7ncFWnoF0y3THL1S71WgWGCa6KtSzTCCG58n68nTyj2T3Sshk7utqCtMi/ZQ=="
-
-        private const val KEY_3 = "DELOJgPsVaCcblDtTGMdHzM="
-
-        private val STAGES: List<Triple<ByteArray, ByteArray, Int>> = listOf(
-            Triple(
-                Base64.decode(TABLE_1, Base64.DEFAULT),
-                Base64.decode(KEY_1, Base64.DEFAULT),
-                0x5A,
-            ),
-            Triple(
-                Base64.decode(TABLE_2, Base64.DEFAULT),
-                Base64.decode(KEY_2, Base64.DEFAULT),
-                0x35,
-            ),
-            Triple(
-                Base64.decode(TABLE_3, Base64.DEFAULT),
-                Base64.decode(KEY_3, Base64.DEFAULT),
-                0xBA,
-            ),
-        )
+        private val SIGN_KEY = "094a0f89c9824dc1c39867de5ad376c0173f4f48554d3bed808732de70132e96".decodeHex()
+        private val DATA_KEY = "b60ceae8b003f9d2e44e28cd96bc90b041c675b05a2062bbad46032ee2783ec7".decodeHex()
+        private const val IV_SIZE = 12
+        private val JSON_MEDIA_TYPE = "application/json".toMediaType()
     }
 }
