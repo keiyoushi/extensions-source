@@ -48,7 +48,7 @@ abstract class MangaFire :
 
     override fun OkHttpClient.Builder.configureClient() = apply {
         rateLimit(2) { it.host == baseUrlHost }
-        addInterceptor(VrfSigner(preferences) { client })
+        addInterceptor(VrfSigner { client }.interceptor())
         addInterceptor(ChallengeSolverInterceptor({ client.cookieJar }, { solveCaptcha }))
     }
 
