@@ -90,7 +90,7 @@ class FlowDetector :
                         EAGER_UPDATE_REQUEST,
                         branch,
                         context.getLocation(branch.condition),
-                        "Move this request into the `$lambda` lambda of `SMangaUpdate`; `KeiSource` runs it concurrently with the other one",
+                        "Move this request into the `$lambda` lambda of `SMangaUpdate`, which runs concurrently with the other one",
                     )
                 }
             }
@@ -341,7 +341,8 @@ class FlowDetector :
             """
             When details and chapters need separate requests, make them in the lambdas passed to `SMangaUpdate`: \
             `SMangaUpdate(manga = { if (fetchDetails) ... else manga }, chapters = { if (fetchChapters) ... else chapters })`. \
-            `KeiSource` runs both concurrently, and apps with tachiyomix 1.7 only call the ones they need, so `async` isn't needed.
+            `KeiSource` and apps with tachiyomix 1.7 run both concurrently, so `async` isn't needed, and those apps only call the \
+            ones they need.
             """,
         )
 
