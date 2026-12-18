@@ -6,12 +6,16 @@ plugins {
 
 keiyoushi {
     name = "MG Komik"
-    versionCode = 81
+    versionCode = 82
     contentWarning = ContentWarning.SAFE
 
     source {
         lang = "id"
-        baseUrl = "https://web1.mgkomik.cc"
+        baseUrl = "https://one.mgkomik.to"
         versionId = 2
+    }
+
+    deeplink {
+        path("/komik/..*")
     }
 }
