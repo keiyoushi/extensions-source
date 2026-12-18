@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Nude-Moon"
-    versionCode = 33
+    versionCode = 34
     contentWarning = ContentWarning.NSFW
 
     source {
@@ -17,6 +17,9 @@ keiyoushi {
     }
 
     deeplink {
-        path("/..*--..*\\.html")
+        // Only manga links start with a digit
+        for (digit in 1..9) {
+            path("/$digit.*-..*")
+        }
     }
 }
