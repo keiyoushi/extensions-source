@@ -87,8 +87,12 @@ abstract class Holotoon : KeiSource() {
 
     private fun releaseGuard(chain: Interceptor.Chain, request: Request) {
         val release = request.newBuilder().url("$baseUrl$GUARD_PATH").fetch(Fetch.XHR.from(request.url))
-        val challenge = chain.proceed(release.get().build()).parseAs<ChallengeDto>().challenge
-        val answer = GuardRelease(challenge, solveChallenge(challenge.seed, challenge.difficulty))
+        val guard = chain.proceed(release.get().build()).use {
+            if (it.code == 429) throw IOException("Terlalu banyak permintaan, coba lagi nanti")
+            it.parseAs<ChallengeDto>()
+        }
+        val challenge = guard.challenge
+        val answer = GuardRelease(challenge, solveChallenge(challenge.seed, challenge.difficulty), guard.puzzle?.solve().orEmpty())
         chain.proceed(release.post(answer.toJsonRequestBody()).build()).use {
             if (!it.isSuccessful) throw IOException("Verifikasi browser gagal, coba lagi")
         }
@@ -295,6 +299,7 @@ abstract class Holotoon : KeiSource() {
                     chapterId = chapterId,
                     challenge = challenge,
                     nonce = solveChallenge(challenge.seed, challenge.difficulty),
+                    proof = response.puzzle?.solve().orEmpty(),
                 ),
             )
         }
