@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.magazinepocket
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -41,7 +41,7 @@ class TitleDetail(
     fun toSManga(): SManga = SManga.create().apply {
         url = titleId.toString().padStart(5, '0')
         title = titleName
-        thumbnail_url = thumbnailImageUrl ?: bannerImageUrl ?: thumbnailRectImageUrl
+        thumbnailUrl = thumbnailImageUrl ?: bannerImageUrl ?: thumbnailRectImageUrl
     }
 }
 
@@ -62,13 +62,13 @@ class WebTitle(
     @SerialName("thumbnail_rect_image_url") private val thumbnailRectImageUrl: String?,
     @SerialName("banner_image_url") private val bannerImageUrl: String?,
 ) {
-    fun toSManga(genres: String?): SManga = SManga.create().apply {
+    fun toSManga(genres: List<String>): SManga = SManga.create().apply {
         url = titleId.toString().padStart(5, '0')
         title = titleName
         author = authorText
         description = introductionText
-        genre = genres
-        thumbnail_url = thumbnailImageUrl ?: bannerImageUrl ?: thumbnailRectImageUrl
+        this.genres = genres
+        thumbnailUrl = thumbnailImageUrl ?: bannerImageUrl ?: thumbnailRectImageUrl
     }
 }
 
@@ -105,8 +105,8 @@ class Episode(
         val lock = if (isLocked) "🔒 " else ""
         url = episodeId.toString()
         name = lock + episodeName
-        chapter_number = index?.toFloat() ?: -1f
-        date_upload = dateFormat.tryParseDateTime(startTime)
+        chapterNumber = index?.toFloat() ?: -1f
+        dateUpload = dateFormat.tryParseDateTime(startTime)
         memo = buildJsonObject {
             put("titleId", titleId.toString().padStart(5, '0'))
         }

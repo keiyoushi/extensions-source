@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.fr.lanortrad
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.array
 import keiyoushi.utils.get
 import keiyoushi.utils.getStringOrNull
@@ -17,8 +17,6 @@ import keiyoushi.utils.obj
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
 import keiyoushi.utils.tryParseDate
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
@@ -28,9 +26,9 @@ import java.time.format.DateTimeFormatter
 
 @Source
 abstract class LanorTrad : KeiSource() {
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(fetchSeries().map { it.toSManga(baseUrl) }, false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(fetchSeries().map { it.toSManga(baseUrl) }, false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val series = fetchSeries().sortedByDescending { it.lastUpdate }
         return MangasPage(series.map { it.toSManga(baseUrl) }, false)
     }
@@ -45,28 +43,22 @@ abstract class LanorTrad : KeiSource() {
         return MangasPage(filtered.map { it.toSManga(baseUrl) }, false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         // Series data is needed for chapters too: the series type drives oneshot collapsing in buildChapters.
-        val seriesDeferred = if (fetchDetails || fetchChapters) async { fetchSeries() } else null
-        val indexDeferred = if (fetchChapters) async { fetchChapterData() } else null
-        val dto = seriesDeferred?.await()?.find { it.id == manga.url }
-        val updatedManga = if (fetchDetails) {
-            dto?.toSManga(baseUrl) ?: throw Exception("Manga not found")
-        } else {
-            manga
-        }
-        val updatedChapters = if (fetchChapters) {
-            val chapterData = indexDeferred?.await() ?: throw Exception("Chapters not found")
-            buildChapters(manga.url, chapterData.index, dto?.type)
-        } else {
-            chapters
-        }
-        SMangaUpdate(updatedManga, updatedChapters)
+        val dto = fetchSeries().find { it.id == manga.url }
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) dto?.toSManga(baseUrl) ?: throw Exception("Manga not found") else manga
+            },
+            chapters = {
+                if (fetchChapters) buildChapters(manga.url, fetchChapterData().index, dto?.type) else chapters
+            },
+        )
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
@@ -148,11 +140,11 @@ abstract class LanorTrad : KeiSource() {
                 SChapter.create().apply {
                     url = "$seriesId/$num"
                     name = "Chapitre $num"
-                    chapter_number = num.toFloatOrNull() ?: -1f
-                    date_upload = DATE_FORMAT.tryParseDate(opts?.getStringOrNull("d"))
+                    chapterNumber = num.toFloatOrNull() ?: -1f
+                    dateUpload = DATE_FORMAT.tryParseDate(opts?.getStringOrNull("d"))
                 }
             }.getOrNull()
-        }.distinctBy { it.url }.sortedByDescending { it.chapter_number }
+        }.distinctBy { it.url }.sortedByDescending { it.chapterNumber }
         if (seriesType.equals("oneshot", true)) {
             val oneshot = chapters.firstOrNull() ?: return emptyList()
             oneshot.name = "Oneshot"

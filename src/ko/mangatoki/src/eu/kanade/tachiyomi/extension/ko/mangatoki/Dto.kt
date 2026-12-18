@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.extension.ko.mangatoki
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -32,14 +32,14 @@ class MangaDto(
     fun toSManga(imageUrl: HttpUrl) = SManga.create().apply {
         url = id.toString()
         title = this@MangaDto.title
-        thumbnail_url = image?.let { imageUrl.resolve(it)!!.toString() }
+        thumbnailUrl = image?.let { imageUrl.resolve(it)!!.toString() }
     }
 
     fun toDetails(imageUrl: HttpUrl) = toSManga(imageUrl).apply {
         val artists = tagValues("artist")
         author = artists.ifEmpty { tagValues("group") }.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
-        genre = tags.mapNotNull { tag ->
+        genres = tags.mapNotNull { tag ->
             val (namespace, value) = tag.split(':', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull tag.readable()
             when (namespace) {
                 "female" -> "${value.readable()} ♀"
@@ -47,7 +47,7 @@ class MangaDto(
                 in DESCRIBED_NAMESPACES -> null
                 else -> value.readable()
             }
-        }.joinToString().ifEmpty { null }
+        }
         description = MarkdownDescription.Builder()
             .field("Series", tagValues("series"))
             .field("Characters", tagValues("character"))
@@ -55,15 +55,15 @@ class MangaDto(
             .field("Type", tagValues("type"))
             .field("Pages", images.size.takeIf { it > 0 }?.toString())
             .build()
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     fun toChapter() = SChapter.create().apply {
         url = id.toString()
         name = "Chapter"
-        scanlator = tagValues("group").joinToString().ifEmpty { null }
-        date_upload = Instant.tryParse(createdAt)
+        scanlators = tagValues("group")
+        dateUpload = Instant.tryParse(createdAt)
     }
 
     fun toPages(imageUrl: HttpUrl) = images.mapIndexed { index, path -> Page(index, imageUrl = imageUrl.resolve(path)!!.toString()) }

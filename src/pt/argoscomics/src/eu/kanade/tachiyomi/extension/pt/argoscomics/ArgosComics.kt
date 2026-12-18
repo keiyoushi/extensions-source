@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.extension.pt.argoscomics
 
 import android.content.SharedPreferences
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.extractNextJsRsc
@@ -53,7 +53,7 @@ abstract class ArgosComics : KeiSource() {
 
     // ======================== Popular =============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addPathSegment("projetos")
             .addQueryParameter("page", page.toString())
@@ -63,7 +63,7 @@ abstract class ArgosComics : KeiSource() {
 
     // ======================== Latest =============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = client.get(baseUrl, rscHeaders, Fetch.XHR).extractNextJs<LatestMangas>()!!.toMangasPage()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = client.get(baseUrl, rscHeaders, Fetch.XHR).extractNextJs<LatestMangas>()!!.toMangasPage()
 
     // ======================== Search =============================
 
@@ -129,7 +129,7 @@ abstract class ArgosComics : KeiSource() {
         return urls
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

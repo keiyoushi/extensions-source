@@ -8,7 +8,6 @@ keiyoushi {
     name = "CapibaraTraductor"
     versionCode = 5
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "es"

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.jellyfin
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -67,7 +67,7 @@ class ItemDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = id
         title = name
-        thumbnail_url = cover(baseUrl)
+        thumbnailUrl = cover(baseUrl)
     }
 
     // A folder has little metadata of its own, so the rest comes from its books
@@ -79,8 +79,8 @@ class ItemDto(
         title = name
         author = people.namesOf("Author")
         artist = people.namesOf("Penciller", "Inker")
-        genre = all.flatMap { it.genres + it.tags }.distinct().joinToString().ifEmpty { null }
-        thumbnail_url = all.firstNotNullOfOrNull { it.cover(baseUrl) }
+        genres = all.flatMap { it.genres + it.tags }.distinct()
+        thumbnailUrl = all.firstNotNullOfOrNull { it.cover(baseUrl) }
         description = MarkdownDescription.Builder()
             .rating(communityRating)
             .info(
@@ -100,9 +100,9 @@ class ItemDto(
     fun toSChapter(prefix: String?) = SChapter.create().apply {
         url = id
         name = listOfNotNull(prefix, this@ItemDto.name).joinToString(" / ")
-        indexNumber?.let { chapter_number = it.toFloat() }
-        scanlator = people.namesOf("Translator")
-        date_upload = Instant.tryParse(premiereDate ?: dateCreated)
+        indexNumber?.let { chapterNumber = it.toFloat() }
+        scanlators = people.nameListOf("Translator")
+        dateUpload = Instant.tryParse(premiereDate ?: dateCreated)
     }
 }
 
@@ -121,7 +121,9 @@ class ExternalUrlDto(
     val url: String,
 )
 
-private fun List<PersonDto>.namesOf(vararg types: String) = filter { it.type in types }.map { it.name }.distinct().joinToString().ifEmpty { null }
+private fun List<PersonDto>.nameListOf(vararg types: String) = filter { it.type in types }.map { it.name }.distinct()
+
+private fun List<PersonDto>.namesOf(vararg types: String) = nameListOf(*types).joinToString().ifEmpty { null }
 
 @Serializable
 class FiltersDto(

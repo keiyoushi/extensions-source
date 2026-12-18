@@ -1,121 +1,221 @@
 package eu.kanade.tachiyomi.extension.es.homocdrs
 
-import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistManga
-import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistMangaDto
-import eu.kanade.tachiyomi.multisrc.zeistmanga.ZeistMangaEntryDto
+import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
-import keiyoushi.source.SMangaUpdate
-import keiyoushi.utils.MarkdownDescription
+import keiyoushi.network.rateLimit
+import keiyoushi.source.KeiSource
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.stringOrNull
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.Response
-import org.jsoup.Jsoup
-import org.jsoup.nodes.Document
+import okhttp3.OkHttpClient
+import org.jsoup.parser.Parser
+import java.io.IOException
+import java.text.Normalizer
+import kotlin.time.Clock
 
 @Source
-abstract class HOMOcdrs : ZeistManga() {
+abstract class HOMOcdrs : KeiSource() {
 
     override val supportsLatest = false
+    override val supportRelatedMangasBySearch = true
 
-    override fun parseSearchManga(response: Response): MangasPage = super.parseSearchManga(response).apply {
-        mangas.forEach { it.title = it.title.trim() }
-    }
+    private val imageOrigin get() = "https://img.${baseUrl.toHttpUrl().host}"
+    private val apiUrl = "$API_URL/rest/v1".toHttpUrl()
+    private val apiHeaders get() = headersBuilder()
+        .set("apikey", API_KEY)
+        .set("Accept", "application/json")
+        .build()
 
-    override suspend fun getMangasByUrl(url: HttpUrl, page: Int): MangasPage {
-        val segments = url.pathSegments
-        if (url.host == baseUrl.toHttpUrl().host && segments.size == 3 && segments[0] == "search" && segments[1] == "label") {
-            return getSearchMangaList(page, "label:\"${segments[2]}\"", FilterList())
-        }
-        return super.getMangasByUrl(url, page)
+    override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == apiUrl.host }
+
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
+
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
+
+    override fun getFilterList(data: JsonElement?) = FilterList(StatusFilter(), SortFilter(), AdultFilter())
+
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
+        val status = filters.firstInstanceOrNull<StatusFilter>()?.selected
+        val sort = filters.firstInstanceOrNull<SortFilter>()?.selected ?: "created_at.desc"
+        val adult = filters.firstInstanceOrNull<AdultFilter>()?.selected
+        val entries = series(
+            "type" to COMIC_TYPES,
+            "order" to "$sort,id.asc",
+            "limit" to (PAGE_SIZE + 1).toString(),
+            "offset" to ((page - 1L) * PAGE_SIZE).toString(),
+            *listOfNotNull(
+                status?.let { "status" to it },
+                adult?.let { "genres" to it },
+                query.toSearchCondition()?.let { "and" to it },
+            ).toTypedArray(),
+            select = LIST_FIELDS,
+        )
+        return MangasPage(entries.take(PAGE_SIZE).map { it.toSManga(imageOrigin) }, entries.size > PAGE_SIZE)
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.host != baseUrl.toHttpUrl().host || !POST_PATH_REGEX.matches(url.encodedPath)) return null
-        val post = getPost(url.encodedPath)
-        val labels = post.labels()
-        val series = if (chapterCategory in labels) findSeries(labels) else post
-        if (series == null || series.labels().any { it in excludedCategories }) return null
-        return series.toSMangaDetails().apply { initialized = true }
+        if (url.host != baseUrl.toHttpUrl().host) return null
+        val segments = url.pathSegments
+        if (segments.firstOrNull() != "serie" && segments.firstOrNull() != "leer") return null
+        val key = segments.getOrNull(1)?.takeIf(String::isNotBlank) ?: return null
+        // The site routes an exact id first, then falls back to the slug it builds from each title
+        val id = key.substringAfterLast("--")
+        val entry = if (SERIES_ID.matches(id)) {
+            series("type" to COMIC_TYPES, "id" to "eq.$id", "limit" to "1").firstOrNull()
+        } else {
+            series("type" to COMIC_TYPES, "limit" to "1000").firstOrNull { it.title.slug() == key }
+        } ?: return null
+        return entry.toSManga(imageOrigin).apply { initialized = true }
     }
 
-    // A chapter post carries the label that its series passes to clwd.run
-    private suspend fun findSeries(chapterLabels: List<String>): ZeistMangaEntryDto? {
-        val query = chapterLabels.filter { it != chapterCategory && it !in includedCategories }
-            .joinToString(" ", "label:\"Series\" {", "}") { "label:\"$it\"" }
-        val url = apiUrl().addQueryParameter("q", query).addQueryParameter("max-results", "150").build()
-        return client.get(url, Fetch.XHR).parseAs<ZeistMangaDto>().feed?.entry.orEmpty()
-            .firstOrNull { chapterFeedRegex.find(it.content!!.t)?.groupValues?.get(1) in chapterLabels }
-    }
+    override fun getMangaUrl(manga: SManga) = "$baseUrl/serie/${manga.url}"
 
-    // The post feed has the labels, unlike the series page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val post = getPost(manga.url)
-        val document = post.document()
+        val entry = if (fetchDetails || fetchChapters) {
+            series("id" to "eq.${manga.url}", "limit" to "1").firstOrNull()
+        } else {
+            null
+        }
         return SMangaUpdate(
-            manga = post.toSMangaDetails(document),
-            chapters = if (fetchChapters) getChapterList(getChapterFeedUrl(document, manga.title)) else chapters,
+            manga = {
+                if (fetchDetails) {
+                    entry?.toSManga(imageOrigin) ?: throw IOException("No se encontró la serie")
+                } else {
+                    manga
+                }
+            },
+            chapters = {
+                if (fetchChapters) {
+                    val now = Clock.System.now().toEpochMilliseconds()
+                    getRows<ChapterDto>(
+                        "chapters",
+                        "id,series_id,number,title,publish_at,created_at",
+                        "series_id" to "eq.${manga.url}",
+                        "status" to "eq.published",
+                        "order" to "number.desc,created_at.desc,id.desc",
+                        "limit" to "1000",
+                    ).filter { it.date <= now }.map { it.toSChapter(entry?.editorial?.volumeFor(it.number)) }
+                } else {
+                    chapters
+                }
+            },
         )
     }
 
-    private fun ZeistMangaEntryDto.toSMangaDetails(document: Document = document()): SManga {
-        val info = document.select("#extra-info dl").associate { dl ->
-            dl.selectFirst("dt")!!.text().removeSuffix(":") to dl.selectFirst("dd")!!.text()
-        }.filterValues { it.isNotEmpty() && it.lowercase() !in PLACEHOLDERS }
-        val labels = labels().map { it.lowercase() }
-        return toSManga(baseUrl).apply {
-            title = title.trim()
-            thumbnail_url = document.selectFirst("img")?.absUrl("src")?.toOriginalSize()
-            author = info["Autor"]
-            genre = info["Tags"]?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.joinToString()?.ifEmpty { null }
-            description = MarkdownDescription.Builder()
-                .description(document.selectFirst("#synopsis"))
-                .field("Volume", info["Volume"])
-                .field("Chapter", info["Chapter"])
-                .altTitles(listOfNotNull(info["Nombre"]?.takeIf { it != title }))
-                .build()
-            // The labels follow the translation, the Estado field the original work
-            status = when {
-                labels.any { it in statusCompletedList } -> SManga.COMPLETED
-                labels.any { it in statusOnGoingList } -> SManga.ONGOING
-                else -> parseStatus(info["Estado"].orEmpty())
-            }
-            if ("one-shot" in labels) update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+    override fun getChapterUrl(chapter: SChapter) = chapter.memo["path"]?.stringOrNull?.let { baseUrl + it } ?: baseUrl
+
+    override suspend fun getPageList(chapter: SChapter): List<Page> {
+        val pages = getRows<PageDto>(
+            "chapter_pages",
+            "image_url",
+            "chapter_id" to "eq.${chapter.url}",
+            "order" to "position.asc",
+            "limit" to "1000",
+        )
+        return pages.mapIndexed { index, page -> Page(index, imageUrl = page.imageUrl.toMediaUrl(imageOrigin)) }
+    }
+
+    private suspend fun series(vararg parameters: Pair<String, String>, select: String = SERIES_FIELDS) = getRows<SeriesDto>("series", select, "publication_status" to "eq.published", *parameters)
+
+    private suspend inline fun <reified T> getRows(table: String, select: String, vararg parameters: Pair<String, String>): List<T> {
+        val url = apiUrl.newBuilder().addPathSegment(table).addQueryParameter("select", select).apply {
+            parameters.forEach { (key, value) -> addQueryParameter(key, value) }
+        }.build()
+        return client.get(url, apiHeaders, Fetch.XHR).parseAs()
+    }
+
+    private fun String.toSearchCondition(): String? {
+        val terms = trim().split(WHITESPACE).filter(String::isNotEmpty)
+        if (terms.isEmpty()) return null
+        return terms.joinToString(",", "(", ")") { term ->
+            val pattern = JsonPrimitive(term.toSearchPattern())
+            "or(title.imatch.$pattern,alt_title.imatch.$pattern,author.imatch.$pattern)"
         }
     }
 
-    // Some chapter pages redirect to Blogger's sensitive content warning, their post feed doesn't
-    override suspend fun getPageList(chapter: SChapter): List<Page> = getPost(chapter.url).document().select("img[src]").mapIndexed { i, img ->
-        Page(i, imageUrl = img.absUrl("src").toOriginalSize())
+    // Case- and accent-insensitive POSIX pattern, matching the site's own accent-folded search
+    private fun String.toSearchPattern() = buildString {
+        Normalizer.normalize(this@toSearchPattern, Normalizer.Form.NFKD).replace(DIACRITICS, "").forEach { character ->
+            val accents = SEARCH_ACCENTS[character.lowercaseChar()]
+            when {
+                accents != null -> append("[$accents]")
+                character in REGEX_SPECIAL -> append('\\').append(character)
+                else -> append(character)
+            }
+        }
     }
 
-    private suspend fun getPost(path: String): ZeistMangaEntryDto {
-        val url = apiUrl().addQueryParameter("path", path).build()
-        return client.get(url, Fetch.XHR).parseAs<ZeistMangaDto>().feed!!.entry!!.single()
+    private fun String.slug() = Normalizer.normalize(Parser.unescapeEntities(this, false), Normalizer.Form.NFKD)
+        .replace(DIACRITICS, "")
+        .lowercase()
+        .replace(SLUG_SEPARATOR, "-")
+        .trim('-')
+
+    private open class CatalogFilter(name: String, private val options: List<Pair<String, String?>>) : Filter.Select<String>(name, options.map { it.first }.toTypedArray()) {
+        val selected: String? get() = options[state].second
     }
 
-    private fun ZeistMangaEntryDto.labels() = category.orEmpty().map { it.term }
+    private class StatusFilter :
+        CatalogFilter(
+            "Estado",
+            listOf(
+                "Todos" to null,
+                "En curso" to "not.in.(Finalizado,Próximamente)",
+                "Finalizado" to "eq.Finalizado",
+                "Próximo" to "eq.Próximamente",
+            ),
+        )
 
-    private fun ZeistMangaEntryDto.document() = Jsoup.parseBodyFragment(content!!.t, baseUrl)
+    private class SortFilter :
+        CatalogFilter(
+            "Ordenar",
+            listOf("Agregados recientemente" to "created_at.desc", "A–Z" to "title.asc"),
+        )
 
-    private fun String.toOriginalSize() = replace(IMAGE_SIZE_REGEX, "/s0/")
+    private class AdultFilter :
+        CatalogFilter(
+            "Contenido +18",
+            listOf("Todos" to null, "Ocultar +18" to "not.ov.$ADULT_GENRES", "Solo +18" to "ov.$ADULT_GENRES"),
+        )
 
     companion object {
-        private val POST_PATH_REGEX = Regex("""/\d{4}/\d{2}/[^/]+\.html""")
-        private val IMAGE_SIZE_REGEX = Regex("""/[swh]\d+[^/]*/(?=[^/]+$)""")
-        private val PLACEHOLDERS = setOf("--", "no definido")
+        private const val API_URL = "https://kthamteivomlodjtpwzj.supabase.co"
+        private const val API_KEY = "sb_publishable_a-98BfNs0TprI-0qAfug8w_a3hmsxHa"
+        private const val LIST_FIELDS = "id,title,type,status,genres,cover_url"
+        private const val SERIES_FIELDS = "$LIST_FIELDS,alt_title,author,artist,release_year,synopsis,warning_text,series_editorial(profile,volumes)"
+        private const val COMIC_TYPES = "not.in.(novela,novel)"
+        private const val ADULT_GENRES = """{"NSFW","Maduro (+18)"}"""
+        private const val PAGE_SIZE = 24
+        private const val REGEX_SPECIAL = """\.^$|?*+()[]{}"""
+        private val SERIES_ID = Regex("obra-[0-9a-f-]{36}")
+        private val WHITESPACE = Regex("""\s+""")
+        private val DIACRITICS = Regex("""\p{M}""")
+        private val SLUG_SEPARATOR = Regex("""[^\p{L}\p{N}]+""")
+        private val SEARCH_ACCENTS = mapOf(
+            'a' to "aáàäâãå",
+            'e' to "eéèëê",
+            'i' to "iíìïî",
+            'o' to "oóòöôõ",
+            'u' to "uúùüû",
+            'n' to "nñ",
+            'c' to "cç",
+        )
     }
 }

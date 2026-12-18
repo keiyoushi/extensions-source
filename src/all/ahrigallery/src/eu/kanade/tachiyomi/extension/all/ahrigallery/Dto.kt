@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.all.ahrigallery
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
@@ -34,24 +34,24 @@ class ComicData(
         title = this@ComicData.title
         artist = tagNames["artist"]?.joinToString()
         author = (tagNames["group"] ?: tagNames["artist"])?.joinToString()
-        genre = (category.map { it.name } + GENRE_TYPES.flatMap { tagNames[it].orEmpty() }).joinToString().ifEmpty { null }
+        genres = (category.map { it.name } + GENRE_TYPES.flatMap { tagNames[it].orEmpty() })
         description = MarkdownDescription.Builder()
             .rating(score?.toDoubleOrNull()?.takeIf { votes > 0 }, votes = votes)
-            .info(language.firstOrNull()?.name, "${imgs.size} pages")
+            .info(this@ComicData.language.firstOrNull()?.name, "${imgs.size} pages")
             .field("Favorites", favorites)
             .field("Parodies", tagNames["parody"].orEmpty())
             .field("Characters", tagNames["character"].orEmpty())
             .altTitles(listOfNotNull(Parser.unescapeEntities(englishTitle, false).takeIf { japaneseTitle != null }))
             .build()
-        thumbnail_url = cover
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        thumbnailUrl = cover
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     fun toSChapter(url: String) = SChapter.create().apply {
         this.url = url
         name = "Gallery"
-        date_upload = DATE_FORMAT.tryParseDateTime(postDate, ZoneOffset.UTC)
+        dateUpload = DATE_FORMAT.tryParseDateTime(postDate, ZoneOffset.UTC)
     }
 
     companion object {

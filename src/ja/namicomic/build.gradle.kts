@@ -8,7 +8,6 @@ keiyoushi {
     name = "Nami Comic"
     versionCode = 0
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "comiciviewer"
 
     source {

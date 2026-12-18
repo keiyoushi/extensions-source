@@ -6,22 +6,20 @@ import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
@@ -57,9 +55,9 @@ abstract class PhiliaScans :
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(ImageInterceptor())
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 2 }, OrderFilter()))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 2 }, OrderFilter()))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(), OrderFilter()))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(), OrderFilter()))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$apiUrl/manga".toHttpUrl().newBuilder()
@@ -79,24 +77,23 @@ abstract class PhiliaScans :
         return MangasPage(result.items.map { it.toSManga(baseUrl) }, result.hasNextPage())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val detailsDeferred = async {
-            if (!fetchDetails) return@async manga
-            client.get("$apiUrl/manga/${manga.url}", Fetch.XHR).parseAs<DetailsResponse>().toSManga(baseUrl).apply {
-                url = manga.url
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (fetchDetails) {
+                client.get("$apiUrl/manga/${manga.url}", Fetch.XHR).parseAs<DetailsResponse>().toSManga(baseUrl).apply {
+                    url = manga.url
+                }
+            } else {
+                manga
             }
-        }
-        val chaptersDeferred = async {
-            if (!fetchChapters) return@async chapters
-            getChapterList(manga.url)
-        }
-        SMangaUpdate(detailsDeferred.await(), chaptersDeferred.await())
-    }
+        },
+        chapters = { if (fetchChapters) getChapterList(manga.url) else chapters },
+    )
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/series/${manga.url}"
 
@@ -104,7 +101,7 @@ abstract class PhiliaScans :
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "series") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
         val manga = SManga.create().apply { this.url = slug }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     private suspend fun getChapterList(slug: String): List<SChapter> {

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.galleryepic
 
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.Serializable
 
@@ -34,10 +34,10 @@ class CosplayDto(
             parody?.let { append(" ($it)") }
         }
         author = coser
-        genre = listOfNotNull(parody, character).joinToString()
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
-        thumbnail_url = "$IMAGE_CDN/$cover"
+        genres = listOfNotNull(parody, character)
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+        thumbnailUrl = "$IMAGE_CDN/$cover"
         description = MarkdownDescription.Builder()
             .field("Cosplayer", coser)
             .field("Character", character)
@@ -105,10 +105,10 @@ class AlbumDto(
 
         this.title = albumTitle
         author = modelNames.joinToString().takeIf { it.isNotEmpty() }
-        genre = series
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
-        thumbnail_url = "$IMAGE_CDN/$cover"
+        genres = listOfNotNull(series)
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
+        thumbnailUrl = "$IMAGE_CDN/$cover"
         description = MarkdownDescription.Builder()
             .field("Model", modelNames)
             .field("Series", series)

@@ -8,7 +8,6 @@ keiyoushi {
     name = "The Hentai"
     versionCode = 2
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         lang = "pt-BR"

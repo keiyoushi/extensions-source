@@ -1,14 +1,12 @@
 package eu.kanade.tachiyomi.extension.all.lunaranime
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
 import java.util.Locale
 import kotlin.time.Instant
 
@@ -44,33 +42,33 @@ class LunarMangaDto(
 ) {
     fun toSManga(): SManga = SManga.create().apply {
         title = this@LunarMangaDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         url = "/manga/$slug"
         author = this@LunarMangaDto.author?.trim()
         artist = this@LunarMangaDto.artist?.trim()
 
         description = MarkdownDescription.Builder()
-            .info(rating, publicationYear?.toString(), publisher, serialization.takeIf { it != publisher })
+            .info(this@LunarMangaDto.rating, publicationYear?.toString(), publisher, serialization.takeIf { it != publisher })
             .description(this@LunarMangaDto.description)
             .altTitles(alternativeTitles?.parseAs<List<String>>().orEmpty())
             .build()
 
         status = when (publicationStatus?.lowercase(Locale.ROOT)) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
 
-        genre = buildList {
+        genres = buildList {
             demographic?.takeIf { it.isNotBlank() }?.let { d ->
                 add(d.replaceFirstChar { it.titlecase(Locale.ROOT) })
             }
 
-            genres?.let { addAll(it.parseAs<List<String>>()) }
+            this@LunarMangaDto.genres?.let { addAll(it.parseAs<List<String>>()) }
             themes?.let { addAll(it.parseAs<List<String>>()) }
-        }.filter { it.isNotBlank() }.distinct().joinToString().ifEmpty { null }
+        }.filter { it.isNotBlank() }.distinct()
     }
 }
 
@@ -89,7 +87,7 @@ class LunarChapterDto(
     @SerialName("uploader_profile") val uploaderProfile: LunarUploaderDto?,
 ) {
     fun toSChapter(mangaSlug: String, isLocked: Boolean, showLanguage: Boolean): SChapter = SChapter.create().apply {
-        url = "/manga/$mangaSlug/$chapter?lang=$language"
+        url = "/manga/$mangaSlug/$chapter?lang=${this@LunarChapterDto.language}"
         val prefix = if (isLocked) "🔒 " else ""
         val chapterName = chapter.removeSuffix(".00").removeSuffix(".0")
         val chapterNum = "Chapter $chapterName"
@@ -104,68 +102,50 @@ class LunarChapterDto(
         } else {
             "$chapterNum: $chapterTitle"
         }
-        (chapter.toFloatOrNull() ?: this@LunarChapterDto.chapterNumber)?.let { chapter_number = it }
-        date_upload = Instant.tryParse(uploadedAt)
-        val languageCode = language.uppercase(Locale.ROOT)
+        (chapter.toFloatOrNull() ?: this@LunarChapterDto.chapterNumber)?.let { chapterNumber = it }
+        dateUpload = Instant.tryParse(uploadedAt)
+        val languageCode = this@LunarChapterDto.language.uppercase(Locale.ROOT)
         val uploader = uploaderProfile?.username?.takeIf { it.isNotBlank() }
-        scanlator = when {
-            uploader == null -> languageCode
-            showLanguage -> "$uploader ($languageCode)"
-            else -> uploader
-        }
+        scanlators = listOf(
+            when {
+                uploader == null -> languageCode
+                showLanguage -> "$uploader ($languageCode)"
+                else -> uploader
+            },
+        )
     }
 }
 
-/**
- * The two seed strings every chapter token and session key is derived from.
- */
 @Serializable
-class LunarSeeds(val axis: String, val pitch: String, val names: LunarNames)
-
-@Serializable
-class LunarNames(
-    val token: String,
-    val type: String,
-    val proof: String,
-    val mintStep: Int,
-    val outer: List<List<String>>,
-    val inner: List<List<String>>,
+class LunarReaderState(
+    val pages: List<String>? = null,
+    val veils: List<String> = emptyList(),
+    val bottom: Boolean = false,
+    val price: Int? = null,
+    val balance: Int? = null,
+    val reason: String? = null,
+    val message: String? = null,
+    val check: Boolean = false,
+    val turnstile: Boolean = false,
+    val area: String? = null,
 )
 
 @Serializable
-class LunarPageListResponse(
-    val data: LunarSessionDto,
+class LunarAdPoints(val points: Int)
+
+@Serializable
+class LunarBuyResponse(val success: Boolean = false, val error: String? = null)
+
+@Serializable
+class LunarBuyBody(
+    @SerialName("content_type") val contentType: String,
+    val slug: String,
+    val chapter: String,
+    val language: String,
 )
 
 @Serializable
-class LunarLockedChapterDto(
-    @SerialName("is_points_locked") val isPointsLocked: Boolean = false,
-    @SerialName("account_only") val accountOnly: Boolean = false,
-)
-
-@Serializable
-class LunarSessionDto(
-    @SerialName("session_data") val sessionData: String,
-)
-
-@Serializable
-class LunarPageListData(
-    val images: List<String>,
-)
-
-@Serializable
-class LunarPageListDecrypted(
-    val data: LunarPageListData,
-    val slug: String?,
-    val veil: List<String?>?,
-    @SerialName("cache_status") val cacheStatus: String?,
-    @SerialName("cache_ttl") val cacheTtl: Long?,
-)
-
-@Serializable
-class LunarCaptchaConfig(
-    @SerialName("manga_turnstile_sitekey") val mangaTurnstileSitekey: String,
-)
+class LunarHeartbeatBody(val beat: String)
 
 @Serializable
 class LunarRecentResponse(
@@ -185,13 +165,6 @@ class LunarPasswordInfoResponse(
 class LunarChapterPasswordDto(
     @SerialName("chapter_number") val chapterNumber: String?,
     val language: String?,
-)
-
-@Serializable
-class ViewRequestBody(
-    val slug: String,
-    val chapter: String,
-    val language: String,
 )
 
 @Serializable
@@ -223,37 +196,6 @@ class LunarSimilarDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = "/manga/$slug"
         title = this@LunarSimilarDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
     }
 }
-
-// Member order as the site's client writes it into the proof header
-@Serializable
-class SerenityJwk(
-    val kty: String,
-    val crv: String,
-    val x: String,
-    val y: String,
-)
-
-@Serializable
-class SerenityProofHeader(
-    val alg: String,
-    val typ: String,
-    val jwk: SerenityJwk,
-)
-
-@Serializable
-class SerenityProofPayload(
-    val htu: String,
-    val htm: String,
-    val iat: Long,
-    val jti: String,
-)
-
-@Serializable
-class LunarSeedGroup(
-    val moduleId: JsonElement,
-    val chunkUrls: List<String>,
-    val candidates: List<JsonObject>,
-)

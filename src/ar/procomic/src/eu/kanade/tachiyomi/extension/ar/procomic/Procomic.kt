@@ -12,10 +12,6 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.cronet.cronet
 import keiyoushi.lib.imagedecoder.ImageDecoder
@@ -24,7 +20,11 @@ import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.TURNSTILE_AREA
 import keiyoushi.utils.WebMessageReplyProxy
 import keiyoushi.utils.WebViewScope
@@ -115,11 +115,11 @@ abstract class Procomic :
     private var latestPage = 1
     private var searchPage = 1
 
-    override suspend fun getPopularManga(page: Int): MangasPage = listing(page, ::popularPage) {
+    override suspend fun getPopularMangaList(page: Int): MangasPage = listing(page, ::popularPage) {
         addQueryParameter("sort", "popular")
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = listing(page, ::latestPage) {
+    override suspend fun getLatestMangaList(page: Int): MangasPage = listing(page, ::latestPage) {
         addQueryParameter("sort", "latest_chapter")
     }
 
@@ -185,7 +185,7 @@ abstract class Procomic :
 
     private val seriesUrl get() = "$baseUrl/$lang/series"
 
-    private fun listHeaders(token: String?) = token?.let { headers.newBuilder().set("x-turnstile-token", it).build() } ?: headers
+    private fun listHeaders(token: String?) = token?.let { headersBuilder().set("x-turnstile-token", it).build() } ?: headers
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host !in hosts) return null
@@ -214,25 +214,21 @@ abstract class Procomic :
         .addPathSegment(id.toString())
         .build()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         // Entries added by the app-API versions have no type, which the chapter list needs.
-        val details = if (fetchDetails || "type" !in manga.memo) {
-            async { client.get(apiUrl("content", manga.url.toInt()), Fetch.XHR).parseAs<ContentDto>().toDetails(siteHost) }
-        } else {
-            null
-        }
-        val chapterList = if (fetchChapters) {
-            async { getChapterList(if ("type" in manga.memo) manga else details!!.await()) }
-        } else {
-            null
-        }
-        SMangaUpdate(details?.await() ?: manga, chapterList?.await() ?: chapters)
+        val resolved = if (fetchChapters && "type" !in manga.memo) getContentDetails(manga) else null
+        return SMangaUpdate(
+            manga = { resolved ?: if (fetchDetails) getContentDetails(manga) else manga },
+            chapters = { if (fetchChapters) getChapterList(resolved ?: manga) else chapters },
+        )
     }
+
+    private suspend fun getContentDetails(manga: SManga): SManga = client.get(apiUrl("content", manga.url.toInt()), Fetch.XHR).parseAs<ContentDto>().toDetails(siteHost)
 
     private suspend fun getChapterList(manga: SManga): List<SChapter> {
         val url = baseUrl.toHttpUrl().newBuilder()
@@ -337,6 +333,10 @@ abstract class Procomic :
         @Volatile
         private var checkSince: TimeMark? = null
 
+        // Whether the reader asked for the chapter's remaining media since its page loaded.
+        @Volatile
+        private var mediaRequested = false
+
         private val job = sessionScope.launch {
             try {
                 runWebView<Unit>(SESSION_TIMEOUT) { open() }
@@ -362,12 +362,14 @@ abstract class Procomic :
             addJavaScriptOnEvent("$BRIDGE.postMessage('$READY')", worldName = WORLD, allowedOriginRules = origins)
             interceptRequest { request ->
                 val url = request.url
+                if (request.isForMainFrame) mediaRequested = false
                 if (url.host in hosts && url.path.orEmpty().startsWith(DEFERRED_MEDIA_PATH)) {
                     learnedReaderHost = url.host
                     checkSince = null
+                    mediaRequested = true
                     hideFromUser()
                 }
-                share(request)
+                if (mediaRequested) share(request) else null
             }
             poll(IDLE_TIMEOUT / 4) {
                 if (lastUsed.elapsedNow() > IDLE_TIMEOUT) resolve(Unit)
@@ -405,8 +407,8 @@ abstract class Procomic :
         private fun WebViewScope<Unit>.share(request: WebResourceRequest): WebResourceResponse? {
             val url = request.url
             val path = url.path.orEmpty()
-            if (path.startsWith(PROBE_PATH)) return null
-            if (request.method != "GET" || url.host?.endsWith(IMAGE_DOMAIN) != true || IMAGE_PATHS.none(path::startsWith)) return null
+            // The reader's CORS loads must come from the WebView itself.
+            if (request.method != "GET" || "Origin" in request.requestHeaders || url.host?.endsWith(IMAGE_DOMAIN) != true || IMAGE_PATHS.none(path::startsWith)) return null
             // A failed load (a cancelled deferred) starts over.
             val image = images.compute(url.toString()) { _, old -> old?.takeUnless { it.isCancelled } ?: CompletableDeferred() }!!
             return proxyRequest(request, client) { tag(SharedImage::class.java, SharedImage(image)) }
@@ -464,8 +466,8 @@ abstract class Procomic :
             result
         } ?: throw IOException("No pages found, open the chapter in WebView")
 
-        // The copy of an image the reader loaded, or the image itself when the reader's load failed or came from its
-        // own cache.
+        // The reader's copy of an image, or the image itself when the reader didn't share it (loaded before its media
+        // request, failed, or served from its own cache).
         private suspend fun image(url: String, origin: String): ByteArray {
             val bytes = images[url]?.let { shared -> runCatching { withTimeoutOrNull(IMAGE_TIMEOUT) { shared.await() } }.getOrNull() }
             return bytes ?: client.get(url, Fetch.IMAGE.from("$origin/")).use { it.body.bytes() }
@@ -553,7 +555,7 @@ abstract class Procomic :
                 canvas.drawBitmap(decoded, null, destination, null)
                 decoded.recycle()
             }
-            return Buffer().apply { bitmap!!.compress(Bitmap.CompressFormat.JPEG, 90, outputStream()) }
+            return Buffer().apply { bitmap!!.compress(Bitmap.CompressFormat.JPEG, 95, outputStream()) }
         } finally {
             bitmap?.recycle()
         }
@@ -598,10 +600,7 @@ abstract class Procomic :
         // Paths of the reader's page images, older chapters use /api/cdn-image.
         private val IMAGE_PATHS = listOf("/i/", "/chapters/", "/api/cdn-image")
 
-        // The reader's probe images, which the site expects from the WebView itself.
-        private const val PROBE_PATH = "/i/reader/"
-
-        // Kept from the versions that stitched pieces here, so page lists cached by the app still load.
+        // Host of the page urls, unchanged so page lists cached by the app still load.
         private const val PAGE_HOST = "procomic.pieces"
         private const val BRIDGE = "procomicReader"
         private const val WORLD = "procomic"

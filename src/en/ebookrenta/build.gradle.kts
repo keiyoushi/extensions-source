@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "EbookRenta"
-    versionCode = 3
+    versionCode = 5
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         baseUrl = "https://www.ebookrenta.com"

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ja.mangameets
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
@@ -25,7 +25,7 @@ abstract class MangaMeets : KeiSource() {
     private val apiUrl get() = "$baseUrl/api"
     private val pageSize = "20"
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$apiUrl/comics/search.json".toHttpUrl().newBuilder()
             .addQueryParameter("sort", "weekly_view_count")
             .addQueryParameter("page", page.toString())
@@ -35,7 +35,7 @@ abstract class MangaMeets : KeiSource() {
         return client.get(url, Fetch.XHR).toMangasPage()
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$apiUrl/episodes/latest.json".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .addQueryParameter("size", pageSize)
@@ -61,29 +61,23 @@ abstract class MangaMeets : KeiSource() {
         return MangasPage(mangas, result.data.attributes.hasNextPage())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val details = async {
-            if (!fetchDetails) return@async manga
+    ): SMangaUpdate = SMangaUpdate(
+        manga = details@{
+            if (!fetchDetails) return@details manga
             client.get("$apiUrl/comics/${manga.url}.json", Fetch.XHR).parseAs<DetailsResponse>().toSManga()
-        }
-
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
+        },
+        chapters = chapterList@{
+            if (!fetchChapters) return@chapterList chapters
             client.get("$apiUrl/comics/${manga.url}/episodes.json", Fetch.XHR).parseAs<ChapterResponse>().data
                 .map { it.attributes.toSChapter(manga.url) }
                 .reversed()
-        }
-
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
-        )
-    }
+        },
+    )
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/comics/${manga.url}"
 

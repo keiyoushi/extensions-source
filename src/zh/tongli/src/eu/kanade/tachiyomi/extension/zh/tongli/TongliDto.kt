@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.tongli
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
@@ -22,7 +22,7 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = "$bookGroupID,$isSerial"
         title = bookTitle
-        thumbnail_url = bookCoverURL
+        thumbnailUrl = bookCoverURL
     }
 }
 
@@ -61,7 +61,7 @@ class DetailsDto(
     fun toSManga() = SManga.create().apply {
         url = "$bookGroupID,$isSerial"
         title = this@DetailsDto.title
-        thumbnail_url = coverURL
+        thumbnailUrl = coverURL
         author = authors.joinToString {
             if (it.title.isNullOrEmpty()) it.name else "${it.title}：${it.name}"
         }

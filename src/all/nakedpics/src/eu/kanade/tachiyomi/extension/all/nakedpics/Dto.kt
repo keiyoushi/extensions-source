@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.nakedpics
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
@@ -18,7 +18,7 @@ class GalleryDto(
         return SManga.create().apply {
             url = galleryUrl.encodedPath
             title = desc.removeSuffix(" $gid")
-            thumbnail_url = thumbnailUrl
+            thumbnailUrl = this@GalleryDto.thumbnailUrl
         }
     }
 }

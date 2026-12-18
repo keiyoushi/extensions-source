@@ -4,16 +4,16 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstance
@@ -38,14 +38,14 @@ abstract class OrtegaScans :
         rateLimit(3)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val filters = getFilterList().apply {
             firstInstance<SortFilter>().state = 0
         }
         return getSearchMangaList(page, "", filters)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val filters = getFilterList().apply {
             firstInstance<SortFilter>().state = 2
         }
@@ -77,7 +77,7 @@ abstract class OrtegaScans :
         return MangasPage(mangas, dto.hasMore)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -98,7 +98,7 @@ abstract class OrtegaScans :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get("$baseUrl/serie/${manga.mangaSlug()}", Fetch.DOCUMENT).asJsoup()
         val section = document.selectFirst("section:has(h2:containsOwn(Vous aimeriez))")
             ?: return emptyList()
@@ -108,7 +108,7 @@ abstract class OrtegaScans :
             SManga.create().apply {
                 url = slug
                 title = element.selectFirst("h3")?.text() ?: return@mapNotNull null
-                thumbnail_url = "$baseUrl/api/covers/$slug.webp"
+                thumbnailUrl = "$baseUrl/api/covers/$slug.webp"
             }
         }
     }

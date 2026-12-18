@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.pt.spectralscan
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -79,34 +79,34 @@ class GenreDto(
 fun MangaListDto.toSManga() = SManga.create().apply {
     url = "/manga/$slug"
     title = this@toSManga.title
-    thumbnail_url = coverImage
+    thumbnailUrl = coverImage
 }
 
 fun MangaDetailsDto.toSManga() = SManga.create().apply {
     url = "/manga/$slug"
     title = this@toSManga.title
-    thumbnail_url = coverImage
+    thumbnailUrl = coverImage
     description = this@toSManga.description
     author = this@toSManga.author
     artist = this@toSManga.artist
     status = this@toSManga.status.parseStatus()
-    genre = categories?.joinToString { it.name }
+    genres = categories?.map { it.name }.orEmpty()
 }
 
 fun ChapterDto.toSChapter(mangaSlug: String) = SChapter.create().apply {
     url = "/read/$id/$mangaSlug"
     name = if (!title.isNullOrBlank()) {
-        "$title $number"
+        "$title ${this@toSChapter.number}"
     } else {
-        "Capítulo ${number.removeSuffix(".0")}"
+        "Capítulo ${this@toSChapter.number.removeSuffix(".0")}"
     }
-    date_upload = Instant.tryParse(createdAt)
+    dateUpload = Instant.tryParse(createdAt)
 }
 
 private fun String?.parseStatus() = when (this?.lowercase()) {
-    "ongoing" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    "hiatus" -> SManga.ON_HIATUS
-    "cancelled" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+    "ongoing" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    "hiatus" -> SManga.Status.ON_HIATUS
+    "cancelled" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }

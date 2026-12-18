@@ -287,14 +287,6 @@ class SourceProcessor(
             )
         }
 
-        if ("versionId" in overridden || "versionId" in ctorParams) {
-            logger.error(
-                "versionId is owned by the DSL; remove `versionId` from $className " +
-                    "(set 'versionId = …' in the source { } block if you need a specific value).",
-                node,
-            )
-        }
-
         if ("name" !in ctorParams && "name" in overridden) {
             logger.warn("name is provided by $className; the DSL name is used for metadata only.", node)
         }
@@ -357,10 +349,6 @@ class SourceProcessor(
                     .getter(FunSpec.getterBuilder().addStatement("return %S", source.lang).build())
                     .build(),
             )
-        }
-
-        if ("versionId" in overridden) {
-            logger.error("versionId is owned by the DSL; remove 'override val versionId' from $className (set 'versionId = …' in the source { } block)", node)
         }
 
         if ("id" in overridden) {

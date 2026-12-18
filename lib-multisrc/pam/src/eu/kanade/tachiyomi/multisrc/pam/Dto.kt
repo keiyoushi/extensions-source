@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.multisrc.pam
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
@@ -26,7 +26,7 @@ internal class LibraryPage(
         fun toSManga(coverFragment: String) = SManga.create().apply {
             url = path.removePrefix("/serie/")
             title = this@Card.title
-            thumbnail_url = "$cover#$coverFragment"
+            thumbnailUrl = "$cover#$coverFragment"
         }
     }
 }

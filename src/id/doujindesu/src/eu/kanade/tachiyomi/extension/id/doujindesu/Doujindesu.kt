@@ -1,18 +1,18 @@
 package eu.kanade.tachiyomi.extension.id.doujindesu
 
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -21,6 +21,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.parser.Parser
 import java.io.IOException
@@ -57,9 +58,9 @@ abstract class Doujindesu : KeiSource() {
         add("x-app-secret", APP_SECRET)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchMangaList(mangaListUrl(page, "rating"), page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchMangaList(mangaListUrl(page, "rating"), page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchMangaList(mangaListUrl(page), page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchMangaList(mangaListUrl(page), page)
 
     private fun mangaListUrl(page: Int, sort: String = "latest_chapter"): HttpUrl {
         val offset = (page - 1) * LIMIT
@@ -174,7 +175,7 @@ abstract class Doujindesu : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -220,7 +221,12 @@ abstract class Doujindesu : KeiSource() {
     private fun resignedPages(chapterId: String): List<HttpUrl> {
         resigned?.let { if (it.chapterId == chapterId && it.fetchedAt.elapsedNow() < RESIGNED_TTL) return it.urls }
         val fetchedAt = TimeSource.Monotonic.markNow()
-        val request = GET(chapterApiUrl(chapterId), headers).newBuilder().fetch(Fetch.XHR).build()
+        val request = Request.Builder()
+            .url(chapterApiUrl(chapterId))
+            .headers(headers)
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .fetch(Fetch.XHR)
+            .build()
         val urls = try {
             val response = client.newCall(request).execute()
             if (!response.isSuccessful) {

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.deviantart
 
-import eu.kanade.tachiyomi.source.model.Page
+import keiyoushi.source.model.Page
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.Response

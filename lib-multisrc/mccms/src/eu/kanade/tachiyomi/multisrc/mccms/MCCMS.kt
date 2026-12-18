@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.multisrc.mccms
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -50,9 +50,9 @@ abstract class MCCMS : KeiSource() {
         .addQueryParameter("page", page.toString())
         .addQueryParameter("size", PAGE_SIZE.toString())
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangasPage(client.get(comicListUrl(page).addQueryParameter("order", "hits").build(), Fetch.XHR))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangasPage(client.get(comicListUrl(page).addQueryParameter("order", "hits").build(), Fetch.XHR))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangasPage(client.get(comicListUrl(page).addQueryParameter("order", "addtime").build(), Fetch.XHR))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangasPage(client.get(comicListUrl(page).addQueryParameter("order", "addtime").build(), Fetch.XHR))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = comicListUrl(page).apply {
@@ -72,7 +72,7 @@ abstract class MCCMS : KeiSource() {
         return MangasPage(list.map { it.toSManga().cleanup() }, list.size >= PAGE_SIZE)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -91,7 +91,7 @@ abstract class MCCMS : KeiSource() {
     }
 
     private suspend fun fetchChapterList(manga: SManga): List<SChapter> {
-        val id = manga.thumbnail_url!!.substringAfterLast('#', missingDelimiterValue = "").ifEmpty { throw Exception("请刷新漫画") }
+        val id = manga.thumbnailUrl!!.substringAfterLast('#', missingDelimiterValue = "").ifEmpty { throw Exception("请刷新漫画") }
         val dataUrl = "$baseUrl/api/data/chapter".toHttpUrl().newBuilder().addQueryParameter("mid", id).build()
         val dataList: List<ChapterDataDto> = client.get(dataUrl, Fetch.XHR).parseAs() // unordered
         val dateMap = HashMap<Int, Long>(dataList.size * 2)

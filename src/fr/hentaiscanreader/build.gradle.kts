@@ -8,7 +8,6 @@ keiyoushi {
     name = "Hentai Scan Reader"
     versionCode = 0
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
     theme = "scanreader"
 
     source {

@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "Mangago"
-    versionCode = 45
+    versionCode = 46
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "en"
@@ -16,6 +15,8 @@ keiyoushi {
     }
 
     deeplink {
+        host("www.mangago.me")
+        host("mangago.me")
         path("/read-manga/..*")
     }
 }

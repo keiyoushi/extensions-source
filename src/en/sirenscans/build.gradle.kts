@@ -6,13 +6,16 @@ plugins {
 
 keiyoushi {
     name = "Siren Scans"
-    versionCode = 2
+    versionCode = 4
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
     theme = "keyoapp"
 
     source {
         lang = "en"
-        baseUrl = "https://sirenscans.com"
+        baseUrl = "https://sirenscans.net"
+    }
+
+    deeplink {
+        path("/..*")
     }
 }

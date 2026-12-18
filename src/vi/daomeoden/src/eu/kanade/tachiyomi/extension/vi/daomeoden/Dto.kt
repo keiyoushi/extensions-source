@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.vi.daomeoden
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -57,7 +57,7 @@ class BookDto(
     fun toSManga(): SManga = SManga.create().apply {
         title = name.ifEmpty { this@BookDto.title }
         url = this@BookDto.url
-        thumbnail_url = images.coverUrl
+        thumbnailUrl = images.coverUrl
         status = parseStatus(this@BookDto.status)
     }
 }
@@ -84,10 +84,10 @@ class MangaDetailDto(
     fun toSManga(mangaUrl: String): SManga = SManga.create().apply {
         url = mangaUrl
         title = name.ifEmpty { this@MangaDetailDto.title }
-        thumbnail_url = images.coverUrl
+        thumbnailUrl = images.coverUrl
         status = parseStatus(this@MangaDetailDto.status?.name)
         author = this@MangaDetailDto.author?.takeIf { it.isNotBlank() && it != "Đang cập nhật" }
-        genre = (categories + tags).map { it.name }.distinct().joinToString().ifEmpty { null }
+        genres = (categories + tags).map { it.name }.distinct()
         description = this@MangaDetailDto.description
             ?.let { Jsoup.parseBodyFragment(it).text() }
     }
@@ -109,9 +109,9 @@ class ChapterDto(
 ) {
     fun toSChapter(): SChapter = SChapter.create().apply {
         url = this@ChapterDto.url
-        name = title.ifEmpty { "Chapter $number" }
-        chapter_number = number
-        date_upload = chapterDateFormat.tryParseDateTime(updatedAt, chapterDateZone)
+        name = title.ifEmpty { "Chapter ${this@ChapterDto.number}" }
+        chapterNumber = this@ChapterDto.number
+        dateUpload = chapterDateFormat.tryParseDateTime(updatedAt, chapterDateZone)
     }
 }
 
@@ -145,10 +145,10 @@ class FilterOptionDto(
     val slug: String,
 )
 
-private fun parseStatus(statusText: String?): Int = when (statusText?.trim()?.lowercase()) {
-    "ongoing", "đang ra" -> SManga.ONGOING
-    "completed", "hoàn thành", "full" -> SManga.COMPLETED
-    "hiatus", "tạm ngưng" -> SManga.ON_HIATUS
-    "cancelled", "dropped", "drop" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+private fun parseStatus(statusText: String?): SManga.Status = when (statusText?.trim()?.lowercase()) {
+    "ongoing", "đang ra" -> SManga.Status.ONGOING
+    "completed", "hoàn thành", "full" -> SManga.Status.COMPLETED
+    "hiatus", "tạm ngưng" -> SManga.Status.ON_HIATUS
+    "cancelled", "dropped", "drop" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }

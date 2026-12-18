@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.multisrc.aurora
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.string
 import keiyoushi.utils.tryParseDate
@@ -38,13 +38,13 @@ class MangaDto(
 ) {
     fun toSManga() = SManga.create().apply {
         title = this@MangaDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)
             .altTitles(listOfNotNull(alternateName), "Títulos alternativos")
             .build()
         author = this@MangaDto.author?.name
-        genre = this@MangaDto.genre.joinToString()
+        genres = this@MangaDto.genre
         val location = slug.toHttpUrlOrNull()
         url = location?.pathSegments?.last() ?: slug
 
@@ -75,13 +75,13 @@ class ChapterDto(
 ) {
     fun toSChapter(manga: SManga, serieSlug: String) = SChapter.create().apply {
         val type = manga.memo["type"]!!.string
-        name = "Capítulo $number"
-        date_upload = dateFormat.tryParseDate(releaseDate)
-        chapter_number = number.toFloat()
+        name = "Capítulo ${this@ChapterDto.number}"
+        dateUpload = dateFormat.tryParseDate(releaseDate)
+        chapterNumber = this@ChapterDto.number.toFloat()
         url = id
         memo = buildJsonObject {
             put("id", id)
-            put("number", number)
+            put("number", this@ChapterDto.number)
             put("slug", serieSlug)
             put("type", type)
         }

@@ -1,14 +1,14 @@
 package eu.kanade.tachiyomi.extension.ja.rawinu
 
 import eu.kanade.tachiyomi.multisrc.fmreader.FMReader
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import okhttp3.Cookie
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -47,7 +47,7 @@ abstract class RawINU : FMReader() {
     private val apiEndpoint = "$baseUrl/app/manga/controllers"
 
     override fun popularMangaFromElement(element: Element): SManga = super.popularMangaFromElement(element).apply {
-        thumbnail_url = thumbnail_url?.removeSurrounding("'")
+        thumbnailUrl = thumbnailUrl?.removeSurrounding("'")
     }
 
     // =========================== Manga Details ============================
@@ -64,7 +64,7 @@ abstract class RawINU : FMReader() {
     override fun chapterFromElement(element: Element) = SChapter.create().apply {
         setUrlWithoutDomain(element.absUrl("href"))
         name = element.attr(chapterNameAttrSelector).trim()
-        date_upload = element.select(chapterTimeSelector).run { if (hasText()) parseRelativeDate(text()) else 0 }
+        dateUpload = element.select(chapterTimeSelector).run { if (hasText()) parseRelativeDate(text()) else 0 }
     }
 
     // =============================== Pages ================================

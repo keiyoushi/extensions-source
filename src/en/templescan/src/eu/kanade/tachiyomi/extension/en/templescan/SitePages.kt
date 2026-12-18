@@ -13,6 +13,7 @@ import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -38,14 +39,16 @@ internal class SitePages(
     /**
      * Loads [url] and polls `(script)(args, state)` from `assets/[scriptName]` until it returns a result; `state`
      * keeps the script's progress between polls. Cloudflare's and the site's own checks run in the page, shown to the
-     * user when they want a tap.
+     * user when they want a tap. With [awaitReport], the result waits for the reader's report, up to [REPORT_WAIT].
      */
-    suspend fun read(url: String, scriptName: String, args: String = "{}"): String = mutex.withLock {
+    suspend fun read(url: String, scriptName: String, args: String = "{}", awaitReport: Boolean = false): String = mutex.withLock {
         lastLoad?.let { delay(LOAD_GAP - it.elapsedNow()) }
         lastLoad = TimeSource.Monotonic.markNow()
         val stateName = List(16) { ('a'..'z').random() }.joinToString("")
         val call = "(${asset("run.js")})(${asset(scriptName)}, $args, \"$stateName\")"
         var checkSeenAt: TimeMark? = null
+        val reportSeen = AtomicBoolean(!awaitReport)
+        var readyAt: TimeMark? = null
 
         try {
             runWebView<String>(timeout = TIMEOUT) {
@@ -56,9 +59,11 @@ internal class SitePages(
                 interceptRequest { request ->
                     val requestHost = request.url.host
                     when {
-                        requestHost == null || requestHost == host || requestHost == TURNSTILE_HOST -> null
-                        // The reader loads a few pages at a time and mounts the next ones once those have loaded
-                        requestHost.endsWith(".$host") -> pixel()
+                        requestHost == host && request.url.path == REPORT_PATH -> blocked().also { reportSeen.set(true) }
+                        requestHost == null || requestHost == host -> null
+                        requestHost == TURNSTILE_HOST || requestHost.endsWith(".$TURNSTILE_HOST") -> null
+                        // Page images: the reader loads a few at a time and mounts the next ones once those have loaded
+                        request.requestHeaders["Accept"]?.startsWith("image/") == true -> pixel()
                         else -> blocked()
                     }
                 }
@@ -92,8 +97,11 @@ internal class SitePages(
                             page.status != null -> reject(IOException("HTTP error ${page.status}"))
                             page.error != null -> reject(IOException(page.error))
                             else -> {
-                                failedAt = null
-                                resolve(json)
+                                val ready = readyAt ?: TimeSource.Monotonic.markNow().also { readyAt = it }
+                                if (reportSeen.get() || ready.elapsedNow() > REPORT_WAIT) {
+                                    failedAt = null
+                                    resolve(json)
+                                }
                             }
                         }
                     }
@@ -121,6 +129,8 @@ internal class SitePages(
     companion object {
         private const val TURNSTILE_HOST = "challenges.cloudflare.com"
 
+        private const val REPORT_PATH = "/api/reader/report"
+
         /** A 1x1 transparent GIF, served for the site's images instead of downloading them. */
         private val PIXEL = Base64.decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", Base64.DEFAULT)
 
@@ -131,6 +141,8 @@ internal class SitePages(
         private val LOAD_GAP = 2.seconds
 
         private val SHOW_AFTER = 5.seconds
+
+        private val REPORT_WAIT = 3.seconds
 
         private val CHECK_WAIT = 30.seconds
 

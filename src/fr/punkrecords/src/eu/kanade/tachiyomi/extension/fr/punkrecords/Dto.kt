@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.fr.punkrecords
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -23,7 +23,7 @@ class MangaItemDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = "/$slug"
         title = this@MangaItemDto.title
-        thumbnail_url = coverUrl?.let { baseUrl + it }
+        thumbnailUrl = coverUrl?.let { baseUrl + it }
     }
 }
 
@@ -49,10 +49,10 @@ class MangaDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = "/$slug"
         title = this@MangaDto.title
-        thumbnail_url = coverFullUrl ?: coverUrl?.let { baseUrl + it }
+        thumbnailUrl = coverFullUrl ?: coverUrl?.let { baseUrl + it }
         author = this@MangaDto.author
         artist = this@MangaDto.artist
-        genre = (genres + tags).distinct().joinToString().ifEmpty { null }
+        genres = (this@MangaDto.genres + tags).distinct()
         description = MarkdownDescription.Builder()
             .description(this@MangaDto.description)
             .altTitles(altTitle?.split(", ").orEmpty())
@@ -69,10 +69,10 @@ class ChapterDto(
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
         url = "/$mangaSlug/$slug"
-        val defaultName = "Chapitre ${number.toString().removeSuffix(".0")}"
+        val defaultName = "Chapitre ${this@ChapterDto.number.toString().removeSuffix(".0")}"
         name = title?.takeIf { it != defaultName }?.let { "$defaultName - $it" } ?: defaultName
-        chapter_number = number
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = this@ChapterDto.number
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.pt.plumacomics
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -25,11 +25,11 @@ class Manga(
 ) {
     fun toSManga(baseUrl: String) = SManga.create().apply {
         title = this@Manga.title
-        thumbnail_url = coverPath.takeUnless(String?::isNullOrBlank)?.let { "$baseUrl/api/cover/${it.trim('/')}" }
+        thumbnailUrl = coverPath.takeUnless(String?::isNullOrBlank)?.let { "$baseUrl/api/cover/${it.trim('/')}" }
         status = when (this@Manga.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         url = id.toString()
         memo = buildJsonObject {
@@ -54,10 +54,10 @@ class Chapter(
     fun toSChapter(): SChapter = SChapter.create().apply {
         name = buildString {
             if (isVipOnly) append("🔒 ")
-            append(title ?: "Capítulo ${number.toInt()}")
+            append(title ?: "Capítulo ${this@Chapter.number.toInt()}")
         }
-        chapter_number = number
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = this@Chapter.number
+        dateUpload = Instant.tryParse(publishedAt)
         url = id.toString()
     }
 }

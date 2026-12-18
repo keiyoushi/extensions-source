@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.es.hmanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -24,7 +24,7 @@ abstract class HManga : KeiSource() {
     private val apiUrl get() = "$baseUrl/wp-json"
 
     // Views over the last week, as in the site's "Mas Popular" box
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$apiUrl/wordpress-popular-posts/v1/popular-posts".toHttpUrl().newBuilder()
             .addQueryParameter("range", "last7days")
             .addQueryParameter("limit", PAGE_SIZE.toString())
@@ -35,7 +35,7 @@ abstract class HManga : KeiSource() {
         return MangasPage(posts.map { it.toSManga() }, posts.size == PAGE_SIZE)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getPosts(page) {}
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getPosts(page) {}
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val tags = filters.firstInstanceOrNull<TagFilter>()
@@ -93,7 +93,7 @@ abstract class HManga : KeiSource() {
 
     private fun HttpUrl.isSite() = host.removePrefix("www.") == baseUrl.toHttpUrl().host
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

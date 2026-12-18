@@ -1,20 +1,18 @@
 package eu.kanade.tachiyomi.extension.fr.banchanscan
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -24,7 +22,7 @@ abstract class BanchanScan : KeiSource() {
 
     override val supportsFilterFetching = true
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val data = homeData()
         val viewCounts = data.dailyTopViews.associate { it.webtoonId to it.toIntOrZero() }
         val sorted = data.webtoons
@@ -36,7 +34,7 @@ abstract class BanchanScan : KeiSource() {
         return sorted.toMangasPage(page)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val offset = (page - 1) * PAGE_SIZE
         val chapters = client.get(
             "$baseUrl/api/data/chapters?select=$CHAPTER_FIELDS" +
@@ -85,11 +83,11 @@ abstract class BanchanScan : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter): String {
         val mangaSlug = chapter.memo["mangaSlug"]?.stringOrNull.orEmpty()
-        val chapterNumber = chapter.chapter_number.toString().removeSuffix(".0")
+        val chapterNumber = chapter.chapterNumber.toString().removeSuffix(".0")
         return "$baseUrl/webtoon/$mangaSlug/chapitre_$chapterNumber"
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -98,15 +96,10 @@ abstract class BanchanScan : KeiSource() {
         val webtoonId = manga.url
         val slug = manga.title.toSlug()
 
-        return coroutineScope {
-            val detailsDeferred = if (fetchDetails) async { fetchWebtoonDetails(webtoonId) } else null
-            val chaptersDeferred = if (fetchChapters) async { fetchChapterList(webtoonId, slug) } else null
-
-            SMangaUpdate(
-                detailsDeferred?.await()?.toSManga() ?: manga,
-                chaptersDeferred?.await() ?: chapters,
-            )
-        }
+        return SMangaUpdate(
+            manga = { if (fetchDetails) fetchWebtoonDetails(webtoonId).toSManga() else manga },
+            chapters = { if (fetchChapters) fetchChapterList(webtoonId, slug) else chapters },
+        )
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

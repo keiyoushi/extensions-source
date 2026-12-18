@@ -2,32 +2,31 @@ package eu.kanade.tachiyomi.extension.id.siimanga
 
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 import kotlin.time.Clock
@@ -48,9 +47,9 @@ abstract class Siikomik :
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::resignExpiredImage)
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("popular")))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("popular")))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("latest")))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("latest")))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = apiUrl.newBuilder().apply {
@@ -73,30 +72,37 @@ abstract class Siikomik :
         val segments = url.pathSegments.filter(String::isNotEmpty)
         if (segments.size !in 2..3 || segments[0] != "komik") return null
         val manga = SManga.create().apply { this.url = mangaPath(segments[1]) }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val path = manga.path
         val comicUrl = comicUrl(path.slug())
         val page = getMangaUrl(manga)
-        val detailsDeferred = if (fetchDetails) async { client.get(comicUrl, Fetch.XHR.from(page)).parseAs<ComicDto>() } else null
-        val chaptersDeferred = if (fetchChapters) {
-            async {
-                client.get(comicUrl.newBuilder().addPathSegment("chapters").build(), Fetch.XHR.from(page))
-                    .parseAs<ChapterListDto>().items
-                    .filter { showLocked || !it.isLocked }
-                    .map { it.toSChapter(path) }
-            }
-        } else {
-            null
-        }
-        SMangaUpdate(detailsDeferred?.await()?.applyTo(manga, baseUrl) ?: manga, chaptersDeferred?.await() ?: chapters)
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    client.get(comicUrl, Fetch.XHR.from(page)).parseAs<ComicDto>().applyTo(manga, baseUrl)
+                } else {
+                    manga
+                }
+            },
+            chapters = {
+                if (fetchChapters) {
+                    client.get(comicUrl.newBuilder().addPathSegment("chapters").build(), Fetch.XHR.from(page))
+                        .parseAs<ChapterListDto>().items
+                        .filter { showLocked || !it.isLocked }
+                        .map { it.toSChapter(path) }
+                } else {
+                    chapters
+                }
+            },
+        )
     }
 
     override fun getMangaUrl(manga: SManga): String = baseUrl.toHttpUrl().resolve(manga.path)!!.toString()
@@ -162,7 +168,14 @@ abstract class Siikomik :
     }
 
     private fun apiCall(url: HttpUrl): Response {
-        val response = client.newCall(GET(url, headers).newBuilder().fetch(Fetch.XHR).build()).execute()
+        val response = client.newCall(
+            Request.Builder()
+                .url(url)
+                .headers(headers)
+                .cacheControl(DEFAULT_CACHE_CONTROL)
+                .fetch(Fetch.XHR)
+                .build(),
+        ).execute()
         if (!response.isSuccessful) {
             response.close()
             throw HttpException(response.code)

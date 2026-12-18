@@ -39,6 +39,16 @@ const val TURNSTILE_AREA = "div:has(> input[name=\"cf-turnstile-response\"])"
  * By default the page sees the reduced Chrome user agent of the installed WebView's own version,
  * so the claimed browser matches the engine. Turnstile tokens aren't tied to a user agent, so
  * the token can still be sent with a source's own User-Agent. Pass [userAgent] to override.
+ *
+ * The widget renders on a local page with [url] as its origin; [url] itself is never fetched. [action] and [cData]
+ * go to the widget as Turnstile's `action` and `cData`. [timeout] counts down while the overlay is shown. Fails with
+ * a plain [Exception]: `Captcha cancelled` when the user dismisses the overlay or taps outside the widget, its screen
+ * goes away or it can't be shown; `Captcha Failed! <reason> (code: <code>)` on a Turnstile error or timeout, an
+ * expired token or a script that didn't load.
+ *
+ * @throws IllegalStateException when the challenge needs interaction and the app isn't in the foreground.
+ * @throws WebViewTimeoutException when [timeout] elapses first.
+ * @throws RenderProcessGoneException when the render process crashes or is killed.
  */
 suspend fun getTurnstileToken(
     url: String,
@@ -206,6 +216,7 @@ internal class CaptchaOverlayDialog(
     // Hidden but still attached: a WebView that was ever attached stops running once it leaves a visible window
     private var parked = false
     private var unwaitScreen: (() -> Unit)? = null
+    private var unfollow: (() -> Unit)? = null
 
     private fun runOnMain(block: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) block() else mainHandler.post(block)
@@ -269,6 +280,18 @@ internal class CaptchaOverlayDialog(
         }
     }
 
+    // Hidden, it moves to each screen the user opens over it: in a window that isn't drawn the page stops running
+    private fun followFront(app: Application): () -> Unit = app.onNextResumed { activity ->
+        unfollow = null
+        if (activity === shownOn) {
+            unfollow = followFront(app)
+            return@onNextResumed
+        }
+        val area = placed
+        dismiss()
+        open(activity, area, hidden = true)
+    }
+
     // The whole WebView, or a box of the area's size in the middle of the screen with the WebView moved under it, at
     // the size the area was measured at: off-screen, or the window's while the whole WebView is shown
     private fun place(area: Rect?) {
@@ -301,6 +324,8 @@ internal class CaptchaOverlayDialog(
 
     private fun park(hidden: Boolean) {
         parked = hidden
+        unfollow?.invoke()
+        unfollow = if (hidden) shownOn?.application?.let(::followFront) else null
         val window = dialog?.window ?: return
         val flags = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         if (hidden) {
@@ -318,6 +343,8 @@ internal class CaptchaOverlayDialog(
     fun dismiss() = runOnMain {
         unwaitScreen?.invoke()
         unwaitScreen = null
+        unfollow?.invoke()
+        unfollow = null
         val d = dialog ?: return@runOnMain
         dialog = null
         shownOn = null

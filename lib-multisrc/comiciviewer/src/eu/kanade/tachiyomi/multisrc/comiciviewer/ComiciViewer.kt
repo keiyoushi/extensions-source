@@ -4,22 +4,20 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.boolean
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -41,7 +39,7 @@ abstract class ComiciViewer :
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(ImageInterceptor())
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val result = client.get("$baseUrl$RANKING_PATH", rscHeaders, Fetch.XHR).extractNextJs<RankingResponse> {
             it is JsonObject && (it["className"] as? JsonPrimitive)?.content == "series-list mode-ranking"
         }
@@ -50,7 +48,7 @@ abstract class ComiciViewer :
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int) = client.get("$baseUrl/series/list/up/$page", Fetch.DOCUMENT).toMangasPage()
+    override suspend fun getLatestMangaList(page: Int) = client.get("$baseUrl/series/list/up/$page", Fetch.DOCUMENT).toMangasPage()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -69,7 +67,7 @@ abstract class ComiciViewer :
         val path = filters.firstInstance<CategoryFilter>().value
 
         if (path == RANKING_PATH) {
-            return getPopularManga(page)
+            return getPopularMangaList(page)
         }
 
         return client.get("$baseUrl$path/$page", Fetch.DOCUMENT).toMangasPage()
@@ -81,7 +79,7 @@ abstract class ComiciViewer :
             SManga.create().apply {
                 url = it.selectFirst("a.series-list-item-link")!!.absUrl("href").toHttpUrl().seriesHash()
                 title = it.selectFirst("div.series-list-item-h span[data-e2e=sliTitle]")!!.text()
-                thumbnail_url = it.selectFirst("img.series-list-item-img")?.absUrl("src")
+                thumbnailUrl = it.selectFirst("img.series-list-item-img")?.absUrl("src")
             }
         }
 
@@ -98,40 +96,34 @@ abstract class ComiciViewer :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/series/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val hash = manga.url.substringAfter("/series/") // for old url compatibility
-        val seriesAsync = async {
-            client.get(seriesApiUrl("episodes", hash), Fetch.XHR, CacheControl.FORCE_NETWORK)
-                .parseAs<ApiResponse>().series
-        }
-        val accessAsync = async {
-            client.get(seriesApiUrl("series/access", hash), Fetch.XHR, CacheControl.FORCE_NETWORK)
-                .parseAs<AccessApiResponse>().seriesAccess.episodeAccesses.associateBy { it.episodeId }
-        }
+        val series = client.get(seriesApiUrl("episodes", hash), Fetch.XHR, CacheControl.FORCE_NETWORK)
+            .parseAs<ApiResponse>().series
 
-        val series = seriesAsync.await()
-        val accesses = accessAsync.await()
-        val showLocked = preferences.getBoolean(SHOW_LOCKED_PREF_KEY, true)
-        val showCampaignLocked = preferences.getBoolean(SHOW_CAMPAIGN_LOCKED_PREF_KEY, true)
-        val chapterList = series.episodes.mapNotNull {
-            val access = accesses[it.id]
-            val isVisible = when {
-                access == null || !access.isLocked -> true
-                access.needsLogin -> showCampaignLocked
-                else -> showLocked
-            }
+        return SMangaUpdate(
+            manga = { series.summary.toSManga() },
+            chapters = {
+                val accesses = client.get(seriesApiUrl("series/access", hash), Fetch.XHR, CacheControl.FORCE_NETWORK)
+                    .parseAs<AccessApiResponse>().seriesAccess.episodeAccesses.associateBy { it.episodeId }
+                val showLocked = preferences.getBoolean(SHOW_LOCKED_PREF_KEY, true)
+                val showCampaignLocked = preferences.getBoolean(SHOW_CAMPAIGN_LOCKED_PREF_KEY, true)
+                series.episodes.mapNotNull {
+                    val access = accesses[it.id]
+                    val isVisible = when {
+                        access == null || !access.isLocked -> true
+                        access.needsLogin -> showCampaignLocked
+                        else -> showLocked
+                    }
 
-            it.toSChapter(access).takeIf { isVisible }
-        }.reversed()
-
-        SMangaUpdate(
-            series.summary.toSManga(),
-            chapterList,
+                    it.toSChapter(access).takeIf { isVisible }
+                }.reversed()
+            },
         )
     }
 

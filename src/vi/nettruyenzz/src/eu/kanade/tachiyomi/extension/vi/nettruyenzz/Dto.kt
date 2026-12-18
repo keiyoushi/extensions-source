@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.vi.nettruyenzz
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.ZonedDateTime
@@ -22,7 +22,7 @@ class ChapterDto(
     fun toSChapter(seriesSlug: String) = SChapter.create().apply {
         url = "/$seriesSlug/$slug"
         name = this@ChapterDto.name?.ifEmpty { null } ?: "Chapter ${chapterIndex.removeSuffix(".00")}"
-        date_upload = parseRelativeDate(updatedAtHuman)
+        dateUpload = parseRelativeDate(updatedAtHuman)
     }
 }
 

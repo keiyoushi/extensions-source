@@ -299,6 +299,48 @@ class BrowserHeadersTest {
         assertEquals(firefox.indexOf("Referer") - 1, firefox.indexOf("Sec-Fetch-Storage-Access"))
     }
 
+    // As Chrome 155 and Firefox 156 send an <audio> element's load over HTTP/2
+    @Test
+    fun media() {
+        val sent = { ua: String ->
+            val request = builder("https://cdn.b.test/1.m4a", referer = "https://a.test/series/1", ua = ua).fetch(Fetch.MEDIA)
+                .tag(TransportProtocol::class.java, TransportProtocol(Protocol.HTTP_2)).build()
+            intercept(request, wireOrder = true, compression = true)
+        }
+        val chrome = sent(chromeUa)
+        assertEquals(
+            listOf(
+                "Sec-CH-UA-Platform", "User-Agent", "Sec-CH-UA", "Sec-CH-UA-Mobile", "Accept", "Sec-Fetch-Site", "Sec-Fetch-Mode",
+                "Sec-Fetch-Dest", "Sec-Fetch-Storage-Access", "Referer", "Accept-Encoding", "Accept-Language", "Range", "Priority",
+            ),
+            chrome.headers.map { it.first },
+        )
+        assertEquals("*/*", chrome.header("Accept"))
+        assertEquals("audio", chrome.header("Sec-Fetch-Dest"))
+        assertEquals("no-cors", chrome.header("Sec-Fetch-Mode"))
+        assertEquals("active", chrome.header("Sec-Fetch-Storage-Access"))
+        assertEquals("identity", chrome.header("Accept-Encoding"))
+        assertEquals("bytes=0-", chrome.header("Range"))
+        assertEquals("i", chrome.header("Priority"))
+        val firefox = sent(firefoxUa)
+        assertEquals(
+            listOf(
+                "User-Agent", "Accept", "Accept-Language", "Range", "Sec-Fetch-Storage-Access", "Referer", "Sec-Fetch-Dest",
+                "Sec-Fetch-Mode", "Sec-Fetch-Site", "Accept-Encoding", "Priority", "te",
+            ),
+            firefox.headers.map { it.first },
+        )
+        assertEquals("audio/webm,audio/ogg,audio/wav,audio/*;q=0.9,application/ogg;q=0.7,video/*;q=0.6,*/*;q=0.5", firefox.header("Accept"))
+        assertEquals("identity", firefox.header("Accept-Encoding"))
+        assertEquals("u=4", firefox.header("Priority"))
+    }
+
+    @Test
+    fun mediaKeepsTheAppsRange() {
+        val sent = intercept(builder("https://cdn.b.test/1.m4a").header("Range", "bytes=100-").fetch(Fetch.MEDIA).build())
+        assertEquals("bytes=100-", sent.header("Range"))
+    }
+
     @Test
     fun ipv6Origin() {
         val sent = intercept(builder("http://[::1]:8080/api", referer = "http://[::1]:8080/").fetch(Fetch.XHR).post(json()).build())

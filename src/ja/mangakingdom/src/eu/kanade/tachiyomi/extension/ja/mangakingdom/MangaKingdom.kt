@@ -5,17 +5,17 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.network.head
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
@@ -57,13 +57,13 @@ abstract class MangaKingdom :
         }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/rank/", desktopHeaders, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(".book-list-ranking .book-list--item").map(::mangaFromElement)
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/search/new/".toHttpUrl().newBuilder()
             .addQueryParameter("search_option[category]", "0")
             .addQueryParameter("search_option[new]", "0")
@@ -140,64 +140,66 @@ abstract class MangaKingdom :
     private fun mangaFromElement(element: Element): SManga = SManga.create().apply {
         url = element.absUrl("href").toHttpUrl().pathSegments[1]
         title = element.selectFirst(".book-list--title")!!.text()
-        thumbnail_url = element.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("img")?.absUrl("src")
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/title/${manga.url}/pv"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), desktopHeaders, Fetch.DOCUMENT).asJsoup()
         val bookTitle = document.selectFirst("h1.book-info--title span[itemprop=name]")!!.text()
         val details = SManga.create().apply {
             title = bookTitle
             author = document.selectFirst(".book-info--detail dt:contains(著者・作者) + dd")?.select("a")?.joinToString { it.ownText() }
             description = document.selectFirst(".book-info--desc p[itemprop=description]")?.textOrNull()
-            genre = document.selectFirst(".book-info--detail dt:contains(ジャンル) + dd")?.select("a")?.joinToString { it.text() }
+            genres = document.selectFirst(".book-info--detail dt:contains(ジャンル) + dd")?.select("a")?.map { it.text() }.orEmpty()
             val completed = document.selectFirst(".book-info--detail dt:contains(配信) + dd")?.textOrNull()?.contains("完結") == true
-            status = if (completed) SManga.COMPLETED else SManga.ONGOING
-            thumbnail_url = document.selectFirst("img.book-info--img")?.absUrl("src")
+            status = if (completed) SManga.Status.COMPLETED else SManga.Status.ONGOING
+            thumbnailUrl = document.selectFirst("img.book-info--img")?.absUrl("src")
         }
 
-        if (!fetchChapters) return@coroutineScope SMangaUpdate(details, chapters)
+        if (!fetchChapters) return SMangaUpdate(details, chapters)
 
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
         val lastPage = document.select(".paging__title .paging--item").maxOfOrNull { it.text().toInt() } ?: 1
-        val otherPages = (2..lastPage).map { page ->
-            async { client.get("$baseUrl/title/${manga.url}/pv/$page", desktopHeaders, Fetch.DOCUMENT).asJsoup() }
-        }
-
-        val chapterList = (listOf(document) + otherPages.awaitAll()).flatMap {
-            it.select("ul.book-chapter li.book-chapter--target").mapNotNull {
-                val btn = it.selectFirst(".x-invoke-viewer--btn__selector")
-                val isSample = btn?.hasClass("book-chapter--btn__sample") == true
-                val isLocked = btn == null || isSample
-
-                if (hideLocked && isLocked) return@mapNotNull null
-                val prefix = when {
-                    isSample -> "🔒 (Preview) "
-                    isLocked -> "🔒 "
-                    else -> ""
+        return SMangaUpdate(
+            manga = details,
+            chapters = {
+                val otherPages = coroutineScope {
+                    (2..lastPage).map { page ->
+                        async { client.get("$baseUrl/title/${manga.url}/pv/$page", desktopHeaders, Fetch.DOCUMENT).asJsoup() }
+                    }.awaitAll()
                 }
 
-                SChapter.create().apply {
-                    url = it.selectFirst(".book-chapter--item")!!.attr("chapter-exid")
-                    name = prefix + it.selectFirst(".book-chapter--title a")!!.text().replace(bookTitle, "").trim()
-                    memo = buildJsonObject {
-                        put("book", manga.url)
-                        put("readType", btn?.attr("data-chapter-readtype") ?: "0")
+                (listOf(document) + otherPages).flatMap {
+                    it.select("ul.book-chapter li.book-chapter--target").mapNotNull {
+                        val btn = it.selectFirst(".x-invoke-viewer--btn__selector")
+                        val isSample = btn?.hasClass("book-chapter--btn__sample") == true
+                        val isLocked = btn == null || isSample
+
+                        if (hideLocked && isLocked) return@mapNotNull null
+                        val prefix = when {
+                            isSample -> "🔒 (Preview) "
+                            isLocked -> "🔒 "
+                            else -> ""
+                        }
+
+                        SChapter.create().apply {
+                            url = it.selectFirst(".book-chapter--item")!!.attr("chapter-exid")
+                            name = prefix + it.selectFirst(".book-chapter--title a")!!.text().replace(bookTitle, "").trim()
+                            memo = buildJsonObject {
+                                put("book", manga.url)
+                                put("readType", btn?.attr("data-chapter-readtype") ?: "0")
+                            }
+                        }
                     }
-                }
-            }
-        }
-
-        SMangaUpdate(
-            details,
-            chapterList.sortedByDescending { it.url.toInt() },
+                }.sortedByDescending { it.url.toInt() }
+            },
         )
     }
 

@@ -8,23 +8,21 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.head
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getLocalStorage
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonString
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
@@ -178,9 +176,9 @@ abstract class LibGroup :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/ru/manga${manga.url}"
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangasPage(client.get("$apiDomain/api/latest-updates?page=$page", Fetch.XHR))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangasPage(client.get("$apiDomain/api/latest-updates?page=$page", Fetch.XHR))
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$apiDomain/api/manga".toHttpUrl().newBuilder()
             .addQueryParameter("site_id[]", siteId.toString())
             .addQueryParameter("page", page.toString())
@@ -196,19 +194,19 @@ abstract class LibGroup :
         return MangasPage(emptyList(), false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         // throw exception if old url
         if (!manga.url.contains("--")) throw Exception(urlChangedError(name))
 
-        val details = async { if (fetchDetails) fetchMangaDetails(manga) else manga }
-        val chapterList = async { if (fetchChapters) fetchChapterList(manga) else chapters }
-
-        SMangaUpdate(details.await(), chapterList.await())
+        return SMangaUpdate(
+            manga = { if (fetchDetails) fetchMangaDetails(manga) else manga },
+            chapters = { if (fetchChapters) fetchChapterList(manga) else chapters },
+        )
     }
 
     private suspend fun fetchMangaDetails(manga: SManga): SManga {
@@ -548,8 +546,8 @@ abstract class LibGroup :
         val domainApiPref = ListPreference(screen.context).apply {
             key = API_DOMAIN_PREF
             title = API_DOMAIN_TITLE
-            entries = arrayOf("Основной (api.cdnlibs.org)", "Резервный (api2.mangalib.me)", "Резервный (hapi.hentaicdn.org)", "Резервный (api.imglib.info)")
-            entryValues = arrayOf(API_DOMAIN_DEFAULT, "https://api2.mangalib.me", "https://hapi.hentaicdn.org", "https://api.imglib.info")
+            entries = arrayOf("Основной (api.cdnlibs.org)", "Резервный (api.mangalib.me)", "Резервный (api.cdnrulib.link)", "Резервный (api2.mangalib.me)", "Резервный (hapi.hentaicdn.org)", "Резервный (api.imglib.info)")
+            entryValues = arrayOf(API_DOMAIN_DEFAULT, "https://api.mangalib.me", "https://api.cdnrulib.link", "https://api2.mangalib.me", "https://hapi.hentaicdn.org", "https://api.imglib.info")
             summary = "%s" +
                 "\n\nВыбор домена API, используемого для работы приложения." +
                 "\n\nПо умолчанию «Официальное приложение»" +

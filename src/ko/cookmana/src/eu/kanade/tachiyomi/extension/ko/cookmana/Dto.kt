@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ko.cookmana
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -26,9 +26,9 @@ class ListItemDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = "/episode/${this@ListItemDto.id}"
         title = this@ListItemDto.title
-        thumbnail_url = this@ListItemDto.src.toAbsoluteUrl()
+        thumbnailUrl = this@ListItemDto.src.toAbsoluteUrl()
         author = this@ListItemDto.author
-        genre = this@ListItemDto.tags.toGenres()
+        genres = this@ListItemDto.tags.toGenres()
     }
 }
 
@@ -53,9 +53,9 @@ class SearchItemDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = "/episode/${this@SearchItemDto.id}"
         title = this@SearchItemDto.title
-        thumbnail_url = "$COVER_HOST/data/toon_category/${this@SearchItemDto.id}.webp"
+        thumbnailUrl = "$COVER_HOST/data/toon_category/${this@SearchItemDto.id}.webp"
         author = this@SearchItemDto.author
-        genre = this@SearchItemDto.tags.toGenres()
+        genres = this@SearchItemDto.tags.toGenres()
     }
 }
 
@@ -77,7 +77,7 @@ class EpisodeItemDto(
         val normalized = Normalizer.normalize(this@EpisodeItemDto.title, Normalizer.Form.NFC)
         val parent = Normalizer.normalize(parentTitle, Normalizer.Form.NFC)
         name = normalized.removePrefix("$parent ").removePrefix(parent)
-        date_upload = DATE_FORMAT.tryParseDateTime(this@EpisodeItemDto.datetime, SEOUL)
+        dateUpload = DATE_FORMAT.tryParseDateTime(this@EpisodeItemDto.datetime, SEOUL)
     }
 }
 
@@ -99,4 +99,4 @@ private val SEOUL = ZoneId.of("Asia/Seoul")
 
 fun String?.toAbsoluteUrl(): String? = this?.let { if (it.startsWith("//")) "https:$it" else it }
 
-private fun String?.toGenres(): String? = this?.split(",")?.joinToString { it.trim() }?.ifEmpty { null }
+private fun String?.toGenres(): List<String> = this?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()

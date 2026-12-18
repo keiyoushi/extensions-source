@@ -6,25 +6,33 @@ plugins {
 
 keiyoushi {
     name = "Comix"
-    versionCode = 65
+    versionCode = 70
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "en"
         baseUrl {
             mirrors(
-                "https://comix.to",
+                "https://comix.li",
                 "https://comix.ws",
+                "https://comix.st",
             )
         }
     }
 
     deeplink {
-        host("comix.to")
-        host("www.comix.to")
+        host("comix.li")
+        host("www.comix.li")
         host("comix.ws")
         host("www.comix.ws")
+        host("comix.st")
+        host("www.comix.st")
+        host("comix.to")
+        host("www.comix.to")
         path("/title/..*")
     }
+}
+
+dependencies {
+    implementation(project(":lib:cronet"))
 }

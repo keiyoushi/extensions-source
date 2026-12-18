@@ -1,7 +1,9 @@
 package eu.kanade.tachiyomi.extension.ar.mangatek
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -11,17 +13,52 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlin.time.Instant
 
 @Serializable
-class MangaDto(
-    val manga: MangaData,
+class ApiResponse<T>(
+    val data: T,
+)
+
+@Serializable
+class MangaListData(
+    private val mangas: List<ListManga>,
+    private val pagination: Pagination,
+) {
+    fun toMangasPage() = MangasPage(mangas.map { it.toSManga() }, pagination.page < pagination.totalPages)
+}
+
+@Serializable
+class ListManga(
+    private val title: String,
+    private val slug: String,
+    @SerialName("cover_image")
+    private val cover: String?,
+) {
+    fun toSManga() = SManga.create().apply {
+        url = "/manga/$slug"
+        title = this@ListManga.title
+        thumbnailUrl = cover
+    }
+}
+
+@Serializable
+class Pagination(
+    val page: Int,
+    val totalPages: Int,
 )
 
 @Serializable
 class MangaData(
     private val title: String,
+    @SerialName("alternative_titles")
+    private val alternativeTitles: String?,
+    @SerialName("title_ar")
+    private val titleAr: String?,
     private val description: String,
     @SerialName("cover_image")
     private val cover: String,
     private val status: String,
+    private val type: String?,
+    @SerialName("publication_year")
+    private val year: Int?,
     @SerialName("Tags")
     private val tags: List<Tag>,
     private val author: String,
@@ -32,15 +69,23 @@ class MangaData(
     fun toSManga(url: String) = SManga.create().apply {
         this.url = url
         title = this@MangaData.title
-        description = this@MangaData.description
-        genre = tags.joinToString { it.name }
-        thumbnail_url = cover
+        description = MarkdownDescription.Builder()
+            .info(year?.toString(), type?.replaceFirstChar(Char::uppercaseChar))
+            .description(this@MangaData.description)
+            .altTitles(
+                (listOfNotNull(titleAr) + alternativeTitles.orEmpty().split('|'))
+                    .map(String::trim)
+                    .filter { it.isNotEmpty() && it != this@MangaData.title },
+            )
+            .build()
+        genres = tags.map { it.name }
+        thumbnailUrl = cover
         status = when (this@MangaData.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled", "dropped" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled", "dropped" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         author = this@MangaData.author.takeUnless {
             it.isEmpty() || it.equals("unknown", true)
@@ -58,10 +103,10 @@ class Chapter(
     private val isAI: Int,
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        val title = this@Chapter.title?.takeIf { it.isNotEmpty() } ?: "Chapter $chapterNumber"
+        val title = this@Chapter.title?.takeIf { it.isNotEmpty() } ?: "Chapter ${this@Chapter.chapterNumber}"
         name = if (isAI == 1) "$title (مترجم)" else title
-        url = "/reader/$mangaSlug/$chapterNumber"
-        date_upload = Instant.tryParse(createdAt)
+        url = "/reader/$mangaSlug/${this@Chapter.chapterNumber}"
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

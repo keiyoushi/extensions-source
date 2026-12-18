@@ -1,11 +1,11 @@
 package eu.kanade.tachiyomi.extension.zh.baozimhorg
 
 import eu.kanade.tachiyomi.multisrc.goda.GoDa
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.parseAs
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.th.mangathnet
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
@@ -28,9 +28,9 @@ abstract class MangaThNet : KeiSource() {
     private val rscHeaders: Headers
         get() = headersBuilder().set("RSC", "1").build()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getLibrary(sort = "popular")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getLibrary(sort = "popular")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getLibrary(sort = "updated")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getLibrary(sort = "updated")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = getLibrary(
         type = filters.firstInstanceOrNull<TypeFilter>()?.selected,
@@ -87,11 +87,11 @@ abstract class MangaThNet : KeiSource() {
             else -> return null
         }
         val manga = SManga.create().apply { this.url = path }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // The series page has the details and every chapter
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

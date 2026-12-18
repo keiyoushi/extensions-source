@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.en.inkora
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -26,7 +26,7 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = id
         title = this@MangaDto.title
-        thumbnail_url = image
+        thumbnailUrl = image
     }
 }
 
@@ -56,25 +56,23 @@ class InfoDto(
     fun toSManga() = SManga.create().apply {
         url = id
         title = this@InfoDto.title
-        thumbnail_url = image
+        thumbnailUrl = image
         author = authors.joinToString().ifEmpty { null }
         artist = artists.joinToString().ifEmpty { null }
-        genre = (listOfNotNull(type) + genres.map { it.replace('_', ' ').replaceFirstChar(Char::uppercase) })
+        genres = (listOfNotNull(type) + this@InfoDto.genres.map { it.replace('_', ' ').replaceFirstChar(Char::uppercase) })
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
         status = when (this@InfoDto.status) {
-            "releasing", "ongoing" -> SManga.ONGOING
-            "finished", "completed" -> SManga.COMPLETED
-            "on_hiatus", "hiatus" -> SManga.ON_HIATUS
-            "discontinued", "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "releasing", "ongoing" -> SManga.Status.ONGOING
+            "finished", "completed" -> SManga.Status.COMPLETED
+            "on_hiatus", "hiatus" -> SManga.Status.ON_HIATUS
+            "discontinued", "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(rating, votes = ratingCount)
+            .rating(this@InfoDto.rating, votes = ratingCount)
             .info(year?.toString())
             .description(this@InfoDto.description)
-            .altTitles(altTitles.filter { it != this@InfoDto.title })
+            .altTitles(this@InfoDto.altTitles.filter { it != this@InfoDto.title })
             .build()
     }
 
@@ -96,10 +94,10 @@ class ChapterDto(
 ) {
     fun toSChapter(mangaId: String) = SChapter.create().apply {
         url = "$mangaId/$id"
-        name = title?.takeIf { it.isNotBlank() } ?: "Chapter ${chapterNumber.toString().removeSuffix(".0")}"
-        chapter_number = chapterNumber ?: -1f
-        date_upload = Instant.tryParse(releaseDate)
-        scanlator = scanGroup?.name
+        name = title?.takeIf { it.isNotBlank() } ?: "Chapter ${this@ChapterDto.chapterNumber.toString().removeSuffix(".0")}"
+        chapterNumber = this@ChapterDto.chapterNumber ?: -1f
+        dateUpload = Instant.tryParse(releaseDate)
+        scanlators = listOfNotNull(scanGroup?.name)
     }
 }
 

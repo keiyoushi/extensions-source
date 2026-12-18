@@ -6,16 +6,18 @@ plugins {
 
 keiyoushi {
     name = "Blossom Scans"
-    versionCode = 2
+    theme = "blossomscans"
+    versionCode = 3
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     source {
-        baseUrl = "https://blossom-scans.com"
+        baseUrl = "https://blossom-scans.fr"
         lang = "fr"
     }
 
     deeplink {
+        host("blossom-scans.fr")
+        host("www.blossom-scans.fr")
         path("/serie/..*")
     }
 }

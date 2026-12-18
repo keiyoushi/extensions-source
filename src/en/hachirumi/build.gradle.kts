@@ -8,7 +8,6 @@ keiyoushi {
     name = "Hachirumi"
     versionCode = 0
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "guya"
 
     source {

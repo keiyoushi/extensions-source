@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.fokascans
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
@@ -33,17 +33,17 @@ class EntryDto(
     fun toSManga() = SManga.create().apply {
         url = this@EntryDto.url
         title = this@EntryDto.title
-        thumbnail_url = cover
-        genre = tags.joinToString().ifEmpty { null }
+        thumbnailUrl = cover
+        genres = tags
         description = MarkdownDescription.Builder()
             .description(synopsis)
-            .altTitles(altTitles)
+            .altTitles(this@EntryDto.altTitles)
             .build()
         status = this@EntryDto.status.orEmpty().lowercase().let {
             when {
-                "emisión" in it -> SManga.ONGOING
-                "finalizado" in it -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "emisión" in it -> SManga.Status.ONGOING
+                "finalizado" in it -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
         }
     }
@@ -53,8 +53,8 @@ class EntryDto(
         SChapter.create().apply {
             url = "${this@EntryDto.url}/${chapter.id}"
             name = if (type == "sbs") chapter.title!! else chapter.name
-            chapter.number?.toFloatOrNull()?.let { chapter_number = it }
-            date_upload = DateTimeFormatter.ISO_LOCAL_DATE.tryParseDate(chapter.releasedAt)
+            chapter.number?.toFloatOrNull()?.let { chapterNumber = it }
+            dateUpload = DateTimeFormatter.ISO_LOCAL_DATE.tryParseDate(chapter.releasedAt)
         }
     }
 

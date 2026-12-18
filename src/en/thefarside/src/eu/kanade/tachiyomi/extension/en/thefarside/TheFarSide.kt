@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.thefarside
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -30,9 +30,9 @@ abstract class TheFarSide : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(CaptionInterceptor())
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(sections, false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(sections, false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = MangasPage(sections.filter { it.title.contains(query, ignoreCase = true) }, false)
 
@@ -43,7 +43,7 @@ abstract class TheFarSide : KeiSource() {
         return sections.firstOrNull { it.url == "/$section" }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -54,7 +54,7 @@ abstract class TheFarSide : KeiSource() {
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst("main p.lead"))
                 .build()
-            thumbnail_url = document.selectFirst("main img[data-src]")?.absUrl("data-src")
+            thumbnailUrl = document.selectFirst("main img[data-src]")?.absUrl("data-src")
                 ?: document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
         }
 
@@ -104,9 +104,9 @@ abstract class TheFarSide : KeiSource() {
             chapters += SChapter.create().apply {
                 url = day.format(dayPathFormat)
                 this.name = name
-                date_upload = day.atStartOfDay(zone).toInstant().toEpochMilli()
+                dateUpload = day.atStartOfDay(zone).toInstant().toEpochMilli()
                 // Below 1, so that the days don't read as chapter numbers with missing chapters before them
-                chapter_number = day.toEpochDay() / 100_000f
+                chapterNumber = day.toEpochDay() / 100_000f
             }
             document = document.selectFirst("a.tfs-button:contains(Previous Day)")
                 ?.let { client.get(it.absUrl("href"), Fetch.DOCUMENT).asJsoup() }
@@ -120,7 +120,7 @@ abstract class TheFarSide : KeiSource() {
             SChapter.create().apply {
                 url = slide.attr("data-path")
                 name = url.substringAfterLast('/').split('-').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
-                date_upload = postDateFormat.tryParseDate(slide.selectFirst(".tfs-comic-new__meta > span")?.ownText(), zone)
+                dateUpload = postDateFormat.tryParseDate(slide.selectFirst(".tfs-comic-new__meta > span")?.ownText(), zone)
             }
         }.reversed()
     }

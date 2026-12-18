@@ -8,7 +8,6 @@ keiyoushi {
     name = "Tapas"
     versionCode = 6
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "en"

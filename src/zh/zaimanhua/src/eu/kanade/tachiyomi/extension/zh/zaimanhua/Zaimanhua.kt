@@ -6,22 +6,21 @@ import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
-import eu.kanade.tachiyomi.network.GET
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.md5
@@ -132,11 +131,12 @@ abstract class Zaimanhua :
         if (payload.expirationTime * 1000 < System.currentTimeMillis()) return false
 
         val response = client.newCall(
-            GET(
-                "$accountApiUrl/userInfo/get",
-                headersBuilder().setToken(token).build(),
-                cache = USE_CACHE,
-            ).newBuilder().fetch(Fetch.XHR).build(),
+            Request.Builder()
+                .url("$accountApiUrl/userInfo/get")
+                .headers(headersBuilder().setToken(token).build())
+                .cacheControl(USE_CACHE)
+                .fetch(Fetch.XHR)
+                .build(),
         ).execute().parseAs<SimpleResponseDto>()
         return response.errno == 0
     }
@@ -148,11 +148,12 @@ abstract class Zaimanhua :
         val formBody: RequestBody = FormBody.Builder().addEncoded("username", username)
             .addEncoded("passwd", passwordEncoded).build()
         val response = client.newCall(
-            POST(
-                "$accountApiUrl/login/passwd",
-                headers,
-                formBody,
-            ).newBuilder().fetch(Fetch.XHR).build(),
+            Request.Builder()
+                .url("$accountApiUrl/login/passwd")
+                .headers(headers)
+                .post(formBody)
+                .fetch(Fetch.XHR)
+                .build(),
         ).execute().parseAs<ResponseDto<UserDto>>()
         return response.data.user?.token ?: ""
     }
@@ -187,7 +188,7 @@ abstract class Zaimanhua :
         return data.parseChapterList()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -234,13 +235,26 @@ abstract class Zaimanhua :
         response.close()
 
         val params = fragment.parseAs<ImageRetryParamsDto>()
-        val pageListResponse = client.newCall(GET(pageListApiUrl(params.url), h5Headers, USE_CACHE).newBuilder().fetch(Fetch.XHR).build()).execute()
+        val pageListResponse = client.newCall(
+            Request.Builder()
+                .url(pageListApiUrl(params.url))
+                .headers(h5Headers)
+                .cacheControl(USE_CACHE)
+                .fetch(Fetch.XHR)
+                .build(),
+        ).execute()
         val result = pageListResponse.parseAs<ResponseDto<DataWrapperDto<ChapterImagesDto>>>()
         if (result.errmsg.isNotBlank()) {
             throw IOException(result.errmsg)
         } else {
             val imageUrl = result.data.data!!.images[params.index]
-            return chain.proceed(GET(imageUrl, headers))
+            return chain.proceed(
+                Request.Builder()
+                    .url(imageUrl)
+                    .headers(headers)
+                    .cacheControl(DEFAULT_CACHE_CONTROL)
+                    .build(),
+            )
         }
     }
 
@@ -256,7 +270,7 @@ abstract class Zaimanhua :
     private fun rankApiUrl(): HttpUrl.Builder = "$apiUrl/comic/rank/list".toHttpUrl().newBuilder()
         .addQueryParameter("tag_id", "0")
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList(
         client.get(
             rankApiUrl().apply {
                 addQueryParameter("page", page.toString())
@@ -314,7 +328,7 @@ abstract class Zaimanhua :
 
     // Latest
     // "$apiUrl/comic/update/list/1/$page" is same content
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaList(client.get("$apiUrl/comic/update/list/0/$page", apiHeaders, Fetch.XHR))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList(client.get("$apiUrl/comic/update/list/0/$page", apiHeaders, Fetch.XHR))
 
     private fun parseMangaList(response: Response): MangasPage {
         val mangas = response.parseAs<ResponseDto<List<PageItemDto>?>>().data

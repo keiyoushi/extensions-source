@@ -2,21 +2,19 @@ package eu.kanade.tachiyomi.multisrc.goda
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getString
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -33,11 +31,11 @@ abstract class GoDa : KeiSource() {
     // Popular + latest
     open fun popularMangaUrl(page: Int) = "$baseUrl/hots/page/$page"
 
-    override suspend fun getPopularManga(page: Int) = parsePopularMangas(client.get(popularMangaUrl(page), Fetch.DOCUMENT))
+    override suspend fun getPopularMangaList(page: Int) = parsePopularMangas(client.get(popularMangaUrl(page), Fetch.DOCUMENT))
 
     open fun latestUpdatesUrl(page: Int) = "$baseUrl/newss/page/$page"
 
-    override suspend fun getLatestUpdates(page: Int) = parseLatestMangas(client.get(latestUpdatesUrl(page), Fetch.DOCUMENT))
+    override suspend fun getLatestMangaList(page: Int) = parseLatestMangas(client.get(latestUpdatesUrl(page), Fetch.DOCUMENT))
 
     open fun parsePopularMangas(response: Response): MangasPage {
         val document = response.asJsoup()
@@ -47,7 +45,7 @@ abstract class GoDa : KeiSource() {
                 val imgSrc = element.selectFirst("img")!!.attr("src")
                 url = getKey(element.attr("href"))
                 title = element.selectFirst("h3")!!.ownText()
-                thumbnail_url = if ("url=" in imgSrc) imgSrc.toHttpUrl().queryParameter("url")!! else imgSrc
+                thumbnailUrl = if ("url=" in imgSrc) imgSrc.toHttpUrl().queryParameter("url")!! else imgSrc
             }
         }
         val nextPage = if (lang == "zh") "下一頁" else "NEXT"
@@ -81,32 +79,19 @@ abstract class GoDa : KeiSource() {
 
     override val supportRelatedMangasBySearch = true
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val mangaId = manga.memo.getStringOrNull("id")
+        val resolved = if (mangaId == null) getMangaDetails(manga) else null
 
-        return if (fetchChapters && mangaId != null) {
-            coroutineScope {
-                val deferredChapters = async { fetchChapterList(mangaId) }
-                val deferredManga = async { if (fetchDetails) getMangaDetails(manga) else manga }
-
-                SMangaUpdate(deferredManga.await(), deferredChapters.await())
-            }
-        } else {
-            val updatedManga = if (mangaId == null || fetchDetails) getMangaDetails(manga) else manga
-
-            val updatedChapters = if (fetchChapters) {
-                val mangaId = updatedManga.memo.getString("id")
-                fetchChapterList(mangaId)
-            } else {
-                chapters
-            }
-            SMangaUpdate(updatedManga, updatedChapters)
-        }
+        return SMangaUpdate(
+            manga = { resolved ?: if (fetchDetails) getMangaDetails(manga) else manga },
+            chapters = { if (fetchChapters) fetchChapterList(mangaId ?: resolved!!.memo.getString("id")) else chapters },
+        )
     }
 
     open suspend fun getMangaDetails(manga: SManga) = parseMangaDetails(client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup())
@@ -120,19 +105,19 @@ abstract class GoDa : KeiSource() {
 
         title = titleElement.ownText()
         status = when (titleElement.child(0).text()) {
-            "連載中", "Ongoing" -> SManga.ONGOING
-            "完結" -> SManga.COMPLETED
-            "停止更新" -> SManga.CANCELLED
-            "休刊" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "連載中", "Ongoing" -> SManga.Status.ONGOING
+            "完結" -> SManga.Status.COMPLETED
+            "停止更新" -> SManga.Status.CANCELLED
+            "休刊" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         author = Entities.unescape(elements[1].children().drop(1).joinToString { it.text().removeSuffix(" ,") })
-        genre = buildList {
+        genres = buildList {
             elements[2].children().drop(1).mapTo(this) { it.text().removeSuffix(" ,") }
             elements[3].children().mapTo(this) { it.text().removePrefix("#") }
-        }.joinToString()
+        }
         description = (elements[4].text() + "\n\nID: $mangaId").trim()
-        thumbnail_url = document.selectFirst("img.object-cover")!!.attr("src")
+        thumbnailUrl = document.selectFirst("img.object-cover")!!.attr("src")
 
         memo = buildJsonObject {
             put("id", mangaId)

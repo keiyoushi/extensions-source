@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "Comico.moe"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     listOf(
         "ar", "bg", "bn", "ca", "cs", "da", "de", "el", "en", "es", "es-419", "fa", "fi", "fil", "fr", "he", "hi", "hu", "id",

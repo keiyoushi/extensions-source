@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.plumics
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -26,7 +26,7 @@ class ProjectDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = "/$category/$slug"
         title = name
-        thumbnail_url = cover?.let { "$baseUrl/storage/$it" }
+        thumbnailUrl = cover?.let { "$baseUrl/storage/$it" }
     }
 }
 
@@ -58,21 +58,20 @@ class ProjectDetailsDto(
         val creator = authorName ?: this@ProjectDetailsDto.author?.name
         url = "/$category/$slug"
         title = name
-        thumbnail_url = cover?.let { "$baseUrl/storage/$it" }
+        thumbnailUrl = cover?.let { "$baseUrl/storage/$it" }
         author = creator
         description = MarkdownDescription.Builder()
-            .rating(rating?.takeIf { (reviewsCount ?: 0) > 0 }, max = 5, votes = reviewsCount)
+            .rating(this@ProjectDetailsDto.rating?.takeIf { (reviewsCount ?: 0) > 0 }, max = 5, votes = reviewsCount)
             .description(this@ProjectDetailsDto.description)
             .field("Publisher", user?.name?.takeIf { it != creator })
             .build()
-        genre = (listOf(CATEGORIES[category] ?: category) + this@ProjectDetailsDto.genre.orEmpty().split(","))
+        genres = (listOf(CATEGORIES[category] ?: category) + this@ProjectDetailsDto.genre.orEmpty().split(","))
             .filter { it.isNotBlank() }
-            .joinToString()
         status = when (this@ProjectDetailsDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "paused" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "paused" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -80,7 +79,7 @@ class ProjectDetailsDto(
     fun toSingleChapter() = SChapter.create().apply {
         url = "/reader/p/$id"
         name = "Chapter"
-        date_upload = Instant.tryParse(createdAt)
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 
@@ -111,11 +110,11 @@ class ChapterDto(
         name = buildString {
             // Paid chapters have no pages until they are unlocked with coins.
             if (coins > 0) append("🔒 ")
-            append("Chapter ", number.toString().removeSuffix(".0"))
+            append("Chapter ", this@ChapterDto.number.toString().removeSuffix(".0"))
             if (!title.isNullOrBlank()) append(": ", title.trim())
         }
-        chapter_number = number
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = this@ChapterDto.number
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

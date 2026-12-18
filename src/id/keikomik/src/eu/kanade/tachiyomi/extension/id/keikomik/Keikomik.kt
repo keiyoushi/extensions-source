@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.id.keikomik
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -20,9 +20,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 @Source
 abstract class Keikomik : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchList(page, "views", null)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchList(page, "views", null)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchList(page, "UpdateAt", null)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchList(page, "UpdateAt", null)
 
     // The site's search has no filters and no pages
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -43,10 +43,10 @@ abstract class Keikomik : KeiSource() {
             else -> return null
         }
         val manga = SManga.create().apply { this.url = "/komik/$slug" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -2,14 +2,14 @@ package eu.kanade.tachiyomi.extension.all.lectorhentai
 
 import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesia
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.lib.unpacker.Unpacker
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -68,15 +68,15 @@ abstract class LectorHentai : MangaThemesia() {
             .info(document.selectFirst(".imptdt:contains(Tipo) a")?.text(), document.selectFirst(".imptdt:contains(Sección) a")?.text())
             .field("Revistas", document.select(".wd-full:has(b:contains(Revistas)) a").map { it.text() })
             .build()
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     override fun chapterListParse(document: Document) = listOf(
         SChapter.create().apply {
             setUrlWithoutDomain(document.selectFirst("a.leer")!!.absUrl("href"))
             name = "Chapter"
-            date_upload = DATE_FORMAT.tryParseDateTime(document.selectFirst(".fmed:contains(Publicado) time")?.attr("datetime"), ZONE)
+            dateUpload = DATE_FORMAT.tryParseDateTime(document.selectFirst(".fmed:contains(Publicado) time")?.attr("datetime"), ZONE)
         },
     )
 

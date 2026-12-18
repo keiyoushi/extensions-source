@@ -1,15 +1,16 @@
 package eu.kanade.tachiyomi.extension.fr.animesama
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.getUrlWithoutDomain
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -28,7 +29,7 @@ abstract class AnimeSama : KeiSource() {
     override fun Headers.Builder.configureHeaders(): Headers.Builder = add("Accept-Language", "fr-FR")
 
     // ========================= Popular =========================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/catalogue".toHttpUrl().newBuilder()
             .addQueryParameter("type[]", "Scans")
             .addQueryParameter("page", page.toString())
@@ -37,7 +38,7 @@ abstract class AnimeSama : KeiSource() {
     }
 
     // ========================= Latest =========================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangasPage(client.get(baseUrl, Fetch.DOCUMENT).asJsoup(), "div#containerAjoutsScans > div", "scan/vf/")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangasPage(client.get(baseUrl, Fetch.DOCUMENT).asJsoup(), "div#containerAjoutsScans > div", "scan/vf/")
 
     // ========================= Search =========================
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -72,14 +73,11 @@ abstract class AnimeSama : KeiSource() {
 
         if (numberOfScans == 0) return null
 
-        return SManga.create().apply {
-            populateMangaDetails(document)
-            setUrlWithoutDomain(document.baseUri())
-        }
+        return parseDetails(document)
     }
 
     // ========================= Details =========================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -89,31 +87,30 @@ abstract class AnimeSama : KeiSource() {
         val url = response.request.url
         val document = response.asJsoup()
 
-        manga.populateMangaDetails(document)
-
         return SMangaUpdate(
-            manga,
+            parseDetails(document),
             if (fetchChapters) fetchChapterList(url, document) else chapters,
         )
     }
 
-    private fun SManga.populateMangaDetails(document: Document) {
-        description = document.selectFirst("p#synopsisText")?.text()
+    private fun parseDetails(document: Document): SManga {
+        val info = document.select("dl.oe-infos")
 
-        genre = document.select(".genre-pill")
-            .takeIf { it.isNotEmpty() }
-            ?.joinToString { it.text() }
-
-        title = document.selectFirst("h1#titreOeuvre")!!.text()
-        thumbnail_url = document.selectFirst(".oe-affiche img")?.absUrl("src")
-        author = document.selectFirst("dl.oe-infos dt:contains(Auteur) + dd")?.text()
-        status = parseStatus(document.selectFirst("dl.oe-infos dt:contains(Statut) + dd")?.text())
+        return SManga(
+            url = document.baseUri().toHttpUrl().encodedPath,
+            title = document.selectFirst("h1#titreOeuvre")!!.text(),
+            description = document.selectFirst("p#synopsisText")?.text(),
+            genres = document.select(".genre-pill").map { it.text() },
+            thumbnailUrl = document.selectFirst(".oe-affiche img")?.absUrl("src"),
+            author = info.selectFirst("dt:contains(Auteur) + dd")?.text(),
+            status = parseStatus(info.selectFirst("dt:contains(Statut) + dd")?.text()),
+        )
     }
 
-    private fun parseStatus(status: String?): Int = when (status?.lowercase()) {
-        "en cours" -> SManga.ONGOING
-        "terminé" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase()) {
+        "en cours" -> SManga.Status.ONGOING
+        "terminé" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     // ========================= Chapters =========================
@@ -245,12 +242,14 @@ abstract class AnimeSama : KeiSource() {
     // ========================= Utilities =========================
     private fun parseMangasPage(document: Document, containerSelector: String, urlSuffixToRemove: String = ""): MangasPage {
         val mangas = document.select(containerSelector).map {
-            SManga.create().apply {
-                title = it.selectFirst(".as-carte-titre")!!.text()
-                val url = it.selectFirst("a")!!.absUrl("href")
-                setUrlWithoutDomain(if (urlSuffixToRemove.isNotEmpty()) url.removeSuffix(urlSuffixToRemove) else url)
-                thumbnail_url = it.selectFirst("img")?.absUrl("src")
-            }
+            SManga(
+                title = it.selectFirst(".as-carte-titre")!!.text(),
+
+                url = it.selectFirst("a")!!.absUrl("href").toHttpUrl().encodedPath
+                    .removeSuffix(urlSuffixToRemove),
+
+                thumbnailUrl = it.selectFirst("img")?.absUrl("src"),
+            )
         }
         val hasNextPage = document.selectFirst("#list_pagination .pagi-actuelle + a") != null
         return MangasPage(mangas, hasNextPage)
@@ -263,11 +262,16 @@ abstract class AnimeSama : KeiSource() {
 
     private fun Document.getWorkTitle(): String = selectFirst("#titreOeuvre")?.textNodes()?.firstOrNull()?.wholeText ?: ""
 
-    private fun createChapter(chapterName: String, id: Int, title: String, scanlatorGroup: String, chapterUrl: HttpUrl): SChapter = SChapter.create().apply {
-        name = "Chapitre $chapterName"
-        setUrlWithoutDomain(chapterUrl.newBuilder().addQueryParameter("id", id.toString()).addQueryParameter("title", title).build().toString())
-        scanlator = scanlatorGroup
-    }
+    private fun createChapter(chapterName: String, id: Int, title: String, scanlatorGroup: String, chapterUrl: HttpUrl) = SChapter(
+        name = "Chapitre $chapterName",
+        url = getUrlWithoutDomain(
+            chapterUrl.newBuilder()
+                .addQueryParameter("id", id.toString())
+                .addQueryParameter("title", title)
+                .build().toString(),
+        ),
+        scanlators = listOf(scanlatorGroup),
+    )
 
     companion object {
         private val SCAN_PANEL_REGEX = """panneauScan\("(.+?)", "(.+?)"\)""".toRegex()

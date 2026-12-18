@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.taddyink
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -11,7 +11,6 @@ object TaddyUtils {
         val sssDescription = comicObj.description
         val genres = comicObj.genres.orEmpty()
             .mapNotNull { genreMap[it] }
-            .joinToString()
 
         val creators = comicObj.creators
             ?.mapNotNull { it.name }
@@ -26,9 +25,9 @@ object TaddyUtils {
             title = name
             creators?.takeIf { it.isNotBlank() }?.let { author = it }
             description = sssDescription
-            thumbnail_url = thumbnailUrl
-            status = SManga.ONGOING
-            genre = genres
+            this.thumbnailUrl = thumbnailUrl
+            status = SManga.Status.ONGOING
+            this.genres = genres
         }
     }
 

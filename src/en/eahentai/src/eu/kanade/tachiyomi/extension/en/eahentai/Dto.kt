@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.eahentai
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -38,18 +38,18 @@ class AlbumDto(
     fun toSManga() = SManga.create().apply {
         url = albumId.toString()
         title = this@AlbumDto.title.trim()
-        thumbnail_url = imageUrl(thumbnailUri)
+        thumbnailUrl = imageUrl(thumbnailUri)
     }
 
     fun toDetailsSManga() = toSManga().apply {
         author = this@AlbumDto.author.splitValues().joinToString().ifEmpty { null }
-        genre = (albumType.splitValues() + tags.splitValues()).joinToString().ifEmpty { null }
+        genres = (albumType.splitValues() + tags.splitValues())
         description = MarkdownDescription.Builder()
             .description(aiDescription)
             .field("Parodies", from.splitValues())
             .field("Characters", characters.splitValues())
             .build()
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     private fun String?.splitValues() = orEmpty().split("|").map { it.trim() }.filter { it.isNotEmpty() }

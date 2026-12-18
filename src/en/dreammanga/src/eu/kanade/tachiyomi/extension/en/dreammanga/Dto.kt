@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.dreammanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -22,8 +22,8 @@ class ChapterDto(
     fun toSChapter(newsId: Int) = SChapter.create().apply {
         url = "/reader/$newsId/$id"
         name = title.replace(SPACES, " ").trim()
-        chapter_number = CHAPTER_NUMBER.find(title)?.groupValues?.get(1)?.toFloatOrNull() ?: -1f
-        date_upload = DATE_FORMAT.tryParseDate(date)
+        chapterNumber = CHAPTER_NUMBER.find(title)?.groupValues?.get(1)?.toFloatOrNull() ?: -1f
+        dateUpload = DATE_FORMAT.tryParseDate(date)
     }
 }
 

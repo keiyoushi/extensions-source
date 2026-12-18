@@ -8,19 +8,19 @@ import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.ratingStars
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
 import kotlinx.coroutines.async
@@ -39,6 +39,7 @@ import java.io.IOException
 import java.text.DecimalFormat
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Clock
 
 abstract class GroupLe :
     KeiSource(),
@@ -130,7 +131,7 @@ abstract class GroupLe :
                 val authLogin = getAuthLogin()
                 val authPass = getAuthPass()
                 if (authLogin.isNotBlank() && authPass.isNotBlank()) {
-                    val timestamp = System.currentTimeMillis()
+                    val timestamp = Clock.System.now().toEpochMilliseconds()
                     val loginUrl = "$authApiUrl/login/authenticate?ttt=$timestamp&siteId=$siteId"
 
                     val verifyBody = FormBody.Builder()
@@ -165,10 +166,10 @@ abstract class GroupLe :
     }
 
     // ============================== Popular ===============================
-    override suspend fun getPopularManga(page: Int): MangasPage = makeSearchRequest("RATING", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = makeSearchRequest("RATING", page)
 
     // ============================== Latest ===============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = makeSearchRequest("DATE_UPDATE", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = makeSearchRequest("DATE_UPDATE", page)
 
     // ============================== Search ===============================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = makeSearchRequest("RATING", page, query, filters)
@@ -236,25 +237,25 @@ abstract class GroupLe :
     // =========================== Deeplink ============================
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host == baseUrl.toHttpUrl().host && url.pathSegments[0].isNotBlank()) {
-            val tmpManga = SManga.create().apply {
-                this.url = "/${url.pathSegments[0]}"
-            }
-            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+            val tmpManga = SManga(
+                url = "/${url.pathSegments[0]}",
+                title = "Tmp title",
+            )
+            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga().apply { initialized = true }
         }
         return null
     }
 
     // ============================== Manga ======================================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val newUrl = manga.url
-        val document = client.get("${baseUrl}$newUrl", Fetch.DOCUMENT).asJsoup()
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
 
-        val mangaNew = parseMangaDetails(document, newUrl)
+        val mangaNew = parseMangaDetails(document, manga.url)
         val chaptersNew = if (fetchChapters) {
             authGuard(document)
             parseChapterList(document, mangaNew)
@@ -267,11 +268,9 @@ abstract class GroupLe :
 
     // ============================== Manga Details ===============================
     protected open val tagsSelector: String = ".creation-element-tags .creation-element-tags__item:not(.creation-element-tags__item--misc) span:not(.text-secondary)"
-    protected open fun parseMangaDetails(document: Document, mangaUrl: String): SManga = SManga.create().apply {
-        url = mangaUrl
-        title = document.selectFirst(".cr-hero-names__main")?.text()
-            ?: document.selectFirst("meta[itemprop=name]")?.attr("content")!!
+    protected open val descriptionSelector: String = "div[itemprop=description].content-reset"
 
+    protected open fun parseMangaDetails(document: Document, mangaUrl: String): SManga {
         val details = mutableMapOf<String, String>()
         document.selectFirst(".cr-hero .cr-info-details")?.children()?.forEach { element ->
             val title = element.selectFirst(".cr-info-details-item__title")?.text()?.lowercase(Locale.ROOT).orEmpty()
@@ -285,18 +284,6 @@ abstract class GroupLe :
         val releaseStatus = details["выпуск"] ?: ""
         val translationStatus = details["перевод"] ?: ""
 
-        status = when {
-            releaseStatus.contains("продолж") || releaseStatus.contains("начат") -> SManga.ONGOING
-
-            releaseStatus.contains("заверш") -> if (translationStatus.contains("заверш")) {
-                SManga.COMPLETED
-            } else {
-                SManga.PUBLISHING_FINISHED
-            }
-            releaseStatus.contains("приост") || releaseStatus.contains("заморож") -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
-        }
-
         val authorNames = mutableListOf<String>()
         val artistNames = mutableListOf<String>()
         document.select(".cr-main-person-item").forEach { person ->
@@ -309,8 +296,6 @@ abstract class GroupLe :
                 role.contains("худож") || role.contains("иллюст") -> artistNames += name
             }
         }
-        author = authorNames.distinct().joinToString().takeIf { it.isNotBlank() }
-        artist = artistNames.distinct().joinToString().takeIf { it.isNotBlank() }
 
         val category = document.selectFirst(".cr-hero-short-details a[href*=\"/list/category/\"]")?.text().orEmpty()
         val age = normalizeAgeRating(
@@ -320,46 +305,49 @@ abstract class GroupLe :
             .select(tagsSelector)
             .map { it.text() }
 
-        genre = buildList {
-            add(category)
-            add(age)
-            addAll(tags)
-        }.filter { it.isNotBlank() }.map { it.lowercase(Locale.ROOT) }.distinct().joinToString()
-
-        val altNames = document.select("#alt-names-dialog .modal-body .py-1")
-            .mapNotNull { it.text().takeIf(String::isNotEmpty) }
-            .distinct()
-            .takeIf { it.isNotEmpty() }
-
-        val ratingValue = document.selectFirst(".cr-hero-rating .cr-hero-rating__value")?.text()?.toFloatOrNull()
-
-        val ratingSummary = ratingValue?.let { rating ->
-            val ratingVotes = document.selectFirst(".cr-hero-rating__text")?.text()?.filter { it.isDigit() } ?: "0"
-
-            "${ratingStars(rating.toDouble())} $rating (голосов: $ratingVotes)"
-        }
-
-        val descriptionText = document.selectFirst(".cr-description__content")?.text()
-
-        description = buildString {
-            ratingSummary?.let { append(it) }
-            descriptionText?.let {
-                if (isNotBlank()) append("\n")
-                append(it)
-            }
-            altNames?.let {
-                if (isNotBlank()) append("\n")
-                append("**Альтернативные названия**:\n")
-                append(altNames.joinToString("\n") { "- $it" })
-            }
-        }
-
         val thumbElement = document.selectFirst(".cr-hero-poster__img") ?: document.selectFirst(".cr-hero-overlay__bg")
-        thumbnail_url = thumbElement?.let { element ->
-            element.absUrl("src").ifEmpty { element.absUrl("data-src") }
-                .ifEmpty { element.absUrl("data-original") }
-                .ifEmpty { element.absUrl("data-bg") }
-        }.orEmpty()
+
+        return SManga(
+            url = mangaUrl,
+            title = document.selectFirst(".cr-hero-names__main")?.text()
+                ?: document.selectFirst("meta[itemprop=name]")?.attr("content")!!,
+            thumbnailUrl = thumbElement?.let { element ->
+                element.absUrl("src").ifEmpty { element.absUrl("data-src") }
+                    .ifEmpty { element.absUrl("data-original") }
+                    .ifEmpty { element.absUrl("data-bg") }
+            }.orEmpty(),
+            description = MarkdownDescription.Builder().apply {
+                rating(
+                    rating = document.selectFirst(".cr-hero-rating .cr-hero-rating__value")?.text()?.toDoubleOrNull(),
+                    votes = document.selectFirst(".cr-hero-rating__text")?.text()?.filter { it.isDigit() }?.toIntOrNull(),
+                )
+                description(document.selectFirst(descriptionSelector)?.text())
+                altTitles(
+                    titles = document.select("#alt-names-dialog .modal-body .py-1")
+                        .mapNotNull { it.text().takeIf(String::isNotEmpty) }
+                        .distinct(),
+                    label = "Альтернативные названия",
+                )
+            }.build(),
+            author = authorNames.distinct().joinToString().takeIf { it.isNotBlank() },
+            artist = artistNames.distinct().joinToString().takeIf { it.isNotBlank() },
+            genres = buildList {
+                add(category)
+                add(age)
+                addAll(tags)
+            }.filter { it.isNotBlank() }.map { it.lowercase(Locale.ROOT) }.distinct(),
+            status = when {
+                releaseStatus.contains("продолж") || releaseStatus.contains("начат") -> SManga.Status.ONGOING
+
+                releaseStatus.contains("заверш") -> if (translationStatus.contains("заверш")) {
+                    SManga.Status.COMPLETED
+                } else {
+                    SManga.Status.PUBLISHING_FINISHED
+                }
+                releaseStatus.contains("приост") || releaseStatus.contains("заморож") -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
+            },
+        )
     }
 
     // ============================== Manga Utilities ===============================
@@ -379,49 +367,49 @@ abstract class GroupLe :
         }
 
         return document.select("tr.item-row:has(td > a):has(td.date:not(.text-info))").map { element ->
-            SChapter.create().apply {
-                val urlElement = element.selectFirst("a.chapter-link")!!
-                val chapterInf = element.selectFirst("td.item-title")!!
+            val urlElement = element.selectFirst("a.chapter-link")!!
+            val chapterInf = element.selectFirst("td.item-title")!!
 
-                setUrlWithoutDomain(urlElement.absUrl("href") + chapterSearchParams)
+            val chapterNumber = chapterInf.attr("data-num").toFloat() / 10
 
-                scanlator = chapterScanlatorFromElement(urlElement, element)
-
-                chapter_number = chapterInf.attr("data-num").toFloat() / 10
-
-                name = urlElement.ownText().trim()
-                if (manga.title.length > 25) {
-                    for (word in manga.title.split(' ')) {
-                        name = name.removePrefix(word).trim()
-                    }
+            var chapterName = urlElement.ownText()
+            if (manga.title.length > 25) {
+                for (word in manga.title.split(' ')) {
+                    chapterName = chapterName.removePrefix(word).trim()
                 }
-
-                val dots = name.indexOf("…")
-                val numbers = name.findAnyOf(IntRange(0, 9).map { it.toString() })?.first ?: 0
-
-                if (dots in 0 until numbers) {
-                    name = name.substringAfter("…").trim()
-                }
-
-                when {
-                    EXTRA_REGEX.containsMatchIn(name) -> {
-                        if (name.substringAfter("Экстра").isBlank()) {
-                            name = name.replaceFirst(
-                                " ",
-                                " - " + DecimalFormat("#,###.##").format(chapter_number).replace(",", ".") + " ",
-                            )
-                        }
-                    }
-
-                    SINGLE_REGEX.containsMatchIn(name) -> {
-                        if (name.substringAfter("Сингл").isBlank()) {
-                            name = DecimalFormat("#,###.##").format(chapter_number).replace(",", ".") + " " + name
-                        }
-                    }
-                }
-
-                date_upload = dateFormat.tryParseDate(element.select("td.d-none").last()?.text())
             }
+
+            val dots = chapterName.indexOf("…")
+            val numbers = chapterName.findAnyOf(IntRange(0, 9).map { it.toString() })?.first ?: 0
+
+            if (dots in 0 until numbers) {
+                chapterName = chapterName.substringAfter("…").trim()
+            }
+
+            when {
+                EXTRA_REGEX.containsMatchIn(chapterName) -> {
+                    if (chapterName.substringAfter("Экстра").isBlank()) {
+                        chapterName = chapterName.replaceFirst(
+                            " ",
+                            " - " + DecimalFormat("#,###.##").format(chapterNumber).replace(",", ".") + " ",
+                        )
+                    }
+                }
+
+                SINGLE_REGEX.containsMatchIn(chapterName) -> {
+                    if (chapterName.substringAfter("Сингл").isBlank()) {
+                        chapterName = DecimalFormat("#,###.##").format(chapterNumber).replace(",", ".") + " " + chapterName
+                    }
+                }
+            }
+
+            SChapter(
+                url = urlElement.absUrl("href").toHttpUrl().encodedPath + chapterSearchParams,
+                name = chapterName,
+                scanlators = chapterScanlatorsFromElement(urlElement, element),
+                dateUpload = dateFormat.tryParseDate(element.selectFirst("td.d-none:last-of-type")?.text()),
+                chapterNumber = chapterNumber,
+            )
         }
     }
 
@@ -437,15 +425,10 @@ abstract class GroupLe :
         } ?: "?mtr=true"
     }
 
-    protected open fun chapterScanlatorFromElement(chapterLinkElement: Element, chapterRowElement: Element): String {
-        val translatorElement = chapterLinkElement.attr("title")
-        return translatorElement.takeIf { it.isNotBlank() }
-            ?.replace("(Переводчик),", "&")
-            ?.replace("Переводчик,", "&")
-            ?.removeSuffix(" (Переводчик)")
-            ?.removeSuffix(" Переводчик")
-            ?: ""
-    }
+    protected open fun chapterScanlatorsFromElement(chapterLinkElement: Element, chapterRowElement: Element): List<String> = chapterLinkElement.attr("title")
+        .split(TRANSLATOR_ROLE_REGEX)
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
 
     // ============================== Pages ===============================
     override suspend fun getPageList(chapter: SChapter): List<Page> {
@@ -513,7 +496,7 @@ abstract class GroupLe :
             }
             if (imageUrl.contains("one-way.work")) {
                 // domain that does not need a token
-                imageUrl = imageUrl.substringBefore("?")
+                imageUrl = imageUrl.toHttpUrl().newBuilder().query(null).build().toString()
             }
             pages.add(Page(idx, imageUrl = imageUrl.replace("//resh", "//h")))
         }
@@ -524,15 +507,15 @@ abstract class GroupLe :
     // =========================== Related Manga (Komikku) ============================
     override val supportsRelatedMangas: Boolean = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = "$baseUrl/list/like${manga.url.substringBefore("__")}"
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
         return document.select(".entity-cards-grid .similar-item-card").mapNotNull {
-            SManga.create().apply {
-                setUrlWithoutDomain(it.selectFirst("a.entity-card-tile")?.absUrl("href") ?: return@mapNotNull null)
-                title = it.selectFirst(".entity-card-tile__title")?.text() ?: return@mapNotNull null
-                thumbnail_url = it.selectFirst("img.ui-cover")?.attr("data-src") ?: ""
-            }
+            SManga(
+                url = it.selectFirst("a.entity-card-tile")?.absUrl("href")?.toHttpUrl()?.encodedPath ?: return@mapNotNull null,
+                title = it.selectFirst(".entity-card-tile__title")?.text() ?: return@mapNotNull null,
+                thumbnailUrl = it.selectFirst("img.ui-cover")?.attr("data-src") ?: "",
+            )
         }
     }
 
@@ -715,6 +698,7 @@ abstract class GroupLe :
         private const val AUTO_AUTH_PASS_TITLE = "Пароль для авторизации"
         private val USER_HASH_REGEX = "user_hash.+'(.+)'".toRegex()
         private val EXTRA_REGEX = Regex("""\s*([0-9]+\sЭкстра)\s*""")
+        private val TRANSLATOR_ROLE_REGEX = Regex("""\s*\(?Переводчик\)?\s*(?:,|$)""")
         private val SINGLE_REGEX = Regex("""\s*Сингл\s*""")
         private val FILTERS_REGEX = """window\.__FILTERS\.(\w+)\s*=\s*([{].*?[}]);""".toRegex()
         private val PAGES_REGEX = """\[['"](.*?)['"],['"](.*?)['"],['"](.*?)['"].*?]""".toRegex()

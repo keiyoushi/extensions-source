@@ -7,26 +7,23 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.XorInterceptor
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -52,19 +49,13 @@ abstract class InkStory :
         }
     }
 
-    override fun Headers.Builder.configureHeaders(): Headers.Builder = apply {
-        // User Agent required by source. Don't change
-        set("User-Agent", "Tachiyomi (+https://github.com/keiyoushi/extensions-source)")
-    }
-
-    // Fetch adds no fetch metadata for the UA above, and server functions refuse requests without it
     private val serverFnHeaders get() = headers.newBuilder()
         .set("Accept", "application/json")
         .set("x-tsr-serverFn", "true")
-        .set("Sec-Fetch-Site", "same-origin")
         .build()
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
+        addInterceptor(AnubisInterceptor(baseUrl.toHttpUrl()) { headers })
         rateLimit(2) { it.host == baseUrl.toHttpUrl().host }
         addInterceptor(XorInterceptor(IMAGE_KEY) { it.url.isXorImage() })
     }
@@ -78,7 +69,7 @@ abstract class InkStory :
         return client.get(url, serverFnHeaders, Fetch.XHR).parseAs<JsonObject>().serverFnResult()?.parseAs<T>()
     }
 
-    private suspend inline fun <reified T> serverFn(id: String, data: JsonElement): T = serverFnOrNull<T>(id, data) ?: throw Exception("Not found")
+    private suspend inline fun <reified T> serverFn(id: String, data: JsonElement): T = serverFnOrNull<T>(id, data) ?: throw Exception(NOT_FOUND)
 
     private suspend fun getBook(slug: String): BookDto? = serverFnOrNull(FN_BOOK, BookInput(slug, createView = false).toJsonElement())
 
@@ -88,9 +79,9 @@ abstract class InkStory :
         return MangasPage(catalogue.books.map { it.toSManga(titleLanguage) }, page * PAGE_SIZE < catalogue.total)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = catalogue(CatalogueInput(PAGE_SIZE, page - 1, sort = "viewsCount", orderBy = "desc", readingRestriction = READING_RESTRICTIONS), page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = catalogue(CatalogueInput(PAGE_SIZE, page - 1, sort = "viewsCount", orderBy = "desc", readingRestriction = READING_RESTRICTIONS), page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = catalogue(CatalogueInput(PAGE_SIZE, page - 1, sort = "latestChapterAt", orderBy = "desc", readingRestriction = READING_RESTRICTIONS), page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = catalogue(CatalogueInput(PAGE_SIZE, page - 1, sort = "latestChapterAt", orderBy = "desc", readingRestriction = READING_RESTRICTIONS), page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstanceOrNull<SortFilter>()
@@ -131,20 +122,20 @@ abstract class InkStory :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/content/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    private suspend fun getDetails(manga: SManga): SManga = (getBook(manga.url) ?: throw Exception(NOT_FOUND)).toSMangaDetails(prefTitleLanguage)
+
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val bookId = manga.memo["id"]?.string
-        val details = async {
-            if (fetchDetails || bookId == null) (getBook(manga.url) ?: throw Exception("Not found")).toSMangaDetails(prefTitleLanguage) else null
-        }
-        val chapterList = async {
-            if (fetchChapters) getChapters(manga.url, bookId ?: details.await()!!.memo["id"]!!.string) else chapters
-        }
-        SMangaUpdate(details.await() ?: manga, chapterList.await())
+        val resolved = if (fetchChapters && bookId == null) getDetails(manga) else null
+        return SMangaUpdate(
+            manga = { resolved ?: if (fetchDetails) getDetails(manga) else manga },
+            chapters = { if (fetchChapters) getChapters(manga.url, bookId ?: resolved!!.memo["id"]!!.string) else chapters },
+        )
     }
 
     private suspend fun getChapters(slug: String, bookId: String): List<SChapter> {
@@ -164,7 +155,7 @@ abstract class InkStory :
         val list = shown.map { it.toSChapter(slug) }
         if (!prefDelay) return list
         val hideAfter = Clock.System.now().minus(4.days).toEpochMilliseconds()
-        return list.filter { it.date_upload <= hideAfter }
+        return list.filter { it.dateUpload <= hideAfter }
     }
 
     private fun ChapterDto.groups() = publisherNames.orEmpty().split(',').map { it.trim().lowercase() }
@@ -173,8 +164,8 @@ abstract class InkStory :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
-        val bookId = manga.memo["id"]?.string ?: getBook(manga.url)!!.id
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
+        val bookId = manga.memo["id"]?.string ?: (getBook(manga.url) ?: throw Exception(NOT_FOUND)).id
         val input = CatalogueInput(RELATED_SIZE, 0, relatedBookId = bookId)
         val titleLanguage = prefTitleLanguage
         return serverFn<CatalogueDto>(FN_CATALOGUE, input.toJsonElement()).books.map { it.toSManga(titleLanguage) }
@@ -283,6 +274,7 @@ abstract class InkStory :
         private const val API_URL = "https://api.inuko.me/v2"
         private const val IMAGE_HOST = "static.inuko.me"
         private const val PAGE_SIZE = 40
+        private const val NOT_FOUND = "Не найдено"
         private const val RELATED_SIZE = 20
 
         // Server function ids: SHA-256 of the function's place in the site's code, the same for every inuko.me site
@@ -292,7 +284,7 @@ abstract class InkStory :
         private const val FN_CHAPTER = "c342d30c43b5931eec428542eb9d2bf68431a41a046ae931929f8f018d7f5505"
 
         private val READING_RESTRICTIONS = listOf("NONE", "AUTHORIZED_ONLY", "LIBRARY_ONLY")
-        private val IMAGE_KEY = "UySkp0BzPhwlvP2V".toByteArray()
+        private val IMAGE_KEY = "UySkp0BzPhwlvP2V".encodeToByteArray()
 
         private const val PREF_DEDUPE = "inkstory_one_per_chapter"
         private const val PREF_PREFERRED_GROUPS = "inkstory_preferred_groups"

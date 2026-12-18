@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.de.onepiecetube
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -24,9 +24,9 @@ abstract class OnePieceTube : KeiSource() {
     // The site has no list of updates, only its lists
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(fetchLists(), false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(fetchLists(), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = MangasPage(fetchLists().filter { it.title.contains(query.trim(), ignoreCase = true) }, false)
 
@@ -63,7 +63,7 @@ abstract class OnePieceTube : KeiSource() {
     }
 
     // Details and chapters are on the list page, which also lists entries without pages
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -85,11 +85,11 @@ abstract class OnePieceTube : KeiSource() {
                 .field("Erstausgabe", data.category.published?.trim())
                 .build()
             status = when (document.selectFirst("h6:containsOwn(Status) + p")?.text()) {
-                "laufend" -> SManga.ONGOING
-                else -> SManga.UNKNOWN
+                "laufend" -> SManga.Status.ONGOING
+                else -> SManga.Status.UNKNOWN
             }
             // First page of the oldest entry: the site has no covers
-            thumbnail_url = if (fetchDetails) entries.minByOrNull { it.number }?.let { fetchFirstPage(it.href) } else manga.thumbnail_url
+            thumbnailUrl = if (fetchDetails) entries.minByOrNull { it.number }?.let { fetchFirstPage(it.href) } else manga.thumbnailUrl
         }
         return SMangaUpdate(details, entries.map { it.toSChapter() })
     }

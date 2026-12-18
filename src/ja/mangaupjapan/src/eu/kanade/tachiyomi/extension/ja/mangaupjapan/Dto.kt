@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.ja.mangaupjapan
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import kotlinx.serialization.Serializable
 
 @Serializable

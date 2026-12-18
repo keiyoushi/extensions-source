@@ -1,17 +1,17 @@
 package eu.kanade.tachiyomi.extension.all.airibox
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.stringOrNull
@@ -35,9 +35,9 @@ abstract class Airibox : KeiSource() {
     // The site has a single list, newest first
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int) = getPostList(listUrl(page).build())
+    override suspend fun getPopularMangaList(page: Int) = getPostList(listUrl(page).build())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getPostList(listUrl(page).addQueryParameter("s", query.trim()).build())
 
@@ -52,7 +52,7 @@ abstract class Airibox : KeiSource() {
                 val link = post.selectFirst("h2 a")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = post.selectFirst(IMAGE_SELECTOR)?.absUrl("src")
+                thumbnailUrl = post.selectFirst(IMAGE_SELECTOR)?.absUrl("src")
                 // A post's own page doesn't show its date
                 memo = buildJsonObject { put("date", post.selectFirst("time")?.attr("datetime")) }
             }
@@ -75,10 +75,10 @@ abstract class Airibox : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || segments.size != 1) return null
         // The site writes its percent escapes in lower case
         val manga = SManga.create().apply { this.url = "/${segments[0].replace(ESCAPE_REGEX) { it.value.lowercase() }}/" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -90,14 +90,14 @@ abstract class Airibox : KeiSource() {
             url = manga.url
             title = document.selectFirst("h1.wp-block-post-title")!!.text()
             description = MarkdownDescription.Builder().info("${images.size} photos").build()
-            thumbnail_url = images.firstOrNull()?.absUrl("src")
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            thumbnailUrl = images.firstOrNull()?.absUrl("src")
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
         val chapter = SChapter.create().apply {
             url = manga.url
             name = "Chapter"
-            date_upload = Instant.tryParse(manga.memo["date"]?.stringOrNull)
+            dateUpload = Instant.tryParse(manga.memo["date"]?.stringOrNull)
         }
         return SMangaUpdate(details, listOf(chapter))
     }

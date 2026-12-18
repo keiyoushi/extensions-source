@@ -9,7 +9,6 @@ keiyoushi {
     pkgName = "id.yubikiri"
     versionCode = 66
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "aesir"
 
     source {

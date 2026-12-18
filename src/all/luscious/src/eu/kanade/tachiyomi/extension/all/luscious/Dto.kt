@@ -14,6 +14,12 @@ class SingleIdVariable(
     val id: String,
 )
 
+@Serializable
+class AlbumGetVariables(
+    val id: String,
+    val pictures: Input,
+)
+
 // ALBUM LIST
 @Serializable
 class AlbumListData(
@@ -77,8 +83,8 @@ class FullAlbum(
     @SerialName("number_of_animated_pictures")
     val numberOfAnimatedPictures: Int,
     val content: ItemWithTitle,
-    val created: Double? = null,
-    val modified: Double? = null,
+    val created: Double?,
+    val modified: Double?,
 )
 
 @Serializable
@@ -96,7 +102,6 @@ class Cover(
     val url: String,
     val height: Int,
     val width: Int,
-    val size: String? = null,
 )
 
 // QUERY
@@ -120,22 +125,6 @@ class Filter(
     val value: String,
 )
 
-@Serializable
-class PictureCountData(
-    val album: PictureCountAlbum,
-)
-
-@Serializable
-class PictureCountAlbum(
-    val get: PictureCount,
-)
-
-@Serializable
-class PictureCount(
-    @SerialName("number_of_pictures")
-    val numberOfPictures: Int,
-)
-
 // AlbumListOwnPictures
 
 @Serializable
@@ -145,29 +134,31 @@ class PictureListsData(
 
 @Serializable
 class PictureList(
+    val info: PictureListInfo,
     val items: List<Picture>,
 )
 
 @Serializable
+class PictureListInfo(
+    @SerialName("total_items")
+    val totalItems: Int,
+)
+
+@Serializable
 class Picture(
-    val title: String? = null,
-    val url: String? = null,
-    val created: Double? = null,
+    val title: String?,
+    val url: String?,
+    val created: Double?,
     val thumbnails: List<Cover> = emptyList(),
     @SerialName("url_to_original")
-    val urlToOriginal: String? = null,
+    val urlToOriginal: String?,
     @SerialName("url_to_video")
-    val urlToVideo: String? = null,
+    val urlToVideo: String?,
 )
 
 @Serializable
-class PictureGetData(
-    val picture: PictureGet,
-)
-
-@Serializable
-class PictureGet(
-    val get: Picture,
+class ApiError(
+    val error: String,
 )
 
 // AlbumGet
@@ -175,6 +166,17 @@ class PictureGet(
 @Serializable
 class AlbumGetData(
     val album: AlbumGetDataGet,
+    val picture: AlbumPictures,
+)
+
+@Serializable
+class AlbumPictures(
+    val list: AlbumPictureCount,
+)
+
+@Serializable
+class AlbumPictureCount(
+    val info: PictureListInfo,
 )
 
 @Serializable

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.de.onepiecetube
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -43,12 +43,12 @@ class EntryDto(
     fun toSChapter() = SChapter.create().apply {
         url = href.toHttpUrl().encodedPath
         name = buildString {
-            append(number)
+            append(this@EntryDto.number)
             if (title != "-") append(" - ", title)
             if (lang != "ger") append(" (", LANGUAGES[lang] ?: lang, ")")
         }
-        chapter_number = number.toFloat()
-        date_upload = DATE_FORMAT.tryParseDate(date, ZONE)
+        chapterNumber = this@EntryDto.number.toFloat()
+        dateUpload = DATE_FORMAT.tryParseDate(date, ZONE)
     }
 }
 

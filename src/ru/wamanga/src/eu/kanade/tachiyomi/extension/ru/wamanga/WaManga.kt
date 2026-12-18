@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ru.wamanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -33,9 +33,9 @@ abstract class WaManga : KeiSource() {
         .addQueryParameter("sortDescending", sortDescending.toString())
         .build()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = catalogParse(client.get(catalogUrl(page, "likes"), Fetch.XHR))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = catalogParse(client.get(catalogUrl(page, "likes"), Fetch.XHR))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = catalogParse(client.get(catalogUrl(page, "updatedAt"), Fetch.XHR))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = catalogParse(client.get(catalogUrl(page, "updatedAt"), Fetch.XHR))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val builder = catalogBuilder(page)
@@ -102,7 +102,7 @@ abstract class WaManga : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -129,12 +129,12 @@ abstract class WaManga : KeiSource() {
             this.url = url.pathSegments.take(2).joinToString("/")
         }
 
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         manga.relatedFromMemo()?.let { return it }
 
         val sameMangas = client.get("$baseUrl/${manga.url}/$SVELTE_DATA_SUFFIX", Fetch.XHR).parseRelatedMangas()

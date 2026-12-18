@@ -1,12 +1,12 @@
 package eu.kanade.tachiyomi.extension.tr.lunascans
 
 import eu.kanade.tachiyomi.multisrc.madara.MadaraNoAjax
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.asJsoup
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -20,8 +20,8 @@ import java.util.Locale
 abstract class LunaScans : MadaraNoAjax() {
     override val chapterDateFormat = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.ROOT)
 
-    override suspend fun getPopularManga(page: Int) = parseArchivePage(page, "views")
-    override suspend fun getLatestUpdates(page: Int) = parseArchivePage(page, "latest")
+    override suspend fun getPopularMangaList(page: Int) = parseArchivePage(page, "views")
+    override suspend fun getLatestMangaList(page: Int) = parseArchivePage(page, "latest")
 
     private suspend fun parseArchivePage(page: Int, order: String): MangasPage {
         val url = baseUrl.toHttpUrl().resolve("/$mangaSubString/")!!.newBuilder().apply {
@@ -52,7 +52,7 @@ abstract class LunaScans : MadaraNoAjax() {
             return SChapter.create().apply {
                 this.url = slug
                 this.name = name
-                date_upload = parseChapterDate(date)
+                dateUpload = parseChapterDate(date)
                 memo = buildJsonObject { put("mangaPath", mangaPath) }
             }
         }

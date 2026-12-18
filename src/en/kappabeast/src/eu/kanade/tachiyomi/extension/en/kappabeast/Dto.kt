@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.kappabeast
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -31,15 +31,15 @@ class Data(
     fun toSManga(cdnUrl: String) = SManga.create().apply {
         url = "$slug#$documentId"
         title = this@Data.title
-        thumbnail_url = media?.firstOrNull()?.coverImage?.url?.let { cdnUrl + it }
+        thumbnailUrl = media?.firstOrNull()?.coverImage?.url?.let { cdnUrl + it }
         description = this@Data.description
         author = this@Data.author
         artist = this@Data.artist
-        genre = category?.joinToString { it.name }
+        genres = category?.map { it.name }.orEmpty()
         status = when (mangaStatus) {
-            "Ongoing" -> SManga.ONGOING
-            "Completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "Ongoing" -> SManga.Status.ONGOING
+            "Completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -89,13 +89,13 @@ class ChapterData(
     private val createdAt: String?,
 ) {
     fun toSChapter(slug: String, documentId: String) = SChapter.create().apply {
-        val chapterNum = if (number % 1f == 0f) number.toInt() else number
-        url = "$slug/$number#$documentId"
+        val chapterNum = if (this@ChapterData.number % 1f == 0f) this@ChapterData.number.toInt() else this@ChapterData.number
+        url = "$slug/${this@ChapterData.number}#$documentId"
         name = buildString {
             append("Chapter $chapterNum")
             if (!title.isNullOrBlank() && title != "Chapter $chapterNum") append(" - $title")
         }
-        chapter_number = number
-        date_upload = Instant.tryParse(createdAt)
+        chapterNumber = this@ChapterData.number
+        dateUpload = Instant.tryParse(createdAt)
     }
 }

@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.all.swordmangas
 
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstance
@@ -26,10 +26,10 @@ abstract class SwordMangas : KeiSource() {
 
     private val langPath get() = if (english) "en" else "esp"
 
-    override suspend fun getPopularManga(page: Int) = getLibraryPage(libraryUrl("popular", null), page)
+    override suspend fun getPopularMangaList(page: Int) = getLibraryPage(libraryUrl("popular", null), page)
 
     // The home page's latest updates
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val latest = client.get("$baseUrl/$langPath?page=$page", Fetch.DOCUMENT).asJsoup().extractNextJs<LatestDto>()!!
         return MangasPage(latest.items.map { it.toSManga(english) }, latest.currentPage < latest.totalPages)
     }
@@ -69,7 +69,7 @@ abstract class SwordMangas : KeiSource() {
             SManga.create().apply {
                 url = card.absUrl("href").toHttpUrl().pathSegments.last()
                 title = img.attr("alt")
-                thumbnail_url = img.absUrl("src").toHttpUrl().queryParameter("url")
+                thumbnailUrl = img.absUrl("src").toHttpUrl().queryParameter("url")
             }
         }
         val hasNextPage = document.selectFirst("a[href*='page=${page + 1}']") != null
@@ -91,7 +91,7 @@ abstract class SwordMangas : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/$langPath/read/${chapter.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

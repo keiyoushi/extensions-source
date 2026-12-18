@@ -1,18 +1,18 @@
 package eu.kanade.tachiyomi.extension.id.softkomik
 
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.cryptoJsDecrypt
@@ -50,10 +50,10 @@ abstract class Softkomik : KeiSource() {
         .addInterceptor(::apiAuthInterceptor)
 
     // ======================== Popular ========================
-    override suspend fun getPopularManga(page: Int): MangasPage = getLibraryPage(libraryUrlBuilder(page).addQueryParameter("sortBy", "popular").build())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getLibraryPage(libraryUrlBuilder(page).addQueryParameter("sortBy", "popular").build())
 
     // ======================== Latest ========================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getLibraryPage(libraryUrlBuilder(page).addQueryParameter("sortBy", "newKomik").build())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getLibraryPage(libraryUrlBuilder(page).addQueryParameter("sortBy", "newKomik").build())
 
     // ======================== Search ========================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -108,7 +108,7 @@ abstract class Softkomik : KeiSource() {
             SManga.create().apply {
                 url = manga.titleSlug
                 title = manga.title
-                thumbnail_url = "$coverUrl/${manga.gambar.removePrefix("/")}"
+                thumbnailUrl = "$coverUrl/${manga.gambar.removePrefix("/")}"
             }
         }
         return MangasPage(mangas, page < maxPage)
@@ -121,7 +121,7 @@ abstract class Softkomik : KeiSource() {
         return getMangaDetails(slug).apply { initialized = true }
     }
 
-    // softkomik.app CryptoJS-encrypts the detail and chapter page data in `pageProps._stk`, softkomik.online sends it as is.
+    // softkomik.app CryptoJS-encrypts the detail and chapter page data in `pageProps._stk`, v2.softkomik.online sends it as is.
     private suspend inline fun <reified T> getPageProps(url: String): T {
         val document = client.get(url, Fetch.XHR).asJsoup()
         val stk = document.extractNextJs<EncryptedPropsDto>()?.stk
@@ -137,20 +137,20 @@ abstract class Softkomik : KeiSource() {
             title = manga.title
             author = manga.author
             description = manga.sinopsis
-            genre = manga.genre?.joinToString()
+            genres = manga.genre.orEmpty()
             status = when (manga.status?.lowercase()) {
-                "ongoing" -> SManga.ONGOING
-                "tamat" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "ongoing" -> SManga.Status.ONGOING
+                "tamat" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
-            thumbnail_url = "$coverUrl/${manga.gambar.removePrefix("/")}"
+            thumbnailUrl = "$coverUrl/${manga.gambar.removePrefix("/")}"
         }
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/${manga.url}"
 
     // ======================== Chapters ========================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -165,7 +165,7 @@ abstract class Softkomik : KeiSource() {
     private suspend fun getChapterList(manga: SManga): List<SChapter> {
         // isRequiredLogin manga with genre ecchi or mature
         val isRequiredLogin = requiredLoginGenres.any { keyword ->
-            manga.genre.orEmpty().contains(keyword, ignoreCase = true)
+            manga.genres.any { it.contains(keyword, ignoreCase = true) }
         }
         val slug = manga.url
         val dto = client.get("$apiUrl/komik/$slug/chapter?limit=9999999", Fetch.XHR).parseAs<ChapterListDto>()
@@ -181,9 +181,9 @@ abstract class Softkomik : KeiSource() {
             SChapter.create().apply {
                 url = chapterUrl
                 name = "Chapter $displayNum"
-                chapter_number = chapterNum
+                chapterNumber = chapterNum
             }
-        }.sortedByDescending { it.chapter_number }
+        }.sortedByDescending { it.chapterNumber }
     }
 
     private fun formatChapterDisplay(chapterStr: String): String {
@@ -408,12 +408,32 @@ abstract class Softkomik : KeiSource() {
                 .any { it.name == "zEm9be" || it.name == "AhyyL" }
 
             if (!hasCookies) {
-                client.newCall(GET(baseUrl).newBuilder().fetch(Fetch.DOCUMENT).build()).execute().close()
-                client.newCall(GET("$baseUrl/api/me", apiHeaders).newBuilder().fetch(Fetch.XHR).build()).execute().close()
+                client.newCall(
+                    Request.Builder()
+                        .url(baseUrl)
+                        .cacheControl(DEFAULT_CACHE_CONTROL)
+                        .fetch(Fetch.DOCUMENT)
+                        .build(),
+                ).execute().close()
+                client.newCall(
+                    Request.Builder()
+                        .url("$baseUrl/api/me")
+                        .headers(apiHeaders)
+                        .cacheControl(DEFAULT_CACHE_CONTROL)
+                        .fetch(Fetch.XHR)
+                        .build(),
+                ).execute().close()
             }
 
             val response = runCatching {
-                client.newCall(GET(route.sessionApiUrl, apiHeaders).newBuilder().fetch(Fetch.XHR).build()).execute()
+                client.newCall(
+                    Request.Builder()
+                        .url(route.sessionApiUrl)
+                        .headers(apiHeaders)
+                        .cacheControl(DEFAULT_CACHE_CONTROL)
+                        .fetch(Fetch.XHR)
+                        .build(),
+                ).execute()
             }.getOrNull()
 
             if (response?.isSuccessful == true) {

@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "Lazy Monki Scans"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "en"

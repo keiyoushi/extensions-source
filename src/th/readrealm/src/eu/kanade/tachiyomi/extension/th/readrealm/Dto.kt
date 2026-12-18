@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.th.readrealm
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -31,17 +31,17 @@ class Book(
     fun toSManga() = SManga.create().apply {
         url = id
         title = subject
-        thumbnail_url = cover?.let { "${ReadRealm.IMAGE_URL}/${it.fileName}" }
+        thumbnailUrl = cover?.let { "${ReadRealm.IMAGE_URL}/${it.fileName}" }
         author = writer?.profileName
-        status = if (ended) SManga.COMPLETED else SManga.ONGOING
-        genre = buildList {
+        status = if (ended) SManga.Status.COMPLETED else SManga.Status.ONGOING
+        genres = buildList {
             listOfNotNull(category?.main, category?.secondary)
                 .mapNotNullTo(this) { it.toIntOrNull()?.let(CATEGORIES::getOrNull)?.first }
             (tags + listTags).mapTo(this) { it.removePrefix("#") }
-        }.distinct().joinToString().ifEmpty { null }
+        }.distinct()
         val detailsHtml = details?.let { Jsoup.parseBodyFragment(it).body() }
         description = MarkdownDescription.Builder()
-            .info(RATINGS[rating])
+            .info(RATINGS[this@Book.rating])
             .description(synopsis?.takeIf { detailsHtml?.text()?.contains(it.trim()) != true })
             .description(detailsHtml)
             .build()
@@ -91,7 +91,7 @@ class ChapterRow(
     fun toSChapter(lastUpdate: String?) = SChapter.create().apply {
         url = id
         name = if (isLocked) "🔒 $title" else title
-        date_upload = if (lastUpdate != null) Instant.tryParse(lastUpdate) else parseRelativeDate(publish)
+        dateUpload = if (lastUpdate != null) Instant.tryParse(lastUpdate) else parseRelativeDate(publish)
     }
 }
 

@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.extension.pt.animexnovel
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
@@ -36,7 +36,7 @@ abstract class AnimeXNovel : KeiSource() {
         .callTimeout(1.minutes)
         .rateLimit(3, 1.seconds)
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(
         page,
         "",
         FilterList(
@@ -48,7 +48,7 @@ abstract class AnimeXNovel : KeiSource() {
         ),
     )
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val mangas = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
             .select("div:contains(Últimos Mangás) + .axn-piz-container .axn-piz-card")
             .map(::mangaFromElement)
@@ -99,7 +99,7 @@ abstract class AnimeXNovel : KeiSource() {
             return null
         }
         val manga = SManga.create().apply { setUrlWithoutDomain(url.toString()) }
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             manga,
             emptyList(),
             fetchDetails = true,
@@ -107,7 +107,7 @@ abstract class AnimeXNovel : KeiSource() {
         ).manga()
     }
 
-    override suspend fun fetchMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
+    override suspend fun getMangaUpdate(manga: SManga, chapters: List<SChapter>, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {
         val document = client.get(getMangaUrl(manga), Fetch.XHR).asJsoup()
 
         val mangaUpdate = when {
@@ -202,7 +202,7 @@ abstract class AnimeXNovel : KeiSource() {
 
     private fun mangaFromElement(element: Element): SManga = SManga.create().apply {
         title = element.selectFirst("h2, h3, .search-content")!!.text()
-        thumbnail_url = element.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("img")?.absUrl("src")
         setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
     }
 

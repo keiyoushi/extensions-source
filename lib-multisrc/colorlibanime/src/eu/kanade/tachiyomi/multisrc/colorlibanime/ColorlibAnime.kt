@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.multisrc.colorlibanime
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -28,10 +28,10 @@ abstract class ColorlibAnime : KeiSource() {
     private fun Element.toThumbnail(): String = this.select(".set-bg").attr("abs:data-setbg").substringBeforeLast("?")
 
     // Popular
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(OrderFilter(0)))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(OrderFilter(0)))
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(OrderFilter(1)))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(OrderFilter(1)))
 
     // Search
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -47,7 +47,7 @@ abstract class ColorlibAnime : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(element.select("a.img-link").attr("abs:href"))
                 title = element.select("h5").text()
-                thumbnail_url = element.toThumbnail()
+                thumbnailUrl = element.toThumbnail()
             }
         }
 
@@ -63,7 +63,7 @@ abstract class ColorlibAnime : KeiSource() {
     }
 
     // Details and chapters come from the same page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -80,11 +80,11 @@ abstract class ColorlibAnime : KeiSource() {
             title = element.select("h3").text()
             author = element.select("h3 + span").text()
             description = element.select("p").text()
-            thumbnail_url = element.toThumbnail()
+            thumbnailUrl = element.toThumbnail()
             status = when (element.select("li:contains(status)").text().substringAfter(" ")) {
-                "Ongoing" -> SManga.ONGOING
-                "Complete" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "Ongoing" -> SManga.Status.ONGOING
+                "Complete" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
         }
     }
@@ -99,10 +99,10 @@ abstract class ColorlibAnime : KeiSource() {
                 SChapter.create().apply {
                     setUrlWithoutDomain(element.attr("abs:href"))
                     name = element.text()
-                    date_upload = 0L
+                    dateUpload = 0L
                 }
             }
-            .apply { firstOrNull()?.date_upload = time }
+            .apply { firstOrNull()?.dateUpload = time }
     }
 
     // Pages

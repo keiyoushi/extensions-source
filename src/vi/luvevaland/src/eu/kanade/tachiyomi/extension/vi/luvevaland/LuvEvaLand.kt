@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.vi.luvevaland
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -19,7 +19,9 @@ import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.time.ZoneId
@@ -28,7 +30,17 @@ import java.util.Locale
 
 @Source
 abstract class LuvEvaLand : KeiSource() {
-    override fun OkHttpClient.Builder.configureClient() = rateLimit(3)
+    override fun OkHttpClient.Builder.configureClient() = addInterceptor(::reloadAfterCookie).rateLimit(3)
+
+    // A first visit gets a 403 that sets a cookie and reloads; the cookie jar has it by now, so retry once
+    private fun reloadAfterCookie(chain: Interceptor.Chain): Response {
+        val response = chain.proceed(chain.request())
+        if (response.code == 403 && response.header("Set-Cookie") != null && "window.location.href" in response.peekBody(1024).string()) {
+            response.close()
+            return chain.proceed(chain.request())
+        }
+        return response
+    }
 
     // The site sometimes redirects manga/chapter pages to an ad interstitial at
     // /un-lock?link=<target>. Follow the target ourselves when that happens.
@@ -49,7 +61,7 @@ abstract class LuvEvaLand : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = getDocument("$baseUrl/truyen-tranh")
 
         val mangas = document.select("#total-tab-content .comic-item")
@@ -72,13 +84,13 @@ abstract class LuvEvaLand : KeiSource() {
         return SManga.create().apply {
             title = mangaTitle
             setUrlWithoutDomain(mangaLinkElement.absUrl("href"))
-            thumbnail_url = normalizeThumbnail(extractImageUrl(element.selectFirst(".comic-img img, img")))
+            thumbnailUrl = normalizeThumbnail(extractImageUrl(element.selectFirst(".comic-img img, img")))
         }
     }
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/danh-sach-chuong-moi-cap-nhat".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .build()
@@ -104,7 +116,7 @@ abstract class LuvEvaLand : KeiSource() {
         return SManga.create().apply {
             title = mangaTitle
             setUrlWithoutDomain(mangaUrl)
-            thumbnail_url = normalizeThumbnail(extractImageUrl(element.selectFirst(".book__lg-image img, img")))
+            thumbnailUrl = normalizeThumbnail(extractImageUrl(element.selectFirst(".book__lg-image img, img")))
         }
     }
 
@@ -138,7 +150,7 @@ abstract class LuvEvaLand : KeiSource() {
         return SManga.create().apply {
             title = mangaTitle
             setUrlWithoutDomain(mangaUrl)
-            thumbnail_url = normalizeThumbnail(extractImageUrl(element.selectFirst("td.book__list-image img, img")))
+            thumbnailUrl = normalizeThumbnail(extractImageUrl(element.selectFirst("td.book__list-image img, img")))
         }
     }
 
@@ -152,10 +164,10 @@ abstract class LuvEvaLand : KeiSource() {
             title = slug
             setUrlWithoutDomain("/truyen-tranh/$slug")
         }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -178,7 +190,7 @@ abstract class LuvEvaLand : KeiSource() {
         return SManga.create().apply {
             setUrlWithoutDomain(manga.url)
             title = titleElement!!.text()
-            thumbnail_url = normalizeThumbnail(extractImageUrl(thumbnailElement))
+            thumbnailUrl = normalizeThumbnail(extractImageUrl(thumbnailElement))
             author = detailElement?.selectFirst(".book__detail-text:matchesOwn((?i)^\\s*Tác giả:) a, .comic-author a")
                 ?.text()
                 ?: detailElement?.selectFirst(".book__detail-text:matchesOwn((?i)^\\s*Tác giả:), .comic-author")
@@ -188,9 +200,8 @@ abstract class LuvEvaLand : KeiSource() {
                 detailElement?.selectFirst(".book__detail-text:matchesOwn((?i)^\\s*Tình trạng:), .comic-status-detail, .comic-status")?.text()
                     ?: document.selectFirst(".comic-status-detail, .comic-status")?.text(),
             )
-            genre = (detailElement ?: document).select(".book__detail-text:matchesOwn((?i)^\\s*Tag:) a[href*=/the-loai/], a[href*=/the-loai/]")
-                .joinToString { it.text() }
-                .ifEmpty { null }
+            genres = (detailElement ?: document).select(".book__detail-text:matchesOwn((?i)^\\s*Tag:) a[href*=/the-loai/], a[href*=/the-loai/]")
+                .map { it.text() }
             description = parseDescription(document)
         }
     }
@@ -205,12 +216,12 @@ abstract class LuvEvaLand : KeiSource() {
         return introElement?.text()?.ifEmpty { null }
     }
 
-    private fun parseStatus(statusText: String?): Int {
-        val status = statusText?.lowercase() ?: return SManga.UNKNOWN
+    private fun parseStatus(statusText: String?): SManga.Status {
+        val status = statusText?.lowercase() ?: return SManga.Status.UNKNOWN
         return when {
-            "đang tiến hành" in status -> SManga.ONGOING
-            "hoàn thành" in status || "truyện full" in status -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "đang tiến hành" in status -> SManga.Status.ONGOING
+            "hoàn thành" in status || "truyện full" in status -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -247,7 +258,7 @@ abstract class LuvEvaLand : KeiSource() {
         return chapterOrder to SChapter.create().apply {
             name = chapterName
             setUrlWithoutDomain(chapterUrl)
-            date_upload = chapterDate
+            dateUpload = chapterDate
         }
     }
 

@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.en.hentara
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParse
@@ -34,11 +34,11 @@ abstract class Hentara : KeiSource() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = searchIndex("", sortIdx = 1, genreIdx = 0)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = searchIndex("", sortIdx = 1, genreIdx = 0)
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = searchIndex("", sortIdx = 0, genreIdx = 0)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = searchIndex("", sortIdx = 0, genreIdx = 0)
 
     // ============================== Search ===============================
 
@@ -76,7 +76,7 @@ abstract class Hentara : KeiSource() {
 
     // ============================== Details ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -90,10 +90,10 @@ abstract class Hentara : KeiSource() {
             SChapter.create().apply {
                 url = "/manhwa/$comicSlug/chapter-${ep.episodeNumber}"
                 name = ep.chapterName()
-                chapter_number = ep.episodeNumber.toFloat()
-                date_upload = Instant.tryParse(ep.createdAt)
+                chapterNumber = ep.episodeNumber.toFloat()
+                dateUpload = Instant.tryParse(ep.createdAt)
             }
-        }.sortedByDescending { it.chapter_number }
+        }.sortedByDescending { it.chapterNumber }
 
         return SMangaUpdate(data.comic.toSManga(), chapterList)
     }

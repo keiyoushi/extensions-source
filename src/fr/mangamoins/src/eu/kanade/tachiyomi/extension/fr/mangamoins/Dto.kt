@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.fr.mangamoins
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.jsoup.parser.Parser
@@ -35,7 +35,7 @@ class MangaListItem(
     fun toSManga(): SManga = SManga.create().apply {
         title = this@MangaListItem.title.unescapeHtml()
         url = this@MangaListItem.slug ?: this@MangaListItem.trendSlug ?: title.toMangaSlug()
-        thumbnail_url = this@MangaListItem.cover
+        thumbnailUrl = this@MangaListItem.cover
     }
 }
 

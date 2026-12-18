@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.atsumaru
 
 import eu.kanade.tachiyomi.source.model.Filter
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -50,14 +50,14 @@ class MangaDto(
     val id: String,
     val title: String,
     // Browse and related entries carry largeImage, search documents only posterMedium
-    private val largeImage: String? = null,
-    private val posterMedium: String? = null,
-    val medium: String? = null,
+    private val largeImage: String?,
+    private val posterMedium: String?,
+    val medium: String?,
 ) {
     fun toSManga(baseUrl: String): SManga = SManga.create().apply {
         url = id
         title = this@MangaDto.title
-        thumbnail_url = (largeImage ?: posterMedium?.replace("-medium.", "-large."))?.let { cdnUrl(baseUrl, it) }
+        thumbnailUrl = (largeImage ?: posterMedium?.replace("-medium.", "-large."))?.let { cdnUrl(baseUrl, it) }
     }
 }
 
@@ -67,46 +67,46 @@ class MangaPageDto(
     private val title: String,
     private val poster: PosterDto,
     private val authors: List<AuthorDto>,
-    private val synopsis: String? = null,
+    private val synopsis: String?,
     private val genres: List<NameDto>,
     private val tags: List<NameDto>,
-    private val released: Long? = null,
-    private val status: String? = null,
-    private val type: String? = null,
-    private val views: String? = null,
+    private val released: Long?,
+    private val status: String?,
+    private val type: String?,
+    private val views: String?,
     private val otherNames: List<String>,
-    private val avgRating: Float? = null,
+    private val avgRating: Float?,
     val scanlators: List<ScanlatorDto>,
-    private val anilistId: String? = null,
-    private val malId: String? = null,
-    private val mangaUpdatesId: String? = null,
-    private val mangaBakaId: String? = null,
-    private val kitsuId: String? = null,
-    private val annId: String? = null,
-    private val apId: String? = null,
-    private val kenmeiUrl: String? = null,
-    private val relations: List<RelationDto>? = null,
-    private val recommendations: List<MangaDto>? = null,
-    private val similarManga: List<MangaDto>? = null,
+    private val anilistId: String?,
+    private val malId: String?,
+    private val mangaUpdatesId: String?,
+    private val mangaBakaId: String?,
+    private val kitsuId: String?,
+    private val annId: String?,
+    private val apId: String?,
+    private val kenmeiUrl: String?,
+    private val relations: List<RelationDto>?,
+    private val recommendations: List<MangaDto>?,
+    private val similarManga: List<MangaDto>?,
 ) {
     fun toSManga(baseUrl: String): SManga = SManga.create().apply {
         url = id
         title = this@MangaPageDto.title
-        thumbnail_url = cdnUrl(baseUrl, poster.largeImage)
+        thumbnailUrl = cdnUrl(baseUrl, poster.largeImage)
         author = authors.filter { it.type != "Artist" }.joinToString { it.name }.ifEmpty { null }
         artist = authors.filter { it.type == "Artist" }.joinToString { it.name }.ifEmpty { null }
-        genre = buildList {
+        genres = buildList {
             // The site's data spells Manhwa "Manwha"
             type?.let { add(if (it == "Manwha") "Manhwa" else it) }
-            genres.mapTo(this) { it.name }
+            this@MangaPageDto.genres.mapTo(this) { it.name }
             tags.mapTo(this) { it.name }
-        }.distinct().joinToString()
+        }.distinct()
         status = when (this@MangaPageDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "canceled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "canceled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(avgRating?.takeIf { it > 0 })
@@ -148,7 +148,7 @@ class MangaPageDto(
     @Serializable
     class AuthorDto(
         val name: String,
-        val type: String? = null,
+        val type: String?,
     )
 
     @Serializable
@@ -189,8 +189,8 @@ class ChapterDto(
     val id: String,
     val number: Float,
     private val title: String,
-    val scanlationMangaId: String? = null,
-    @SerialName("createdAt") private val date: JsonElement? = null,
+    val scanlationMangaId: String?,
+    @SerialName("createdAt") private val date: JsonElement?,
 ) {
     fun dateUploadMillis(): Long = when (date) {
         is JsonPrimitive -> date.longOrNull ?: Instant.tryParse(date.content)
@@ -199,10 +199,10 @@ class ChapterDto(
 
     fun toSChapter(slug: String, scanlatorName: String? = null): SChapter = SChapter.create().apply {
         url = "$slug/$id"
-        chapter_number = number
+        chapterNumber = this@ChapterDto.number
         name = title
-        scanlator = scanlatorName
-        date?.let { date_upload = dateUploadMillis() }
+        scanlators = listOfNotNull(scanlatorName)
+        date?.let { dateUpload = dateUploadMillis() }
     }
 }
 

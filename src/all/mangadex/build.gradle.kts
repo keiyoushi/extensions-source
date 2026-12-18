@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "MangaDex"
-    versionCode = 5
+    versionCode = 7
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     listOf(
         "all", "af", "sq", "ar", "az", "eu", "be", "bn", "bg", "my", "ca", "zh-Hans", "zh-Hant",

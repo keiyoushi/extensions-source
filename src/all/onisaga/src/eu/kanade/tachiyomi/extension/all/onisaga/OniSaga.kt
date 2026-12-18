@@ -3,10 +3,6 @@ package eu.kanade.tachiyomi.extension.all.onisaga
 import android.util.LruCache
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
@@ -14,7 +10,11 @@ import keiyoushi.network.head
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
@@ -51,9 +51,9 @@ abstract class OniSaga : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = browse(page, BrowseInput(PAGE_SIZE, languages = siteLanguage?.let(::listOf)))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = browse(page, BrowseInput(PAGE_SIZE, languages = siteLanguage?.let(::listOf)))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val yearFrom = filters.firstInstance<YearFromFilter>().year
@@ -95,10 +95,10 @@ abstract class OniSaga : KeiSource() {
             else -> return null
         }
         val manga = SManga.create().apply { this.url = path }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -120,7 +120,7 @@ abstract class OniSaga : KeiSource() {
                 SChapter.create().apply {
                     url = "/read/$slug/${unit.releaseId}"
                     setName(unit.label, unit.title)
-                    scanlator = title.language.uppercase().takeIf { siteLanguage == null }
+                    scanlators = listOfNotNull(title.language.uppercase().takeIf { siteLanguage == null })
                 }
             },
         )
@@ -130,16 +130,16 @@ abstract class OniSaga : KeiSource() {
         val series = selectFirst("script[type=\"application/ld+json\"]")!!.data().parseAs<SeriesDto>()
         url = "/title/${location().toHttpUrl().pathSegments[1]}"
         title = series.name
-        thumbnail_url = selectFirst("section[aria-labelledby=work-title] img[srcset]")?.absUrl("src")?.let { fullSizeCover(it) }
+        thumbnailUrl = selectFirst("section[aria-labelledby=work-title] img[srcset]")?.absUrl("src")?.let { fullSizeCover(it) }
         author = series.author.joinToString { it.name }.ifEmpty { null }
         artist = series.creator.joinToString { it.name }.ifEmpty { null }
-        genre = (listOfNotNull(selectFirst("span[data-medium]:not([aria-hidden])")?.text()) + series.genre).joinToString().ifEmpty { null }
+        genres = (listOfNotNull(selectFirst("span[data-medium]:not([aria-hidden])")?.text()) + series.genre)
         status = when (selectFirst("dt:matchesOwn(^Status$) + dd")?.text()?.lowercase()) {
-            "publishing" -> SManga.ONGOING
-            "publication finished" -> SManga.COMPLETED
-            "publication on hiatus" -> SManga.ON_HIATUS
-            "publication cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "publishing" -> SManga.Status.ONGOING
+            "publication finished" -> SManga.Status.COMPLETED
+            "publication on hiatus" -> SManga.Status.ON_HIATUS
+            "publication cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .markdown(selectFirst("p#synopsis")?.wholeText())
@@ -148,51 +148,66 @@ abstract class OniSaga : KeiSource() {
     }
 
     private suspend fun Document.chapterList(): List<SChapter> {
-        if (siteLanguage != null) return chapterPages(this, null)
+        val alternatives = extractNextJs<ReadingStartDto>()?.alternatives.orEmpty()
+        siteLanguage?.let { return chapterPages(languagePage(it, alternatives), null) }
 
         // The "all" source lists each language the title reads in, starting with the one this page shows
-        val alternatives = extractNextJs<ReadingStartDto>()?.alternatives ?: return chapterPages(this, null)
-        val current = alternatives.firstOrNull { it.current }?.let(::languageOf)
-        val slug = location().toHttpUrl().pathSegments[1]
+        val languages = alternatives.mapNotNull(::languageOf).distinct()
+        if (languages.isEmpty()) return chapterPages(this, null)
         val chapters = coroutineScope {
-            alternatives.mapNotNull(::languageOf).distinct().map { language ->
-                async {
-                    val firstPage = if (language == current) this@chapterList else titlePage(slug, language)
-                    chapterPages(firstPage, language)
-                }
+            languages.map { language ->
+                async { chapterPages(languagePage(language, alternatives), language) }
             }.awaitAll().flatten()
         }
-        return chapters.sortedByDescending { it.chapter_number }
+        return chapters.sortedByDescending { it.chapterNumber }
+    }
+
+    // Some languages are only in another numbering of the title ("stream")
+    private suspend fun Document.languagePage(language: String, alternatives: List<AlternativeDto>): Document {
+        val matching = alternatives.filter { languageOf(it) == language }
+        val alternative = matching.firstOrNull { it.current } ?: matching.firstOrNull()
+        if (alternative == null || alternative.current) return this
+        val url = baseUrl.toHttpUrl().resolve(alternative.href)!!.newBuilder()
+            .setQueryParameter("chapters", "all")
+            .build()
+        return client.get(url, Fetch.DOCUMENT).asJsoup()
     }
 
     private fun languageOf(alternative: AlternativeDto) = baseUrl.toHttpUrl().resolve(alternative.href)?.queryParameter("lang")
 
     private suspend fun chapterPages(firstPage: Document, language: String?): List<SChapter> {
         val chapters = mutableListOf<SChapter>()
+        val slug = firstPage.location().toHttpUrl().pathSegments[1]
         var page = firstPage
         while (true) {
             // Chapters not readable in this language stay in the list, without a link
-            page.select("a[data-unit], details[data-unit]").flatMapTo(chapters) { it.toSChapters(language) }
+            page.select("a[data-unit], details[data-unit], div[data-unit][data-releases~=\\d]")
+                .flatMapTo(chapters) { it.toSChapters(slug, language) }
             val next = page.selectFirst("nav[aria-label=\"Chapter pages\"] a[href*=\"cc=\"]") ?: break
             page = client.get(next.absUrl("href"), Fetch.DOCUMENT).asJsoup()
         }
         return chapters
     }
 
-    // A chapter is a link, or a list of versions when several groups have it
-    private fun Element.toSChapters(language: String?): List<SChapter> {
+    // A chapter is a link (a row with its release when it's in other languages too), or a list of versions when
+    // several groups have it
+    private fun Element.toSChapters(slug: String, language: String?): List<SChapter> {
         val row = selectFirst("> summary") ?: this
         val label = row.selectFirst("> span:has(> [data-read-text])")!!.ownText()
         val title = row.selectFirst("> span[dir=auto]")?.text()
         val versions = if (tagName() == "details") select("li") else listOf(this)
         return versions.map { version ->
             SChapter.create().apply {
-                val link = if (version.tagName() == "a") version else version.selectFirst("a[href^=/read/]")!!
-                setUrlWithoutDomain(link.absUrl("href"))
+                if (version.tagName() == "div") {
+                    url = "/read/$slug/${version.attr("data-releases")}"
+                } else {
+                    val link = if (version.tagName() == "a") version else version.selectFirst("a[href^=/read/]")!!
+                    setUrlWithoutDomain(link.absUrl("href"))
+                }
                 setName(label, title)
-                date_upload = Instant.tryParse(version.selectFirst("time[datetime]")?.attr("datetime"))
+                dateUpload = Instant.tryParse(version.selectFirst("time[datetime]")?.attr("datetime"))
                 val group = version.select("a[href^=/group/]").joinToString { it.text() }.ifEmpty { null }
-                scanlator = listOfNotNull(language?.uppercase(), group).joinToString(" - ").ifEmpty { null }
+                scanlators = listOfNotNull(listOfNotNull(language?.uppercase(), group).joinToString(" - ").ifEmpty { null })
             }
         }
     }
@@ -202,7 +217,7 @@ abstract class OniSaga : KeiSource() {
         val number = CHAPTER_NUMBER_REGEX.matchEntire(label)?.groupValues?.get(1)
         val baseName = number?.let { "Chapter $it" } ?: label
         name = if (title == null || title == label || GENERIC_TITLE_REGEX.matches(title)) baseName else "$baseName: $title"
-        number?.let { chapter_number = it.toFloat() }
+        number?.let { chapterNumber = it.toFloat() }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
@@ -227,7 +242,7 @@ abstract class OniSaga : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addPathSegment("title")
             .addPathSegment(titleSlug(manga))
@@ -239,7 +254,7 @@ abstract class OniSaga : KeiSource() {
                 SManga.create().apply {
                     setUrlWithoutDomain(link.absUrl("href"))
                     title = link.selectFirst("strong, h3")!!.text()
-                    thumbnail_url = link.selectFirst("img")?.absUrl("src")?.let { fullSizeCover(it) }
+                    thumbnailUrl = link.selectFirst("img")?.absUrl("src")?.let { fullSizeCover(it) }
                 }
             }
             .distinctBy { it.url }

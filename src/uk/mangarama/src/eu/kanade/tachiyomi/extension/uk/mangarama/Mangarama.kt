@@ -6,13 +6,13 @@ import eu.kanade.tachiyomi.multisrc.madara.Madara
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -47,17 +47,15 @@ abstract class Mangarama :
         intl["order_by_filter_trending"] to "popular",
         intl["order_by_filter_latest"] to "updated",
         intl["order_by_filter_new"] to "new",
-        intl["order_by_filter_az"] to "title_asc",
-        "За назвою Я-А" to "title_desc",
-        "За роком: новіші" to "year_desc",
-        "За роком: старіші" to "year_asc",
+        "Найстарші" to "old",
+        "За кількістю розділів" to "chapters",
     )
 
     // ============================ Popular =============================
-    override suspend fun getPopularManga(page: Int): MangasPage = makeCatalogRequest("popular", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = makeCatalogRequest("popular", page)
 
     // ============================ Latest =============================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = makeCatalogRequest("updated", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = makeCatalogRequest("updated", page)
 
     // ============================ Search =============================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = makeCatalogRequest("popular", page, query, filters)
@@ -169,7 +167,7 @@ abstract class Mangarama :
         val chapter = super.chapterFromElement(element, mangaPath) ?: return null
 
         data?.chapterDates?.get(chapter.url)?.let { dateStr ->
-            chapter.date_upload = parseChapterDate(dateStr)
+            chapter.dateUpload = parseChapterDate(dateStr)
         }
 
         val isLocked = data?.chapterAccess?.get(chapter.url)?.locked == true

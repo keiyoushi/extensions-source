@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.all.holonometria
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import java.time.format.DateTimeFormatter
@@ -22,30 +22,30 @@ abstract class Holonometria : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/${langPath}alt/holonometria/manga/", Fetch.DOCUMENT).asJsoup()
 
         val mangas = document.select(".manga__item").map { element ->
             SManga.create().apply {
                 setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
                 title = element.select(".manga__title").text()
-                thumbnail_url = element.selectFirst("img")?.attr("abs:src")
+                thumbnailUrl = element.selectFirst("img")?.attr("abs:src")
             }
         }
 
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val search = query.trim()
-        val entries = getPopularManga(page).mangas.filter { it.title.contains(search, true) }
+        val entries = getPopularMangaList(page).mangas.filter { it.title.contains(search, true) }
 
         return MangasPage(entries, false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -55,7 +55,7 @@ abstract class Holonometria : KeiSource() {
 
         val updatedManga = manga.apply {
             title = document.select(".alt-nav__met-sub-link.is-current").text()
-            thumbnail_url = document.select(".manga-detail__thumb img").attr("abs:src")
+            thumbnailUrl = document.select(".manga-detail__thumb img").attr("abs:src")
             description = document.select(".manga-detail__caption").text()
 
             val info = document.select(".manga-detail__person").html().split("<br>")
@@ -77,7 +77,7 @@ abstract class Holonometria : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
                 name = element.select(".manga-detail__list-title").text()
-                date_upload = dateFormat.tryParseDate(element.selectFirst(".manga-detail__list-date")?.text())
+                dateUpload = dateFormat.tryParseDate(element.selectFirst(".manga-detail__list-date")?.text())
             }
         }.reversed()
 

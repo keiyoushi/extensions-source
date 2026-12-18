@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.doudoudoujin
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -9,13 +9,14 @@ import java.util.Locale
 import kotlin.time.Instant
 
 @Serializable
-class SeriesListDto(val series: SeriesPageDto)
+class SeriesListDto(
+    val series: SeriesPageDto,
+    val page: Int,
+    val totalPages: Int,
+)
 
 @Serializable
-class SeriesPageDto(
-    val items: List<SeriesDto>,
-    val next: String? = null,
-)
+class SeriesPageDto(val items: List<SeriesDto>)
 
 @Serializable
 class SeriesDto(
@@ -27,20 +28,18 @@ class SeriesDto(
     private val thumbnailUrl: String? = null,
     private val genres: List<GenreDto> = emptyList(),
 ) {
-    fun matches(query: String) = title.contains(query, ignoreCase = true) || author?.contains(query, ignoreCase = true) == true
-
     fun toSManga() = SManga.create().apply {
         url = "/series/$slug"
         title = this@SeriesDto.title
         author = this@SeriesDto.author
         description = MarkdownDescription.Builder().description(this@SeriesDto.description).build()
-        genre = genres.joinToString { it.name }.ifEmpty { null }
+        genres = this@SeriesDto.genres.map { it.name }
         status = when (this@SeriesDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
-        thumbnail_url = thumbnailUrl
+        thumbnailUrl = this@SeriesDto.thumbnailUrl
     }
 }
 
@@ -65,9 +64,9 @@ class MangaDto(
     fun toSChapter() = SChapter.create().apply {
         url = "/mangas/$slug"
         name = title
-        scanlator = Locale.forLanguageTag(language).let { it.getDisplayLanguage(it) }.replaceFirstChar { it.uppercase() }
-        chapter_number = chapterNumber ?: -1f
-        date_upload = Instant.tryParse(publishDate)
+        scanlators = listOf(Locale.forLanguageTag(this@MangaDto.language).let { it.getDisplayLanguage(it) }.replaceFirstChar { it.uppercase() })
+        chapterNumber = this@MangaDto.chapterNumber ?: -1f
+        dateUpload = Instant.tryParse(publishDate)
     }
 
     val number get() = chapterNumber ?: 0f

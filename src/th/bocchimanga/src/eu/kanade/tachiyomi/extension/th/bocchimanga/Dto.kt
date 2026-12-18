@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.th.bocchimanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -37,13 +37,13 @@ class Entry(
     fun toSManga() = SManga.create().apply {
         url = path
         title = this@Entry.title.t
-        thumbnail_url = thumbnail?.url?.fullSizeImage()
+        thumbnailUrl = thumbnail?.url?.fullSizeImage()
     }
 
     fun toSChapter() = SChapter.create().apply {
         url = path
         name = title.t.trim()
-        date_upload = Instant.tryParse(published.t)
+        dateUpload = Instant.tryParse(published.t)
     }
 }
 

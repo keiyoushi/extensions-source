@@ -58,6 +58,6 @@ class GenreFilter(genres: List<GenreDto>) : Filter.Group<GenreOption>("التص�
     val excluded get() = state.filter { it.isExcluded() }.map { it.value }
 }
 
-class GenreOption(genre: GenreDto) : Filter.TriState(genre.ar ?: genre.en) {
+class GenreOption(genre: GenreDto) : Filter.TriState(genre.arabic ?: genre.en) {
     val value = genre.en
 }

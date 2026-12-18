@@ -8,7 +8,6 @@ keiyoushi {
     name = "DLsite"
     versionCode = 0
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     listOf("ja", "en", "zh-Hans", "zh-Hant", "ko", "es", "fr", "id", "th", "vi", "pt-BR").forEach { language ->
         source {

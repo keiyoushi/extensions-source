@@ -4,20 +4,19 @@ import android.text.InputType
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.hmacSha256
 import keiyoushi.utils.parseAs
@@ -94,9 +93,9 @@ abstract class Picacomic :
     )
 
     // Latest + Popular
-    override suspend fun getPopularManga(page: Int) = parseSearchManga(apiGet("$apiUrl/comics?page=$page&s=dd"))
+    override suspend fun getPopularMangaList(page: Int) = parseSearchManga(apiGet("$apiUrl/comics?page=$page&s=dd"))
 
-    override suspend fun getLatestUpdates(page: Int) = singlePageParse(apiGet("$apiUrl/comics/random"), true)
+    override suspend fun getLatestMangaList(page: Int) = singlePageParse(apiGet("$apiUrl/comics/random"), true)
 
     private fun singlePageParse(response: Response, isRandom: Boolean = false): MangasPage {
         val comics = response.parseAs<PicaResponse>().data.comics!!.parseAs<List<PicaSearchComic>>()
@@ -188,7 +187,7 @@ abstract class Picacomic :
         )
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -221,9 +220,9 @@ abstract class Picacomic :
                 docs.map {
                     SChapter.create().apply {
                         name = it.title
-                        chapter_number = it.order.toFloat()
+                        chapterNumber = it.order.toFloat()
                         url = "$apiUrl/comics/$comicId/order/${it.order}"
-                        date_upload = Instant.tryParse(it.updatedAt)
+                        dateUpload = Instant.tryParse(it.updatedAt)
                     }
                 }
             }
@@ -340,7 +339,12 @@ abstract class Picacomic :
         val body = PicaLoginPayload(username, password).toJsonString().toRequestBody()
 
         return client.newCall(
-            POST(url, picaHeaders(url, "POST"), body).newBuilder().fetch(Fetch.XHR).build(),
+            Request.Builder()
+                .url(url)
+                .headers(picaHeaders(url, "POST"))
+                .post(body)
+                .fetch(Fetch.XHR)
+                .build(),
         ).execute().use { response ->
             if (!response.isSuccessful) throw IOException("登录失败")
             response.parseAs<PicaResponse>().data.token ?: throw IOException("登录失败")

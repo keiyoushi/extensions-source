@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.pt.bendezomnihero
 
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -41,9 +41,9 @@ class BloggerEntry(
     fun toPostManga(): SManga = SManga.create().apply {
         url = postPath()
         title = this@BloggerEntry.title.text.ifBlank { error("Post at ${postPath()} has no title") }
-        thumbnail_url = firstImageUrl()
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        thumbnailUrl = firstImageUrl()
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     private fun inlineImageCount(): Int = content?.text?.let { inlineImageRegex.findAll(it).count() } ?: 0

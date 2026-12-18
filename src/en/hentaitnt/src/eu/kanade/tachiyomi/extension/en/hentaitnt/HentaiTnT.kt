@@ -6,23 +6,21 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -38,7 +36,7 @@ abstract class HentaiTnT :
 
     private val preferences: SharedPreferences by getPreferencesLazy()
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/recommended" + (if (page > 1) "/page/$page" else ""), Fetch.DOCUMENT).asJsoup()
         return mangaListParse(document)
     }
@@ -48,14 +46,14 @@ abstract class HentaiTnT :
             SManga.create().apply {
                 setUrlWithoutDomain(element.attr("href"))
                 title = element.attr("title")
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
             }
         }
         val hasNextPage = document.selectFirst("a[title=Next]") != null
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/latest-updates" + (if (page > 1) "/page/$page" else ""), Fetch.DOCUMENT).asJsoup()
         return mangaListParse(document)
     }
@@ -84,7 +82,7 @@ abstract class HentaiTnT :
         return mangaListParse(document)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -92,29 +90,21 @@ abstract class HentaiTnT :
     ): SMangaUpdate {
         val mangaId = manga.memo.getStringOrNull("id")
 
-        if (!fetchChapters) {
-            val updatedManga = if (fetchDetails) fetchMangaDetails(manga) else manga
-            return SMangaUpdate(updatedManga, chapters)
-        }
+        val resolved = if (fetchChapters && mangaId == null) fetchMangaDetails(manga) else null
 
-        if (mangaId == null) {
-            val updatedManga = fetchMangaDetails(manga)
-            val mangaId = updatedManga.memo.getStringOrNull("id")
-                ?: throw Exception("Failed to get chapter id")
-            val updatedChapters = fetchChapters(mangaId)
-            return SMangaUpdate(updatedManga, updatedChapters)
-        }
-
-        if (!fetchDetails) {
-            return SMangaUpdate(manga, fetchChapters(mangaId))
-        }
-
-        return coroutineScope {
-            // `mangaId` is stale but stable, requesting both at the same time for performance
-            val mangaDeferred = async { fetchMangaDetails(manga) }
-            val chaptersDeferred = async { fetchChapters(mangaId) }
-            SMangaUpdate(mangaDeferred.await(), chaptersDeferred.await())
-        }
+        return SMangaUpdate(
+            manga = { resolved ?: if (fetchDetails) fetchMangaDetails(manga) else manga },
+            chapters = {
+                if (fetchChapters) {
+                    fetchChapters(
+                        mangaId ?: resolved!!.memo.getStringOrNull("id")
+                            ?: throw Exception("Failed to get chapter id"),
+                    )
+                } else {
+                    chapters
+                }
+            },
+        )
     }
 
     private suspend fun fetchMangaDetails(manga: SManga): SManga {
@@ -122,11 +112,11 @@ abstract class HentaiTnT :
         return SManga.create().apply {
             author = detailsDocument.selectFirst("i[title=Artists] + span a")?.text()
             description = detailsDocument.selectFirst("#synopsisText")?.text()
-            genre = detailsDocument.select(".genre-item").joinToString { it.text() }
+            genres = detailsDocument.select(".genre-item").map { it.text() }
             status = when (detailsDocument.selectFirst("span:has(i[title=Status])")?.text()?.lowercase()) {
-                "completed" -> SManga.COMPLETED
-                "ongoing" -> SManga.ONGOING
-                else -> SManga.UNKNOWN
+                "completed" -> SManga.Status.COMPLETED
+                "ongoing" -> SManga.Status.ONGOING
+                else -> SManga.Status.UNKNOWN
             }
 
             val mangaId = detailsDocument.selectFirst("#post_manga_id")?.attr("value")

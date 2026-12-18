@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.ganganonline
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
@@ -51,7 +51,7 @@ class MangaDto(
     fun toSManga(baseUrl: String): SManga = SManga.create().apply {
         url = "/title/$titleId"
         title = this@MangaDto.title
-        thumbnail_url = baseUrl + imageUrl
+        thumbnailUrl = baseUrl + imageUrl
     }
 }
 
@@ -77,7 +77,7 @@ class MangaDetailDefaultDto(
         title = titleName
         author = this@MangaDetailDefaultDto.author
         description = this@MangaDetailDefaultDto.description
-        thumbnail_url = baseUrl + imageUrl
+        thumbnailUrl = baseUrl + imageUrl
     }
 }
 
@@ -92,7 +92,7 @@ class ChapterDto(
     fun toSChapter(mangaUrl: String): SChapter = SChapter.create().apply {
         url = "$mangaUrl/chapter/$id"
         name = mainText + if (!subText.isNullOrEmpty()) " - $subText" else ""
-        date_upload = publishingPeriod?.substringBefore("〜").let { dateFormat.tryParseDate(it) }
+        dateUpload = publishingPeriod?.substringBefore("〜").let { dateFormat.tryParseDate(it) }
     }
 }
 

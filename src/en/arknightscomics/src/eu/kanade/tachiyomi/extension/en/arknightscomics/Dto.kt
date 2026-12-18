@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.arknightscomics
 
 import android.net.Uri
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.stringOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -26,7 +26,7 @@ class Comic(
     fun toSManga() = SManga.create().apply {
         url = "/comic?name=${Uri.encode(name)}"
         title = name
-        thumbnail_url = when (smallImage) {
+        thumbnailUrl = when (smallImage) {
             is JsonArray -> smallImage.firstOrNull()?.stringOrNull
             else -> smallImage.stringOrNull
         }
@@ -45,7 +45,7 @@ class ComicChapter(
     fun toSChapter() = SChapter.create().apply {
         url = "/comic-detail?name=${Uri.encode(comicName)}&chapter=$chapter"
         name = detailsName
-        chapter_number = chapter.toFloat()
-        date_upload = publishTime
+        chapterNumber = chapter.toFloat()
+        dateUpload = publishTime
     }
 }

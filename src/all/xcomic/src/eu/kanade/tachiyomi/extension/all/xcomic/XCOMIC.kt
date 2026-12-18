@@ -10,16 +10,16 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.graphQLBody
@@ -47,9 +47,9 @@ abstract class XCOMIC :
     private val preferences by getPreferencesLazy()
 
     // ========================= Popular & Latest ==========================
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(DefaultSortFilter("field_score")))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(DefaultSortFilter("field_score")))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(DefaultSortFilter("field_update")))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(DefaultSortFilter("field_update")))
 
     // ============================== Search ===============================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -177,7 +177,7 @@ abstract class XCOMIC :
         return SManga.create().apply {
             url = titleId
             title = cleanTitle(item?.title.orEmpty()).unescapeHtml().ifBlank { titleId }
-            thumbnail_url = (item?.coverLocalUrl ?: item?.coverUrl)?.let {
+            thumbnailUrl = (item?.coverLocalUrl ?: item?.coverUrl)?.let {
                 if (it.startsWith("http")) it else "$baseUrl$it"
             }
             memo = buildJsonObject { put(MEMO_TITLE_ID, titleId) }
@@ -302,7 +302,7 @@ abstract class XCOMIC :
     }
 
     // ============================== Details ==============================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -531,7 +531,7 @@ abstract class XCOMIC :
 
     private fun disambiguateEditionLabels(chapters: List<SChapter>): List<SChapter> {
         val chapterLabels = chapters.mapNotNull { chapter ->
-            val label = chapter.scanlator.normalizeEditionLabel() ?: chapter.uploader().normalizeEditionLabel()
+            val label = chapter.scanlators.firstOrNull().normalizeEditionLabel() ?: chapter.uploader().normalizeEditionLabel()
             val comicId = chapter.comicId()
             if (label == null || comicId == null) null else Triple(chapter, label, comicId)
         }
@@ -541,13 +541,15 @@ abstract class XCOMIC :
             .filterValues { it.isNotEmpty() }
 
         return chapters.onEach { chapter ->
-            val label = chapter.scanlator.normalizeEditionLabel() ?: chapter.uploader().normalizeEditionLabel()
+            val label = chapter.scanlators.firstOrNull().normalizeEditionLabel() ?: chapter.uploader().normalizeEditionLabel()
             val comicId = chapter.comicId()
-            chapter.scanlator = when {
-                label == null -> null
-                comicId != null && comicId in collidingEditions[label.lowercase()].orEmpty() -> "$label [$comicId]"
-                else -> label
-            }
+            chapter.scanlators = listOfNotNull(
+                when {
+                    label == null -> null
+                    comicId != null && comicId in collidingEditions[label.lowercase()].orEmpty() -> "$label [$comicId]"
+                    else -> label
+                },
+            )
         }
     }
 
@@ -596,15 +598,15 @@ abstract class XCOMIC :
             chapters
         } else {
             chapters.filter { chapter ->
-                val label = chapter.scanlator.normalizeEditionLabel()?.lowercase() ?: return@filter false
+                val label = chapter.scanlators.firstOrNull().normalizeEditionLabel()?.lowercase() ?: return@filter false
                 label in includedEditions || includedEditions.any { base -> label.startsWith("$base [") }
             }
         }
 
         return if (isGroupByEdition()) {
-            filtered.sortedWith(compareBy<SChapter> { it.scanlator?.lowercase().orEmpty() }.thenByDescending { it.chapter_number })
+            filtered.sortedWith(compareBy<SChapter> { it.scanlators.firstOrNull()?.lowercase().orEmpty() }.thenByDescending { it.chapterNumber })
         } else {
-            filtered.sortedByDescending { it.chapter_number }
+            filtered.sortedByDescending { it.chapterNumber }
         }
     }
 

@@ -8,7 +8,6 @@ keiyoushi {
     name = "Ryukomik"
     versionCode = 3
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         baseUrl = "https://ryukomik.com"

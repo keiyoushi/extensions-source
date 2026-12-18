@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.zh.comicabc
 
 import app.cash.quickjs.QuickJs
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
@@ -22,14 +22,14 @@ abstract class Comicabc : KeiSource() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/comic/h-$page.html", Fetch.DOCUMENT).asJsoup()
         return parseMangaList(document)
     }
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/comic/u-$page.html", Fetch.DOCUMENT).asJsoup()
         return parseMangaList(document)
     }
@@ -63,7 +63,7 @@ abstract class Comicabc : KeiSource() {
                 val link = element.selectFirst("a.cu-title, a.cu-cover") ?: element
                 title = element.selectFirst(".cu-title")!!.text()
                 setUrlWithoutDomain(link.absUrl("href"))
-                thumbnail_url = element.selectFirst("img")?.let { img ->
+                thumbnailUrl = element.selectFirst("img")?.let { img ->
                     img.absUrl("data-cc-src").ifEmpty { img.absUrl("src") }
                 }
             }
@@ -74,7 +74,7 @@ abstract class Comicabc : KeiSource() {
 
     // ============================== Details ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -84,14 +84,14 @@ abstract class Comicabc : KeiSource() {
 
         manga.apply {
             title = document.selectFirst(".item_content_box .h2")!!.text()
-            thumbnail_url = document.selectFirst(".item-cover img")?.absUrl("src")
+            thumbnailUrl = document.selectFirst(".item-cover img")?.absUrl("src")
             author = document.selectFirst(".item_content_box .item-info-author")?.text()?.substringAfter("作者: ")
             artist = author
             description = document.selectFirst(".item_content_box .item_info_detail")?.text()
             status = when (document.selectFirst(".item_content_box .item-info-status")?.text()) {
-                "連載中" -> SManga.ONGOING
-                "已完結" -> SManga.COMPLETED
-                else -> SManga.UNKNOWN
+                "連載中" -> SManga.Status.ONGOING
+                "已完結" -> SManga.Status.COMPLETED
+                else -> SManga.Status.UNKNOWN
             }
         }
 

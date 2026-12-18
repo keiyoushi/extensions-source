@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.es.lectortmoonlineunoriginal
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -26,9 +26,9 @@ abstract class LectorTmoOnlineUnoriginal : KeiSource() {
     // The site shows its covers and pages with referrerpolicy="no-referrer": their CDN refuses a Referer from the site
     override fun Headers.Builder.configureHeaders(): Headers.Builder = removeAll("Referer")
 
-    override suspend fun getPopularManga(page: Int) = getMangaList(page) { addQueryParameter("order", "views") }
+    override suspend fun getPopularMangaList(page: Int) = getMangaList(page) { addQueryParameter("order", "views") }
 
-    override suspend fun getLatestUpdates(page: Int) = getMangaList(page) { addQueryParameter("order", "date") }
+    override suspend fun getLatestMangaList(page: Int) = getMangaList(page) { addQueryParameter("order", "date") }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getMangaList(page) {
         if (query.isNotBlank()) addQueryParameter("q", query.trim())
@@ -75,7 +75,7 @@ abstract class LectorTmoOnlineUnoriginal : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/${chapter.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

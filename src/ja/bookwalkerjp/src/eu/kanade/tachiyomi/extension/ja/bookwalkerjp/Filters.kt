@@ -9,7 +9,9 @@ class SearchFilter :
             "電子書籍一覧" to "0",
             "話・連載" to "1",
         ),
-    )
+    ) {
+    val isBooks get() = value == "0"
+}
 
 class SortFilter :
     SelectFilter(

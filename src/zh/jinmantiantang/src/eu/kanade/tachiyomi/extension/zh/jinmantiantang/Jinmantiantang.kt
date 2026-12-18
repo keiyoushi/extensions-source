@@ -12,17 +12,17 @@ import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesEcb
 import keiyoushi.utils.applicationContext
@@ -66,11 +66,11 @@ abstract class Jinmantiantang :
 
     override fun OkHttpClient.Builder.configureClient() = apply {
         addInterceptor(ScrambledImageInterceptor)
-        addInterceptor(::dropFailedApiHost)
-        rateLimit(3, 2.seconds) { it.host == apiHost }
+        addInterceptor(::handleApiHostFailure)
+        rateLimit(3, 2.seconds) { it.host == apiHost || it.host in FALLBACK_SERVERS }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         // The automatic check-in tries once a day
         if (preferences.getBoolean(CHECKIN_PREF, false) && preferences.getString(CHECKIN_DATE_PREF, "") != today()) {
             preferences.edit().putString(CHECKIN_DATE_PREF, today()).apply()
@@ -79,7 +79,7 @@ abstract class Jinmantiantang :
         return albumList(apiUrl("categories/filter", "page" to "$page", "c" to "0", "o" to "mv"))
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = albumList(apiUrl("categories/filter", "page" to "$page", "c" to "0", "o" to "mr"))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = albumList(apiUrl("categories/filter", "page" to "$page", "c" to "0", "o" to "mr"))
 
     private suspend fun albumList(url: HttpUrl): MangasPage {
         val list = apiGet<AlbumListDto>(url)
@@ -94,7 +94,7 @@ abstract class Jinmantiantang :
         val removedGenres = preferences.blockList
         if (removedGenres.all { it.isBlank() }) return this
         return filterNot { manga ->
-            manga.genre.orEmpty().lowercase().split(", ").any { it in removedGenres }
+            manga.genres.any { it.lowercase() in removedGenres }
         }
     }
 
@@ -158,7 +158,7 @@ abstract class Jinmantiantang :
 
     private fun SManga.albumId() = url.split('/')[2]
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -169,14 +169,26 @@ abstract class Jinmantiantang :
         return SMangaUpdate(updatedManga, album.toSChapterList())
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = album(manga).relatedList.map { it.toSManga(coverHost) }
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = album(manga).relatedList.map { it.toSManga(coverHost) }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val chapterId = chapter.url.split('/')[2]
+        val url = apiUrl("comic_read", "id" to chapterId, "express" to "")
+        val firstImages = chapterImages(url) ?: return emptyList()
+        val images = if (firstImages.isEmpty()) {
+            // A node can return an empty image list for a chapter another node still serves.
+            val fallbackHost = FALLBACK_SERVERS.filterNot { it == url.host }.randomOrNull() ?: return emptyList()
+            chapterImages(url.newBuilder().host(fallbackHost).build()).orEmpty()
+        } else {
+            firstImages
+        }
+        return images.mapIndexed { index, image -> Page(index, imageUrl = image.image) }
+    }
+
+    private suspend fun chapterImages(url: HttpUrl): List<ImageDto>? {
         // A removed chapter answers an empty array
-        val data = apiGet<JsonElement>(apiUrl("comic_read", "id" to chapterId, "express" to ""))
-        if (data !is JsonObject) return emptyList()
-        return data.parseAs<ChapterImagesDto>().images.mapIndexed { index, image -> Page(index, imageUrl = image.image) }
+        val data = apiGet<JsonElement>(url)
+        return (data as? JsonObject)?.parseAs<ChapterImagesDto>()?.images
     }
 
     private suspend fun fetchFavorites(page: Int): MangasPage {
@@ -224,12 +236,26 @@ abstract class Jinmantiantang :
         apiHost ?: fetchServers().random().also { apiHost = it }
     }
 
-    // An API host that stops answering is picked again from the list on the next request
-    private fun dropFailedApiHost(chain: Interceptor.Chain): Response = try {
-        chain.proceed(chain.request())
-    } catch (e: IOException) {
-        if (!chain.call().isCanceled() && chain.request().url.host == apiHost) apiHost = null
-        throw e
+    private fun handleApiHostFailure(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val url = request.url
+        val response = try {
+            chain.proceed(request)
+        } catch (e: IOException) {
+            // A transport failure on the active API host forces discovery on the next request.
+            if (!chain.call().isCanceled() && url.host == apiHost) apiHost = null
+            throw e
+        }
+        if (response.code != 503 || request.method != "GET" || url.encodedPath != "/categories/filter" || url.host != apiHost) return response
+        if (chain.call().isCanceled() || response.request.url != url || response.priorResponse?.code == 503) return response
+        if (request.header("Authorization") != null || request.header("Cookie") != null) return response
+        if (response.header("Retry-After") != null || response.header("Cf-Mitigated").equals("challenge", ignoreCase = true)) return response
+
+        // A catalogue node can return 503 while another node is still serving the same list.
+        val fallbackHost = FALLBACK_SERVERS.filterNot { it == url.host }.randomOrNull() ?: return response
+        val fallbackUrl = url.newBuilder().host(fallbackHost).build()
+        response.close()
+        return chain.proceed(request.newBuilder().url(fallbackUrl).build())
     }
 
     // The app's server list, or a snapshot of it when the list fails

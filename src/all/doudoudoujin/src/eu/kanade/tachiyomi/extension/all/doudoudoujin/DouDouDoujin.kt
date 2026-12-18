@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.all.doudoudoujin
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonArray
@@ -29,29 +29,22 @@ abstract class DouDouDoujin : KeiSource() {
     // The site lists its series newest first, with no other order
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
-    // The list goes by cursor and the site has no search: follow the cursor to the end and filter here
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val genre = filters.firstInstanceOrNull<GenreFilter>()?.id
-        val series = mutableListOf<SeriesDto>()
-        var cursor: String? = null
-        do {
-            val url = baseUrl.toHttpUrl().newBuilder()
-                .addPathSegment("series.data")
-                .apply {
-                    genre?.let { addQueryParameter("genre", it) }
-                    cursor?.let { addQueryParameter("after", it) }
-                }
-                .build()
-            val list = fetchData<SeriesListDto>(url).series
-            series += list.items
-            cursor = list.next
-        } while (cursor != null)
+        val url = baseUrl.toHttpUrl().newBuilder()
+            .addPathSegment("series.data")
+            .addQueryParameter("page", page.toString())
+            .apply {
+                query.trim().takeIf { it.isNotEmpty() }?.let { addQueryParameter("q", it) }
+                filters.firstInstanceOrNull<GenreFilter>()?.id?.let { addQueryParameter("genre", it) }
+            }
+            .build()
+        val list = fetchData<SeriesListDto>(url)
 
-        return MangasPage(series.filter { it.matches(query.trim()) }.map { it.toSManga() }, false)
+        return MangasPage(list.series.items.map { it.toSManga() }, list.page < list.totalPages)
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -69,7 +62,7 @@ abstract class DouDouDoujin : KeiSource() {
         return fetchData<SeriesDetailsDto>(dataUrl(seriesPath)).series.toSManga().apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

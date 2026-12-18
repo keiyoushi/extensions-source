@@ -6,16 +6,16 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -36,9 +36,9 @@ abstract class Hentairead :
 
     private val preferences: SharedPreferences by getPreferencesLazy()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = mangasPage("$baseUrl/hentai/${searchPage(page)}?sortby=views")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = mangasPage("$baseUrl/hentai/${searchPage(page)}?sortby=views")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = mangasPage("$baseUrl/hentai/${searchPage(page)}?sortby=new")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = mangasPage("$baseUrl/hentai/${searchPage(page)}?sortby=new")
 
     private fun searchPage(page: Int): String = if (page == 1) "" else "page/$page/"
 
@@ -53,7 +53,7 @@ abstract class Hentairead :
             setUrlWithoutDomain(it.absUrl("href"))
             title = it.ownText()
         }
-        thumbnail_url = element.selectFirst("img")?.let(::imageFromElement)
+        thumbnailUrl = element.selectFirst("img")?.let(::imageFromElement)
     }
 
     private fun imageFromElement(element: Element): String = when {
@@ -154,7 +154,7 @@ abstract class Hentairead :
         .appendPattern("MMMM d, yyyy h:mm a")
         .toFormatter(Locale.ENGLISH)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -166,18 +166,16 @@ abstract class Hentairead :
 
         fun createChapter(chapNum: Float = -1f, chapUrl: String = "", chapTitle: String = ""): SChapter = SChapter.create().apply {
             val titleText = chapTitle.ifEmpty { document.selectFirst("div.manga-titles h1")!!.text() }
-            chapter_number = if (chapNum == -1f) 1f else chapNum
+            chapterNumber = if (chapNum == -1f) 1f else chapNum
             if (showCollections()) {
-                name = "${if (chapter_number % 1f == 0f) chapter_number.toInt() else chapter_number} - $titleText"
+                name = "${if (chapterNumber % 1f == 0f) chapterNumber.toInt() else chapterNumber} - $titleText"
             } else {
                 name = "Chapter"
             }
             url = chapUrl.ifEmpty { manga.url }
-            if (details.description?.contains("Scanlators") == true) {
-                scanlator = details.description?.substringAfter("Scanlators: ")?.substringBefore("\n")
-            }
+            scanlators = document.select("a[href*=/scanlator/] span:first-of-type").eachText().map { it.capitalizeEach() }
             if (details.description?.contains("Uploaded") == true) {
-                date_upload = dateFormat.tryParseDateTime(details.description?.substringAfter("Uploaded: ")?.substringBefore("\n"))
+                dateUpload = dateFormat.tryParseDateTime(details.description?.substringAfter("Uploaded: ")?.substringBefore("\n"))
             }
         }
 
@@ -196,55 +194,54 @@ abstract class Hentairead :
             return SMangaUpdate(details, chapters)
         }
 
-        allChapters.sortByDescending { it.chapter_number } // Fixes some chapters being out of place
+        allChapters.sortByDescending { it.chapterNumber } // Fixes some chapters being out of place
 
         return SMangaUpdate(details, allChapters)
     }
 
-    private fun mangaDetailsParse(document: Document): SManga {
-        fun String.capitalizeEach() = this.split(" ").joinToString(" ") { s ->
-            s.replaceFirstChar { sr ->
-                if (sr.isLowerCase()) sr.titlecase(Locale.getDefault()) else sr.toString()
-            }
+    private fun String.capitalizeEach() = split(" ").joinToString(" ") { s ->
+        s.replaceFirstChar { sr ->
+            if (sr.isLowerCase()) sr.titlecase(Locale.getDefault()) else sr.toString()
         }
-        return SManga.create().apply {
-            title = document.selectFirst("h1")!!.ownText()
-            thumbnail_url = document.selectFirst("meta[property=og:image]")?.attr("content")
-            val authors = document.select("a[href*=/circle/] span:first-of-type").eachText().joinToString()
-            val artists = document.select("a[href*=/artist/] span:first-of-type").eachText().joinToString()
-            initialized = true
-            author = authors.ifEmpty { artists }
-            artist = artists.ifEmpty { authors }
-            genre = document.select("a[href*=/tag/] span:first-of-type").eachText().joinToString()
+    }
 
-            description = buildString {
-                document.select("a[href*=/characters/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
-                    append("Characters: ", it.capitalizeEach(), "\n\n")
-                }
-                document.select("a[href*=/parody/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
-                    append("Parodies: ", it.capitalizeEach(), "\n\n")
-                }
-                document.select("a[href*=/circle/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
-                    append("Circles: ", it.capitalizeEach(), "\n\n")
-                }
-                document.select("a[href*=/convention/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
-                    append("Convention: ", it.capitalizeEach(), "\n\n")
-                }
-                document.select("a[href*=/scanlator/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
-                    append("Scanlators: ", it.capitalizeEach(), "\n\n")
-                }
-                document.selectFirst(".manga-titles h2")?.text()?.ifEmpty { null }?.let {
-                    val titles = it.split("|").joinToString("\n") { "- ${it.trim()}" }
-                    append("Alternative Titles: ", "\n", titles, "\n\n")
-                }
-                document.selectFirst(".text-primary:contains(uploaded:) + div")?.text()?.ifEmpty { null }?.let {
-                    append("Uploaded: ", it, "\n\n")
-                }
-                append(document.select(".items-center:contains(pages:)").text(), "\n")
+    private fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
+        title = document.selectFirst("h1")!!.ownText()
+        thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attr("content")
+        val authors = document.select("a[href*=/circle/] span:first-of-type").eachText().joinToString()
+        val artists = document.select("a[href*=/artist/] span:first-of-type").eachText().joinToString()
+        initialized = true
+        author = authors.ifEmpty { artists }
+        artist = artists.ifEmpty { authors }
+        genres = document.select("a[href*=/tag/] span:first-of-type").eachText()
+
+        description = buildString {
+            document.select("a[href*=/characters/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
+                append("Characters: ", it.capitalizeEach(), "\n\n")
             }
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            document.select("a[href*=/parody/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
+                append("Parodies: ", it.capitalizeEach(), "\n\n")
+            }
+            document.select("a[href*=/circle/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
+                append("Circles: ", it.capitalizeEach(), "\n\n")
+            }
+            document.select("a[href*=/convention/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
+                append("Convention: ", it.capitalizeEach(), "\n\n")
+            }
+            document.select("a[href*=/scanlator/] span:first-of-type").eachText().joinToString().ifEmpty { null }?.let {
+                append("Scanlators: ", it.capitalizeEach(), "\n\n")
+            }
+            document.selectFirst(".manga-titles h2")?.text()?.ifEmpty { null }?.let {
+                val titles = it.split("|").joinToString("\n") { "- ${it.trim()}" }
+                append("Alternative Titles: ", "\n", titles, "\n\n")
+            }
+            document.selectFirst(".text-primary:contains(uploaded:) + div")?.text()?.ifEmpty { null }?.let {
+                append("Uploaded: ", it, "\n\n")
+            }
+            append(document.select(".items-center:contains(pages:)").text(), "\n")
         }
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     // chapterExtraData = ({...});

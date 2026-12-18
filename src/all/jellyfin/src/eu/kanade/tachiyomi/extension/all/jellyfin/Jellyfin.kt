@@ -9,16 +9,16 @@ import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.UnmeteredSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -156,10 +156,10 @@ abstract class Jellyfin :
         return token
     }
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
     // The books added last, by their entry
-    override suspend fun getLatestUpdates(page: Int) = getItemsPage(page, null, byBooks = true) {
+    override suspend fun getLatestMangaList(page: Int) = getItemsPage(page, null, byBooks = true) {
         addQueryParameter("Recursive", "true")
         addQueryParameter("IncludeItemTypes", "Book")
         addQueryParameter("SortBy", "DateCreated,SortName")
@@ -260,7 +260,7 @@ abstract class Jellyfin :
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/web/#/details?id=${chapter.url}"
 
     // Details come from the entry and its books, so both are fetched whatever is asked for
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

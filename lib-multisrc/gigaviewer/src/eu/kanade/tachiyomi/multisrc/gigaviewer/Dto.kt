@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.gigaviewer
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -63,14 +63,14 @@ class SeriesListItem(
 
     fun toSManga(): SManga? {
         val permalink = (firstEpisode ?: firstVolume)?.permalink ?: return null
-        return SManga.create().apply {
-            url = databaseId
-            title = this@SeriesListItem.title
-            thumbnail_url = thumbnailUri ?: latestVolume?.thumbnailUri
+        return SManga(
+            url = databaseId,
+            title = title,
+            thumbnailUrl = thumbnailUri ?: latestVolume?.thumbnailUri,
             memo = buildJsonObject {
                 put("path", permalink.toHttpUrl().encodedPath)
-            }
-        }
+            },
+        )
     }
 }
 
@@ -107,16 +107,16 @@ class SeriesDetails(
     val episodes: TotalCount,
     val volumes: TotalCount,
 ) {
-    fun toSManga() = SManga.create().apply {
-        url = databaseId
-        title = this@SeriesDetails.title
-        author = this@SeriesDetails.author?.name
-        description = this@SeriesDetails.description
-        thumbnail_url = thumbnailUri ?: latestVolume?.thumbnailUri
+    fun toSManga() = SManga(
+        url = databaseId,
+        title = title,
+        author = author?.name,
+        description = description,
+        thumbnailUrl = thumbnailUri ?: latestVolume?.thumbnailUri,
         memo = buildJsonObject {
             put("path", (firstEpisode ?: firstVolume)!!.permalink.toHttpUrl().encodedPath)
-        }
-    }
+        },
+    )
 }
 
 @Serializable
@@ -132,17 +132,18 @@ class TotalCount(
 // Chapters
 @Serializable
 class ReadableProduct(
-    @SerialName("readable_product_id") private val readableProductId: String,
+    @SerialName("readable_product_id") val readableProductId: String,
     private val title: String,
     @SerialName("display_open_at") private val displayOpenAt: String?,
     @SerialName("viewer_uri") private val viewerUri: String,
     @SerialName("purchase_info") val purchaseInfo: PurchaseInfo,
+    @SerialName("thumbnail_uri") val thumbnailUri: String?,
     val status: JsonObject?,
 ) {
     val isLocked: Boolean
         get() = !purchaseInfo.canRead && !purchaseInfo.unavailable
 
-    fun toSChapter(isUnavailable: Boolean) = SChapter.create().apply {
+    fun toSChapter(isUnavailable: Boolean, titlePrefix: String? = null): SChapter {
         val type = viewerUri.toHttpUrl().pathSegments.first()
         val prefix = when {
             isUnavailable -> "🔒 "
@@ -150,12 +151,14 @@ class ReadableProduct(
             else -> ""
         }
         val volumePrefix = if (type == "volume") "(Volume) " else ""
-        url = readableProductId
-        name = prefix + volumePrefix + title
-        date_upload = Instant.tryParse(displayOpenAt)
-        memo = buildJsonObject {
-            put("type", type)
-        }
+        return SChapter(
+            url = readableProductId,
+            name = prefix + volumePrefix + (titlePrefix?.let { title.removePrefix(it).trim() } ?: title),
+            dateUpload = Instant.tryParse(displayOpenAt),
+            memo = buildJsonObject {
+                put("type", type)
+            },
+        )
     }
 }
 

@@ -8,7 +8,6 @@ keiyoushi {
     name = "Tower Of God Manga Online"
     versionCode = 1
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
     theme = "mangacatalog"
 
     source {

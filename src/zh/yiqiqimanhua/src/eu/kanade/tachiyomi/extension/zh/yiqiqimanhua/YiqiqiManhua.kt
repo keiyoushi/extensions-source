@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.zh.yiqiqimanhua
 
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -26,7 +26,7 @@ import kotlin.time.Duration.Companion.seconds
 @Source
 abstract class YiqiqiManhua : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         // The view ranking (漫畫觀看排行) is only in the sidebar of the post pages
         val newestPostUrl = restUrl("/wp/v2/posts")
             .addQueryParameter("per_page", "1")
@@ -40,7 +40,7 @@ abstract class YiqiqiManhua : KeiSource() {
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getPostList(listUrl("", page).build())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getPostList(listUrl("", page).build())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val category = filters.firstInstanceOrNull<CategoryFilter>()?.selected
@@ -82,10 +82,10 @@ abstract class YiqiqiManhua : KeiSource() {
         if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host.removePrefix("www.")) return null
         val id = url.queryParameter("p") ?: POST_ID.find(url.encodedPath)?.groupValues?.get(1) ?: return null
         val manga = SManga.create().apply { this.url = id }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -125,7 +125,7 @@ abstract class YiqiqiManhua : KeiSource() {
         url = POST_ID.find(link.absUrl("href"))!!.groupValues[1]
         title = link.text()
         // Listings show a timthumb.php crop of the first page
-        thumbnail_url = image?.absUrl("src")?.toHttpUrlOrNull()?.queryParameter("src")?.toSecureUrl()
+        thumbnailUrl = image?.absUrl("src")?.toHttpUrlOrNull()?.queryParameter("src")?.toSecureUrl()
     }
 
     companion object {

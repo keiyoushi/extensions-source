@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.oriyami
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -34,8 +34,8 @@ class MangaItem(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@MangaItem.title
-        thumbnail_url = coverUrl
-        genres?.let { genre = (listOf(type) + it).distinct().joinToString() }
+        thumbnailUrl = coverUrl
+        this@MangaItem.genres?.let { genres = (listOf(type) + it).distinct() }
         status = parseStatus(this@MangaItem.status)
         memo = buildJsonObject { put(MEMO_TYPE, type) }
     }
@@ -65,8 +65,8 @@ class MangaDetails(
         url = slug
         title = this@MangaDetails.title
         author = mangakas.joinToString().ifEmpty { null }
-        thumbnail_url = coverUrl
-        genre = (listOfNotNull(type, demographic) + genres).distinct().joinToString()
+        thumbnailUrl = coverUrl
+        genres = (listOfNotNull(type, demographic) + this@MangaDetails.genres).distinct()
         status = parseStatus(this@MangaDetails.status)
         description = buildString {
             val info = listOfNotNull(
@@ -107,13 +107,13 @@ class Scan(
     @SerialName("published_at") private val publishedAt: String?,
 ) {
     fun toSChapter(slug: String, type: String) = SChapter.create().apply {
-        url = "$slug/${kind.lowercase()}-$number"
-        name = "$kind $number"
-        date_upload = Instant.tryParse(publishedAt ?: createdAt)
+        url = "$slug/${kind.lowercase()}-${this@Scan.number}"
+        name = "$kind ${this@Scan.number}"
+        dateUpload = Instant.tryParse(publishedAt ?: createdAt)
         memo = buildJsonObject {
             put(MEMO_TYPE, type)
             put(MEMO_SLUG, slug)
-            put(MEMO_NUMBER, number)
+            put(MEMO_NUMBER, this@Scan.number)
         }
     }
 }
@@ -148,11 +148,11 @@ private fun String.capitalizeWords() = mapIndexed { i, char ->
 private fun Char.isWordPart() = isLetterOrDigit() || this in "'’" || category == CharCategory.NON_SPACING_MARK
 
 private fun parseStatus(status: String?) = when (status) {
-    "Ongoing" -> SManga.ONGOING
-    "Completed" -> SManga.COMPLETED
-    "Hiatus" -> SManga.ON_HIATUS
-    "Cancelled" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+    "Ongoing" -> SManga.Status.ONGOING
+    "Completed" -> SManga.Status.COMPLETED
+    "Hiatus" -> SManga.Status.ON_HIATUS
+    "Cancelled" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }
 
 const val MEMO_TYPE = "type"

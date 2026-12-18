@@ -8,7 +8,6 @@ keiyoushi {
     name = "Denno Mavo"
     versionCode = 1
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         name = "電脳マヴォ"

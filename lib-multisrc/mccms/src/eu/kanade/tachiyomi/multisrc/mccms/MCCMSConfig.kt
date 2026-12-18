@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.mccms
 
 import android.util.Base64
-import eu.kanade.tachiyomi.source.model.Page
+import keiyoushi.source.model.Page
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.asJsoup

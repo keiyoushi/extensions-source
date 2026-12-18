@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.en.infinitescan
 
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import kotlinx.coroutines.async
@@ -63,9 +63,9 @@ abstract class InfiniteScan : KeiSource() {
         return response.parseAs<Map<String, Map<String, Int>>>()[slug]
     }
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(getSite(refresh = true).series.map(::seriesManga), false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(getSite(refresh = true).series.map(::seriesManga), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val mangas = getSite().series.map(::seriesManga).filter { it.title.contains(query.trim(), ignoreCase = true) }
@@ -78,7 +78,7 @@ abstract class InfiniteScan : KeiSource() {
         title = slug.split('-')
             .mapIndexed { index, word -> if (index > 0 && word in SMALL_WORDS) word else word.replaceFirstChar(Char::uppercase) }
             .joinToString(" ")
-        thumbnail_url = "$baseUrl/gallery/$slug.webp"
+        thumbnailUrl = "$baseUrl/gallery/$slug.webp"
         initialized = true
     }
 
@@ -94,7 +94,7 @@ abstract class InfiniteScan : KeiSource() {
     // The site's reader is the series page, with a chapter picker
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/#/${chapter.url.removePrefix("/").substringBefore('/')}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -109,7 +109,7 @@ abstract class InfiniteScan : KeiSource() {
                 SChapter.create().apply {
                     url = "/$slug/$number"
                     name = "Chapter $number"
-                    chapter_number = number.toFloat()
+                    chapterNumber = number.toFloat()
                 }
             }
         return SMangaUpdate(seriesManga(slug), chapterList)

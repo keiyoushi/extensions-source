@@ -1,13 +1,14 @@
 package eu.kanade.tachiyomi.extension.zh.picacomic
 
 import android.content.SharedPreferences
-import eu.kanade.tachiyomi.network.GET
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.utils.parseAs
 import okhttp3.Dns
 import okhttp3.Headers
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okio.IOException
 import java.net.InetAddress
 
@@ -39,15 +40,19 @@ class ChannelDns(
             preferences.getString(APP_CHANNEL_URL, defaultInitUrl)?.takeIf { it.isNotBlank() }
                 ?: defaultInitUrl
 
-        val request = GET(
-            url = chUrl,
-            headers = Headers.headersOf(
-                "Accept-Encoding",
-                "gzip",
-                "User-Agent",
-                "okhttp/3.8.1",
-            ),
-        ).newBuilder().fetch(Fetch.XHR).build()
+        val request = Request.Builder()
+            .url(chUrl)
+            .headers(
+                Headers.headersOf(
+                    "Accept-Encoding",
+                    "gzip",
+                    "User-Agent",
+                    "okhttp/3.8.1",
+                ),
+            )
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .fetch(Fetch.XHR)
+            .build()
 
         try {
             val ch = client.newCall(request).execute().use { response ->

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.keenspot
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import org.jsoup.nodes.Document
 import kotlin.math.min
@@ -22,29 +22,29 @@ abstract class TwoKinds : KeiSource() {
     // the one and only manga entry
     fun mangaSinglePages(): SManga = SManga.create().apply {
         title = "TwoKinds (1 page per chapter)"
-        thumbnail_url = "https://dummyimage.com/768x994/000/ffffff.jpg&text=$title"
+        thumbnailUrl = "https://dummyimage.com/768x994/000/ffffff.jpg&text=$title"
         artist = "Tom Fischbach"
         author = "Tom Fischbach"
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
         url = "1"
     }
 
     fun manga20Pages(): SManga = SManga.create().apply {
         title = "TwoKinds (20 pages per chapter)"
-        thumbnail_url = "https://dummyimage.com/768x994/000/ffffff.jpg&text=$title"
+        thumbnailUrl = "https://dummyimage.com/768x994/000/ffffff.jpg&text=$title"
         artist = "Tom Fischbach"
         author = "Tom Fischbach"
-        status = SManga.UNKNOWN
+        status = SManga.Status.UNKNOWN
         url = "20"
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(listOf(mangaSinglePages(), manga20Pages()), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(listOf(mangaSinglePages(), manga20Pages()), false)
 
     // latest Updates not used
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

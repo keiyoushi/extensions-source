@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.extension.pt.baozinho
 
 import eu.kanade.tachiyomi.network.HttpException
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -39,11 +39,11 @@ fun worksUrl(
 }.build()
 
 fun parseStatus(status: String?) = when (status) {
-    "em_lancamento" -> SManga.ONGOING
-    "finalizado" -> SManga.COMPLETED
-    "hiato" -> SManga.ON_HIATUS
-    "cancelado" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+    "em_lancamento" -> SManga.Status.ONGOING
+    "finalizado" -> SManga.Status.COMPLETED
+    "hiato" -> SManga.Status.ON_HIATUS
+    "cancelado" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }
 
 // Filter data is cached on disk by the app, so the serial names must not change.
@@ -99,16 +99,16 @@ class WorkDto(
         .altTitles(alternativeTitles.orEmpty().split("|"), "Nomes alternativos")
         .build()
 
-    fun genres() = (listOfNotNull(format) + tags).joinToString { it.name }
+    fun genres() = (listOfNotNull(format) + tags).map { it.name }
 
     fun toSManga() = SManga.create().apply {
         url = slug
         title = workTitle
-        thumbnail_url = image?.let { "$CDN_URL/$it" }
+        thumbnailUrl = image?.let { "$CDN_URL/$it" }
         author = authorInfo?.name
         artist = artistName
         description = descriptionMarkdown()
-        genre = genres()
+        genres = genres()
         status = parseStatus(statusText)
         // Chapters are listed by this numeric id, so keep it instead of refetching the details.
         memo = buildJsonObject { put("id", id.toString()) }
@@ -134,8 +134,8 @@ class ChapterDto(
     fun toSChapter(slug: String, unlocked: Set<Int> = emptySet()) = SChapter.create().apply {
         url = path(slug)
         name = displayName(unlocked)
-        chapter_number = number
-        date_upload = uploadDate
+        chapterNumber = this@ChapterDto.number
+        dateUpload = uploadDate
         memo = buildJsonObject { put("id", id.toString()) }
     }
 }
@@ -196,8 +196,6 @@ fun Response.orThrow(): Response {
 
 // null = unknown: with credentials but no session yet, nothing should be hidden.
 fun unlockedWithoutSession(hasCredentials: Boolean): Set<Int>? = if (hasCredentials) null else emptySet()
-
-fun needsDetails(fetchDetails: Boolean, knownId: Int?) = fetchDetails || knownId == null
 
 // Free chapters never log in: only a chapter that came back empty, with no valid session, and with saved credentials does.
 fun shouldLoginForPages(pagesEmpty: Boolean, hadSession: Boolean, hasCredentials: Boolean) = pagesEmpty && !hadSession && hasCredentials

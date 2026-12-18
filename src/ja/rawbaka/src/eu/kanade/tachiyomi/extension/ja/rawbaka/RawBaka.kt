@@ -6,15 +6,15 @@ import android.graphics.Canvas
 import android.graphics.Rect
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.readIntLittleEndian
@@ -41,7 +41,7 @@ abstract class RawBaka : KeiSource() {
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor(::descrambleImage)
 
     // The site ranks popularity only in a five-title homepage slider, so Popular lists the whole catalogue
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
             addPathSegments("manga/")
             if (page > 1) addPathSegments("page/$page/")
@@ -49,7 +49,7 @@ abstract class RawBaka : KeiSource() {
         return getMangaList(url)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addQueryParameter("latest_page", page.toString())
             .build()
@@ -57,7 +57,7 @@ abstract class RawBaka : KeiSource() {
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        if (query.isBlank()) return getPopularManga(page)
+        if (query.isBlank()) return getPopularMangaList(page)
         val url = baseUrl.toHttpUrl().newBuilder().apply {
             if (page > 1) addPathSegments("page/$page/")
             addQueryParameter("s", query.trim())
@@ -73,7 +73,7 @@ abstract class RawBaka : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = card.selectFirst("a.cover img")?.coverUrl()
+                thumbnailUrl = card.selectFirst("a.cover img")?.coverUrl()
             }
         }
         return MangasPage(mangas, document.selectFirst("a.next.page-numbers") != null)
@@ -84,10 +84,10 @@ abstract class RawBaka : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.getOrNull(0) != "manga") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf(String::isNotEmpty) ?: return null
         val manga = SManga.create().apply { this.url = "/manga/$slug/" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -100,10 +100,10 @@ abstract class RawBaka : KeiSource() {
     private fun parseMangaDetails(document: Document, manga: SManga): SManga = manga.apply {
         val hero = document.selectFirst("section.manga-hero")!!
         title = hero.selectFirst("h1.manga-title")!!.text()
-        thumbnail_url = hero.selectFirst(".cover img")?.coverUrl()
+        thumbnailUrl = hero.selectFirst(".cover img")?.coverUrl()
         status = when (hero.selectFirst(".status-pill")?.text()?.lowercase()) {
-            "ongoing", "on-going" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "ongoing", "on-going" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
         description = hero.select(".manga-summary p").map { paragraph ->
             paragraph.select("br").forEach { it.replaceWith(TextNode("\n")) }
@@ -116,7 +116,7 @@ abstract class RawBaka : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain(link.absUrl("href"))
             name = link.text()
-            date_upload = DATE_FORMAT.tryParseDate(row.selectFirst("time")?.text())
+            dateUpload = DATE_FORMAT.tryParseDate(row.selectFirst("time")?.text())
         }
     }
 

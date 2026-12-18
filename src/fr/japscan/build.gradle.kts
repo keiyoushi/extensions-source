@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "Japscan"
-    versionCode = 3
+    versionCode = 5
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     source {
         lang = "fr"

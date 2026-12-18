@@ -5,15 +5,15 @@ import androidx.preference.CheckBoxPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.getPreferencesLazy
@@ -34,11 +34,17 @@ abstract class RimuScans :
 
     // =============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = seriesParse("$baseUrl/api/series?sort=rating&page=$page".toHttpUrl())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = seriesParse("$baseUrl/api/series?sort=popular&page=$page".toHttpUrl())
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = seriesParse("$baseUrl/api/series?page=$page".toHttpUrl())
+    // The API's "updated" sort is bumped by page views, but the home page embeds every series with its newest
+    // chapters. Sorted here because the site puts promoted series first.
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
+        val entries = client.get(baseUrl, Fetch.DOCUMENT).extractNextJs<List<LatestEntryDto>>()
+            ?: throw Exception("Dernières sorties introuvables")
+        return MangasPage(entries.sortedByDescending { it.lastRelease }.map { it.toSManga(baseUrl) }, false)
+    }
 
     // =============================== Search ===============================
 
@@ -94,7 +100,7 @@ abstract class RimuScans :
     // The site dropped its JSON detail API; details, chapters and pages are now
     // read from the Next.js (App Router) server payload embedded in the pages.
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -143,19 +149,19 @@ abstract class RimuScans :
         val chapterNumber = response.request.url.pathSegments.last().toDoubleOrNull()
             ?: throw Exception("Numéro de chapitre absent de la requête")
 
-        val chapters = collectChapters(response.asJsoup())
-        val chapter = chapters.firstOrNull { it.number == chapterNumber && it.images.isNotEmpty() }
-            ?: chapters.firstOrNull { it.number == chapterNumber }
-            ?: throw Exception("Chapitre introuvable")
+        // Locked premium pages carry no chapter data at all, so the lock is only known from the chapter list.
+        val images = collectChapters(response.asJsoup())
+            .firstOrNull { it.number == chapterNumber && it.images.isNotEmpty() }
+            ?.images
+            ?: throw Exception(
+                if (chapter.name.startsWith("🔒")) {
+                    "Ce chapitre est premium. Lisez-le sur le site."
+                } else {
+                    "Aucune image trouvée pour ce chapitre"
+                },
+            )
 
-        if (chapter.images.isEmpty()) {
-            if (chapter.type.equals("PREMIUM", ignoreCase = true)) {
-                throw Exception("Ce chapitre est premium. Lisez-le sur le site.")
-            }
-            throw Exception("Aucune image trouvée pour ce chapitre")
-        }
-
-        return chapter.images.sortedBy { it.order }.mapIndexed { i, img ->
+        return images.sortedBy { it.order }.mapIndexed { i, img ->
             Page(i, imageUrl = img.url.toAbsoluteUrl(baseUrl))
         }
     }

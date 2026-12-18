@@ -4,16 +4,16 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.int
 import keiyoushi.utils.parseAs
@@ -39,9 +39,9 @@ abstract class TheWanderingInn :
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2)
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(Comic.entries.map { it.toSManga() }, false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(Comic.entries.map { it.toSManga() }, false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val mangas = Comic.entries.filter { it.title.contains(query, ignoreCase = true) }.map { it.toSManga() }
@@ -71,48 +71,53 @@ abstract class TheWanderingInn :
         return Comic.entries.firstOrNull { it.categoryId in categories }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val comic = Comic.entries.first { it.url == manga.url }
-        if (!fetchChapters) return SMangaUpdate(comic.toSManga(), chapters)
+        return SMangaUpdate(
+            manga = { comic.toSManga() },
+            chapters = {
+                if (!fetchChapters) {
+                    chapters
+                } else {
+                    val postsUrl = apiUrl("posts").newBuilder()
+                        .addQueryParameter("categories", comic.categoryId.toString())
+                        .addQueryParameter("_fields", "date_gmt,title,class_list")
+                        .build()
+                    val termsUrl = apiUrl(comic.taxonomy).newBuilder()
+                        .addQueryParameter("_fields", "id,name,slug")
+                        .build()
+                    val (terms, posts) = coroutineScope {
+                        val terms = async { fetchAll<TermDto>(termsUrl) }
+                        val posts = async { fetchAll<PostDto>(postsUrl) }
+                        terms.await() to posts.await()
+                    }
 
-        val postsUrl = apiUrl("posts").newBuilder()
-            .addQueryParameter("categories", comic.categoryId.toString())
-            .addQueryParameter("_fields", "date_gmt,title,class_list")
-            .build()
-        val termsUrl = apiUrl(comic.taxonomy).newBuilder()
-            .addQueryParameter("_fields", "id,name,slug")
-            .build()
-        val (terms, posts) = coroutineScope {
-            val terms = async { fetchAll<TermDto>(termsUrl) }
-            val posts = async { fetchAll<PostDto>(postsUrl) }
-            terms.await() to posts.await()
-        }
-
-        // Each page post is titled "<term name>: Page N"
-        val termsByName = terms.associateBy { it.name.unescape() }
-        val showLocked = preferences.getBoolean(PREF_SHOW_LOCKED, false)
-        val chapterList = posts
-            .groupBy { post -> termsByName[post.title.rendered.unescape().substringBefore(":").trim()] }
-            .mapNotNull { (term, pages) ->
-                if (term == null) return@mapNotNull null
-                val locked = pages.any { it.isLocked }
-                if (locked && !showLocked) return@mapNotNull null
-                val name = term.name.unescape()
-                SChapter.create().apply {
-                    url = "/${comic.termPath}/${term.slug}/"
-                    this.name = if (locked) "🔒 $name" else name
-                    date_upload = pages.minOf { it.date }
-                    memo = buildJsonObject { put("id", term.id) }
+                    // Each page post is titled "<term name>: Page N"
+                    val termsByName = terms.associateBy { it.name.unescape() }
+                    val showLocked = preferences.getBoolean(PREF_SHOW_LOCKED, false)
+                    posts
+                        .groupBy { post -> termsByName[post.title.rendered.unescape().substringBefore(":").trim()] }
+                        .mapNotNull { (term, pages) ->
+                            if (term == null) return@mapNotNull null
+                            val locked = pages.any { it.isLocked }
+                            if (locked && !showLocked) return@mapNotNull null
+                            val name = term.name.unescape()
+                            SChapter.create().apply {
+                                url = "/${comic.termPath}/${term.slug}/"
+                                this.name = if (locked) "🔒 $name" else name
+                                dateUpload = pages.minOf { it.date }
+                                memo = buildJsonObject { put("id", term.id) }
+                            }
+                        }
+                        .sortedByDescending { it.dateUpload }
                 }
-            }
-            .sortedByDescending { it.date_upload }
-
-        return SMangaUpdate(comic.toSManga(), chapterList)
+            },
+        )
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

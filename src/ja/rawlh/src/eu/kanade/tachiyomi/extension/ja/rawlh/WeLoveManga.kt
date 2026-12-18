@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.extension.ja.rawlh
 
 import eu.kanade.tachiyomi.multisrc.fmreader.FMReader
-import eu.kanade.tachiyomi.network.GET
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SManga
 import okhttp3.Request
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -17,14 +17,18 @@ abstract class WeLoveManga : FMReader() {
     override fun pageListParse(document: Document): List<Page> = base64PageListParse(document)
 
     // Referer needs to be chapter URL
-    override fun getImageRequest(page: Page): Request = GET(page.imageUrl!!, headersBuilder().set("Referer", page.url).build())
+    override fun getImageRequest(page: Page): Request = Request.Builder()
+        .url(page.imageUrl!!)
+        .headers(headersBuilder().set("Referer", page.url).build())
+        .cacheControl(DEFAULT_CACHE_CONTROL)
+        .build()
 
     override fun popularMangaFromElement(element: Element): SManga = SManga.create().apply {
         element.select(headerSelector).let {
             setUrlWithoutDomain(it.attr("abs:href"))
             title = it.text()
         }
-        thumbnail_url = element
+        thumbnailUrl = element
             .select("div.content.img-in-ratio")
             .first()!!
             .attr("style")

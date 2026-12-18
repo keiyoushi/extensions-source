@@ -1,56 +1,42 @@
 package eu.kanade.tachiyomi.extension.pt.roxinha
-import android.text.InputType
-import androidx.preference.EditTextPreference
-import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.network.POST
-import eu.kanade.tachiyomi.source.ConfigurableSource
+
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
-import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
-import keiyoushi.utils.getPreferencesLazy
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.getLocalStorage
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.toJsonRequestBody
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
+import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.Interceptor
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.Response
-import java.io.IOException
+import java.text.Normalizer
 
 @Source
-abstract class Roxinha :
-    KeiSource(),
-    ConfigurableSource {
+abstract class Roxinha : KeiSource() {
     private val apiUrl = "$baseUrl/api"
-
-    private val preferences by getPreferencesLazy()
 
     private var token: String? = null
 
-    override fun OkHttpClient.Builder.configureClient() = addInterceptor(::authIntercept)
+    private val tokenMutex = Mutex()
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", SortFilter.POPULAR)
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", SortFilter.POPULAR)
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", SortFilter.LATEST)
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", SortFilter.LATEST)
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        val id = url.pathSegments.getOrNull(1) ?: return null
-        return fetchMangaUpdate(
-            SManga.create().apply { this.url = id },
-            emptyList(),
-            true,
-            false,
-        ).manga()
+        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() != "manga") return null
+        val id = url.pathSegments.getOrNull(1)?.toIntOrNull() ?: return null
+        return fetchManga(id.toString()).toSManga(baseUrl).apply { initialized = true }
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -78,42 +64,30 @@ abstract class Roxinha :
         }.build()
 
         val dto = client.get(url, Fetch.XHR).parseAs<SearchResponseDto>()
-        val (mangas, hasMore) = dto.toMangasPage(baseUrl)
-        return MangasPage(mangas, hasMore)
+        return MangasPage(dto.mangas.map { it.toSManga(baseUrl) }, dto.hasMore)
     }
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/manga/${manga.url}"
 
     override val supportRelatedMangasBySearch = true
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val response = client.get("$apiUrl/manga/${manga.url}", Fetch.XHR)
-        val dto = response.parseAs<MangaDto>()
-
+        val dto = fetchManga(manga.url)
         return SMangaUpdate(dto.toSManga(baseUrl), dto.toSChapters())
     }
 
-    override fun getChapterUrl(chapter: SChapter) = "$baseUrl/manga/chapter/${chapter.url}"
+    override fun getChapterUrl(chapter: SChapter) = "$baseUrl/reader/${chapter.url}"
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val chapterUrl = "$apiUrl/manga/chapter/${chapter.url}"
-
-        val accessRes = client.get("$chapterUrl/access", Fetch.XHR, ensureSuccess = false)
-        if (!accessRes.isSuccessful) {
-            val message = accessRes.errorMessage()
-            throw Exception(if (accessRes.code == 401) "$message. $LOGIN_HINT" else message)
-        }
-        val accessDto = accessRes.parseAs<TicketDto>()
-        val accessHeaders = headersBuilder().set("x-chapter-access", accessDto.ticket).build()
-
-        val chapterRes = client.get(chapterUrl, accessHeaders, Fetch.XHR)
-        val chapterDto = chapterRes.parseAs<ChapterDetailsDto>()
-        return chapterDto.toPages(baseUrl)
+        val fetch = Fetch.XHR.from(getChapterUrl(chapter))
+        val accessHeaders = chapterHeaders(chapterUrl, fetch)
+        return client.get(chapterUrl, accessHeaders, fetch).parseAs<ChapterDetailsDto>().toPages(baseUrl)
     }
 
     override fun getFilterList(data: JsonElement?) = FilterList(
@@ -122,83 +96,44 @@ abstract class Roxinha :
         TypeFilter(),
     )
 
-    override fun setupPreferenceScreen(screen: PreferenceScreen) {
-        EditTextPreference(screen.context).apply {
-            key = EMAIL_PREF
-            title = "E-mail"
-            summary = LOGIN_HINT
-            setDefaultValue("")
-            setOnPreferenceChangeListener { _, _ ->
-                token = null
-                true
-            }
-        }.also(screen::addPreference)
+    private suspend fun fetchManga(id: String) = client.get("$apiUrl/manga/$id", Fetch.XHR).parseAs<MangaDto>()
 
-        EditTextPreference(screen.context).apply {
-            key = PASSWORD_PREF
-            title = "Senha"
-            summary = LOGIN_HINT
-            setDefaultValue("")
-            setOnBindEditTextListener {
-                it.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            }
-            setOnPreferenceChangeListener { _, _ ->
-                token = null
-                true
-            }
-        }.also(screen::addPreference)
+    private suspend fun chapterHeaders(chapterUrl: String, fetch: Fetch): Headers = tokenMutex.withLock {
+        val cached = token
+        if (cached != null) {
+            access(chapterUrl, fetch, cached)?.let { return it }
+        }
+        val session = getLocalStorage(baseUrl, "token")?.takeIf { it != cached } ?: throw Exception(LOGIN_MESSAGE)
+        token = session
+        access(chapterUrl, fetch, session) ?: throw Exception(LOGIN_MESSAGE)
     }
 
-    private fun authIntercept(chain: Interceptor.Chain): Response {
-        val request = chain.request()
-        if (!request.url.encodedPath.startsWith("/api/")) {
-            return chain.proceed(request)
+    // Null when the site refuses the session, as the site's client decides it
+    private suspend fun access(chapterUrl: String, fetch: Fetch, token: String): Headers? {
+        val builder = authHeaders(token)
+        val response = client.get("$chapterUrl/access", builder.build(), fetch, ensureSuccess = false)
+        if (response.isSuccessful) {
+            return builder.set("X-Chapter-Access", response.parseAs<TicketDto>().ticket).build()
         }
-
-        val token = getToken() ?: return chain.proceed(request)
-        val response = chain.proceed(request.withToken(token))
-
-        if (response.code != 401) {
-            return response
+        val error = response.use { if (it.body.contentType()?.subtype == "json") it.parseAs<ErrorDto>().error else null }
+        return when {
+            response.code == 401 -> null
+            response.code == 403 && error != null && isSessionError(error) -> null
+            error != null -> throw Exception(error)
+            else -> throw HttpException(response.code)
         }
-
-        response.close()
-        this.token = null
-        val newToken = getToken() ?: return chain.proceed(request)
-        return chain.proceed(request.withToken(newToken))
     }
 
-    private fun Request.withToken(token: String) = newBuilder()
-        .header("Authorization", "Bearer $token")
-        .build()
-
-    @Synchronized
-    private fun getToken(): String? {
-        token?.let { return it }
-
-        val email = preferences.getString(EMAIL_PREF, "").orEmpty()
-        val password = preferences.getString(PASSWORD_PREF, "").orEmpty()
-        if (email.isEmpty() || password.isEmpty()) {
-            return null
-        }
-
-        val body = LoginRequestDto(email.trim(), password).toJsonRequestBody()
-        val response = network.client.newCall(POST("$apiUrl/auth/login", headers, body).newBuilder().fetch(Fetch.XHR).build()).execute()
-
-        if (!response.isSuccessful) {
-            throw IOException(response.errorMessage())
-        }
-
-        return response.parseAs<LoginResponseDto>().token.also { token = it }
+    private fun isSessionError(error: String): Boolean {
+        val normalized = Normalizer.normalize(error, Normalizer.Form.NFD).replace(DIACRITICS, "").lowercase()
+        return SESSION_ERRORS.any { it in normalized }
     }
 
-    private fun Response.errorMessage(): String = use {
-        runCatching { it.parseAs<ErrorDto>().error }.getOrDefault("Erro HTTP ${it.code}")
-    }
+    private fun authHeaders(token: String) = headersBuilder().set("Authorization", "Bearer $token")
 
     companion object {
-        private const val EMAIL_PREF = "email"
-        private const val PASSWORD_PREF = "password"
-        private const val LOGIN_HINT = "Informe o e-mail e a senha da sua conta da Roxinha para ler os capítulos"
+        private const val LOGIN_MESSAGE = "Faça login na WebView para ler os capítulos"
+        private val DIACRITICS = Regex("""\p{Mn}+""")
+        private val SESSION_ERRORS = listOf("token nao fornecido", "token invalido ou expirado", "usuario inativo ou nao encontrado")
     }
 }

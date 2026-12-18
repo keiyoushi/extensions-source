@@ -8,7 +8,6 @@ keiyoushi {
     name = "MayoTune"
     versionCode = 2
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     listOf("en", "ja").forEach {
         source {

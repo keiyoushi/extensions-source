@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.otranslations
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
 
@@ -34,7 +34,7 @@ class SeriesEntry(
     fun toSManga(baseUrl: HttpUrl) = SManga.create().apply {
         url = slug
         title = this@SeriesEntry.title
-        thumbnail_url = cover?.let { baseUrl.resolve(it)?.toString() }
+        thumbnailUrl = cover?.let { baseUrl.resolve(it)?.toString() }
     }
 }
 

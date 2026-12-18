@@ -4,24 +4,22 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.cryptoJsDecrypt
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.obj
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.stringOrNull
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
@@ -185,7 +183,7 @@ abstract class YuriGarden :
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         loadAuthToken()
         val requestUrl = "$apiUrl/comics/rank/trending".toHttpUrl().newBuilder()
             .addQueryParameter("viewType", "view")
@@ -199,7 +197,7 @@ abstract class YuriGarden :
             SManga.create().apply {
                 url = "/comic/${comic.id}"
                 title = comic.title
-                thumbnail_url = comic.image.takeIf(String::isNotBlank)?.toThumbnailUrl()
+                thumbnailUrl = comic.image.takeIf(String::isNotBlank)?.toThumbnailUrl()
             }
         }
 
@@ -210,7 +208,7 @@ abstract class YuriGarden :
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         loadAuthToken()
         val requestUrl = "$apiUrl/comics".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
@@ -225,7 +223,7 @@ abstract class YuriGarden :
             SManga.create().apply {
                 url = "/comic/${comic.id}"
                 title = comic.title
-                thumbnail_url = comic.thumbnail?.toThumbnailUrl()
+                thumbnailUrl = comic.thumbnail?.toThumbnailUrl()
             }
         }
 
@@ -286,7 +284,7 @@ abstract class YuriGarden :
             SManga.create().apply {
                 url = "/comic/${comic.id}"
                 title = comic.title
-                thumbnail_url = comic.thumbnail?.toThumbnailUrl()
+                thumbnailUrl = comic.thumbnail?.toThumbnailUrl()
             }
         }
         return MangasPage(mangaList, result.totalPages > page)
@@ -301,15 +299,15 @@ abstract class YuriGarden :
         title = this@toSManga.title
         author = authors.joinToString { it.name }
         description = this@toSManga.description
-        genre = genres.joinToString()
+        genres = this@toSManga.genres
         status = when (this@toSManga.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "canceled", "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "canceled", "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
-        thumbnail_url = thumbnail?.toThumbnailUrl()
+        thumbnailUrl = thumbnail?.toThumbnailUrl()
         initialized = true
     }
 
@@ -322,34 +320,32 @@ abstract class YuriGarden :
             .toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         loadAuthToken()
         val comicId = mangaId(manga)
-        val details = if (fetchDetails) {
-            async {
-                authenticatedGet("$apiUrl/comics/$comicId").parseAs<ComicDetail>().toSManga()
-            }
-        } else {
-            null
-        }
-        val chapterList = if (fetchChapters) {
-            async {
-                authenticatedGet("$apiUrl/chapters/comic/$comicId")
-                    .parseAs<List<ChapterData>>()
-                    .toSChapters(comicId)
-            }
-        } else {
-            null
-        }
 
-        SMangaUpdate(
-            manga = details?.await() ?: manga,
-            chapters = chapterList?.await() ?: chapters,
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    authenticatedGet("$apiUrl/comics/$comicId").parseAs<ComicDetail>().toSManga()
+                } else {
+                    manga
+                }
+            },
+            chapters = {
+                if (fetchChapters) {
+                    authenticatedGet("$apiUrl/chapters/comic/$comicId")
+                        .parseAs<List<ChapterData>>()
+                        .toSChapters(comicId)
+                } else {
+                    chapters
+                }
+            },
         )
     }
 
@@ -374,9 +370,9 @@ abstract class YuriGarden :
                     }
                     if (chapter.name.isNotEmpty()) append(": ${chapter.name}")
                 }
-                date_upload = chapter.publishedAt
-                chapter_number = chapter.order.toFloat()
-                scanlator = chapter.team?.name ?: "Unknown"
+                dateUpload = chapter.publishedAt
+                chapterNumber = chapter.order.toFloat()
+                scanlators = listOf(chapter.team?.name ?: "Unknown")
             }
         }
 
@@ -455,22 +451,26 @@ abstract class YuriGarden :
 
         val html = client.get(baseUrl, headers, Fetch.DOCUMENT).use { it.body.string() }
 
-        val mainScript = mainScriptRegex.find(html)?.groupValues?.get(1)
-            ?: throw IOException("Không tìm thấy bundle chính")
-        val mainScriptUrl = mainScript.toHttpUrlOrNull()?.toString() ?: "$baseUrl$mainScript"
-        val mainScriptBody = client.get(mainScriptUrl, headers, Fetch.SCRIPT).use { it.body.string() }
-
-        val routeIndex = mainScriptBody.indexOf(chapterRoutePath)
-        val searchBody = if (routeIndex > 0) {
-            mainScriptBody.substring(0, routeIndex).takeLast(20_000)
-        } else {
-            mainScriptBody
+        val scriptUrls = buildList {
+            addAll(moduleScriptRegex.findAll(html).map { it.groupValues[1] }.toList())
+            addAll(assetScriptRegex.findAll(html).map { it.groupValues[1] }.toList())
         }
-        val serverFn = serverFnRegex.findAll(searchBody)
-            .lastOrNull()
-            ?.groupValues
-            ?.get(1)
-            ?: throw IOException("Không tìm thấy khóa server function")
+            .mapNotNull { it.toHttpUrlOrNull() ?: "$baseUrl$it".toHttpUrlOrNull() }
+            .filter { it.host == baseHost }
+            .distinct()
+            .take(maxScriptBundles)
+        if (scriptUrls.isEmpty()) throw IOException("Không tìm thấy bundle chính")
+
+        val serverFn = scriptUrls.firstNotNullOfOrNull { scriptUrl ->
+            val body = client.get(scriptUrl, headers, Fetch.SCRIPT).use { it.body.string() }
+            val routeIndex = body.indexOf(chapterRoutePath)
+            val searchBody = if (routeIndex > 0) {
+                body.substring(0, routeIndex).takeLast(20_000)
+            } else {
+                body
+            }
+            serverFnRegex.findAll(searchBody).lastOrNull()?.groupValues?.get(1)
+        } ?: throw IOException("Không tìm thấy khóa server function")
 
         cachedMangaTokenServerFn = serverFn
         serverFn
@@ -509,7 +509,7 @@ abstract class YuriGarden :
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         loadAuthToken()
         val result = authenticatedGet("$apiUrl/comics/related/${mangaId(manga)}")
             .parseAs<List<Comic>>()
@@ -518,7 +518,7 @@ abstract class YuriGarden :
             SManga.create().apply {
                 url = "/comic/${comic.id}"
                 title = comic.title
-                thumbnail_url = comic.thumbnail?.toThumbnailUrl()
+                thumbnailUrl = comic.thumbnail?.toThumbnailUrl()
             }
         }
     }
@@ -533,8 +533,10 @@ abstract class YuriGarden :
     private val prefShowR18 = "pref_show_r18"
     private val prefShowR18Default = false
 
-    private val mainScriptRegex = Regex("""(?:src|href)="([^"]*/assets/main-[^"]+\.js)"""")
+    private val moduleScriptRegex = Regex("""<script[^>]+type="module"[^>]+src="([^"]+\.js)"""")
+    private val assetScriptRegex = Regex("""<(?:script|link)[^>]+(?:src|href)="([^"]*/assets/[^"]+\.js)"""")
     private val serverFnRegex = Regex(
         """(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*[A-Za-z_$][\w$]*\(\{method:"GET"\}\)\.handler\([A-Za-z_$][\w$]*\("([A-Za-z0-9]+)"\)\)""",
     )
+    private val maxScriptBundles = 5
 }

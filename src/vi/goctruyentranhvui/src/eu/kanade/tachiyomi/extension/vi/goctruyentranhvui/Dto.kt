@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.vi.goctruyentranhvui
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -33,11 +33,11 @@ class ChapterDto(
     private val numberChapter: String,
     private val updateTime: Long,
 ) {
-    fun toSChapter(slug: String): SChapter = SChapter.create().apply {
-        name = numberChapter
-        date_upload = updateTime
-        url = "/truyen/$slug/chuong-$numberChapter#$comicId"
-    }
+    fun toSChapter(slug: String): SChapter = SChapter(
+        url = "/truyen/$slug/chuong-$numberChapter#$comicId",
+        name = numberChapter,
+        dateUpload = updateTime,
+    )
 }
 
 @Serializable
@@ -62,24 +62,26 @@ class MangaDto(
     private val author: String,
     private val category: List<String>? = null,
 ) {
-    fun toSManga(baseUrl: String): SManga = SManga.create().apply {
-        title = name
-        thumbnail_url = baseUrl + photo
-        url = "$id:$nameEn"
-        author = this@MangaDto.author
-        description = this@MangaDto.description
-        genre = category?.joinToString()
+    fun toSManga(baseUrl: String): SManga = SManga(
+        url = "$id:$nameEn",
+        title = name,
+        thumbnailUrl = baseUrl + photo,
+        author = author,
+        description = description,
+        genres = category.orEmpty(),
         status = when (statusCode) {
-            "PRG" -> SManga.ONGOING
-            "END" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
-        }
-        initialized = true
-    }
+            "PRG" -> SManga.Status.ONGOING
+            "END" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
+        },
+        initialized = true,
+    )
 }
 
 @Serializable
 class WebViewResultDto(
     val needLogin: Boolean = false,
     val urls: List<String> = emptyList(),
+    val done: Boolean = false,
+    val pageHeight: Int = 0,
 )

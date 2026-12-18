@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.pt.animy
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
@@ -25,12 +25,12 @@ abstract class Animy : KeiSource() {
 
     override suspend fun fetchFilterData(): JsonElement = client.get("$apiUrl/mangas/meta/genres", Fetch.XHR).parseAs<GenresDto>().genres.toJsonElement()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = listMangas(page) {
+    override suspend fun getPopularMangaList(page: Int): MangasPage = listMangas(page) {
         addQueryParameter("sort", "popular")
     }
 
     // "released" order shows the titles with the newest chapter uploads first
-    override suspend fun getLatestUpdates(page: Int): MangasPage = listMangas(page) {
+    override suspend fun getLatestMangaList(page: Int): MangasPage = listMangas(page) {
         addQueryParameter("sort", "released")
         addQueryParameter("released", "1")
     }
@@ -80,7 +80,7 @@ abstract class Animy : KeiSource() {
     }
 
     // Details endpoint already includes the full chapter list
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

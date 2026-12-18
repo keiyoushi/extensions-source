@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.es.aedex
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 @Serializable
 class FreeReaderRequest(
@@ -19,10 +20,11 @@ class FreeReaderDto(
 @Serializable
 class FreeReaderFrameDto(
     val type: String,
-    val challenge: String? = null,
-    val code: String? = null,
-    @SerialName("redirect_url") val redirectUrl: String? = null,
-    @SerialName("redirect_data") val redirectData: String? = null,
+    val challenge: String?,
+    val code: String?,
+    val message: String?,
+    @SerialName("redirect_url") val redirectUrl: String?,
+    @SerialName("redirect_data") val redirectData: String?,
 )
 
 @Serializable
@@ -42,12 +44,39 @@ class LectorDto(
 )
 
 @Serializable
-class LiveRequest(
-    @SerialName("h") private val liveKey: String,
+class SystemDto(
+    @SerialName("cap_sitekey") val capSitekey: String,
+    @SerialName("cap_api_endpoint") val capApiEndpoint: String,
 )
 
 @Serializable
-class LiveTokenDto(
-    @SerialName("l") val token: String,
-    val ttl: Long,
+class CapChallengeResponse(
+    val challenge: CapChallenge,
+    val token: String,
+)
+
+@Serializable
+class CapChallenge(
+    @SerialName("c") val count: Int,
+    @SerialName("s") val saltSize: Int,
+    @SerialName("d") val difficulty: Int,
+)
+
+@Serializable
+class CapRedeemRequest(
+    private val token: String,
+    private val solutions: List<Int>,
+)
+
+@Serializable
+class CapRedeemResponse(
+    val success: Boolean,
+    val token: String?,
+)
+
+// The series page's props: the chapters come packed beside the series
+@Serializable
+class SeriesPageDto(
+    val info: JsonObject,
+    val packedChapters: String,
 )

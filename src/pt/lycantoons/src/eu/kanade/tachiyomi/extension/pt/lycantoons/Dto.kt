@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.pt.lycantoons
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -31,12 +31,11 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         title = this@SeriesDto.title
         url = "/series/$slug"
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         author = this@SeriesDto.author?.takeIf { it.isNotBlank() && it != "-" }
         artist = this@SeriesDto.artist?.takeIf { it.isNotBlank() && it != "-" }
-        genre = this@SeriesDto.genre?.takeIf { it.isNotEmpty() }
-            ?.map { tagMapping[it] ?: it }
-            ?.joinToString()
+        genres = this@SeriesDto.genre
+            ?.map { tagMapping[it] ?: it }.orEmpty()
         description = this@SeriesDto.description
         status = parseStatus(this@SeriesDto.status)
         initialized = true
@@ -86,8 +85,8 @@ class ChapterDto(
         val numberString = numero.jsonPrimitive.content
         name = "Capítulo $numberString"
         url = "/series/$slug/$numberString" + (pageCount?.let { "?pages=$it" }.orEmpty())
-        date_upload = Instant.tryParse(createdAt)
-        chapter_number = numberString.toFloatOrNull() ?: -1f
+        dateUpload = Instant.tryParse(createdAt)
+        chapterNumber = numberString.toFloatOrNull() ?: -1f
     }
 }
 
@@ -102,9 +101,9 @@ class PageList(
 )
 
 private fun parseStatus(status: String?) = when (status?.lowercase()) {
-    "ongoing" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    "hiatus" -> SManga.ON_HIATUS
-    "cancelled" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+    "ongoing" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    "hiatus" -> SManga.Status.ON_HIATUS
+    "cancelled" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }

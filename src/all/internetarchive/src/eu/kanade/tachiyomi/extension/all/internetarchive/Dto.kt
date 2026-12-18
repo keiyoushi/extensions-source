@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.internetarchive
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -33,7 +33,7 @@ class SearchDocDto(
         SManga.create().apply {
             url = identifier
             title = it
-            thumbnail_url = thumbnailUrl(baseUrl, identifier)
+            thumbnailUrl = thumbnailUrl(baseUrl, identifier)
         }
     }
 }
@@ -51,14 +51,12 @@ class ItemDto(
         url = metadata.identifier
         title = metadata.title
         author = metadata.creator.joinToString().ifEmpty { null }
-        genre = metadata.subject
+        genres = metadata.subject
             .flatMap { it.split(';') }
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
-        thumbnail_url = thumbnailUrl(baseUrl, metadata.identifier)
+        thumbnailUrl = thumbnailUrl(baseUrl, metadata.identifier)
         // Reviews posted without a rating carry 0 stars
         val stars = reviews.mapNotNull { review -> review.stars.toIntOrNull()?.takeIf { it > 0 } }
         description = MarkdownDescription.Builder()
@@ -119,8 +117,8 @@ class ItemDto(
                     url = entry.url
                     name = entry.name
                     // Folder holding an edition or one uploader's set within the item
-                    scanlator = entry.path.substringBeforeLast('/', "").substringAfterLast('/').ifEmpty { null }
-                    date_upload = entry.date
+                    scanlators = listOfNotNull(entry.path.substringBeforeLast('/', "").substringAfterLast('/').ifEmpty { null })
+                    dateUpload = entry.date
                 }
             }
     }

@@ -6,13 +6,12 @@ plugins {
 
 keiyoushi {
     name = "Manga-Scantrad"
-    versionCode = 4
+    versionCode = 5
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "madara"
 
     source {
         lang = "fr"
-        baseUrl = "https://manga-scantrad.io"
+        baseUrl = "https://manga-scantrad.com"
     }
 }

@@ -3,21 +3,18 @@ package eu.kanade.tachiyomi.extension.zh.jcomic
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.longOrNull
 import keiyoushi.utils.tryParse
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.async
-import kotlinx.coroutines.supervisorScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -64,13 +61,13 @@ abstract class JComic : KeiSource() {
             val name = it.selectFirst(".comic-title")!!.text()
             SManga.create().apply {
                 url = a.attr("href")
-                thumbnail_url = a.selectFirst("img")!!.absUrl("src")
+                thumbnailUrl = a.selectFirst("img")!!.absUrl("src")
                 title = SIZE_REGEX.replace(name) { m ->
                     description = "共 ${m.groups[1]?.value} 页\n"
                     ""
                 }
                 author = tags.firstOrNull()?.text()
-                genre = tags.drop(1).joinToString(transform = Element::text)
+                genres = tags.drop(1).map(Element::text)
                 memo = buildJsonObject { put("time", time) }
                 initialized = true
             }
@@ -80,10 +77,10 @@ abstract class JComic : KeiSource() {
     }
 
     // Popular
-    override suspend fun getPopularManga(page: Int) = mangaPageParse(client.get("$baseUrl/cat/%E9%9A%A8%E6%A9%9F/$page", Fetch.DOCUMENT))
+    override suspend fun getPopularMangaList(page: Int) = mangaPageParse(client.get("$baseUrl/cat/%E9%9A%A8%E6%A9%9F/$page", Fetch.DOCUMENT))
 
     // Updates
-    override suspend fun getLatestUpdates(page: Int) = mangaPageParse(client.get("$baseUrl/cat/%E6%9C%80%E8%BF%91%E6%9B%B4%E6%96%B0/$page", Fetch.DOCUMENT))
+    override suspend fun getLatestMangaList(page: Int) = mangaPageParse(client.get("$baseUrl/cat/%E6%9C%80%E8%BF%91%E6%9B%B4%E6%96%B0/$page", Fetch.DOCUMENT))
 
     // Search
     override fun getFilterList(data: JsonElement?) = FilterList(
@@ -116,32 +113,31 @@ abstract class JComic : KeiSource() {
     }
 
     // Manga & Chapter
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ) = supervisorScope {
-        val asyncManga = if (fetchDetails) {
-            async {
+    ): SMangaUpdate = SMangaUpdate(
+        manga = {
+            if (fetchDetails) {
                 val doc = client.get(baseUrl + manga.url.replace("/page", "/eps"), Fetch.DOCUMENT).asJsoup()
                 SManga.create().apply {
-                    thumbnail_url = doc.selectFirst(".col-md-6:nth-child(1) img")?.absUrl("src")
+                    thumbnailUrl = doc.selectFirst(".col-md-6:nth-child(1) img")?.absUrl("src")
                 }
+            } else {
+                manga
             }
-        } else {
-            CompletableDeferred(manga)
-        }
-
-        val asyncChapters = if (fetchChapters) {
-            async {
+        },
+        chapters = {
+            if (fetchChapters) {
                 val time = manga.memo["time"]?.longOrNull ?: 0L
                 if (manga.url.contains("/page")) {
                     listOf(
                         SChapter.create().apply {
                             url = manga.url
                             name = "单章节"
-                            date_upload = time
+                            dateUpload = time
                         },
                     )
                 } else {
@@ -150,17 +146,15 @@ abstract class JComic : KeiSource() {
                         SChapter.create().apply {
                             url = it.attr("href")
                             name = it.text()
-                            date_upload = time
+                            dateUpload = time
                         }
                     }.reversed()
                 }
+            } else {
+                chapters
             }
-        } else {
-            CompletableDeferred(chapters)
-        }
-
-        SMangaUpdate(asyncManga.await(), asyncChapters.await())
-    }
+        },
+    )
 
     // Page
     override suspend fun getPageList(chapter: SChapter): List<Page> {

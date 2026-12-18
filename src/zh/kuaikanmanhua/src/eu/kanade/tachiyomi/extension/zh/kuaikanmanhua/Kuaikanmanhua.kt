@@ -3,15 +3,15 @@ package eu.kanade.tachiyomi.extension.zh.kuaikanmanhua
 import app.cash.quickjs.QuickJs
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -25,7 +25,7 @@ abstract class Kuaikanmanhua : KeiSource() {
 
     // Popular
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getWebMangaList("$baseUrl/tag/0?region=1&pays=0&state=0&sort=2&page=$page")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getWebMangaList("$baseUrl/tag/0?region=1&pays=0&state=0&sort=2&page=$page")
 
     private suspend fun getWebMangaList(listUrl: String): MangasPage {
         val document = client.get(listUrl, Fetch.DOCUMENT).asJsoup()
@@ -42,7 +42,7 @@ abstract class Kuaikanmanhua : KeiSource() {
         val mangas = mangaData.map { mangaDatum ->
             SManga.create().apply {
                 title = mangaDatum.title
-                thumbnail_url = mangaDatum.verticalImageUrl
+                thumbnailUrl = mangaDatum.verticalImageUrl
                 url = "/web/topic/${mangaDatum.id}"
             }
         }
@@ -62,7 +62,7 @@ abstract class Kuaikanmanhua : KeiSource() {
 
     // Latest
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getWebMangaList("$baseUrl/tag/0?region=1&pays=0&state=0&sort=3&page=$page")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getWebMangaList("$baseUrl/tag/0?region=1&pays=0&state=0&sort=3&page=$page")
 
     // Search
 
@@ -74,7 +74,7 @@ abstract class Kuaikanmanhua : KeiSource() {
         } ?: return null
 
         val manga = SManga.create().apply { this.url = "/web/topic/$id" }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -87,7 +87,7 @@ abstract class Kuaikanmanhua : KeiSource() {
             val mangaList = data.hit.orEmpty().map { result ->
                 SManga.create().apply {
                     title = result.title
-                    thumbnail_url = result.verticalImageUrl
+                    thumbnailUrl = result.verticalImageUrl
                     url = "/web/topic/${result.id}"
                 }
             }
@@ -125,13 +125,13 @@ abstract class Kuaikanmanhua : KeiSource() {
 
     // Details & Chapters
 
-    private fun parseUpdateStatus(status: String): Int = when (status) {
-        "连载中" -> SManga.ONGOING
-        "已完结" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseUpdateStatus(status: String): SManga.Status = when (status) {
+        "连载中" -> SManga.Status.ONGOING
+        "已完结" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -145,7 +145,7 @@ abstract class Kuaikanmanhua : KeiSource() {
 
         manga.apply {
             title = mangaData.title
-            thumbnail_url = mangaData.verticalImageUrl
+            thumbnailUrl = mangaData.verticalImageUrl
             author = mangaData.user.nickname
             description = mangaData.description
             status = parseUpdateStatus(mangaData.updateStatus)
@@ -155,7 +155,7 @@ abstract class Kuaikanmanhua : KeiSource() {
             SChapter.create().apply {
                 url = "/web/comic/${comic.id}"
                 name = comic.title
-                date_upload = comic.createdAt
+                dateUpload = comic.createdAt
             }
         }.reversed()
 

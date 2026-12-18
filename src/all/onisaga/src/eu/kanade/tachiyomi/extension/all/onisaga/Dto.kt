@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.onisaga
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.Serializable
 
@@ -53,7 +53,7 @@ class WorkDto(
     fun toSManga() = SManga.create().apply {
         url = "/title/$slug"
         title = this@WorkDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
     }
 }
 
@@ -111,11 +111,11 @@ class GatedTitleDto(
         title = this@GatedTitleDto.title
         description = MarkdownDescription.Builder().markdown(synopsis).build()
         status = when (publicationStatus) {
-            "releasing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "releasing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

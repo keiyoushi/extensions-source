@@ -3,8 +3,8 @@ package eu.kanade.tachiyomi.extension.ja.bookwalkerjp
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 const val DOMAIN = "bookwalker.jp"
-const val RIMG_URL = "https://rimg.$DOMAIN"
-const val C_URL = "https://c.$DOMAIN"
+private const val RIMG_URL = "https://rimg.$DOMAIN"
+private const val C_URL = "https://c.$DOMAIN"
 
 internal fun String?.getHiResCoverFromLegacyUrl(): String? {
     if (this.isNullOrEmpty()) return null

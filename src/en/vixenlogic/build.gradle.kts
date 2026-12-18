@@ -8,7 +8,6 @@ keiyoushi {
     name = "Vixen Logic"
     versionCode = 2
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         baseUrl = "https://www.vixenlogic.com"

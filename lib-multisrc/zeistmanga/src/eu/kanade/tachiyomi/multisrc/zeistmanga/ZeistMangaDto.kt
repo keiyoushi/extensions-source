@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.zeistmanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.jsoup.Jsoup
@@ -31,7 +31,7 @@ class ZeistMangaEntryDto(
     fun toSManga(baseurl: String): SManga = SManga.create().apply {
         title = this@ZeistMangaEntryDto.title!!.t
         url = getChapterLink(this@ZeistMangaEntryDto.url!!).substringAfter(baseurl)
-        thumbnail_url = if (this@ZeistMangaEntryDto.thumbnail == null) {
+        thumbnailUrl = if (this@ZeistMangaEntryDto.thumbnail == null) {
             getThumbnailFromContent(this@ZeistMangaEntryDto.content!!)
         } else {
             getThumbnail(this@ZeistMangaEntryDto.thumbnail)
@@ -41,7 +41,7 @@ class ZeistMangaEntryDto(
     fun toSChapter(baseurl: String, dateUpload: Long = 0L): SChapter = SChapter.create().apply {
         name = this@ZeistMangaEntryDto.title!!.t
         url = getChapterLink(this@ZeistMangaEntryDto.url!!).substringAfter(baseurl)
-        date_upload = dateUpload
+        this.dateUpload = dateUpload
     }
 
     fun getPublishedDate() = published?.t?.trim()

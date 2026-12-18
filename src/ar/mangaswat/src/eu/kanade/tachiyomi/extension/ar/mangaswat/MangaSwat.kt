@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.ar.mangaswat
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -21,11 +21,11 @@ import okhttp3.OkHttpClient
 abstract class MangaSwat : KeiSource() {
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(1) { it.pathSegments.getOrNull(1) == "api" }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList("series/", page) {
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList("series/", page) {
         addQueryParameter("order_by", "-followers_count")
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList("series/releases/", page) {}
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList("series/releases/", page) {}
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = getMangaList("series/", page) {
         addQueryParameter("search", query)
@@ -54,7 +54,7 @@ abstract class MangaSwat : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/series/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -71,8 +71,8 @@ abstract class MangaSwat : KeiSource() {
     private suspend fun getChapterList(manga: SManga): List<SChapter> = buildList {
         var page = 1
         do {
-            val url = api("chapters/").apply {
-                addQueryParameter("serie", manga.url)
+            // The series' own chapter list leaves out the nested series object each /chapters/ entry repeats
+            val url = api("series/${manga.url}/chapters/").apply {
                 addQueryParameter("order_by", "-order")
                 addQueryParameter("page_size", "200")
                 addQueryParameter("page", (page++).toString())

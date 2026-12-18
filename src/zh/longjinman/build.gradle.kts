@@ -8,7 +8,6 @@ keiyoushi {
     name = "Longjinman"
     versionCode = 1
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         name = "龙禁漫"

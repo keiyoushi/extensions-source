@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.all.sexkomix2
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -35,9 +35,9 @@ abstract class SexKomix2 : KeiSource() {
     // Comic pages live under a folder per language; Russian is the site's original one
     private val comicFolder get() = if (lang == "ru") "comicsx" else "comicsx_$lang"
 
-    override suspend fun getPopularManga(page: Int) = fetchList(listUrl("home", page, SORT_VIEWS))
+    override suspend fun getPopularMangaList(page: Int) = fetchList(listUrl("home", page, SORT_VIEWS))
 
-    override suspend fun getLatestUpdates(page: Int) = fetchList(listUrl("home", page, SORT_DATE))
+    override suspend fun getLatestMangaList(page: Int) = fetchList(listUrl("home", page, SORT_DATE))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstance<SortFilter>().value
@@ -75,8 +75,8 @@ abstract class SexKomix2 : KeiSource() {
     private fun Element.toSManga() = SManga.create().apply {
         setUrlWithoutDomain(selectFirst("> a")!!.absUrl("href"))
         title = selectFirst(".comix_title")!!.text().cleanTitle()
-        thumbnail_url = selectFirst("img.comix_img")?.absUrl("data-src")
-        genre = select("ul.tags_ul a").joinToString { it.text() }.ifEmpty { null }
+        thumbnailUrl = selectFirst("img.comix_img")?.absUrl("data-src")
+        genres = select("ul.tags_ul a").map { it.text() }
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -89,7 +89,7 @@ abstract class SexKomix2 : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -99,8 +99,8 @@ abstract class SexKomix2 : KeiSource() {
         val chapter = SChapter.create().apply {
             url = manga.url
             name = "Chapter"
-            scanlator = document.select("#comix_description a[href*=/translator/]").joinToString { it.text() }.ifEmpty { null }
-            date_upload = DateTimeFormatter.ISO_LOCAL_DATE.tryParseDate(
+            scanlators = document.select("#comix_description a[href*=/translator/]").map { it.text() }
+            dateUpload = DateTimeFormatter.ISO_LOCAL_DATE.tryParseDate(
                 document.selectFirst(".right_box li:has(img[data-src$=/date.svg]) .cifra-info-set")?.text(),
             )
         }
@@ -110,20 +110,18 @@ abstract class SexKomix2 : KeiSource() {
     private fun Document.toDetailsSManga() = SManga.create().apply {
         val info = selectFirst("#comix_description .right_box")!!
         title = info.selectFirst("h1")!!.text().cleanTitle()
-        thumbnail_url = selectFirst("meta[property=og:image]")?.absUrl("content")
+        thumbnailUrl = selectFirst("meta[property=og:image]")?.absUrl("content")
         author = info.select("a[href*=/studios/]").joinToString { it.text() }.ifEmpty { null }
-        genre = (info.select("a[href*=/categories/]") + info.select("a[href*=/tag_pagex/]"))
+        genres = (info.select("a[href*=/categories/]") + info.select("a[href*=/tag_pagex/]"))
             .map { it.text() }
             .distinctBy { it.lowercase() }
-            .joinToString()
-            .ifEmpty { null }
         description = MarkdownDescription.Builder()
             .description(info.selectFirst(".info_box > p:not(#image-count)")?.text())
             .description(selectFirst("#caution_box:has(a[href*=/vip/]) p")?.text())
             .build()
     }
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return document.select("#more_comics_directory_1 li.comix:has(> a)")
             // Russian links use the /comics/ alias of /comicsx/

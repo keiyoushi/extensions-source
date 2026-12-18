@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.capibaratraductor
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -49,7 +49,7 @@ class SeriesDto(
     fun toSManga(orgSlug: String? = null) = SManga.create().apply {
         val organizationSlug = orgSlug ?: organization!!.slug
         title = this@SeriesDto.title
-        thumbnail_url = imageUrl
+        thumbnailUrl = imageUrl
         url = "${manga.slug}/$organizationSlug"
         artist = if (listJointSlug == null) organization?.name else jointMembers?.joinToString { it.name }
         memo = buildJsonObject {
@@ -80,9 +80,8 @@ class SeriesDto(
                 if (links.isNotEmpty()) append("**Enlaces:**\n", links.joinToString("\n") { "- $it" })
             }
         }.trim().ifEmpty { null }
-        genre = (listOfNotNull(manga.bookType, manga.demography) + genres.orEmpty())
-            .joinToString { it.name }
-            .ifEmpty { null }
+        genres = (listOfNotNull(manga.bookType, manga.demography) + this@SeriesDto.genres.orEmpty())
+            .map { it.name }
         author = manga.authors?.joinToString { it.name }
         artist = if (!members.isNullOrEmpty()) members.joinToString { it.organization.name } else organization!!.name
     }
@@ -90,11 +89,11 @@ class SeriesDto(
     fun leaderSlug() = members!!.first { it.role == "LEADER" }.organization.slug
 
     private fun parseStatus(status: String?) = when (status) {
-        "ongoing" -> SManga.ONGOING
-        "hiatus" -> SManga.ON_HIATUS
-        "finished", "completed" -> SManga.COMPLETED
-        "cancelled" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        "ongoing" -> SManga.Status.ONGOING
+        "hiatus" -> SManga.Status.ON_HIATUS
+        "finished", "completed" -> SManga.Status.COMPLETED
+        "cancelled" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 }
 
@@ -146,7 +145,7 @@ class SeriesChapterDto(
     private val jointId: Int? = null,
 ) {
     fun toSChapter(seriesSlug: String, organizationSlug: String, labelMode: String?, jointSlug: String?) = SChapter.create().apply {
-        val shownNumber = displayNumber ?: number
+        val shownNumber = displayNumber ?: this@SeriesChapterDto.number
         val chapterLabel = "Capítulo ${shownNumber.toString().removeSuffix(".0")}"
         val label = when {
             labelMode == "volume" -> "Tomo ${(volumeNumber ?: shownNumber).toString().removeSuffix(".0")}"
@@ -156,9 +155,9 @@ class SeriesChapterDto(
         val trimmedTitle = title.trim()
         val titleNumber = CHAPTER_TITLE_REGEX.matchEntire(trimmedTitle)?.groupValues?.get(1)?.toFloatOrNull()
         name = if (trimmedTitle.isEmpty() || titleNumber == shownNumber || trimmedTitle.equals(label, ignoreCase = true)) label else "$label - $trimmedTitle"
-        chapter_number = shownNumber
-        date_upload = Instant.tryParse(releasedAt)
-        url = "$number/$seriesSlug/$organizationSlug"
+        chapterNumber = shownNumber
+        dateUpload = Instant.tryParse(releasedAt)
+        url = "${this@SeriesChapterDto.number}/$seriesSlug/$organizationSlug"
         memo = buildJsonObject {
             jointId?.let {
                 put("jointId", it)

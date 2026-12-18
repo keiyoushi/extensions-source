@@ -5,16 +5,16 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import kotlinx.coroutines.async
@@ -60,7 +60,7 @@ abstract class KillSixBillionDemons :
     }.getOrNull() ?: url
 
     // ========================= Popular =========================
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(fetchBooksAsMangas(), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(fetchBooksAsMangas(), false)
 
     /**
      * This fetches the different books of Kill Six Billion Demons as different manga.
@@ -79,7 +79,7 @@ abstract class KillSixBillionDemons :
                 artist = AUTHOR_KSBD
                 author = AUTHOR_KSBD
                 description = descriptionKSBD
-                thumbnail_url = fetchThumbnailUrl(bookOverviewUrl)
+                thumbnailUrl = fetchThumbnailUrl(bookOverviewUrl)
                 status = getStatusForBook(bookTitle, doc)
             }
         }
@@ -105,22 +105,22 @@ abstract class KillSixBillionDemons :
      * @param newestPage the home page, which shows the newest page
      * @return the status of the book (as Enum value of SManga because chapters are mangas)
      */
-    private fun getStatusForBook(bookTitle: String, newestPage: Document): Int {
+    private fun getStatusForBook(bookTitle: String, newestPage: Document): SManga.Status {
         val bookTitleWithoutBook = bookTitle.substringAfter(": ")
         val postTitle = newestPage.selectFirst(".post-title")?.text() ?: ""
         // title is "<book name> <page(s)>"
         return if (postTitle.contains(bookTitleWithoutBook, ignoreCase = true)) {
-            SManga.UNKNOWN
+            SManga.Status.UNKNOWN
         } else {
-            SManga.COMPLETED
+            SManga.Status.COMPLETED
         }
     }
 
     // ========================= Latest =========================
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // ========================= Details & Chapters =========================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -169,8 +169,8 @@ abstract class KillSixBillionDemons :
                             SChapter.create().apply {
                                 setUrlWithoutDomain(value)
                                 name = chapterTitle
-                                chapter_number = chapterIndex++
-                                date_upload = 0L
+                                chapterNumber = chapterIndex++
+                                dateUpload = 0L
                             },
                         )
                     }
@@ -211,8 +211,8 @@ abstract class KillSixBillionDemons :
                         SChapter.create().apply {
                             setUrlWithoutDomain(href)
                             name = pageTitle
-                            chapter_number = startChapterNumber + (pageNum / 1000f)
-                            date_upload = 0L
+                            chapterNumber = startChapterNumber + (pageNum / 1000f)
+                            dateUpload = 0L
                         },
                     )
                 }

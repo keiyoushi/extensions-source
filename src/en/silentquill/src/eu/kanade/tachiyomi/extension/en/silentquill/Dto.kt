@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.silentquill
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -17,8 +17,8 @@ class ChapterResponse(
     fun toSChapter(mangaSlug: String): SChapter = SChapter.create().apply {
         url = id.toString()
         name = "Chapter $chapterNo"
-        chapter_number = CHAPTER_NUMBER_REGEX.find(chapterNo)?.value?.toFloat() ?: -1f
-        date_upload = timeAgo.toRelativeDate()
+        chapterNumber = CHAPTER_NUMBER_REGEX.find(chapterNo)?.value?.toFloat() ?: -1f
+        dateUpload = timeAgo.toRelativeDate()
         memo = buildJsonObject {
             put("slug", slug)
             put("mangaSlug", mangaSlug)

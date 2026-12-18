@@ -4,15 +4,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.boolean
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
@@ -20,8 +20,6 @@ import keiyoushi.utils.graphQLBody
 import keiyoushi.utils.parseGraphQLAs
 import keiyoushi.utils.persistedQueryExtension
 import keiyoushi.utils.string
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -55,7 +53,7 @@ abstract class Ganma :
     }
 
     // Popular
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val result = client.post(
             apiUrl,
             desktopHeaders,
@@ -71,7 +69,7 @@ abstract class Ganma :
     }
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         if (page == 1) lastCursor = null
         return dayOfWeekPage(LocalDate.now(jst).dayOfWeek.name)
     }
@@ -137,47 +135,43 @@ abstract class Ganma :
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/web/magazine/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        val details = async {
-            if (!fetchDetails) return@async manga
-            client.post(
-                apiUrl,
-                desktopHeaders,
-                Fetch.XHR,
-                graphQLBody(
-                    operationName = "magazineDetail",
-                    variables = MagazineDetailVariables(manga.url),
-                    extensions = persistedQueryExtension(HASH_MAGAZINE_DETAIL),
-                ),
-            ).parseGraphQLAs<DetailsResponse>().magazine.toSManga()
-        }
-
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            client.post(
-                apiUrl,
-                desktopHeaders,
-                Fetch.XHR,
-                graphQLBody(
-                    operationName = "storyInfoList",
-                    variables = ChapterListVariables(manga.url, 9999, null),
-                    extensions = persistedQueryExtension(HASH_STORY_INFO_LIST),
-                ),
-            ).parseGraphQLAs<ChapterResponse>().magazine.storyInfos.edges
-                .filter { !hideLocked || !it.node.isLocked }
-                .map { it.node.toSChapter(manga.url) }
-                .reversed()
-        }
-
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
+        return SMangaUpdate(
+            manga = details@{
+                if (!fetchDetails) return@details manga
+                client.post(
+                    apiUrl,
+                    desktopHeaders,
+                    Fetch.XHR,
+                    graphQLBody(
+                        operationName = "magazineDetail",
+                        variables = MagazineDetailVariables(manga.url),
+                        extensions = persistedQueryExtension(HASH_MAGAZINE_DETAIL),
+                    ),
+                ).parseGraphQLAs<DetailsResponse>().magazine.toSManga()
+            },
+            chapters = chapterList@{
+                if (!fetchChapters) return@chapterList chapters
+                client.post(
+                    apiUrl,
+                    desktopHeaders,
+                    Fetch.XHR,
+                    graphQLBody(
+                        operationName = "storyInfoList",
+                        variables = ChapterListVariables(manga.url, 9999, null),
+                        extensions = persistedQueryExtension(HASH_STORY_INFO_LIST),
+                    ),
+                ).parseGraphQLAs<ChapterResponse>().magazine.storyInfos.edges
+                    .filter { !hideLocked || !it.node.isLocked }
+                    .map { it.node.toSChapter(manga.url) }
+                    .reversed()
+            },
         )
     }
 

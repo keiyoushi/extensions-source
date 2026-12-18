@@ -72,7 +72,7 @@ class CheckBoxFilter(
 class GenreFilter :
     Filter.Group<CheckBoxFilter>(
         "Genre",
-        genres.map { CheckBoxFilter(it.first, it.second) },
+        genreOptions.map { CheckBoxFilter(it.first, it.second) },
     ),
     FormBodyFilter {
     override fun addFormParameter(form: FormBody.Builder) {
@@ -82,7 +82,7 @@ class GenreFilter :
     }
 }
 
-val genres = listOf(
+val genreOptions = listOf(
     Pair("Abilities", "2"),
     Pair("Action", "3"),
     Pair("Adaptation", "4"),

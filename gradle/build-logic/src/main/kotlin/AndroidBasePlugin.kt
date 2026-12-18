@@ -8,6 +8,7 @@ import io.github.keiyoushi.gradle.internal.extensions.spotlessTaskName
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
+import java.io.File
 
 @Suppress("UNUSED")
 class AndroidBasePlugin : Plugin<Project> {
@@ -36,6 +37,12 @@ class AndroidBasePlugin : Plugin<Project> {
             // ending in a quote followed by a backtick in a string (`"""x"""" + "`"`), failing lintReport:
             // https://issuetracker.google.com/issues/584806755
             lint.htmlReport = false
+
+            // Warnings never fail lint, so print them where contributors look
+            lint.textReport = true
+            lint.textOutput = File("stdout")
+            // Both target the manifest the build generates, which no extension can change
+            lint.disable += setOf("DataExtractionRules", "AppLinkWarning")
         }
 
         tasks.getByName("preBuild").dependsOn(spotlessTaskName())

@@ -7,8 +7,7 @@ plugins {
 keiyoushi {
     name = "Manhwa-raw"
     versionCode = 4
-    contentWarning = ContentWarning.NSFW // or MIXED, please confirm
-    libVersion = "1.6"
+    contentWarning = ContentWarning.NSFW
     theme = "madara"
 
     source {

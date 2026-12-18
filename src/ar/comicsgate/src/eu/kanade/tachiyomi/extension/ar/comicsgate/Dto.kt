@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.ar.comicsgate
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.toMarkdown
 import keiyoushi.utils.tryParseDateTime
@@ -32,7 +32,7 @@ class Post(
         val body = body()
         url = link.toHttpUrl().encodedPath
         title = Parser.unescapeEntities(this@Post.title.rendered, false)
-        thumbnail_url = body.readerPath()?.let { "$baseUrl${it}l/1.jpg" }
+        thumbnailUrl = body.readerPath()?.let { "$baseUrl${it}l/1.jpg" }
         description = MarkdownDescription.Builder()
             .markdown(
                 body.children()
@@ -40,15 +40,15 @@ class Post(
                     .joinToString("\n\n") { it.toMarkdown() },
             )
             .build()
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     fun toSChapter() = body().readerPath()?.let { path ->
         SChapter.create().apply {
             url = path
             name = "Chapter"
-            date_upload = DATE_FORMAT.tryParseDateTime(date, ZoneOffset.UTC)
+            dateUpload = DATE_FORMAT.tryParseDateTime(date, ZoneOffset.UTC)
         }
     }
 }

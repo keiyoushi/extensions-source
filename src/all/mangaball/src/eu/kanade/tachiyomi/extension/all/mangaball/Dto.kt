@@ -1,8 +1,9 @@
 package eu.kanade.tachiyomi.extension.all.mangaball
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -25,21 +26,25 @@ class SearchResponse(
         fun hasNextPage() = page < totalPages
     }
 
-    fun toMangasPage() = MangasPage(data.map { it.toSManga() }, pagination.hasNextPage())
+    fun toMangasPage() = MangasPage(data.mapNotNull { it.toSManga() }, pagination.hasNextPage())
 }
 
 @Serializable
 class MangaDto(
     private val id: String,
-    private val slug: String,
-    private val name: String,
-    private val image: ImageDto? = null,
+    private val slug: String?,
+    private val name: String?,
+    private val image: ImageDto?,
 ) {
-    fun toSManga() = SManga.create().apply {
-        url = slug
-        title = name
-        thumbnail_url = image?.url
-        memo = buildJsonObject { put("id", id) }
+    fun toSManga(): SManga? {
+        if (slug == null || name == null) return null
+
+        return SManga.create().apply {
+            url = slug
+            title = name
+            thumbnailUrl = image?.url
+            memo = buildJsonObject { put("id", id) }
+        }
     }
 }
 
@@ -53,51 +58,53 @@ class TitleDto(
     private val id: String,
     private val slug: String,
     private val name: String,
-    private val image: ImageDto? = null,
+    private val image: ImageDto?,
     private val description: List<String> = emptyList(),
     private val alternateName: List<String> = emptyList(),
     private val tags: List<TagDto> = emptyList(),
     private val author: List<AuthorDto> = emptyList(),
-    private val status: String? = null,
+    private val status: String?,
+    private val ratings: RatingsDto?,
 ) {
-    fun toSManga(): SManga {
-        val altNames = alternateName.joinToString("\n") { "- $it" }
-        val description = buildString {
-            append(this@TitleDto.description.joinToString("\n\n"))
-            if (altNames.isNotBlank()) {
-                append("\n\nAlternative Names: \n", altNames)
-            }
-        }.trim()
-
-        return SManga.create().apply {
-            url = slug
-            title = name
-            thumbnail_url = image?.url
-            genre = tags.joinToString { it.name }
-            author = this@TitleDto.author.joinToString { it.name }
-            this.description = description
-            memo = buildJsonObject { put("id", id) }
-            this.status = when (this@TitleDto.status) {
-                "ongoing" -> SManga.ONGOING
-                "completed" -> SManga.COMPLETED
-                "hiatus" -> SManga.ON_HIATUS
-                "cancelled" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
-            }
+    fun toSManga(): SManga = SManga.create().apply {
+        url = slug
+        title = name
+        thumbnailUrl = image?.url
+        genres = tags.map { it.name }
+        author = this@TitleDto.author.joinToString { it.name }
+        description = MarkdownDescription.Builder()
+            .rating(ratings?.takeIf { it.count > 0 }?.average, votes = ratings?.count)
+            .separator()
+            .apply { this@TitleDto.description.forEach { markdown(it) } }
+            .altTitles(alternateName.filterNot { it.equals(name, ignoreCase = true) })
+            .build()
+        memo = buildJsonObject { put("id", id) }
+        this.status = when (this@TitleDto.status) {
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
 
 @Serializable
+class RatingsDto(
+    @SerialName("rating_average") val average: Double,
+    @SerialName("total_rating") val count: Int,
+)
+
+@Serializable
 class ImageDto(
-    private val file: String? = null,
+    private val file: String?,
     @SerialName("cdn_mangadex")
-    private val cdnMangadex: String? = null,
+    private val cdnMangadex: String?,
     @SerialName("cdn_mangaupdate")
-    private val cdnMangaupdate: String? = null,
+    private val cdnMangaupdate: String?,
     @SerialName("cdn_mangaupdates")
-    private val cdnMangaupdates: String? = null,
-    private val cover: CoverDto? = null,
+    private val cdnMangaupdates: String?,
+    private val cover: CoverDto?,
 ) {
     // Mirrors the site's getTitleImage priority: the self-hosted cover first, external mirrors only as fallbacks.
     val url: String?
@@ -108,7 +115,7 @@ class ImageDto(
 
 @Serializable
 class CoverDto(
-    private val path: String? = null,
+    private val path: String?,
 ) {
     // `path` is a Windows-style relative path such as "<titleId>\\cover_123.jpg".
     val url: String?
@@ -136,13 +143,13 @@ class ChapterListResponse(
 @Serializable
 class ChapterDto(
     private val id: String,
-    private val name: String? = null,
-    private val number: Float? = null,
+    private val name: String?,
+    private val number: Float?,
     private val volume: Float = 0f,
     private val lang: String,
-    private val group: GroupDto? = null,
+    private val group: GroupDto?,
     @SerialName("created_at")
-    private val createdAt: String? = null,
+    private val createdAt: String?,
 ) {
     fun toSChapter(langs: List<String>): SChapter? {
         if (lang !in langs) return null
@@ -152,10 +159,10 @@ class ChapterDto(
         return SChapter.create().apply {
             url = id
             name = buildString {
-                if (volume > 0) {
-                    append("Vol. ", volume.toString().removeSuffix(".0"), " ")
+                if (this@ChapterDto.volume > 0) {
+                    append("Vol. ", this@ChapterDto.volume.toString().removeSuffix(".0"), " ")
                 }
-                val numberStr = number.toString().removeSuffix(".0")
+                val numberStr = this@ChapterDto.number.toString().removeSuffix(".0")
                 if (chapterName.contains(numberStr)) {
                     append(chapterName)
                 } else {
@@ -165,11 +172,11 @@ class ChapterDto(
                     }
                 }
             }
-            if (number != null) {
-                chapter_number = number
+            if (this@ChapterDto.number != null) {
+                chapterNumber = this@ChapterDto.number
             }
-            date_upload = dateFormat.tryParseDateTime(createdAt, ZoneOffset.UTC)
-            scanlator = group?.name
+            dateUpload = dateFormat.tryParseDateTime(createdAt, ZoneOffset.UTC)
+            scanlators = listOfNotNull(group?.name)
         }
     }
 }
@@ -196,7 +203,7 @@ class ChapterDetailResponse(
 @Serializable
 class ChapterDetailDto(
     @SerialName("title_id")
-    val titleId: String? = null,
+    val titleId: String?,
     val pages: List<String> = emptyList(),
 )
 

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.fr.lanortrad
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -19,18 +19,18 @@ class Dto(
     fun toSManga(baseUrl: String): SManga = SManga.create().apply {
         url = this@Dto.id
         title = this@Dto.title
-        thumbnail_url = this@Dto.cover.let {
+        thumbnailUrl = this@Dto.cover.let {
             if (it.startsWith("http")) it else "$baseUrl/${it.removePrefix("/")}"
         }
         author = this@Dto.author
         artist = this@Dto.artist
         description = this@Dto.description
-        genre = this@Dto.genres.filterNot { it == "Collaboration" }.joinToString()
+        genres = this@Dto.genres.filterNot { it == "Collaboration" }
         status = when (this@Dto.status.lowercase()) {
-            "en cours" -> SManga.ONGOING
-            "terminé" -> SManga.COMPLETED
-            "en pause" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "en cours" -> SManga.Status.ONGOING
+            "terminé" -> SManga.Status.COMPLETED
+            "en pause" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ar.alkhariqun
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
@@ -56,8 +56,8 @@ class ComicListDto(
         url = "/comics/$slug"
         title = this@ComicListDto.title
         author = this@ComicListDto.author
-        genre = categories
-        thumbnail_url = featuredImage?.path
+        genres = categories?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        thumbnailUrl = featuredImage?.path
     }
 }
 
@@ -88,8 +88,8 @@ class ComicDto(
         description = this@ComicDto.description?.let {
             MarkdownDescription.Builder().description(Jsoup.parseBodyFragment(it).body()).build()
         }
-        genre = categories.joinToString { it.name }
-        thumbnail_url = featuredImage?.path
+        genres = categories.map { it.name }
+        thumbnailUrl = featuredImage?.path
     }
 }
 
@@ -106,8 +106,8 @@ class ChapterDto(
     fun toSChapter(comicSlug: String, locale: String) = SChapter.create().apply {
         url = "/comics/$comicSlug/chapters/$slug"
         name = title
-        chapter_number = number
-        date_upload = dateFormats.getValue(locale).tryParseDate(publishAt, siteZone)
+        chapterNumber = this@ChapterDto.number
+        dateUpload = dateFormats.getValue(locale).tryParseDate(publishAt, siteZone)
     }
 }
 

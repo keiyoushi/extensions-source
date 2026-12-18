@@ -2,23 +2,21 @@ package eu.kanade.tachiyomi.extension.it.hentaizone
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.CacheControl
 import okhttp3.HttpUrl
@@ -46,9 +44,9 @@ abstract class HentaiZone : KeiSource() {
 
     override fun getHomeUrl(): String = "$baseUrl/hentai-manga/"
 
-    override suspend fun getPopularManga(page: Int): MangasPage = popularListing(page, Query())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = popularListing(page, Query())
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = apiListing(page, Query(sort = SortMode.DATE))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = apiListing(page, Query(sort = SortMode.DATE))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstanceOrNull<SortFilter>()
@@ -123,10 +121,27 @@ abstract class HentaiZone : KeiSource() {
 
     private suspend fun popularListing(page: Int, query: Query): MangasPage {
         val doc = client.get(popularUrl(page, query), Fetch.DOCUMENT).asJsoup()
-        val mangas = parseCards(doc)
-            .filter { card -> card.isAllowedFor(query) }
+        // The archive only gives the order: its cards no longer carry the post's
+        // categories and tags, which the checks below need, so posts come from the API.
+        val ids = doc.select(CARD_SELECTOR).mapNotNull { card ->
+            card.classNames().firstNotNullOfOrNull { POST_ID_CLASS.matchEntire(it)?.groupValues?.get(1) }
+        }.distinct()
+        val mangas = fetchPosts(ids)
+            .filter { it.isAllowedFor(query) }
             .map { it.toSManga() }
         return MangasPage(mangas, hasNextArchivePage(doc, page))
+    }
+
+    private suspend fun fetchPosts(ids: List<String>): List<PostDto> {
+        if (ids.isEmpty()) return emptyList()
+        val url = "$baseUrl/wp-json/wp/v2/posts".toHttpUrl().newBuilder()
+            .addQueryParameter("include", ids.joinToString(","))
+            .addQueryParameter("orderby", "include")
+            .addQueryParameter("per_page", ids.size.toString())
+            .addQueryParameter("_embed", "wp:featuredmedia")
+            .addQueryParameter("_fields", LIST_FIELDS)
+            .build()
+        return client.get(url, Fetch.XHR).parseAs<List<PostDto>>()
     }
 
     private fun popularUrl(archivePage: Int, query: Query): HttpUrl {
@@ -151,20 +166,6 @@ abstract class HentaiZone : KeiSource() {
         }.build()
     }
 
-    private fun parseCards(doc: Document): List<Card> = doc.select(CARD_SELECTOR).mapNotNull { article ->
-        val link = article.selectFirst(".elementor-post__title a[href], .entry-title a[href]")
-            ?: return@mapNotNull null
-        val slug = link.absUrl("href").toHttpUrl().pathSegments.singleOrNull { it.isNotEmpty() }
-            ?: return@mapNotNull null
-        val image = article.selectFirst("img")
-        Card(
-            slug = slug,
-            title = link.text().ifEmpty { return@mapNotNull null },
-            thumbnail = (image?.absUrl("data-src")?.ifEmpty { null } ?: image?.absUrl("src"))?.ifEmpty { null },
-            classes = article.classNames(),
-        )
-    }
-
     private fun hasNextArchivePage(doc: Document, archivePage: Int): Boolean {
         val lastPage = doc.select("a.page-numbers[href]").maxOfOrNull { link ->
             val href = link.attr("href")
@@ -177,64 +178,65 @@ abstract class HentaiZone : KeiSource() {
         }
     }
 
-    private fun Card.isAllowedFor(query: Query): Boolean {
-        if (!isAllowed(classes, title)) return false
-        val premium = "category-$PREMIUM_CATEGORY_SLUG" in classes
+    private fun PostDto.isAllowedFor(query: Query): Boolean {
+        if (!isAllowed(classList, plainTitle)) return false
+        val premium = "category-$PREMIUM_CATEGORY_SLUG" in classList
         if (query.access == Access.FREE && premium) return false
         if (query.access == Access.PREMIUM && !premium) return false
-        if (query.excludedCategories.any { "category-${it.slug}" in classes }) return false
-        return query.excludedTags.none { "tag-${it.slug}" in classes }
+        if (query.excludedCategories.any { "category-${it.slug}" in classList }) return false
+        return query.excludedTags.none { "tag-${it.slug}" in classList }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val slug = manga.url.trim('/')
-        // The post page is only needed for the chapter list.
-        val (found, page) = coroutineScope {
-            val post = async { fetchPost(slug, details = true) }
-            val page = async { if (fetchChapters) client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup() else null }
-            post.await() to page.await()
-        }
-        val post = found ?: throw IOException("Titolo non trovato su Hentai Zone.")
+        val post = fetchPost(slug, details = true) ?: throw IOException("Titolo non trovato su Hentai Zone.")
         if (!isAllowed(post.classList, post.plainTitle)) {
             throw IOException("Questo titolo è escluso dall'estensione.")
         }
         val premium = "category-$PREMIUM_CATEGORY_SLUG" in post.classList
+        // The post page is only needed for the chapter list.
+        val series = if (fetchChapters) seriesChapters(client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup(), post) else null
 
-        if (fetchDetails) {
-            manga.apply {
-                title = post.plainTitle
-                post.thumbnail?.let { thumbnail_url = it }
-                genre = post.terms
-                    .filter { it.slug !in HIDDEN_GENRES }
-                    .joinToString { it.plainName }
-                description = listOfNotNull(
-                    post.contentText.takeIf { it.length >= MIN_DESCRIPTION },
-                    PREMIUM_DESCRIPTION.takeIf { premium },
-                ).joinToString("\n\n").ifEmpty { null }
-                status = SManga.COMPLETED
-            }
-        }
-        if (page == null) return SMangaUpdate(manga, chapters)
-
-        val series = seriesChapters(page, post)
-        // A series gets new chapters; a one-shot never changes.
-        manga.update_strategy = if (series.isEmpty()) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
-        val newChapters = series.ifEmpty {
-            listOf(
-                SChapter.create().apply {
-                    url = "/${post.slug}/"
-                    name = if (premium) "Capitolo unico (Premium)" else "Capitolo unico"
-                    chapter_number = 1f
-                    date_upload = post.uploadDate
-                },
-            )
-        }
-        return SMangaUpdate(manga, newChapters)
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    manga.apply {
+                        title = post.plainTitle
+                        post.thumbnail?.let { thumbnailUrl = it }
+                        genres = post.terms
+                            .filter { it.slug !in HIDDEN_GENRES }
+                            .map { it.plainName }
+                        description = listOfNotNull(
+                            post.contentText.takeIf { it.length >= MIN_DESCRIPTION },
+                            PREMIUM_DESCRIPTION.takeIf { premium },
+                        ).joinToString("\n\n").ifEmpty { null }
+                        status = SManga.Status.COMPLETED
+                    }
+                }
+                if (series != null) {
+                    // A series gets new chapters; a one-shot never changes.
+                    manga.updateStrategy = if (series.isEmpty()) UpdateStrategy.ONLY_FETCH_ONCE else UpdateStrategy.ALWAYS_UPDATE
+                }
+                manga
+            },
+            chapters = {
+                series?.ifEmpty {
+                    listOf(
+                        SChapter.create().apply {
+                            url = "/${post.slug}/"
+                            name = if (premium) "Capitolo unico (Premium)" else "Capitolo unico"
+                            chapterNumber = 1f
+                            dateUpload = post.uploadDate
+                        },
+                    )
+                } ?: chapters
+            },
+        )
     }
 
     private fun galleryImages(doc: Document): List<String> = doc.select("div.gff-gallery[data-images]")
@@ -252,8 +254,8 @@ abstract class HentaiZone : KeiSource() {
             SChapter.create().apply {
                 url = "/$chapterSlug/"
                 name = link.text()
-                chapter_number = CHAPTER_NUMBER.find(name)?.groupValues?.get(1)?.toFloatOrNull() ?: -1f
-                if (chapterSlug == post.slug) date_upload = post.uploadDate
+                chapterNumber = CHAPTER_NUMBER.find(name)?.groupValues?.get(1)?.toFloatOrNull() ?: -1f
+                if (chapterSlug == post.slug) dateUpload = post.uploadDate
             }
         }.distinctBy { it.url }.asReversed()
     }
@@ -346,19 +348,6 @@ abstract class HentaiZone : KeiSource() {
         val excludedTags: List<TermOption> = emptyList(),
     )
 
-    private class Card(
-        val slug: String,
-        val title: String,
-        val thumbnail: String?,
-        val classes: Set<String>,
-    ) {
-        fun toSManga() = SManga.create().apply {
-            url = "/$slug/"
-            title = this@Card.title
-            thumbnail_url = thumbnail
-        }
-    }
-
     companion object {
         private const val API_PAGE_SIZE = 24
         private const val ARCHIVE_PAGE_SIZE = 12
@@ -375,6 +364,7 @@ abstract class HentaiZone : KeiSource() {
         private const val CARD_SELECTOR = "article.elementor-post, article.type-post"
         private val ARCHIVE_PAGE = Regex("""/page/(\d+)""")
         private val ARCHIVE_PAGED = Regex("""[?&]paged=(\d+)""")
+        private val POST_ID_CLASS = Regex("""post-(\d+)""")
 
         private val BLOCKED_CLASSES: Set<String> =
             BLOCKED_CATEGORIES.values.map { "category-$it" }.toSet() +

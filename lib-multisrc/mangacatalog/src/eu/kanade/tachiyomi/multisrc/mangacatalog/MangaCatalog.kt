@@ -1,14 +1,14 @@
 package eu.kanade.tachiyomi.multisrc.mangacatalog
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.textOrNull
@@ -28,14 +28,14 @@ abstract class MangaCatalog : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(sourceList.map { popularMangaFromPair(it.first, it.second) }, false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(sourceList.map { popularMangaFromPair(it.first, it.second) }, false)
 
     private fun popularMangaFromPair(name: String, sourceurl: String): SManga = SManga.create().apply {
         title = name
         url = sourceurl
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // Romaji titles are only in the slugs
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -62,7 +62,7 @@ abstract class MangaCatalog : KeiSource() {
     override fun getChapterUrl(chapter: SChapter): String = chapter.url
 
     // Details and chapters come from the same page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -76,7 +76,7 @@ abstract class MangaCatalog : KeiSource() {
         val info = document.selectFirst("div.bg-bg-secondary > div.px-6 > div.flex-col")?.textOrNull()
         title = document.selectFirst("div.container > h1")!!.text()
         description = info?.substringAfter("Description")?.trim()
-        thumbnail_url = document.selectFirst("div.flex > img")?.attrOrNull("abs:src")
+        thumbnailUrl = document.selectFirst("div.flex > img")?.attrOrNull("abs:src")
     }
 
     open fun chapterListSelector(): String = "div.w-full > div.bg-bg-secondary > div.grid"

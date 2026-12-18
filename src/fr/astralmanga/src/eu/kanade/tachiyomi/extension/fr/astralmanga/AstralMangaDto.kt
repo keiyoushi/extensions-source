@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.fr.astralmanga
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -33,18 +33,18 @@ class MangaDto(
         url = "/manga/$urlId"
         title = this@MangaDto.title
 
-        thumbnail_url = cover?.image?.link
+        thumbnailUrl = cover?.image?.link
         description = this@MangaDto.description
 
         status = when (this@MangaDto.status?.uppercase()) {
-            "ON_GOING" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            "CANCELLED" -> SManga.CANCELLED
-            "HIATUS" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ON_GOING" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            "CANCELLED" -> SManga.Status.CANCELLED
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
 
-        genre = (listOfNotNull(type) + (genres?.map { it.name } ?: emptyList())).joinToString()
+        genres = (listOfNotNull(type) + (this@MangaDto.genres?.map { it.name } ?: emptyList()))
         author = authors?.joinToString { it.name }?.ifBlank { null }
         artist = artists?.joinToString { it.name }?.ifBlank { this@apply.author }
 

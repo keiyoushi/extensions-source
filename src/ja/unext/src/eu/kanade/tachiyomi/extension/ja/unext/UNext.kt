@@ -5,15 +5,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.GraphQLErrorInterceptor
 import keiyoushi.utils.GraphQLException
 import keiyoushi.utils.aesCbc
@@ -69,7 +69,7 @@ abstract class UNext :
         addInterceptor(ImageInterceptor())
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val result = client.graphQLGet(
             apiUrl,
             apiHeaders,
@@ -83,7 +83,7 @@ abstract class UNext :
         return MangasPage(mangas, result.pageInfo.hasNextPage())
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val result = client.graphQLGet(
             apiUrl,
             apiHeaders,
@@ -113,47 +113,49 @@ abstract class UNext :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/book/title/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val sakuhinCode = manga.url.substringAfter("/book/title/") // for old url compatibility
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
 
-        val details = async {
-            if (!fetchDetails) return@async manga
-            client.graphQLGet(
-                apiUrl,
-                apiHeaders,
-                operationName = "cosmo_bookTitleDetail",
-                variables = DetailsVariables(sakuhinCode, "TOTAL", 2, 5),
-                extensions = persistedQueryExtension(DETAILS_QUERY_HASH),
-                cacheControl = FORCE_NETWORK,
-                fetch = Fetch.XHR,
-            ).parseGraphQLAs<DetailsResponse>().bookTitle.toSManga()
-        }
-
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            client.graphQLGet(
-                apiUrl,
-                apiHeaders,
-                operationName = "cosmo_bookTitleBooks",
-                variables = ChapterListVariables(sakuhinCode, 1, 9999),
-                extensions = persistedQueryExtension(CHAPTER_LIST_QUERY_HASH),
-                cacheControl = FORCE_NETWORK,
-                fetch = Fetch.XHR,
-            ).parseGraphQLAs<ChapterListResponse>().bookTitleBooks.books
-                .filter { !hideLocked || !it.isLocked }
-                .map { it.toSChapter(sakuhinCode) }
-                .reversed()
-        }
-
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    client.graphQLGet(
+                        apiUrl,
+                        apiHeaders,
+                        operationName = "cosmo_bookTitleDetail",
+                        variables = DetailsVariables(sakuhinCode, "TOTAL", 2, 5),
+                        extensions = persistedQueryExtension(DETAILS_QUERY_HASH),
+                        cacheControl = FORCE_NETWORK,
+                        fetch = Fetch.XHR,
+                    ).parseGraphQLAs<DetailsResponse>().bookTitle.toSManga()
+                } else {
+                    manga
+                }
+            },
+            chapters = {
+                if (fetchChapters) {
+                    client.graphQLGet(
+                        apiUrl,
+                        apiHeaders,
+                        operationName = "cosmo_bookTitleBooks",
+                        variables = ChapterListVariables(sakuhinCode, 1, 9999),
+                        extensions = persistedQueryExtension(CHAPTER_LIST_QUERY_HASH),
+                        cacheControl = FORCE_NETWORK,
+                        fetch = Fetch.XHR,
+                    ).parseGraphQLAs<ChapterListResponse>().bookTitleBooks.books
+                        .filter { !hideLocked || !it.isLocked }
+                        .map { it.toSChapter(sakuhinCode) }
+                        .reversed()
+                } else {
+                    chapters
+                }
+            },
         )
     }
 

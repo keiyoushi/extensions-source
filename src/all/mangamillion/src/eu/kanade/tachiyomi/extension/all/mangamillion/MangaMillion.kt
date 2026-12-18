@@ -1,24 +1,22 @@
 package eu.kanade.tachiyomi.extension.all.mangamillion
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseAsProto
 import keiyoushi.utils.string
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -74,7 +72,7 @@ abstract class MangaMillion : KeiSource() {
             .also { preferences.edit().putString(TOKEN_PREF_KEY, it).apply() }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$apiUrl/manga_list".toHttpUrl().newBuilder()
             .addQueryParameter("service_language", serviceLang)
             .addQueryParameter("avif_enable", "true")
@@ -88,7 +86,7 @@ abstract class MangaMillion : KeiSource() {
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$apiUrl/manga_list".toHttpUrl().newBuilder()
             .addQueryParameter("service_language", serviceLang)
             .addQueryParameter("avif_enable", "true")
@@ -153,23 +151,23 @@ abstract class MangaMillion : KeiSource() {
         )
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val mangas = async {
-            if (!fetchDetails) return@async manga
+    ): SMangaUpdate = SMangaUpdate(
+        manga = manga@{
+            if (!fetchDetails) return@manga manga
             val url = "$apiUrl/title_detail".toHttpUrl().newBuilder()
                 .addQueryParameter("service_language", serviceLang)
                 .addQueryParameter("avif_enable", "true")
                 .addQueryParameter("original_title_id", manga.url)
                 .build()
             client.get(url, Fetch.XHR).parseAsProto<DetailsResponse>().detailsEntry.details.toSManga()
-        }
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
+        },
+        chapters = chapters@{
+            if (!fetchChapters) return@chapters chapters
             val url = "$apiUrl/chapter_list".toHttpUrl().newBuilder()
                 .addQueryParameter("service_language", serviceLang)
                 .addQueryParameter("avif_enable", "true")
@@ -183,21 +181,16 @@ abstract class MangaMillion : KeiSource() {
                 .map { it.toSChapter(manga.url) }
                 .fixExtraChapterNumbers()
                 .reversed()
-        }
-
-        SMangaUpdate(
-            mangas.await(),
-            chapterList.await(),
-        )
-    }
+        },
+    )
 
     private fun List<SChapter>.fixExtraChapterNumbers(): List<SChapter> = apply {
         for (i in indices) {
             val chapter = this[i]
-            if (chapter.chapter_number == -1F) {
-                chapter.chapter_number = when {
-                    i > 0 -> this[i - 1].chapter_number + 0.01F
-                    size > 1 -> this[1].chapter_number - 0.01F
+            if (chapter.chapterNumber == -1F) {
+                chapter.chapterNumber = when {
+                    i > 0 -> this[i - 1].chapterNumber + 0.01F
+                    size > 1 -> this[1].chapterNumber - 0.01F
                     else -> 0F
                 }
             }

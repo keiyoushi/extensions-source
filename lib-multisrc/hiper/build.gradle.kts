@@ -7,6 +7,5 @@ dependencies {
 }
 
 keiyoushi {
-    baseVersionCode = 10
-    libVersion = "1.6"
+    baseVersionCode = 11
 }

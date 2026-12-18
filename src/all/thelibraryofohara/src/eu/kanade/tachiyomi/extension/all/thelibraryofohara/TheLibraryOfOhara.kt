@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.all.thelibraryofohara
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParse
 import okhttp3.Headers
@@ -65,7 +65,7 @@ abstract class TheLibraryOfOhara : KeiSource() {
         else -> "#categories-7 ul li.cat-item-693784776, #categories-7 ul li.cat-item-699200615" // Chapter Secrets (multilingual), Return to the Reverie
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get(baseUrl, Fetch.DOCUMENT).asJsoup()
         val mangas = document.select(popularMangaSelector()).map { element ->
             SManga.create().apply {
@@ -78,15 +78,15 @@ abstract class TheLibraryOfOhara : KeiSource() {
 
     // Latest - not supported
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // Search
 
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = MangasPage(getPopularManga(1).mangas.filter { it.title.contains(query, ignoreCase = true) }, false)
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = MangasPage(getPopularMangaList(1).mangas.filter { it.title.contains(query, ignoreCase = true) }, false)
 
     // Details
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -97,9 +97,9 @@ abstract class TheLibraryOfOhara : KeiSource() {
 
         val updatedManga = manga.apply {
             this.title = title
-            thumbnail_url = chooseChapterThumbnail(document, title)
+            thumbnailUrl = chooseChapterThumbnail(document, title)
             description = ""
-            status = SManga.ONGOING
+            status = SManga.Status.ONGOING
         }
 
         return SMangaUpdate(
@@ -147,7 +147,7 @@ abstract class TheLibraryOfOhara : KeiSource() {
                 SChapter.create().apply {
                     setUrlWithoutDomain(element.select("a.entry-thumbnail").attr("abs:href"))
                     name = element.select("h2.entry-title a").text()
-                    date_upload = Instant.tryParse(element.select("span.posted-on time").attr("datetime"))
+                    dateUpload = Instant.tryParse(element.select("span.posted-on time").attr("datetime"))
                 }
             }
             if (pageChapters.isEmpty()) {

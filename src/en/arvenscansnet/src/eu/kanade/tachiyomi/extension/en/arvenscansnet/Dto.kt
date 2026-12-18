@@ -1,7 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.arvenscansnet
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -32,37 +33,31 @@ class WorkDto(
     private val id: String,
     private val slug: String,
     private val title: String,
-    @SerialName("cover_url") private val coverUrl: String? = null,
-    private val author: String? = null,
-    private val status: String? = null,
-    private val description: String? = null,
+    @SerialName("cover_url") private val coverUrl: String?,
+    private val author: String?,
+    private val status: String?,
+    private val description: String?,
     private val tags: List<String> = emptyList(),
     @SerialName("alt_titles") private val altTitles: List<String> = emptyList(),
-    private val genres: List<GenreDto>? = null,
+    private val genres: List<GenreDto>?,
 ) {
     fun toSManga(apiUrl: String, detailsGenres: List<GenreDto>? = null) = SManga.create().apply {
         url = id
         title = this@WorkDto.title
-        thumbnail_url = coverUrl?.let { apiUrl + it }
+        thumbnailUrl = coverUrl?.let { apiUrl + it }
         author = this@WorkDto.author?.takeIf { it.isNotBlank() }
         status = when (this@WorkDto.status?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
-        description = buildString {
-            this@WorkDto.description?.let { append(it.replace("[", "\\[").replace("]", "\\]")) }
-            val altNames = altTitles.filter { it.isNotBlank() }
-            if (altNames.isNotEmpty()) {
-                if (isNotEmpty()) append("\n\n")
-                append("Alternative titles: ", altNames.joinToString(" · "))
-            }
-        }.ifEmpty { null }
-        genre = ((detailsGenres ?: genres).orEmpty().map { it.name } + tags)
+        description = MarkdownDescription.Builder()
+            .description(this@WorkDto.description)
+            .altTitles(this@WorkDto.altTitles, "Also known as")
+            .build()
+        genres = ((detailsGenres ?: this@WorkDto.genres).orEmpty().map { it.name } + tags)
             .distinctBy { it.lowercase() }
-            .joinToString()
-            .ifEmpty { null }
         memo = buildJsonObject { put("slug", slug) }
     }
 }
@@ -71,7 +66,7 @@ class WorkDto(
 class GenreDto(
     val slug: String,
     @SerialName("name_en") val name: String,
-    @SerialName("work_count") val workCount: Int? = null,
+    @SerialName("work_count") val workCount: Int?,
 )
 
 @Serializable
@@ -86,12 +81,12 @@ class ChapterDto(
         url = id
         name = buildString {
             if (coins > 0) append("🔒 ")
-            append("Chapter ", number.toString().removeSuffix(".0"))
+            append("Chapter ", this@ChapterDto.number.toString().removeSuffix(".0"))
             val chapterTitle = title.replace(WHITESPACE, " ").trim()
             if (chapterTitle.isNotEmpty()) append(" — ", chapterTitle)
         }
-        chapter_number = number.toFloat()
-        date_upload = Instant.tryParse(createdAt)
+        chapterNumber = this@ChapterDto.number.toFloat()
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

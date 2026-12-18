@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.komiic
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
@@ -40,14 +40,14 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = this@MangaDto.url
         title = this@MangaDto.title
-        thumbnail_url = this@MangaDto.imageUrl
+        thumbnailUrl = this@MangaDto.imageUrl
         author = this@MangaDto.authors.joinToString("，") { it.name }
-        genre = this@MangaDto.categories.map(ItemDto::name).plus(warnings).joinToString()
+        genres = this@MangaDto.categories.map(ItemDto::name).plus(warnings)
         description = this@MangaDto.description
         status = when (this@MangaDto.status) {
-            "ONGOING" -> SManga.ONGOING
-            "END" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ONGOING" -> SManga.Status.ONGOING
+            "END" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         initialized = this@MangaDto.description.isNotEmpty()
     }
@@ -68,9 +68,9 @@ class ChapterDto(
             "book" -> "第 ${this@ChapterDto.serial} 卷"
             else -> this@ChapterDto.serial
         }
-        scanlator = "${this@ChapterDto.size}P"
-        date_upload = Instant.parse(this@ChapterDto.dateCreated).toEpochMilliseconds()
-        chapter_number = this@ChapterDto.serial.toFloatOrNull() ?: -1f
+        scanlators = listOf("${this@ChapterDto.size}P")
+        dateUpload = Instant.parse(this@ChapterDto.dateCreated).toEpochMilliseconds()
+        chapterNumber = this@ChapterDto.serial.toFloatOrNull() ?: -1f
     }
 }
 

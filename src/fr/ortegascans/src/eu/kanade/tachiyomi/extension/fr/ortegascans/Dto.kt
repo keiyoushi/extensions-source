@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.fr.ortegascans
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -25,7 +25,7 @@ class SeriesDto(
         url = slug
         memo = buildJsonObject { put("id", id) }
         title = this@SeriesDto.title
-        thumbnail_url = "$baseUrl/api/covers/$slug.webp"
+        thumbnailUrl = "$baseUrl/api/covers/$slug.webp"
     }
 }
 
@@ -52,7 +52,7 @@ class MangaDto(
         url = slug
         memo = buildJsonObject { put("id", id) }
         title = this@MangaDto.title
-        thumbnail_url = "$baseUrl/api/covers/$slug.webp"
+        thumbnailUrl = "$baseUrl/api/covers/$slug.webp"
         description = listOfNotNull(
             this@MangaDto.description,
             this@MangaDto.alternativeNames?.let { "Noms alternatifs : $it" },
@@ -60,7 +60,7 @@ class MangaDto(
         author = this@MangaDto.author
         artist = this@MangaDto.artist
         status = parseStatus(this@MangaDto.status)
-        genre = categories.joinToString()
+        genres = categories
     }
 }
 
@@ -73,7 +73,7 @@ class ChapterDto(
     val createdAt: String,
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        val chapterNumber = number.toString().removeSuffix(".0")
+        val chapterNumber = this@ChapterDto.number.toString().removeSuffix(".0")
 
         url = id
         memo = buildJsonObject {
@@ -89,8 +89,8 @@ class ChapterDto(
                 append(title)
             }
         }
-        chapter_number = number
-        date_upload = Instant.tryParse(createdAt.removePrefix($$"$D"))
+        this.chapterNumber = this@ChapterDto.number
+        dateUpload = Instant.tryParse(createdAt.removePrefix($$"$D"))
     }
 }
 
@@ -105,10 +105,10 @@ class ImageDto(
     val url: String,
 )
 
-private fun parseStatus(status: String?): Int = when (status?.lowercase()) {
-    "en cours", "ongoing" -> SManga.ONGOING
-    "terminé", "complete" -> SManga.COMPLETED
-    "en pause", "on hold" -> SManga.ON_HIATUS
-    "annulé", "canceled" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+private fun parseStatus(status: String?): SManga.Status = when (status?.lowercase()) {
+    "en cours", "ongoing" -> SManga.Status.ONGOING
+    "terminé", "complete" -> SManga.Status.COMPLETED
+    "en pause", "on hold" -> SManga.Status.ON_HIATUS
+    "annulé", "canceled" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }

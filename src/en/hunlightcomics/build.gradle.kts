@@ -8,7 +8,6 @@ keiyoushi {
     name = "Hunlight Comics"
     versionCode = 0
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "madara"
 
     source {

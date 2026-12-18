@@ -8,7 +8,6 @@ keiyoushi {
     name = "Tr Manga"
     versionCode = 5
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     deeplink {
         path("/webtoon/..*")

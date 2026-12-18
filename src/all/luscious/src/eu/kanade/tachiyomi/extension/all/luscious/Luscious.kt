@@ -6,21 +6,23 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.graphQLBody
 import keiyoushi.utils.graphQLGet
+import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseGraphQLAs
 import keiyoushi.utils.toJsonElement
 import kotlinx.coroutines.async
@@ -43,15 +45,20 @@ abstract class Luscious :
 
     private val lusLang: String get() = toLusLang(lang)
 
-    private val preferences: SharedPreferences by getPreferencesLazy()
+    private val preferences: SharedPreferences by getPreferencesLazy {
+        // "position" of older versions, which the API no longer accepts (HTTP 400)
+        if (contains(orderPrefKey) && getString(orderPrefKey, null) !in ORDER_VALUES) edit().remove(orderPrefKey).apply()
+    }
+
+    private val orderPrefKey get() = "SORT_$lang"
+    private val perPicturePrefKey get() = "PER_PICTURE_$lang"
 
     private val apiBaseUrl: String get() = "$baseUrl/graphql/nobatch/"
-    private val cdnHost: String = "ah-img.luscious.net"
-    private val cdnBaseUrl = "https://$cdnHost/".toHttpUrl()
+    private val cdnHost get() = "ah-img." + baseUrl.toHttpUrl().topPrivateDomain()
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(videoGifInterceptor)
         .addNetworkInterceptor(rewriteOctetStream)
-        .rateLimit(60, 1.minutes) { it.pathSegments.firstOrNull() == "graphql" }
+        .rateLimit(60, 1.minutes) { it.pathSegments.firstOrNull() in API_PATHS }
 
     // a video's gif is at .gif or .jpg, else the still frame passed in the fragment
     private val videoGifInterceptor = Interceptor { chain ->
@@ -75,9 +82,7 @@ abstract class Luscious :
 
     private val rewriteOctetStream: Interceptor = Interceptor { chain ->
         val originalResponse: Response = chain.proceed(chain.request())
-        if (originalResponse.headers("Content-Type").contains("application/octet-stream") && originalResponse.request.url.toString()
-                .contains(".webp")
-        ) {
+        if (originalResponse.header("Content-Type") == "application/octet-stream" && originalResponse.request.url.encodedPath.endsWith(".webp")) {
             val orgBody = originalResponse.body.source()
             val newBody = orgBody.asResponseBody("image/webp".toMediaType())
             originalResponse.newBuilder()
@@ -88,19 +93,19 @@ abstract class Luscious :
         }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getAlbumList(page, getSortFilters(POPULAR_DEFAULT_SORT_STATE, lusLang))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getAlbumList(page, getSortFilters(POPULAR_DEFAULT_SORT_STATE, lusLang))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getAlbumList(page, getSortFilters(LATEST_DEFAULT_SORT_STATE, lusLang))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getAlbumList(page, getSortFilters(LATEST_DEFAULT_SORT_STATE, lusLang))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = getAlbumList(page, filters, query)
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (!url.host.endsWith(baseUrl.toHttpUrl().host.substringAfter("."))) return null
+        if (url.topPrivateDomain() != baseUrl.toHttpUrl().topPrivateDomain()) return null
         if (url.pathSegments.getOrNull(0) != "albums") return null
-        val album = url.pathSegments.getOrNull(1) ?: return null
-        val manga = SManga.create().apply { this.url = "/albums/$album/" }
+        val id = url.pathSegments.getOrNull(1)?.substringAfterLast("_")?.toLongOrNull()?.toString() ?: return null
+        val album = getAlbum(id)
 
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return detailsParse(album.album.get, album.picture.list.info.totalItems).apply { initialized = true }
     }
 
     private fun buildAlbumListRequestInput(page: Int, filters: FilterList, query: String = ""): Variables {
@@ -211,74 +216,69 @@ abstract class Luscious :
         ).parseGraphQLAs<AlbumListData>()
         with(data.album.list) {
             return MangasPage(
-                this.items.map {
-                    SManga.create().apply {
-                        this.url = it.url
-                        title = it.title
-                        thumbnail_url = it.cover.url
-                    }
-                },
+                this.items.map { SManga(url = it.url, title = it.title, thumbnailUrl = it.cover.url) },
                 this.info.hasNextPage,
             )
         }
     }
 
-    private suspend fun getAlbumInfo(id: String): FullAlbum = client.graphQLGet(
+    private fun albumId(url: String) = baseUrl.toHttpUrl().resolve(url)!!.pathSegments[1].substringAfterLast("_")
+
+    // the album and how many of its pictures the site lists
+    private suspend fun getAlbum(id: String): AlbumGetData = client.graphQLGet(
         apiBaseUrl,
         query = albumInfoQuery,
         operationName = "AlbumGet",
-        variables = SingleIdVariable(id).toJsonElement(),
+        variables = AlbumGetVariables(id, pictureListInput(id, OLDEST, 1)).toJsonElement(),
         fetch = Fetch.XHR,
-    ).parseGraphQLAs<AlbumGetData>().album.get
+    ).parseGraphQLAs<AlbumGetData>()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val id = manga.url.substringAfterLast("_").removeSuffix("/")
-        val album = getAlbumInfo(id)
-
-        val chapterList = when {
-            !fetchChapters -> chapters
-            getPerPicturePref() -> getPictureChapters(id, album)
-            else -> getChapters(manga, album, chapters)
+        val id = albumId(manga.url)
+        val album = getAlbum(id)
+        val listed = album.picture.list.info.totalItems
+        return SMangaUpdate(detailsParse(album.album.get, listed).apply { url = manga.url }) {
+            when {
+                !preferences.getBoolean(perPicturePrefKey, false) -> getPartChapters(manga, album, chapters)
+                fetchChapters -> getPictureChapters(id, listed)
+                else -> chapters
+            }
         }
-
-        return SMangaUpdate(detailsParse(album).apply { url = manga.url }, chapterList)
     }
 
-    private fun detailsParse(data: FullAlbum): SManga {
-        val manga = SManga.create()
-        manga.url = data.url
-        manga.title = data.title
-        manga.thumbnail_url = data.cover.url
-        manga.description = MarkdownDescription.Builder()
-            .description(data.description)
-            .field("Pictures", data.numberOfPictures.toString())
-            .field("Animated Pictures", data.numberOfAnimatedPictures.toString())
-            .build()
-        val genreList = listOfNotNull(data.language?.title).toMutableList()
-        genreList += data.labels
-        genreList += data.genres.map { it.title }
-        genreList += data.audiences.map { it.title }
-        genreList += data.tags.map { it.text }
-        val artist = data.tags.find { it.text.contains("Artist:") }
-        if (artist != null) {
-            manga.artist = artist.text.substringAfter(":").trim()
-            manga.author = manga.artist
-        }
-        genreList += data.content.title
-        manga.genre = genreList.joinToString()
-
-        return manga
+    private fun detailsParse(data: FullAlbum, listed: Int): SManga {
+        val genres = listOfNotNull(data.language?.title) +
+            data.labels +
+            data.genres.map { it.title } +
+            data.audiences.map { it.title } +
+            data.tags.map { it.text } +
+            data.content.title
+        val artist = data.tags.find { it.text.contains("Artist:") }?.text?.substringAfter(":")?.trim()
+        return SManga(
+            url = data.url,
+            title = data.title,
+            artist = artist,
+            author = artist,
+            description = MarkdownDescription.Builder()
+                .description(if (listed < data.numberOfPictures) "Log in via WebView to list all ${data.numberOfPictures} pictures" else null)
+                .description(data.description)
+                .field("Pictures", data.numberOfPictures.toString())
+                .field("Animated Pictures", data.numberOfAnimatedPictures.toString())
+                .build(),
+            genres = genres,
+            thumbnailUrl = data.cover.url,
+        )
     }
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
-        val id = manga.url.substringAfterLast("_").removeSuffix("/")
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
+        val id = albumId(manga.url)
         val data = client.graphQLGet(
             apiBaseUrl,
             query = albumListRelatedQuery,
@@ -292,164 +292,152 @@ abstract class Luscious :
                 itemsLikedLikeThis,
                 itemsCreatedByThisUser,
             ).flatMap { relatedItems ->
-                relatedItems.map {
-                    SManga.create().apply {
-                        this.url = it.url
-                        title = it.title
-                        thumbnail_url = it.cover.url
-                    }
-                }
+                relatedItems.map { SManga(url = it.url, title = it.title, thumbnailUrl = it.cover.url) }
             }
         }
     }
 
-    // pictures from..to of the album, 1-based in upload order
-    private class Part(val from: Int, val to: Int, val url: String, val date: Long)
+    // one chapter per picture, in the order setting's order
+    private suspend fun getPictureChapters(id: String, listed: Int): List<SChapter> {
+        val order = preferences.getString(orderPrefKey, OLDEST)!!
+        val first = getPicturePages(id, order, 1..listPageOf(listed), PICTURE_CHAPTER_FIELDS)
+        // pages past the album's count, which can be an hour old
+        val rest = getPicturePages(id, order, first.size + 1..listPageOf(first.first().info.totalItems), PICTURE_CHAPTER_FIELDS)
+        return (first + rest).flatMap { it.items }.mapIndexed { i, picture ->
+            SChapter(
+                url = picture.url!!,
+                name = listOfNotNull(i + 1, picture.title?.trim()?.takeIf { it.isNotEmpty() }).joinToString(" - "),
+                chapterNumber = (i + 1).toFloat(),
+                dateUpload = (picture.created?.toLong() ?: 0L) * 1000L,
+            )
+        }.reversed()
+    }
+
+    // pictures from..to of the album's picture list in that order, 1-based
+    private class Part(val order: String, val from: Int, val to: Int, val url: String, val date: Long)
 
     private fun part(chapter: SChapter): Part {
         val url = baseUrl.toHttpUrl().resolve(chapter.url)!!
         // ?chunk=N parts of earlier versions
         val chunk = url.queryParameter("chunk")?.toInt()
         if (chunk != null) {
-            return Part((chunk - 1) * PICTURES_PER_CHAPTER + 1, chunk * PICTURES_PER_CHAPTER, chapter.url, chapter.date_upload)
+            return Part(OLDEST, (chunk - 1) * PICTURES_PER_PART + 1, chunk * PICTURES_PER_PART, chapter.url, chapter.dateUpload)
         }
-        return Part(url.queryParameter("from")!!.toInt(), url.queryParameter("to")!!.toInt(), chapter.url, chapter.date_upload)
+        return Part(
+            url.queryParameter("order") ?: OLDEST,
+            url.queryParameter("from")!!.toInt(),
+            url.queryParameter("to")!!.toInt(),
+            chapter.url,
+            chapter.dateUpload,
+        )
     }
 
-    private fun partUrl(manga: SManga, from: Int, to: Int): String {
+    private fun newPart(manga: SManga, order: String, from: Int, to: Int, date: Long): Part {
         val url = baseUrl.toHttpUrl().resolve(manga.url)!!.newBuilder()
+            // oldest first parts have no order parameter, as in older versions
+            .apply { if (order != OLDEST) addQueryParameter("order", order) }
             .addQueryParameter("from", from.toString())
             .addQueryParameter("to", to.toString())
             .build()
-        return "${url.encodedPath}?${url.encodedQuery}"
+        return Part(order, from, to, "${url.encodedPath}?${url.encodedQuery}", date)
     }
 
-    private fun getChapters(manga: SManga, album: FullAlbum, chapters: List<SChapter>): List<SChapter> {
-        val total = album.numberOfPictures
-        val created = (album.created?.toLong() ?: 0L) * 1000L
-        val modified = (album.modified?.toLong() ?: 0L) * 1000L
+    // Oldest first keeps the parts already listed and puts newer pictures into new parts, so they show as new
+    // chapters; the other orders cut every part anew.
+    private fun getPartChapters(manga: SManga, album: AlbumGetData, chapters: List<SChapter>): List<SChapter> {
+        val order = preferences.getString(orderPrefKey, OLDEST)!!
+        val listed = album.picture.list.info.totalItems
+        val kept = if (order == OLDEST) keptParts(manga, listed, chapters) else emptyList()
+        val created = (album.album.get.created?.toLong() ?: 0L) * 1000L
+        val modified = (album.album.get.modified?.toLong() ?: 0L) * 1000L
 
-        // one-picture chapters, of older versions or the per-picture setting, are dropped
-        val listed = chapters.filter { it.url.startsWith("/albums/") }.map { chapter ->
-            val part = part(chapter)
-            // a ?chunk= part past the album's end now ends there, so later pictures get their own chapter
-            if (part.to > total && "chunk=" in part.url) {
-                val to = maxOf(total, part.from)
-                Part(part.from, to, partUrl(manga, part.from, to), part.date)
+        val keptEnd = kept.maxOfOrNull { it.to } ?: 0
+        val added = (keptEnd + 1..listed step PICTURES_PER_PART).map { from ->
+            val to = minOf(from + PICTURES_PER_PART - 1, listed)
+            val holdsNewest = when (order) {
+                OLDEST -> to == listed
+                NEWEST -> from == 1
+                else -> false
+            }
+            // new pictures and the part holding the newest one date from the album's last upload
+            newPart(manga, order, from, to, if (kept.isNotEmpty() || holdsNewest) modified else created)
+        }
+
+        val parts = (kept + added).sortedBy { it.from }
+        return parts.mapIndexed { i, part ->
+            SChapter(
+                url = part.url,
+                name = if (parts.size == 1) "Chapter" else "Part ${i + 1}",
+                chapterNumber = (i + 1).toFloat(),
+                dateUpload = part.date,
+            )
+        }.reversed()
+    }
+
+    // the oldest first parts already listed
+    private fun keptParts(manga: SManga, listed: Int, chapters: List<SChapter>): List<Part> = chapters
+        .filter { it.url.startsWith("/albums/") }
+        .map(::part)
+        .filter { it.order == OLDEST }
+        .map { part ->
+            // a ?chunk= part running past the list's end now ends there, so later pictures get their own part
+            if ("chunk=" in part.url && part.from <= listed && part.to > listed) {
+                newPart(manga, OLDEST, part.from, listed, part.date)
             } else {
                 part
             }
         }
 
-        val listedEnd = listed.maxOfOrNull { it.to } ?: 0
-        val added = (listedEnd + 1..total step PICTURES_PER_CHAPTER).map { from ->
-            val to = minOf(from + PICTURES_PER_CHAPTER - 1, total)
-            // on a first listing only the newest part dates from the album's last upload
-            val date = if (listed.isEmpty() && to < total) created else modified
-            Part(from, to, partUrl(manga, from, to), date)
-        }
+    // list page holding the picture at this 1-based position
+    private fun listPageOf(position: Int) = (position - 1) / PICTURES_PER_PAGE + 1
 
-        val parts = (listed + added).sortedBy { it.from }
-        return parts.mapIndexed { i, part ->
-            SChapter.create().apply {
-                url = part.url
-                name = if (parts.size == 1) "Chapter" else "Part ${i + 1}"
-                chapter_number = (i + 1).toFloat()
-                date_upload = part.date
-            }
-        }.reversed()
-    }
-
-    private suspend fun getPictureChapters(id: String, album: FullAlbum): List<SChapter> {
-        val pictures = getPictures(id, album.numberOfPictures, 1, album.numberOfPictures, CHAPTER_FIELDS)
-        return pictures.map { (i, picture) ->
-            SChapter.create().apply {
-                url = picture.url!!
-                name = listOfNotNull(i, picture.title).joinToString(" - ")
-                chapter_number = i.toFloat()
-                date_upload = (picture.created?.toLong() ?: 0L) * 1000L
-            }
-        }.reversed()
-    }
-
-    private data class PicturePage(val display: String, val page: Int)
+    private fun pictureListInput(id: String, order: String, page: Int) = Input(
+        display = order,
+        page = page,
+        itemsPerPage = PICTURES_PER_PAGE,
+        filters = listOf(Filter(name = "album_id", value = id)),
+    )
 
     // pages of the album's picture list, several per request
-    private suspend fun getPicturePages(id: String, pages: List<PicturePage>, fields: String): Map<PicturePage, List<Picture>> = coroutineScope {
+    private suspend fun getPicturePages(id: String, order: String, pages: IntRange, fields: String): List<PictureList> = coroutineScope {
         pages.chunked(PAGES_PER_REQUEST).map { batch ->
             async {
                 val query = buildString {
                     append("query AlbumListOwnPictures(")
                     append(batch.indices.joinToString { "\$p$it: PictureListInput!" })
                     append(") { picture { ")
-                    batch.indices.forEach { append("p$it: list(input: \$p$it) { items { $fields } } ") }
+                    batch.indices.forEach { append("p$it: list(input: \$p$it) { info { total_items } items { $fields } } ") }
                     append("} }")
                 }
-                val variables = batch.withIndex().associate { (i, page) ->
-                    "p$i" to Input(
-                        display = page.display,
-                        page = page.page,
-                        itemsPerPage = PICTURES_PER_PAGE,
-                        filters = listOf(Filter(name = "album_id", value = id)),
-                    )
-                }
+                val variables = batch.withIndex().associate { (i, page) -> "p$i" to pictureListInput(id, order, page) }
                 val body = graphQLBody(query, "AlbumListOwnPictures", variables)
                 val lists = client.post(apiBaseUrl, Fetch.XHR, body).parseGraphQLAs<PictureListsData>().picture
-                batch.withIndex().associate { (i, page) -> page to lists.getValue("p$i").items }
+                batch.indices.map { lists.getValue("p$it") }
             }
-        }.awaitAll().fold(emptyMap()) { all, batch -> all + batch }
-    }
-
-    // the album's pictures from..to, each with its index
-    private suspend fun getPictures(id: String, total: Int, from: Int, to: Int, fields: String): List<IndexedValue<Picture>> {
-        // anonymous lists stop after 1000 pictures in either order, so later ones come from the newest end
-        val slots = (from..to).associateWith { i ->
-            if (i > PICTURES_PER_CHAPTER && total - i < PICTURES_PER_CHAPTER) {
-                PicturePage("date_newest", (total - i) / PICTURES_PER_PAGE + 1) to (total - i) % PICTURES_PER_PAGE
-            } else {
-                PicturePage("date_oldest", (i - 1) / PICTURES_PER_PAGE + 1) to (i - 1) % PICTURES_PER_PAGE
-            }
-        }
-        val pages = getPicturePages(id, slots.values.map { it.first }.distinct(), fields)
-        return slots.mapNotNull { (i, slot) -> pages.getValue(slot.first).getOrNull(slot.second)?.let { IndexedValue(i, it) } }
-    }
-
-    // uncached, unlike AlbumGet over GET
-    private suspend fun getPictureCount(id: String): Int {
-        val body = graphQLBody(PICTURE_COUNT_QUERY, "AlbumGet", SingleIdVariable(id))
-        return client.post(apiBaseUrl, Fetch.XHR, body).parseGraphQLAs<PictureCountData>().album.get.numberOfPictures
+        }.awaitAll().flatten()
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        if (chapter.url.startsWith("/pictures/")) {
-            val segments = baseUrl.toHttpUrl().resolve(chapter.url)!!.pathSegments
-            val pictureId = segments[segments.indexOf("id") + 1]
-            val picture = client.graphQLGet(
-                apiBaseUrl,
-                query = PICTURE_GET_QUERY,
-                operationName = "PictureGet",
-                variables = SingleIdVariable(pictureId).toJsonElement(),
-                fetch = Fetch.XHR,
-            ).parseGraphQLAs<PictureGetData>().picture.get
-            if (picture.urlToVideo == null && picture.urlToOriginal == null && picture.thumbnails.isEmpty()) throw Exception("Picture not found")
-            return listOf(Page(0, imageUrl = getPictureUrl(picture)))
-        }
-        // one-picture chapters of older versions
+        if (chapter.url.startsWith("/pictures/")) return listOf(Page(0, imageUrl = getPictureUrl(getPicture(chapter))))
+        // image chapters of older versions
         if (!chapter.url.startsWith("/albums/")) throw Exception("Refresh the chapter list")
 
-        val id = baseUrl.toHttpUrl().resolve(chapter.url)!!.pathSegments[1].substringAfterLast("_")
         val part = part(chapter)
-        // only pictures past the first 1000 need the current count
-        val total = if (part.to > PICTURES_PER_CHAPTER) getPictureCount(id) else part.to
-        val to = minOf(part.to, total)
-        if (part.from > to) return emptyList()
+        val lists = getPicturePages(albumId(chapter.url), part.order, listPageOf(part.from)..listPageOf(part.to), "url_to_original url_to_video thumbnails { url width height }")
+        val pictures = lists.flatMap { it.items }.drop((part.from - 1) % PICTURES_PER_PAGE).take(part.to - part.from + 1)
+        // logged-out lists stop at 1000 pictures
+        if (pictures.isEmpty() && part.from > lists.first().info.totalItems) throw Exception("Log in via WebView to view these pictures")
+        return pictures.mapIndexed { i, picture -> Page(i, imageUrl = getPictureUrl(picture)) }
+    }
 
-        val pictures = getPictures(id, total, part.from, to, PAGE_FIELDS)
-        if (pictures.isEmpty()) throw Exception("Log in via WebView to view more than 1000 pictures")
-
-        return pictures.mapIndexed { i, (_, picture) ->
-            Page(i, imageUrl = getPictureUrl(picture))
-        }
+    private suspend fun getPicture(chapter: SChapter): Picture {
+        val segments = baseUrl.toHttpUrl().resolve(chapter.url)!!.pathSegments
+        val url = "$baseUrl/api/v1/picture/get".toHttpUrl().newBuilder()
+            .addQueryParameter("id", segments[segments.indexOf("id") + 1])
+            .build()
+        val response = client.get(url, Fetch.XHR.from(getChapterUrl(chapter)), ensureSuccess = false)
+        if (response.code == 404) throw Exception(response.parseAs<ApiError>().error)
+        return response.parseAs<Picture>()
     }
 
     override fun getChapterUrl(chapter: SChapter): String = baseUrl.toHttpUrl().resolve(chapter.url)!!.newBuilder().query(null).build().toString()
@@ -467,11 +455,6 @@ abstract class Luscious :
                 .build()
         }
 
-        getResolutionPref() != "-1" -> {
-            val size = RESOLUTION_SIZES.getValue(getResolutionPref())
-            (picture.thumbnails.find { it.size == size } ?: picture.thumbnails.largest()!!).url.resolved()
-        }
-
         picture.urlToOriginal != null -> {
             picture.urlToOriginal.resolved()
         }
@@ -483,30 +466,46 @@ abstract class Luscious :
 
     private fun List<Cover>.largest(): Cover? = maxByOrNull { it.height * it.width }
 
-    private fun String.resolved(): HttpUrl = cdnBaseUrl.resolve(this)!!
+    private fun String.resolved(): HttpUrl = "https://$cdnHost/".toHttpUrl().resolve(this)!!
 
     override fun getFilterList(data: JsonElement?): FilterList = getSortFilters(POPULAR_DEFAULT_SORT_STATE, lusLang)
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
-        val resolutionPref = ListPreference(screen.context).apply {
-            key = "${RESOLUTION_PREF_KEY}_$lang"
-            title = RESOLUTION_PREF_TITLE
-            entries = RESOLUTION_PREF_ENTRIES
-            entryValues = RESOLUTION_PREF_ENTRY_VALUES
-            setDefaultValue(RESOLUTION_PREF_DEFAULT_VALUE)
+        val orderPref = ListPreference(screen.context).apply {
+            key = orderPrefKey
+            title = "Picture order"
+            entries = orderEntries(preferences.getBoolean(perPicturePrefKey, false))
+            entryValues = ORDER_VALUES
+            setDefaultValue(OLDEST)
             summary = "%s"
-        }
-        val perPicturePref = SwitchPreferenceCompat(screen.context).apply {
-            key = "${PER_PICTURE_PREF_KEY}_$lang"
-            title = PER_PICTURE_PREF_TITLE
-            summary = PER_PICTURE_PREF_SUMMARY
+        }.also(screen::addPreference)
+
+        SwitchPreferenceCompat(screen.context).apply {
+            key = perPicturePrefKey
+            title = "One chapter per picture"
             setDefaultValue(false)
-        }
-        screen.addPreference(resolutionPref)
-        screen.addPreference(perPicturePref)
+            setOnPreferenceChangeListener { _, perPicture ->
+                orderPref.entries = orderEntries(perPicture as Boolean)
+                // redraws the summary with the new entry
+                orderPref.summary = null
+                orderPref.summary = "%s"
+                true
+            }
+        }.also(screen::addPreference)
     }
 
-    private fun getPerPicturePref(): Boolean = preferences.getBoolean("${PER_PICTURE_PREF_KEY}_$lang", false)
+    // parts other than oldest first are cut anew on each refresh, so new pictures don't show as new chapters
+    private fun orderEntries(perPicture: Boolean) = if (perPicture) {
+        arrayOf("Oldest first", "Newest first", "Top rated")
+    } else {
+        arrayOf("Oldest first", "Newest first, no updates", "Top rated, no updates")
+    }
 
-    private fun getResolutionPref(): String = preferences.getString("${RESOLUTION_PREF_KEY}_$lang", RESOLUTION_PREF_DEFAULT_VALUE)!!
+    companion object {
+        private const val OLDEST = "date_oldest"
+        private const val NEWEST = "date_newest"
+        private val ORDER_VALUES = arrayOf(OLDEST, NEWEST, "rating_all_time")
+        private val API_PATHS = setOf("graphql", "api")
+        private const val PICTURE_CHAPTER_FIELDS = "title url created"
+    }
 }

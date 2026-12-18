@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.all.doujiva
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -32,11 +32,11 @@ abstract class Doujiva : KeiSource() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = mangaList(page, sort = "popular-today")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = mangaList(page, sort = "popular-today")
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = mangaList(page, sort = "newest")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = mangaList(page, sort = "newest")
 
     // ============================== Search ===============================
 
@@ -68,7 +68,7 @@ abstract class Doujiva : KeiSource() {
         return fetchMangaDto(slug)?.toSMangaOrNull()?.apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -135,15 +135,13 @@ abstract class Doujiva : KeiSource() {
                 put("slug", slug)
             }
             title = this@toSMangaOrNull.title
-            thumbnail_url = coverUrl?.takeIf { it.isNotBlank() }
+            thumbnailUrl = coverUrl?.takeIf { it.isNotBlank() }
             description = buildDescription()
-            genre = tags
+            genres = tags
                 .filter { it.category == "TAG" || it.category == "PARODY" }
                 .map { it.name.trim() }
                 .filter { it.isNotEmpty() }
                 .distinct()
-                .joinToString()
-                .ifBlank { null }
             // ARTIST and GROUP are the verified author-like fields on this API.
             author = tags
                 .filter { it.category == "ARTIST" || it.category == "GROUP" }
@@ -153,10 +151,10 @@ abstract class Doujiva : KeiSource() {
                 .joinToString()
                 .ifBlank { null }
             status = when (this@toSMangaOrNull.status?.uppercase()) {
-                "COMPLETED" -> SManga.COMPLETED
-                "ONGOING" -> SManga.ONGOING
-                "HIATUS", "ON_HIATUS" -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
+                "COMPLETED" -> SManga.Status.COMPLETED
+                "ONGOING" -> SManga.Status.ONGOING
+                "HIATUS", "ON_HIATUS" -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
             }
         }
     }
@@ -183,8 +181,8 @@ abstract class Doujiva : KeiSource() {
                 append("Chapter ${chapter.number.toString().removeSuffix(".0")}")
                 chapter.title?.takeIf { it.isNotBlank() }?.let { append(" - $it") }
             }
-            chapter_number = chapter.number
-            date_upload = chapter.createdAt?.let { createdAt ->
+            chapterNumber = chapter.number
+            dateUpload = chapter.createdAt?.let { createdAt ->
                 runCatching {
                     Instant.parse(createdAt).toEpochMilliseconds()
                 }.getOrNull()

@@ -1,0 +1,149 @@
+package eu.kanade.tachiyomi.source.model
+
+import kotlinx.serialization.json.JsonObject
+
+@Suppress("UNUSED", "PropertyName")
+interface SManga {
+
+    var url: String
+
+    var title: String
+
+    var thumbnail_url: String?
+
+    /**
+     * URL of the manga's banner image.
+     *
+     * Typically, a wide image shown in headers or detailed views.
+     * May be `null` if the source does not provide one.
+     *
+     * @since tachiyomix 1.7
+     */
+    var banner: String?
+
+    var artist: String?
+
+    var author: String?
+
+    var status: Int
+
+    /**
+     * Age-based content rating of the manga.
+     *
+     * `null` if unknown.
+     *
+     * @since tachiyomix 1.7
+     */
+    var contentRating: ContentRating?
+
+    var description: String?
+
+    @Deprecated("Provide SManga.genres instead")
+    var genre: String?
+
+    /**
+     * Genres of the manga.
+     *
+     * @since tachiyomix 1.7
+     */
+    var genres: List<String>
+
+    /**
+     * Ids of the manga on trackers, keyed by tracker.
+     *
+     * Lets the app link the manga to its tracker entries directly, instead of asking the user to
+     * search for them. Each value must be a unique identifier of the manga on the tracker, as used
+     * primarily by its API, or otherwise on its site.
+     *
+     * Only include trackers the source knows the id for. Defaults to an empty map.
+     *
+     * @see Tracker
+     * @since tachiyomix 1.7
+     */
+    var trackers: Map<Tracker, String>
+
+    /**
+     * Preferred reading mode provided by the source, or the majority from the source.
+     *
+     * Leave it `null` if the source provides entries of various modes and doesn't provide explicit data.
+     *
+     * @since tachiyomix 1.7
+     */
+    var readingMode: ReadingMode?
+
+    var update_strategy: UpdateStrategy
+
+    /**
+     * Extra metadata associated with the manga.
+     *
+     * The JSON object is not visible to users and intended for internal or source-specific
+     * purposes. Apps may define their own namespaced keys (e.g., `"mihon.*"`) for sources to populate.
+     *
+     * This allows apps to attach and ask for custom information without affecting the visible
+     * manga data.
+     *
+     * @since tachiyomix 1.6
+     */
+    var memo: JsonObject
+
+    var initialized: Boolean
+
+    /**
+     * Trackers a source can give the manga's id for in [SManga.trackers].
+     *
+     * Only trackers with a public, stable id per manga are listed, since the same id must work for
+     * every user of the tracker.
+     *
+     * @since tachiyomix 1.7
+     */
+    enum class Tracker {
+        AniList,
+        Bangumi,
+        Comick,
+        Hikka,
+        Kitsu,
+        MangaBaka,
+        MangaUpdates,
+        MyAnimeList,
+        Shikimori,
+        AnimePlanet,
+        NovelUpdates,
+    }
+
+    enum class ContentRating {
+        /** Suitable for all ages. */
+        Everyone,
+
+        /** Suitable for teens. May contain violence, suggestive themes or strong language. */
+        Teen,
+
+        /** Suitable for mature readers. May contain intense violence, gore, sexual content or strong language. */
+        Mature,
+
+        /** Suitable for adults only. */
+        Adults,
+    }
+
+    enum class ReadingMode {
+        /** Pages read from right to left, as in most manga. */
+        RightToLeft,
+
+        /** Pages read from left to right, as in most comics. */
+        LeftToRight,
+
+        /** One continuous vertical strip, as in most webtoons. */
+        LongStrip,
+    }
+
+    companion object {
+        const val UNKNOWN = 0
+        const val ONGOING = 1
+        const val COMPLETED = 2
+        const val LICENSED = 3
+        const val PUBLISHING_FINISHED = 4
+        const val CANCELLED = 5
+        const val ON_HIATUS = 6
+
+        fun create(): SManga = throw Exception("Stub!")
+    }
+}

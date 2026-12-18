@@ -11,9 +11,11 @@ class SortFilter :
     UriPartFilter(
         "Trier par",
         arrayOf(
-            "Dernière mise à jour" to "updated",
-            "Note" to "rating",
-            "Nombre de chapitres" to "chapters",
+            "Populaires" to "popular",
+            "Récemment mis à jour" to "updated",
+            "Récemment ajoutés" to "new",
+            "Alphabétique (A-Z)" to "az",
+            "Meilleures notes" to "rating",
         ),
     )
 

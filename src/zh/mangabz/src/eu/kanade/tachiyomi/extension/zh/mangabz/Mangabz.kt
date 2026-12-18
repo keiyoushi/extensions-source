@@ -3,10 +3,6 @@ package eu.kanade.tachiyomi.extension.zh.mangabz
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.unpacker.SubstringExtractor
 import keiyoushi.lib.unpacker.Unpacker
@@ -14,7 +10,11 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -67,9 +67,9 @@ abstract class Mangabz :
         for (manga in mangas) manga.stripMirror()
     }
 
-    override suspend fun getPopularManga(page: Int) = getMangaList("$baseUrl/manga-list-p$page/")
+    override suspend fun getPopularMangaList(page: Int) = getMangaList("$baseUrl/manga-list-p$page/")
 
-    override suspend fun getLatestUpdates(page: Int) = getMangaList("$baseUrl/manga-list-0-0-2-p$page/")
+    override suspend fun getLatestMangaList(page: Int) = getMangaList("$baseUrl/manga-list-0-0-2-p$page/")
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (MIRRORS.none { it.domain == url.host }) return null
@@ -86,7 +86,7 @@ abstract class Mangabz :
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isEmpty()) {
             val ids = parseFilterList(filters)
-            if (ids.isEmpty()) return getPopularManga(page)
+            if (ids.isEmpty()) return getPopularMangaList(page)
 
             return getMangaList("$baseUrl/manga-list-$ids-p$page/")
         }
@@ -98,7 +98,7 @@ abstract class Mangabz :
         return getMangaList(url.toString())
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

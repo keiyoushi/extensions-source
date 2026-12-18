@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.inkstory
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -58,16 +58,16 @@ class CatalogueDto(
 class BookDto(
     val id: String,
     private val slug: String,
-    private val poster: String? = null,
+    private val poster: String?,
     private val name: NameDto,
     private val altNames: List<AltNameDto> = emptyList(),
-    private val description: String? = null,
-    private val status: String? = null,
-    private val country: String? = null,
-    private val year: Int? = null,
+    private val description: String?,
+    private val status: String?,
+    private val country: String?,
+    private val year: Int?,
     private val formats: List<String> = emptyList(),
-    private val averageRating: Double? = null,
-    private val ratingVotesCount: Int? = null,
+    private val averageRating: Double?,
+    private val ratingVotesCount: Int?,
     private val viewsCount: Int,
     private val likesCount: Int,
     private val labels: List<LabelDto> = emptyList(),
@@ -77,7 +77,7 @@ class BookDto(
     fun toSManga(titleLanguage: String) = SManga.create().apply {
         url = slug
         title = name.title(titleLanguage)
-        thumbnail_url = poster
+        thumbnailUrl = poster
         memo = buildJsonObject { put("id", id) }
     }
 
@@ -85,16 +85,16 @@ class BookDto(
         author = relations.publishers("AUTHOR")
         artist = relations.publishers("ARTIST")
         status = when (this@BookDto.status) {
-            "ONGOING" -> SManga.ONGOING
-            "DONE" -> SManga.COMPLETED
-            "FROZEN" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ONGOING" -> SManga.Status.ONGOING
+            "DONE" -> SManga.Status.COMPLETED
+            "FROZEN" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
-        genre = buildList {
+        genres = buildList {
             formats.mapNotNullTo(this) { FORMATS[it] }
             labels.filter { it.kind == "GENRE" }.mapTo(this) { it.name }
             labels.filter { it.kind == "TAG" }.mapTo(this) { it.name }
-        }.distinct().joinToString()
+        }.distinct()
         description = MarkdownDescription.Builder()
             .rating(averageRating?.takeIf { ratingVotesCount != 0 }, votes = ratingVotesCount)
             .info(year?.toString(), COUNTRIES[country], "Просмотры ${viewsCount.compact()}", "Лайки ${likesCount.compact()}")
@@ -102,7 +102,7 @@ class BookDto(
             .field("Журнал", relations.publishers("MAGAZINE"))
             .field("Издатель", relations.publishers("PUBLISHER"))
             .altTitles((name.all + altNames.map { it.name }).filterNot { it == title }, "Другие названия")
-            .links(externalLinks.mapNotNull { link -> link.toHttpUrlOrNull()?.let { it.trackerName() to link } }, "Внешние трекеры")
+            .links(this@BookDto.externalLinks.mapNotNull { link -> link.toHttpUrlOrNull()?.let { it.trackerName() to link } }, "Внешние трекеры")
             .build()
     }
 }
@@ -118,9 +118,9 @@ private fun HttpUrl.trackerName(): String = host.removePrefix("www.").let { TRAC
 
 @Serializable
 class NameDto(
-    private val ru: String? = null,
-    private val en: String? = null,
-    private val original: String? = null,
+    private val ru: String?,
+    private val en: String?,
+    private val original: String?,
 ) {
     val all get() = listOfNotNull(ru, en, original)
 
@@ -184,19 +184,19 @@ class ChapterDto(
     private val id: String,
     private val title: String,
     private val number: Double,
-    private val volume: Double? = null,
+    private val volume: Double?,
     private val createdAt: String,
     val branchId: String,
-    val publisherNames: String? = null,
+    val publisherNames: String?,
 ) {
     val key get() = volume to number
 
     fun toSChapter(slug: String) = SChapter.create().apply {
         url = id
-        name = listOfNotNull(volume?.let { "Том ${it.toString().removeSuffix(".0")}" }, title).joinToString(" ")
-        chapter_number = number.toFloat()
-        date_upload = Instant.tryParse(createdAt)
-        scanlator = publisherNames
+        name = listOfNotNull(this@ChapterDto.volume?.let { "Том ${it.toString().removeSuffix(".0")}" }, title).joinToString(" ")
+        chapterNumber = this@ChapterDto.number.toFloat()
+        dateUpload = Instant.tryParse(createdAt)
+        scanlators = publisherNames.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
         memo = buildJsonObject { put("slug", slug) }
     }
 }
@@ -252,4 +252,15 @@ private val TRACKERS = mapOf(
     "shikimori.me" to "Shikimori",
     "myanimelist.net" to "MyAnimeList",
     "anilist.co" to "AniList",
+)
+
+@Serializable
+class AnubisPageDto(val challenge: AnubisChallengeDto)
+
+@Serializable
+class AnubisChallengeDto(
+    val id: String,
+    val method: String,
+    val randomData: String,
+    val difficulty: Int,
 )

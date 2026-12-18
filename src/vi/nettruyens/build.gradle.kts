@@ -6,15 +6,14 @@ plugins {
 
 keiyoushi {
     name = "NetTruyenS (unoriginal)"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "wpcomics"
 
     source {
         lang = "vi"
         baseUrl {
-            custom("https://nettruyen16s.com")
+            custom("https://nettruyen17s.com")
         }
     }
 }

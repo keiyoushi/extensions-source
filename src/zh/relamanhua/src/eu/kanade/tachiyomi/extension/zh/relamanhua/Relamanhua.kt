@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.zh.relamanhua
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -20,9 +20,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 @Source
 abstract class Relamanhua : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getComics(page, "-popular", theme = null)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getComics(page, "-popular", theme = null)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getComics(page, "-datetime_updated", theme = null)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getComics(page, "-datetime_updated", theme = null)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isBlank()) {
@@ -65,7 +65,7 @@ abstract class Relamanhua : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/v2h5/details/comic/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -2,8 +2,8 @@ package eu.kanade.tachiyomi.extension.vi.nettruyenco
 
 import eu.kanade.tachiyomi.multisrc.wpcomics.ChapterDto
 import eu.kanade.tachiyomi.multisrc.wpcomics.WPComics
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SManga
 import okhttp3.HttpUrl
 
 @Source

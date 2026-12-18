@@ -5,16 +5,16 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -50,11 +50,11 @@ abstract class TomiloLib :
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangasPage("$apiUrl/titles?sortBy=views&order=desc&page=$page&limit=$PAGE_LIMIT".toHttpUrl())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangasPage("$apiUrl/titles?sortBy=views&order=desc&page=$page&limit=$PAGE_LIMIT".toHttpUrl())
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangasPage("$apiUrl/titles?sortBy=updatedAt&order=desc&page=$page&limit=$PAGE_LIMIT".toHttpUrl())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangasPage("$apiUrl/titles?sortBy=updatedAt&order=desc&page=$page&limit=$PAGE_LIMIT".toHttpUrl())
 
     // ============================== Search ================================
 
@@ -101,7 +101,7 @@ abstract class TomiloLib :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/titles/${manga.url.substringBefore('/')}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

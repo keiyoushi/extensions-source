@@ -7,9 +7,8 @@ plugins {
 keiyoushi {
     name = "Ruby Comics"
     theme = "madara"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         baseUrl = "https://rubycomics.net"

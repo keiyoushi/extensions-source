@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.skymangas
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -36,7 +36,7 @@ class MangaItem(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@MangaItem.title
-        thumbnail_url = coverUrl?.let(::imageUrl)
+        thumbnailUrl = coverUrl?.let(::imageUrl)
         statusId?.let { status = parseStatus(it) }
         memo = buildJsonObject { put(MEMO_ID, id) }
     }
@@ -67,12 +67,10 @@ class MangaDetails(
         title = this@MangaDetails.title
         author = this@MangaDetails.author?.trim()?.ifEmpty { null }
         artist = this@MangaDetails.artist?.trim()?.ifEmpty { null }
-        thumbnail_url = coverUrl?.let(::imageUrl)
+        thumbnailUrl = coverUrl?.let(::imageUrl)
         status = parseStatus(statusId)
-        genre = (listOfNotNull(originationName, DEMOGRAPHICS[demographicId]) + genres.map { it.name } + tags.map { it.name })
+        genres = (listOfNotNull(originationName, DEMOGRAPHICS[demographicId]) + this@MangaDetails.genres.map { it.name } + tags.map { it.name })
             .distinct()
-            .joinToString()
-            .ifEmpty { null }
         description = buildString {
             val info = listOfNotNull(
                 if (ratingCount > 0) "★ ${String.format(Locale.ROOT, "%.1f", ratingAvg)} ($ratingCount)" else null,
@@ -107,15 +105,15 @@ class ChapterItem(
     private val groupNames: String?,
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        val number = chapterNumber.toString().removeSuffix(".0")
+        val number = this@ChapterItem.chapterNumber.toString().removeSuffix(".0")
         url = "$mangaSlug/$number"
         name = buildString {
             append("Capítulo ", number)
             title?.trim()?.takeIf { it.isNotEmpty() }?.let { append(": ", it) }
         }
-        chapter_number = chapterNumber.toFloat()
-        scanlator = groupNames?.trim()?.ifEmpty { null }
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = this@ChapterItem.chapterNumber.toFloat()
+        scanlators = listOfNotNull(groupNames?.trim()?.ifEmpty { null })
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 
@@ -142,11 +140,11 @@ class FilterData(
 fun imageUrl(path: String): String = API_ROOT.resolve(path)!!.toString()
 
 private fun parseStatus(statusId: Int) = when (statusId) {
-    1 -> SManga.ONGOING
-    2 -> SManga.COMPLETED
-    3 -> SManga.ON_HIATUS
-    4 -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+    1 -> SManga.Status.ONGOING
+    2 -> SManga.Status.COMPLETED
+    3 -> SManga.Status.ON_HIATUS
+    4 -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }
 
 private val DEMOGRAPHICS = mapOf(

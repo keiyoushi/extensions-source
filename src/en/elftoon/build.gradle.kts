@@ -8,7 +8,6 @@ keiyoushi {
     name = "Elf Toon"
     versionCode = 4
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
     theme = "vinetheme"
 
     source {

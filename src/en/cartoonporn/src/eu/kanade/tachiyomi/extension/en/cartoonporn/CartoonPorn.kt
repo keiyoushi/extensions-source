@@ -1,13 +1,13 @@
 package eu.kanade.tachiyomi.extension.en.cartoonporn
 
 import eu.kanade.tachiyomi.multisrc.madara.Madara
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -26,9 +26,9 @@ abstract class CartoonPorn : Madara() {
 
     override fun archiveSelector() = "div.item_content, div.item-thumb"
 
-    override suspend fun getPopularManga(page: Int): MangasPage = htmlList(page, "views")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = htmlList(page, "views")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = htmlList(page, "recent")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = htmlList(page, "recent")
 
     private suspend fun htmlList(page: Int, orderBy: String): MangasPage {
         val path = if (page == 1) "/porncomic/" else "/porncomic/page/$page/"
@@ -49,7 +49,7 @@ abstract class CartoonPorn : Madara() {
         return SManga.create().apply {
             url = mangaPath
             title = link.attr("title").ifBlank { link.text() }.trim()
-            thumbnail_url = element.selectFirst("img")?.let { imageFromElement(it) }
+            thumbnailUrl = element.selectFirst("img")?.let { imageFromElement(it) }
         }
     }
 

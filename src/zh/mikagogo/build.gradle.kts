@@ -8,7 +8,6 @@ keiyoushi {
     name = "Mikagogo"
     versionCode = 1
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         name = "米卡插画"

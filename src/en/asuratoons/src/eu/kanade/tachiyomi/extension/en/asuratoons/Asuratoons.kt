@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.asuratoons
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -25,9 +25,9 @@ abstract class Asuratoons : KeiSource() {
     private val rscHeaders: Headers
         get() = headersBuilder().set("RSC", "1").build()
 
-    override suspend fun getPopularManga(page: Int) = getBrowse(page, "popular", "", "")
+    override suspend fun getPopularMangaList(page: Int) = getBrowse(page, "popular", "", "")
 
-    override suspend fun getLatestUpdates(page: Int) = getBrowse(page, "latest", "", "")
+    override suspend fun getLatestMangaList(page: Int) = getBrowse(page, "latest", "", "")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isBlank()) {
@@ -72,7 +72,7 @@ abstract class Asuratoons : KeiSource() {
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/manga/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

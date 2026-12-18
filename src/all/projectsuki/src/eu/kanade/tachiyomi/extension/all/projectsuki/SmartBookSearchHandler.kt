@@ -5,8 +5,8 @@ import android.icu.text.Collator
 import android.icu.text.Normalizer2
 import android.icu.text.RuleBasedCollator
 import android.icu.text.StringSearch
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SManga
 import okhttp3.HttpUrl
 import java.text.StringCharacterIterator
 import java.util.TreeMap
@@ -195,7 +195,7 @@ internal fun Iterable<Map.Entry<BookID, BookTitle>>.toMangasPage(hasNextPage: Bo
         SManga.create().apply {
             title = bookTitle
             url = bookID.bookIDToURL().rawRelative ?: reportErrorToUser { "Could not create relative url for bookID: $bookID" }
-            thumbnail_url = bookThumbnailUrl(bookID, "").toUri().toASCIIString()
+            thumbnailUrl = bookThumbnailUrl(bookID, "").toUri().toASCIIString()
         }
     },
     hasNextPage = hasNextPage,

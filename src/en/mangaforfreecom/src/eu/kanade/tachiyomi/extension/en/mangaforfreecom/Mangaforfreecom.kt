@@ -5,5 +5,5 @@ import keiyoushi.annotation.Source
 
 @Source
 abstract class Mangaforfreecom : Madara() {
-    override val chapterMode = ChapterMode.AdminAjax
+    override val chapterMode = ChapterMode.MangaAjaxPaginated
 }

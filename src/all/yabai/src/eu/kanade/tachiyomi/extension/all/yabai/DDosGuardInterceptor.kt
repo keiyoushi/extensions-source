@@ -1,13 +1,14 @@
 package eu.kanade.tachiyomi.extension.all.yabai
 
 import android.webkit.CookieManager
-import eu.kanade.tachiyomi.network.GET
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import okhttp3.Cookie
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 
 class DDosGuardInterceptor(private val client: OkHttpClient) : Interceptor {
@@ -50,12 +51,24 @@ class DDosGuardInterceptor(private val client: OkHttpClient) : Interceptor {
     }
 
     private fun getNewCookie(url: HttpUrl): Cookie? {
-        val wellKnown = client.newCall(GET(WELL_KNOWN_URL).newBuilder().fetch(Fetch.SCRIPT).build())
+        val wellKnown = client.newCall(
+            Request.Builder()
+                .url(WELL_KNOWN_URL)
+                .cacheControl(DEFAULT_CACHE_CONTROL)
+                .fetch(Fetch.SCRIPT)
+                .build(),
+        )
             .execute().body.string()
             .substringAfter("'", "")
             .substringBefore("'", "")
         val checkUrl = "${url.scheme}://${url.host + wellKnown}"
-        val response = client.newCall(GET(checkUrl).newBuilder().fetch(Fetch.XHR).build()).execute()
+        val response = client.newCall(
+            Request.Builder()
+                .url(checkUrl)
+                .cacheControl(DEFAULT_CACHE_CONTROL)
+                .fetch(Fetch.XHR)
+                .build(),
+        ).execute()
         return response.header("set-cookie")?.let {
             Cookie.parse(url, it)
         }

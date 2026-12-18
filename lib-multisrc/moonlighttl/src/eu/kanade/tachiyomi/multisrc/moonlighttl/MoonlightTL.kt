@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.multisrc.moonlighttl
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -35,7 +35,7 @@ abstract class MoonlightTL : KeiSource() {
         .filterNot { it.isNovel }
 
     // /api/topSerie has no type field to filter novels with
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mangas = getComics()
             .sortedByDescending { it.trending?.monthlyViews ?: 0 }
             .map { it.toSManga(seriesPath) }
@@ -43,7 +43,7 @@ abstract class MoonlightTL : KeiSource() {
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val responseData = client.get("$baseUrl/api/lastUpdates", Fetch.XHR).parseAs<ResponseDto<List<SeriesDto>>>()
 
         val mangas = responseData.response
@@ -100,7 +100,7 @@ abstract class MoonlightTL : KeiSource() {
     override fun getMangaUrl(manga: SManga) = "$baseUrl${manga.url}"
 
     // details and chapters come from the same endpoint
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

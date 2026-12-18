@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.vinetheme
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.string
@@ -64,7 +64,11 @@ class DetailDto(
     val totalPages: Int = 1,
 ) {
     companion object {
-        fun nextJsFilter(element: JsonElement): Boolean = element is JsonObject && "series" in element && "chapters" in element
+        // A linked novel can have its own detail payload on the comic page.
+        fun nextJsFilter(element: JsonElement): Boolean = element is JsonObject &&
+            "series" in element &&
+            "chapters" in element &&
+            (element["series"] as? JsonObject)?.getStringOrNull("type")?.contains("NOVEL", ignoreCase = true) != true
     }
 }
 
@@ -179,7 +183,7 @@ class MangaDto(
             ?: slug
 
         title = this@MangaDto.title
-        thumbnail_url = coverUrl?.toAbsoluteUrl(baseUrl)
+        thumbnailUrl = coverUrl?.toAbsoluteUrl(baseUrl)
         url = id
         memo = buildJsonObject {
             put("id", id)
@@ -187,16 +191,16 @@ class MangaDto(
         }
         status = this@MangaDto.status.toSMangaStatus()
         this.author = author
-        genre = buildList {
+        genres = buildList {
             type.takeIf { it.isNotBlank() }?.let { add(it.toLabel()) }
             origin.takeIf { it.isNotBlank() }?.let { add(it.toLabel()) }
             if (isMature) add("Mature")
-            addAll(genres.map { it.displayName })
+            addAll(this@MangaDto.genres.map { it.displayName })
             addAll(tags.map { it.displayName })
-        }.distinct().joinToString()
+        }.distinct()
         description = MarkdownDescription.Builder()
             // Scored out of 10, shown by the site as five stars
-            .rating(rating.takeIf { it > 0 }?.div(2), max = 5, votes = ratingCount)
+            .rating(this@MangaDto.rating.takeIf { it > 0 }?.div(2), max = 5, votes = ratingCount)
             .info(
                 "Featured".takeIf { isHot },
                 "Mature".takeIf { isMature },
@@ -241,20 +245,24 @@ class ChapterDto(
     private val number: Double,
     private val title: String?,
     private val publishedAt: String?,
+    private val coverImage: String? = null,
     val isLocked: Boolean = false,
     private val coinPrice: Int = if (isLocked) 1 else 0,
 ) {
-    fun toSChapter(manga: SManga, team: String?): SChapter = SChapter.create().apply {
-        val numberString = number.toString().removeSuffix(".0")
+    val chapterNumber: Float
+        get() = number.toFloat()
+
+    fun toSChapter(manga: SManga, team: String?, baseUrl: String): SChapter = SChapter.create().apply {
+        val numberString = this@ChapterDto.number.toString().removeSuffix(".0")
         name = if (title.isNullOrBlank() || title == numberString) "Chapter $numberString" else title
         if (isLocked) {
             name = "\uD83D\uDD12 $name"
         } else if (coinPrice != 0) {
             name = "\uD83D\uDD13 $name"
         }
-        date_upload = Instant.tryParse(publishedAt)
-        scanlator = team
-        chapter_number = number.toFloat()
+        dateUpload = Instant.tryParse(publishedAt)
+        scanlators = listOfNotNull(team)
+        this.chapterNumber = this@ChapterDto.chapterNumber
         val mangaSlug = manga.memo["slug"]?.string.orEmpty()
         url = id
         memo = buildJsonObject {
@@ -262,6 +270,17 @@ class ChapterDto(
             put("slug", mangaSlug)
             put("number", numberString)
             put("isLocked", isLocked)
+        }
+        // The cover is the chapter's first page, a full-height strip: resized by the site's image optimizer as its
+        // own chapter list does, shown cropped in a 40x56 box
+        thumbnail = coverImage?.ifEmpty { null }?.let {
+            val url = baseUrl.toHttpUrl().newBuilder()
+                .addPathSegments("_next/image")
+                .addQueryParameter("url", it)
+                .addQueryParameter("w", "256")
+                .addQueryParameter("q", "75")
+                .build()
+            SChapter.Thumbnail(url.toString(), 5.0 / 7)
         }
     }
 }
@@ -290,15 +309,15 @@ private val COMIC_TYPES = setOf("MANHWA", "MANHUA", "MANGA", "WEBTOON")
 
 private fun String.toLabel(): String = lowercase().split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
 
-private fun String.toSMangaStatus(): Int = when (this) {
-    "ONGOING" -> SManga.ONGOING
-    "COMPLETED" -> SManga.COMPLETED
-    "HIATUS" -> SManga.ON_HIATUS
-    "DROPPED" -> SManga.CANCELLED
-    "CANCELLED" -> SManga.CANCELLED
-    "DISCONTINUED" -> SManga.CANCELLED
-    "UPCOMING" -> SManga.ONGOING
-    else -> SManga.UNKNOWN
+private fun String.toSMangaStatus(): SManga.Status = when (this) {
+    "ONGOING" -> SManga.Status.ONGOING
+    "COMPLETED" -> SManga.Status.COMPLETED
+    "HIATUS" -> SManga.Status.ON_HIATUS
+    "DROPPED" -> SManga.Status.CANCELLED
+    "CANCELLED" -> SManga.Status.CANCELLED
+    "DISCONTINUED" -> SManga.Status.CANCELLED
+    "UPCOMING" -> SManga.Status.ONGOING
+    else -> SManga.Status.UNKNOWN
 }
 
 private val EMOJI_REGEX = Regex("""[^\p{ASCII}\p{L}0-9\- ]+""")

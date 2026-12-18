@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.ja.hentaione
 
-import eu.kanade.tachiyomi.source.model.Page
+import keiyoushi.source.model.Page
 import kotlinx.serialization.Serializable
 
 @Serializable

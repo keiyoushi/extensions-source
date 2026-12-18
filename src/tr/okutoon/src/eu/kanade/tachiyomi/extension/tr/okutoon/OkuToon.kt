@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.tr.okutoon
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
@@ -22,9 +22,15 @@ abstract class OkuToon : KeiSource() {
 
     private val apiUrl get() = "$baseUrl/api/v1".toHttpUrl()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(), PeriodFilter()))
+    private val apiHeaders = headersBuilder()
+        .set("Accept", "application/json")
+        .set("User-Agent", "okhttp/4.12.0")
+        .set("X-OkuToon-Client", "android")
+        .build()
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("updated")))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(), PeriodFilter()))
+
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("updated")))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = apiUrl.newBuilder()
@@ -34,7 +40,7 @@ abstract class OkuToon : KeiSource() {
             url.addQueryParameter("q", query.trim())
         }
         filters.filterIsInstance<UrlFilter>().forEach { it.addToUrl(url) }
-        val response = client.get(url.build(), Fetch.XHR).parseAs<SeriesListResponse>()
+        val response = apiGet(url.build()).parseAs<SeriesListResponse>()
         return MangasPage(response.data.map { it.toSManga() }, response.hasNextPage)
     }
 
@@ -45,7 +51,7 @@ abstract class OkuToon : KeiSource() {
         return getSeries(slug).toSManga(baseUrl).apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -60,7 +66,7 @@ abstract class OkuToon : KeiSource() {
             .addPathSegment("series")
             .addPathSegment(slug)
             .build()
-        return client.get(url, Fetch.XHR).parseAs<SeriesResponse>().data
+        return apiGet(url).parseAs<SeriesResponse>().data
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
@@ -71,7 +77,7 @@ abstract class OkuToon : KeiSource() {
             .addPathSegment("chapters")
             .addPathSegment(number)
             .build()
-        return client.get(url, Fetch.XHR).parseAs<ChapterResponse>().data.pages.mapIndexed { index, page ->
+        return apiGet(url).parseAs<ChapterResponse>().data.pages.mapIndexed { index, page ->
             Page(index, imageUrl = page.imageUrl)
         }
     }
@@ -80,7 +86,7 @@ abstract class OkuToon : KeiSource() {
 
     override suspend fun fetchFilterData(): JsonElement {
         val url = apiUrl.newBuilder().addPathSegment("categories").build()
-        return client.get(url, Fetch.XHR).parseAs<CategoriesResponse>().data.toJsonElement()
+        return apiGet(url).parseAs<CategoriesResponse>().data.toJsonElement()
     }
 
     override fun getFilterList(data: JsonElement?) = FilterList(
@@ -98,4 +104,6 @@ abstract class OkuToon : KeiSource() {
             data?.parseAs<List<CategoryDto>>()?.let { categories -> GenreFilter(categories.map { Genre(it.name, it.slug) }) },
         ),
     )
+
+    private suspend fun apiGet(url: HttpUrl) = client.get(url, apiHeaders, Fetch.XHR)
 }

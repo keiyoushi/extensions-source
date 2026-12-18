@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.pt.toonbr
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -18,12 +18,12 @@ internal class MangaDto(
     fun toSManga(cdnUrl: String) = SManga.create().apply {
         url = "/manga/$slug"
         title = this@MangaDto.title
-        thumbnail_url = coverImage?.let { "$cdnUrl$it" }
+        thumbnailUrl = coverImage?.let { "$cdnUrl$it" }
         description = this@MangaDto.description
         status = when (this@MangaDto.status) {
-            "ONGOING" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ONGOING" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -38,9 +38,9 @@ internal class ChapterDto(
 ) {
     fun toSChapter() = SChapter.create().apply {
         url = "/chapter/$id"
-        name = chapterNumber?.let { "Capítulo ${it.formatNumber()}" } ?: this@ChapterDto.title
-        chapter_number = this@ChapterDto.chapterNumber ?: 0f
-        date_upload = Instant.tryParse(createdAt)
+        name = this@ChapterDto.chapterNumber?.let { "Capítulo ${it.formatNumber()}" } ?: this@ChapterDto.title
+        chapterNumber = this@ChapterDto.chapterNumber ?: 0f
+        dateUpload = Instant.tryParse(createdAt)
     }
 
     private fun Float.formatNumber(): String = if (this % 1 == 0f) this.toInt().toString() else this.toString()

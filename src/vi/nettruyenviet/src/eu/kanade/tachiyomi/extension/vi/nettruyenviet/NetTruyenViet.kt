@@ -3,12 +3,12 @@ package eu.kanade.tachiyomi.extension.vi.nettruyenviet
 import eu.kanade.tachiyomi.multisrc.wpcomics.WPComics
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -31,14 +31,14 @@ abstract class NetTruyenViet : WPComics() {
 
     override fun isSiteHost(host: String) = super.isSiteHost(host) || host.removePrefix("www.") in SITE_HOSTS
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaPage(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaPage(
         client.get("$baseUrl/$searchPath?sort=10&page=$page", Fetch.DOCUMENT),
         popularMangaSelector(),
         ::popularMangaFromElement,
     )
 
     // The root is now a landing page without the list
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaPage(
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaPage(
         client.get("$baseUrl/truyen-tranh-moi?page=$page", Fetch.DOCUMENT),
         latestUpdatesSelector(),
         ::latestUpdatesFromElement,

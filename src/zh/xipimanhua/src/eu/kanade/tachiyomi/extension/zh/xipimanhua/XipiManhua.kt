@@ -1,21 +1,20 @@
 package eu.kanade.tachiyomi.extension.zh.xipimanhua
 
-import android.util.Base64
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -28,7 +27,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Response
-import java.math.BigInteger
+import kotlin.time.Clock
 
 @Source
 abstract class XipiManhua :
@@ -39,9 +38,9 @@ abstract class XipiManhua :
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 4) { it.host == API_HOST }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = mangaList(page, sort = "popular")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = mangaList(page, sort = "popular")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = mangaList(page, sort = "updated")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = mangaList(page, sort = "updated")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -71,12 +70,13 @@ abstract class XipiManhua :
         status: String? = null,
     ): MangasPage {
         val url = "$API_URL/v1/mangas".toHttpUrl().newBuilder().apply {
-            category?.ifEmpty { null }?.let { addQueryParameter("category", it) }
-            genre?.ifEmpty { null }?.let { addQueryParameter("genre", it) }
-            status?.ifEmpty { null }?.let { addQueryParameter("status", it) }
+            category?.let { addQueryParameter("category", it) }
+            genre?.let { addQueryParameter("genre", it) }
+            status?.let { addQueryParameter("status", it) }
             addQueryParameter("sort", sort)
             addQueryParameter("page", page.toString())
             addQueryParameter("per_page", "18")
+            if (sort != "popular") addQueryParameter("_", Clock.System.now().toEpochMilliseconds().toString())
         }.build()
         val data = client.get(url, Fetch.XHR).parseData<MangaListDto>()
         return MangasPage(data.items.map { it.toSManga() }, data.page < data.totalPages)
@@ -94,11 +94,10 @@ abstract class XipiManhua :
         }
         // Links can carry anything; only a base64 "m:<id>" is a series
         if (mid.isNullOrEmpty() || runCatching { decode(mid) }.getOrNull()?.startsWith("m:") != true) return null
-        val manga = SManga.create().apply { this.url = mid }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return mangaDetails(mid)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -112,21 +111,23 @@ abstract class XipiManhua :
         val url = "$API_URL/v1/manga".toHttpUrl().newBuilder()
             .addQueryParameter("mid", mid)
             .build()
-        return client.get(url, Fetch.XHR).parseData<MangaDto>().toSManga().apply { this.url = mid }
+        return client.get(url, Fetch.XHR).parseData<MangaDto>().toSManga(mid)
     }
 
     private suspend fun chapterList(mid: String): List<SChapter> = coroutineScope {
-        val first = chapterPage(mid, 1)
-        val rest = (2..first.totalPages).map { page -> async { chapterPage(mid, page) } }.awaitAll()
+        val cacheBuster = Clock.System.now().toEpochMilliseconds().toString()
+        val first = chapterPage(mid, 1, cacheBuster)
+        val rest = (2..first.totalPages).map { page -> async { chapterPage(mid, page, cacheBuster) } }.awaitAll()
         (listOf(first) + rest).flatMap { it.items }.map { it.toSChapter() }
     }
 
-    private suspend fun chapterPage(mid: String, page: Int): ChapterListDto {
+    private suspend fun chapterPage(mid: String, page: Int, cacheBuster: String): ChapterListDto {
         val url = "$API_URL/v1/manga/chapters".toHttpUrl().newBuilder()
             .addQueryParameter("mid", mid)
             .addQueryParameter("page", page.toString())
             .addQueryParameter("per_page", "50")
             .addQueryParameter("order", "desc")
+            .addQueryParameter("_", cacheBuster)
             .build()
         return client.get(url, Fetch.XHR).parseData()
     }
@@ -157,30 +158,6 @@ abstract class XipiManhua :
         return images.mapIndexed { index, path -> Page(index, imageUrl = imageBase.resolve(path)!!.toString()) }
     }
 
-    // The site reader's page list decoding (/assets/runtime/chapter-decoder.js on the reader host):
-    // "qM9" head "Vx" mid "pL0" tail "Z7", with tail = n / 3 and head = (n - tail) / 2 of the n payload chars
-    private fun decodeImages(encoded: String): List<String> {
-        val body = encoded.removePrefix("qM9").removeSuffix("Z7")
-        val tailLength = (body.length - 5) / 3
-        val headLength = (body.length - 5 - tailLength) / 2
-        val head = body.take(headLength)
-        val mid = body.substring(headLength + 2, body.length - 3 - tailLength)
-        val tail = body.takeLast(tailLength)
-        val base64 = (tail + head + mid).chunked(7)
-            .mapIndexed { index, block -> if (index % 2 == 1) block.reversed() else block }
-            .joinToString("")
-            .map { DECODED_ALPHABET[ENCODED_ALPHABET.indexOf(it)] }
-            .joinToString("")
-        return decode(base64).parseAs()
-    }
-
-    // The site reader drops one entry of the list before showing the pages; BigInteger like its BigInt maths
-    private fun decoyIndex(size: Int, orderId: Long, sid: Long): Int? {
-        val key = (sid.toBigInteger() * DECOY_SID_FACTOR).xor(size.toBigInteger() * DECOY_SIZE_FACTOR)
-            .mod(size.toBigInteger())
-        return orderId.toBigInteger().xor(key).takeIf { it in BigInteger.ZERO..<size.toBigInteger() }?.toInt()
-    }
-
     override fun getFilterList(data: JsonElement?): FilterList = FilterList(
         Filter.Header("搜尋文字時不使用篩選"),
         SortFilter(),
@@ -200,11 +177,7 @@ abstract class XipiManhua :
         }.let(screen::addPreference)
     }
 
-    private fun decode(base64: String): String = String(Base64.decode(base64, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP))
-
-    private fun encode(text: String): String = Base64.encodeToString(text.toByteArray(), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
-
-    private inline fun <reified T> Response.parseData(): T = parseAs<ApiResponse<T>>().let { it.data ?: throw Exception("API error: ${it.message}") }
+    private inline fun <reified T> Response.parseData(): T = parseAs<ApiResponse<T>>().let { it.data ?: throw Exception("API 錯誤：${it.message}") }
 
     companion object {
         private const val API_HOST = "hipapi1.s3file.top"
@@ -221,9 +194,5 @@ abstract class XipiManhua :
             LINE_2 to "https://hip-cf-1.s3imgs.top",
             "${LINE_2}s" to "https://hip-cf-s1.s3imgs.top",
         )
-        private const val ENCODED_ALPHABET = "_-9876543210abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
-        private const val DECODED_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
-        private val DECOY_SID_FACTOR = BigInteger.valueOf(0x9E3779B1L)
-        private val DECOY_SIZE_FACTOR = BigInteger.valueOf(0x85EBCA6BL)
     }
 }

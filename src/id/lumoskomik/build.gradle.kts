@@ -8,11 +8,10 @@ keiyoushi {
     name = "LumosKomik"
     versionCode = 56
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
     theme = "hwalumi"
 
     source {
         lang = "id"
-        baseUrl = "https://03.lumosgg.com"
+        baseUrl = "https://01.lumosgg.top"
     }
 }

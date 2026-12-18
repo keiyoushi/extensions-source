@@ -1,8 +1,8 @@
 package keiyoushi.lib.e4p
 
-import eu.kanade.tachiyomi.source.model.Page
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.Page
 import keiyoushi.utils.parseAsProto
 import okhttp3.Headers
 import okhttp3.HttpUrl

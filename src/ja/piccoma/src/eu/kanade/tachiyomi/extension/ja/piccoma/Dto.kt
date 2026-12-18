@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.ja.piccoma
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -29,7 +29,7 @@ class SearchProductDto(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = this@SearchProductDto.title
-        thumbnail_url = "https:$img".toCoverUrl()
+        thumbnailUrl = "https:$img".toCoverUrl()
     }
 }
 

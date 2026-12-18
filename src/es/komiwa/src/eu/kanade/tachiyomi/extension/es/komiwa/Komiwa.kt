@@ -3,21 +3,23 @@ package eu.kanade.tachiyomi.extension.es.komiwa
 import android.util.Base64
 import android.webkit.WebResourceResponse
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.InjectionEvent
 import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.getString
+import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.toJsonElement
@@ -36,9 +38,11 @@ abstract class Komiwa : KeiSource() {
 
     private val host get() = baseUrl.toHttpUrl().host.removePrefix("www.")
 
-    override suspend fun getPopularManga(page: Int) = fetchCatalog(CatalogBodyDto(page, PAGE_SIZE, "views", "desc"))
+    private var saltCache: Pair<String, String>? = null
 
-    override suspend fun getLatestUpdates(page: Int) = fetchCatalog(CatalogBodyDto(page, PAGE_SIZE, "updatedAt", "desc"))
+    override suspend fun getPopularMangaList(page: Int) = fetchCatalog(CatalogBodyDto(page, PAGE_SIZE, "views", "desc"))
+
+    override suspend fun getLatestMangaList(page: Int) = fetchCatalog(CatalogBodyDto(page, PAGE_SIZE, "updatedAt", "desc"))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstanceOrNull<SortFilter>()
@@ -91,33 +95,42 @@ abstract class Komiwa : KeiSource() {
             "chapter" -> fetchChapterSeries(segments[1])
             else -> return null
         }
-        return fetchMangaPage(slug).toSMangaDetails().apply { initialized = true }
+        return fetchMangaDetails(SManga(url = slug, title = ""))
     }
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/manga/${manga.url}"
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/chapter/${chapter.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val details = fetchMangaPage(manga.url)
+        val updatedManga = if (fetchDetails || manga.memo?.getStringOrNull("id") == null) {
+            fetchMangaDetails(manga)
+        } else {
+            manga
+        }
+
         return SMangaUpdate(
-            if (fetchDetails) details.toSMangaDetails() else manga,
-            if (fetchChapters) fetchChapters(details.id, manga) else chapters,
+            updatedManga,
+            if (fetchChapters) fetchChapters(updatedManga) else chapters,
         )
     }
 
-    private suspend fun fetchMangaPage(slug: String) = client.get("$baseUrl/manga/$slug", Fetch.DOCUMENT)
-        .extractNextJs<MangaDto> { it is JsonObject && "slug" in it && "synopsis" in it }!!
+    private suspend fun fetchMangaDetails(manga: SManga): SManga {
+        val result = client.get("$API_URL/manga/${manga.url}", Fetch.XHR.from("/manga/${manga.url}"))
+            .parseAs<ResponseDto<MangaDto>>()
+
+        return result.data.toSMangaDetails()
+    }
 
     // The series page's own request for its full chapter list
-    private suspend fun fetchChapters(id: String, manga: SManga): List<SChapter> {
+    private suspend fun fetchChapters(manga: SManga): List<SChapter> {
         val url = API_URL.toHttpUrl().newBuilder()
-            .addPathSegments("manga/$id/chapters")
+            .addPathSegments("manga/${manga.memo.getString("id")}/chapters")
             .addQueryParameter("page", "1")
             .addQueryParameter("limit", "99999")
             .addQueryParameter("sort", "desc")

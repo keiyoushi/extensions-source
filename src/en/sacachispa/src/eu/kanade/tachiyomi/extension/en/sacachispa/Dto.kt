@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.sacachispa
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -15,16 +15,14 @@ private val CDN_URL = "https://cdn.sacachispa.site/".toHttpUrl()
 private fun String.toCoverUrl() = CDN_URL.resolve(this)?.toString()
 
 private fun String?.toStatus() = when (this) {
-    "ONGOING" -> SManga.ONGOING
-    "COMPLETED" -> SManga.COMPLETED
-    "HIATUS" -> SManga.ON_HIATUS
-    "DROPPED" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+    "ONGOING" -> SManga.Status.ONGOING
+    "COMPLETED" -> SManga.Status.COMPLETED
+    "HIATUS" -> SManga.Status.ON_HIATUS
+    "DROPPED" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }
 
 private fun genreList(demographic: String?, genres: List<String>) = (listOfNotNull(demographic?.takeIf { it != "NONE" }) + genres)
-    .joinToString()
-    .ifEmpty { null }
 
 @Serializable
 class Data<T>(
@@ -52,9 +50,9 @@ class MangaListDto(
         url = id
         memo = buildJsonObject { put("slug", slug) }
         title = this@MangaListDto.title
-        thumbnail_url = cover?.toCoverUrl()
+        thumbnailUrl = cover?.toCoverUrl()
         author = authors.joinToString().ifEmpty { null }
-        genre = genreList(demographic, genres)
+        genres = genreList(demographic, this@MangaListDto.genres)
         status = this@MangaListDto.status.toStatus()
     }
 }
@@ -81,10 +79,10 @@ class MangaDetailDto(
             put("slug", slug)
         }
         title = this@MangaDetailDto.title
-        thumbnail_url = cover?.toCoverUrl()
+        thumbnailUrl = cover?.toCoverUrl()
         author = authors.joinToString { it.name }.ifEmpty { null }
         artist = artists.joinToString { it.name }.ifEmpty { null }
-        genre = genreList(demographic, genres.map { it.name })
+        genres = genreList(demographic, this@MangaDetailDto.genres.map { it.name })
         description = buildList {
             synopses.firstOrNull()?.let { add(it.synopsis) }
             val altTitles = titles.map { it.title }.distinct() - this@MangaDetailDto.title
@@ -137,8 +135,8 @@ class ReleaseDto(
                 append("Chapter ", chapter.chapter)
                 chapter.title?.takeIf { it.isNotBlank() }?.let { append(" - ", it) }
             }
-            chapter_number = chapter.chapter.toFloatOrNull() ?: -1f
-            date_upload = Instant.tryParse(publishedAt)
+            chapterNumber = chapter.chapter.toFloatOrNull() ?: -1f
+            dateUpload = Instant.tryParse(publishedAt)
         }
     }
 }

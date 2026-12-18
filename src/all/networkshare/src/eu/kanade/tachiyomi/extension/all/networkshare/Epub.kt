@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.networkshare
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.textOrNull
 import keiyoushi.utils.tryParse
@@ -44,10 +44,10 @@ class Epub private constructor(
 
     fun applyTo(chapter: SChapter) {
         meta("title")?.let { chapter.name = it }
-        (meta("publisher") ?: meta("creator"))?.let { chapter.scanlator = it }
+        (meta("publisher") ?: meta("creator"))?.let { chapter.scanlators = listOf(it) }
         val date = meta("date") ?: packageDocument.selectFirst("*|meta[property=dcterms:modified]")?.textOrNull()
         (Instant.tryParse(date).takeIf { it != 0L } ?: DATE_FORMAT.tryParseDate(date).takeIf { it != 0L })
-            ?.let { chapter.date_upload = it }
+            ?.let { chapter.dateUpload = it }
     }
 
     private fun meta(name: String) = packageDocument.selectFirst("*|metadata > *|$name")?.textOrNull()

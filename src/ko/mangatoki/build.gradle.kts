@@ -8,7 +8,6 @@ keiyoushi {
     name = "Mangatoki"
     versionCode = 1
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         name = "망가토끼"

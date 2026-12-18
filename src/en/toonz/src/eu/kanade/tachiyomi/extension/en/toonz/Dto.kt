@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.toonz
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -20,9 +20,9 @@ class ChapterDto(
     private val date: String? = null,
 ) {
     fun toSChapter(mangaUrl: String): SChapter = SChapter.create().apply {
-        val chNum = chapterNumber.toFloatOrNull() ?: -1f
-        chapter_number = chNum
-        val cleanNum = if (chNum >= 0) chNum.toString().removeSuffix(".0") else chapterNumber
+        val chNum = this@ChapterDto.chapterNumber.toFloatOrNull() ?: -1f
+        chapterNumber = chNum
+        val cleanNum = if (chNum >= 0) chNum.toString().removeSuffix(".0") else this@ChapterDto.chapterNumber
         val chTitle = title?.takeIf { it.isNotBlank() }
         name = if (chTitle != null) {
             if (chTitle.startsWith("Chapter", ignoreCase = true) || chTitle.startsWith("Ch.", ignoreCase = true)) {
@@ -38,7 +38,7 @@ class ChapterDto(
         memo = buildJsonObject {
             put("mangaUrl", mangaUrl)
         }
-        date_upload = Instant.tryParse(date)
+        dateUpload = Instant.tryParse(date)
     }
 }
 

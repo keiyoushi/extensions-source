@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.komiic
 
-import eu.kanade.tachiyomi.source.model.MangasPage
+import keiyoushi.source.model.MangasPage
 import keiyoushi.utils.graphQLBody
 import kotlinx.serialization.json.addAll
 import kotlinx.serialization.json.buildJsonObject

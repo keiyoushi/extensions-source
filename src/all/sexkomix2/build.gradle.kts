@@ -8,7 +8,6 @@ keiyoushi {
     name = "SexKomix2"
     versionCode = 0
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     listOf("en", "es", "pt", "de", "ru").forEach {
         source {

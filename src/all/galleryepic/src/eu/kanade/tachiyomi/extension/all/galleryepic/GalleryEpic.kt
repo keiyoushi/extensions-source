@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.all.galleryepic
 
 import android.graphics.Bitmap
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.imagedecoder.ImageDecoder
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
@@ -42,11 +42,11 @@ abstract class GalleryEpic : KeiSource() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = cosplayPage(page, "/$lang/cosplays/$page")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = cosplayPage(page, "/$lang/cosplays/$page")
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = cosplayPage(page, "/$lang/cosplays/$page")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = cosplayPage(page, "/$lang/cosplays/$page")
 
     // ============================== Search ===============================
 
@@ -82,10 +82,10 @@ abstract class GalleryEpic : KeiSource() {
 
         val manga = SManga.create().apply { this.url = url.encodedPath }
 
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga().apply { initialized = true }
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga().apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -96,8 +96,8 @@ abstract class GalleryEpic : KeiSource() {
         val chapter = SChapter.create().apply {
             name = "Chapter"
             url = manga.url
-            chapter_number = 1f
-            date_upload = Instant.tryParse(dto.createdAt)
+            chapterNumber = 1f
+            dateUpload = Instant.tryParse(dto.createdAt)
         }
 
         return SMangaUpdate(dto.toSManga(manga, lang), listOf(chapter))
@@ -148,7 +148,7 @@ abstract class GalleryEpic : KeiSource() {
             SManga.create().apply {
                 url = anchor.absUrl("href").removePrefix(baseUrl)
                 title = cover.attr("alt")
-                thumbnail_url = cover.absUrl("src")
+                thumbnailUrl = cover.absUrl("src")
             }
         }
 
@@ -187,7 +187,7 @@ abstract class GalleryEpic : KeiSource() {
                         SManga.create().apply {
                             this.url = url
                             title = anchor.text()
-                            thumbnail_url = cover?.let { "$IMAGE_CDN/$it" }
+                            thumbnailUrl = cover?.let { "$IMAGE_CDN/$it" }
                         }
                     }
                 }
@@ -210,7 +210,7 @@ abstract class GalleryEpic : KeiSource() {
             SManga.create().apply {
                 url = anchor.absUrl("href").removePrefix(baseUrl)
                 title = anchor.selectFirst("h3")?.ownTextOrNull() ?: cover.attr("alt")
-                thumbnail_url = cover.absUrl("src")
+                thumbnailUrl = cover.absUrl("src")
             }
         }
 

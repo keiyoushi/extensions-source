@@ -3,25 +3,26 @@ package eu.kanade.tachiyomi.extension.zh.komiic
 import android.util.Base64
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseGraphQLAs
 import kotlinx.serialization.json.JsonElement
+import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.RequestBody
 import java.io.IOException
 
@@ -59,7 +60,13 @@ abstract class Komiic :
         client.cookieJar.loadForRequest(chain.request().url).find { it.name == "komiic-access-token" }?.let {
             val payload = Base64.decode(it.value.split(".")[1], Base64.DEFAULT).decodeToString()
             if (System.currentTimeMillis() + 3600_000 >= payload.parseAs<JwtPayload>().exp * 1000) {
-                val response = chain.proceed(POST("$baseUrl/auth/refresh", headers.newBuilder().set("Origin", baseUrl).build())).apply { close() }
+                val response = chain.proceed(
+                    Request.Builder()
+                        .url("$baseUrl/auth/refresh")
+                        .headers(headers.newBuilder().set("Origin", baseUrl).build())
+                        .post(FormBody.Builder().build())
+                        .build(),
+                ).apply { close() }
                 if (!response.isSuccessful) throw IOException("刷新 Token 失敗：HTTP ${response.code}")
             }
         }
@@ -92,10 +99,10 @@ abstract class Komiic :
     }
 
     // Popular
-    override suspend fun getPopularManga(page: Int) = mangasPage(page, OrderBy.MONTH_VIEWS)
+    override suspend fun getPopularMangaList(page: Int) = mangasPage(page, OrderBy.MONTH_VIEWS)
 
     // Update
-    override suspend fun getLatestUpdates(page: Int) = mangasPage(page, OrderBy.DATE_UPDATED)
+    override suspend fun getLatestMangaList(page: Int) = mangasPage(page, OrderBy.DATE_UPDATED)
 
     // Search
     override fun getFilterList(data: JsonElement?) = buildFilterList()
@@ -122,7 +129,7 @@ abstract class Komiic :
 
     override fun getChapterUrl(chapter: SChapter) = baseUrl + chapter.url + "/images/all"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -152,7 +159,7 @@ abstract class Komiic :
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val response = client.query(recommendQuery(manga.id))
         val comicIds = response.parseGraphQLAs<DataDto>().recommendComicById!!
         return parseListing(client.query(idsQuery(comicIds)).parseGraphQLAs()).mangas

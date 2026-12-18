@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.tr.mangacix
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -28,7 +28,7 @@ class TitleListItemDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnail_url = poster
+        thumbnailUrl = poster
     }
 }
 
@@ -48,7 +48,7 @@ class LastEpisodeDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = titleId.toString()
         title = titleName
-        thumbnail_url = titlePoster
+        thumbnailUrl = titlePoster
     }
 }
 
@@ -73,19 +73,19 @@ class TitleDetailsDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnail_url = poster
+        thumbnailUrl = poster
         description = this@TitleDetailsDto.description
         status = when (seriesEnded) {
-            true -> SManga.COMPLETED
-            false -> SManga.ONGOING
-            null -> SManga.UNKNOWN
+            true -> SManga.Status.COMPLETED
+            false -> SManga.Status.ONGOING
+            null -> SManga.Status.UNKNOWN
         }
         val allGenres = buildList {
-            genres?.forEach { it.displayName?.let(::add) }
+            this@TitleDetailsDto.genres?.forEach { it.displayName?.let(::add) }
             keywords?.forEach { it.displayName?.let(::add) }
         }.distinct()
         if (allGenres.isNotEmpty()) {
-            genre = allGenres.joinToString()
+            genres = allGenres
         }
         val authorNames = credits
             ?.filter { it.pivot?.department.equals("writing", ignoreCase = true) || it.knownFor.equals("writing", ignoreCase = true) }
@@ -128,11 +128,11 @@ class EpisodeDto(
         val epStr = episodeNumber.toString().removeSuffix(".0")
         url = "$titleId/$epStr"
         name = this@EpisodeDto.name?.ifBlank { null } ?: "$epStr. Bölüm"
-        chapter_number = episodeNumber
-        date_upload = releaseDate?.let { Instant.tryParse(it) } ?: 0L
+        chapterNumber = episodeNumber
+        dateUpload = releaseDate?.let { Instant.tryParse(it) } ?: 0L
         val scanlators = translators?.mapNotNull { it.translatorDetails?.name?.ifBlank { null } }?.distinct()
         if (!scanlators.isNullOrEmpty()) {
-            scanlator = scanlators.joinToString()
+            this.scanlators = scanlators
         }
     }
 }

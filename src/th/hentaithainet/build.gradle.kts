@@ -8,10 +8,14 @@ keiyoushi {
     name = "HentaiThai.net"
     versionCode = 1
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
+    theme = "hentaithai"
 
     source {
         lang = "th"
         baseUrl = "https://hentaithai.net"
+    }
+
+    deeplink {
+        path("/forum/index.php")
     }
 }

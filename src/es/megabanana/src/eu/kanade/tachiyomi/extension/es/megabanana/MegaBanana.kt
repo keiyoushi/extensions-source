@@ -2,21 +2,19 @@ package eu.kanade.tachiyomi.extension.es.megabanana
 
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -31,11 +29,11 @@ abstract class MegaBanana : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2) { it.host == host && it.encodedPath.startsWith("/wp-json/") }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList())
 
     override val supportsLatest = false
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // Next catalog page and the listing it belongs to: the catalog mixes reader comics with news and PDF-only posts
     private var nextCatalogPage: Pair<HttpUrl, Int>? = null
@@ -107,28 +105,27 @@ abstract class MegaBanana : KeiSource() {
             .toString()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val post = if (fetchDetails) {
-            async {
-                val url = "$apiUrl/wp/v2/posts/${manga.url}".toHttpUrl().newBuilder()
-                    .addQueryParameter("_embed", "wp:featuredmedia,wp:term")
-                    .addQueryParameter("_fields", "id,title,content,_links,_embedded")
-                    .build()
-                client.get(url, Fetch.XHR).parseAs<PostDto>()
-            }
-        } else {
-            null
-        }
+    ): SMangaUpdate {
         val reader = client.get(readerUrl(manga.url), Fetch.XHR.from(getMangaUrl(manga))).parseAs<ReaderDto>()
 
-        SMangaUpdate(
-            post?.await()?.toSManga(baseUrl, reader) ?: manga,
-            reader.chapters.map { it.toSChapter(manga.url) }.reversed(),
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    val url = "$apiUrl/wp/v2/posts/${manga.url}".toHttpUrl().newBuilder()
+                        .addQueryParameter("_embed", "wp:featuredmedia,wp:term")
+                        .addQueryParameter("_fields", "id,title,content,_links,_embedded")
+                        .build()
+                    client.get(url, Fetch.XHR).parseAs<PostDto>().toSManga(baseUrl, reader)
+                } else {
+                    manga
+                }
+            },
+            chapters = { reader.chapters.map { it.toSChapter(manga.url) }.reversed() },
         )
     }
 

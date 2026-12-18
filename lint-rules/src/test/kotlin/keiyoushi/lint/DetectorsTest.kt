@@ -384,15 +384,20 @@ class DetectorsTest {
             fun f(e: Element) {
                 setUrlWithoutDomain(e.attr("href"))
                 setUrlWithoutDomain(e.attr("abs:href"))
+                keiyoushi.source.model.getUrlWithoutDomain(e.attr("src"))
             }
             """,
-        ).count(1)
+        ).count(2)
             .expectFixDiffs(
                 """
                 Fix for src/test/pkg/Test.kt line 5: Replace with "abs:href":
                 @@ -5 +5 @@
                 -    setUrlWithoutDomain(e.attr("href"))
                 +    setUrlWithoutDomain(e.attr("abs:href"))
+                Fix for src/test/pkg/Test.kt line 7: Replace with "abs:src":
+                @@ -7 +7 @@
+                -    keiyoushi.source.model.getUrlWithoutDomain(e.attr("src"))
+                +    keiyoushi.source.model.getUrlWithoutDomain(e.attr("abs:src"))
                 """,
             )
     }
@@ -585,7 +590,7 @@ class DetectorsTest {
             KotlinIdiomDetector.PAGE_EMPTY_URL,
             """
             package test.pkg
-            import eu.kanade.tachiyomi.source.model.Page
+            import keiyoushi.source.model.Page
             val a = Page(0, "", "https://img")
             val b = Page(0, imageUrl = "https://img")
             """,
@@ -606,13 +611,15 @@ class DetectorsTest {
             KotlinIdiomDetector.MARKDOWN_BULLET,
             """
             package test.pkg
-            import eu.kanade.tachiyomi.source.model.SManga
+            import keiyoushi.source.model.SManga
             fun f(m: SManga, l: List<String>) = m.apply { description = buildString { append(l.joinToString("\n") { "• ${'$'}it" }) } }
             fun g(l: List<String>): String { val altTitlesDesc = l.joinToString("\n• "); return altTitlesDesc }
             fun h(l: List<String>) = l.joinToString(" • ")
             fun header(l: List<String>) = l.map { "• ${'$'}it" }
+            fun ctor(l: List<String>) = SManga("/m", "t", description = l.joinToString("\n") { "• ${'$'}it" })
+            fun ctorOther(l: List<String>) = SManga("/m", l.joinToString { "• ${'$'}it" })
             """,
-        ).count(2)
+        ).count(3)
     }
 
     @Test
@@ -725,20 +732,23 @@ class DetectorsTest {
             SourceDetector.MANDATORY_FALLBACK,
             """
             package test.pkg
-            import eu.kanade.tachiyomi.source.model.*
+            import keiyoushi.source.model.*
             fun f(t: String?, n: String?) {
                 SManga.create().apply {
                     title = t ?: ""
                     url = t.orEmpty()
-                    thumbnail_url = t ?: ""
+                    thumbnailUrl = t ?: ""
                 }
                 SChapter.create().apply {
                     name = n ?: "Unknown"
                     url = n!!
                 }
+                SManga(url = t.orEmpty(), title = t ?: "", thumbnailUrl = t ?: "")
+                SChapter(n!!, n ?: "")
+                SChapter(name = n!!, url = n!!)
             }
             """,
-        ).count(3)
+        ).count(6)
     }
 
     @Test
@@ -747,7 +757,7 @@ class DetectorsTest {
             SourceDetector.IMPOSSIBLE_FLAGS,
             """
             package test.pkg
-            fun fetchMangaUpdate(fetchDetails: Boolean, fetchChapters: Boolean): Int {
+            fun getMangaUpdate(fetchDetails: Boolean, fetchChapters: Boolean): Int {
                 if (!fetchDetails && !fetchChapters) return 0
                 return 1
             }
@@ -757,7 +767,7 @@ class DetectorsTest {
             SourceDetector.EMPTY_CHAPTERS,
             """
             package test.pkg
-            fun fetchMangaUpdate(fetchChapters: Boolean, chapters: List<String>): List<String> {
+            fun getMangaUpdate(fetchChapters: Boolean, chapters: List<String>): List<String> {
                 val a = if (fetchChapters) listOf("x") else emptyList()
                 val b = if (fetchChapters) listOf("x") else chapters
                 return a + b
@@ -772,8 +782,22 @@ class DetectorsTest {
             SourceDetector.CHAPTER_SORT,
             """
             package test.pkg
-            import eu.kanade.tachiyomi.source.model.SChapter
-            fun f(l: List<SChapter>) = l.sortedByDescending { it.chapter_number }
+            import keiyoushi.source.model.SChapter
+            fun f(l: List<SChapter>) = l.sortedByDescending { it.chapterNumber }
+            """,
+        ).count(1)
+    }
+
+    @Test
+    fun urlWithoutDomain() {
+        check(
+            SourceDetector.URL_WITHOUT_DOMAIN,
+            """
+            package test.pkg
+            import keiyoushi.source.model.getUrlWithoutDomain
+            fun getUrlWithoutDomain(a: String, b: String) = a + b
+            fun f(href: String) = getUrlWithoutDomain(href)
+            fun g(href: String) = getUrlWithoutDomain(href, "")
             """,
         ).count(1)
     }
@@ -784,7 +808,7 @@ class DetectorsTest {
 
     private val sourceHeader = """
         package test.pkg
-        import eu.kanade.tachiyomi.source.model.*
+        import keiyoushi.source.model.*
         import keiyoushi.network.get
         import keiyoushi.source.KeiSource
         import okhttp3.HttpUrl
@@ -808,8 +832,39 @@ class DetectorsTest {
                 private fun parseDetails(s: String): SManga = SManga.create().apply { initialized = true }
                 override suspend fun getMangaByUrl(url: HttpUrl): SManga? = parseDetails("x")
             }
+            class Dto(val title: String) {
+                fun toSManga(): SManga = SManga.create().apply { initialized = true }
+            }
+            abstract class D : KeiSource() {
+                private fun mangaDetails(s: String): SManga = Dto(s).toSManga()
+                override suspend fun getMangaByUrl(url: HttpUrl): SManga? = mangaDetails("x")
+            }
+            class PlainDto(val title: String) {
+                fun toSManga(): SManga = TODO()
+            }
+            abstract class E : KeiSource() {
+                private fun mangaDetails(s: String): SManga = PlainDto(s).toSManga()
+                override suspend fun getMangaByUrl(url: HttpUrl): SManga? = mangaDetails("x")
+            }
+            abstract class S : KeiSource() {
+                private suspend fun build(s: String): SManga = SManga.create().apply { initialized = true }
+                private suspend fun mangaDetails(s: String): SManga = build(s)
+                override suspend fun getMangaByUrl(url: HttpUrl): SManga? = mangaDetails("x")
+            }
+            abstract class F : KeiSource() {
+                private var initialized = false
+                private fun ensure() { if (initialized) return; initialized = true }
+                private fun mangaDetails(s: String): SManga { ensure(); return PlainDto(s).toSManga() }
+                override suspend fun getMangaByUrl(url: HttpUrl): SManga? = mangaDetails("x")
+            }
+            abstract class G : KeiSource() {
+                // Left uninitialized until the details load
+                private fun build(s: String): SManga = TODO()
+                private fun mangaDetails(s: String): SManga = build(s)
+                override suspend fun getMangaByUrl(url: HttpUrl): SManga? = mangaDetails("x")
+            }
             """,
-        ).count(1)
+        ).count(4)
     }
 
     @Test
@@ -833,7 +888,7 @@ class DetectorsTest {
             sourceHeader + """
 
             abstract class A : KeiSource() {
-                suspend fun getPopularManga(page: Int): MangasPage {
+                suspend fun getPopularMangaList(page: Int): MangasPage {
                     val ids = listOf("a", "b")
                     ids.map { client.get("/cover/${'$'}it") }
                     client.get("/list")
@@ -854,7 +909,7 @@ class DetectorsTest {
             FlowDetector.RANDOM_LISTING,
             sourceHeader + """
 
-            fun getPopularManga(all: List<SManga>) = MangasPage(all.shuffled(), false)
+            fun getPopularMangaList(all: List<SManga>) = MangasPage(all.shuffled(), false)
             """,
         ).count(1)
         check(
@@ -862,7 +917,7 @@ class DetectorsTest {
             sourceHeader + """
 
             abstract class A : KeiSource() {
-                suspend fun getPopularManga(page: Int) = randomListing(page)
+                suspend fun getPopularMangaList(page: Int) = randomListing(page)
                 private fun randomListing(page: Int) = pick(page)
                 private fun pick(page: Int) = MangasPage(emptyList<SManga>().shuffled(), false)
                 private fun unrelated() = listOf(1).shuffled()
@@ -913,26 +968,31 @@ class DetectorsTest {
             ContentDetector.ABSOLUTE_URL,
             """
             package test.pkg
-            import eu.kanade.tachiyomi.source.model.*
+            import keiyoushi.source.model.*
             import org.jsoup.nodes.Element
             fun f(baseUrl: String, slug: String, e: Element) {
                 SManga.create().apply { url = "${'$'}baseUrl/manga/${'$'}slug" }
                 SManga.create().apply { url = e.absUrl("href") }
                 SManga.create().apply { url = "/manga/${'$'}slug" }
+                SManga(url = e.absUrl("href"), title = slug)
+                SManga("${'$'}baseUrl/manga/${'$'}slug", slug)
+                SManga("/manga/${'$'}slug", title = slug)
             }
             """,
-        ).count(2)
+        ).count(4)
         check(
             ContentDetector.URL_FRAGMENT,
             """
             package test.pkg
-            import eu.kanade.tachiyomi.source.model.*
+            import keiyoushi.source.model.*
             fun f(slug: String, id: Int) {
                 SChapter.create().apply { url = "/read/${'$'}slug#${'$'}id" }
                 SChapter.create().apply { url = "#/viewer/${'$'}id" }
+                SChapter(url = "/read/${'$'}slug#${'$'}id", name = slug)
+                SChapter("#/viewer/${'$'}id", slug)
             }
             """,
-        ).count(1)
+        ).count(2)
     }
 
     @Test
@@ -955,7 +1015,7 @@ class DetectorsTest {
             ContentDetector.URL_STRING_SPLIT,
             """
             package test.pkg
-            import eu.kanade.tachiyomi.source.model.SManga
+            import keiyoushi.source.model.SManga
             fun f(url: String, name: String) = url.substringAfterLast("/") + name.substringAfterLast("/")
             fun g(manga: SManga) = manga.url.substringAfterLast("/")
             """,
@@ -986,10 +1046,11 @@ class DetectorsTest {
             ContentDetector.STRIP_MANGA_TITLE,
             """
             package test.pkg
-            import eu.kanade.tachiyomi.source.model.*
+            import keiyoushi.source.model.*
             fun f(text: String, mangaTitle: String) = SChapter.create().apply { name = text.removePrefix(mangaTitle).trim() }
+            fun g(text: String, mangaTitle: String) = SChapter("/c", text.removePrefix(mangaTitle).trim())
             """,
-        ).count(1)
+        ).count(2)
     }
 
     @Test

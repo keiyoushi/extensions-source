@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.th.mangad
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.int
@@ -24,10 +24,10 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 abstract class MangaD : KeiSource() {
 
     // The site's manga list holds every series, with its cover, on one page
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(getMangaList(), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(getMangaList(), false)
 
     // The newest chapters (posts) give their series in order. With so few series, further pages would only repeat them
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = apiUrl("posts")
             .addQueryParameter("per_page", "100")
             .addQueryParameter("_fields", "link")
@@ -50,7 +50,7 @@ abstract class MangaD : KeiSource() {
                 val link = item.selectFirst("figcaption a")!!
                 setUrlWithoutDomain(link.absUrl("href"))
                 title = link.text()
-                thumbnail_url = item.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = item.selectFirst("img")?.absUrl("src")
             }
         }
 
@@ -66,10 +66,10 @@ abstract class MangaD : KeiSource() {
         val slug = segments.getOrNull(index)?.takeIf { it.isNotEmpty() } ?: return null
         // Decoded, like the paths setUrlWithoutDomain keeps
         val manga = SManga.create().apply { this.url = "/category/$MANGA_LIST_NAME/$slug/" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -93,8 +93,8 @@ abstract class MangaD : KeiSource() {
                 description = MarkdownDescription.Builder()
                     .markdown(it.description)
                     .build()
-                thumbnail_url = manga.thumbnail_url
-                    ?: getMangaList().firstOrNull { item -> item.url == manga.url }?.thumbnail_url
+                thumbnailUrl = manga.thumbnailUrl
+                    ?: getMangaList().firstOrNull { item -> item.url == manga.url }?.thumbnailUrl
                 memo = buildJsonObject { put("id", it.id) }
                 initialized = true
             }

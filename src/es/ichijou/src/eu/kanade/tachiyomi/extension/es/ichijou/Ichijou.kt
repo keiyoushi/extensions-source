@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.es.ichijou
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getString
 import keiyoushi.utils.parseAs
@@ -54,12 +54,12 @@ abstract class Ichijou : KeiSource() {
 
     private val storageHost = "ichijou.5e9b7ae62dde081ed360e85531f7d92e.r2.cloudflarestorage.com"
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(
         fetchCatalogue().sortedByDescending { it.viewCount }.map { it.toSManga() },
         false,
     )
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = coroutineScope {
+    override suspend fun getLatestMangaList(page: Int): MangasPage = coroutineScope {
         val catalogue = async { fetchCatalogue().associateBy { it.id } }
         val home = client.get("$apiUrl/home", Fetch.XHR).parseAs<ApiResponse<Home>>().data
         val works = catalogue.await()
@@ -85,40 +85,45 @@ abstract class Ichijou : KeiSource() {
         val details = client.get("$apiUrl/home/works/$id", Fetch.XHR).parseAs<ApiResponse<WorkDetails>>().data
         if (details.type.code !in listOf("manga", "manhwa", "manhua", "one_shot")) return null
         val manga = details.toSManga(emptyList(), emptyList(), emptyList())
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val id = manga.url
-        val scan = async { client.get("$apiUrl/home/scans/work/$id", Fetch.XHR).parseAs<ApiResponse<Scan?>>().data }
-        val joints = async { client.get("$apiUrl/home/getWorkJoints/work/$id", Fetch.XHR).parseAs<ApiResponse<List<Joint>>>().data }
-        val groups = async { (listOfNotNull(scan.await()?.name) + joints.await().map { it.scan.name }).distinct() }
-        val details = if (fetchDetails) {
-            async {
-                val work = async { client.get("$apiUrl/home/works/$id", Fetch.XHR).parseAs<ApiResponse<WorkDetails>>().data }
-                val genres = async { client.get("$apiUrl/home/genres/work/$id", Fetch.XHR).parseAs<ApiResponse<List<NamedValue>>>().data }
-                val alternatives = async {
-                    client.get("$apiUrl/home/getAlternativeNames/work/$id", Fetch.XHR).parseAs<ApiResponse<List<AlternativeName>>>().data
+        val groups = coroutineScope {
+            val scan = async { client.get("$apiUrl/home/scans/work/$id", Fetch.XHR).parseAs<ApiResponse<Scan?>>().data }
+            val joints = async { client.get("$apiUrl/home/getWorkJoints/work/$id", Fetch.XHR).parseAs<ApiResponse<List<Joint>>>().data }
+            (listOfNotNull(scan.await()?.name) + joints.await().map { it.scan.name }).distinct()
+        }
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    coroutineScope {
+                        val work = async { client.get("$apiUrl/home/works/$id", Fetch.XHR).parseAs<ApiResponse<WorkDetails>>().data }
+                        val genres = async { client.get("$apiUrl/home/genres/work/$id", Fetch.XHR).parseAs<ApiResponse<List<NamedValue>>>().data }
+                        val alternatives = async {
+                            client.get("$apiUrl/home/getAlternativeNames/work/$id", Fetch.XHR).parseAs<ApiResponse<List<AlternativeName>>>().data
+                        }
+                        work.await().toSManga(genres.await(), alternatives.await(), groups)
+                    }
+                } else {
+                    manga
                 }
-                work.await().toSManga(genres.await(), alternatives.await(), groups.await())
-            }
-        } else {
-            null
-        }
-        val chapterList = if (fetchChapters) {
-            async {
-                client.get("$apiUrl/home/getContentWork/work/$id", Fetch.XHR).parseAs<ApiResponse<WorkContent>>().data
-                    .toChapters(id, manga.memo.getString("slug"), groups.await().joinToString(" & "))
-            }
-        } else {
-            null
-        }
-        SMangaUpdate(details?.await() ?: manga, chapterList?.await() ?: chapters)
+            },
+            chapters = {
+                if (fetchChapters) {
+                    client.get("$apiUrl/home/getContentWork/work/$id", Fetch.XHR).parseAs<ApiResponse<WorkContent>>().data
+                        .toChapters(id, manga.memo.getString("slug"), groups)
+                } else {
+                    chapters
+                }
+            },
+        )
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/obras/${manga.url}-${manga.memo.getString("slug")}"

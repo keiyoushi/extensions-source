@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "ONF MANGAS"
-    versionCode = 11
+    versionCode = 13
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "es"

@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.all.miauscan
 
 import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesia
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
@@ -44,7 +44,7 @@ abstract class MiauScan : MangaThemesia() {
                 append(chSubtitle)
             }
         }
-        date_upload = element.selectFirst(".lm4-chapter-date")?.text().parseChapterDate()
+        dateUpload = element.selectFirst(".lm4-chapter-date")?.text().parseChapterDate()
     }
 
     override fun Element.imgAttr(): String = when {

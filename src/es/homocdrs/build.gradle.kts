@@ -6,17 +6,17 @@ plugins {
 
 keiyoushi {
     name = "HOMOcdrs"
-    theme = "zeistmanga"
-    versionCode = 0
+    versionCode = 20
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "es"
-        baseUrl = "https://homocdrscan.blogspot.com"
+        baseUrl = "https://hmcdrscan.site"
+        versionId = 2
     }
 
     deeplink {
-        path("/search/label/..*")
+        path("/serie/..*")
+        path("/leer/..*")
     }
 }

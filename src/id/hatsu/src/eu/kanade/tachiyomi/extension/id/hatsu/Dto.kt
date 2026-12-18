@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.id.hatsu
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -37,7 +37,7 @@ class MangaItemDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@MangaItemDto.title
-        thumbnail_url = featuredImage
+        thumbnailUrl = featuredImage
     }
 }
 
@@ -55,16 +55,16 @@ class MangaDetailDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@MangaDetailDto.title
-        thumbnail_url = featuredImage
+        thumbnailUrl = featuredImage
         author = metadata?.author?.joinToString { it.name }
         artist = metadata?.artist?.joinToString { it.name }
-        genre = metadata?.genre?.joinToString { it.name }
+        genres = metadata?.genre?.map { it.name }.orEmpty()
         status = when (this@MangaDetailDto.status) {
-            "ONGOING" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            "HIATUS" -> SManga.ON_HIATUS
-            "CANCELLED" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ONGOING" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            "CANCELLED" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
             .rating(metadata?.score?.takeIf { it > 0 })
@@ -102,11 +102,11 @@ class ChapterDto(
 ) {
     // the site's chapter titles repeat the manga title in mixed casing, so the name is built from the number
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        val chapterNumber = number.toString().removeSuffix(".0")
+        val chapterNumber = this@ChapterDto.number.toString().removeSuffix(".0")
         url = "/manga/$mangaSlug/chapter-$chapterNumber"
         name = "Chapter $chapterNumber"
-        chapter_number = number
-        date_upload = Instant.tryParse(createdAt)
+        this.chapterNumber = this@ChapterDto.number
+        dateUpload = Instant.tryParse(createdAt)
     }
 }
 

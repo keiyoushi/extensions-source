@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ar.arabtoons
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -30,7 +30,7 @@ class MangaDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = slug
         title = this@MangaDto.title
-        thumbnail_url = cover?.let { coverUrl(baseUrl, it) }
+        thumbnailUrl = cover?.let { coverUrl(baseUrl, it) }
         if (id != null) memo = mangaIdMemo(memo, id)
     }
 }
@@ -56,20 +56,20 @@ class MangaDetailsDto(
     fun applyTo(manga: SManga, baseUrl: String) = manga.apply {
         memo = mangaIdMemo(memo, id)
         title = this@MangaDetailsDto.title
-        thumbnail_url = cover?.let { coverUrl(baseUrl, it) }
+        thumbnailUrl = cover?.let { coverUrl(baseUrl, it) }
         author = this@MangaDetailsDto.author
         artist = this@MangaDetailsDto.artist
         description = listOfNotNull(
             this@MangaDetailsDto.description,
             alternativeTitle?.let { "Alternative Names: $it" },
         ).joinToString("\n\n").ifEmpty { null }
-        genre = genres.joinToString { it.name }.ifEmpty { null }
+        genres = this@MangaDetailsDto.genres.map { it.name }
         status = when (this@MangaDetailsDto.status) {
-            1 -> SManga.ONGOING
-            2 -> SManga.COMPLETED
-            3 -> SManga.CANCELLED
-            4 -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            1 -> SManga.Status.ONGOING
+            2 -> SManga.Status.COMPLETED
+            3 -> SManga.Status.CANCELLED
+            4 -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -91,11 +91,11 @@ class ChapterDto(
         url = "$mangaSlug/$slug"
         name = buildString {
             append("الفصل ")
-            append(number.toString().removeSuffix(".0"))
+            append(this@ChapterDto.number.toString().removeSuffix(".0"))
             title?.let { append(" - ", it) }
         }
-        chapter_number = number
-        date_upload = Instant.tryParse(date)
+        chapterNumber = this@ChapterDto.number
+        dateUpload = Instant.tryParse(date)
     }
 }
 

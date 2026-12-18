@@ -1,5 +1,5 @@
 package eu.kanade.tachiyomi.extension.ar.oduto
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -25,8 +25,8 @@ class BloggerEntry(
     fun toSChapter(): SChapter = SChapter.create().apply {
         name = title.text.trim() + "\u200F"
         url = link.first { it.rel == "alternate" }.href.toHttpUrl().encodedPath
-        date_upload = Instant.parseOrNull(published.text)?.toEpochMilliseconds() ?: 0L
-        scanlator = author.firstOrNull()?.name?.text
+        dateUpload = Instant.parseOrNull(published.text)?.toEpochMilliseconds() ?: 0L
+        scanlators = listOfNotNull(author.firstOrNull()?.name?.text)
     }
 }
 

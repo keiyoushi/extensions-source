@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.lgbtoon
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.Serializable
 import org.jsoup.Jsoup
@@ -25,7 +25,7 @@ class TitleItemDto(
     fun toSManga() = SManga.create().apply {
         url = href
         title = this@TitleItemDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }
 
@@ -46,20 +46,20 @@ class TitleDto(
     fun toSManga() = SManga.create().apply {
         url = this@TitleDto.url
         title = this@TitleDto.title
-        thumbnail_url = poster
+        thumbnailUrl = poster
         author = authors.joinToString { it.title }.ifEmpty { null }
         artist = artists.joinToString { it.title }.ifEmpty { null }
-        genre = (listOfNotNull(typeLabel) + genres.map { it.title }).distinct().joinToString().ifEmpty { null }
+        genres = (listOfNotNull(typeLabel) + this@TitleDto.genres.map { it.title }).distinct()
         description = MarkdownDescription.Builder()
             .description(synopsisHtml?.let { Jsoup.parseBodyFragment(it).body() }, keepNewlines = true)
-            .altTitles(altTitles)
+            .altTitles(this@TitleDto.altTitles)
             .build()
         status = when (this@TitleDto.status) {
-            "releasing" -> SManga.ONGOING
-            "finished" -> SManga.COMPLETED
-            "on_hiatus" -> SManga.ON_HIATUS
-            "discontinued" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "releasing" -> SManga.Status.ONGOING
+            "finished" -> SManga.Status.COMPLETED
+            "on_hiatus" -> SManga.Status.ON_HIATUS
+            "discontinued" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -78,12 +78,12 @@ class ChapterDto(
         url = "$mangaUrl/chapter/$id"
         // Names are "Ch.39", "Chapter 35: [Uncensored]" or a group's label such as "SCAN"; the site shows only the number
         val subtitle = this@ChapterDto.name?.substringAfter(':', "")?.trim().orEmpty()
-        val chapter = "Chapter ${number.toString().removeSuffix(".0")}"
+        val chapter = "Chapter ${this@ChapterDto.number.toString().removeSuffix(".0")}"
         name = if (subtitle.isEmpty()) chapter else "$chapter: $subtitle"
-        chapter_number = number.toFloat()
-        scanlator = source
+        chapterNumber = this@ChapterDto.number.toFloat()
+        scanlators = listOfNotNull(source)
         // Ids are MongoDB ObjectIds, which begin with their creation time: the date the site shows
-        date_upload = id.take(8).toLong(16) * 1000
+        dateUpload = id.take(8).toLong(16) * 1000
     }
 }
 

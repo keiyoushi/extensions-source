@@ -8,7 +8,6 @@ keiyoushi {
     name = "Ikigai Mangas"
     versionCode = 44
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "es"

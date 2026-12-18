@@ -3,12 +3,12 @@ package eu.kanade.tachiyomi.extension.pt.noindexscan
 import eu.kanade.tachiyomi.multisrc.madara.GenreRoute
 import eu.kanade.tachiyomi.multisrc.madara.MadaraNoAjax
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -58,9 +58,9 @@ abstract class HanamiHeaven : MadaraNoAjax() {
 
     override fun getHomeUrl() = "$baseUrl/$mangaSubString/"
 
-    override suspend fun getPopularManga(page: Int) = archivePage(page, "rating")
+    override suspend fun getPopularMangaList(page: Int) = archivePage(page, "rating")
 
-    override suspend fun getLatestUpdates(page: Int) = archivePage(page, "")
+    override suspend fun getLatestMangaList(page: Int) = archivePage(page, "")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = getHomeUrl().toHttpUrl().newBuilder().apply {
@@ -85,7 +85,7 @@ abstract class HanamiHeaven : MadaraNoAjax() {
     }
 
     override fun chapterFromElement(element: Element, mangaPath: String) = super.chapterFromElement(element, mangaPath)?.apply {
-        date_upload = Instant.tryParse(element.selectFirst("time")?.attr("datetime"))
+        dateUpload = Instant.tryParse(element.selectFirst("time")?.attr("datetime"))
     }
 
     override suspend fun fetchFilterData(): JsonElement {

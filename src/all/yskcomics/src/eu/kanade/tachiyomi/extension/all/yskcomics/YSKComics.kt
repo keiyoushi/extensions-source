@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.all.yskcomics
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import okhttp3.Headers
 import okhttp3.HttpUrl
@@ -24,7 +24,7 @@ abstract class YSKComics : KeiSource() {
 
     // ---
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val data = client.get("$baseUrl/api/home/best-comics", Fetch.XHR).parseAs<PopularDto>().data
         return MangasPage(
             mangas = data.map { it.toSManga(lang) },
@@ -34,7 +34,7 @@ abstract class YSKComics : KeiSource() {
 
     // ---
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val data = client.get("$baseUrl/api/home/latest-comics?page=$page", Fetch.XHR).parseAs<LatestDto>().data
         return MangasPage(
             mangas = data.dataMessages.map { it.toSManga(lang) },
@@ -72,7 +72,7 @@ abstract class YSKComics : KeiSource() {
 
     // ---
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

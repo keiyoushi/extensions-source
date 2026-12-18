@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.inkr
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -89,23 +89,21 @@ class TitleDto(
     fun toSManga(
         thumbnailUrl: String?,
         authors: String?,
-        genres: String?,
+        genres: List<String>,
     ) = SManga.create().apply {
         url = oid
         title = name
-        thumbnail_url = thumbnailUrl
+        this.thumbnailUrl = thumbnailUrl
         author = authors
         artist = authors
         description = summary.joinToString("\n").takeIf { it.isNotEmpty() }
-        genre = listOfNotNull(
-            styleOrigin?.replace('-', ' ')?.replaceFirstChar { it.uppercase() },
-            genres,
-        ).filter { it.isNotBlank() }.joinToString()
+        this.genres = (listOfNotNull(styleOrigin?.replace('-', ' ')?.replaceFirstChar { it.uppercase() }) + genres)
+            .filter { it.isNotBlank() }
         status = when (releaseStatus?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -154,8 +152,8 @@ class ChapterDto(
         return SChapter.create().apply {
             url = oid
             name = chapterName
-            chapter_number = order
-            date_upload = Instant.tryParse(firstPublishedDate ?: publishedDate)
+            chapterNumber = order
+            dateUpload = Instant.tryParse(firstPublishedDate ?: publishedDate)
             memo = buildJsonObject {
                 put(CHAPTER_FREE_MEMO, isFree)
                 put(CHAPTER_ACCESSIBLE_MEMO, accessible)

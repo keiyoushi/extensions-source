@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.tr.kairatoon
 
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -27,9 +27,9 @@ abstract class Kairatoon : KeiSource() {
 
     private val apiUrl get() = baseUrl.toHttpUrl().resolve("/api/")!!
 
-    override suspend fun getPopularManga(page: Int) = getWebtoons(page, "popular")
+    override suspend fun getPopularMangaList(page: Int) = getWebtoons(page, "popular")
 
-    override suspend fun getLatestUpdates(page: Int) = getWebtoons(page, "newest")
+    override suspend fun getLatestMangaList(page: Int) = getWebtoons(page, "newest")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val genres = filters.firstInstanceOrNull<GenreFilter>()?.checked.orEmpty()
@@ -79,10 +79,10 @@ abstract class Kairatoon : KeiSource() {
         val slug = url.pathSegments.getOrNull(1)
         if (!url.isSite() || url.pathSegments[0] != "webtoon" || slug.isNullOrEmpty()) return null
         val manga = SManga.create().apply { this.url = "/webtoon/$slug" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

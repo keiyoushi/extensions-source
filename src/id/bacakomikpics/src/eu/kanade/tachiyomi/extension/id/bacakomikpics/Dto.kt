@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.id.bacakomikpics
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -15,7 +15,7 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         url = link.toHttpUrl().encodedPath
         title = Parser.unescapeEntities(this@SeriesDto.title.rendered, false)
-        thumbnail_url = embedded?.media?.firstOrNull()?.sourceUrl
+        thumbnailUrl = embedded?.media?.firstOrNull()?.sourceUrl
     }
 }
 

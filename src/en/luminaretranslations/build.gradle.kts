@@ -6,12 +6,15 @@ plugins {
 
 keiyoushi {
     name = "Luminare Translations"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     source {
         lang = "en"
         baseUrl = "https://luminaretranslations.com"
+    }
+
+    deeplink {
+        path("/series/..*")
     }
 }

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ar.ariatoon
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -29,13 +29,13 @@ class MangaDto(
     fun toSManga(cdnUrl: String) = SManga.create().apply {
         url = id
         this.title = this@MangaDto.title
-        thumbnail_url = "$cdnUrl/$coverPath"
+        thumbnailUrl = "$cdnUrl/$coverPath"
         author = this@MangaDto.author
         this.status = when (this@MangaDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = buildString {
             if (!summary.isNullOrBlank()) {
@@ -61,9 +61,9 @@ class ChapterDto(
     fun toSChapter() = SChapter.create().apply {
         url = "$mangaId/episodes/$id"
         name = buildString {
-            if (number != null) {
+            if (this@ChapterDto.number != null) {
                 append("الفصل ")
-                append(number.toString().removeSuffix(".0"))
+                append(this@ChapterDto.number.toString().removeSuffix(".0"))
                 if (!title.isNullOrBlank()) {
                     append(" - ")
                 }
@@ -75,8 +75,8 @@ class ChapterDto(
                 append("الفصل")
             }
         }
-        chapter_number = number ?: -1f
-        date_upload = Instant.parseOrNull(createdAt)?.toEpochMilliseconds() ?: 0L
+        chapterNumber = this@ChapterDto.number ?: -1f
+        dateUpload = Instant.parseOrNull(createdAt)?.toEpochMilliseconds() ?: 0L
     }
 }
 

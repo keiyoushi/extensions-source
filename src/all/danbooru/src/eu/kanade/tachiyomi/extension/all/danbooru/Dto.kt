@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.danbooru
 
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -11,11 +12,40 @@ class Pool(
 )
 
 @Serializable
-class Post(
-    @SerialName("file_url") private val fileUrl: String? = null,
-    @SerialName("large_file_url") private val largeFileUrl: String? = null,
-    @SerialName("preview_file_url") private val previewFileUrl: String? = null,
+class Artist(
+    private val id: Int,
+    val name: String,
 ) {
-    val bestUrl: String
-        get() = fileUrl ?: largeFileUrl ?: previewFileUrl ?: throw Exception("Image URL not found for post")
+    fun toSManga() = SManga(url = "/artists/$id", title = name.replace('_', ' '))
 }
+
+@Serializable
+class Post(
+    val id: Int,
+    @SerialName("created_at") val createdAt: String?,
+    @SerialName("file_url") val fileUrl: String?,
+    @SerialName("media_asset") private val mediaAsset: MediaAsset?,
+) {
+    // Largest image the reader can show: the original, or a preview frame for videos and ugoira
+    val imageUrl: String?
+        get() = mediaAsset?.variants
+            ?.filter { it.fileExt in IMAGE_EXTENSIONS }
+            ?.maxWithOrNull(compareBy({ it.width }, { it.type == "original" }))
+            ?.url
+}
+
+@Serializable
+class MediaAsset(
+    // Absent on posts hidden from anonymous users
+    val variants: List<Variant> = emptyList(),
+)
+
+@Serializable
+class Variant(
+    val type: String,
+    val url: String,
+    val width: Int,
+    @SerialName("file_ext") val fileExt: String,
+)
+
+private val IMAGE_EXTENSIONS = setOf("jpg", "png", "gif", "webp", "avif")

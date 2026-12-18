@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.patchfriday
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 
 @Source
@@ -19,21 +19,21 @@ abstract class PatchFriday : KeiSource() {
     private fun createManga(): SManga = SManga.create().apply {
         initialized = true
         title = "Patch Friday"
-        status = SManga.ONGOING
+        status = SManga.Status.ONGOING
         url = ""
         author = "Patch Friday"
         artist = author
-        thumbnail_url = "https://patchfriday.com/patches/68.png"
+        thumbnailUrl = "https://patchfriday.com/patches/68.png"
         description = "The IT security webcomic"
     }
 
     // Popular
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(listOf(createManga()), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(listOf(createManga()), false)
 
     // Latest
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // Search
 
@@ -41,7 +41,7 @@ abstract class PatchFriday : KeiSource() {
 
     // Details + Chapters
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -60,9 +60,9 @@ abstract class PatchFriday : KeiSource() {
             element.forEach {
                 val chapter = SChapter.create()
                 chapter.url = it.attr("abs:href").replace(baseUrl, "").trim()
-                chapter.chapter_number = chapter.url.replace("/", "").trim().toFloat()
-                chapter.name = "#${chapter.chapter_number.toInt()} - ${it.text()}"
-                chapter.date_upload = System.currentTimeMillis()
+                chapter.chapterNumber = chapter.url.replace("/", "").trim().toFloat()
+                chapter.name = "#${chapter.chapterNumber.toInt()} - ${it.text()}"
+                chapter.dateUpload = System.currentTimeMillis()
                 chapters.add(chapter)
             }
             page -= 10
@@ -72,9 +72,9 @@ abstract class PatchFriday : KeiSource() {
         chapters.add(
             SChapter.create().apply {
                 url = "/1/"
-                chapter_number = url.replace("/", "").trim().toFloat()
-                name = "#${chapter_number.toInt()} - The One"
-                date_upload = System.currentTimeMillis()
+                chapterNumber = url.replace("/", "").trim().toFloat()
+                name = "#${chapterNumber.toInt()} - The One"
+                dateUpload = System.currentTimeMillis()
             },
         )
         return chapters

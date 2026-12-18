@@ -6,15 +6,15 @@ import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.Serializable
@@ -33,13 +33,13 @@ abstract class OnePieceFans :
 
     private val defaultThumbnailUrl get() = "$baseUrl/images/luffy.png"
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val result = client.get("$baseUrl/fansubs-config.json", Fetch.XHR).parseAs<Map<String, List<Fansub>>>()
 
         val mangas = result[internalLang]?.map { fansub ->
             SManga.create().apply {
                 title = "One Piece (${fansub.title})"
-                thumbnail_url = preferences.getThumbnailUrl()
+                thumbnailUrl = preferences.getThumbnailUrl()
                 url = fansub.path
                 initialized = true
             }
@@ -48,15 +48,15 @@ abstract class OnePieceFans :
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = getPopularManga(page)
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = getPopularMangaList(page)
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/$internalLang/${manga.url}"
 
     protected open val chapterPrefix = "Chapter"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -84,8 +84,11 @@ abstract class OnePieceFans :
         val images = client.get("$baseUrl/server.php?lang=$internalLang&folderName=$folderName&chapter=$chapterNumber", Fetch.XHR)
             .parseAs<List<String>>()
 
-        return images.mapIndexed { index, fileName ->
-            Page(index, imageUrl = "$baseUrl/mangafiles/$internalLang/$folderName/$chapterNumber/$fileName")
+        return images.mapIndexed { index, image ->
+            // Newer chapters are hosted externally and the API returns absolute URLs
+            val imageUrl = image.toHttpUrlOrNull()?.toString()
+                ?: "$baseUrl/mangafiles/$internalLang/$folderName/$chapterNumber/$image"
+            Page(index, imageUrl = imageUrl)
         }
     }
 

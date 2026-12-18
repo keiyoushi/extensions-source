@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.aethonwebcomics
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -20,15 +20,15 @@ class Series(
         title = Parser.unescapeEntities(this@Series.title.rendered, false)
         author = embedded.terms("webcomic_writer")
         artist = embedded.terms("webcomic_artist")
-        genre = embedded.terms("webcomic_genre")
+        genres = embedded.termNames("webcomic_genre")
         description = meta.description()
         status = when (meta.status) {
-            "ongoing" -> SManga.ONGOING
-            "hiatus", "between_seasons" -> SManga.ON_HIATUS
-            "complete" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "hiatus", "between_seasons" -> SManga.Status.ON_HIATUS
+            "complete" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
-        thumbnail_url = cover
+        thumbnailUrl = cover
         initialized = true
     }
 }
@@ -63,10 +63,13 @@ class SeriesMeta(
 class Embedded(
     @SerialName("wp:term") private val terms: List<List<Term>>,
 ) {
-    fun terms(taxonomy: String): String? = terms.flatten()
-        .filter { it.taxonomy == taxonomy }
-        .joinToString { it.name }
+    fun terms(taxonomy: String): String? = termNames(taxonomy)
+        .joinToString()
         .takeIf { it.isNotEmpty() }
+
+    fun termNames(taxonomy: String): List<String> = terms.flatten()
+        .filter { it.taxonomy == taxonomy }
+        .map { it.name }
 }
 
 @Serializable

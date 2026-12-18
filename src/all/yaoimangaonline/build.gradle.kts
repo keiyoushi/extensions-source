@@ -8,7 +8,6 @@ keiyoushi {
     name = "Yaoi Manga Online"
     versionCode = 3
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     listOf("all", "en", "ja", "zh", "ko", "es").forEach { language ->
         source {

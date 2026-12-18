@@ -4,16 +4,17 @@ import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -21,8 +22,10 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
+import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.json.JsonElement
+import okhttp3.CacheControl
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
@@ -66,7 +69,7 @@ abstract class Comicaso :
 
     private fun Request.withHost(host: String) = newBuilder().url(url.newBuilder().host(host).fragment(null).build()).build()
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addQueryParameter("scope", scope)
             .addQueryParameter("period", "all")
@@ -76,13 +79,13 @@ abstract class Comicaso :
             SManga.create().apply {
                 setUrlWithoutDomain(card.absUrl("href"))
                 title = card.selectFirst("h3")!!.text()
-                thumbnail_url = card.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = card.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val genre = filters.firstInstanceOrNull<GenreFilter>()?.selected
@@ -103,7 +106,7 @@ abstract class Comicaso :
                 SManga.create().apply {
                     setUrlWithoutDomain(row.selectFirst("a.story-cover")!!.absUrl("href"))
                     title = row.selectFirst("h2")!!.text()
-                    thumbnail_url = row.selectFirst("img")?.absUrl("src")
+                    thumbnailUrl = row.selectFirst("img")?.absUrl("src")
                 }
             }
         } else {
@@ -111,7 +114,7 @@ abstract class Comicaso :
                 SManga.create().apply {
                     setUrlWithoutDomain(card.absUrl("href"))
                     title = card.selectFirst("h3")!!.text()
-                    thumbnail_url = card.selectFirst("img")?.absUrl("src")
+                    thumbnailUrl = card.selectFirst("img")?.absUrl("src")
                 }
             }
         }
@@ -123,10 +126,10 @@ abstract class Comicaso :
         if (url.pathSegments.first() !in setOf("manga", "read")) return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
         val manga = SManga.create().apply { this.url = "/manga/$slug" }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -139,14 +142,12 @@ abstract class Comicaso :
     private fun Document.toSManga(path: String) = SManga.create().apply {
         url = path
         title = selectFirst("h1.detail-title")!!.text()
-        thumbnail_url = selectFirst("img.detail-cover")?.absUrl("src")
+        thumbnailUrl = selectFirst("img.detail-cover")?.absUrl("src")
         author = fact("Author")
         artist = fact("Artist")
         val (statuses, types) = select(".detail-capsules span").map { it.text() }.partition { it.lowercase() in STATUSES }
-        status = STATUSES[statuses.firstOrNull()?.lowercase()] ?: SManga.UNKNOWN
-        genre = (types + select(".detail-genres a").map { it.text() })
-            .joinToString()
-            .ifEmpty { null }
+        status = STATUSES[statuses.firstOrNull()?.lowercase()] ?: SManga.Status.UNKNOWN
+        genres = (types + select(".detail-genres a").map { it.text() })
         description = MarkdownDescription.Builder()
             .description(selectFirst("p.synopsis"), keepNewlines = true)
             .altTitles(selectFirst(".detail-alternative")?.wholeText()?.lines().orEmpty(), "Judul alternatif")
@@ -159,12 +160,26 @@ abstract class Comicaso :
         SChapter.create().apply {
             setUrlWithoutDomain(row.absUrl("href"))
             name = row.selectFirst("strong")!!.text()
-            date_upload = Instant.tryParse(row.selectFirst("time")?.attr("datetime"))
+            dateUpload = Instant.tryParse(row.selectFirst("time")?.attr("datetime"))
         }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
+        val chapterUrl = getChapterUrl(chapter)
+        var document = client.get(chapterUrl, Fetch.DOCUMENT, CacheControl.FORCE_NETWORK).asJsoup()
+        document.selectFirst("[data-detail-track]")?.let { track ->
+            val verifyHeaders = headers.newBuilder()
+                .add("X-CSRF-Token", track.attr("data-csrf"))
+                .build()
+            val result = client.post(
+                "$baseUrl/api/detail-verification",
+                verifyHeaders,
+                Fetch.XHR.from(chapterUrl),
+                VerificationDto(track.attr("data-token"), 1200, 8, 1).toJsonRequestBody(),
+            ).parseAs<VerificationResultDto>()
+            if (result.ok != true) return emptyList()
+            document = client.get(chapterUrl, Fetch.DOCUMENT, CacheControl.FORCE_NETWORK).asJsoup()
+        }
         return document.select("#reader-images img").mapIndexed { index, image ->
             val url = image.absUrl("src").toHttpUrl()
             val altHosts = image.attrOrNull("data-media-sources")?.parseAs<List<MediaSourceDto>>().orEmpty()
@@ -209,9 +224,9 @@ abstract class Comicaso :
         private const val SCOPE_GENERAL = "general"
 
         private val STATUSES = mapOf(
-            "berjalan" to SManga.ONGOING,
-            "tamat" to SManga.COMPLETED,
-            "hiatus" to SManga.ON_HIATUS,
+            "berjalan" to SManga.Status.ONGOING,
+            "tamat" to SManga.Status.COMPLETED,
+            "hiatus" to SManga.Status.ON_HIATUS,
         )
     }
 }

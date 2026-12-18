@@ -7,7 +7,11 @@ import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
 import org.jsoup.select.Elements
 
-/** Parses the response body as HTML into a [Document], closing the response afterward. */
+/**
+ * Parses the response body as HTML into a [Document], closing the response afterward. Streams the body; replaces
+ * `Jsoup.parse(body.string())`. The charset comes from a BOM or `<meta charset>`, else UTF-8; the `Content-Type` charset
+ * is ignored. Relative links resolve against the request URL. Does not check the status code.
+ */
 fun Response.asJsoup(): Document = use { response ->
     Jsoup.parse(
         response.body.byteStream(),
@@ -32,7 +36,10 @@ fun String.asJsoup(baseUrl: String): Document = Jsoup.parse(this, baseUrl)
 /** Parses this HTML string with an explicit [parser] (e.g [Parser.xmlParser]) into a [Document], resolving relative links against [baseUrl]. */
 fun String.asJsoup(baseUrl: String, parser: Parser): Document = Jsoup.parse(this, baseUrl, parser)
 
-/** Returns the value of [attributeKey] trimmed, or null when the attribute is missing or blank. */
+/**
+ * Returns the value of [attributeKey] trimmed, or null when the attribute is missing or blank. An `abs:` key returns the
+ * absolute URL, as in [Element.attr].
+ */
 fun Element.attrOrNull(attributeKey: String): String? = attr(attributeKey).takeUnless { it.isBlank() }?.trim()
 
 /** Returns the last element matching [cssQuery], or null when there is no match. */

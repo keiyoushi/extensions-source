@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.es.sinergiasincontrol
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
@@ -25,33 +25,37 @@ abstract class SinergiaSinControl : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(listOf(comic()), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(listOf(comic()), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = MangasPage(listOf(comic()).filter { it.title.contains(query.trim(), ignoreCase = true) }, false)
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? = comic().takeIf { url.host == baseUrl.toHttpUrl().host }
         ?.apply { initialized = true }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate {
-        val details = if (fetchDetails) comic() else manga
-        if (!fetchChapters) return SMangaUpdate(details, chapters)
-
-        // The feed gives at most 150 posts at a time
-        val first = feed(1)
-        val rest = coroutineScope {
-            (1 + PAGE_SIZE..first.totalResults step PAGE_SIZE).map { async { feed(it) } }.awaitAll()
-        }
-        val posts = (first.entry + rest.flatMap { it.entry }).filter { it.hasImage }
-        // Posts are numbered in order: the strip numbers in titles skip some, have typos and leave out the extras
-        return SMangaUpdate(details, posts.mapIndexed { i, post -> post.toSChapter(posts.size - i) })
-    }
+    ): SMangaUpdate = SMangaUpdate(
+        manga = { if (fetchDetails) comic() else manga },
+        chapters = {
+            if (fetchChapters) {
+                // The feed gives at most 150 posts at a time
+                val first = feed(1)
+                val rest = coroutineScope {
+                    (1 + PAGE_SIZE..first.totalResults step PAGE_SIZE).map { async { feed(it) } }.awaitAll()
+                }
+                val posts = (first.entry + rest.flatMap { it.entry }).filter { it.hasImage }
+                // Posts are numbered in order: the strip numbers in titles skip some, have typos and leave out the extras
+                posts.mapIndexed { i, post -> post.toSChapter(posts.size - i) }
+            } else {
+                chapters
+            }
+        },
+    )
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
@@ -80,7 +84,7 @@ abstract class SinergiaSinControl : KeiSource() {
         description = MarkdownDescription.Builder()
             .description("Tira cómica sobre informática, frikis y sus frikismos, geeks, política y actualidad.")
             .build()
-        thumbnail_url = COVER_URL
+        thumbnailUrl = COVER_URL
     }
 
     // Blogger serves its images at the size written in their URL, s0 being the original one

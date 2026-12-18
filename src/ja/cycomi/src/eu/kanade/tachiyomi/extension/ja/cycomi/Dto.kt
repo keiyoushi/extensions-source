@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.cycomi
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -25,7 +25,7 @@ class TitleList(
     fun toSManga(): SManga = SManga.create().apply {
         url = titleId.toString()
         title = titleName
-        thumbnail_url = image
+        thumbnailUrl = image
     }
 }
 
@@ -43,8 +43,8 @@ class DetailsResponse(
         title = titleName
         author = this@DetailsResponse.author
         description = body
-        thumbnail_url = image
-        status = if (serialType == "end" || serialType == "shot") SManga.COMPLETED else SManga.ONGOING
+        thumbnailUrl = image
+        status = if (serialType == "end" || serialType == "shot") SManga.Status.COMPLETED else SManga.Status.ONGOING
     }
 }
 
@@ -61,7 +61,7 @@ class ChapterListResponse(
         val lockPrefix = if (isLocked) "🔒 " else ""
         val sub = if (subName.isNullOrEmpty()) "" else " - $subName"
         name = "$lockPrefix${this@ChapterListResponse.name}$sub"
-        date_upload = startAt ?: 0L
+        dateUpload = startAt ?: 0L
         memo = buildJsonObject {
             put("titleId", titleId)
         }

@@ -4,6 +4,7 @@ plugins {
 
     alias(kei.plugins.android.base)
     alias(kei.plugins.spotless)
+    alias(kei.plugins.docs)
 }
 
 android {
@@ -20,10 +21,10 @@ android {
 
 dependencies {
     compileOnly(libs.bundles.common)
-    compileOnly(libs.tachiyomi.lib.v16)
+    compileOnly(project(":stub"))
 
     testImplementation(libs.bundles.common)
-    testImplementation(libs.tachiyomi.lib.v16)
+    testImplementation(project(":stub"))
     testImplementation(libs.androidx.webkit)
     testImplementation(libs.junit)
 }

@@ -1,35 +1,41 @@
 package eu.kanade.tachiyomi.extension.vi.yurineko
 
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
+import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.getLocalStorage
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
 import keiyoushi.utils.toJsonElement
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import java.io.IOException
 import java.util.Base64
 import kotlin.time.Instant
 
@@ -40,26 +46,74 @@ abstract class YuriNeko : KeiSource() {
     private val cdnUrl get() = "https://cdn.${baseUrl.toHttpUrl().host}"
     private val webApiUrl get() = "$baseUrl/api/v1"
 
+    private var cachedAuthToken: String? = null
+
+    private val authTokenMutex = Mutex()
+
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = apply {
+        addInterceptor(authInterceptor())
+        addInterceptor(loginRequiredInterceptor())
         addInterceptor(ImageDecryptor::interceptor)
+        addCookie { cachedAuthToken?.let { listOf("accessToken" to it) } ?: emptyList() }
         rateLimit(3)
     }
 
+    // ================================ Auth =================================
+    // The site stores its JWT in the WebView's localStorage after login
+    // (mirrored to a plain `accessToken` cookie). Chapter reader pages are
+    // gated server-side by that cookie; the REST API is public.
+
+    private fun authInterceptor() = Interceptor { chain ->
+        val token = cachedAuthToken
+        val host = chain.request().url.host
+        val baseHost = baseUrl.toHttpUrl().host
+        val isApiHost = host == baseHost || host == "api.$baseHost"
+        val request = if (token == null || !isApiHost) {
+            chain.request()
+        } else {
+            chain.request().newBuilder()
+                .header("Authorization", "Bearer $token")
+                .build()
+        }
+        chain.proceed(request)
+    }
+
+    private fun loginRequiredInterceptor() = Interceptor { chain ->
+        val response = chain.proceed(chain.request())
+        val responseUrl = response.request.url
+        val isLoginPage = responseUrl.host == baseUrl.toHttpUrl().host &&
+            responseUrl.encodedPath == "/login"
+
+        if (isLoginPage) {
+            cachedAuthToken = null
+            response.close()
+            throw IOException(loginRequiredMessage)
+        }
+        response
+    }
+
+    private suspend fun loadAuthToken() = authTokenMutex.withLock {
+        // Re-read whenever the cache is empty so users can log in via WebView
+        // and retry without restarting the app.
+        if (cachedAuthToken != null) return@withLock
+        cachedAuthToken = runCatching { getLocalStorage(baseUrl, "accessToken") }.getOrNull()
+    }
+
     // ============================== Popular ===============================
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$apiUrl/mangas".toHttpUrl().newBuilder()
             .addQueryParameter("limit", popularLimit.toString())
             .addQueryParameter("sort", "views")
             .build()
         val payload = client.get(url, Fetch.XHR).parseAs<MangaListDto>()
         return MangasPage(
-            mangas = payload.data.map(::mangaFromDto),
+            mangas = payload.data.excludingNovels().map(::mangaFromDto),
             hasNextPage = false,
         )
     }
 
     // ============================== Latest ================================
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$apiUrl/mangas".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .addQueryParameter("limit", latestLimit.toString())
@@ -67,7 +121,7 @@ abstract class YuriNeko : KeiSource() {
             .build()
         val payload = client.get(url, Fetch.XHR).parseAs<MangaListDto>()
         return MangasPage(
-            mangas = payload.data.map(::mangaFromDto),
+            mangas = payload.data.excludingNovels().map(::mangaFromDto),
             hasNextPage = payload.page < payload.lastPage,
         )
     }
@@ -99,7 +153,7 @@ abstract class YuriNeko : KeiSource() {
         }.build()
         val payload = client.get(url, Fetch.XHR).parseAs<MangaListDto>()
         return MangasPage(
-            mangas = payload.data.map(::mangaFromDto),
+            mangas = payload.data.excludingNovels().map(::mangaFromDto),
             hasNextPage = payload.page < payload.lastPage,
         )
     }
@@ -209,17 +263,17 @@ abstract class YuriNeko : KeiSource() {
 
         val authors = details.linkedAuthors.map(LinkedPersonDto::name).joinToString()
         val artists = details.linkedArtists.map(LinkedPersonDto::name).joinToString()
-        val genres = details.tags.map(TagDto::name).joinToString()
+        val genres = details.tags.map(TagDto::name)
 
         return SManga.create().apply {
             setUrlWithoutDomain(mangaUrl)
             title = details.title
             author = authors.takeIf(String::isNotEmpty)
             artist = artists.takeIf(String::isNotEmpty)
-            genre = genres.takeIf(String::isNotEmpty)
+            this.genres = genres
             status = parseStatus(details.status)
             description = details.description?.let(::htmlToText)
-            thumbnail_url = cdnImageUrl(details.thumbnailUrl)
+            thumbnailUrl = cdnImageUrl(details.thumbnailUrl)
             memo = existingMemo.withMangaId(mangaId)
         }
     }
@@ -231,7 +285,7 @@ abstract class YuriNeko : KeiSource() {
         return fetchMangaDetails(mangaId, "/manga/$mangaId")
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -242,32 +296,33 @@ abstract class YuriNeko : KeiSource() {
             ?: "$baseUrl${manga.url}".toHttpUrl().mangaIdOrNull()
             ?: extractMangaIdFromDocument(client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup())
             ?: throw IllegalArgumentException("Không tìm thấy manga id từ URL: ${manga.url}")
-        return coroutineScope {
-            val updatedManga = async {
+        return SMangaUpdate(
+            manga = {
                 when {
                     fetchDetails -> fetchMangaDetails(mangaId, "/manga/$mangaId", manga.memo)
                     cachedMangaId == null -> manga.apply { memo = memo.withMangaId(mangaId) }
                     else -> manga
                 }
-            }
-            val updatedChapters = async {
+            },
+            chapters = {
                 if (fetchChapters) fetchAllChapters(mangaId) else chapters
-            }
-            SMangaUpdate(updatedManga.await(), updatedChapters.await())
-        }
+            },
+        )
     }
+
+    private fun List<MangaDto>.excludingNovels() = filter { it.type != "NOVEL" }
 
     private fun mangaFromDto(manga: MangaDto): SManga = SManga.create().apply {
         setUrlWithoutDomain("/manga/${manga.id}")
         title = manga.title
-        thumbnail_url = cdnImageUrl(manga.thumbnailUrl)
+        thumbnailUrl = cdnImageUrl(manga.thumbnailUrl)
         memo = memo.withMangaId(manga.id)
     }
 
-    private fun parseStatus(status: String?): Int = when (status) {
-        "ONGOING" -> SManga.ONGOING
-        "COMPLETED" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when (status) {
+        "ONGOING" -> SManga.Status.ONGOING
+        "COMPLETED" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     private fun htmlToText(html: String): String = Jsoup.parseBodyFragment(html, baseUrl).text()
@@ -277,7 +332,8 @@ abstract class YuriNeko : KeiSource() {
         SChapter.create().apply {
             setUrlWithoutDomain("/manga/$mangaId/${chapter.id}")
             name = chapterName(chapter)
-            date_upload = parseChapterDate(chapter.publishedAt ?: chapter.createdAt)
+            dateUpload = parseChapterDate(chapter.publishedAt ?: chapter.createdAt)
+            chapter.chapterNumber?.toDoubleOrNull()?.let { chapterNumber = it.toFloat() }
         }
     }
 
@@ -306,14 +362,14 @@ abstract class YuriNeko : KeiSource() {
         return client.get(url, Fetch.XHR).parseAs()
     }
 
-    private fun chapterSortValue(chapter: ChapterDto): Double {
-        chapter.order?.let { return it }
-        return chapterNumberRegex.find(chapter.chapterNumber)?.value?.toDoubleOrNull()
-            ?: Double.NEGATIVE_INFINITY
-    }
+    private fun chapterSortValue(chapter: ChapterDto): Double = chapter.order ?: chapter.chapterNumber?.toDoubleOrNull() ?: Double.NEGATIVE_INFINITY
 
     private fun chapterName(chapter: ChapterDto): String {
-        val chapterNumber = chapter.chapterNumber
+        val chapterTitle = (chapter.title ?: chapter.name)?.takeIf(String::isNotBlank)
+        if (chapterTitle != null && chapterNumberedTitleRegex.containsMatchIn(chapterTitle)) return chapterTitle
+
+        val chapterNumber = chapter.chapterNumber ?: return chapterTitle ?: "Chương ?"
+
         val baseName = if (
             chapterNumber.startsWith("Chương", ignoreCase = true) ||
             chapterNumber.startsWith("Chapter", ignoreCase = true)
@@ -322,9 +378,6 @@ abstract class YuriNeko : KeiSource() {
         } else {
             "Chương $chapterNumber"
         }
-
-        val chapterTitle = (chapter.title ?: chapter.name)
-            ?.takeIf(String::isNotBlank)
 
         return chapterTitle?.let { "$baseName: $it" } ?: baseName
     }
@@ -336,8 +389,12 @@ abstract class YuriNeko : KeiSource() {
 
     // ============================== Pages =================================
     override suspend fun getPageList(chapter: SChapter): List<Page> {
+        loadAuthToken()
+        if (cachedAuthToken == null) throw IOException(loginRequiredMessage)
+
         val document = client.get("$baseUrl${chapter.url}", Fetch.DOCUMENT).asJsoup()
         val imageUrls = parsePageUrls(document)
+        if (imageUrls.isEmpty()) throw IOException(loginRequiredMessage)
 
         return imageUrls.mapIndexed { index, imageUrl ->
             Page(index, imageUrl = imageUrl)
@@ -393,7 +450,11 @@ abstract class YuriNeko : KeiSource() {
             xIk?.let { add("x-ik", it) }
         }.build()
 
-        return GET(imageUrl, imageHeaders)
+        return Request.Builder()
+            .url(imageUrl)
+            .headers(imageHeaders)
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .build()
     }
 
     private fun cdnImageUrl(path: String?): String? {
@@ -463,13 +524,15 @@ abstract class YuriNeko : KeiSource() {
 
     override val supportsRelatedMangas get() = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val mangaId = manga.memo["mangaId"]?.stringOrNull
             ?: "$baseUrl${manga.url}".toHttpUrl().mangaIdOrNull()
             ?: throw IllegalArgumentException("Không tìm thấy manga id từ URL: ${manga.url}")
         val related = client.get("$apiUrl/mangas/$mangaId/related", Fetch.XHR).parseAs<List<MangaDto>>()
-        return related.map(::mangaFromDto)
+        return related.excludingNovels().map(::mangaFromDto)
     }
+
+    private val loginRequiredMessage = "Truyện này cần đăng nhập bằng webview bằng tài khoản phù hợp để xem"
 
     private val popularLimit = 10
     private val latestLimit = 16
@@ -481,7 +544,7 @@ abstract class YuriNeko : KeiSource() {
         "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
         RegexOption.IGNORE_CASE,
     )
-    private val chapterNumberRegex = Regex("""\d+(?:\.\d+)?""")
+    private val chapterNumberedTitleRegex = Regex("""^(chap|chương|chapter)\s*\d""", RegexOption.IGNORE_CASE)
     private val chapterPageUrlRegex = Regex("""(?:/api/img\?[^"'\s]+|/?chapters/[^"'\\\s]+)""")
     private val chapterImagePathRegex = Regex("""(?:^|/)chapters/""")
 }

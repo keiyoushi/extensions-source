@@ -3,7 +3,7 @@ package eu.kanade.tachiyomi.extension.all.mangaball
 import android.content.SharedPreferences
 import androidx.preference.MultiSelectListPreference
 import androidx.preference.PreferenceScreen
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 
 // The selectable names are collected from the chapter lists the user opens, because the site
 // exposes no public endpoint for the internal groups that upload its chapters.
@@ -23,7 +23,7 @@ internal fun SharedPreferences.rememberScanlators(names: List<String>) {
     edit().putStringSet(KNOWN_SCANLATORS_PREF, known + new).apply()
 }
 
-internal fun List<SChapter>.filterBlacklistedScanlators(blacklist: Set<String>): List<SChapter> = filterNot { it.scanlator?.trim()?.lowercase()?.let(blacklist::contains) == true }
+internal fun List<SChapter>.filterBlacklistedScanlators(blacklist: Set<String>): List<SChapter> = filterNot { it.scanlators.any { name -> name.trim().lowercase() in blacklist } }
 
 internal fun PreferenceScreen.addScanlatorBlacklistPreference(preferences: SharedPreferences) {
     val scanlators = preferences.knownScanlatorNames().toTypedArray()

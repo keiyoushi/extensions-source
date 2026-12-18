@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.pt.lapkzone
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.jsoup.parser.Parser
@@ -14,7 +14,7 @@ class PostDto(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = Parser.unescapeEntities(this@PostDto.title.rendered, false).cleanTitle()
-        thumbnail_url = yoast?.ogImage?.firstOrNull()?.url
+        thumbnailUrl = yoast?.ogImage?.firstOrNull()?.url
     }
 }
 

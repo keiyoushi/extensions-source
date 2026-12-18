@@ -6,10 +6,9 @@ plugins {
 
 keiyoushi {
     name = "Zinmanga.net"
-    versionCode = 3
-    contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
-    theme = "madara"
+    versionCode = 64
+    contentWarning = ContentWarning.MIXED
+    theme = "zinmangaart"
 
     source {
         lang = "en"

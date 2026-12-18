@@ -4,16 +4,16 @@ import android.util.Base64
 import eu.kanade.tachiyomi.extension.es.shadowmanga.interceptor.ImageFallbackInterceptor
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -48,7 +48,7 @@ abstract class ShadowManga : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = if (isNsfw) {
+    override suspend fun getPopularMangaList(page: Int): MangasPage = if (isNsfw) {
         val url = "$baseUrl/api/series-locales/adultos".toHttpUrl().newBuilder()
             .addQueryParameter("orden", "vistos")
             .addQueryParameter("pageSize", "48")
@@ -69,7 +69,7 @@ abstract class ShadowManga : KeiSource() {
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = if (isNsfw) {
+    override suspend fun getLatestMangaList(page: Int): MangasPage = if (isNsfw) {
         val url = "$baseUrl/api/series-locales/adultos".toHttpUrl().newBuilder()
             .addQueryParameter("orden", "recientes")
             .addQueryParameter("pageSize", "48")
@@ -184,7 +184,7 @@ abstract class ShadowManga : KeiSource() {
 
     // ======================= Details and Chapters =========================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -196,7 +196,7 @@ abstract class ShadowManga : KeiSource() {
             val chapter = SChapter.create().apply {
                 name = "Capítulo 1"
                 url = "ext/${oneshot.smId}/${oneshot.chapterId}"
-                date_upload = 0L
+                dateUpload = 0L
             }
             return SMangaUpdate(oneshot.toSMangaDetails(), listOf(chapter))
         }

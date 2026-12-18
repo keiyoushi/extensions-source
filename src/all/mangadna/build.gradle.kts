@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "MangaDNA"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "yiimadara"
 
     listOf("en", "all").forEach {

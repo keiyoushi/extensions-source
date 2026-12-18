@@ -2,37 +2,44 @@ package eu.kanade.tachiyomi.multisrc.hwalumi
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.nodes.Document
-import java.time.Instant
-import java.time.ZoneId
-import java.time.ZonedDateTime
-import java.time.temporal.ChronoUnit
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 abstract class Hwalumi : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
-        val document = client.get("$baseUrl/all-series?sort=popular&lang=id&page=$page", Fetch.DOCUMENT).asJsoup()
-        return parseMangaList(document, page)
-    }
+    override suspend fun getPopularMangaList(page: Int): MangasPage = allSeries("popular", page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
-        val document = client.get("$baseUrl/all-series?sort=latest&lang=id&page=$page", Fetch.DOCUMENT).asJsoup()
-        return parseMangaList(document, page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = allSeries("latest", page)
+
+    private suspend fun allSeries(sort: String, page: Int): MangasPage {
+        val url = "$baseUrl/all-series".toHttpUrl().newBuilder()
+            .addQueryParameter("sort", sort)
+            .addQueryParameter("lang", "id")
+            .addQueryParameter("page", page.toString())
+            .build()
+        return parseMangaList(client.get(url, Fetch.DOCUMENT).asJsoup(), page)
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -59,14 +66,13 @@ abstract class Hwalumi : KeiSource() {
         // skip the hidden honeypot entry the site injects into every listing
         val mangas = document.select("a[href^=\"/comic/\"]:has(img:not([src*=\"flagcdn\"])):not([aria-hidden=true] a)").mapNotNull { element ->
             val img = element.selectFirst("img") ?: return@mapNotNull null
-            val title = img.attr("alt").takeIf { it.isNotBlank() } ?: element.text().trim()
-            if (title.isBlank()) return@mapNotNull null
+            val title = img.attrOrNull("alt") ?: element.textOrNull() ?: return@mapNotNull null
 
-            SManga.create().apply {
-                this.title = title
-                thumbnail_url = img.attr("abs:src")
-                url = mangaSlug(element.attr("abs:href"))
-            }
+            SManga(
+                url = mangaSlug(element.attr("abs:href")),
+                title = title,
+                thumbnailUrl = img.attrOrNull("abs:src"),
+            )
         }.distinctBy { it.url }
 
         val hasNextPage = document.select("a[href*=\"page=${page + 1}\"]").isNotEmpty()
@@ -76,8 +82,8 @@ abstract class Hwalumi : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.firstOrNull() !in listOf("comic", "komik")) return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
-        return fetchMangaUpdate(
-            SManga.create().apply { this.url = slug },
+        return getMangaUpdate(
+            SManga(url = slug, title = slug),
             emptyList(),
             fetchDetails = true,
             fetchChapters = true,
@@ -90,50 +96,54 @@ abstract class Hwalumi : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = mangaUrl(manga.url)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = client.get(mangaUrl(manga.url), Fetch.DOCUMENT).asJsoup()
+        val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return SMangaUpdate(parseMangaDetails(manga, document), parseChapterList(document))
     }
 
-    private fun parseMangaDetails(manga: SManga, document: Document): SManga = SManga.create().apply {
-        url = manga.url
-        title = document.selectFirst("h1")?.text()?.trim() ?: manga.title
-        thumbnail_url = document.selectFirst("aside img[src*=\"/cover\"]")?.attr("abs:src") ?: manga.thumbnail_url
-        description = run {
-            val encoded = document.selectFirst("div[data-sr]")?.attr("data-sr")?.takeIf { it.isNotBlank() }
-            encoded?.let(::decodeBase64) ?: document.selectFirst("p.text-sm")?.text()?.trim()?.takeIf { it.isNotBlank() }
-        }
-        author = document.selectFirst("div:has(> span:containsOwn(Author)) > span:last-child")?.text()?.takeUnless { it.equals("Updating", true) }
-        artist = document.selectFirst("div:has(> span:containsOwn(Artist)) > span:last-child")?.text()?.takeUnless { it.equals("Updating", true) }
-        genre = document.select("a[href*=\"genre=\"]")
-            .map { it.text().trim() }
-            .filter { it.isNotBlank() }
-            .distinct()
-            .joinToString(", ")
-        status = when (document.selectFirst("div:has(> div:containsOwn(Status)) > div:last-child")?.text()?.trim()?.lowercase()) {
-            "completed", "tamat" -> SManga.COMPLETED
-            "ongoing", "berjalan" -> SManga.ONGOING
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
-        }
-    }
+    private fun parseMangaDetails(manga: SManga, document: Document): SManga = SManga(
+        url = manga.url,
+        title = document.selectFirst("h1")?.textOrNull() ?: manga.title,
+        thumbnailUrl = document.selectFirst("aside img[src*=\"/cover\"]")?.attr("abs:src") ?: manga.thumbnailUrl,
+        author = sidebarField(document, "Author"),
+        artist = sidebarField(document, "Artist"),
+        status = when (document.selectFirst("div:has(> div:containsOwn(Status)) > div:last-child")?.text()?.lowercase()) {
+            "completed", "tamat" -> SManga.Status.COMPLETED
+            "ongoing", "berjalan" -> SManga.Status.ONGOING
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
+        },
+        description = MarkdownDescription.Builder()
+            .description(
+                document.selectFirst("div[data-sr]")?.attrOrNull("data-sr")?.let(::decodeBase64)
+                    ?: document.selectFirst("p.text-sm")?.text(),
+            )
+            .field("Tahun", sidebarField(document, "Tahun"))
+            .build(),
+        genres = document.select("a[href*=\"genre=\"]")
+            .mapNotNull { it.textOrNull() }
+            .distinct(),
+    )
+
+    private fun sidebarField(document: Document, label: String): String? = document.selectFirst("div:has(> span:containsOwn($label)) > span:last-child")
+        ?.textOrNull()
+        ?.takeUnless { it.equals("Updating", true) }
 
     private fun parseChapterList(document: Document): List<SChapter> = document.select("a[href*=\"/read/\"][data-chapter]").map { element ->
-        SChapter.create().apply {
-            setUrlWithoutDomain(element.attr("abs:href"))
-            name = element.selectFirst("span.text-sm, span[class*=\"font-semibold\"]")?.text()?.trim() ?: element.text().trim()
-            chapter_number = element.attr("data-chapter").trim().toFloatOrNull() ?: -1f
-            val dateStr = element.selectFirst("span.tabular-nums, span[class*=\"tabular-nums\"]")?.text()?.trim()
-            date_upload = parseRelativeDate(dateStr)
-        }
+        SChapter(
+            url = element.absUrl("href").toHttpUrl().encodedPath,
+            name = element.selectFirst("> div")!!.text(),
+            // The view count span carries a title, the date span doesn't
+            dateUpload = parseRelativeDate(element.selectFirst("span.tabular-nums:not([title])")?.text()),
+        )
     }
 
-    override suspend fun getPageList(chapter: SChapter): List<Page> = documentImages(client.get(baseUrl + chapter.url, Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPageList(chapter: SChapter): List<Page> = documentImages(client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup())
 
     private fun documentImages(document: Document): List<Page> = document.select("img[alt^=\"Page \"]")
         .map { it.attr("abs:src") }
@@ -141,34 +151,26 @@ abstract class Hwalumi : KeiSource() {
         .mapIndexed { index, imageUrl -> Page(index, imageUrl = imageUrl) }
 
     private fun decodeBase64(encoded: String): String? = try {
-        val padded = encoded.trim().let { value ->
-            val remainder = value.length % 4
-            if (remainder == 0) value else value + "=".repeat(4 - remainder)
-        }
-        String(Base64.decode(padded, Base64.DEFAULT), Charsets.UTF_8).trim().takeIf { it.isNotBlank() }
+        Base64.decode(encoded, Base64.DEFAULT).decodeToString().trim().takeIf { it.isNotBlank() }
     } catch (_: IllegalArgumentException) {
         null
     }
 
     private fun parseRelativeDate(dateStr: String?): Long {
         if (dateStr.isNullOrBlank()) return 0L
-        val trimmed = dateStr.lowercase().trim()
-        if (trimmed == "baru saja") return System.currentTimeMillis()
-
-        val number = Regex("\\d+").find(trimmed)?.value?.toLongOrNull() ?: return 0L
-        val nowInstant = Instant.now()
-        val nowZoned = ZonedDateTime.now(ZoneId.systemDefault())
-
-        return when {
-            "detik" in trimmed -> nowInstant.minus(number, ChronoUnit.SECONDS).toEpochMilli()
-            "menit" in trimmed -> nowInstant.minus(number, ChronoUnit.MINUTES).toEpochMilli()
-            "jam" in trimmed -> nowInstant.minus(number, ChronoUnit.HOURS).toEpochMilli()
-            "hari" in trimmed -> nowInstant.minus(number, ChronoUnit.DAYS).toEpochMilli()
-            "minggu" in trimmed -> nowInstant.minus(number * 7, ChronoUnit.DAYS).toEpochMilli()
-            "bulan" in trimmed -> nowZoned.minusMonths(number).toInstant().toEpochMilli()
-            "tahun" in trimmed -> nowZoned.minusYears(number).toInstant().toEpochMilli()
-            else -> 0L
+        val text = dateStr.lowercase()
+        val number = NUMBER_REGEX.find(text)?.value?.toLongOrNull() ?: return 0L
+        val ago = when {
+            "detik" in text -> number.seconds
+            "menit" in text -> number.minutes
+            "jam" in text -> number.hours
+            "hari" in text -> number.days
+            "minggu" in text -> (number * 7).days
+            "bulan" in text -> (number * 30).days
+            "tahun" in text -> (number * 365).days
+            else -> return 0L
         }
+        return (Clock.System.now() - ago).toEpochMilliseconds()
     }
 
     override val supportsFilterFetching get() = true
@@ -176,9 +178,9 @@ abstract class Hwalumi : KeiSource() {
     override suspend fun fetchFilterData(): JsonElement {
         val document = client.get("$baseUrl/browse", Fetch.DOCUMENT).asJsoup()
         val genres = document.select("label[data-bf-genre-name] input.bf-genre-cb[value]").mapNotNull { input ->
-            val value = input.attr("value").trim()
-            val name = input.parent()?.selectFirst("span.truncate")?.text()?.trim() ?: return@mapNotNull null
-            if (value.isBlank() || name.isBlank()) null else mapOf("name" to name, "value" to value)
+            val value = input.attrOrNull("value") ?: return@mapNotNull null
+            val name = input.parent()?.selectFirst("span.truncate")?.textOrNull() ?: return@mapNotNull null
+            mapOf("name" to name, "value" to value)
         }.distinctBy { it["value"] }
         if (genres.isEmpty()) throw Exception("Failed to fetch genres")
         return mapOf("genres" to genres).toJsonElement()
@@ -197,5 +199,9 @@ abstract class Hwalumi : KeiSource() {
             TypeFilter(),
             *listOfNotNull(genres?.takeIf { it.isNotEmpty() }?.let(::GenreListFilter)).toTypedArray(),
         )
+    }
+
+    companion object {
+        private val NUMBER_REGEX = Regex("""\d+""")
     }
 }

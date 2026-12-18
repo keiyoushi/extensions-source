@@ -4,16 +4,16 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -41,7 +41,7 @@ abstract class NexusToons :
 
     // ==================== Popular ==========================
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(
         page,
         "",
         FilterList(
@@ -51,13 +51,13 @@ abstract class NexusToons :
 
     // ==================== Latest ==========================
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
     // ==================== Search ==========================
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.pathSegments.count(String::isNotBlank) < 2) return null
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             SManga.create().apply { this.url = url.encodedPath },
             emptyList(),
             true,
@@ -147,7 +147,7 @@ abstract class NexusToons :
 
     override val supportRelatedMangasBySearch = true
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

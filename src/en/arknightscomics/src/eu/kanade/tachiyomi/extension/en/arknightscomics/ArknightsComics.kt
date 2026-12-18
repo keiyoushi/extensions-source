@@ -1,18 +1,16 @@
 package eu.kanade.tachiyomi.extension.en.arknightscomics
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
@@ -23,9 +21,9 @@ abstract class ArknightsComics : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(fetchComics().map { it.toSManga() }, false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(fetchComics().map { it.toSManga() }, false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val comics = fetchComics().filter { it.name.contains(query, ignoreCase = true) }
@@ -38,22 +36,24 @@ abstract class ArknightsComics : KeiSource() {
         return fetchComics().firstOrNull { it.name == name }?.toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val name = comicName(manga.url)
-        val details = if (fetchDetails) async { fetchComics().first { it.name == name }.toSManga() } else null
-        val chapterList = if (fetchChapters) {
-            // row order differs between comics, so sort by the chapter number instead
-            async { fetchChapters(name).map { it.toSChapter() }.sortedByDescending { it.chapter_number } }
-        } else {
-            null
-        }
-
-        SMangaUpdate(details?.await() ?: manga, chapterList?.await() ?: chapters)
+        return SMangaUpdate(
+            manga = { if (fetchDetails) fetchComics().first { it.name == name }.toSManga() else manga },
+            chapters = {
+                if (fetchChapters) {
+                    // row order differs between comics, so sort by the chapter number instead
+                    fetchChapters(name).map { it.toSChapter() }.sortedByDescending { it.chapterNumber }
+                } else {
+                    chapters
+                }
+            },
+        )
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {

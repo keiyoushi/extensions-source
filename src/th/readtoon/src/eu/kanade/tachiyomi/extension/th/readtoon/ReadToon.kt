@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.th.readtoon
 
 import android.util.Base64
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.aesCbc
 import keiyoushi.utils.aesEncrypt
 import keiyoushi.utils.asJsoup
@@ -32,12 +32,12 @@ import kotlin.time.Clock
 @Source
 abstract class ReadToon : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val query = StatsQuery("views", START_DATE, Clock.System.now().toString(), "desc", page, PAGE_SIZE, CONTENT_TYPE)
         return trpcGet<ContentListDto>("contentStats.getStats", TrpcInput(query, DATE_META).toJsonString()).toMangasPage()
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = trpcGet<ContentListDto>("content.list", TrpcInput(ListQuery("", "chapterAt", "desc", page, PAGE_SIZE, CONTENT_TYPE)).toJsonString()).toMangasPage()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = trpcGet<ContentListDto>("content.list", TrpcInput(ListQuery("", "chapterAt", "desc", page, PAGE_SIZE, CONTENT_TYPE)).toJsonString()).toMangasPage()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstanceOrNull<SortFilter>()
@@ -68,7 +68,7 @@ abstract class ReadToon : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/content/${chapter.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

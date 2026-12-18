@@ -22,6 +22,7 @@ class LibraryPlugin : Plugin<Project> {
 
             alias(kei.plugins.android.base)
             alias(kei.plugins.spotless)
+            alias(kei.plugins.docs)
         }
 
         val namespace = "keiyoushi.lib.${project.name}"
@@ -56,12 +57,12 @@ class LibraryPlugin : Plugin<Project> {
 
         dependencies {
             compileOnly(libs.bundles.common)
-            compileOnly(libs.tachiyomi.lib.v16)
+            compileOnly(project(":stub"))
             implementation(project(":core"))
             lintChecks(project(":lint-rules"))
 
             testImplementation(libs.bundles.common)
-            testImplementation(libs.tachiyomi.lib.v16)
+            testImplementation(project(":stub"))
             testImplementation(libs.junit)
         }
     }

@@ -1,7 +1,8 @@
 package eu.kanade.tachiyomi.extension.zh.xipimanhua
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -10,8 +11,8 @@ import kotlin.time.Instant
 
 @Serializable
 class ApiResponse<T>(
-    val message: String? = null,
-    val data: T? = null,
+    val message: String?,
+    val data: T?,
 )
 
 @Serializable
@@ -25,7 +26,7 @@ class MangaListDto(
 class MangaListItemDto(
     private val mid: String,
     private val title: String,
-    @SerialName("vertical_image_url") private val cover: String? = null,
+    @SerialName("vertical_image_url") private val cover: String?,
 ) {
     fun toSManga() = mangaOf(mid, title, cover)
 }
@@ -41,41 +42,48 @@ class SearchDto(
 class SearchItemDto(
     private val id: String,
     private val title: String,
-    @SerialName("vertical_image_url") private val cover: String? = null,
+    @SerialName("vertical_image_url") private val cover: String?,
 ) {
     fun toSManga() = mangaOf(id, title, cover)
 }
 
 // Listings give the works path ("<mid>-<slug>"); only the mid identifies the series
-private fun mangaOf(worksPath: String, title: String, cover: String?) = SManga.create().apply {
-    url = worksPath.substringBefore('-')
-    this.title = title.trim()
-    thumbnail_url = cover?.let { COVER_URL + it }
-}
+private fun mangaOf(worksPath: String, title: String, cover: String?) = SManga(
+    url = worksPath.substringBefore('-'),
+    title = title.trim(),
+    thumbnailUrl = cover?.let { COVER_URL + it },
+)
 
 @Serializable
 class MangaDto(
     private val title: String,
-    private val description: String? = null,
+    private val description: String?,
     private val authors: List<NameDto> = emptyList(),
     private val categories: List<NameDto> = emptyList(),
     private val genres: List<NameDto> = emptyList(),
-    private val status: String? = null,
-    @SerialName("vertical_image_url") private val cover: String? = null,
+    private val tags: List<NameDto> = emptyList(),
+    @SerialName("alt_titles") private val altTitles: List<String> = emptyList(),
+    private val status: String?,
+    @SerialName("vertical_image_url") private val cover: String?,
 ) {
-    fun toSManga() = SManga.create().apply {
-        title = this@MangaDto.title.trim()
-        description = this@MangaDto.description
-        author = authors.joinToString { it.name.trim() }.ifEmpty { null }
-        genre = (categories + genres).joinToString { it.name.trim() }.ifEmpty { null }
-        status = when (this@MangaDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
-        }
-        thumbnail_url = cover?.let { COVER_URL + it }
-    }
+    fun toSManga(mid: String) = SManga(
+        url = mid,
+        title = title.trim(),
+        description = MarkdownDescription.Builder()
+            .description(description)
+            .altTitles(altTitles.filter { it.trim() != title.trim() }, "別名")
+            .build(),
+        author = authors.joinToString { it.name.trim() }.ifEmpty { null },
+        genres = (categories + genres + tags).map { it.name.trim() }.distinct(),
+        status = when (status) {
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
+        },
+        thumbnailUrl = cover?.let { COVER_URL + it },
+        initialized = true,
+    )
 }
 
 @Serializable
@@ -91,13 +99,47 @@ class ChapterListDto(
 class ChapterDto(
     private val hid: String,
     private val title: String,
-    @SerialName("updated_at") private val updatedAt: String? = null,
+    @SerialName("updated_at") private val updatedAt: String?,
 ) {
-    fun toSChapter() = SChapter.create().apply {
-        url = hid
-        name = title
-        date_upload = Instant.tryParse(updatedAt)
+    fun toSChapter() = SChapter(
+        url = hid,
+        name = title,
+        chapterNumber = (SUFFIX_REGEX.find(title) ?: PREFIX_REGEX.find(title) ?: CHINESE_REGEX.find(title))
+            ?.groupValues?.get(1)?.let(::parseNumber) ?: -1f,
+        dateUpload = Instant.tryParse(updatedAt),
+    )
+}
+
+// Bare Chinese numerals are the last resort, since words like "一些" would otherwise read as 1
+private const val CHINESE = """[零〇一二两兩三四五六七八九十百千]"""
+private const val NUMBER = """\d+(?:\.\d+)?|$CHINESE+"""
+private val SUFFIX_REGEX = Regex("""($NUMBER)\s*[话話章回集]""")
+private val PREFIX_REGEX = Regex("""第\s*($NUMBER)""")
+private val CHINESE_REGEX = Regex("""^(?=\[?($CHINESE++))(?:(?:\[$CHINESE++\])|(?:$CHINESE++(?=\s|$|[:：.．。])))""")
+
+private const val CHINESE_DIGITS = "零一二三四五六七八九"
+private val CHINESE_UNITS = mapOf('十' to 10, '百' to 100, '千' to 1000)
+
+private fun parseNumber(text: String): Float {
+    text.toFloatOrNull()?.let { return it }
+    val normalized = text.replace('〇', '零').replace('两', '二').replace('兩', '二')
+    // No units (e.g. 二〇二四) reads digit by digit
+    if (normalized.none { it in CHINESE_UNITS }) {
+        return normalized.map { CHINESE_DIGITS.indexOf(it) }.joinToString("").toFloat()
     }
+    var total = 0
+    var digit = 0
+    for (c in normalized) {
+        val unit = CHINESE_UNITS[c]
+        if (unit == null) {
+            digit = CHINESE_DIGITS.indexOf(c)
+        } else {
+            // A bare 十 means 10
+            total += (if (digit == 0 && unit == 10) 1 else digit) * unit
+            digit = 0
+        }
+    }
+    return (total + digit).toFloat()
 }
 
 @Serializable

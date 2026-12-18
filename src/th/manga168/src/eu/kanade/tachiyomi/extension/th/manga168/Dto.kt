@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.th.manga168
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
@@ -32,13 +32,16 @@ class ApiMangaDto(
     fun toSManga() = SManga.create().apply {
         url = "/manga/$slug"
         title = this@ApiMangaDto.title
-        thumbnail_url = coverImage?.ifEmpty { null }
+        thumbnailUrl = coverImage?.ifEmpty { null }
     }
 }
 
+// v=2 answers with `p`: base64, XOR-ed with "mf7:<mangaId>:<number>", wrapping a JSON
+// array of URLs. The site's reader still accepts a plain `data` list, so do we.
 @Serializable
 class ImagesDto(
-    val data: List<String> = emptyList(),
+    val data: List<String>? = null,
+    val p: String? = null,
 )
 
 // --- Next.js page data (/manga catalog for search, /manga/$slug details) ---
@@ -65,7 +68,7 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         url = "/manga/$slug"
         title = this@SeriesDto.title
-        thumbnail_url = coverImage?.ifEmpty { null }
+        thumbnailUrl = coverImage?.ifEmpty { null }
     }
 }
 

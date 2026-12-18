@@ -6,20 +6,19 @@ import android.widget.Toast
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.network.HttpException
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
@@ -31,6 +30,7 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Request
 import okhttp3.Response
 import okhttp3.internal.closeQuietly
 import okio.IOException
@@ -46,10 +46,10 @@ import java.util.Locale
 abstract class MangaTaro : KeiSource() {
 
     // ========================= Popular =========================
-    override suspend fun getPopularManga(page: Int) = browseManga(page, "", SortFilter.popular)
+    override suspend fun getPopularMangaList(page: Int) = browseManga(page, "", SortFilter.popular)
 
     // ========================== Latest =========================
-    override suspend fun getLatestUpdates(page: Int) = browseManga(page, "", SortFilter.latest)
+    override suspend fun getLatestMangaList(page: Int) = browseManga(page, "", SortFilter.latest)
 
     // ========================== Search =========================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = if (
@@ -74,12 +74,12 @@ abstract class MangaTaro : KeiSource() {
                 SManga.create().apply {
                     url = MangaUrl(it.id.toString(), it.slug).toJsonString()
                     title = it.title.unescapeHtml()
-                    thumbnail_url = it.thumbnail
+                    thumbnailUrl = it.thumbnail
                     description = it.description.unescapeHtml()
                     status = when (it.status) {
-                        "Ongoing" -> SManga.ONGOING
-                        "Completed" -> SManga.COMPLETED
-                        else -> SManga.UNKNOWN
+                        "Ongoing" -> SManga.Status.ONGOING
+                        "Completed" -> SManga.Status.COMPLETED
+                        else -> SManga.Status.UNKNOWN
                     }
                 }
             }
@@ -124,12 +124,12 @@ abstract class MangaTaro : KeiSource() {
     protected fun browseMangaToSManga(manga: BrowseManga) = SManga.create().apply {
         url = MangaUrl(id = manga.id, slug = manga.url.toSlug()).toJsonString()
         title = manga.title.unescapeHtml()
-        thumbnail_url = manga.cover
+        thumbnailUrl = manga.cover
         description = manga.description.unescapeHtml()
         status = when (manga.status) {
-            "Ongoing" -> SManga.ONGOING
-            "Completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "Ongoing" -> SManga.Status.ONGOING
+            "Completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -145,9 +145,9 @@ abstract class MangaTaro : KeiSource() {
             text == "ongoing" || text == "completed"
         }
         val status = when (statusElement?.text()?.lowercase()) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
         if (document.select(".capitalize").any { it.text().contains("Novel") }) {
@@ -172,7 +172,7 @@ abstract class MangaTaro : KeiSource() {
     )
 
     // ========================= Details =========================
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -182,7 +182,7 @@ abstract class MangaTaro : KeiSource() {
         chapters = { if (fetchChapters) fetchChapterList(manga) else chapters },
     )
 
-    private suspend fun fetchMangaDetails(id: String, status: Int): SManga {
+    private suspend fun fetchMangaDetails(id: String, status: SManga.Status): SManga {
         val url = baseUrl.toHttpUrl().newBuilder().apply {
             addPathSegments("wp-json/wp/v2/manga")
             addPathSegment(id)
@@ -195,15 +195,15 @@ abstract class MangaTaro : KeiSource() {
             this.url = MangaUrl(data.id.toString(), data.slug).toJsonString()
             title = data.title.rendered.unescapeHtml()
             description = Jsoup.parseBodyFragment(data.content.rendered).wholeText().unescapeHtml()
-            genre = buildSet {
+            genres = buildSet {
                 addAll(data.embedded.getTerms("post_tag"))
                 if (listOf("Manhwa", "Manhua", "Manga").none { this.contains(it) }) {
                     add(data.type)
                 }
-            }.joinToString()
+            }.toList()
             author = data.embedded.getTerms("manga_author").joinToString()
             this.status = status
-            thumbnail_url = data.embedded.featuredMedia.firstOrNull()?.url
+            thumbnailUrl = data.embedded.featuredMedia.firstOrNull()?.url
             initialized = true
         }
     }
@@ -283,16 +283,16 @@ abstract class MangaTaro : KeiSource() {
                 }
                 it.groupName.let { group ->
                     if (group !in placeholders) {
-                        scanlator = group
+                        scanlators = listOfNotNull(group)
                         hasScanlator = true
                     }
                 }
-                date_upload = it.date.parseRelativeDate()
+                dateUpload = it.date.parseRelativeDate()
             }
         }
 
         if (hasScanlator) {
-            chapters.onEach { it.scanlator = it.scanlator ?: "\u200B" } // Insert zero-width space
+            chapters.onEach { it.scanlators = it.scanlators.ifEmpty { listOf("\u200B") } } // Insert zero-width space
         }
 
         return chapters
@@ -351,8 +351,10 @@ abstract class MangaTaro : KeiSource() {
     private fun countViews(postId: String) {
         val payload = mapOf("post_id" to postId).toJsonRequestBody()
         val url = "$baseUrl/wp-json/pviews/v1/increment/"
-        val request = POST(url, headers, payload)
-            .newBuilder()
+        val request = Request.Builder()
+            .url(url)
+            .headers(headers)
+            .post(payload)
             .fetch(Fetch.XHR)
             .build()
 
@@ -403,7 +405,7 @@ abstract class MangaTaroGroup :
 
     val groupsMapped: List<Long> by lazy { (groups + userGroups).distinct() }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         if (libraryCached.isNotEmpty()) return MangasPage(libraryCached, hasNextPage = false)
 
         return client.get("$baseUrl/auth/groups/${groupsMapped[page - 1]}/titles?page=$page", Fetch.XHR)
@@ -415,7 +417,7 @@ abstract class MangaTaroGroup :
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (libraryCached.isEmpty()) {
             do {
-                val mangasPage = getPopularManga(page)
+                val mangasPage = getPopularMangaList(page)
                 libraryCached += mangasPage.mangas
             } while (mangasPage.hasNextPage)
         }

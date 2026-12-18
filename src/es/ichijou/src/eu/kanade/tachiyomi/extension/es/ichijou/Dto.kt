@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.ichijou
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -42,12 +42,12 @@ class WorkCard(
         url = id.toString()
         memo = buildJsonObject { put("slug", slug) }
         title = this@WorkCard.title
-        thumbnail_url = (
+        thumbnailUrl = (
             workImages.firstOrNull { it.imageType.code == "card" && it.imageUrl.isNotBlank() }
                 ?: workImages.firstOrNull { it.imageType.code == "cover" && it.imageUrl.isNotBlank() }
             )?.imageUrl
         description = synopsis
-        genre = (listOf(type.name) + workGenres.map { it.genre.name } + workContentWarnings.map { it.contentWarning.name }).distinct().joinToString()
+        genres = (listOf(type.name) + workGenres.map { it.genre.name } + workContentWarnings.map { it.contentWarning.name }).distinct()
         status = publicationStatus.toStatus()
     }
 }
@@ -79,12 +79,12 @@ class WorkDetails(
         url = id.toString()
         memo = buildJsonObject { put("slug", slug) }
         title = this@WorkDetails.title
-        thumbnail_url = (
+        thumbnailUrl = (
             workImages.firstOrNull { it.imageTypeCode == "card" && it.imageUrl.isNotBlank() }
                 ?: workImages.firstOrNull { it.imageTypeCode == "cover" && it.imageUrl.isNotBlank() }
             )?.imageUrl
         status = publicationStatus.toStatus()
-        genre = (listOf(type.name) + genres.map { it.name } + workContentWarnings.map { it.name }).distinct().joinToString()
+        this.genres = (listOf(type.name) + genres.map { it.name } + workContentWarnings.map { it.name }).distinct()
         description = MarkdownDescription.Builder()
             .info(type.name)
             .description(synopsis)
@@ -96,9 +96,9 @@ class WorkDetails(
 }
 
 private fun NamedValue?.toStatus() = when (this?.code) {
-    "finalized" -> SManga.COMPLETED
-    "on-broadcast", "in-translation" -> SManga.ONGOING
-    else -> SManga.UNKNOWN
+    "finalized" -> SManga.Status.COMPLETED
+    "on-broadcast", "in-translation" -> SManga.Status.ONGOING
+    else -> SManga.Status.UNKNOWN
 }
 
 @Serializable
@@ -118,10 +118,10 @@ class Joint(val scan: Scan)
 
 @Serializable
 class WorkContent(private val chapters: List<Chapter>?, private val volumes: List<Volume>?) {
-    fun toChapters(workId: String, workSlug: String, scanlator: String): List<SChapter> = (
-        chapters.orEmpty().filter { it.needLectorImages }.sortedBy { it.orderIndex }.map { it.toSChapter(workId, workSlug, scanlator) } +
+    fun toChapters(workId: String, workSlug: String, scanlators: List<String>): List<SChapter> = (
+        chapters.orEmpty().filter { it.needLectorImages }.sortedBy { it.orderIndex }.map { it.toSChapter(workId, workSlug, scanlators) } +
             volumes.orEmpty().sortedBy { it.orderIndex }.flatMap { volume ->
-                volume.chapters.filter { it.needLectorImages }.sortedBy { it.orderIndex }.map { it.toSChapter(workId, workSlug, scanlator, volume.displayNumber) }
+                volume.chapters.filter { it.needLectorImages }.sortedBy { it.orderIndex }.map { it.toSChapter(workId, workSlug, scanlators, volume.displayNumber) }
             }
         ).distinctBy { it.url }.reversed()
 }
@@ -138,7 +138,7 @@ class Chapter(
     private val createdAt: String?,
     val needLectorImages: Boolean,
 ) {
-    fun toSChapter(workId: String, workSlug: String, group: String, volume: String? = null) = SChapter.create().apply {
+    fun toSChapter(workId: String, workSlug: String, groups: List<String>, volume: String? = null) = SChapter.create().apply {
         url = id.toString()
         memo = buildJsonObject {
             put("workId", workId)
@@ -146,9 +146,9 @@ class Chapter(
             put("slug", Normalizer.normalize(title.lowercase(), Normalizer.Form.NFD).replace(accents, "").replace(nonAlphanumeric, "-").trim('-'))
         }
         name = listOfNotNull(volume?.let { "Vol. $it" }, "Cap. $displayNumber", title).joinToString(" - ")
-        scanlator = group.takeIf { it.isNotBlank() }
-        date_upload = Instant.tryParse(createdAt)
-        chapter_number = displayNumber.toFloatOrNull() ?: -1f
+        scanlators = groups
+        dateUpload = Instant.tryParse(createdAt)
+        chapterNumber = displayNumber.toFloatOrNull() ?: -1f
     }
 
     companion object {

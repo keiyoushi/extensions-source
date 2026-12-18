@@ -7,21 +7,20 @@ import androidx.preference.ListPreference
 import androidx.preference.MultiSelectListPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
-import eu.kanade.tachiyomi.network.GET
-import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferences
@@ -163,9 +162,9 @@ abstract class MangaDot :
         )
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getViewAllPage("most-tracked", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getViewAllPage("most-tracked", page)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getViewAllPage("latest-updates", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getViewAllPage("latest-updates", page)
 
     // ============================== Search ===============================
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -331,7 +330,7 @@ abstract class MangaDot :
         }
 
         val tmpManga = SManga.create().apply { this.url = mangaUrl }
-        return fetchMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // ============================== Filters ==============================
@@ -473,7 +472,7 @@ abstract class MangaDot :
     // ============================== Details ==============================
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -491,7 +490,7 @@ abstract class MangaDot :
         chapters = { if (fetchChapters) fetchChapterListInternal(manga) else chapters },
     )
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = coroutineScope {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = coroutineScope {
         val url = "$baseUrl/manga/${manga.url}.data?_routes=pages/MangaDetailPage".toHttpUrl()
         val dataDeferred = async { client.get(url, Fetch.XHR).use { it.decodeRscAs<Data<RelatedData>>().data } }
         val followingReadsDeferred = async { fetchFollowingReads() }
@@ -537,10 +536,11 @@ abstract class MangaDot :
                             SChapter.create().apply {
                                 url = ChapterUrl(volume.id.toString(), volume.source, true).toJsonString()
                                 name = "Volume ${(volume.volume ?: 0f).toString().removeSuffix(".0")}"
-                                chapter_number = 0f
-                                scanlator = volume.groups.map { it.name }.takeIf { it.isNotEmpty() }?.joinToString(" • ")
-                                    ?: (volume.group ?: volume.scanlator)?.takeIf { it.isNotBlank() }
-                                date_upload = Instant.tryParse(volume.date?.replace(" ", "T"))
+                                chapterNumber = 0f
+                                scanlators = volume.groups.map { it.name }.ifEmpty {
+                                    listOfNotNull((volume.group ?: volume.scanlator)?.takeIf { it.isNotBlank() })
+                                }
+                                dateUpload = Instant.tryParse(volume.date?.replace(" ", "T"))
                             }
                         }
                 }
@@ -572,7 +572,7 @@ abstract class MangaDot :
             }
 
             val dedupedChapters = mutableListOf<SChapter>()
-            val grouped = allChapters.groupBy { it.chapter_number }
+            val grouped = allChapters.groupBy { it.chapterNumber }
 
             for ((chapterNum, chapterGroup) in grouped) {
                 if (chapterNum <= 0f || chapterGroup.size == 1) {
@@ -584,7 +584,7 @@ abstract class MangaDot :
 
                 for (pattern in fullPriorityPatterns) {
                     val match = chapterGroup.find { ch ->
-                        ch.scanlator?.lowercase()?.let { s -> pattern.containsMatchIn(s) } == true
+                        ch.scanlators.any { s -> pattern.containsMatchIn(s.lowercase()) }
                     }
                     if (match != null) {
                         selectedChapter = match
@@ -603,9 +603,9 @@ abstract class MangaDot :
             allChapters
         }
 
-        val hasScanlator = finalChapters.any { it.scanlator != null }
+        val hasScanlator = finalChapters.any { it.scanlators.isNotEmpty() }
         if (hasScanlator) {
-            finalChapters.forEach { it.scanlator = it.scanlator ?: "\u200B" }
+            finalChapters.forEach { it.scanlators = it.scanlators.ifEmpty { listOf("\u200B") } }
         }
 
         finalChapters
@@ -627,10 +627,11 @@ abstract class MangaDot :
                             if (!name.contains(number)) append("Chapter ", number, ": ")
                             append(name.trim())
                         }
-                        chapter_number = chapter.number ?: 0f
-                        scanlator = chapter.groups.map { it.name }.takeIf { it.isNotEmpty() }?.joinToString(" • ")
-                            ?: (chapter.group ?: chapter.scanlator)?.takeIf { it.isNotBlank() }
-                        date_upload = Instant.tryParse(chapter.date?.replace(" ", "T"))
+                        chapterNumber = chapter.number ?: 0f
+                        scanlators = chapter.groups.map { it.name }.ifEmpty {
+                            listOfNotNull((chapter.group ?: chapter.scanlator)?.takeIf { it.isNotBlank() })
+                        }
+                        dateUpload = Instant.tryParse(chapter.date?.replace(" ", "T"))
                     }
                 }
                 .asReversed()
@@ -679,7 +680,12 @@ abstract class MangaDot :
 
     private fun countViews(mangaId: Int) {
         val url = "$baseUrl/api/manga/$mangaId/view"
-        val request = POST(url, headers, FormBody.Builder().build()).newBuilder().fetch(Fetch.XHR).build()
+        val request = Request.Builder()
+            .url(url)
+            .headers(headers)
+            .post(FormBody.Builder().build())
+            .fetch(Fetch.XHR)
+            .build()
         client.newCall(request).enqueue(object : Callback {
             override fun onResponse(call: Call, response: Response) {
                 response.use {
@@ -697,7 +703,11 @@ abstract class MangaDot :
 
     override fun getImageRequest(page: Page): Request {
         val referer = page.url.substringBeforeLast("#")
-        return GET(page.imageUrl!!, headers.newBuilder().set("Referer", referer).build())
+        return Request.Builder()
+            .url(page.imageUrl!!)
+            .headers(headers.newBuilder().set("Referer", referer).build())
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .build()
     }
 
     // ============================ Preferences ============================
@@ -782,7 +792,7 @@ abstract class MangaDot :
 
     private fun isLoggedIn(): Boolean {
         val cookies = android.webkit.CookieManager.getInstance().getCookie(baseUrl) ?: return false
-        return cookies.contains("ory_kratos_session=")
+        return cookies.contains("__Secure-mangadot_session")
     }
 
     // ============================= Settings ==============================

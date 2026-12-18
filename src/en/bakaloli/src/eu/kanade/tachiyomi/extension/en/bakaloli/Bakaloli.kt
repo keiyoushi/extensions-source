@@ -1,10 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.bakaloli
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.cronet.cronet
 import keiyoushi.lib.webviewpatch.stripRequestedWith
@@ -12,7 +8,11 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.toJsonRequestBody
@@ -60,9 +60,9 @@ abstract class Bakaloli : KeiSource() {
     }
 
     // The whole site is one folder tree (an h5ai index): every series is a folder of the root
-    override suspend fun getPopularManga(page: Int) = MangasPage(series().map { it.toSManga(baseUrl) }, false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(series().map { it.toSManga(baseUrl) }, false)
 
-    override suspend fun getLatestUpdates(page: Int) = MangasPage(
+    override suspend fun getLatestMangaList(page: Int) = MangasPage(
         series().sortedByDescending { it.lastModified }.map { it.toSManga(baseUrl) },
         false,
     )
@@ -79,7 +79,7 @@ abstract class Bakaloli : KeiSource() {
     }
 
     // A series folder lists its chapter folders; a oneshot folder holds its pages itself
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -92,11 +92,11 @@ abstract class Bakaloli : KeiSource() {
             listOf(
                 folder.toSChapter(baseUrl).apply {
                     name = ONESHOT
-                    chapter_number = 1f
+                    chapterNumber = 1f
                 },
             )
         } else {
-            chapterFolders.map { it.toSChapter(baseUrl) }.sortedByDescending { it.chapter_number }
+            chapterFolders.map { it.toSChapter(baseUrl) }.sortedByDescending { it.chapterNumber }
         }
         return SMangaUpdate(folder.toSManga(baseUrl), chapterList)
     }

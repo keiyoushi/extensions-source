@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "MangaSpark"
-    versionCode = 8
+    versionCode = 9
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
     theme = "madara"
 
     source {

@@ -2,23 +2,21 @@ package eu.kanade.tachiyomi.extension.tr.hattorimanga
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
 import okhttp3.HttpUrl
@@ -32,13 +30,13 @@ abstract class HattoriManga : KeiSource() {
     override fun OkHttpClient.Builder.configureClient() = rateLimit(4)
 
     // Latest
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val dto = client.get("$baseUrl/latest-chapters?page=$page", Fetch.XHR).parseAs<HMLatestUpdateDto>()
 
         val mangas = dto.chapters.map { chapter ->
             SManga.create().apply {
                 title = chapter.manga.title
-                thumbnail_url = "$baseUrl/storage/${chapter.manga.thumbnail}"
+                thumbnailUrl = "$baseUrl/storage/${chapter.manga.thumbnail}"
                 url = "/manga/${chapter.manga.slug}"
             }
         }.distinctBy { it.url }
@@ -47,14 +45,14 @@ abstract class HattoriManga : KeiSource() {
     }
 
     // Popular
-    override suspend fun getPopularManga(page: Int) = parsePopular(client.get("$baseUrl/manga?page=$page", Fetch.DOCUMENT))
+    override suspend fun getPopularMangaList(page: Int) = parsePopular(client.get("$baseUrl/manga?page=$page", Fetch.DOCUMENT))
 
     private fun parsePopular(response: Response) = response.asJsoup().let {
         val mangas = it.select(".product-card.grow-box").map { it ->
             SManga.create().apply {
                 title = it.selectFirst("h5")!!.text()
-                thumbnail_url = it.selectFirst(".img-con")?.absUrl("data-setbg")
-                genre = it.select(".product-card-con ul li").joinToString { it.text() }
+                thumbnailUrl = it.selectFirst(".img-con")?.absUrl("data-setbg")
+                genres = it.select(".product-card-con ul li").map { it.text() }
                 val script = it.attr("onclick")
                 setUrlWithoutDomain(REGEX_MANGA_URL.find(script)!!.groups[1]!!.value)
             }
@@ -67,7 +65,7 @@ abstract class HattoriManga : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
         if (url.pathSegments.count(String::isNotBlank) < 2) return null
-        return fetchMangaUpdate(
+        return getMangaUpdate(
             SManga.create().apply { this.url = url.encodedPath },
             emptyList(),
             true,
@@ -79,7 +77,7 @@ abstract class HattoriManga : KeiSource() {
         getSearchMangas(query).parseAs<List<SearchManga>>().map {
             SManga.create().apply {
                 title = it.title
-                thumbnail_url = "$baseUrl/storage/${it.thumbnail}"
+                thumbnailUrl = "$baseUrl/storage/${it.thumbnail}"
                 url = "/manga/${it.slug}"
             }
         }.let {
@@ -102,40 +100,37 @@ abstract class HattoriManga : KeiSource() {
     }
 
     // Details + Chapters
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ) = coroutineScope {
-        SMangaUpdate(
-            async { if (fetchDetails) getDetails(manga) else manga }.await(),
-            async { if (fetchChapters) getChapterList(manga) else chapters }.await(),
-        )
-    }
+    ): SMangaUpdate = SMangaUpdate(
+        manga = { if (fetchDetails) getDetails(manga) else manga },
+        chapters = { if (fetchChapters) getChapterList(manga) else chapters },
+    )
 
     private suspend fun getDetails(manga: SManga) = SManga.create().apply {
         val doc = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         with(doc) {
             title = selectFirst("h3")!!.text()
-            thumbnail_url = selectFirst(".set-bg")?.absUrl("data-setbg")
+            thumbnailUrl = selectFirst(".set-bg")?.absUrl("data-setbg")
             description = selectFirst(".anime-details-text p")?.text()
             author = selectFirst(".anime-details-widget li:has(span:contains(Yazar))")?.ownText()
             artist = selectFirst(".anime-details-widget li:has(span:contains(Çizer))")?.ownText()
 
             selectFirst(".anime-details-widget li:has(span:contains(Durum))")?.ownText()?.let {
                 status = when (it.lowercase()) {
-                    "devam ediyor" -> SManga.ONGOING
-                    "tamamlandı" -> SManga.COMPLETED
-                    else -> SManga.UNKNOWN
+                    "devam ediyor" -> SManga.Status.ONGOING
+                    "tamamlandı" -> SManga.Status.COMPLETED
+                    else -> SManga.Status.UNKNOWN
                 }
             }
 
-            genre = selectFirst(".anime-details-widget li:has(span:contains(Etiketler))")
+            genres = selectFirst(".anime-details-widget li:has(span:contains(Etiketler))")
                 ?.ownText()
                 ?.split(",")
-                ?.map { it.trim() }
-                ?.joinToString()
+                ?.map { it.trim() }.orEmpty()
             setUrlWithoutDomain(location())
         }
     }
@@ -154,7 +149,7 @@ abstract class HattoriManga : KeiSource() {
             chapters += dto.chapters.map {
                 SChapter.create().apply {
                     name = it.title
-                    date_upload = dateFormat.tryParseDate(it.date)
+                    dateUpload = dateFormat.tryParseDate(it.date)
                     url = "${manga.url}/${it.chapterSlug}"
                 }
             }

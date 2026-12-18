@@ -4,10 +4,6 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.textinterceptor.TextInterceptor
 import keiyoushi.lib.textinterceptor.TextInterceptorHelper
@@ -15,7 +11,11 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import okhttp3.HttpUrl
@@ -33,9 +33,9 @@ abstract class FairiesVsTentacles :
 
     override fun getHomeUrl() = "$baseUrl/fvt/latest/"
 
-    override suspend fun getPopularManga(page: Int) = MangasPage(entries(), false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(entries(), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val mangas = entries().filter { it.title.contains(query, ignoreCase = true) }
@@ -51,7 +51,7 @@ abstract class FairiesVsTentacles :
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -101,8 +101,8 @@ abstract class FairiesVsTentacles :
         author = "Eldrik"
         artist = author
         description = "A silly comic about sexy fairies and naughty tentacles by eldrik aethervial."
-        status = SManga.ONGOING
-        thumbnail_url = "$baseUrl/fvt/wp-content/uploads/page-00.jpg"
+        status = SManga.Status.ONGOING
+        thumbnailUrl = "$baseUrl/fvt/wp-content/uploads/page-00.jpg"
     }
 
     private fun questions() = SManga.create().apply {
@@ -111,8 +111,8 @@ abstract class FairiesVsTentacles :
         author = "Eldrik"
         artist = author
         description = "Readers' questions to the characters of Fairies vs Tentacles."
-        status = SManga.ONGOING
-        thumbnail_url = "$baseUrl/fvt/wp-content/uploads/question-1.jpg"
+        status = SManga.Status.ONGOING
+        thumbnailUrl = "$baseUrl/fvt/wp-content/uploads/question-1.jpg"
     }
 
     companion object {

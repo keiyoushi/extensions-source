@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.manhwax
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
@@ -22,9 +22,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 @Source
 abstract class ManhwaX : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getMangaList(page, sort = "popular")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getMangaList(page, sort = "popular")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getMangaList(page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getMangaList(page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = getMangaList(
         page,
@@ -37,10 +37,10 @@ abstract class ManhwaX : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.first() != "webtoon") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf(String::isNotEmpty) ?: return null
         val manga = SManga.create().apply { this.url = "/webtoon/$slug" }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -51,7 +51,7 @@ abstract class ManhwaX : KeiSource() {
             url = manga.url
             // Series pages put "18+ " before every title
             title = document.selectFirst("h1.wt-title")!!.text().removePrefix("18+ ")
-            thumbnail_url = document.selectFirst(".wt-cover img")?.absUrl("src")
+            thumbnailUrl = document.selectFirst(".wt-cover img")?.absUrl("src")
             description = MarkdownDescription.Builder()
                 .description(document.selectFirst("p.wt-desc"))
                 .build()
@@ -109,7 +109,7 @@ abstract class ManhwaX : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(card.absUrl("href"))
                 title = card.selectFirst(".hx-title")!!.text()
-                thumbnail_url = card.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = card.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, document.selectFirst("a[rel=next]") != null)

@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "Yuri on Air"
-    versionCode = 6
+    versionCode = 7
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "madara"
 
     source {
@@ -16,4 +15,8 @@ keiyoushi {
         baseUrl = "https://yurionair.top"
         id = 4476506734614164770L
     }
+}
+
+dependencies {
+    implementation(project(":lib:cronet"))
 }

@@ -5,22 +5,23 @@ plugins {
 }
 
 keiyoushi {
-    name = "INKRUSH"
-    versionCode = 2
+    name = "Inkwell"
+    versionCode = 3
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "en"
-        baseUrl = "https://inkrush.site"
+        baseUrl = "https://inkwelt.xyz"
     }
 
     source {
         lang = "id"
-        baseUrl = "https://inkrush.site"
+        baseUrl = "https://inkwelt.xyz"
     }
 
     deeplink {
-        path("/comics/..*")
+        path("/title/..*")
+        path("/read/..*")
+        path("/author")
     }
 }

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.es.lectorxd
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -25,6 +25,6 @@ class ChapterDto(
     fun toSChapter(mangaType: String, mangaSlug: String) = SChapter.create().apply {
         name = "Capítulo $chapter"
         url = "/$mangaType/$mangaSlug/leer/$chapter" + (groupId?.let { "?g=$it" } ?: "")
-        date_upload = Instant.tryParse(publishAt)
+        dateUpload = Instant.tryParse(publishAt)
     }
 }

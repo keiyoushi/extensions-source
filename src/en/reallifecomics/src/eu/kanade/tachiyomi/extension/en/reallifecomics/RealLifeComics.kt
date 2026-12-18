@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.reallifecomics
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import org.jsoup.nodes.Element
@@ -32,15 +32,15 @@ abstract class RealLifeComics : KeiSource() {
     private fun createManga(year: Int): SManga = SManga.create().apply {
         setUrlWithoutDomain("/archivepage.php?year=$year")
         title = "$name ($year)"
-        thumbnail_url = "$baseUrl$LOGO"
+        thumbnailUrl = "$baseUrl$LOGO"
         author = AUTHOR
-        status = if (year != currentYear) SManga.COMPLETED else SManga.ONGOING
+        status = if (year != currentYear) SManga.Status.COMPLETED else SManga.Status.ONGOING
         description = "$SUMMARY $year"
     }
 
     // Popular
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         // create one manga entry for each yearly archive
         // skip 2016 and 2017 as they don't have any archive
         val mangas = (currentYear downTo 1999)
@@ -50,19 +50,19 @@ abstract class RealLifeComics : KeiSource() {
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // Search
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        val mangaList = getPopularManga(1)
+        val mangaList = getPopularMangaList(1)
         val filtered = mangaList.mangas.filter { it.title.contains(query, ignoreCase = true) }
         return MangasPage(filtered, mangaList.hasNextPage)
     }
 
     // Details & Chapters
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -75,7 +75,7 @@ abstract class RealLifeComics : KeiSource() {
             .map(::chapterFromElement)
             .distinctBy { it.url }
             .mapIndexed { index, chapter ->
-                chapter.apply { chapter_number = index.toFloat() }
+                chapter.apply { chapterNumber = index.toFloat() }
             }
 
         return SMangaUpdate(manga, chapterList)
@@ -92,7 +92,7 @@ abstract class RealLifeComics : KeiSource() {
         val date = "$monthYear ${element.text()}".trim()
         val time = dateFormat.tryParseDate(date)
 
-        date_upload = time
+        dateUpload = time
         name = if (time != 0L) {
             nameFormat.format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()))
         } else {

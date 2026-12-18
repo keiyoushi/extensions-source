@@ -1,34 +1,39 @@
 package eu.kanade.tachiyomi.extension.fr.japscan
 
-import android.content.ComponentName
-import android.content.Intent
 import android.util.Base64
 import android.webkit.WebResourceResponse
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.applicationContext
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebView
 import keiyoushi.utils.tryParseDate
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.CacheControl
+import okhttp3.Call
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -41,14 +46,21 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.IOException
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 @Source
 abstract class Japscan :
@@ -61,7 +73,9 @@ abstract class Japscan :
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = addInterceptor { chain ->
         val request = chain.request()
         if (request.url.host != CACHE_HOST) return@addInterceptor chain.proceed(request)
-        val bytes = File("/" + request.url.pathSegments.joinToString("/")).takeIf(File::exists)?.readBytes()
+        val file = File("/" + request.url.pathSegments.joinToString("/"))
+        awaitCapturedPage(file, chain.call())
+        val bytes = file.takeIf(File::exists)?.readBytes()
         Response.Builder()
             .request(request)
             .protocol(Protocol.HTTP_1_1)
@@ -75,9 +89,9 @@ abstract class Japscan :
     // a cloudflare protected page
     override fun getHomeUrl() = "$baseUrl/mangas/?sort=popular&p=1"
 
-    override suspend fun getPopularManga(page: Int) = parseMangaList(client.get("$baseUrl/mangas/?sort=popular&p=$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int) = parseMangaList(client.get("$baseUrl/mangas/?sort=popular&p=$page", Fetch.DOCUMENT).asJsoup())
 
-    override suspend fun getLatestUpdates(page: Int) = parseMangaList(client.get("$baseUrl/mangas/?sort=updated&p=$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int) = parseMangaList(client.get("$baseUrl/mangas/?sort=updated&p=$page", Fetch.DOCUMENT).asJsoup())
 
     private fun parseMangaList(document: Document): MangasPage {
         val mangas = document.select(".mangas-list .manga-block:not(:has(a[href='']))").map { element ->
@@ -85,7 +99,7 @@ abstract class Japscan :
                 element.selectFirst("a")!!.let {
                     setUrlWithoutDomain(it.absUrl("href"))
                     title = it.text()
-                    thumbnail_url = it.selectFirst("img")?.absUrl("data-src")
+                    thumbnailUrl = it.selectFirst("img")?.absUrl("data-src")
                 }
             }
         }
@@ -94,7 +108,7 @@ abstract class Japscan :
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
-        if (query.isBlank()) return getPopularManga(page)
+        if (query.isBlank()) return getPopularMangaList(page)
         val body = FormBody.Builder().add("search", query).build()
         val searchHeaders = headers.newBuilder().add("X-Requested-With", "XMLHttpRequest").build()
         val results = client.post("$baseUrl/ls/", searchHeaders, Fetch.XHR, body).parseAs<List<SearchResultDto>>()
@@ -113,7 +127,7 @@ abstract class Japscan :
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -134,12 +148,12 @@ abstract class Japscan :
 
     private fun parseMangaDetails(document: Document) = SManga.create().apply {
         val infoElement = document.selectFirst("#main .card-body")!!
-        thumbnail_url = infoElement.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = infoElement.selectFirst("img")?.absUrl("src")
         infoElement.select(".row, .d-flex").select("p").forEach { el ->
             when (el.select("span").text()) {
                 "Auteur(s):" -> author = el.text().removePrefix("Auteur(s):").trim()
                 "Artiste(s):" -> artist = el.text().removePrefix("Artiste(s):").trim()
-                "Genre(s):" -> genre = el.text().removePrefix("Genre(s):").trim()
+                "Genre(s):" -> genres = el.text().removePrefix("Genre(s):").split(",").map { it.trim() }.filter { it.isNotEmpty() }
                 "Statut:" -> status = parseStatus(el.text().removePrefix("Statut:"))
             }
         }
@@ -148,9 +162,9 @@ abstract class Japscan :
 
     private fun parseStatus(status: String) = status.lowercase().let {
         when {
-            it.contains("en cours") -> SManga.ONGOING
-            it.contains("terminé") -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            it.contains("en cours") -> SManga.Status.ONGOING
+            it.contains("terminé") -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 
@@ -167,10 +181,10 @@ abstract class Japscan :
     // comes out wildly out of range (observed: 483181 among real 1174..1181), so cap on the median.
     // Compare chapter_number, not the URL id: "Chapitre 1100.5" is /11005/.
     private fun filterOutlierChapters(chapters: List<SChapter>): List<SChapter> {
-        val nums = chapters.map { it.chapter_number }.filter { it >= 0f }.sorted()
+        val nums = chapters.map { it.chapterNumber }.filter { it >= 0f }.sorted()
         if (nums.size < 3) return chapters
         val ceiling = nums[nums.size / 2] * 10 + 100
-        return chapters.filter { it.chapter_number <= ceiling }
+        return chapters.filter { it.chapterNumber <= ceiling }
     }
 
     private fun extractMangaSlug(url: HttpUrl): String? {
@@ -234,29 +248,43 @@ abstract class Japscan :
         return SChapter.create().apply {
             this.url = url
             this.name = name
-            chapter_number = CHAPTER_NUM_REGEX.find(name)?.groupValues?.get(1)?.toFloatOrNull() ?: -1f
-            date_upload = DATE_FORMAT.tryParseDate(element.selectFirst("span.float-right")?.text(), PARIS)
+            chapterNumber = CHAPTER_NUM_REGEX.find(name)?.groupValues?.get(1)?.toFloatOrNull() ?: -1f
+            dateUpload = DATE_FORMAT.tryParseDate(element.selectFirst("span.float-right")?.text(), PARIS)
         }
     }
 
     private val pageListMutex = Mutex()
 
+    // A paginated capture goes on after getPageList has returned, while the reader already waits
+    // for the first pages. Captures still run one at a time.
+    private val captureScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var lastCapture: Job? = null
+
+    // Captures still running, by session tag, with the number of pages saved or skipped so far
+    private val runningCaptures = ConcurrentHashMap<String, AtomicInteger>()
+
     override suspend fun getPageList(chapter: SChapter): List<Page> {
+        // Must be read before the first suspension point, while the caller's frames are on the
+        // stack: the lock below suspends while another chapter is being loaded.
+        val isReader = Exception().stackTrace.any { it.className.contains("reader") }
         pageListMutex.withLock {
-            // Must be read before the first suspension point, while the caller's frames are on the stack.
-            val isReader = Exception().stackTrace.any { it.className.contains("reader") }
             val chapterUrl = baseUrl + chapter.url
             sweepPageCache(applicationContext.cacheDir)
+            lastCapture?.join()
 
-            solveCaptcha(chapterUrl, isReader)
+            solveCaptcha(chapterUrl)
 
-            // manhwa/manhua use the long-strip reader, everything else the paginated one. The DOM
-            // can't tell them apart before the reader JS mounts, and both need different hooks.
+            // The reader picks the long strip or single pages once it has loaded, whatever the
+            // series type, and both need different hooks: manhwa/manhua are first tried as long
+            // strips, and the chapter is loaded again in the other mode when the reader disagrees.
+            // The same document is reused, as a new request often brings the captcha back.
             val urlSegment = chapter.url.trimStart('/').substringBefore('/').lowercase()
             val isWebtoon = urlSegment == "manhwa" || urlSegment == "manhua"
 
-            val cachedPages = runReaderWebView(chapterUrl, isWebtoon, urlSegment)
-            if (cachedPages.isEmpty()) {
+            val document = client.get(chapterUrl, Fetch.DOCUMENT).body.string()
+            val cachedPages = capturePages(chapterUrl, document, isWebtoon, urlSegment, isReader)
+                ?: capturePages(chapterUrl, document, !isWebtoon, urlSegment, isReader)
+            if (cachedPages.isNullOrEmpty()) {
                 throw Exception("Erreur lors de la récupération des pages")
             }
             return cachedPages.mapIndexed { i, path -> Page(i, imageUrl = "https://$CACHE_HOST$path") }
@@ -267,44 +295,32 @@ abstract class Japscan :
         CAPTCHA_REGEX.containsMatchIn(it.body.string())
     }
 
-    private suspend fun solveCaptcha(chapterUrl: String, isReader: Boolean) {
+    private suspend fun solveCaptcha(chapterUrl: String) {
         if (!captchaPresent(chapterUrl)) return
 
         // Cold sessions usually get past the captcha after loading the homepage once in a WebView
         warmupWebViewSession()
         if (!captchaPresent(chapterUrl)) return
 
-        val context = applicationContext
         try {
-            val intent = Intent().apply {
-                component = ComponentName(context, "eu.kanade.tachiyomi.ui.webview.WebViewActivity")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                putExtra("url_key", chapterUrl)
-                putExtra("source_key", id)
-                putExtra("title_key", "Résolvez le captcha, fermez la Webview et réouvrez le chapitre.")
-            }
-            context.startActivity(intent)
-        } catch (_: Exception) {
-            // Suwayomi etc.
-            throw Exception("Résolvez le captcha de ce chapitre depuis la WebView et réouvrez le chapitre.")
-        }
-        repeat(CAPTCHA_MAX_POLLS) {
-            delay(CAPTCHA_POLL_INTERVAL)
-            if (!captchaPresent(chapterUrl)) {
-                val closeIntent = Intent().apply {
-                    val targetClass = if (isReader) {
-                        "eu.kanade.tachiyomi.ui.reader.ReaderActivity"
-                    } else {
-                        "eu.kanade.tachiyomi.ui.main.MainActivity"
+            runWebView<Unit> {
+                userAgent = headers["User-Agent"]!!
+                // The captcha's script reloads the page once it is solved
+                onPageFinished {
+                    evaluateJs("!!(window.__captcha && window.__captcha.needed)") { needed ->
+                        if (needed != "true") {
+                            resolve(Unit)
+                        } else if (!showToUser()) {
+                            reject(Exception(SOLVE_CAPTCHA))
+                        }
                     }
-                    component = ComponentName(context, targetClass)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 }
-                context.startActivity(closeIntent)
-                return
+                loadUrl(chapterUrl)
             }
+        } catch (_: WebViewTimeoutException) {
+            throw Exception(SOLVE_CAPTCHA)
         }
-        throw Exception("Résolvez le captcha, fermez la Webview et réouvrez le chapitre.")
+        if (captchaPresent(chapterUrl)) throw Exception(SOLVE_CAPTCHA)
     }
 
     private suspend fun warmupWebViewSession() {
@@ -312,6 +328,7 @@ abstract class Japscan :
             val response = client.get(baseUrl, Fetch.DOCUMENT)
 
             runWebView<Unit>(timeout = 8.seconds) {
+                userAgent = headers["User-Agent"]!!
                 var finished = false
                 onPageFinished { finished = true }
                 // Settle window that lets Cloudflare's beacon commit cf_clearance before teardown
@@ -321,22 +338,74 @@ abstract class Japscan :
         }
     }
 
-    private suspend fun runReaderWebView(
+    // Paths of the chapter's pages, or null when the reader mounted the other mode. For the reader,
+    // a paginated chapter is listed once its first page is saved, before the others. A download
+    // still gets the pages actually saved, at the end, so that a missing page doesn't fail it.
+    private suspend fun capturePages(
         chapterUrl: String,
+        document: String,
         isWebtoon: Boolean,
         urlSegment: String,
-    ): List<String> {
+        listEarly: Boolean,
+    ): List<String>? {
+        val sessionTag = "$CACHE_FILE_PREFIX${Clock.System.now().toEpochMilliseconds()}"
+        val handled = AtomicInteger()
+        val listed = CompletableDeferred<List<String>?>()
+        runningCaptures[sessionTag] = handled
+        val capture = captureScope.launch {
+            try {
+                val pages = runReaderWebView(chapterUrl, document, isWebtoon, urlSegment, sessionTag, handled) { count ->
+                    if (listEarly) listed.complete(List(count) { pageFile(sessionTag, it).absolutePath })
+                }
+                listed.complete(pages)
+            } finally {
+                runningCaptures.remove(sessionTag)
+                listed.complete(emptyList())
+            }
+        }
+        lastCapture = capture
+        return try {
+            listed.await()
+        } catch (e: CancellationException) {
+            capture.cancel()
+            throw e
+        }
+    }
+
+    // A page of a running capture may not be saved yet: wait for it, unless it was skipped
+    private fun awaitCapturedPage(file: File, call: Call) {
+        val index = file.name.substringAfterLast('-').substringBefore('.').toIntOrNull() ?: return
+        val sessionTag = file.name.substringBeforeLast('-')
+        while (!file.exists()) {
+            val handled = runningCaptures[sessionTag] ?: return
+            if (index < handled.get()) return
+            if (call.isCanceled()) throw IOException("Canceled")
+            Thread.sleep(100)
+        }
+    }
+
+    // Null when the reader mounted the other mode
+    private suspend fun runReaderWebView(
+        chapterUrl: String,
+        document: String,
+        isWebtoon: Boolean,
+        urlSegment: String,
+        sessionTag: String,
+        handled: AtomicInteger,
+        onPageCount: (Int) -> Unit,
+    ): List<String>? {
         val interfaceName = randomString()
-        val sessionTag = "$CACHE_FILE_PREFIX${System.currentTimeMillis()}"
         val savedPaths = mutableListOf<String>()
         var done = false
+        var otherMode = false
 
-        val response = client.get(chapterUrl, Fetch.DOCUMENT)
         // Pages are saved off the main thread, in order, and passDone queues behind them
         val saver = Executors.newSingleThreadExecutor()
+        val started = TimeSource.Monotonic.markNow()
+        val lastPage = AtomicReference(started)
 
         val pages = runCatching {
-            runWebView<List<String>>(timeout = 3.minutes) {
+            runWebView<List<String>>(timeout = 30.minutes) {
                 domStorageEnabled = true
                 javaScriptEnabled = true
                 blockImages = false
@@ -347,13 +416,33 @@ abstract class Japscan :
                 }
 
                 val origins = setOf(baseUrl)
+                // An empty message stands for a page the reader didn't show
+                var pageIndex = 0
                 webMessageBridge("${interfaceName}_savePage", origins) { dataUri ->
-                    saver.execute { savePage(dataUri, sessionTag, savedPaths.size)?.let(savedPaths::add) }
+                    val index = pageIndex++
+                    if (dataUri.isNotEmpty()) lastPage.set(TimeSource.Monotonic.markNow())
+                    saver.execute {
+                        if (dataUri.isNotEmpty()) savePage(dataUri, sessionTag, index)?.let(savedPaths::add)
+                        handled.set(index + 1)
+                    }
                 }
 
-                webMessageBridge("${interfaceName}_passDone", origins) {
+                webMessageBridge("${interfaceName}_pageCount", origins) { count ->
+                    count.toIntOrNull()?.let(onPageCount)
+                }
+
+                // Volumes run to 200 pages, past the 3 minutes a chapter fits in: from then on,
+                // the capture goes on as long as pages keep coming
+                poll(1.seconds) {
+                    if (started.elapsedNow() > 3.minutes && lastPage.get().elapsedNow() > 1.minutes) {
+                        reject(Exception("No page captured for a minute"))
+                    }
+                }
+
+                webMessageBridge("${interfaceName}_passDone", origins) { message ->
                     saver.execute {
                         done = true
+                        otherMode = message == "mismatch"
                         resolve(savedPaths)
                     }
                 }
@@ -379,24 +468,30 @@ abstract class Japscan :
                     evaluateJs(if (isWebtoon) webtoonDriver(interfaceName, urlSegment) else paginatedDriver(interfaceName))
                 }
 
-                loadData(chapterUrl, response.body.string())
+                loadData(chapterUrl, document)
             }
         }.getOrElse { emptyList() }
         saver.shutdown()
+        if (otherMode) return null
         return pages.takeIf { done } ?: emptyList()
     }
+
+    private fun pageFile(sessionTag: String, index: Int) = File(applicationContext.cacheDir, "$sessionTag-$index.bin")
 
     private fun savePage(
         dataUri: String,
         sessionTag: String,
-        size: Int,
+        index: Int,
     ): String? {
         val commaIdx = dataUri.indexOf(',')
         if (commaIdx <= 0) return null
         return runCatching {
             val bytes = Base64.decode(dataUri.substring(commaIdx + 1), Base64.DEFAULT)
-            val file = File(applicationContext.cacheDir, "$sessionTag-$size.bin")
-            file.writeBytes(bytes)
+            // Written aside, then renamed: the interceptor may be waiting for this file
+            val file = pageFile(sessionTag, index)
+            val part = File(file.path + ".part")
+            part.writeBytes(bytes)
+            check(part.renameTo(file))
             file.absolutePath
         }.getOrNull()
     }
@@ -469,8 +564,7 @@ abstract class Japscan :
         private const val CACHE_HOST = "japscan-cache.local"
         private const val CACHE_FILE_PREFIX = "japscan-"
         private val IDLE_TIMEOUT = 45.seconds
-        private val CAPTCHA_POLL_INTERVAL = 5.seconds
-        private const val CAPTCHA_MAX_POLLS = 15
+        private const val SOLVE_CAPTCHA = "Résolvez le captcha de ce chapitre depuis la WebView et réouvrez le chapitre."
 
         // Under ~1280px wide the long-strip reader lazy-loads tiles on scroll, which a detached
         // WebView can't trigger; above it every tile host is created upfront.

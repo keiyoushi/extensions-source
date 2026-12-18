@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.webnovel
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
@@ -44,8 +44,8 @@ class QuerySearchItem(
     override fun toSManga(coverUrl: (id: String, coverUpdatedAt: Long) -> String): SManga = SManga.create().also {
         it.url = id
         it.title = title
-        it.genre = genre
-        it.thumbnail_url = coverUrl(id, coverUpdatedAt)
+        it.genres = listOf(genre)
+        it.thumbnailUrl = coverUrl(id, coverUpdatedAt)
     }
 }
 
@@ -63,8 +63,8 @@ class FilterSearchItem(
         it.title = title
         it.author = author
         it.description = description
-        it.genre = genre
-        it.thumbnail_url = coverUrl(id, coverUpdatedAt)
+        it.genres = listOf(genre)
+        it.thumbnailUrl = coverUrl(id, coverUpdatedAt)
     }
 }
 
@@ -97,14 +97,14 @@ data class ComicDetailInfo(
                 append("\n• ${updateCycle.replaceFirstChar { c -> c.uppercase(Locale.ENGLISH) }}")
             }
         }
-        it.genre = genre
+        it.genres = listOf(genre)
         it.status = when (status) {
-            ONGOING -> SManga.ONGOING
-            COMPLETED -> SManga.COMPLETED
-            ON_HIATUS -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            ONGOING -> SManga.Status.ONGOING
+            COMPLETED -> SManga.Status.COMPLETED
+            ON_HIATUS -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
-        it.thumbnail_url = coverUrl(id, coverUpdatedAt)
+        it.thumbnailUrl = coverUrl(id, coverUpdatedAt)
     }
 
     companion object {

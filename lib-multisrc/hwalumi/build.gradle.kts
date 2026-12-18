@@ -3,8 +3,7 @@ plugins {
 }
 
 keiyoushi {
-    baseVersionCode = 3
-    libVersion = "1.6"
+    baseVersionCode = 4
 
     deeplink {
         path("/comic/..*")

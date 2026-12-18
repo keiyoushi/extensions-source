@@ -6,12 +6,15 @@ plugins {
 
 keiyoushi {
     name = "Rncalation"
-    versionCode = 2
+    versionCode = 4
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "es"
         baseUrl = "https://rncalation.online"
+    }
+
+    deeplink {
+        path("/comics/..*")
     }
 }

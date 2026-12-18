@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.fanon
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -75,7 +75,7 @@ class SearchResultDto(
     fun toSManga() = SManga.create().apply {
         url = "/fanfics/$fanficSlug"
         title = name
-        thumbnail_url = thumbnailUrl(fanficSlug, version)
+        thumbnailUrl = thumbnailUrl(fanficSlug, version)
     }
 }
 
@@ -121,10 +121,10 @@ class FanficDto(
             .links(listOf("Adapted from" to adaptedFrom))
             .build()
         status = when (this@FanficDto.status) {
-            "ONGOING" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            "ON HIATUS" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ONGOING" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            "ON HIATUS" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -139,13 +139,11 @@ private fun SManga.setFanfic(
 ) {
     url = "/fanfics/$fanficSlug"
     title = name
-    thumbnail_url = thumbnailUrl(fanficSlug, version)
+    thumbnailUrl = thumbnailUrl(fanficSlug, version)
     author = credits.filter { "AUTHOR" in it.roles }.joinToString { it.nickname }.ifEmpty { null }
     artist = credits.filter { "ARTIST" in it.roles }.joinToString { it.nickname }.ifEmpty { null }
-    genre = (tags.map { it.name.trim() } + listOfNotNull("AI-generated".takeIf { containsAi }))
+    genres = (tags.map { it.name.trim() } + listOfNotNull("AI-generated".takeIf { containsAi }))
         .distinctBy { it.lowercase() }
-        .joinToString()
-        .ifEmpty { null }
 }
 
 @Serializable
@@ -168,15 +166,15 @@ class EpisodeDto(
 ) {
     fun toSChapter(fanficSlug: String) = SChapter.create().apply {
         url = "/fanfics/$fanficSlug/episodes/${this@EpisodeDto.name}"
-        val label = "Episode $number"
+        val label = "Episode ${this@EpisodeDto.number}"
         val title = title?.trim().orEmpty()
         name = when {
             title.startsWith(label, ignoreCase = true) && title.getOrNull(label.length)?.isDigit() != true -> title
             title.isEmpty() -> label
             else -> "$label: $title"
         }
-        chapter_number = number.toFloat()
-        date_upload = lastReleasedAt?.toLong() ?: 0L
+        chapterNumber = this@EpisodeDto.number.toFloat()
+        dateUpload = lastReleasedAt?.toLong() ?: 0L
     }
 }
 

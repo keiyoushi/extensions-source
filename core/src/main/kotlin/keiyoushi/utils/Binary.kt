@@ -35,7 +35,8 @@ fun ByteArray.readIntBigEndian(offset: Int): Int = ((this[offset].toInt() and 0x
  *
  * @param offset the index of the first (least significant) byte to write
  * @param value the 32-bit value to encode
- * @throws IndexOutOfBoundsException if fewer than four bytes are available at [offset]
+ * @throws IndexOutOfBoundsException if [offset] is negative (nothing is written) or fewer than four bytes are available
+ * at [offset] (the bytes that fit are already written)
  */
 fun ByteArray.writeIntLittleEndian(offset: Int, value: Int) {
     this[offset] = value.toByte()
@@ -51,7 +52,8 @@ fun ByteArray.writeIntLittleEndian(offset: Int, value: Int) {
  *
  * @param offset the index of the first (most significant) byte to write
  * @param value the 32-bit value to encode
- * @throws IndexOutOfBoundsException if fewer than four bytes are available at [offset]
+ * @throws IndexOutOfBoundsException if [offset] is negative (nothing is written) or fewer than four bytes are available
+ * at [offset] (the bytes that fit are already written)
  */
 fun ByteArray.writeIntBigEndian(offset: Int, value: Int) {
     this[offset] = (value ushr 24).toByte()

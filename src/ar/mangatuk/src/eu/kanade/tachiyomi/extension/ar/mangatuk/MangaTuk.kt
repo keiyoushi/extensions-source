@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.ar.mangatuk
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -22,9 +22,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 abstract class MangaTuk : KeiSource() {
     private val apiUrl = "https://api.mangatuk.com/api"
 
-    override suspend fun getPopularManga(page: Int) = search(page, "", "popular", null)
+    override suspend fun getPopularMangaList(page: Int) = search(page, "", "popular", null)
 
-    override suspend fun getLatestUpdates(page: Int) = search(page, "", "latest_updates", null)
+    override suspend fun getLatestMangaList(page: Int) = search(page, "", "latest_updates", null)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstanceOrNull<SortFilter>()?.value ?: "popular"
@@ -60,7 +60,7 @@ abstract class MangaTuk : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/series/${chapter.memo["series"]!!.jsonPrimitive.content}/${chapter.memo["slug"]!!.jsonPrimitive.content}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

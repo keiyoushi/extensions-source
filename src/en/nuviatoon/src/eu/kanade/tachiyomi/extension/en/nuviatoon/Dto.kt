@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.en.nuviatoon
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -50,7 +50,7 @@ internal class ComicDto(
     fun toSManga() = SManga.create().apply {
         title = this@ComicDto.title
         url = slug
-        thumbnail_url = coverUrl ?: coverThumbUrl
+        thumbnailUrl = coverUrl ?: coverThumbUrl
         author = this@ComicDto.author
         artist = this@ComicDto.artist
         description = buildString {
@@ -63,26 +63,25 @@ internal class ComicDto(
                 append(" ratings)\n\n")
             }
             this@ComicDto.description?.let { append(it) }
-            if (!altTitles.isNullOrEmpty()) {
+            if (!this@ComicDto.altTitles.isNullOrEmpty()) {
                 if (isNotEmpty()) append("\n\n")
                 append("Associated Name(s):\n")
-                altTitles.forEach { append("- $it\n") }
+                this@ComicDto.altTitles.forEach { append("- $it\n") }
             }
         }.trim().ifEmpty { null }
-        genre = (listOfNotNull(type?.lowercase()) + genres.orEmpty().map { it.name })
-            .joinToString { it.toTitleCase() }
-            .ifEmpty { null }
+        genres = (listOfNotNull(type?.lowercase()) + this@ComicDto.genres.orEmpty().map { it.name })
+            .map { it.toTitleCase() }
         status = parseStatus(seriesStatus)
     }
 
     fun toSChapterList(hideLocked: Boolean) = chapters.orEmpty().filterNot { hideLocked && it.isLocked }.map { it.toSChapter(slug) }
 
     private fun parseStatus(status: String?) = when (status?.lowercase()) {
-        "ongoing" -> SManga.ONGOING
-        "completed" -> SManga.COMPLETED
-        "hiatus" -> SManga.ON_HIATUS
-        "dropped" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+        "ongoing" -> SManga.Status.ONGOING
+        "completed" -> SManga.Status.COMPLETED
+        "hiatus" -> SManga.Status.ON_HIATUS
+        "dropped" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 }
 
@@ -106,13 +105,13 @@ internal class ChapterDto(
     val isLocked get() = priceCoins > 0
 
     fun toSChapter(slug: String) = SChapter.create().apply {
-        val numberString = number?.toString()?.removeSuffix(".0") ?: ""
+        val numberString = this@ChapterDto.number?.toString()?.removeSuffix(".0") ?: ""
         val base = title?.takeIf { it.isNotBlank() } ?: "Chapter $numberString".trim()
         name = if (isLocked) "🔒 $base" else base
         url = "$slug/chapter/$numberString"
         memo = buildJsonObject { put("chapterId", id) }
-        chapter_number = number ?: -1f
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = this@ChapterDto.number ?: -1f
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

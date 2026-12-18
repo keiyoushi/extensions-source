@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.tr.otakuangel
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -20,10 +20,10 @@ abstract class OtakuAngel : KeiSource() {
 
     private val host get() = baseUrl.toHttpUrl().host
 
-    override suspend fun getPopularManga(page: Int) = fetchPopular(listDataUrl("populer", page))
+    override suspend fun getPopularMangaList(page: Int) = fetchPopular(listDataUrl("populer", page))
 
     // The home page lists the series of the latest chapters
-    override suspend fun getLatestUpdates(page: Int): MangasPage = client.get("$baseUrl/__data.json?chaptersPage=$page", Fetch.XHR.from("/"))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = client.get("$baseUrl/__data.json?chaptersPage=$page", Fetch.XHR.from("/"))
         .parseSvelteData()!!
         .parseAs<HomeDto>()
         .toMangasPage()
@@ -75,7 +75,7 @@ abstract class OtakuAngel : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/manga/${chapter.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

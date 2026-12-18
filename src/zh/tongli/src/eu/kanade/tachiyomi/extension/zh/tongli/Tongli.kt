@@ -6,16 +6,16 @@ import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferences
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonRequestBody
@@ -37,7 +37,7 @@ abstract class Tongli :
 
     // Popular
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val response = client.get("$apiUrl/SellRanking/1", Fetch.XHR)
         val mangas = response.parseAs<PopularResponseDto>().rankingSet[0].week.map {
             it.toSManga()
@@ -47,7 +47,7 @@ abstract class Tongli :
 
     // Latest
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val responseDto = client.get(
             "$apiUrl/SellShelf/6e7e5b75-1acd-4b7c-0097-08d6179fc10a/$page?pageSize=20",
             Fetch.XHR,
@@ -82,14 +82,14 @@ abstract class Tongli :
     // Related
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga) = client.get(
+    override suspend fun getRelatedMangaList(manga: SManga) = client.get(
         "$apiUrl/Book/MutualsLike/${manga.url.substringBefore(",")}",
         Fetch.XHR,
     ).parseAs<List<MangaDto>>().map { it.toSManga() }
 
     // mangaUpdate
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

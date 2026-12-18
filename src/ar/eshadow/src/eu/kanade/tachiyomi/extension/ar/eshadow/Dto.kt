@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.ar.eshadow
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -34,14 +34,14 @@ class Manga(
     fun toSManga() = SManga.create().apply {
         url = id
         title = this@Manga.title
-        thumbnail_url = coverImage
+        thumbnailUrl = coverImage
         description = this@Manga.description
         author = author
         status = when (this@Manga.status) {
-            "ONGOING" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            "HIATUS" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ONGOING" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         memo = buildJsonObject {
             put("slug", slug)
@@ -61,10 +61,10 @@ class Chapter(
     fun toSChapter() = SChapter.create().apply {
         url = id!!
         name = buildString {
-            append("الفصل ", number, title?.let { " - $it" } ?: "")
+            append("الفصل ", this@Chapter.number, title?.let { " - $it" } ?: "")
         }
-        chapter_number = number.toFloat()
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = this@Chapter.number.toFloat()
+        dateUpload = Instant.tryParse(publishedAt)
         memo = buildJsonObject {
             put("pages", images.toJsonElement())
         }

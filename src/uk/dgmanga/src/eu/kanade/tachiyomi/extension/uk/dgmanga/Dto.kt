@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.uk.dgmanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -34,14 +34,14 @@ class SearchResponseTitlesDto(
     fun toSManga(ignoredGenres: Set<String>): SManga? = SManga.create().apply {
         // Hide manga by genres in Settings
         if (ignoredGenres.isNotEmpty()) {
-            if (genres.any { it in ignoredGenres }) return null
+            if (this@SearchResponseTitlesDto.genres.any { it in ignoredGenres }) return null
         }
         // hide novels
         if (type == "novel") return null
 
         url = id
         title = this@SearchResponseTitlesDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }
 
@@ -63,24 +63,24 @@ class SMangaDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = id
         title = this@SMangaDto.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
         description = buildString {
             append(this@SMangaDto.description)
             append("\n\nАльтернативні назви: ${alternativeTitles?.joinToString(",")}")
         }
         author = authorRef?.joinToString { it.name.toString() }?.takeIf { it.isNotBlank() }
         artist = illustratorRef?.joinToString { it.name.toString() }?.takeIf { it.isNotBlank() }
-        genre = buildList {
+        genres = buildList {
             ageRating?.let { add(it) }
             add(mangaType(type))
-            genres?.map { it }?.let { addAll(it) }
+            this@SMangaDto.genres?.map { it }?.let { addAll(it) }
             tags?.map { it }?.let { addAll(it) }
-        }.joinToString()
+        }
         status = when (translationStatus) {
-            "Покинуто" -> SManga.CANCELLED
-            "Завершено" -> SManga.COMPLETED
-            "Перекладається" -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "Покинуто" -> SManga.Status.CANCELLED
+            "Завершено" -> SManga.Status.COMPLETED
+            "Перекладається" -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -103,13 +103,13 @@ class ChapterResponseDto(
 ) {
     fun toSChapter() = SChapter.create().apply {
         val vol = volumeNumber.toString().removeSuffix(".0")
-        val num = chapterNumber.toString().removeSuffix(".0")
+        val num = this@ChapterResponseDto.chapterNumber.toString().removeSuffix(".0")
         val time = createdAt ?: updatedAt ?: ""
         name = "Том $vol Розділ $num ${chapterName ?: ""}"
         url = "$id/$num/$title"
-        date_upload = Instant.parseOrNull(time)?.toEpochMilliseconds() ?: 0L
-        chapter_number = chapterNumber
-        scanlator = teams?.map { it.name.toString() }?.joinToString { it }
+        dateUpload = Instant.parseOrNull(time)?.toEpochMilliseconds() ?: 0L
+        chapterNumber = this@ChapterResponseDto.chapterNumber
+        scanlators = teams?.mapNotNull { it.name }.orEmpty()
     }
 }
 

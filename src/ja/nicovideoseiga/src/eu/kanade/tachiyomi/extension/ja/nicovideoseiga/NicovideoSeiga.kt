@@ -1,18 +1,16 @@
 package eu.kanade.tachiyomi.extension.ja.nicovideoseiga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -31,7 +29,7 @@ abstract class NicovideoSeiga : KeiSource() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         // This is the only API call that doesn't use the API url
         val mangas = client.get("$baseUrl/manga/ajax/ranking?span=total&category=all&page=$page", Fetch.XHR)
             .parseAs<List<PopularManga>>()
@@ -45,7 +43,7 @@ abstract class NicovideoSeiga : KeiSource() {
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     // ============================== Search ===============================
 
@@ -57,29 +55,28 @@ abstract class NicovideoSeiga : KeiSource() {
 
     // ============================== Details ==============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val details = async {
-            if (!fetchDetails) return@async manga
+    ): SMangaUpdate = SMangaUpdate(
+        manga = details@{
+            if (!fetchDetails) return@details manga
             client.get("$apiUrl/contents/${manga.url}", Fetch.XHR).parseAs<ApiResponse<Manga>>()
                 .data.result.first().toSManga()
-        }
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
+        },
+        chapters = chapterList@{
+            if (!fetchChapters) return@chapterList chapters
             client.get("$apiUrl/contents/${manga.url}/episodes", Fetch.XHR).parseAs<ApiResponse<Chapter>>()
                 .data.result
                 // Chapter is unpublished by publishers from Niconico
                 // Either due to licensing issues or the publisher is withholding the chapter from selling
                 .filter { it.ownership.sellStatus != "publication_finished" }
                 .map { it.toSChapter() }
-                .sortedByDescending { it.chapter_number }
-        }
-        SMangaUpdate(details.await(), chapterList.await())
-    }
+                .sortedByDescending { it.chapterNumber }
+        },
+    )
 
     override fun getMangaUrl(manga: SManga): String {
         // Return functionality to WebView

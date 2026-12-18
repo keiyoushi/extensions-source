@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.it.hentaizone
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.getObjectOrNull
 import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.tryParseDateTime
@@ -52,7 +52,7 @@ class PostDto(
     fun toSManga() = SManga.create().apply {
         url = "/$slug/"
         title = plainTitle
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
     }
 }
 

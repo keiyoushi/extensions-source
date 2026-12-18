@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.es.lectorasteria
 
 import eu.kanade.tachiyomi.multisrc.moonlighttl.MoonlightTL
-import eu.kanade.tachiyomi.source.model.Page
 import keiyoushi.annotation.Source
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.Page
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document

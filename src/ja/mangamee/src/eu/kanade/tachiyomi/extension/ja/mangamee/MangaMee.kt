@@ -4,23 +4,21 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.XorInterceptor
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.decodeHex
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAsProto
 import keiyoushi.utils.string
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 
@@ -41,7 +39,7 @@ abstract class MangaMee :
         },
     )
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val result = client.get("$baseUrl/title-list/ranking", rscHeaders, Fetch.XHR).extractNextJs<RankingResponse>()
         val mangas = result?.all?.rankingList.orEmpty()
             .find { it.name == "総合" }?.titles.orEmpty()
@@ -49,7 +47,7 @@ abstract class MangaMee :
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val result = client.get("$baseUrl/title-list/todaysupdate", rscHeaders, Fetch.XHR).extractNextJs<LatestResponse>()
         val mangas = result?.titleGroup?.titles.orEmpty().map { it.toSManga() }
         return MangasPage(mangas, false)
@@ -65,34 +63,29 @@ abstract class MangaMee :
         return MangasPage(mangas, false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val details = async {
-            if (!fetchDetails) return@async manga
+    ): SMangaUpdate = SMangaUpdate(
+        manga = details@{
+            if (!fetchDetails) return@details manga
             val url = "$apiUrl/title_detail".toHttpUrl().newBuilder()
                 .addQueryParameter("title_id", manga.url)
                 .build()
             client.get(url, Fetch.XHR).parseAsProto<DetailResponse>().toSManga()
-        }
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
+        },
+        chapters = chapterList@{
+            if (!fetchChapters) return@chapterList chapters
             val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
             client.get("$baseUrl/all-episodes/${manga.url}", rscHeaders, Fetch.XHR)
                 .extractNextJs<ChapterResponse>()?.allEpisodes?.episodes.orEmpty()
                 .filter { !hideLocked || !it.isLocked }
                 .map { it.toSChapter(manga.url) }
                 .reversed()
-        }
-
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
-        )
-    }
+        },
+    )
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val url = "$apiUrl/title_detail".toHttpUrl().newBuilder()

@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.tr.mangadenizi
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -50,14 +50,14 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         title = this@MangaDto.title
         url = "/manga/$slug"
-        thumbnail_url = coverUrl ?: coverThumbUrl
+        thumbnailUrl = coverUrl ?: coverThumbUrl
         description = this@MangaDto.description
         status = when (this@MangaDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
-        genre = (categories + genres).map { it.name }.distinct().joinToString()
+        genres = (categories + this@MangaDto.genres).map { it.name }.distinct()
         author = authors.joinToString { it.name }
     }
 }
@@ -81,10 +81,10 @@ class ChapterDto(
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
         url = "/read/$mangaSlug/$slug"
-        val numberStr = number.jsonPrimitive.contentOrNull ?: number.toString()
+        val numberStr = this@ChapterDto.number.jsonPrimitive.contentOrNull ?: this@ChapterDto.number.toString()
         name = "Bölüm $numberStr" + (if (title.isNullOrBlank()) "" else ": $title")
-        chapter_number = numberStr.toFloatOrNull() ?: -1f
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = numberStr.toFloatOrNull() ?: -1f
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

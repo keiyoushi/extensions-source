@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.celestialmoon
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.Serializable
@@ -23,7 +23,7 @@ class StateDto(
     fun chaptersOf(book: BookDto): List<SChapter> {
         val imported = book.importedChapters.filter { it.status == "Publicado" }.map { it.toSChapter(book.id) }
         val uploaded = chapters.filter { it.book == book.id && it.status == "Publicado" }.map { it.toSChapter(book.id) }
-        return (imported + uploaded).sortedByDescending { it.chapter_number }
+        return (imported + uploaded).sortedByDescending { it.chapterNumber }
     }
 }
 
@@ -48,17 +48,17 @@ class BookDto(
     fun toSManga(baseUrl: HttpUrl) = SManga.create().apply {
         url = id
         title = this@BookDto.title
-        thumbnail_url = cover.takeIf(String::isNotBlank)?.let { baseUrl.resolve(it)?.toString() }
+        thumbnailUrl = cover.takeIf(String::isNotBlank)?.let { baseUrl.resolve(it)?.toString() }
         author = this@BookDto.author.ifBlank { null }
-        genre = (genres + listOfNotNull("+18".takeIf { adult })).joinToString().ifEmpty { null }
+        genres = (this@BookDto.genres + listOfNotNull("+18".takeIf { adult }))
         status = when (this@BookDto.status) {
-            "En emisión" -> SManga.ONGOING
-            "Finalizada" -> SManga.COMPLETED
-            "En pausa" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "En emisión" -> SManga.Status.ONGOING
+            "Finalizada" -> SManga.Status.COMPLETED
+            "En pausa" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
         description = listOfNotNull(
-            "★ ${rating.toString().removeSuffix(".0")}/10 · $ratingCount valoraciones".takeIf { ratingCount > 0 },
+            "★ ${this@BookDto.rating.toString().removeSuffix(".0")}/10 · $ratingCount valoraciones".takeIf { ratingCount > 0 },
             synopsis.replace("\r", "").replace(BLANK_LINES, "\n\n").trim().ifEmpty { null },
         ).joinToString("\n\n").ifEmpty { null }
         initialized = true
@@ -80,11 +80,11 @@ class ImportedChapterDto(
     val status: String,
 ) {
     fun toSChapter(bookId: String) = SChapter.create().apply {
-        url = chapterPath(bookId, number)
+        url = chapterPath(bookId, this@ImportedChapterDto.number)
         val label = if (label.firstOrNull()?.isDigit() == true) "Capítulo ${label.replace(LEADING_ZEROS, "")}" else label
         name = if (title.isBlank() || label.contains(title, ignoreCase = true)) label else "$label - $title"
-        chapter_number = number.toFloat()
-        date_upload = dateFormat.tryParseDateTime(date, siteZone)
+        chapterNumber = this@ImportedChapterDto.number.toFloat()
+        dateUpload = dateFormat.tryParseDateTime(date, siteZone)
     }
 }
 
@@ -97,10 +97,10 @@ class UploadDto(
     private val date: String? = null,
 ) {
     fun toSChapter(bookId: String) = SChapter.create().apply {
-        url = chapterPath(bookId, number)
-        name = "Capítulo ${number.toString().removeSuffix(".0")}" + if (title.isBlank()) "" else " - $title"
-        chapter_number = number.toFloat()
-        date_upload = Instant.tryParse(date)
+        url = chapterPath(bookId, this@UploadDto.number)
+        name = "Capítulo ${this@UploadDto.number.toString().removeSuffix(".0")}" + if (title.isBlank()) "" else " - $title"
+        chapterNumber = this@UploadDto.number.toFloat()
+        dateUpload = Instant.tryParse(date)
     }
 }
 

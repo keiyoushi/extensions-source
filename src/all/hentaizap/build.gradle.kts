@@ -8,7 +8,6 @@ keiyoushi {
     name = "HentaiZap"
     versionCode = 2
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
     theme = "galleryadults"
 
     listOf("en", "ja", "es", "fr", "ko", "de", "ru", "all").forEach { language ->

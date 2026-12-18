@@ -1,23 +1,21 @@
 package eu.kanade.tachiyomi.extension.ja.ciaoplus
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.sha256
 import keiyoushi.utils.sha512
 import keiyoushi.utils.string
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
 import okhttp3.Headers
@@ -33,7 +31,7 @@ abstract class CiaoPlus : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(ImageInterceptor())
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getRanking("1", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getRanking("1", page)
 
     private suspend fun getRanking(rankingId: String, page: Int): MangasPage {
         val offset = (page - 1) * pageLimit
@@ -61,7 +59,7 @@ abstract class CiaoPlus : KeiSource() {
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$apiUrl/title/weekly".toHttpUrl().newBuilder()
             .addQueryParameter("platform", "3")
             .build()
@@ -110,55 +108,47 @@ abstract class CiaoPlus : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/comics/title/${manga.url.substringAfterLast("/")}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val titleId = manga.url.substringAfterLast("/") // for old url compatibility
-        val title = async {
-            val url = "$apiUrl/title/list".toHttpUrl().newBuilder()
-                .addQueryParameter("platform", "3")
-                .addQueryParameter("title_id_list", titleId)
-                .build()
-            hashedGet(url).parseAs<DetailResponse>().titleList.first()
-        }
+        val titleUrl = "$apiUrl/title/list".toHttpUrl().newBuilder()
+            .addQueryParameter("platform", "3")
+            .addQueryParameter("title_id_list", titleId)
+            .build()
+        val result = hashedGet(titleUrl).parseAs<DetailResponse>().titleList.first()
 
-        val details = async {
-            if (!fetchDetails) return@async manga
-            val result = title.await()
-            if (result.genreIdList.isNullOrEmpty()) return@async result.toSManga(null)
+        return SMangaUpdate(
+            manga = manga@{
+                if (!fetchDetails) return@manga manga
+                if (result.genreIdList.isNullOrEmpty()) return@manga result.toSManga(emptyList())
 
-            val url = "$apiUrl/genre/list".toHttpUrl().newBuilder()
-                .addQueryParameter("platform", "3")
-                .addQueryParameter("genre_id_list", result.genreIdList.joinToString(","))
-                .build()
-            val genres = hashedGet(url).parseAs<GenreListResponse>().genreList?.joinToString { it.genreName }
-            result.toSManga(genres)
-        }
+                val url = "$apiUrl/genre/list".toHttpUrl().newBuilder()
+                    .addQueryParameter("platform", "3")
+                    .addQueryParameter("genre_id_list", result.genreIdList.joinToString(","))
+                    .build()
+                val genres = hashedGet(url).parseAs<GenreListResponse>().genreList?.map { it.genreName }.orEmpty()
+                result.toSManga(genres)
+            },
+            chapters = chapters@{
+                if (!fetchChapters) return@chapters chapters
+                if (result.episodeIdList.isNullOrEmpty()) return@chapters emptyList()
 
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            val result = title.await()
-            if (result.episodeIdList.isNullOrEmpty()) return@async emptyList()
+                val episodeIdList = result.episodeIdList.joinToString(",")
+                val body = FormBody.Builder()
+                    .add("platform", "3")
+                    .add("episode_id_list", episodeIdList)
+                    .build()
 
-            val episodeIdList = result.episodeIdList.joinToString(",")
-            val body = FormBody.Builder()
-                .add("platform", "3")
-                .add("episode_id_list", episodeIdList)
-                .build()
-
-            val params = mapOf("platform" to "3", "episode_id_list" to episodeIdList)
-            client.post("$apiUrl/episode/list", hashedHeaders(params), Fetch.XHR, body)
-                .parseAs<EpisodeListResponse>().episodeList
-                .map { it.toSChapter(result.titleName) }
-                .reversed()
-        }
-
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
+                val params = mapOf("platform" to "3", "episode_id_list" to episodeIdList)
+                client.post("$apiUrl/episode/list", hashedHeaders(params), Fetch.XHR, body)
+                    .parseAs<EpisodeListResponse>().episodeList
+                    .map { it.toSChapter(result.titleName) }
+                    .reversed()
+            },
         )
     }
 

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.noyacg
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
@@ -65,9 +65,9 @@ class MangaDto(
         m.title = name
         m.author = author.formatAuthors()
         m.description = formatDescription()
-        m.genre = pTag?.replace(" ", ", ") ?: tags?.joinToString()
-        m.status = if (mode == 0 || status == 1) SManga.COMPLETED else SManga.ONGOING
-        m.thumbnail_url = "$imgBaseUrl/$id/m1.webp"
+        m.genres = pTag?.split(" ")?.filter { it.isNotEmpty() } ?: tags.orEmpty()
+        m.status = if (mode == 0 || status == 1) SManga.Status.COMPLETED else SManga.Status.ONGOING
+        m.thumbnailUrl = "$imgBaseUrl/$id/m1.webp"
         m.initialized = mode == 0 || description.isNotEmpty()
     }
 
@@ -93,9 +93,9 @@ class RecommendMangaDto(
         m.url = id.toString()
         m.title = name
         m.author = author.formatAuthors()
-        m.genre = tags.replace(" ", ", ")
-        m.status = if (!mode || status) SManga.COMPLETED else SManga.ONGOING
-        m.thumbnail_url = "$imgBaseUrl/$id/m1.webp"
+        m.genres = tags.split(" ").filter { it.isNotEmpty() }
+        m.status = if (!mode || status) SManga.Status.COMPLETED else SManga.Status.ONGOING
+        m.thumbnailUrl = "$imgBaseUrl/$id/m1.webp"
         m.initialized = !mode
     }
 }

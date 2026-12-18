@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.pt.nexusmangas
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -29,7 +29,7 @@ class WorkDto(
     fun toSManga(mediaUrl: HttpUrl) = SManga.create().apply {
         url = slug
         title = this@WorkDto.title
-        thumbnail_url = coverUrl?.takeIf(String::isNotBlank)?.let {
+        thumbnailUrl = coverUrl?.takeIf(String::isNotBlank)?.let {
             mediaUrl.newBuilder().addQueryParameter("key", it).build().toString()
         }
         author = this@WorkDto.author?.takeIf(String::isNotBlank)
@@ -39,17 +39,17 @@ class WorkDto(
             .altTitles(listOfNotNull(alternativeTitle), "Título alternativo")
             .field("Scan", scan?.name)
             .build()
-        genre = buildList {
+        genres = buildList {
             type?.let(::add)
             demographic?.takeIf { it != "NONE" }?.let(::add)
             workGenres.mapNotNullTo(this) { it.genres?.name }
-        }.map(::humanize).distinct().joinToString()
+        }.map(::humanize).distinct()
         status = when (this@WorkDto.status) {
-            "RELEASING" -> SManga.ONGOING
-            "COMPLETED" -> SManga.COMPLETED
-            "HIATUS" -> SManga.ON_HIATUS
-            "CANCELLED" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "RELEASING" -> SManga.Status.ONGOING
+            "COMPLETED" -> SManga.Status.COMPLETED
+            "HIATUS" -> SManga.Status.ON_HIATUS
+            "CANCELLED" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -78,14 +78,14 @@ class ChapterDto(
     @SerialName("published_at") private val publishedAt: String?,
 ) {
     fun toSChapter(workSlug: String) = SChapter.create().apply {
-        val numberLabel = number?.toString()?.removeSuffix(".0")
+        val numberLabel = this@ChapterDto.number?.toString()?.removeSuffix(".0")
         url = if (numberLabel != null) "/capitulo/$workSlug/$numberLabel" else "${NexusMangas.READ_PATH}$id"
         name = buildString {
             append(numberLabel?.let { "Capítulo $it" } ?: label!!)
             this@ChapterDto.title?.takeIf(String::isNotBlank)?.let { append(" - $it") }
         }
-        number?.let { chapter_number = it }
-        date_upload = Instant.tryParse(publishedAt)
+        this@ChapterDto.number?.let { chapterNumber = it }
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

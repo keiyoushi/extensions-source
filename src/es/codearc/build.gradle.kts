@@ -8,7 +8,6 @@ keiyoushi {
     name = "Code Arc Mangas"
     versionCode = 4
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         lang = "es"

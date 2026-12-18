@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.mangacloud
 
 import android.app.Application
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -30,7 +30,7 @@ class BrowseManga(
     fun toSManga() = SManga.create().apply {
         url = id
         title = this@BrowseManga.title
-        thumbnail_url = "$CDN_URL/$id/${cover.id}.${cover.format}"
+        thumbnailUrl = "$CDN_URL/$id/${cover.id}.${cover.format}"
     }
 }
 
@@ -99,7 +99,7 @@ class Manga(
                 }
 
                 buildList {
-                    altTitles?.split("•")
+                    this@Manga.altTitles?.split("•")
                         ?.mapTo(this, String::trim)
                     nativeTitles?.split("、")
                         ?.mapTo(this, String::trim)
@@ -143,7 +143,7 @@ class Manga(
                     }
                 }
             }.trim()
-            genre = buildList {
+            genres = buildList {
                 type?.also {
                     if (groupTags) {
                         add("Type:$it")
@@ -166,15 +166,15 @@ class Manga(
                             tag.name
                         }
                     }
-            }.joinToString()
-            status = when (this@Manga.status) {
-                "Ongoing" -> SManga.ONGOING
-                "Completed" -> SManga.COMPLETED
-                "Cancelled" -> SManga.CANCELLED
-                "Hiatus" -> SManga.ON_HIATUS
-                else -> SManga.UNKNOWN
             }
-            thumbnail_url = "$CDN_URL/$id/${cover.id}.${cover.format}"
+            status = when (this@Manga.status) {
+                "Ongoing" -> SManga.Status.ONGOING
+                "Completed" -> SManga.Status.COMPLETED
+                "Cancelled" -> SManga.Status.CANCELLED
+                "Hiatus" -> SManga.Status.ON_HIATUS
+                else -> SManga.Status.UNKNOWN
+            }
+            thumbnailUrl = "$CDN_URL/$id/${cover.id}.${cover.format}"
             initialized = true
         }
     }

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.comicfesta
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -18,7 +18,7 @@ class RankingTitle(
     fun toSManga() = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnail_url = thumbnailPath
+        thumbnailUrl = thumbnailPath
     }
 }
 
@@ -68,10 +68,10 @@ class ChapterPackage(
         val owned = id in ownedIds
         val lock = if (isLocked(loggedIn, ownedIds)) "🔒 " else ""
         val path = downloadPath(loggedIn, owned)
-        val num = number.toString().removeSuffix(".0")
+        val num = this@ChapterPackage.number.toString().removeSuffix(".0")
         url = "$id/$path"
         name = lock + (this@ChapterPackage.name?.takeIf { it.isNotBlank() } ?: "${num}巻")
-        chapter_number = number
+        chapterNumber = this@ChapterPackage.number
     }
 }
 

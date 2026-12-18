@@ -9,7 +9,6 @@ keiyoushi {
     pkgName = "ar.arabhentai"
     versionCode = 3
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         name = "مانجا باب"

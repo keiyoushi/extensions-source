@@ -5,15 +5,15 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.GraphQLErrorInterceptor
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
@@ -23,6 +23,7 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseGraphQLAs
 import keiyoushi.utils.string
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
@@ -62,15 +63,18 @@ abstract class GigaViewer :
      */
     protected open val seriesListIds: List<String> = emptyList()
 
+    /** Magazines on the site, each of which can be listed as a collection like a series list. */
+    protected open val magazines: List<Magazine> = emptyList()
+
     // Sites without likes shows 0 for every series, so they keep the order of their lists
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val mangas = fetchSeriesList(seriesListIds)
             .sortedByDescending { it.likeCount }
             .mapNotNull { it.toSManga() }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val mangas = fetchSeriesList(seriesListIds)
             .sortedByDescending { it.latestPublishedAt }
             .mapNotNull { it.toSManga() }
@@ -87,16 +91,23 @@ abstract class GigaViewer :
             return MangasPage(mangas, false)
         }
 
-        val ids = filters.firstInstance<CollectionFilter>().value
-        return MangasPage(fetchCollection(ids), false)
+        val filter = filters.firstInstance<CollectionFilter>()
+        // Magazines are collections too, but their chapters come from the issue endpoint.
+        val mangas = if (filter.isMagazineList()) fetchMagazineListings() else fetchCollection(filter.value)
+        return MangasPage(mangas, false)
     }
+
+    /** Whether the selected option lists magazines instead of a series list. */
+    private fun CollectionFilter.isMagazineList(): Boolean = magazines.isNotEmpty() &&
+        value.isNotEmpty() &&
+        value.all { id -> magazines.any { it.url == id } }
 
     protected open suspend fun fetchCollection(ids: List<String>): List<SManga> = fetchSeriesList(ids).mapNotNull { it.toSManga() }
 
     protected open suspend fun fetchSeriesList(ids: List<String>): List<SeriesListItem> {
         val variables = ids.withIndex().associate { (i, id) ->
             val nodeId = if (':' in id) id else "SerialGroup:$id"
-            "id$i" to Base64.encodeToString(nodeId.toByteArray(), Base64.NO_WRAP)
+            "id$i" to Base64.encodeToString(nodeId.encodeToByteArray(), Base64.NO_WRAP)
         }
 
         return client.post(apiUrl, Fetch.XHR, body = graphQLBody(seriesListQuery(variables.keys), variables = variables))
@@ -110,7 +121,7 @@ abstract class GigaViewer :
      * Sets the url of an entry from a website list. These lists only link to an episode,
      * but a series thumbnail has the series id at the start of its file name.
      * Thumbnails from `cdn-scissors.gigaviewer.com` contain that url as their last path segment.
-     * Without a series thumbnail, the episode path is used instead and [fetchMangaUpdate] looks up its series.
+     * Without a series thumbnail, the episode path is used instead and [getMangaUpdate] looks up its series.
      */
     protected fun SManga.setSeriesUrl(episodeUrl: String, thumbnailUrl: String?) {
         val path = episodeUrl.toHttpUrl().encodedPath
@@ -125,56 +136,131 @@ abstract class GigaViewer :
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.first() !in listOf("episode", "volume")) return null
+        if (url.host != baseUrl.toHttpUrl().host) return null
+        if (url.pathSegments.first() == "magazine") return magazineByIssueUrl(url)
+        if (url.pathSegments.first() !in listOf("episode", "volume")) return null
         return fetchSeries(fetchSeriesId(url.toString())).toSManga()
+    }
+
+    private suspend fun magazineByIssueUrl(url: HttpUrl): SManga? {
+        if (magazines.isEmpty()) return null
+        val aggregateId = client.get(url, Fetch.DOCUMENT).asJsoup()
+            .selectFirst(".js-readable-products-pagination")?.attr("data-aggregate-id")
+            ?: return null
+        val magazine = magazines.firstOrNull { it.databaseId == aggregateId } ?: return null
+        return magazine.toSManga(url.encodedPath)
     }
 
     override fun getMangaUrl(manga: SManga): String = baseUrl + manga.memo["path"]!!.string
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
+        val magazine = magazines.firstOrNull { it.url == manga.url }
+        if (magazine != null) return magazineUpdate(manga, magazine, chapters, fetchDetails, fetchChapters)
+
         val seriesId = if (manga.url.startsWith("/")) fetchSeriesId(baseUrl + manga.url) else manga.url // for old url compatibility
         val series = fetchSeries(seriesId)
-        val details = series.toSManga()
 
-        if (!fetchChapters) return@coroutineScope SMangaUpdate(details, chapters)
-
-        val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        val hideUnavailable = preferences.getBoolean(HIDE_UNAVAILABLE_PREF_KEY, false)
-        val episodes = async { fetchReadableProducts(seriesId, "episode", series.episodes.totalCount) }
-        val volumes = async { fetchReadableProducts(seriesId, "volume", series.volumes.totalCount) }
-        val chapterList = (episodes.await() + volumes.await())
-            .filterNot { (hideLocked && it.isLocked) || (hideUnavailable && it.isUnavailable()) }
-            .map { it.toSChapter(it.isUnavailable()) }
-
-        SMangaUpdate(
-            details,
-            chapterList,
+        return SMangaUpdate(
+            manga = { series.toSManga() },
+            chapters = {
+                if (fetchChapters) {
+                    val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
+                    val hideUnavailable = preferences.getBoolean(HIDE_UNAVAILABLE_PREF_KEY, false)
+                    val products = coroutineScope {
+                        val episodes = async { fetchReadableProducts(seriesId, "episode", series.episodes.totalCount) }
+                        val volumes = async { fetchReadableProducts(seriesId, "volume", series.volumes.totalCount) }
+                        episodes.await() + volumes.await()
+                    }
+                    products
+                        .filterNot { (hideLocked && it.isLocked) || (hideUnavailable && it.isUnavailable()) }
+                        .map { it.toSChapter(it.isUnavailable()) }
+                } else {
+                    chapters
+                }
+            },
         )
     }
+
+    private fun magazineUpdate(
+        manga: SManga,
+        magazine: Magazine,
+        chapters: List<SChapter>,
+        fetchDetails: Boolean,
+        fetchChapters: Boolean,
+    ) = SMangaUpdate(
+        manga = {
+            if (fetchDetails) {
+                val newest = fetchNewestIssue(magazine)
+                newest?.let { magazine.toSManga("/magazine/${it.readableProductId}", it.thumbnailUri) } ?: manga
+            } else {
+                manga
+            }
+        },
+        chapters = {
+            if (fetchChapters) {
+                fetchMagazineIssues(magazine.databaseId)
+                    // Back issues are sold one by one, so there can be hundreds of locked ones.
+                    .filterNot { it.isLocked || it.isUnavailable() }
+                    .map { it.toSChapter(it.isUnavailable(), titlePrefix = magazine.title) }
+            } else {
+                chapters
+            }
+        },
+    )
+
+    /** Fetches pages concurrently because an archive can hold hundreds of issues. */
+    private suspend fun fetchMagazineIssues(aggregateId: String): List<ReadableProduct> = coroutineScope {
+        // The page size isn't in the response, and it differs between types.
+        val issues = fetchReadableProductsPage(aggregateId, "magazine", 0).toMutableList()
+        val pageSize = issues.size
+        while (pageSize > 0) {
+            val offsets = (0 until MAGAZINE_PAGE_CONCURRENCY).map { issues.size + it * pageSize }
+            val pages = offsets
+                .map { offset -> async { fetchReadableProductsPage(aggregateId, "magazine", offset) } }
+                .awaitAll()
+            // The first short page ends the archive.
+            val last = pages.indexOfFirst { it.size < pageSize }
+            pages.take(if (last < 0) pages.size else last + 1).forEach { issues += it }
+            if (last >= 0) break
+        }
+        issues
+    }
+
+    /** Lists each magazine with its newest issue as the cover. */
+    private suspend fun fetchMagazineListings(): List<SManga> = magazines.mapNotNull { magazine ->
+        val newest = fetchNewestIssue(magazine) ?: return@mapNotNull null
+        magazine.toSManga("/magazine/${newest.readableProductId}", newest.thumbnailUri)
+    }
+
+    private suspend fun fetchNewestIssue(magazine: Magazine): ReadableProduct? = fetchReadableProducts(magazine.databaseId, "magazine", count = 1).firstOrNull()
 
     private suspend fun fetchSeriesId(url: String): String = client.get(url, Fetch.DOCUMENT).asJsoup().selectFirst("script.js-valve")!!.attr("data-giga_series")
 
     private suspend fun fetchSeries(id: String): SeriesDetails = client.post(apiUrl, Fetch.XHR, body = graphQLBody(SERIES_QUERY, variables = SeriesVariables(id))).parseGraphQLAs<SeriesResponse>().series
 
-    private suspend fun fetchReadableProducts(seriesId: String, type: String, count: Int): List<ReadableProduct> {
+    private suspend fun fetchReadableProducts(aggregateId: String, type: String, count: Int): List<ReadableProduct> {
         val products = mutableListOf<ReadableProduct>()
         while (products.size < count) {
-            val url = "$baseUrl/api/viewer/pagination_readable_products".toHttpUrl().newBuilder()
-                .addQueryParameter("type", type)
-                .addQueryParameter("aggregate_id", seriesId)
-                .addQueryParameter("sort_order", "desc")
-                .addQueryParameter("offset", products.size.toString())
-                .build()
-            val result = client.get(url, Fetch.XHR).parseAs<List<ReadableProduct>>()
-            if (result.isEmpty()) break
-            products += result
+            val page = fetchReadableProductsPage(aggregateId, type, products.size)
+            if (page.isEmpty()) break
+            products += page
         }
         return products
+    }
+
+    private suspend fun fetchReadableProductsPage(aggregateId: String, type: String, offset: Int): List<ReadableProduct> {
+        val url = "$baseUrl/api/viewer/pagination_readable_products".toHttpUrl().newBuilder()
+            .addQueryParameter("type", type)
+            .addQueryParameter("aggregate_id", aggregateId)
+            .addQueryParameter("sort_order", "desc")
+            .addQueryParameter("offset", offset.toString())
+            .build()
+        return client.get(url, Fetch.XHR).parseAs<List<ReadableProduct>>()
     }
 
     /** Whether a chapter can't be read at all. It then gets a 🔒 and "Hide Unavailable Chapters" removes it. */
@@ -186,14 +272,13 @@ abstract class GigaViewer :
         val pageStructure = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
             .selectFirst("script#episode-json")!!.attr("data-value")
             .parseAs<ViewerDto>().readableProduct.pageStructure
-
-        if (pageStructure == null || pageStructure.pages.isEmpty()) {
-            throw Exception("This chapter is either unavailable or must be purchased.")
-        }
+            ?: return emptyList()
 
         val isScrambled = pageStructure.choJuGiga == "baku"
+        // Publisher layouts use page types other than "main".
+        val isMagazine = chapter.memo["type"]?.string == "magazine"
         return pageStructure.pages
-            .filter { it.type == "main" }
+            .filter { it.src != null && (isMagazine || it.type == "main") }
             .mapIndexed { i, page ->
                 val src = page.src!!
                 Page(i, imageUrl = if (isScrambled) "$src#scramble" else src)
@@ -232,5 +317,26 @@ abstract class GigaViewer :
     companion object {
         private const val HIDE_LOCKED_PREF_KEY = "hide_locked"
         private const val HIDE_UNAVAILABLE_PREF_KEY = "hide_unavailable"
+
+        private const val MAGAZINE_PAGE_CONCURRENCY = 5
     }
+}
+
+/** A magazine identified by the `data-aggregate-id` shared by its issue pages. */
+class Magazine(
+    val databaseId: String,
+    val title: String,
+) {
+    val url: String
+        get() = "/magazine/$databaseId"
+
+    /** [path] is the newest issue's path; magazines have no series page. */
+    fun toSManga(path: String, thumbnail: String? = null) = SManga(
+        url = url,
+        title = title,
+        thumbnailUrl = thumbnail,
+        memo = buildJsonObject {
+            put("path", path)
+        },
+    )
 }

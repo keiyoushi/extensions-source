@@ -8,7 +8,6 @@ keiyoushi {
     name = "Sandra and Woo"
     versionCode = 1
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     listOf("de", "en").forEach { langCode ->
         source {

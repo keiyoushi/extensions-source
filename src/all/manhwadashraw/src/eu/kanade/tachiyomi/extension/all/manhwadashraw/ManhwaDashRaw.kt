@@ -2,23 +2,26 @@ package eu.kanade.tachiyomi.extension.all.manhwadashraw
 
 import eu.kanade.tachiyomi.multisrc.madara.MadaraNoAjax
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
 import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import org.jsoup.nodes.Document
 import java.text.Normalizer
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @Source
 abstract class ManhwaDashRaw : MadaraNoAjax() {
-    override val chapterDateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT)
-
     override val mangaDetailsSelectorStatus = "div.post-content_item:contains(Status) > div.summary-content"
     override val mangaDetailsSelectorDescription = "div.post-content_item:contains(Summary) div.summary-container"
-    override val pageListParseSelector = "div.page-break img.wp-manga-chapter-img"
+    override val pageListParseSelector = ".reading-content img.wp-manga-chapter-img"
+    override val titleHasTypeSuffix = true
+    override val chapterDatesWithoutYear = true
+    override val archivePathFromHome = true
+
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = answerWebShield().answerReaderChecks()
 
     private var searchToken: String? = null
 
@@ -42,6 +45,8 @@ abstract class ManhwaDashRaw : MadaraNoAjax() {
         return MangasPage(parseArchive(document), document.selectFirst(nextPageSelector()) != null)
     }
 
+    override suspend fun fetchChapterDocument(chapterUrl: String): Document = renderChapterDocument(chapterUrl)
+
     // Same transformation as the site's own search form script.
     private fun String.toSearchSlug() = Normalizer.normalize(lowercase().trim(), Normalizer.Form.NFD)
         .replace(DIACRITICS, "")
@@ -49,7 +54,7 @@ abstract class ManhwaDashRaw : MadaraNoAjax() {
         .trim('-')
 
     companion object {
-        private val DIACRITICS = Regex("[\\u0300-\\u036f]")
+        private val DIACRITICS = Regex("""[\u0300-\u036f]""")
         private val NON_SLUG_CHARS = Regex("[^a-z0-9]+")
     }
 }

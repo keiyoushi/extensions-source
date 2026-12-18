@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.chikari
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -23,7 +23,7 @@ class SeriesDto(
     fun toSManga() = SManga.create().apply {
         url = "/series/$slug"
         title = this@SeriesDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
     }
 }
 
@@ -48,22 +48,22 @@ class SeriesDetailsDto(
     fun toSManga() = SManga.create().apply {
         url = "/series/$slug"
         title = this@SeriesDetailsDto.title
-        thumbnail_url = coverUrl
+        thumbnailUrl = coverUrl
         author = authors.filter { it.role != "artist" }.joinToString { it.name }.ifEmpty { null }
         artist = authors.filter { it.role == "artist" }.joinToString { it.name }.ifEmpty { null }
-        genre = (listOfNotNull(type?.replaceFirstChar { it.uppercase() }) + genres.map { it.name }).joinToString().ifEmpty { null }
+        genres = (listOfNotNull(type?.replaceFirstChar { it.uppercase() }) + this@SeriesDetailsDto.genres.map { it.name })
         status = when (this@SeriesDetailsDto.status) {
-            "releasing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "releasing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = MarkdownDescription.Builder()
-            .rating(rating, votes = ratingCount)
+            .rating(this@SeriesDetailsDto.rating, votes = ratingCount)
             .info(year?.toString())
             .markdown(this@SeriesDetailsDto.description)
-            .altTitles(altTitles)
+            .altTitles(this@SeriesDetailsDto.altTitles)
             .links(
                 listOf(
                     "AniList" to anilistId?.let { "https://anilist.co/manga/$it" },
@@ -103,21 +103,21 @@ class ChapterDto(
         val chapter = SChapter.create().apply {
             url = "$seriesUrl/$token"
             name = buildString {
-                append(if (number == null) "Oneshot" else "Chapter $token")
+                append(if (this@ChapterDto.number == null) "Oneshot" else "Chapter $token")
                 // Titles often repeat the number ("Chapter 1 Prologue"), which the site leaves out too
                 title?.replace(TITLE_PREFIX_REGEX, "")?.takeIf { it.isNotBlank() }?.let { append(": ", it.trim()) }
             }
-            number?.let { chapter_number = it.toFloat() }
-            date_upload = Instant.tryParse(createdAt)
+            this@ChapterDto.number?.let { chapterNumber = it.toFloat() }
+            dateUpload = Instant.tryParse(createdAt)
         }
         if (scans.isEmpty()) return listOf(chapter)
         return scans.map { scan ->
             SChapter.create().apply {
                 url = "${chapter.url}?scan=${scan.slug}"
                 name = chapter.name
-                chapter_number = chapter.chapter_number
-                date_upload = chapter.date_upload
-                scanlator = scan.name
+                chapterNumber = chapter.chapterNumber
+                dateUpload = chapter.dateUpload
+                scanlators = listOf(scan.name)
             }
         }
     }

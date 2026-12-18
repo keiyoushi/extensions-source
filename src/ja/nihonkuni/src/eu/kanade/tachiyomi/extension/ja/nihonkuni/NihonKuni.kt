@@ -2,14 +2,14 @@ package eu.kanade.tachiyomi.extension.ja.nihonkuni
 
 import android.util.Base64
 import eu.kanade.tachiyomi.multisrc.fmreader.FMReader
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -57,7 +57,7 @@ abstract class NihonKuni : FMReader() {
             setUrlWithoutDomain(it.attr("abs:href"))
             title = it.text()
         }
-        thumbnail_url = getImgAttr(element.selectFirst(".manga-cover"))
+        thumbnailUrl = getImgAttr(element.selectFirst(".manga-cover"))
     }
 
     override fun getImgAttr(element: Element?): String? = when {
@@ -102,7 +102,7 @@ abstract class NihonKuni : FMReader() {
         SChapter.create().apply {
             url = "/" + it.attr("href").removePrefix("/")
             name = it.selectFirst(".chapter-name")!!.text()
-            date_upload = parseRelativeDate(it.attr("data-time").trim())
+            dateUpload = parseRelativeDate(it.attr("data-time").trim())
         }
     }
 

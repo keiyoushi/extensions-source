@@ -6,22 +6,20 @@ import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.toJsonRequestBody
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Cookie
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -136,11 +134,11 @@ abstract class HanaBook :
 
     // =============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getProduitsInfo(7)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getProduitsInfo(7)
 
     // =============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getProduitsInfo(6)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getProduitsInfo(6)
 
     private suspend fun getProduitsInfo(id: Int): MangasPage {
         val data = client.get("$apiUrl/produits/info/?id=$id&option=0&filterAbo=false&filterPasDejaLu=false", Fetch.XHR)
@@ -152,9 +150,9 @@ abstract class HanaBook :
             if (!seen.add(base)) return@mapNotNull null
             SManga.create().apply {
                 title = base
-                thumbnail_url = coverUrl(ref)
+                thumbnailUrl = coverUrl(ref)
                 author = e.auteur
-                genre = e.genres.joinToString()
+                genres = e.genres
                 setUrlWithoutDomain(mangaUrl(0, e.seo, ref))
             }
         }
@@ -180,9 +178,9 @@ abstract class HanaBook :
                 .map { e ->
                     SManga.create().apply {
                         title = e.titreSerie
-                        thumbnail_url = coverUrl(e.ref)
+                        thumbnailUrl = coverUrl(e.ref)
                         author = e.auteur
-                        genre = e.genres.joinToString()
+                        genres = e.genres
                         setUrlWithoutDomain(mangaUrl(e.idSerie, e.seo, e.ref))
                     }
                 }
@@ -226,8 +224,8 @@ abstract class HanaBook :
             val ref = l.coverRef ?: return@mapNotNull null
             SManga.create().apply {
                 title = l.titreSerie
-                thumbnail_url = coverUrl(l.coverRef)
-                genre = l.genres.joinToString { it.nom }
+                thumbnailUrl = coverUrl(l.coverRef)
+                this.genres = l.genres.map { it.nom }
                 setUrlWithoutDomain(mangaUrl(l.idSerie, l.seo, ref))
             }
         }
@@ -253,7 +251,7 @@ abstract class HanaBook :
         return "$baseUrl/ebook/${seo.trimEnd('-')}/$ref"
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -265,8 +263,8 @@ abstract class HanaBook :
             .parseAs<ProduitResponse>(transform = ::stripXssi).ebook
             ?: if (fetchDetails) throw Exception("Ebook introuvable") else return SMangaUpdate(manga, emptyList())
 
-        return coroutineScope {
-            val details = async {
+        return SMangaUpdate(
+            manga = {
                 if (fetchDetails) {
                     val idSerie = ebook.idSerie.takeIf { it != 0 }
 
@@ -275,21 +273,20 @@ abstract class HanaBook :
 
                     manga.apply {
                         title = ebook.titreSerie.ifBlank { stripVolumeSuffix(ebook.titre) }
-                        thumbnail_url = dossier?.cover?.jpg ?: dossier?.cover?.webp ?: coverUrl(ebook.ref)
+                        thumbnailUrl = dossier?.cover?.jpg ?: dossier?.cover?.webp ?: coverUrl(ebook.ref)
                         author = ebook.auteur
                         description = buildDescription(ebook, dossier)
-                        genre = (listOfNotNull(dossier?.categoryLabel) + ebook.genres).distinct().joinToString()
-                        status = SManga.UNKNOWN
+                        genres = (listOfNotNull(dossier?.categoryLabel) + ebook.genres).distinct()
+                        status = SManga.Status.UNKNOWN
                     }
                 } else {
                     manga
                 }
-            }
-            val chapterList = async {
+            },
+            chapters = {
                 if (fetchChapters) getChapterList(ebook) else chapters
-            }
-            SMangaUpdate(details.await(), chapterList.await())
-        }
+            },
+        )
     }
 
     private suspend fun fetchDossier(idSerie: Int): Dossier? = client.get("$apiUrl/licence-dossier/?id_licence=$idSerie", Fetch.XHR)
@@ -360,7 +357,7 @@ abstract class HanaBook :
 
     private fun buildChapter(ref: Int, titre: String, num: Int, nbPages: Int): SChapter = SChapter.create().apply {
         name = titre
-        chapter_number = num.toFloat()
+        chapterNumber = num.toFloat()
         setUrlWithoutDomain("/lecteur/$ref?n=$nbPages")
     }
 

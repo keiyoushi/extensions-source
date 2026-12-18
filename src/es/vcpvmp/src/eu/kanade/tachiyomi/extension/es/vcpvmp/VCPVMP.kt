@@ -1,14 +1,14 @@
 package eu.kanade.tachiyomi.extension.es.vcpvmp
 
 import eu.kanade.tachiyomi.multisrc.vercomics.VerComics
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SManga
 import org.jsoup.nodes.Element
 
 @Source
 abstract class VCPVMP : VerComics() {
     override val urlSuffix = when (name) {
-        "VCP" -> "sex-comics"
+        "VCP" -> "sex-comixxx"
         "VMP" -> "manga-hentai-xxx"
         else -> super.urlSuffix
     }
@@ -23,7 +23,7 @@ abstract class VCPVMP : VerComics() {
         val link = element.selectFirst("a.pp-card-link")!!
         setUrlWithoutDomain(link.absUrl("href"))
         title = link.selectFirst("h3.pp-card-title")!!.text()
-        thumbnail_url = link.selectFirst("img")?.imgAttr()
+        thumbnailUrl = link.selectFirst("img")?.imgAttr()
     }
 
     override val detailsSelector = "article.pp-single"

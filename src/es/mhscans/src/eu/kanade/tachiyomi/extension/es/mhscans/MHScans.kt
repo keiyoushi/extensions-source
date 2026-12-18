@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.es.mhscans
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.parseAs
@@ -34,9 +34,9 @@ abstract class MHScans : KeiSource() {
         it.host == baseUrl.toHttpUrl().host && !it.encodedPath.startsWith("/uploads/")
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("views")))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("views")))
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("updated")))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter("updated")))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val libraryUrl = "$baseUrl/library".toHttpUrl().newBuilder().apply {
@@ -55,7 +55,7 @@ abstract class MHScans : KeiSource() {
                 SManga.create().apply {
                     url = element.absUrl("href").toHttpUrl().pathSegments[1]
                     title = element.selectFirst("p")!!.text()
-                    thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                    thumbnailUrl = element.selectFirst("img")?.absUrl("src")
                 }
             }
         val hasNextPage = document.selectFirst("nav.lib-pagination a[aria-label=Siguiente]") != null
@@ -70,7 +70,7 @@ abstract class MHScans : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/comics/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -82,20 +82,32 @@ abstract class MHScans : KeiSource() {
 
     private suspend fun fetchDetails(manga: SManga): SManga {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
-        return SManga.create().apply {
-            url = manga.url
-            title = document.selectFirst(".comic-hero h1")!!.text()
-            thumbnail_url = document.selectFirst(".comic-hero__cover img")?.absUrl("src")
-            description = document.selectFirst("#comic-description")?.text()
-            genre = document.select(".comic-chips li").joinToString { it.text() }
-            status = when (document.selectFirst(".comic-meta__status")?.text()?.lowercase()) {
-                "en emisión" -> SManga.ONGOING
-                "completado" -> SManga.COMPLETED
-                "en hiato" -> SManga.ON_HIATUS
-                "cancelado", "cancelled" -> SManga.CANCELLED
-                else -> SManga.UNKNOWN
-            }
+        val credits = mutableMapOf<String, String>()
+        document.select(".comic-credit-box").forEach { box ->
+            val label = box.selectFirst(".comic-credit-box__label")?.text().orEmpty().lowercase()
+            val value = box.selectFirst(".comic-credit-box__val")?.text().orEmpty()
+            if (value.isNotBlank() && value != "—") credits.putIfAbsent(label, value)
         }
+        return SManga(
+            url = manga.url,
+            title = document.selectFirst(".comic-hero-v2__titlebar h1")!!.text(),
+            thumbnailUrl = document.selectFirst(".comic-hero-v2__left img.comic-cover__img")?.absUrl("src"),
+            author = credits["autor"],
+            artist = credits["artista"],
+            description = document.selectFirst("#comic-description")?.text(),
+            genres = document.select(".comic-chip-row-box--genres .comic-chip, .comic-chip-row-box--tags .comic-chip")
+                .map { it.text() }
+                .filter(String::isNotBlank)
+                .distinct(),
+            status = when (document.selectFirst(".comic-meta__status")?.text()?.lowercase()) {
+                "en emisión" -> SManga.Status.ONGOING
+                "completado" -> SManga.Status.COMPLETED
+                "en hiato" -> SManga.Status.ON_HIATUS
+                "cancelado", "cancelled" -> SManga.Status.CANCELLED
+                else -> SManga.Status.UNKNOWN
+            },
+            initialized = true,
+        )
     }
 
     private suspend fun fetchChapters(manga: SManga): List<SChapter> = coroutineScope {
@@ -111,12 +123,12 @@ abstract class MHScans : KeiSource() {
 
     // paid chapters link to /auth/login without a chapter id until they're bought
     private fun parseChapters(document: Document): List<SChapter> = document.select("a[href^=/leer/][data-chapter-num]").map { element ->
-        SChapter.create().apply {
-            url = element.absUrl("href").toHttpUrl().pathSegments[1]
-            name = element.selectFirst("[data-cl-title]")!!.text()
-            element.attr("data-chapter-num").toFloatOrNull()?.let { chapter_number = it }
-            date_upload = element.selectFirst("[data-cl-title] + div > span")?.text().parseRelativeDate()
-        }
+        SChapter(
+            url = element.absUrl("href").toHttpUrl().pathSegments[1],
+            name = element.attr("data-chapter-label"),
+            chapterNumber = element.attr("data-chapter-num").toFloatOrNull() ?: -1f,
+            dateUpload = element.selectFirst("[data-cl-title] + div > span")?.text().parseRelativeDate(),
+        )
     }
 
     override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/leer/${chapter.url}"

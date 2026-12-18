@@ -8,7 +8,6 @@ keiyoushi {
     name = "Manga Kingdom"
     versionCode = 3
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "ja"

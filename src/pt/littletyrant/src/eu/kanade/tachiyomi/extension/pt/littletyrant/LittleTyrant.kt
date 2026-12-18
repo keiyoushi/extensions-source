@@ -1,14 +1,14 @@
 package eu.kanade.tachiyomi.extension.pt.littletyrant
 
 import eu.kanade.tachiyomi.multisrc.madara.Madara
-import eu.kanade.tachiyomi.network.GET
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
 import keiyoushi.annotation.Source
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import okhttp3.Cookie
@@ -72,7 +72,7 @@ abstract class LittleTyrant : Madara() {
             chapters += chapterElements.mapNotNull { chapterFromElement(it, mangaPath) }
         } while (!dto.isEmpty())
 
-        return chapters.sortedByDescending(SChapter::chapter_number)
+        return chapters.sortedByDescending(SChapter::chapterNumber)
     }
 
     // =============================== Pages =================================
@@ -124,7 +124,11 @@ abstract class LittleTyrant : Madara() {
         val imageHeaders = headers.newBuilder()
             .set("X-Reader-Sec", "tiraninha-web")
             .build()
-        return GET(page.imageUrl!!, imageHeaders)
+        return Request.Builder()
+            .url(page.imageUrl!!)
+            .headers(imageHeaders)
+            .cacheControl(DEFAULT_CACHE_CONTROL)
+            .build()
     }
 
     companion object {

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.multisrc.heancms
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -90,14 +90,13 @@ class HeanCmsSeriesDto(
         author = this@HeanCmsSeriesDto.author?.toCreditOrNull()
         artist = studio?.toCreditOrNull()
         description = buildDescription()
-        genre = tags.orEmpty()
+        genres = tags.orEmpty()
             .map(HeanCmsTagDto::name)
             .sorted()
             .plus(format)
-            .joinToString()
-        thumbnail_url = thumbnail.ifEmpty { null }
+        thumbnailUrl = thumbnail.ifEmpty { null }
             ?.toAbsoluteThumbnailUrl(cdnUrl, coverPath)
-        status = this@HeanCmsSeriesDto.status?.toStatus() ?: SManga.UNKNOWN
+        status = this@HeanCmsSeriesDto.status?.toStatus() ?: SManga.Status.UNKNOWN
         url = "/$mangaSubDirectory/$slug#$id"
         memo = buildJsonObject { put(FORMAT_MEMO, format) }
     }
@@ -155,12 +154,15 @@ class HeanCmsChapterDto(
     @SerialName("chapter_name") private val name: String,
     @SerialName("chapter_title") private val title: String? = null,
     @SerialName("chapter_slug") private val slug: String,
+    @SerialName("chapter_thumbnail") private val thumbnail: String? = null,
     @SerialName("created_at") private val createdAt: String? = null,
     val price: Int? = null,
 ) {
     fun toSChapter(
         seriesSlug: String,
         mangaSubDirectory: String,
+        cdnUrl: String,
+        coverPath: String,
     ): SChapter = SChapter.create().apply {
         name = this@HeanCmsChapterDto.name.trim()
 
@@ -172,9 +174,13 @@ class HeanCmsChapterDto(
             name += " \uD83D\uDD12"
         }
 
-        date_upload = createdAt?.let { Instant.parseOrNull(it)?.toEpochMilliseconds() } ?: 0L
+        dateUpload = createdAt?.let { Instant.parseOrNull(it)?.toEpochMilliseconds() } ?: 0L
 
         url = "/$mangaSubDirectory/$seriesSlug/$slug#$id"
+
+        // About 250x150 on Omega Scans
+        thumbnail = this@HeanCmsChapterDto.thumbnail?.ifEmpty { null }
+            ?.let { SChapter.Thumbnail(it.toAbsoluteThumbnailUrl(cdnUrl, coverPath), 5.0 / 3) }
     }
 }
 
@@ -218,10 +224,10 @@ private fun String.toCreditOrNull(): String? = trim().takeUnless { it.isEmpty() 
 
 private fun String.toAbsoluteThumbnailUrl(cdnUrl: String, coverPath: String): String = if (startsWith("https://") || startsWith("http://")) this else "$cdnUrl/$coverPath$this"
 
-fun String.toStatus(): Int = when (this) {
-    "Ongoing" -> SManga.ONGOING
-    "Hiatus" -> SManga.ON_HIATUS
-    "Dropped" -> SManga.CANCELLED
-    "Completed", "Finished" -> SManga.COMPLETED
-    else -> SManga.UNKNOWN
+fun String.toStatus(): SManga.Status = when (this) {
+    "Ongoing" -> SManga.Status.ONGOING
+    "Hiatus" -> SManga.Status.ON_HIATUS
+    "Dropped" -> SManga.Status.CANCELLED
+    "Completed", "Finished" -> SManga.Status.COMPLETED
+    else -> SManga.Status.UNKNOWN
 }

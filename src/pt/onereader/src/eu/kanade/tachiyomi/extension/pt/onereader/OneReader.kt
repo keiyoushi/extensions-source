@@ -7,17 +7,17 @@ import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.aesDecrypt
 import keiyoushi.utils.aesGcm
 import keiyoushi.utils.boolean
@@ -64,11 +64,11 @@ abstract class OneReader :
 
     private val apiUrl get() = baseUrl.toHttpUrl().newBuilder().addPathSegments("api/reader")
 
-    override suspend fun getPopularManga(page: Int): MangasPage = catalog(page) {
+    override suspend fun getPopularMangaList(page: Int): MangasPage = catalog(page) {
         addQueryParameter("sort", "VIEWS")
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = apiUrl.addPathSegments("home/updates")
             .addQueryParameter("page", page.toString())
             .addQueryParameter("limit", "20")
@@ -109,7 +109,7 @@ abstract class OneReader :
         if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.first().removeSuffix(".html") !in MANGA_PATHS) return null
         val mangaKey = url.queryParameter("id")?.takeIf(String::isNotEmpty) ?: return null
 
-        return getMangaUpdate(SManga.create().apply { this.url = mangaKey }, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(SManga.create().apply { this.url = mangaKey }, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/obra".toHttpUrl().newBuilder()
@@ -117,7 +117,7 @@ abstract class OneReader :
         .build()
         .toString()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.stonescape
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -24,7 +24,7 @@ abstract class StoneScape : KeiSource() {
 
     // ============================== Popular ==============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get(
         "$apiUrl/series/popular?page=$page&period=week&contentType=manhwa&limit=24",
         Fetch.XHR,
     ).toMangasPage()
@@ -45,7 +45,7 @@ abstract class StoneScape : KeiSource() {
 
     // ============================== Latest ===============================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = client.get(
+    override suspend fun getLatestMangaList(page: Int): MangasPage = client.get(
         "$apiUrl/series?page=$page&limit=24&contentType=manhwa",
         Fetch.XHR,
     ).toMangasPage()
@@ -117,7 +117,7 @@ abstract class StoneScape : KeiSource() {
         manga: SManga,
     ): String = "$baseUrl${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -141,7 +141,7 @@ abstract class StoneScape : KeiSource() {
                         .parseAs<ChapterListResponse>()
                         .chapters
                         .map {
-                            it.toSChapter(slug)
+                            it.toSChapter(slug, baseUrl)
                         }
                         .reversed()
                 } else {

@@ -8,7 +8,6 @@ keiyoushi {
     name = "HizoManga"
     versionCode = 1
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
     theme = "madara"
 
     source {

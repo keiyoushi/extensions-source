@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.mangabay
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -23,7 +23,7 @@ class ChapterDto(
     fun toSChapter(newsId: Int): SChapter = SChapter.create().apply {
         url = "/reader/$newsId/$id"
         name = title
-        date_upload = dateFormat.tryParseDate(date)
+        dateUpload = dateFormat.tryParseDate(date)
     }
 }
 

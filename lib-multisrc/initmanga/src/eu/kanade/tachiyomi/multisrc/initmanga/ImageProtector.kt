@@ -19,11 +19,11 @@ internal object ImageProtector {
 
     // Key, then page urls, masked with one stream seeded by the token, the chapter id and the salt
     fun unlock(gate: ImageKeyDto, token: String, chapterId: String): Pair<String, List<String>> {
-        val seed = if (gate.s.isNullOrEmpty()) "${token}_$chapterId" else "${token}_${chapterId}_${gate.s}"
+        val seed = if (gate.salt.isNullOrEmpty()) "${token}_$chapterId" else "${token}_${chapterId}_${gate.salt}"
         val random = random(hash(seed, 32))
-        val maskedKey = Base64.decode(gate.k, Base64.DEFAULT)
+        val maskedKey = Base64.decode(gate.maskedKey, Base64.DEFAULT)
         val key = CharArray(32) { i -> ((maskedKey[i].toInt() and 0xFF) xor (random.next() and 0xFF)).toChar() }.concatToString()
-        val urls = Base64.decode(gate.u, Base64.DEFAULT).mapIndexed { i, byte ->
+        val urls = Base64.decode(gate.maskedUrls, Base64.DEFAULT).mapIndexed { i, byte ->
             ((byte.toInt() and 0xFF) xor (random.next() and 0xFF) xor key[i % 32].code).toByte()
         }.toByteArray().decodeToString()
         return key to urls.parseAs<List<String>>()

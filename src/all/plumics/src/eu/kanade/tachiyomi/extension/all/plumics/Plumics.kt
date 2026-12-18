@@ -2,16 +2,16 @@ package eu.kanade.tachiyomi.extension.all.plumics
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import kotlinx.coroutines.async
@@ -30,9 +30,9 @@ abstract class Plumics : KeiSource() {
     // The API allows 240 requests a minute, page images included.
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(4)
 
-    override suspend fun getPopularManga(page: Int) = getProjects(page, "popular", SERIES_TYPES)
+    override suspend fun getPopularMangaList(page: Int) = getProjects(page, "popular", SERIES_TYPES)
 
-    override suspend fun getLatestUpdates(page: Int) = getProjects(page, "recent", SERIES_TYPES)
+    override suspend fun getLatestMangaList(page: Int) = getProjects(page, "recent", SERIES_TYPES)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isBlank()) {
@@ -113,7 +113,7 @@ abstract class Plumics : KeiSource() {
         return getProject(projectId).takeIf { it.lang == lang && it.category != "novel" }?.toSManga(baseUrl)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

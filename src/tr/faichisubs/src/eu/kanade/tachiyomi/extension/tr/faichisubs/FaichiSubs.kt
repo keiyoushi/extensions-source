@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.tr.faichisubs
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -20,9 +20,9 @@ abstract class FaichiSubs : KeiSource() {
     // The site is mostly anime: its few manga all fit on one page, and it has no list of new chapters for them
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(fetchManga().sortedByDescending { it.viewCount }.map { it.toSManga() }, false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(fetchManga().sortedByDescending { it.viewCount }.map { it.toSManga() }, false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = MangasPage(fetchManga().filter { it.matches(query.trim()) }.map { it.toSManga() }, false)
 
@@ -31,11 +31,11 @@ abstract class FaichiSubs : KeiSource() {
         val key = url.pathSegments.getOrNull(1)?.substringAfterLast("-") ?: return null
         // Anime pages have the same addresses
         val series = fetchManga().firstOrNull { it.key == key } ?: return null
-        return getMangaUpdate(series.toSManga(), emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(series.toSManga(), emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     // The series' details and chapters only come with the data of one of its chapters
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

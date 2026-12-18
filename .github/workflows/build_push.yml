@@ -27,6 +27,7 @@ concurrency:
 
 env:
   CI_CHUNK_SIZE: 80
+  CI_MAX_CHUNKS: 19
   IS_PR_CHECK: false
 
 jobs:
@@ -89,7 +90,7 @@ jobs:
           distribution: temurin
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-read-only: false
 
@@ -106,9 +107,20 @@ jobs:
           extension=$(find src -mindepth 2 -maxdepth 2 -type d | sort | head -n 1)
           MODULES+=(":${extension//\//:}")
 
+          # Extensions with their own dependencies or unit tests, so that PR builds find those cached too
+          for dir in src/*/*; do
+            if [ -d "$dir/test" ] || grep -qE '^\s*(implementation|compileOnly|api)\(("|libs\.)' "$dir/build.gradle.kts"; then
+              MODULES+=(":${dir//\//:}")
+            fi
+          done
+
           TASKS=()
           for module in "${MODULES[@]}"; do
             TASKS+=("${module}:assembleRelease" "${module}:lintRelease")
+            dir="${module#:}"
+            if [ "$module" = ":core" ] || [ -d "${dir//://}/test" ]; then
+              TASKS+=("${module}:testDebugUnitTest")
+            fi
           done
           ./gradlew "${TASKS[@]}"
 
@@ -133,7 +145,7 @@ jobs:
           distribution: temurin
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-read-only: true
 

@@ -9,7 +9,6 @@ keiyoushi {
     versionCode = 31
     contentWarning = ContentWarning.MIXED
     theme = "mangak"
-    libVersion = "1.6"
 
     source {
         lang = "en"

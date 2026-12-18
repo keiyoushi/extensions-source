@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.vi.zettruyen
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import kotlinx.coroutines.async
@@ -44,11 +44,11 @@ abstract class ZetTruyen : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 1 }))
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 1 }))
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 0 }))
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", FilterList(SortFilter().apply { state = 0 }))
 
     // ============================== Search ================================
 
@@ -82,7 +82,7 @@ abstract class ZetTruyen : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
                 title = element.selectFirst("span.line-clamp-2")!!.text()
-                thumbnail_url = element.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = element.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, mangas.isNotEmpty())
@@ -108,61 +108,59 @@ abstract class ZetTruyen : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val slug = manga.url.substringAfterLast("/")
 
-        val detailsDeferred = if (fetchDetails) {
-            async {
-                client.get(getMangaUrl(manga), Fetch.DOCUMENT).use { response ->
-                    parseMangaDetails(response.asJsoup())
-                }
-            }
-        } else {
-            null
-        }
-
-        val chaptersDeferred = if (fetchChapters) {
-            async {
-                val firstPageResponse = fetchChapterPage(slug, 1)
-                val firstPageData = firstPageResponse.data ?: return@async emptyList()
-
-                if (firstPageData.lastPage <= 1) {
-                    return@async parseChapterList(firstPageData, slug)
-                }
-
-                val allChapters = parseChapterList(firstPageData, slug).toMutableList()
-
-                val remainingChapters = (2..firstPageData.lastPage).map { page ->
-                    async {
-                        val response = fetchChapterPage(slug, page)
-                        response.data?.let { parseChapterList(it, slug) } ?: emptyList()
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    client.get(getMangaUrl(manga), Fetch.DOCUMENT).use { response ->
+                        parseMangaDetails(response.asJsoup())
                     }
-                }.awaitAll().flatten()
+                } else {
+                    manga
+                }
+            },
+            chapters = {
+                if (fetchChapters) {
+                    coroutineScope {
+                        val firstPageResponse = fetchChapterPage(slug, 1)
+                        val firstPageData = firstPageResponse.data ?: return@coroutineScope emptyList()
 
-                allChapters.addAll(remainingChapters)
-                allChapters
-            }
-        } else {
-            null
-        }
+                        if (firstPageData.lastPage <= 1) {
+                            return@coroutineScope parseChapterList(firstPageData, slug)
+                        }
 
-        SMangaUpdate(
-            manga = detailsDeferred?.await() ?: manga,
-            chapters = chaptersDeferred?.await() ?: chapters,
+                        val allChapters = parseChapterList(firstPageData, slug).toMutableList()
+
+                        val remainingChapters = (2..firstPageData.lastPage).map { page ->
+                            async {
+                                val response = fetchChapterPage(slug, page)
+                                response.data?.let { parseChapterList(it, slug) } ?: emptyList()
+                            }
+                        }.awaitAll().flatten()
+
+                        allChapters.addAll(remainingChapters)
+                        allChapters
+                    }
+                } else {
+                    chapters
+                }
+            },
         )
     }
 
     private fun parseMangaDetails(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst("h1")!!.text()
-        thumbnail_url = document.selectFirst("img[src*=/thumb/]")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("img[src*=/thumb/]")?.absUrl("src")
         author = document.getInfoValue("Tác giả")
         status = parseStatus(document.getInfoValue("Trạng thái"))
-        genre = document.getGenres()
+        genres = document.getGenres()
         description = document.selectFirst("p.comic-content")?.wholeText()?.trim()
     }
 
@@ -172,20 +170,21 @@ abstract class ZetTruyen : KeiSource() {
         return element.nextElementSibling()?.text()
     }
 
-    private fun Document.getGenres(): String? {
+    private fun Document.getGenres(): List<String> {
         val genreLabel = select("div, span").firstOrNull {
             it.ownText() == "Thể loại" && it.closest("header") == null
-        } ?: return null
+        } ?: return emptyList()
         return genreLabel.nextElementSibling()
             ?.select("a")
-            ?.joinToString { it.text() }
+            ?.eachText()
+            .orEmpty()
     }
 
-    private fun parseStatus(status: String?): Int = when {
-        status == null -> SManga.UNKNOWN
-        status.contains("Đang tiến hành", ignoreCase = true) -> SManga.ONGOING
-        status.contains("Hoàn Thành", ignoreCase = true) -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when {
+        status == null -> SManga.Status.UNKNOWN
+        status.contains("Đang tiến hành", ignoreCase = true) -> SManga.Status.ONGOING
+        status.contains("Hoàn Thành", ignoreCase = true) -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 
     // ============================== Chapters ==============================
@@ -208,7 +207,7 @@ abstract class ZetTruyen : KeiSource() {
         SChapter.create().apply {
             url = "/truyen-tranh/$slug/$chapterSlug"
             name = chapter.chapterName
-            date_upload = chapter.updatedAt?.substringBefore(".")
+            dateUpload = chapter.updatedAt?.substringBefore(".")
                 ?.let { apiDateFormat.tryParse(it) }
                 ?: 0L
         }

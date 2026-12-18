@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.webtoonlib
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
@@ -40,11 +40,11 @@ class Series(
         val summary = detailedSummary.takeUnless { detailedSummaryHasSpoiler } ?: this@Series.description
         url = slug
         title = this@Series.title
-        thumbnail_url = cover
+        thumbnailUrl = cover
         author = this@Series.author
         artist = this@Series.artist
         description = MarkdownDescription.Builder()
-            .rating(rating?.takeIf { it > 0 })
+            .rating(this@Series.rating?.takeIf { it > 0 })
             .info(publisher)
             .description(summary?.let { Jsoup.parseBodyFragment(it).body() })
             .altTitles(listOfNotNull(alternativeTitle))
@@ -55,12 +55,12 @@ class Series(
                 ),
             )
             .build()
-        genre = (listOfNotNull(type) + genres + listOfNotNull("Adult".takeIf { isAdult })).distinct().joinToString().ifEmpty { null }
+        genres = (listOfNotNull(type) + this@Series.genres + listOfNotNull("Adult".takeIf { isAdult })).distinct()
         status = when (this@Series.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -93,9 +93,9 @@ class Chapter(
             else -> "$number: $episodeTitleEn"
         }
         // chapterNo is a running count that drifts from the labels
-        chapter_number = CHAPTER_NUMBER.find(number)?.groupValues?.get(1)?.toFloat() ?: chapterNo
-        date_upload = Instant.tryParse(releaseDate)
-        scanlator = if (translation?.isOfficial == false) "WebtoonLib AI" else group
+        chapterNumber = CHAPTER_NUMBER.find(number)?.groupValues?.get(1)?.toFloat() ?: chapterNo
+        dateUpload = Instant.tryParse(releaseDate)
+        scanlators = listOfNotNull(if (translation?.isOfficial == false) "WebtoonLib AI" else group)
     }
 }
 

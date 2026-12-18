@@ -5,10 +5,6 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.clipstudioreader.ClipStudioReaderInterceptor
 import keiyoushi.lib.clipstudioreader.fetchPages
@@ -16,7 +12,11 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
@@ -53,21 +53,21 @@ abstract class FireCross :
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(ClipStudioReaderInterceptor())
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val document = client.get("$baseUrl/ebook/comics?sort=1&page=$page", Fetch.DOCUMENT).asJsoup()
         val mangas = document.select("ul.seriesList li.seriesList_item").map {
             SManga.create().apply {
                 val list = it.selectFirst("a.seriesList_itemTitle")!!
                 setUrlWithoutDomain(list.absUrl("href"))
                 title = list.text()
-                thumbnail_url = it.selectFirst("img.series-list-img")?.absUrl("src")
+                thumbnailUrl = it.selectFirst("img.series-list-img")?.absUrl("src")
             }
         }
         val hasNextPage = document.selectFirst("a.pagination-btn--next") != null
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/search".toHttpUrl().newBuilder().apply {
@@ -82,7 +82,7 @@ abstract class FireCross :
         val mangas = document.select("ul.seriesList#search-result li.seriesList_item").map {
             SManga.create().apply {
                 title = it.selectFirst("a.seriesList_itemTitle")!!.text()
-                thumbnail_url = it.selectFirst("img.series-list-img")?.absUrl("src")
+                thumbnailUrl = it.selectFirst("img.series-list-img")?.absUrl("src")
                 setUrlWithoutDomain(it.selectFirst("a.btn-search-result[href*=/ebook/series/]")!!.absUrl("href"))
             }
         }
@@ -96,49 +96,51 @@ abstract class FireCross :
         return parseDetails(client.get(url, Fetch.DOCUMENT).asJsoup()).apply { this.url = url.encodedPath }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val seriesUrl = (baseUrl + manga.url).toHttpUrl().newBuilder().addQueryParameter("sort", "latest").build()
         val firstPage = client.get(seriesUrl, Fetch.DOCUMENT).asJsoup()
         val details = parseDetails(firstPage)
 
-        if (!fetchChapters) return@coroutineScope SMangaUpdate(details, chapters)
+        if (!fetchChapters) return SMangaUpdate(details, chapters)
 
         val lastPage = firstPage.select("ul.ebookSeries_paginationLinks a").mapNotNull {
             it.absUrl("href").toHttpUrl().queryParameter("page")?.toIntOrNull()
         }.maxOrNull() ?: 1
 
-        val otherPages = (2..lastPage).map { page ->
-            async { client.get(seriesUrl.newBuilder().addQueryParameter("page", page.toString()).build(), Fetch.DOCUMENT).asJsoup() }
-        }
-
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        val chapterList = (listOf(firstPage) + otherPages.awaitAll()).flatMap {
-            it.select("div.shop-item--episode").mapNotNull { element ->
-                val token = element.selectFirst("form[data-api=reader] input[name=_token]")?.attr("value")
-                val isLocked = token == null
-                if (hideLocked && isLocked) return@mapNotNull null
+        return SMangaUpdate(
+            manga = details,
+            chapters = {
+                val otherPages = coroutineScope {
+                    (2..lastPage).map { page ->
+                        async { client.get(seriesUrl.newBuilder().addQueryParameter("page", page.toString()).build(), Fetch.DOCUMENT).asJsoup() }
+                    }.awaitAll()
+                }
 
-                val title = element.selectFirst("span.shop-item-info-name")!!.text()
-                val releaseDate = element.selectFirst("span.shop-item-info-release")?.textOrNull()?.substringAfter("公開：")
-                SChapter.create().apply {
-                    url = element.attr("data-id")
-                    name = if (isLocked) "🔒 $title" else title
-                    date_upload = dateFormat.tryParseDate(releaseDate)
-                    memo = buildJsonObject {
-                        if (isLocked) put("locked", true) else put("token", token)
+                (listOf(firstPage) + otherPages).flatMap {
+                    it.select("div.shop-item--episode").mapNotNull { element ->
+                        val token = element.selectFirst("form[data-api=reader] input[name=_token]")?.attr("value")
+                        val isLocked = token == null
+                        if (hideLocked && isLocked) return@mapNotNull null
+
+                        val title = element.selectFirst("span.shop-item-info-name")!!.text()
+                        val releaseDate = element.selectFirst("span.shop-item-info-release")?.textOrNull()?.substringAfter("公開：")
+                        SChapter.create().apply {
+                            url = element.attr("data-id")
+                            name = if (isLocked) "🔒 $title" else title
+                            dateUpload = dateFormat.tryParseDate(releaseDate)
+                            memo = buildJsonObject {
+                                if (isLocked) put("locked", true) else put("token", token)
+                            }
+                        }
                     }
                 }
-            }
-        }
-
-        SMangaUpdate(
-            details,
-            chapterList,
+            },
         )
     }
 
@@ -146,8 +148,8 @@ abstract class FireCross :
         title = document.selectFirst("h1.ebook-series-title")!!.text()
         author = document.select("ul.ebook-series-author li").joinToString { it.text() }
         description = document.selectFirst("p.ebook-series-synopsis")?.textOrNull()
-        genre = document.select("div.book-genre a").joinToString { it.text() }
-        thumbnail_url = document.selectFirst("img.ebook-series-img")?.absUrl("src")
+        genres = document.select("div.book-genre a").map { it.text() }
+        thumbnailUrl = document.selectFirst("img.ebook-series-img")?.absUrl("src")
     }
 
     override fun getChapterUrl(chapter: SChapter): String = runBlocking { fetchReaderUrl(chapter) }

@@ -8,7 +8,6 @@ keiyoushi {
     name = "Manga-shi"
     versionCode = 53
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "ru"

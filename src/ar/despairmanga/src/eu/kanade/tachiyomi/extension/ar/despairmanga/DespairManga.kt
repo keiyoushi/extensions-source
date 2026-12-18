@@ -1,19 +1,17 @@
 package eu.kanade.tachiyomi.extension.ar.despairmanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -28,9 +26,9 @@ abstract class DespairManga : KeiSource() {
             .add("Authorization", "Bearer $ANON_KEY")
             .build()
 
-    override suspend fun getPopularManga(page: Int) = getWorks(page, "views_count.desc")
+    override suspend fun getPopularMangaList(page: Int) = getWorks(page, "views_count.desc")
 
-    override suspend fun getLatestUpdates(page: Int) = getWorks(page, "updated_at.desc")
+    override suspend fun getLatestMangaList(page: Int) = getWorks(page, "updated_at.desc")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val term = query.trim().replace("\\", "\\\\").replace("\"", "\\\"")
@@ -75,20 +73,22 @@ abstract class DespairManga : KeiSource() {
         return client.get(url, apiHeaders, Fetch.XHR).parseAs<List<WorkDto>>().firstOrNull()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val slug = manga.slug
         val cachedId = manga.memo[WORK_ID]?.stringOrNull
-        val work = async {
-            if (fetchDetails || cachedId == null) getWork(slug) ?: throw Exception("Series not found") else null
-        }
-        val workId = cachedId ?: work.await()!!.id
-        val chapterList = async { if (fetchChapters) getChapters(workId, slug) else chapters }
-        SMangaUpdate(work.await()?.toSManga() ?: manga, chapterList.await())
+        val resolved = if (fetchChapters && cachedId == null) getWork(slug) ?: throw Exception("Series not found") else null
+        return SMangaUpdate(
+            manga = {
+                val work = resolved ?: if (fetchDetails) getWork(slug) ?: throw Exception("Series not found") else null
+                work?.toSManga() ?: manga
+            },
+            chapters = { if (fetchChapters) getChapters(cachedId ?: resolved!!.id, slug) else chapters },
+        )
     }
 
     private suspend fun getChapters(workId: String, slug: String): List<SChapter> {

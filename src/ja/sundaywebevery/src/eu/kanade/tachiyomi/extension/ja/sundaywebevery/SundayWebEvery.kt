@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.extension.ja.sundaywebevery
 
 import eu.kanade.tachiyomi.multisrc.gigaviewer.GigaViewer
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 
 @Source
@@ -27,8 +27,8 @@ abstract class SundayWebEvery : GigaViewer() {
         return client.get("$baseUrl/series/yoru-sunday", Fetch.DOCUMENT).asJsoup().select("ul.webry-series-list li a.webry-series-item-link").map {
             SManga.create().apply {
                 title = it.selectFirst("h4.series-title")!!.text()
-                thumbnail_url = it.selectFirst("div.thumb-wrapper img")?.absUrl("data-src")
-                setSeriesUrl(it.absUrl("href"), thumbnail_url)
+                thumbnailUrl = it.selectFirst("div.thumb-wrapper img")?.absUrl("data-src")
+                setSeriesUrl(it.absUrl("href"), thumbnailUrl)
             }
         }
     }

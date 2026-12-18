@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "Ichijou Translations"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     source {
         baseUrl = "https://ichijoutranslations.com"

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.vi.kirakira
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -19,7 +19,7 @@ class ComicListDto(
             SManga.create().apply {
                 title = comic.title
                 url = "/comics/$slug"
-                thumbnail_url = comic.thumbnail?.ifBlank { null } ?: comic.bannerImageUrl?.ifBlank { null }
+                thumbnailUrl = comic.thumbnail?.ifBlank { null } ?: comic.bannerImageUrl?.ifBlank { null }
             }
         }
 

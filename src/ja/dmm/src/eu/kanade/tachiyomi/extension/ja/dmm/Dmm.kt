@@ -4,10 +4,6 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.publus.PublusContent
 import keiyoushi.lib.publus.PublusInterceptor
@@ -16,7 +12,11 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -53,7 +53,7 @@ abstract class Dmm :
         }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/list/".toHttpUrl().newBuilder().apply {
             addQueryParameter("sort", "ranking")
             if (page > 1) {
@@ -63,7 +63,7 @@ abstract class Dmm :
         return client.get(url, desktopHeaders, Fetch.DOCUMENT).toMangasPage()
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/list/".toHttpUrl().newBuilder().apply {
             addQueryParameter("sort", "date")
             if (page > 1) {
@@ -87,7 +87,7 @@ abstract class Dmm :
             SManga.create().apply {
                 url = it.selectFirst("a[href*=/product/]")!!.absUrl("href").toHttpUrl().pathSegments[1]
                 title = it.selectFirst(".m-boxListBookProduct2Tmb__ttl, .m-boxSearchListTmb__ttl")!!.text().replace(TITLE_REGEX, "")
-                thumbnail_url = it.selectFirst("img.m-bookImage__img")?.absUrl("src")?.replace(THUMBNAIL_REGEX, "l")
+                thumbnailUrl = it.selectFirst("img.m-bookImage__img")?.absUrl("src")?.replace(THUMBNAIL_REGEX, "l")
             }
         }
 
@@ -97,41 +97,38 @@ abstract class Dmm :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/product/${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val firstPage = async { fetchVolumeBooks(manga.url, 1) }
-
-        val details = async {
-            if (!fetchDetails) return@async manga
-            val url = "$apiUrl/product_volume/".toHttpUrl().newBuilder()
-                .addQueryParameter("shop_name", shopName)
-                .addQueryParameter("series_id", manga.url)
-                .addQueryParameter("content_id", firstPage.await().volumeBooks.first().contentId)
-                .addQueryParameter("device_type", "sp")
-                .addQueryParameter("format_webp", "1")
-                .build()
-            client.get(url, Fetch.XHR).parseAs<DetailsResponse>().toSManga()
-        }
-
+    ): SMangaUpdate {
+        val firstPage = fetchVolumeBooks(manga.url, 1)
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, false)
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            val first = firstPage.await()
-            val pageCount = (first.pager.totalCount + PER_PAGE - 1) / PER_PAGE
-            val otherPages = (2..pageCount).map { page -> async { fetchVolumeBooks(manga.url, page) } }
-            (first.volumeBooks + otherPages.awaitAll().flatMap { it.volumeBooks })
-                .distinctBy { it.contentId }
-                .filter { !hideLocked || !it.isLocked || it.isPreview }
-                .map { it.toSChapter(manga.url) }
-        }
 
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
+        return SMangaUpdate(
+            manga = details@{
+                if (!fetchDetails) return@details manga
+                val url = "$apiUrl/product_volume/".toHttpUrl().newBuilder()
+                    .addQueryParameter("shop_name", shopName)
+                    .addQueryParameter("series_id", manga.url)
+                    .addQueryParameter("content_id", firstPage.volumeBooks.first().contentId)
+                    .addQueryParameter("device_type", "sp")
+                    .addQueryParameter("format_webp", "1")
+                    .build()
+                client.get(url, Fetch.XHR).parseAs<DetailsResponse>().toSManga()
+            },
+            chapters = chapterList@{
+                if (!fetchChapters) return@chapterList chapters
+                val pageCount = (firstPage.pager.totalCount + PER_PAGE - 1) / PER_PAGE
+                val otherPages = coroutineScope {
+                    (2..pageCount).map { page -> async { fetchVolumeBooks(manga.url, page) } }.awaitAll()
+                }
+                (firstPage.volumeBooks + otherPages.flatMap { it.volumeBooks })
+                    .distinctBy { it.contentId }
+                    .filter { !hideLocked || !it.isLocked || it.isPreview }
+                    .map { it.toSChapter(manga.url) }
+            },
         )
     }
 

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.corocoroonline
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 
@@ -64,7 +64,7 @@ class CsrTitle(
     fun toSManga(): SManga = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnail_url = thumbnail?.url
+        thumbnailUrl = thumbnail?.url
     }
 }
 
@@ -96,14 +96,14 @@ class CsrChapter(
         url = id.toString()
         val prefix = if (isLocked) "🔒 " else ""
         name = "$prefix${this@CsrChapter.name}"
-        date_upload = startEpoch * 1000L
+        dateUpload = startEpoch * 1000L
 
         val match = numberRegex.find(name)
         if (match != null) {
             val num = match.groupValues[1]
             val decimal = match.groupValues[2]
             val numberStr = if (decimal.isNotEmpty()) "$num.$decimal" else num
-            chapter_number = numberStr.toFloat()
+            chapterNumber = numberStr.toFloat()
         }
     }
     companion object {

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.en.leslievictims
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -21,7 +21,7 @@ class LibraryEntry(
 
         url = urlBuilder.build().run { "$encodedPath?$encodedQuery" }
         this.title = this@LibraryEntry.title
-        thumbnail_url = "$baseUrl/$cover"
+        thumbnailUrl = "$baseUrl/$cover"
         initialized = true
     }
 
@@ -33,7 +33,7 @@ class LibraryEntry(
 
             url = urlBuilder.build().run { "$encodedPath?$encodedQuery" }
             name = "Chapter $chId"
-            chapter_number = chId.substringBefore(" ").toFloatOrNull() ?: -1f
+            chapterNumber = chId.substringBefore(" ").toFloatOrNull() ?: -1f
         }
     }
 

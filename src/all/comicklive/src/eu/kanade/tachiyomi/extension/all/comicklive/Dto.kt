@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.comicklive
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -31,7 +31,7 @@ class BrowseComic(
     fun toSManga() = SManga.create().apply {
         url = slug
         title = this@BrowseComic.title
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
     }
 }
 

@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.en.randowiz
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import java.time.format.DateTimeFormatter
@@ -20,49 +20,49 @@ abstract class Randowiz : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(
         listOf(
             SManga.create().apply {
                 title = "Randowiz: We live in an MMO!?"
                 artist = "Randowiz"
                 author = "Randowiz"
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
                 url = "/category/we-live-in-an-mmo/"
                 description = "The world of 'Mamuon' where players and NPC's live together in harmony. Or do they? DO THEY?"
-                thumbnail_url = "https://i0.wp.com/randowis.com/wp-content/uploads/2016/02/MMO_CHP_001_CSP_000.jpg?resize=800%2C800&ssl=1"
+                thumbnailUrl = "https://i0.wp.com/randowis.com/wp-content/uploads/2016/02/MMO_CHP_001_CSP_000.jpg?resize=800%2C800&ssl=1"
             },
             SManga.create().apply {
                 title = "Randowiz: Short comics"
                 artist = "Randowiz"
                 author = "Randowiz"
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
                 url = "/category/short-comics/"
                 description = "So short that i have to compensate.."
-                thumbnail_url = "https://i0.wp.com/randowis.com/wp-content/uploads/2021/10/Images_PNGs_Site_BOT-SUPPORT.png"
+                thumbnailUrl = "https://i0.wp.com/randowis.com/wp-content/uploads/2021/10/Images_PNGs_Site_BOT-SUPPORT.png"
             },
             SManga.create().apply {
                 title = "Randowiz: Illustations"
                 artist = "Randowiz"
                 author = "Randowiz"
-                status = SManga.ONGOING
+                status = SManga.Status.ONGOING
                 url = "/category/art/"
                 description = "You like draw? I give you draw."
-                thumbnail_url = "https://i0.wp.com/randowis.com/wp-content/uploads/2021/05/colour-studies-021-post.jpg"
+                thumbnailUrl = "https://i0.wp.com/randowis.com/wp-content/uploads/2021/05/colour-studies-021-post.jpg"
             },
         ),
         false,
     )
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = MangasPage(
-        getPopularManga(page).mangas.filter { manga ->
+        getPopularMangaList(page).mangas.filter { manga ->
             manga.title.contains(query, ignoreCase = true)
         },
         false,
     )
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -79,7 +79,7 @@ abstract class Randowiz : KeiSource() {
                     val linkTag = element.selectFirst(".elementor-post__title a")!!
                     name = linkTag.text()
                     setUrlWithoutDomain(linkTag.attr("abs:href"))
-                    date_upload = dateFormat.tryParseDate(element.selectFirst(".elementor-post-date")?.text())
+                    dateUpload = dateFormat.tryParseDate(element.selectFirst(".elementor-post-date")?.text())
                 }
             }
 
@@ -92,7 +92,7 @@ abstract class Randowiz : KeiSource() {
         return SMangaUpdate(
             manga,
             chapterList.mapIndexed { i, chapter ->
-                chapter.apply { chapter_number = chapterList.size.toFloat() - i }
+                chapter.apply { chapterNumber = chapterList.size.toFloat() - i }
             },
         )
     }

@@ -1,44 +1,29 @@
 package eu.kanade.tachiyomi.extension.zh.bilimanga
 
-import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.Response
+import java.io.IOException
 
-class ChapterInterceptor : Interceptor {
+internal class ChapterInterceptor : Interceptor {
+
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val regex = when (request.url.fragment) {
+            "prev" -> PREV_URL_REGEX
+            "next" -> NEXT_URL_REGEX
+            else -> return chain.proceed(request)
+        }
+        val response = chain.proceed(request.newBuilder().removeHeader("Accept-Encoding").build())
+        val path = regex.find(response.peekBody(Long.MAX_VALUE).string())?.groupValues?.get(1)
+            ?: run {
+                response.close()
+                throw IOException("章節鏈接錯誤")
+            }
+        return response.newBuilder().code(302).header("Location", path.replace(".", "_2.")).build()
+    }
 
     companion object {
         private val PREV_URL_REGEX = Regex("url_previous:'(.*?)'")
         private val NEXT_URL_REGEX = Regex("url_next:'(.*?)'")
-        private val CHAPTER_ID_REGEX = Regex("""/read/(\d+)/(\d+)\.html""")
-    }
-
-    private fun regexOf(str: String?) = when (str) {
-        "prev" -> PREV_URL_REGEX
-        "next" -> NEXT_URL_REGEX
-        else -> null
-    }
-
-    private fun predictUrlByContext(url: HttpUrl) = when (url.fragment) {
-        "prev" -> {
-            val groups = CHAPTER_ID_REGEX.find(url.toString())?.groups
-            "/read/${groups?.get(1)?.value}/${groups?.get(2)?.value?.toInt()?.minus(1)}.html"
-        }
-
-        "next" -> {
-            val groups = CHAPTER_ID_REGEX.find(url.toString())?.groups
-            "/read/${groups?.get(1)?.value}/${groups?.get(2)?.value?.toInt()?.plus(1)}.html"
-        }
-
-        else -> "/read/0/0.html"
-    }
-
-    override fun intercept(chain: Interceptor.Chain): Response {
-        val origin = chain.request()
-        regexOf(origin.url.fragment)?.let {
-            val response = chain.proceed(origin.newBuilder().removeHeader("Accept-Encoding").build())
-            val path = it.find(response.body.string())?.groups?.get(1)?.value ?: predictUrlByContext(origin.url)
-            return response.newBuilder().code(302).header("Location", path.replace(".", "_2.")).build()
-        }
-        return chain.proceed(origin)
     }
 }

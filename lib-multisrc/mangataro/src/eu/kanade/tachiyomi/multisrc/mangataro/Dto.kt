@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.multisrc.mangataro
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.toJsonString
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
@@ -154,7 +154,7 @@ class ProjectList(
         fun toSManga() = SManga.create().apply {
             title = this@MangaDto.title.unescapeHtml()
             url = MangaUrl(id.toString(), slug, group).toJsonString()
-            thumbnail_url = cover
+            thumbnailUrl = cover
         }
     }
 }

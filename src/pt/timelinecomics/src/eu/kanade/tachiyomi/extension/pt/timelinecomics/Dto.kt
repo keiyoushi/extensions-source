@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.pt.timelinecomics
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -20,7 +20,7 @@ class PostDto(
     fun toSManga() = SManga.create().apply {
         url = link.first { it.rel == "alternate" }.href.toHttpUrl().encodedPath
         title = this@PostDto.title.t.trim()
-        thumbnail_url = thumbnail?.url?.let(::coverUrl)
+        thumbnailUrl = thumbnail?.url?.let(::coverUrl)
     }
 }
 

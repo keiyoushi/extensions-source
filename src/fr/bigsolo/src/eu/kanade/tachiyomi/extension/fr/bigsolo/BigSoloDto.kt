@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.fr.bigsolo
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -73,12 +73,12 @@ fun Serie.toDetailedSManga(): SManga = SManga.create().apply {
     description = this@toDetailedSManga.description
     artist = this@toDetailedSManga.artist
     author = this@toDetailedSManga.author
-    genre = this@toDetailedSManga.tags.joinToString()
+    genres = this@toDetailedSManga.tags
     status = when (this@toDetailedSManga.status) {
-        "En cours" -> SManga.ONGOING
-        "Finis", "Fini" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        "En cours" -> SManga.Status.ONGOING
+        "Finis", "Fini" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
-    thumbnail_url = this@toDetailedSManga.cover?.urlHq
+    thumbnailUrl = this@toDetailedSManga.cover?.urlHq
     url = "/${this@toDetailedSManga.slug}"
 }

@@ -59,7 +59,7 @@ updated_release_assets = {
 new_extensions: list[tuple[index_pb2.Extension, Path, Path, bool]] = []
 
 SOURCE_DIR = Path(__file__).resolve().parents[2]
-ICON_FILE = "res/mipmap-xhdpi/ic_launcher.png"
+ICON_FILE = "res/mipmap-xxxhdpi/ic_launcher.png"
 
 
 def get_icon_url(module: str, theme: str | None) -> str:
@@ -178,6 +178,7 @@ index = index_pb2.Index(
         discord="https://discord.gg/3FbCpdKbdY",
     ),
     extensionList=index_pb2.ExtensionList(extensions=final_extensions),
+    iconUrl="https://keiyoushi.github.io/android-chrome-192x192.png",
 )
 
 with REPO_DIR.joinpath("index.json").open("w", encoding="utf-8") as f:

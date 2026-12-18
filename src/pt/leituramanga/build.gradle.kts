@@ -6,13 +6,16 @@ plugins {
 
 keiyoushi {
     name = "Leitura Manga"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         name = "Leitura Mangá"
         lang = "pt-BR"
         baseUrl = "https://leituramanga.net"
+    }
+
+    deeplink {
+        path("/manga/..*")
     }
 }

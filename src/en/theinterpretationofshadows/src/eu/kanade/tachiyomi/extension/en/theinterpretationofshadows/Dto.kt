@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.theinterpretationofshadows
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -18,8 +18,8 @@ class ComicDto(
     fun toSChapter(number: Int) = SChapter.create().apply {
         url = link.toHttpUrl().encodedPath
         name = Parser.unescapeEntities(title.rendered, false)
-        chapter_number = number.toFloat()
-        date_upload = DateTimeFormatter.ISO_LOCAL_DATE_TIME.tryParseDateTime(dateGmt, ZoneOffset.UTC)
+        chapterNumber = number.toFloat()
+        dateUpload = DateTimeFormatter.ISO_LOCAL_DATE_TIME.tryParseDateTime(dateGmt, ZoneOffset.UTC)
     }
 }
 

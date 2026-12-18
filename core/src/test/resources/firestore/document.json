@@ -1,0 +1,46 @@
+{
+  "name": "projects/p/databases/(default)/documents/manga/abc",
+  "fields": {
+    "string": { "stringValue": "text" },
+    "emptyString": { "stringValue": "" },
+    "integer": { "integerValue": "1788599577846" },
+    "negative": { "integerValue": "-3" },
+    "double": { "doubleValue": 9.5 },
+    "wholeDouble": { "doubleValue": 2.0 },
+    "nan": { "doubleValue": "NaN" },
+    "infinity": { "doubleValue": "Infinity" },
+    "negativeInfinity": { "doubleValue": "-Infinity" },
+    "true": { "booleanValue": true },
+    "false": { "booleanValue": false },
+    "null": { "nullValue": null },
+    "timestamp": { "timestampValue": "2026-11-30T10:51:10.932Z" },
+    "reference": { "referenceValue": "projects/p/databases/(default)/documents/manga/x" },
+    "bytes": { "bytesValue": "aGVsbG8=" },
+    "geo": { "geoPointValue": { "latitude": 1.5, "longitude": -2.25 } },
+    "geoZero": { "geoPointValue": {} },
+    "array": {
+      "arrayValue": {
+        "values": [
+          { "stringValue": "a" },
+          { "integerValue": "1" },
+          { "arrayValue": { "values": [{ "booleanValue": true }, { "nullValue": null }] } },
+          { "mapValue": { "fields": { "k": { "stringValue": "v" } } } }
+        ]
+      }
+    },
+    "emptyArray": { "arrayValue": {} },
+    "map": {
+      "mapValue": {
+        "fields": {
+          "nested": { "mapValue": { "fields": { "deep": { "arrayValue": { "values": [{ "doubleValue": 1.25 }] } } } } },
+          "n": { "integerValue": "7" },
+          "gone": { "nullValue": null }
+        }
+      }
+    },
+    "emptyMap": { "mapValue": {} },
+    "unknown": { "vectorValue": { "values": [1, 2] } }
+  },
+  "createTime": "2026-11-30T10:51:10.981645Z",
+  "updateTime": "2026-11-30T10:51:10.981645Z"
+}

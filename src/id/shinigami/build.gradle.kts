@@ -8,7 +8,6 @@ keiyoushi {
     name = "Shinigami"
     versionCode = 86
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     deeplink {
         host("shinigami.mx")

@@ -1,7 +1,9 @@
 package eu.kanade.tachiyomi.extension.ko.navercomic
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.utils.MarkdownDescription
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -15,7 +17,7 @@ class ApiMangaSearchResponse(
 
 @Serializable
 class ApiMangaChallengeResponse(
-    val pageInfo: PageInfo? = null,
+    val pageInfo: PageInfo?,
     private val list: List<MangaChallenge>,
 ) {
     fun toSMangas(mType: String): List<SManga> = list.map { it.toSManga(mType) }
@@ -39,14 +41,16 @@ class PageInfo(
 class MangaChapter(
     private val serviceDateDescription: String,
     private val subtitle: String,
-    private val no: Int,
+    @SerialName("no") private val number: Int,
+    private val bgm: Boolean,
 ) {
-    fun toSChapter(mType: String, titleId: Int, parseDate: (String) -> Long) = SChapter.create().apply {
-        url = "/$mType/detail?titleId=$titleId&no=$no"
-        name = subtitle
-        chapter_number = no.toFloat()
-        date_upload = parseDate(serviceDateDescription)
-    }
+    fun toSChapter(mType: String, titleId: Int, parseDate: (String) -> Long) = SChapter(
+        url = "/$mType/detail?titleId=$titleId&no=$number",
+        name = subtitle,
+        chapterNumber = number.toFloat(),
+        dateUpload = parseDate(serviceDateDescription),
+        hasMusic = bgm,
+    )
 }
 
 @Serializable
@@ -57,20 +61,22 @@ class Manga(
     private val finished: Boolean = false,
     private val rest: Boolean = false,
     private val communityArtists: List<Author> = emptyList(),
-    private val synopsis: String = "",
+    private val synopsis: String?,
 ) {
-    fun toSManga(mType: String) = SManga.create().apply {
-        title = titleName
-        description = synopsis
-        thumbnail_url = thumbnailUrl
-        url = "/$mType/list?titleId=$titleId"
-        author = communityArtists.joinToString { it.name }
+    fun toSManga(mType: String) = SManga(
+        url = "/$mType/list?titleId=$titleId",
+        title = titleName,
+        thumbnailUrl = thumbnailUrl,
+        author = communityArtists.takeIf { it.isNotEmpty() }?.joinToString { it.name },
         status = when {
-            rest -> SManga.ON_HIATUS
-            finished -> SManga.COMPLETED
-            else -> SManga.ONGOING
-        }
-    }
+            rest -> SManga.Status.ON_HIATUS
+            finished -> SManga.Status.COMPLETED
+            else -> SManga.Status.ONGOING
+        },
+        description = MarkdownDescription.Builder()
+            .description(synopsis)
+            .build(),
+    )
 }
 
 @Serializable
@@ -79,11 +85,11 @@ class MangaChallenge(
     private val titleName: String,
     private val titleId: Int,
 ) {
-    fun toSManga(mType: String) = SManga.create().apply {
-        title = titleName
-        thumbnail_url = thumbnailUrl
-        url = "/$mType/list?titleId=$titleId"
-    }
+    fun toSManga(mType: String) = SManga(
+        url = "/$mType/list?titleId=$titleId",
+        title = titleName,
+        thumbnailUrl = thumbnailUrl,
+    )
 }
 
 @Serializable

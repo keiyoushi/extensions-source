@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.extension.all.seinagi
 
 import eu.kanade.tachiyomi.multisrc.foolslide.FoolSlide
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -31,7 +31,7 @@ abstract class Seinagi : FoolSlide() {
     override suspend fun mangaDetailsParse(document: Document): SManga = super.mangaDetailsParse(document).apply {
         description = description
             ?: document.selectFirst("div.info li:has(> b:matchesOwn(^Descripción$))")?.ownText()?.removePrefix(":")?.trim()?.ifEmpty { null }
-        thumbnail_url = thumbnail_url?.replace("/thumb_", "/")
+        thumbnailUrl = thumbnailUrl?.replace("/thumb_", "/")
     }
 
     companion object {

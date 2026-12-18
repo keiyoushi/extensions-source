@@ -15,7 +15,6 @@ keiyoushi {
     name = "BILIBILI MANGA"
     versionCode = 0
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     source {
         name = "哔哩哔哩漫画"

@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "Manta Comics"
-    versionCode = 12
+    versionCode = 13
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     listOf("en", "es").forEach {
         source {
@@ -17,4 +16,9 @@ keiyoushi {
             baseUrl = "https://manta.net/$it"
         }
     }
+}
+
+dependencies {
+    implementation(project(":lib:i18n"))
+    implementation(project(":lib:textinterceptor"))
 }

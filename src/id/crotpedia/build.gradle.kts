@@ -8,7 +8,6 @@ keiyoushi {
     name = "CrotPedia"
     versionCode = 0
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
     theme = "zmanga"
 
     source {

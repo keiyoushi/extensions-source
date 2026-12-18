@@ -1,17 +1,17 @@
 package eu.kanade.tachiyomi.extension.cs.mangaboomers
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.stringOrNull
@@ -38,9 +38,9 @@ abstract class MangaBoomers : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = rateLimit(2)
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchList("popularmangalist")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchList("popularmangalist")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchList("newmangalist")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchList("newmangalist")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val genres = filters.firstInstanceOrNull<GenreFilter>()?.selected.orEmpty()
@@ -65,7 +65,7 @@ abstract class MangaBoomers : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl$READER_PATH?m=${manga.url}"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

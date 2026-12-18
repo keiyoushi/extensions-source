@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "Kitsune Dawn"
-    versionCode = 1
-    contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
+    versionCode = 2
+    contentWarning = ContentWarning.MIXED
     theme = "keyoapp"
 
     source {

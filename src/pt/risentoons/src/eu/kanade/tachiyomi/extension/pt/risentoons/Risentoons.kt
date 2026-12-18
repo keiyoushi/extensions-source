@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.pt.risentoons
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -31,9 +31,9 @@ abstract class Risentoons : KeiSource() {
 
     private val apiUrl get() = "$baseUrl/api"
 
-    override suspend fun getPopularManga(page: Int) = getMangaList(page) { addQueryParameter("sort", "views") }
+    override suspend fun getPopularMangaList(page: Int) = getMangaList(page) { addQueryParameter("sort", "views") }
 
-    override suspend fun getLatestUpdates(page: Int) = getMangaList(page) {}
+    override suspend fun getLatestMangaList(page: Int) = getMangaList(page) {}
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = getMangaList(page) {
         if (query.isNotBlank()) addQueryParameter("search", query.trim())
@@ -64,7 +64,7 @@ abstract class Risentoons : KeiSource() {
         return fetchMangaDetails(slug)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

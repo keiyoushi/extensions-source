@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "MegaHentai"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         lang = "pt-BR"

@@ -1,16 +1,19 @@
 package eu.kanade.tachiyomi.extension.bn.banglamanga
 
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.tryParse
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -61,9 +64,9 @@ abstract class BanglaManga : KeiSource() {
         return MangasPage(results.map { it.toSManga() }, false)
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchPage(page, "views.desc")
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchPage(page, "views.desc")
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = fetchPage(page, "updated_at.desc")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = fetchPage(page, "updated_at.desc")
 
     private suspend fun fetchPage(page: Int, order: String): MangasPage {
         val pageSize = 20
@@ -90,9 +93,11 @@ abstract class BanglaManga : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${manga.url}"
 
+    override fun getChapterUrl(chapter: SChapter): String = "$baseUrl/read/${chapter.url}"
+
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? = null
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -117,8 +122,8 @@ abstract class BanglaManga : KeiSource() {
                 SChapter.create().apply {
                     this.url = chapter.id
                     name = chapter.titleBn
-                    chapter_number = chapter.number.toFloat()
-                    date_upload = Instant.tryParse(chapter.publishAt)
+                    chapterNumber = chapter.number.toFloat()
+                    dateUpload = Instant.tryParse(chapter.publishAt)
                 }
             }
 
@@ -129,36 +134,58 @@ abstract class BanglaManga : KeiSource() {
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val url = (apiBaseUrl + "chapters").toHttpUrl().newBuilder()
-            .addQueryParameter("select", "pages")
-            .addQueryParameter("id", "eq.${chapter.url}")
-            .build()
+        val from = Fetch.XHR.from(getChapterUrl(chapter))
+        var response = fetchChapterPages(chapter, from)
+        if (response.code == 403) {
+            val error = response.use {
+                if (it.body.contentType()?.subtype.equals("json", ignoreCase = true)) {
+                    it.parseAs<ChapterPagesErrorDto>().error
+                } else {
+                    null
+                }
+            }
+            if (error != "adult") throw HttpException(403)
+            client.post(
+                "$baseUrl/api/adult-consent",
+                from,
+                AdultConsentRequestDto(true).toJsonRequestBody(),
+            ).close()
+            response = fetchChapterPages(chapter, from)
+        }
 
-        val result = apiGet(url)
-            .parseAs<List<ChapterPagesDto>>()
-            .firstOrNull()
+        val result = response.use {
+            if (!it.isSuccessful) throw HttpException(it.code)
+            it.parseAs<ChapterPagesDto>()
+        }
 
-        return result?.pages.orEmpty().mapIndexed { index, page ->
+        return result.pages.orEmpty().mapIndexed { index, page ->
             Page(index, imageUrl = page.url)
         }
     }
 
+    private suspend fun fetchChapterPages(chapter: SChapter, from: Fetch): Response = client.post(
+        "$baseUrl/api/chapter-pages",
+        from,
+        ChapterPagesRequestDto(chapter.url).toJsonRequestBody(),
+        ensureSuccess = false,
+    )
+
     private fun MangaDto.toSManga(): SManga = SManga.create().apply {
         title = this@toSManga.titleBn
         url = this@toSManga.slug
-        thumbnail_url = this@toSManga.coverUrl
+        thumbnailUrl = this@toSManga.coverUrl
         author = this@toSManga.author
         artist = this@toSManga.artist
         description = this@toSManga.synopsisBn
-        genre = this@toSManga.genres?.joinToString(", ")
+        genres = this@toSManga.genres.orEmpty()
         status = this@toSManga.status.toSMangaStatus()
     }
 
-    private fun String?.toSMangaStatus(): Int = when (this?.lowercase()) {
-        "ongoing" -> SManga.ONGOING
-        "completed", "complete" -> SManga.COMPLETED
-        "hiatus" -> SManga.ON_HIATUS
-        "cancelled", "canceled" -> SManga.CANCELLED
-        else -> SManga.UNKNOWN
+    private fun String?.toSMangaStatus(): SManga.Status = when (this?.lowercase()) {
+        "ongoing" -> SManga.Status.ONGOING
+        "completed", "complete" -> SManga.Status.COMPLETED
+        "hiatus" -> SManga.Status.ON_HIATUS
+        "cancelled", "canceled" -> SManga.Status.CANCELLED
+        else -> SManga.Status.UNKNOWN
     }
 }

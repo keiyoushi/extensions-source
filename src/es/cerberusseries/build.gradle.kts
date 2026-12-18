@@ -8,7 +8,6 @@ keiyoushi {
     name = "Cerberus Series"
     versionCode = 1
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
     theme = "mangathemesia"
 
     source {

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.zerosumonline
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 
@@ -33,7 +33,7 @@ class ApiTitle(
             this@ApiTitle.description?.let { append(it) }
             altTitle?.takeIf { it.isNotEmpty() }?.let { append("\n\nAlternative Title: $it") }
         }
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
     }
 }
 
@@ -46,7 +46,7 @@ class ApiChapter(
     fun toSChapter(slug: String) = SChapter.create().apply {
         url = "/detail/$slug/$id"
         name = this@ApiChapter.name
-        date_upload = publishedAt * 1000L
+        dateUpload = publishedAt * 1000L
     }
 }
 

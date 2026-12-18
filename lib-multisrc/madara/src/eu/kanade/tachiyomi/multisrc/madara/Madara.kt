@@ -2,11 +2,11 @@ package eu.kanade.tachiyomi.multisrc.madara
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.coroutines.async
@@ -25,8 +25,8 @@ abstract class Madara : MadaraBase() {
         Search,
     }
 
-    override suspend fun getPopularManga(page: Int) = ajaxList(page, BrowseMode.Popular)
-    override suspend fun getLatestUpdates(page: Int) = ajaxList(page, BrowseMode.Latest)
+    override suspend fun getPopularMangaList(page: Int) = ajaxList(page, BrowseMode.Popular)
+    override suspend fun getLatestMangaList(page: Int) = ajaxList(page, BrowseMode.Latest)
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isBlank()) return ajaxList(page, BrowseMode.Search, query, filters)
         // WordPress search skips alternative names, which WP Manga keeps in post meta
@@ -155,7 +155,7 @@ abstract class Madara : MadaraBase() {
         }
     }
 
-    override suspend fun fetchRelatedMangaList(id: String, genres: List<GenreRoute>): List<SManga> {
+    override suspend fun getRelatedMangaList(id: String, genres: List<GenreRoute>): List<SManga> {
         val body = FormBody.Builder().apply {
             add("action", "madara_load_more")
             add("page", "0")

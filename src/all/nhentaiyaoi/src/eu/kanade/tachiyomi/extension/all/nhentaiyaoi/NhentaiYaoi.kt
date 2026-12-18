@@ -5,12 +5,12 @@ import eu.kanade.tachiyomi.multisrc.madara.MadaraNoAjax
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -84,14 +84,14 @@ abstract class NhentaiYaoi : MadaraNoAjax() {
         // Missing series redirect to the home page
         if (document.location() == "$baseUrl/") throw HttpException(404)
         return super.parseDetails(document, id, preserveUrl).apply {
-            if (status == SManga.COMPLETED) update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            if (status == SManga.Status.COMPLETED) updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
     }
 
     // Pages are linked over http, which redirects to https
     override fun imageFromElement(element: Element): String? = super.imageFromElement(element)?.replaceFirst("http://", "https://")
 
-    override fun processThumbnail(url: String?, fromSearch: Boolean): String? = url?.replace(THUMBNAIL_SIZE_REGEX, "")
+    override fun processThumbnail(url: String?, fromSearch: Boolean): String? = url?.withoutWordPressSize()
 
     override suspend fun fetchFilterData(): JsonElement {
         val document = client.get("$baseUrl/$mangaSubString/", Fetch.DOCUMENT).asJsoup()
@@ -119,8 +119,5 @@ abstract class NhentaiYaoi : MadaraNoAjax() {
 
     companion object {
         private val LIST_DIRECTORIES = setOf("manga-genre", "manga-tag", "manga-author", "manga-artist")
-
-        // WordPress resizes ("-175x238") of the original cover
-        private val THUMBNAIL_SIZE_REGEX = Regex("""-\d+x\d+(?=\.\w+$)""")
     }
 }

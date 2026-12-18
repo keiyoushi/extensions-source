@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.th.mangablackcat
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
@@ -28,7 +28,7 @@ import java.util.Locale
 @Source
 abstract class MangaBlackCat : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addPathSegment("manga")
             .addQueryParameter("sort", "popular")
@@ -38,7 +38,7 @@ abstract class MangaBlackCat : KeiSource() {
         return parseMangaList(client.get(url, Fetch.DOCUMENT).asJsoup())
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addPathSegment("latest")
             .addQueryParameter("page", page.toString())
@@ -73,12 +73,12 @@ abstract class MangaBlackCat : KeiSource() {
 
         return SManga.create().apply {
             title = rawTitle.trim()
-            thumbnail_url = image?.imgAttr()
+            thumbnailUrl = image?.imgAttr()
             setUrlWithoutDomain(link.attr("abs:href"))
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -95,7 +95,7 @@ abstract class MangaBlackCat : KeiSource() {
 
     private fun mangaDetailsParse(document: Document, manga: SManga): SManga = manga.apply {
         title = document.selectFirst("article h1, main h1")?.text().orEmpty()
-        thumbnail_url = document.selectFirst("article figure img, main figure img")?.imgAttr()
+        thumbnailUrl = document.selectFirst("article figure img, main figure img")?.imgAttr()
         author = document.selectFirst("article span span.text-base-content, main span span.text-base-content")
             ?.text()
             ?.takeUnless { it.isBlank() }
@@ -131,7 +131,7 @@ abstract class MangaBlackCat : KeiSource() {
 
         return chapters
             .distinctBy { it.url }
-            .sortedByDescending { it.chapter_number }
+            .sortedByDescending { it.chapterNumber }
     }
 
     private fun parseChapters(document: Document): List<SChapter> {
@@ -152,8 +152,8 @@ abstract class MangaBlackCat : KeiSource() {
         name = selectFirst("h4")?.text().orEmpty().ifBlank {
             "ตอนที่ ${chapterNumber?.toString()?.removeSuffix(".0").orEmpty()}"
         }
-        chapter_number = chapterNumber ?: parseChapterNumber(url)
-        date_upload = selectFirst("p")?.text().parseChapterDate()
+        this.chapterNumber = chapterNumber ?: parseChapterNumber(url)
+        dateUpload = selectFirst("p")?.text().parseChapterDate()
     }
 
     private fun parseFallbackChapters(document: Document, slugPath: String): List<SChapter> {
@@ -178,7 +178,7 @@ abstract class MangaBlackCat : KeiSource() {
                 SChapter.create().apply {
                     setUrlWithoutDomain(href)
                     name = text.ifBlank { "ตอนที่ ${chapterNumber.toString().removeSuffix(".0")}" }
-                    chapter_number = chapterNumber
+                    this.chapterNumber = chapterNumber
                 }
             }
     }
@@ -210,12 +210,12 @@ abstract class MangaBlackCat : KeiSource() {
         .header("Referer", page.url)
         .build()
 
-    private fun parseStatus(status: String?): Int = when (val normalizedStatus = status?.lowercase(Locale.ROOT)) {
-        null -> SManga.UNKNOWN
+    private fun parseStatus(status: String?): SManga.Status = when (val normalizedStatus = status?.lowercase(Locale.ROOT)) {
+        null -> SManga.Status.UNKNOWN
         else -> when {
-            normalizedStatus.contains("กำลังอัพเดท") || normalizedStatus.contains("ongoing") -> SManga.ONGOING
-            normalizedStatus.contains("จบแล้ว") || normalizedStatus.contains("completed") -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            normalizedStatus.contains("กำลังอัพเดท") || normalizedStatus.contains("ongoing") -> SManga.Status.ONGOING
+            normalizedStatus.contains("จบแล้ว") || normalizedStatus.contains("completed") -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
     }
 

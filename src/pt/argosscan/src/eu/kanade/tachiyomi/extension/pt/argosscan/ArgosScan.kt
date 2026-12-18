@@ -1,18 +1,16 @@
 package eu.kanade.tachiyomi.extension.pt.argosscan
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -49,7 +47,7 @@ abstract class ArgosScan : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int) = (
+    override suspend fun getPopularMangaList(page: Int) = (
         client.get("$apiUrl/projects", Fetch.XHR).parseAs<Projects>().toMangasPage()
         )
 
@@ -67,7 +65,7 @@ abstract class ArgosScan : KeiSource() {
 
     // =========================== Manga Details ============================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -76,22 +74,11 @@ abstract class ArgosScan : KeiSource() {
         val slug = manga.url.substringAfterLast("/")
         val projectId = manga.memo["projectId"]?.string
 
-        if (projectId == null) {
-            val project = fetchDetails(slug)
-            return SMangaUpdate(
-                project.toSManga(),
-                if (fetchChapters) fetchChapters(project.id) else chapters,
-            )
-        }
-        return coroutineScope {
-            val updatedManga = async {
-                if (fetchDetails) fetchDetails(slug).toSManga() else manga
-            }
-            val updatedChapters = async {
-                if (fetchChapters) fetchChapters(projectId) else chapters
-            }
-            SMangaUpdate(updatedManga.await(), updatedChapters.await())
-        }
+        val project = if (projectId == null) fetchDetails(slug) else null
+        return SMangaUpdate(
+            manga = { project?.toSManga() ?: if (fetchDetails) fetchDetails(slug).toSManga() else manga },
+            chapters = { if (fetchChapters) fetchChapters(projectId ?: project!!.id) else chapters },
+        )
     }
 
     private suspend fun fetchDetails(slug: String) = client.get("$apiUrl/projects/slug/$slug", Fetch.XHR).parseAs<Project>()
@@ -115,5 +102,5 @@ abstract class ArgosScan : KeiSource() {
         }
     }
 
-    override suspend fun getLatestUpdates(page: Int) = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
 }

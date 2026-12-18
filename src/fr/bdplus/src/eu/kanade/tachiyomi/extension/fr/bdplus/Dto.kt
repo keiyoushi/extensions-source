@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.fr.bdplus
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -25,7 +25,7 @@ class CorpusEntry(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = id
         title = this@CorpusEntry.title
-        thumbnail_url = cover?.let { baseUrl + it }
+        thumbnailUrl = cover?.let { baseUrl + it }
     }
 }
 
@@ -44,7 +44,7 @@ class UpdateEntry(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = s
         title = t
-        thumbnail_url = c?.let { baseUrl + it }
+        thumbnailUrl = c?.let { baseUrl + it }
     }
 }
 

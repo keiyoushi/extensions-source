@@ -1,9 +1,8 @@
 package eu.kanade.tachiyomi.extension.es.barmanga
 
 import eu.kanade.tachiyomi.multisrc.madara.Madara
-import eu.kanade.tachiyomi.network.POST
-import eu.kanade.tachiyomi.source.model.Page
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.Page
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonString
 import kotlinx.serialization.Serializable
@@ -50,7 +49,11 @@ abstract class BarManga : Madara() {
             .set("X-Requested-With", "XMLHttpRequest")
             .set("Referer", page.url)
             .build()
-        return POST("$baseUrl/wp-admin/admin-ajax.php", imageHeaders, body)
+        return Request.Builder()
+            .url("$baseUrl/wp-admin/admin-ajax.php")
+            .headers(imageHeaders)
+            .post(body)
+            .build()
     }
 
     @Serializable

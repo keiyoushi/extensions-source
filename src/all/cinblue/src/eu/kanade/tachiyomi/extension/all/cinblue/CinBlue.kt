@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.all.cinblue
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
@@ -21,9 +21,9 @@ import okhttp3.Request
 @Source
 abstract class CinBlue : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int) = search(page, "", "popular-today")
+    override suspend fun getPopularMangaList(page: Int) = search(page, "", "popular-today")
 
-    override suspend fun getLatestUpdates(page: Int) = search(page, "", "date")
+    override suspend fun getLatestMangaList(page: Int) = search(page, "", "date")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = search(page, query, filters.firstInstance<SortFilter>().value)
 
@@ -51,7 +51,7 @@ abstract class CinBlue : KeiSource() {
         return book.toSManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

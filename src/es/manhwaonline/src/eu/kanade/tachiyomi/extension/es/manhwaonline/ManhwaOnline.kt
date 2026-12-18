@@ -2,33 +2,41 @@ package eu.kanade.tachiyomi.extension.es.manhwaonline
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
+import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.string
-import keiyoushi.utils.textOrNull
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.time.Duration.Companion.seconds
 
 @Source
 abstract class ManhwaOnline : KeiSource() {
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.POPULAR)))
+    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 1, period = 2.seconds) {
+        it.host == baseUrl.toHttpUrl().host && it.pathSegments.first() != "media"
+    }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.LATEST)))
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.POPULAR)))
+
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.LATEST)))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/manga/".toHttpUrl().newBuilder().apply {
@@ -43,7 +51,7 @@ abstract class ManhwaOnline : KeiSource() {
                 val link = card.selectFirst("a.title")!!
                 this.url = link.absUrl("href").toHttpUrl().encodedPath
                 title = link.text()
-                thumbnail_url = card.selectFirst("a.cover img")?.absUrl("src")
+                thumbnailUrl = card.selectFirst("a.cover img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, document.selectFirst("a[rel=next]") != null)
@@ -58,7 +66,7 @@ abstract class ManhwaOnline : KeiSource() {
             chapters = emptyList(),
             fetchDetails = true,
             fetchChapters = false,
-        ).manga
+        ).manga()
     }
 
     // Entries saved by the Madara version store the WordPress post id, with the path in memo
@@ -66,7 +74,7 @@ abstract class ManhwaOnline : KeiSource() {
 
     override fun getMangaUrl(manga: SManga): String = baseUrl + mangaPath(manga)
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -78,21 +86,22 @@ abstract class ManhwaOnline : KeiSource() {
 
     private fun parseDetails(manga: SManga, document: Document): SManga = manga.apply {
         title = document.selectFirst("h1.comic-title")!!.text()
-        thumbnail_url = document.selectFirst("img.manga-cover")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("img.manga-cover")?.absUrl("src")
         author = document.select(".hero-by a[href*=/manga-author/]").eachText().joinToString().ifEmpty { null }
         artist = document.select(".hero-by a[href*=/manga-artist/]").eachText().joinToString().ifEmpty { null }
-        genre = (document.select(".hero-meta span[title=Tipo]").eachText() + document.select(".manga-genres a").eachText())
-            .distinctBy(String::lowercase).joinToString().ifEmpty { null }
+        genres = (document.select(".hero-meta span[title=Tipo]").eachText() + document.select(".manga-genres a").eachText())
+            .distinctBy(String::lowercase)
         status = when (document.selectFirst(".hero-status")?.ownText()?.substringBefore("·")?.trim()?.lowercase()) {
-            "en emisión" -> SManga.ONGOING
-            "completo" -> SManga.COMPLETED
-            "en pausa" -> SManga.ON_HIATUS
-            "cancelado" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "en emisión" -> SManga.Status.ONGOING
+            "completo" -> SManga.Status.COMPLETED
+            "en pausa" -> SManga.Status.ON_HIATUS
+            "cancelado" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
-        val altTitles = document.selectFirst(".manga-alt")?.textOrNull()?.let { "Nombres alternativos: $it" }
-        description = listOfNotNull(document.selectFirst(".synopsis-body")?.textOrNull(), altTitles)
-            .joinToString("\n\n").ifEmpty { null }
+        description = MarkdownDescription.Builder()
+            .description(document.selectFirst(".synopsis-body"))
+            .altTitles(document.selectFirst(".manga-alt")?.text()?.split(", ").orEmpty().filterNot { it.equals(title, ignoreCase = true) }, "Nombres alternativos")
+            .build()
     }
 
     private fun parseChapters(document: Document): List<SChapter> {
@@ -102,7 +111,7 @@ abstract class ManhwaOnline : KeiSource() {
             SChapter.create().apply {
                 url = row.attr("data-chapter-slug")
                 name = row.selectFirst(".chapter-num")!!.text()
-                date_upload = DATE_FORMAT.tryParseDate(row.selectFirst(".chapter-date")?.text())
+                dateUpload = DATE_FORMAT.tryParseDate(row.selectFirst(".chapter-date")?.text())
                 memo = buildJsonObject { put(MANGA_PATH, mangaPath) }
             }
         }
@@ -111,7 +120,12 @@ abstract class ManhwaOnline : KeiSource() {
     override fun getChapterUrl(chapter: SChapter): String {
         // Chapters saved before the Madara 1.6 migration store the full path
         if (chapter.url.startsWith("/")) return baseUrl + chapter.url
-        return "$baseUrl${chapter.memo[MANGA_PATH]!!.string.trimEnd('/')}/${chapter.url}/"
+        return baseUrl.toHttpUrl().newBuilder()
+            .encodedPath(chapter.memo[MANGA_PATH]!!.string.trimEnd('/'))
+            .addEncodedPathSegment(chapter.url)
+            .addPathSegment("")
+            .build()
+            .toString()
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
@@ -135,6 +149,6 @@ abstract class ManhwaOnline : KeiSource() {
 
     companion object {
         private const val MANGA_PATH = "mangaPath"
-        private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yy")
+        private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yy", Locale.ROOT)
     }
 }

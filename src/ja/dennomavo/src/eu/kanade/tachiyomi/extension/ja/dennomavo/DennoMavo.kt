@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.ja.dennomavo
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
@@ -26,9 +26,9 @@ abstract class DennoMavo : KeiSource() {
     override val supportsLatest = false
 
     // Every title is on one page
-    override suspend fun getPopularManga(page: Int) = MangasPage(parseTitleCards(client.get("$baseUrl/all-list.php", Fetch.DOCUMENT).asJsoup()), false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(parseTitleCards(client.get("$baseUrl/all-list.php", Fetch.DOCUMENT).asJsoup()), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = "$baseUrl/search.php".toHttpUrl().newBuilder().addQueryParameter("keywords", query).build()
@@ -40,14 +40,14 @@ abstract class DennoMavo : KeiSource() {
             url = card.absUrl("href").toHttpUrl().queryParameter("title")!!
             title = card.selectFirst("p.mangatitle")!!.text()
             author = card.selectFirst("p.authors")?.text()?.toAuthors()
-            thumbnail_url = card.selectFirst("img")?.absUrl("src")
+            thumbnailUrl = card.selectFirst("img")?.absUrl("src")
         }
     }
 
     override fun getMangaUrl(manga: SManga) = "$baseUrl/title.php?title=${manga.url}"
 
     // Details and episodes are on the same page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -80,14 +80,14 @@ abstract class DennoMavo : KeiSource() {
         description = MarkdownDescription.Builder()
             .description(document.selectFirst("div.description"))
             .build()
-        thumbnail_url = document.selectFirst("h2 > img")?.absUrl("src")
+        thumbnailUrl = document.selectFirst("h2 > img")?.absUrl("src")
     }
 
     private fun parseChapters(document: Document): List<SChapter> = document.select("#title ul.manga > a[href^=viewer.php]").map { episode ->
         SChapter.create().apply {
             url = episode.absUrl("href").toHttpUrl().queryParameter("id")!!
             name = episode.selectFirst("p.mangatitle")!!.text()
-            date_upload = DATE_FORMAT.tryParseDate(episode.selectFirst("p.up-date")?.text()?.substringAfter('：'), ZONE)
+            dateUpload = DATE_FORMAT.tryParseDate(episode.selectFirst("p.up-date")?.text()?.substringAfter('：'), ZONE)
         }
     }
 

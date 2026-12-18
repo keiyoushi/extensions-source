@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.th.whytoon
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -52,7 +52,7 @@ class ContentDto(
     fun toSManga() = SManga.create().apply {
         url = "/content/$slug"
         title = name
-        thumbnail_url = thumbnailImage?.let { "${WhyToon.CDN_URL}/$it" }
+        thumbnailUrl = thumbnailImage?.let { "${WhyToon.CDN_URL}/$it" }
     }
 }
 
@@ -78,8 +78,8 @@ class EpisodeDto(
             .joinToString(" • ")
             // VIP members read these first, they open to everyone later
             .let { if (premium) "🔒 $it" else it }
-        chapter_number = no.toFloat()
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = no.toFloat()
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 

@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.es.doujinhentai
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
@@ -32,7 +32,7 @@ abstract class DoujinHentai : KeiSource() {
         val manga = SManga.create()
         manga.setUrlWithoutDomain(element.attr("href"))
         manga.title = element.selectFirst("h3.font-bold")?.text() ?: return null
-        manga.thumbnail_url = element.selectFirst("img")?.let { img ->
+        manga.thumbnailUrl = element.selectFirst("img")?.let { img ->
             img.attr("abs:src").ifEmpty { img.attr("abs:data-src") }
         }
         return manga
@@ -48,11 +48,11 @@ abstract class DoujinHentai : KeiSource() {
 
     // ── Popular ───────────────────────────────────────────────────────────────
 
-    override suspend fun getPopularManga(page: Int): MangasPage = mangasPageFromDocument(client.get("$baseUrl/lista-manga-hentai?orderby=views&page=$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int): MangasPage = mangasPageFromDocument(client.get("$baseUrl/lista-manga-hentai?orderby=views&page=$page", Fetch.DOCUMENT).asJsoup())
 
     // ── Latest ────────────────────────────────────────────────────────────────
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = mangasPageFromDocument(client.get("$baseUrl/lista-manga-hentai?orderby=last&page=$page", Fetch.DOCUMENT).asJsoup())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = mangasPageFromDocument(client.get("$baseUrl/lista-manga-hentai?orderby=last&page=$page", Fetch.DOCUMENT).asJsoup())
 
     // ── Search ────────────────────────────────────────────────────────────────
     // El endpoint /search?query= devuelve JSON (live-search), no HTML.
@@ -132,18 +132,18 @@ abstract class DoujinHentai : KeiSource() {
         val tags = main.select("a[rel=tag][href*='/tag/']").mapNotNull {
             it.text().trimStart('#').takeIf { t -> t.isNotBlank() }
         }
-        manga.genre = (categories + tags).distinct().joinToString(", ").ifEmpty { null }
+        manga.genres = (categories + tags).distinct()
 
         val statusText = main.selectFirst("span[aria-label^=Estado]")?.text()
             ?: main.selectFirst("div.absolute span")?.text() ?: ""
         manga.status = when {
             statusText.contains("Ongoing", ignoreCase = true) ||
-                statusText.contains("En curso", ignoreCase = true) -> SManga.ONGOING
-            statusText.contains("Complet", ignoreCase = true) -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+                statusText.contains("En curso", ignoreCase = true) -> SManga.Status.ONGOING
+            statusText.contains("Complet", ignoreCase = true) -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
-        manga.thumbnail_url = main.selectFirst("figure img")?.attr("abs:src")
+        manga.thumbnailUrl = main.selectFirst("figure img")?.attr("abs:src")
         manga.initialized = true
         return manga
     }
@@ -167,7 +167,7 @@ abstract class DoujinHentai : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -188,13 +188,12 @@ abstract class DoujinHentai : KeiSource() {
         val subTitle = element.selectFirst("div.flex-1 div.text-sm.font-medium")?.text() ?: ""
         chapter.name = if (subTitle.isNotEmpty() && subTitle != baseName) "$baseName: $subTitle" else baseName
 
-        chapter.scanlator = element.select("div.text-sm.text-right a[href*='/user/']")
-            .firstOrNull()?.text()
+        chapter.scanlators = listOfNotNull(element.selectFirst("div.text-sm.text-right a[href*='/user/']")?.text())
 
         val dateText = element.select("div.text-sm.text-right span.font-medium")
             .lastOrNull()?.text()
         if (!dateText.isNullOrEmpty()) {
-            chapter.date_upload = chapterDateFormat.tryParseDate(dateText)
+            chapter.dateUpload = chapterDateFormat.tryParseDate(dateText)
         }
 
         return chapter

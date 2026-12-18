@@ -4,50 +4,56 @@ import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import okhttp3.HttpUrl
 
-open class UriPartFilter(
+interface UrlFilter {
+    fun addToUrl(url: HttpUrl.Builder)
+}
+
+open class SelectFilter(
     name: String,
     private val parameter: String,
-    private val options: List<Pair<String, String>>,
-) : Filter.Select<String>(name, options.map { it.first }.toTypedArray()) {
-    fun addTo(url: HttpUrl.Builder) {
-        options[state].second.takeIf { it.isNotEmpty() }?.let { url.addQueryParameter(parameter, it) }
+    private val options: List<Pair<String, String?>>,
+) : Filter.Select<String>(name, options.map { it.first }.toTypedArray()),
+    UrlFilter {
+    override fun addToUrl(url: HttpUrl.Builder) {
+        options[state].second?.let { url.addQueryParameter(parameter, it) }
     }
 }
 
 class SortFilter :
-    UriPartFilter(
+    SelectFilter(
         "Ordenar por",
         "orden",
         listOf(
-            "Populares" to "vistas",
-            "Más recientes" to "reciente",
+            "Más vistas" to "vistas",
+            "Actualizadas recientemente" to "reciente",
+            "Recién agregadas" to "nuevas",
             "Más favoritas" to "favoritos",
-            "Título A-Z" to "titulo",
+            "Título (A–Z)" to "titulo",
         ),
     )
 
 class TypeFilter :
-    UriPartFilter(
+    SelectFilter(
         "Tipo",
         "tipo",
         listOf(
-            "Todos" to "",
+            "Todo" to null,
             "Manga" to "MANGA",
-            "Manhua" to "MANHUA",
             "Manhwa" to "MANHWA",
-            "One shot" to "ONE_SHOT",
+            "Manhua" to "MANHUA",
+            "One-shot" to "ONE_SHOT",
             "Doujinshi" to "DOUJINSHI",
-            "Oel" to "OEL",
+            "OEL" to "OEL",
             "Otro" to "OTRO",
         ),
     )
 
 class StatusFilter :
-    UriPartFilter(
+    SelectFilter(
         "Estado",
         "estado",
         listOf(
-            "Todos" to "",
+            "Todos" to null,
             "En emisión" to "EN_EMISION",
             "Finalizado" to "FINALIZADO",
             "Pausado" to "PAUSADO",
@@ -55,86 +61,38 @@ class StatusFilter :
         ),
     )
 
-class GenreFilter :
-    UriPartFilter(
-        "Género",
-        "genero",
-        listOf(
-            "Todos" to "",
-            "Acción" to "accion",
-            "Animación" to "animacion",
-            "Apocalíptico" to "apocaliptico",
-            "Artes Marciales" to "artes-marciales",
-            "Aventura" to "aventura",
-            "Boys Love" to "boys-love",
-            "Ciberpunk" to "ciberpunk",
-            "Ciencia Ficción" to "ciencia-ficcion",
-            "Comedia" to "comedia",
-            "Crimen" to "crimen",
-            "Demonios" to "demonios",
-            "Deporte" to "deporte",
-            "Drama" to "drama",
-            "Ecchi" to "ecchi",
-            "Extranjero" to "extranjero",
-            "Familia" to "familia",
-            "Fantasia" to "fantasia",
-            "Girls Love" to "girls-love",
-            "Gore" to "gore",
-            "Guerra" to "guerra",
-            "Género Bender" to "genero-bender",
-            "Harem" to "harem",
-            "Historia" to "historia",
-            "Horror" to "horror",
-            "Magia" to "magia",
-            "Mecha" to "mecha",
-            "Militar" to "militar",
-            "Misterio" to "misterio",
-            "Musica" to "musica",
-            "Niños" to "ninos",
-            "Oeste" to "oeste",
-            "Original" to "original",
-            "Parodia" to "parodia",
-            "Policiaco" to "policiaco",
-            "Psicológico" to "psicologico",
-            "Realidad" to "realidad",
-            "Realidad Virtual" to "realidad-virtual",
-            "Recuentos de la vida" to "recuentos-de-la-vida",
-            "Reencarnación" to "reencarnacion",
-            "Romance" to "romance",
-            "Samurái" to "samurai",
-            "Sobrenatural" to "sobrenatural",
-            "Superpoderes" to "superpoderes",
-            "Supervivencia" to "supervivencia",
-            "Telenovela" to "telenovela",
-            "Thriller" to "thriller",
-            "Tragedia" to "tragedia",
-            "Traps" to "traps",
-            "Vampiros" to "vampiros",
-            "Vida Escolar" to "vida-escolar",
-            "Yaoi" to "yaoi",
-            "Yuri" to "yuri",
-        ),
-    )
+class YearFilter(name: String, private val parameter: String) :
+    Filter.Text(name),
+    UrlFilter {
+    override fun addToUrl(url: HttpUrl.Builder) {
+        if (state.isNotEmpty()) url.addQueryParameter(parameter, state)
+    }
+}
 
-class CategoryFilter :
-    UriPartFilter(
-        "Categoría",
-        "categoria",
-        listOf(
-            "Todas" to "",
-            "Originales" to "originales",
-            "Seinen" to "seinen",
-            "Shoujo" to "shoujo",
-            "Shounen" to "shounen",
-            "Josei" to "josei",
-            "Kodomo" to "kodomo",
-        ),
-    )
+class FlagFilter(name: String, private val parameter: String) :
+    Filter.CheckBox(name),
+    UrlFilter {
+    override fun addToUrl(url: HttpUrl.Builder) {
+        if (state) url.addQueryParameter(parameter, "true")
+    }
+}
 
-fun getFilters() = FilterList(
-    SortFilter(),
-    TypeFilter(),
-    StatusFilter(),
-    GenreFilter(),
-    CategoryFilter(),
+private fun List<FilterOptionDto>.toOptions(all: String): List<Pair<String, String?>> = listOf(all to null) + map { it.toOption() }
+
+fun getFilters(data: FilterDataDto?) = FilterList(
+    buildList {
+        add(SortFilter())
+        add(TypeFilter())
+        add(StatusFilter())
+        data?.let {
+            add(SelectFilter("Género", "genero", it.generos.toOptions("Todos")))
+            add(SelectFilter("Categoría", "categoria", it.categorias.toOptions("Todas")))
+            add(SelectFilter("Etiqueta", "etiqueta", it.labels().toOptions("Todas")))
+        }
+        add(YearFilter("Desde el año", "anioDesde"))
+        add(YearFilter("Hasta el año", "anioHasta"))
+        add(FlagFilter("Solo con capítulos", "soloConCapitulos"))
+        add(FlagFilter("Solo originales de Ritto", "esOriginal"))
+        add(FlagFilter("Solo destacadas", "destacada"))
+    },
 )

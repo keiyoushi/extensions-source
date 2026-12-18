@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.ja.mechacomic
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -28,7 +28,7 @@ class RankingBook(
     fun toSManga(cdnUrl: String) = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnail_url = jacketImagePath?.let { "$cdnUrl/images/$it" }
+        thumbnailUrl = jacketImagePath?.let { "$cdnUrl/images/$it" }
     }
 }
 
@@ -47,7 +47,7 @@ class RecentBook(
     fun toSManga(cdnUrl: String) = SManga.create().apply {
         url = id.toString()
         title = this@RecentBook.title
-        thumbnail_url = jacketImageUrl?.let { "$cdnUrl/$it" }
+        thumbnailUrl = jacketImageUrl?.let { "$cdnUrl/$it" }
     }
 }
 

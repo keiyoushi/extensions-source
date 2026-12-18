@@ -8,7 +8,6 @@ keiyoushi {
     name = "Rule34"
     versionCode = 0
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         baseUrl = "https://rule34.xxx"

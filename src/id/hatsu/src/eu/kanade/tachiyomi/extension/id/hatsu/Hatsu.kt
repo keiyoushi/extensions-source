@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.id.hatsu
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -23,12 +23,12 @@ abstract class Hatsu : KeiSource() {
 
     private val apiUrl get() = "$baseUrl/api"
 
-    override suspend fun getPopularManga(page: Int): MangasPage = searchLibrary(page) {
+    override suspend fun getPopularMangaList(page: Int): MangasPage = searchLibrary(page) {
         addQueryParameter("sortBy", "popular")
         addQueryParameter("sort", "desc")
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = searchLibrary(page) {
+    override suspend fun getLatestMangaList(page: Int): MangasPage = searchLibrary(page) {
         addQueryParameter("sortBy", "updated")
         addQueryParameter("sort", "desc")
     }
@@ -67,7 +67,7 @@ abstract class Hatsu : KeiSource() {
         if (url.pathSegments.firstOrNull() != "manga") return null
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
         val manga = SManga.create().apply { this.url = slug }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun getMangaUrl(manga: SManga): String = baseUrl.toHttpUrl().newBuilder()
@@ -76,7 +76,7 @@ abstract class Hatsu : KeiSource() {
         .build()
         .toString()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

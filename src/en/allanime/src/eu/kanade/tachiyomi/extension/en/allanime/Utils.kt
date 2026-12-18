@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.allanime
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import java.util.Locale
 
 fun String.parseThumbnailUrl(): String = if (this.matches(urlRegex)) {
@@ -9,15 +9,15 @@ fun String.parseThumbnailUrl(): String = if (this.matches(urlRegex)) {
     "$THUMBNAIL_CDN$this?w=250"
 }
 
-fun String?.parseStatus(): Int {
+fun String?.parseStatus(): SManga.Status {
     if (this == null) {
-        return SManga.UNKNOWN
+        return SManga.Status.UNKNOWN
     }
 
     return when {
-        this.contains("releasing", true) -> SManga.ONGOING
-        this.contains("finished", true) -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        this.contains("releasing", true) -> SManga.Status.ONGOING
+        this.contains("finished", true) -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 }
 

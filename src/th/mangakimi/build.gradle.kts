@@ -8,7 +8,6 @@ keiyoushi {
     name = "MangaKimi"
     versionCode = 3
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
     theme = "mangathemesia"
 
     source {

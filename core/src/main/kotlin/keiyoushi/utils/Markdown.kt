@@ -42,9 +42,9 @@ private fun String.escapeMarkdownBackticks() = replace(MARKDOWN_BACKTICK) { "\\$
 
 /**
  * Builds a Markdown description from sections, in the order they're added. Sections are separated by a blank line,
- * except a run of [info] and [field], which share one line. A [rating] starts its own line, and the [info] and [field]
- * right after it share the next one. A [separator] that would come first, last or next to another is dropped. Null,
- * blank and empty input adds nothing.
+ * except a run of [Builder.info] and [Builder.field], which share one line. A [Builder.rating] starts its own line,
+ * and the [Builder.info] and [Builder.field] right after it share the next one. A [Builder.separator] that would come
+ * first, last or next to another is dropped. Null, blank and empty input adds nothing.
  *
  * ```
  * description = MarkdownDescription.Builder()
@@ -57,6 +57,9 @@ private fun String.escapeMarkdownBackticks() = replace(MARKDOWN_BACKTICK) { "\\$
  *     .links(listOf("AniList" to anilistUrl, "MyAnimeList" to malUrl))
  *     .build()
  * ```
+ *
+ * Site text is escaped, except in [Builder.markdown]; spaces, parentheses and backticks in link URLs are percent-encoded.
+ * [Builder.build] returns null when nothing was added.
  */
 object MarkdownDescription {
     class Builder {

@@ -4,21 +4,21 @@ import android.annotation.SuppressLint
 import android.webkit.WebResourceResponse
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.i18n.Intl
+import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.WebViewTimeoutException
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferences
@@ -31,6 +31,7 @@ import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -60,9 +61,9 @@ abstract class Comikey :
 
     private val preferences = getPreferences()
 
-    override suspend fun getPopularManga(page: Int) = parsePopularManga(client.get("$baseUrl/comics/?order=-views&page=$page", Fetch.DOCUMENT))
+    override suspend fun getPopularMangaList(page: Int) = parsePopularManga(client.get("$baseUrl/comics/?order=-views&page=$page", Fetch.DOCUMENT))
 
-    override suspend fun getLatestUpdates(page: Int) = parsePopularManga(client.get("$baseUrl/comics/?page=$page", Fetch.DOCUMENT))
+    override suspend fun getLatestMangaList(page: Int) = parsePopularManga(client.get("$baseUrl/comics/?page=$page", Fetch.DOCUMENT))
 
     private fun parsePopularManga(response: Response): MangasPage {
         val document = response.asJsoup()
@@ -108,11 +109,11 @@ abstract class Comikey :
             append("\n\n")
             append(element.select("div.desc p").text())
         }
-        genre = element.select("ul.category-listing li a").joinToString { it.text() }
-        thumbnail_url = element.selectFirst("div.image picture img")?.attr("abs:src")
+        genres = element.select("ul.category-listing li a").map { it.text() }
+        thumbnailUrl = element.selectFirst("div.image picture img")?.attr("abs:src")
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -140,25 +141,25 @@ abstract class Comikey :
                 append("\"\n\n")
                 append(data.description)
             }
-            thumbnail_url = "$baseUrl${data.fullCover}"
+            thumbnailUrl = "$baseUrl${data.fullCover}"
             status = when (data.updateStatus) {
                 // HACK: Comikey Brasil
                 0 -> when {
-                    data.updateText.startsWith("toda", true) -> SManga.ONGOING
-                    listOf("em pausa", "hiato").any { data.updateText.startsWith(it, true) } -> SManga.ON_HIATUS
-                    else -> SManga.UNKNOWN
+                    data.updateText.startsWith("toda", true) -> SManga.Status.ONGOING
+                    listOf("em pausa", "hiato").any { data.updateText.startsWith(it, true) } -> SManga.Status.ON_HIATUS
+                    else -> SManga.Status.UNKNOWN
                 }
 
-                1 -> SManga.COMPLETED
+                1 -> SManga.Status.COMPLETED
 
-                3 -> SManga.ON_HIATUS
+                3 -> SManga.Status.ON_HIATUS
 
-                in 4..14 -> SManga.ONGOING
+                in 4..14 -> SManga.Status.ONGOING
 
                 // daily, weekly, bi-weekly, monthly, every day of the week
-                else -> SManga.UNKNOWN
+                else -> SManga.Status.UNKNOWN
             }
-            genre = buildList(data.tags.size + 1) {
+            genres = buildList(data.tags.size + 1) {
                 addAll(data.tags.map { it.name })
 
                 when (data.format) {
@@ -167,7 +168,7 @@ abstract class Comikey :
                     2 -> add("Webtoon")
                     else -> {}
                 }
-            }.joinToString()
+            }
         }
     }
 
@@ -212,17 +213,17 @@ abstract class Comikey :
                             append(it.subtitle)
                         }
                     }
-                    chapter_number = it.number
-                    date_upload = Instant.tryParse(it.releasedAt)
+                    chapterNumber = it.number
+                    dateUpload = Instant.tryParse(it.releasedAt)
                 }
             }
-            .filter { it.date_upload <= currentTime }
+            .filter { it.dateUpload <= currentTime }
             .reversed()
     }
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val doc = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
 
         return doc.select("div.similar-series li").mapNotNull {
@@ -231,7 +232,7 @@ abstract class Comikey :
             SManga.create().apply {
                 setUrlWithoutDomain(a.attr("abs:href"))
                 title = a.attr("title").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                thumbnail_url = it.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = it.selectFirst("img")?.absUrl("src")
             }
         }
     }
@@ -275,7 +276,14 @@ abstract class Comikey :
                             removeAll("X-Requested-With")
                         }.build()
 
-                        val response = client.newCall(GET(url.toString(), requestHeaders).newBuilder().fetch(Fetch.XHR).build()).execute()
+                        val response = client.newCall(
+                            Request.Builder()
+                                .url(url.toString())
+                                .headers(requestHeaders)
+                                .cacheControl(DEFAULT_CACHE_CONTROL)
+                                .fetch(Fetch.XHR)
+                                .build(),
+                        ).execute()
                         manifestRedirect = response.request.url
 
                         WebResourceResponse(

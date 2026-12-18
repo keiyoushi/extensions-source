@@ -36,7 +36,7 @@ class FlowDetector :
             val anchor = context.getNameLocation(node)
 
             when (node.name) {
-                "getMangaByUrl" -> if (DETAILS_CALL.containsMatchIn(body) && "initialized" !in body && !node.callsInitializingParser()) {
+                "getMangaByUrl" -> if (DETAILS_CALL.containsMatchIn(body) && !INITIALIZED_SET.containsMatchIn(body) && !node.callsInitializingParser()) {
                     context.report(
                         INITIALIZED,
                         node,
@@ -84,21 +84,32 @@ class FlowDetector :
         }
     }
 
-    /** A details parser called here that sets `initialized` itself. */
-    private fun UMethod.callsInitializingParser(): Boolean {
-        var found = false
+    /** A details parser called here that sets `initialized` itself, or in an `SManga` builder it calls. */
+    private fun UMethod.callsInitializingParser(): Boolean = sourceCalls().any { call ->
+        DETAILS_NAME.containsMatchIn(call.name) && call.setsInitialized(PARSER_DEPTH, mutableMapOf())
+    }
+
+    private fun PsiMethod.setsInitialized(depth: Int, seen: MutableMap<PsiMethod, Int>): Boolean {
+        if ((seen[this] ?: -1) >= depth) return false
+        seen[this] = depth
+        if (navigationElement.text?.let(INITIALIZED_SET::containsMatchIn) == true) return true
+        if (depth == 0) return false
+        val method = toUElementOfType<UMethod>() ?: return false
+        return method.sourceCalls { it.getExpressionType()?.canonicalText == SMANGA }.any { it.setsInitialized(depth - 1, seen) }
+    }
+
+    /** Functions called here that have source: a compiled one (a theme from another module) would need decompiling, which crashes lint. */
+    private fun UMethod.sourceCalls(keep: (UCallExpression) -> Boolean = { true }): List<PsiMethod> {
+        val calls = mutableListOf<PsiMethod>()
         accept(
             object : AbstractUastVisitor() {
                 override fun visitCallExpression(node: UCallExpression): Boolean {
-                    val name = node.methodName.orEmpty()
-                    // Only source methods: a compiled one (a theme from another module) would need decompiling, which crashes lint
-                    val method = node.resolve()?.takeIf { it !is PsiCompiledElement }
-                    if (DETAILS_NAME.containsMatchIn(name) && method?.navigationElement?.text?.contains("initialized") == true) found = true
+                    if (keep(node)) node.resolve()?.takeIf { it !is PsiCompiledElement }?.let(calls::add)
                     return super.visitCallExpression(node)
                 }
             },
         )
-        return found
+        return calls
     }
 
     override fun getApplicableMethodNames(): List<String> = listOf("get", "post", "subList", "shuffled", "shuffle", "nextInt", "random")
@@ -188,9 +199,12 @@ class FlowDetector :
     }
 
     companion object {
-        private val LISTINGS = setOf("getPopularManga", "getLatestUpdates", "getSearchMangaList")
+        private val LISTINGS = setOf("getPopularMangaList", "getLatestMangaList", "getSearchMangaList")
         private val ITERATORS = setOf("map", "mapNotNull", "mapIndexed", "forEach", "forEachIndexed", "flatMap", "associate", "associateWith")
         private val DETAILS_NAME = Regex("""(?i)details""")
+        private const val PARSER_DEPTH = 2
+        private const val SMANGA = "keiyoushi.source.model.SManga"
+        private val INITIALIZED_SET = Regex("""\binitialized\s*=(?!=)""")
         private val DETAILS_CALL = Regex("""(?i)details\w*\(""")
         private val SINGLE_ITEM_PAGE = Regex("""MangasPage\(\s*(mangas\s*=\s*)?listOf(NotNull)?\(|\bmangas\s*=\s*listOf(NotNull)?\(""")
         private val EMPTY_THROW = Regex("""isEmpty\(\)\)?\s*\{?\s*throw\b|\?:\s*throw\s+\w*Exception\("[^"]*(?i:no pages|not found|pages not)""")
@@ -230,7 +244,7 @@ class FlowDetector :
             "Request per entry in a listing",
             """
             Popular, latest and search pages should cost one request. Don't fetch covers, page counts or details for \
-            each entry; `fetchMangaUpdate` fills them when the entry is opened.
+            each entry; `getMangaUpdate` fills them when the entry is opened.
             """,
         )
 

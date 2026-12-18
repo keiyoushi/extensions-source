@@ -9,23 +9,21 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getObjectOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -76,7 +74,7 @@ abstract class DeviantArt :
 
     // ============================== Popular ================================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = queryBuilder(page)
             .apply {
                 catalogSearchQuery.takeIf { it.isNotBlank() }?.let { addEncodedQueryParameter("q", it) }
@@ -86,7 +84,7 @@ abstract class DeviantArt :
         return parseMangaListPage(client.get(url, Fetch.XHR))
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException(SEARCH_FORMAT_MSG)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException(SEARCH_FORMAT_MSG)
 
     private fun parseMangaListPage(response: Response): MangasPage {
         val document = response.asJsoupXml()
@@ -110,10 +108,10 @@ abstract class DeviantArt :
                 setUrlWithoutDomain(link)
                 title = artTitle(artName, id)
                 author = creator
-                thumbnail_url = item.selectFirst("media|content")?.getImgAttr()
-                author?.let { genre = "gallery:$it, by:$it" }
+                thumbnailUrl = item.selectFirst("media|content")?.getImgAttr()
+                author?.let { genres = listOf("gallery:$it", "by:$it") }
                 description = DESCRIPTION_GUIDE
-                update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+                updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             }
         }
     }
@@ -159,7 +157,7 @@ abstract class DeviantArt :
 
     // ============================== Details + Chapters =======================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -170,32 +168,15 @@ abstract class DeviantArt :
         if (!manga.url.contains("/gallery/")) {
             val document = client.get(link, Fetch.DOCUMENT).asJsoup()
             return SMangaUpdate(
-                manga = parseArtDetails(document),
-                chapters = parseArtChapterList(document, link),
+                manga = { parseArtDetails(document) },
+                chapters = { parseArtChapterList(document, link) },
             )
         }
 
-        var updatedManga = manga
-        var updatedChapters = chapters
-
-        coroutineScope {
-            val mangaDeferred = if (fetchDetails) {
-                async { parseGalleryDetails(client.get(link, Fetch.DOCUMENT).asJsoup(), link) }
-            } else {
-                null
-            }
-
-            val chaptersDeferred = if (fetchChapters) {
-                async { fetchGalleryChapterList(manga) }
-            } else {
-                null
-            }
-
-            mangaDeferred?.let { updatedManga = it.await() }
-            chaptersDeferred?.let { updatedChapters = it.await() }
-        }
-
-        return SMangaUpdate(updatedManga, updatedChapters)
+        return SMangaUpdate(
+            manga = { if (fetchDetails) parseGalleryDetails(client.get(link, Fetch.DOCUMENT).asJsoup(), link) else manga },
+            chapters = { if (fetchChapters) fetchGalleryChapterList(manga) else chapters },
+        )
     }
 
     private fun parseGalleryDetails(document: Document, link: String): SManga {
@@ -221,10 +202,10 @@ abstract class DeviantArt :
                 gallery?.selectFirst(".legacy-journal")?.wholeText(),
                 DESCRIPTION_GUIDE,
             ).joinToString("\n\n")
-            thumbnail_url = gallery?.selectFirst("img[property=contentUrl]")?.getImgAttr()
+            thumbnailUrl = gallery?.selectFirst("img[property=contentUrl]")?.getImgAttr()
                 ?: document.selectFirst("#background-container + div a[data-icon]")?.attr("abs:data-icon")
-            artistName?.let { genre = "gallery:$it, by:$it" }
-            status = SManga.ONGOING
+            artistName?.let { genres = listOf("gallery:$it", "by:$it") }
+            status = SManga.Status.ONGOING
         }
     }
 
@@ -278,7 +259,7 @@ abstract class DeviantArt :
         SChapter.create().apply {
             setUrlWithoutDomain(link)
             name = artTitle(if (isVideo) "$artName (video)" else artName, id)
-            date_upload = it.selectFirst("pubDate")?.text()?.let(dateFormat::tryParse) ?: 0L
+            dateUpload = it.selectFirst("pubDate")?.text()?.let(dateFormat::tryParse) ?: 0L
         }
     }
 
@@ -287,20 +268,20 @@ abstract class DeviantArt :
         // In Mihon's updates tab, chapters are ordered by source instead
         // of chapter number, so to avoid updates being shown in reverse,
         // disregard source order and order chronologically instead
-        if (chapterList.first().date_upload < chapterList.last().date_upload) {
+        if (chapterList.first().dateUpload < chapterList.last().dateUpload) {
             chapterList.reverse()
         }
         chapterList.forEachIndexed { i, chapter ->
-            chapter.chapter_number = chapterList.size - i.toFloat()
+            chapter.chapterNumber = chapterList.size - i.toFloat()
         }
     }
 
     private fun parseArtDetails(document: Document): SManga = SManga.create().apply {
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
 
         // Update higher resolution thumbnail
-        thumbnail_url = document.selectFirst("img[property=contentUrl]")?.getImgAttr()
+        thumbnailUrl = document.selectFirst("img[property=contentUrl]")?.getImgAttr()
         description = DESCRIPTION_GUIDE
 
         // The canonical link stays clean even when the page was opened through an encoded one, which DeviantArt
@@ -320,10 +301,10 @@ abstract class DeviantArt :
             val author = user?.username
             setUrlWithoutDomain(deviation.url)
             title = artTitle(deviation.title, deviationId)
-            deviation.media.getCoverUrl()?.let { thumbnail_url = it }
+            deviation.media.getCoverUrl()?.let { thumbnailUrl = it }
             author?.let {
                 this.author = it
-                genre = "gallery:$it, by:$it"
+                genres = listOf("gallery:$it", "by:$it")
             }
             if (deviation.isVideo) {
                 // A mature video only lists its mp4 for a logged-in viewer
@@ -343,7 +324,7 @@ abstract class DeviantArt :
             SChapter.create().apply {
                 setUrlWithoutDomain(link)
                 name = if (isVideo) "Video" else "Art"
-                time?.let { date_upload = DateTimeFormatter.ISO_OFFSET_DATE_TIME.tryParse(it) }
+                time?.let { dateUpload = DateTimeFormatter.ISO_OFFSET_DATE_TIME.tryParse(it) }
             },
         )
     }
@@ -352,7 +333,7 @@ abstract class DeviantArt :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val link = getMangaUrl(manga)
         val document = client.get(link, Fetch.DOCUMENT).asJsoup()
 
@@ -381,7 +362,7 @@ abstract class DeviantArt :
                             else -> folder.name
                         }
                         // Decode each cover on its own, so one that doesn't decode only costs that folder its cover
-                        thumbnail_url = folder.thumb?.let { state.entities.deviation.getObjectOrNull(it.toString()) }
+                        thumbnailUrl = folder.thumb?.let { state.entities.deviation.getObjectOrNull(it.toString()) }
                             ?.let { thumb ->
                                 try {
                                     thumb.parseAs<DeviationState>().media.getCoverUrl()
@@ -391,7 +372,7 @@ abstract class DeviantArt :
                                 }
                             }
                         author = artistName
-                        author?.let { genre = "gallery:$it, by:$it" }
+                        author?.let { genres = listOf("gallery:$it", "by:$it") }
                         description = DESCRIPTION_GUIDE
                     }
                 }
@@ -442,11 +423,11 @@ abstract class DeviantArt :
                         SManga.create().apply {
                             setUrlWithoutDomain(deviation.url)
                             title = artTitle(deviation.title, deviation.url.substringAfterLast('-'))
-                            thumbnail_url = deviation.media.getCoverUrl()
+                            thumbnailUrl = deviation.media.getCoverUrl()
                             author = deviation.author.username
-                            author?.let { genre = "gallery:$it, by:$it" }
+                            author?.let { genres = listOf("gallery:$it", "by:$it") }
                             description = DESCRIPTION_GUIDE
-                            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+                            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
                         }
                     }
                     ?: emptyList()

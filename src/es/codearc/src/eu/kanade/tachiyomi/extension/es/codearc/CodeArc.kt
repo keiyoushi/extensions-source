@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.es.codearc
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.extractNextJs
 import keiyoushi.utils.firstInstanceOrNull
@@ -30,7 +30,7 @@ abstract class CodeArc : KeiSource() {
 
     private val rscHeaders get() = headers.newBuilder().add("RSC", "1").build()
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$baseUrl/ranking".toHttpUrl().newBuilder()
             .addQueryParameter("mode", "popular")
             .addQueryParameter("page", page.toString())
@@ -45,7 +45,7 @@ abstract class CodeArc : KeiSource() {
         return MangasPage(mangas, page < 5 && document.hasNextPage())
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$baseUrl/list".toHttpUrl().newBuilder()
             .addQueryParameter("page", page.toString())
             .build()
@@ -109,7 +109,7 @@ abstract class CodeArc : KeiSource() {
     private fun Element.mangaFromElement(titleSelector: String) = SManga.create().apply {
         setUrlWithoutDomain(absUrl("href"))
         title = selectFirst(titleSelector)!!.text()
-        thumbnail_url = selectFirst("img")?.absUrl("src")
+        thumbnailUrl = selectFirst("img")?.absUrl("src")
     }
 
     private fun Document.hasNextPage() = selectFirst("*[aria-label=Pagina siguiente]:not([disabled])") != null
@@ -130,7 +130,7 @@ abstract class CodeArc : KeiSource() {
         }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -158,7 +158,7 @@ abstract class CodeArc : KeiSource() {
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), rscHeaders, Fetch.XHR)
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get(getMangaUrl(manga), rscHeaders, Fetch.XHR)
         .extractNextJs<List<RelatedItemDto>>()
         ?.map { it.toSManga() }
         .orEmpty()

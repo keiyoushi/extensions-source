@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.vi.luottruyen
 
 import eu.kanade.tachiyomi.multisrc.wpcomics.WPComics
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
@@ -33,13 +33,13 @@ abstract class LuotTruyen : WPComics() {
 
     override fun getSortList() = netTruyenSortList()
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaPage(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaPage(
         client.get("$baseUrl/tim-truyen?status=-1&sort=10&page=$page", Fetch.DOCUMENT),
         popularMangaSelector(),
         ::popularMangaFromElement,
     )
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaPage(
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaPage(
         client.get("$baseUrl/$searchPath?status=-1&sort=0&advancedSearch=true&page=$page", Fetch.DOCUMENT),
         latestUpdatesSelector(),
         ::latestUpdatesFromElement,
@@ -87,14 +87,14 @@ abstract class LuotTruyen : WPComics() {
         } ?: return null
 
         val manga = SManga.create().apply { setUrlWithoutDomain(mangaPath) }
-        return fetchMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     override fun mangaDetailsParse(document: Document): SManga = super.mangaDetailsParse(document).apply {
         document.selectFirst("article#item-detail")?.let { infoElement ->
             author = infoElement.selectFirst("li.author p.col-xs-8, li.author p.col-xs-10")?.text()
             status = infoElement.selectFirst("li.status p.col-xs-8, li.status p.col-xs-10")?.text().toStatus()
-            genre = infoElement.select("li.kind p.col-xs-8 a, li.kind p.col-xs-12 a").joinToString { it.text() }.ifEmpty { null }
+            genres = infoElement.select("li.kind p.col-xs-8 a, li.kind p.col-xs-12 a").map { it.text() }
         }
     }
 

@@ -4,16 +4,16 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.put
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
@@ -38,9 +38,9 @@ abstract class CorocoroOnline :
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(ImageInterceptor())
 
-    override suspend fun getPopularManga(page: Int): MangasPage = getRanking(category = null)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getRanking(category = null)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = getUpdateDay(currentDayInJapan)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getUpdateDay(currentDayInJapan)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val category = filters.firstInstance<CategoryFilter>().value
@@ -92,13 +92,13 @@ abstract class CorocoroOnline :
             SManga.create().apply {
                 url = it.absUrl("href").toHttpUrl().pathSegments.last()
                 title = it.selectFirst("p.text-black, p")!!.text()
-                thumbnail_url = it.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = it.selectFirst("img")?.absUrl("src")
             }
         }
         return MangasPage(mangas, false)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -119,8 +119,8 @@ abstract class CorocoroOnline :
         val last = chapterList.lastOrNull()
         val isAscending = when {
             first == null || last == null -> false
-            first.date_upload != last.date_upload -> first.date_upload < last.date_upload
-            first.chapter_number > -1 && last.chapter_number > -1 -> first.chapter_number < last.chapter_number
+            first.dateUpload != last.dateUpload -> first.dateUpload < last.dateUpload
+            first.chapterNumber > -1 && last.chapterNumber > -1 -> first.chapterNumber < last.chapterNumber
             else -> first.url.toLong() < last.url.toLong()
         }
 

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.multisrc.mmlook
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import kotlinx.serialization.Serializable
 
 @Serializable

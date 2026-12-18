@@ -21,26 +21,36 @@ internal val ACLIB_STUB = """
                             })();
 """.trimIndent()
 
-// Paginated mode: minimal createObjectURL capture. The descrambler surfaces each composited
-// page as a `blob:` URL, capturing the latest one per page-click is enough.
+// Paginated mode: the reader draws the page it shows from a `blob:` image into its canvases.
+// It also preloads the next pages as `blob:` images in the background, so the latest blob
+// created is often a later page: the page shown is the image drawn last.
+// Some chapters draw into a canvas inside a closed shadow root, out of reach of
+// querySelectorAll: the hook lists the last few canvases drawn into. Keeping more would hold
+// the ones the reader drops in memory, and a long volume would run the WebView out of it.
 internal val PAGINATED_HOOK = """
                                 (function(){
                                     if (window.__japscanHooked) return;
                                     window.__japscanHooked = true;
-                                    window.__japscanLastBlob = null;
-                                    var _orig = URL.createObjectURL.bind(URL);
-                                    URL.createObjectURL = function(obj){
-                                        var u = _orig(obj);
+                                    var drawn = 0;
+                                    window.__japscanDrawn = new WeakMap();
+                                    window.__japscanCanvases = [];
+                                    var _draw = CanvasRenderingContext2D.prototype.drawImage;
+                                    CanvasRenderingContext2D.prototype.drawImage = function(img){
                                         try {
-                                            if (obj && obj.type && /^image\//.test(obj.type)) {
-                                                window.__japscanLastBlob = u;
+                                            if (img && typeof img.src === 'string' && img.src.indexOf('blob:') === 0) {
+                                                var canvases = window.__japscanCanvases;
+                                                var at = canvases.indexOf(this.canvas);
+                                                if (at >= 0) canvases.splice(at, 1);
+                                                canvases.push(this.canvas);
+                                                if (canvases.length > 8) canvases.shift();
+                                                window.__japscanDrawn.set(this.canvas, { url: img.src, n: ++drawn });
                                             }
                                         } catch(e) {}
-                                        return u;
+                                        return _draw.apply(this, arguments);
                                     };
                                     try {
-                                        URL.createObjectURL.toString = function(){
-                                            return 'function createObjectURL() { [native code] }';
+                                        CanvasRenderingContext2D.prototype.drawImage.toString = function(){
+                                            return 'function drawImage() { [native code] }';
                                         };
                                     } catch(e) {}
                                 })();
@@ -268,31 +278,41 @@ internal fun paginatedDriver(interfaceName: String) = $$"""
                                         return false;
                                     }
 
-                                    async function waitForBlob(timeoutMs){
-                                        var w = 0;
-                                        while (!window.__japscanLastBlob && w < timeoutMs) {
-                                            await sleep(100); w += 100;
+                                    function shownImage(){
+                                        var last = null;
+                                        var canvases = window.__japscanCanvases;
+                                        for (var i = 0; i < canvases.length; i++) {
+                                            if (!canvases[i].isConnected) continue;
+                                            var d = window.__japscanDrawn.get(canvases[i]);
+                                            if (d && (!last || d.n > last.n)) last = d;
                                         }
-                                        if (!window.__japscanLastBlob) return -1;
-                                        var lastUrl = window.__japscanLastBlob;
-                                        var stable = 0;
-                                        while (stable < 400) {
+                                        return last && last.url;
+                                    }
+
+                                    async function waitForPage(previous){
+                                        for (var w = 0; w < 15000; w += 100) {
+                                            var u = shownImage();
+                                            if (u && u !== previous) return u;
                                             await sleep(100);
-                                            if (window.__japscanLastBlob !== lastUrl) {
-                                                lastUrl = window.__japscanLastBlob;
-                                                stable = 0;
-                                            } else {
-                                                stable += 100;
-                                            }
                                         }
-                                        return w;
+                                        return null;
+                                    }
+
+                                    // The reader may lay the chapter out as a long strip instead
+                                    // (#d-img-N pages): Kotlin then loads it again in webtoon mode.
+                                    for (var waited = 0; waited < 20000 && !shownImage(); waited += 100) {
+                                        await sleep(100);
+                                    }
+                                    if (document.querySelector('#full-reader div[id^="d-img-"]')) {
+                                        console.log('[japscan] the DOM mounted the long-strip reader, reloading in webtoon mode');
+                                        try { window.$${interfaceName}_passDone.postMessage("mismatch"); } catch(e) {}
+                                        return;
                                     }
 
                                     var sel = document.getElementById('pages');
                                     var total = sel ? sel.options.length : 1;
                                     var nextBtn = document.getElementById('block-right');
-                                    var prevBtn = document.getElementById('block-left');
-                                    console.log('[japscan] paginated mode, total = ' + total + ', next=' + !!nextBtn + ', prev=' + !!prevBtn);
+                                    console.log('[japscan] paginated mode, total = ' + total + ', next=' + !!nextBtn);
 
                                     function nav(btn, fallbackKey){
                                         try {
@@ -308,38 +328,23 @@ internal fun paginatedDriver(interfaceName: String) = $$"""
                                         }
                                     }
 
-                                    // The reader pre-renders pages on load (the final pre-render is
-                                    // the *last* page, not page 1), so the very first blob the hook
-                                    // sees is unreliable. Wait for the pre-render to settle, discard
-                                    // whatever was captured, then bounce next->prev to force a clean
-                                    // page-1 render before we start harvesting.
-                                    //
-                                    // waitForBlob already means "a blob arrived and stopped changing
-                                    // for 400ms", which is exactly the settle condition — a fixed
-                                    // sleep was both slower here and too short on a loaded device.
-                                    await waitForBlob(10000);
-                                    window.__japscanLastBlob = null;
-
-                                    nav(nextBtn, 'ArrowRight');
-                                    await waitForBlob(8000);
-                                    window.__japscanLastBlob = null;
-
-                                    nav(prevBtn, 'ArrowLeft');
-                                    var t0 = await waitForBlob(8000);
-                                    var u0 = window.__japscanLastBlob;
-                                    window.__japscanLastBlob = null;
-                                    if (total > 1) nav(nextBtn, 'ArrowRight');
-                                    var saved = u0 ? ((await saveBlobUrl(u0)) ? 1 : 0) : 0;
-                                    console.log('[japscan] page 1 captured after ' + t0 + 'ms (saved=' + saved + ')');
-
-                                    for (var i = 1; i < total; i++) {
-                                        var t = await waitForBlob(8000);
-                                        var u = window.__japscanLastBlob;
-                                        window.__japscanLastBlob = null;
+                                    var saved = 0;
+                                    var shown = null;
+                                    for (var i = 0; i < total; i++) {
+                                        var u = await waitForPage(shown);
                                         if (i < total - 1) nav(nextBtn, 'ArrowRight');
-                                        var ok = u ? await saveBlobUrl(u) : false;
-                                        if (ok) saved++;
-                                        console.log('[japscan] page ' + (i + 1) + ' captured after ' + t + 'ms (saved=' + saved + ')');
+                                        if (u) shown = u;
+                                        if (u && await saveBlobUrl(u)) {
+                                            saved++;
+                                            // The page list goes to Kotlin with the first page in: the others are read as they are saved
+                                            if (saved === 1) {
+                                                try { window.$${interfaceName}_pageCount.postMessage(String(total)); } catch(e) {}
+                                            }
+                                        } else {
+                                            console.log('[japscan] page ' + (i + 1) + ' not saved');
+                                            // An empty message keeps the next pages at their index
+                                            try { window.$${interfaceName}_savePage.postMessage(''); } catch(e) {}
+                                        }
                                     }
 
                                     console.log('[japscan] done, ' + saved + ' / ' + total + ' pages saved');
@@ -527,6 +532,22 @@ internal fun webtoonDriver(interfaceName: String, urlSegment: String) = $$"""
                                     } catch(e) { return null; }
                                 }
 
+                                // The reader adds its pages a moment after the document has
+                                // loaded, sometimes after onPageFinished: wait for all of them.
+                                // The paginated reader fills the page list without adding any.
+                                var listedSince = -1;
+                                for (var waited = 0; waited < 20000; waited += 250) {
+                                    var pageList = document.getElementById('pages');
+                                    var pageCount = pageList ? pageList.options.length : 0;
+                                    var stripPages = document.querySelectorAll('#full-reader div[id^="d-img-"]').length;
+                                    if (pageCount > 0 && stripPages >= pageCount) break;
+                                    if (pageCount > 0 && stripPages === 0) {
+                                        if (listedSince < 0) listedSince = waited;
+                                        else if (waited - listedSince >= 2000) break;
+                                    }
+                                    await sleep(250);
+                                }
+
                                 // Detect reader mode. Webtoon (long-strip) puts everything in
                                 // `#full-reader` with one `<img id="img-N">` per page (each in
                                 // its `<div id="d-img-N">` container) and hides `#single-reader`
@@ -548,7 +569,7 @@ internal fun webtoonDriver(interfaceName: String, urlSegment: String) = $$"""
                                 var urlHint = '$$urlSegment';
                                 var hintMode = (urlHint === 'manhwa' || urlHint === 'manhua') ? 'webtoon' : 'paginated';
                                 var domMode = isWebtoon ? 'webtoon' : 'paginated';
-                                window.__jlog('[japscan] mode: webtoon=' + isWebtoon + ' pages=' + dImgContainers.length + ' urlHint=' + hintMode + ' dom=' + domMode + (hintMode !== domMode ? ' MISMATCH' : ''));
+                                window.__jlog('[japscan] mode: webtoon=' + isWebtoon + ' pages=' + dImgContainers.length + ' urlHint=' + hintMode + ' dom=' + domMode + (hintMode !== domMode ? ' MISMATCH' : '') + ' after ' + waited + ' ms');
 
 
 
@@ -634,13 +655,10 @@ internal fun webtoonDriver(interfaceName: String, urlSegment: String) = $$"""
                                     return;
                                 }
 
-                                // Kotlin committed to the webtoon hook set before this page loaded,
-                                // and the paginated reader refuses to deliver its payload with those
-                                // hooks installed — so there is nothing useful to do from here.
-                                // Report and bail instead of grinding through a driver that cannot
-                                // work; if this ever fires, the fix is to reload the WebView with
-                                // the paginated hooks, not a third capture technique.
-                                window.__jlog('[japscan] MISMATCH: url hinted webtoon but the DOM mounted the paginated reader — giving up');
-                                try { window.$${interfaceName}_passDone.postMessage(""); } catch(e) {}
+                                // The paginated reader refuses to deliver its payload with the
+                                // webtoon hooks installed: Kotlin loads the chapter again with the
+                                // paginated ones.
+                                window.__jlog('[japscan] the DOM mounted the paginated reader, reloading in paginated mode');
+                                try { window.$${interfaceName}_passDone.postMessage("mismatch"); } catch(e) {}
                             })();
 """.trimIndent()

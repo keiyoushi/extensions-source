@@ -1,16 +1,17 @@
 package eu.kanade.tachiyomi.extension.en.manganelo
 
 import eu.kanade.tachiyomi.multisrc.mangabox.MangaBox
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SManga
 
 @Source
 abstract class Manganato : MangaBox() {
 
     override val mirrorLegacyMap = mapOf(
-        "https://www.natomanga.com" to false,
+        "https://www.saiyanmanga.com" to false,
         "https://www.nelomanga.net" to true,
         "https://www.manganato.gg" to true,
+        "https://www.natomanga.com" to true,
     )
 
     override fun getMangaUrl(manga: SManga): String {

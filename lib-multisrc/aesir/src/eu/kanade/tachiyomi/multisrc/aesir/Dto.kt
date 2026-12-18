@@ -1,8 +1,9 @@
 package eu.kanade.tachiyomi.multisrc.aesir
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
+import keiyoushi.utils.sha256
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -45,23 +46,21 @@ class ComicDto(
     fun toSManga(cdnUrl: String) = SManga.create().apply {
         url = "/comic/$slug"
         title = this@ComicDto.title
-        thumbnail_url = cover?.let { cdnUrl.toHttpUrl().newBuilder().addPathSegments(it).build().toString() }
+        thumbnailUrl = cover?.let { cdnUrl.toHttpUrl().newBuilder().addPathSegments(it).build().toString() }
         author = this@ComicDto.author
         artist = this@ComicDto.artist
         description = MarkdownDescription.Builder()
             .description(this@ComicDto.description)
             .field("Year", year?.toString())
-            .altTitles(altTitles)
+            .altTitles(this@ComicDto.altTitles)
             .build()
-        genre = (listOfNotNull(type?.lowercase()?.replaceFirstChar(Char::uppercase)) + genres.map { it.name })
-            .joinToString()
-            .ifEmpty { null }
+        genres = (listOfNotNull(type?.lowercase()?.replaceFirstChar(Char::uppercase)) + this@ComicDto.genres.map { it.name })
         status = when (this@ComicDto.status) {
-            "ONGOING" -> SManga.ONGOING
-            "END" -> SManga.COMPLETED
-            "END_SEASON" -> SManga.ON_HIATUS
-            "DROP" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ONGOING" -> SManga.Status.ONGOING
+            "END" -> SManga.Status.COMPLETED
+            "END_SEASON" -> SManga.Status.ON_HIATUS
+            "DROP" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -85,22 +84,40 @@ class ChapterDto(
         name = buildString {
             if (isLocked) append("🔒 ")
             append("Chapter ")
-            append(number)
+            append(this@ChapterDto.number)
             title?.takeIf(String::isNotBlank)?.let { append(": ").append(it) }
         }
-        number.toFloatOrNull()?.let { chapter_number = it }
-        date_upload = Instant.tryParse(publishedAt)
+        this@ChapterDto.number.toFloatOrNull()?.let { chapterNumber = it }
+        dateUpload = Instant.tryParse(publishedAt)
     }
 }
 
 @Serializable
-class ReaderPropsDto(
-    val readerTicket: String,
+class ChallengeDto(
+    val challenge: String,
+    private val salt: String,
+    private val difficulty: Int,
+) {
+    fun solve(): String = (0 until 200_000).asSequence().map { it.toString(36) }.first { nonce ->
+        val digest = "$salt:$nonce".sha256()
+        (0 until difficulty).all { digit ->
+            val byte = digest[digit / 2].toInt() and 0xFF
+            (if (digit % 2 == 0) byte ushr 4 else byte and 0x0F) == 0
+        }
+    }
+}
+
+@Serializable
+class ManifestRequestDto(
+    private val chapterId: String,
+    private val challenge: String,
+    private val powNonce: String,
 )
 
 @Serializable
 class ReaderDto(
     val locked: Boolean,
+    val readerTicket: String,
     val pages: List<PageDto>,
 )
 

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.toptoon
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.getString
 import keiyoushi.utils.string
 import kotlinx.serialization.Serializable
@@ -30,7 +30,7 @@ class MangaDto(
         url = "/comic/epList/$id"
         title = meta.title
         author = meta.author.authorString
-        thumbnail_url = thumbnail.url
+        thumbnailUrl = thumbnail.url
     }
 }
 

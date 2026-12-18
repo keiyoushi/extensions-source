@@ -1,11 +1,11 @@
 package eu.kanade.tachiyomi.multisrc.madara
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.head
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.coroutines.async
@@ -16,14 +16,13 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Response
-import org.jsoup.Jsoup
 import org.jsoup.parser.Parser
 
 private const val PAGE_SIZE = 25
 
 abstract class MadaraNoAjax : MadaraBase() {
-    override suspend fun getPopularManga(page: Int) = archivePage(page, "views")
-    override suspend fun getLatestUpdates(page: Int) = archivePage(page, "latest")
+    override suspend fun getPopularMangaList(page: Int) = archivePage(page, "views", archivePath())
+    override suspend fun getLatestMangaList(page: Int) = archivePage(page, "latest", archivePath())
 
     override fun getFilterList(data: JsonElement?): FilterList {
         val genres = data.genreRoutes()
@@ -39,7 +38,7 @@ abstract class MadaraNoAjax : MadaraBase() {
         val genre = filters.firstInstanceOrNull<SingleGenreFilter>()?.route()
         val sort = filters.firstInstanceOrNull<SortFilter>()?.key().orEmpty()
         if (genre != null) return archivePage(page, sort, genre.path, query)
-        return if (query.isBlank()) archivePage(page, sort) else htmlSearch(page, query)
+        return if (query.isBlank()) archivePage(page, sort, archivePath()) else htmlSearch(page, query)
     }
 
     protected open fun nextPageSelector() = "div.nav-previous, a.nextpostslink, #navigation-ajax"
@@ -74,38 +73,25 @@ abstract class MadaraNoAjax : MadaraBase() {
         if (archiveMangas.isNotEmpty()) return MangasPage(archiveMangas, hasNextPage)
 
         val cards = parseSearchCards(document)
+        if (!supportsPostId) return MangasPage(cards.map { it.toSManga(it.path) }, hasNextPage)
+
         val ids = rssIds(query, cards.map(SearchCard::path))
-        if (!ids.complete) {
-            return MangasPage(
-                cards.mapNotNull { card ->
-                    resolvePostId(baseUrl.toHttpUrl().resolve(card.path)!!)?.let { id ->
-                        SManga.create().apply {
-                            this.url = id
-                            title = card.title
-                            thumbnail_url = card.thumbnail
-                            memo = mangaMemo(card.path, emptyList())
-                        }
-                    }
-                },
-                false,
-            )
-        }
         return MangasPage(
             cards.mapNotNull { card ->
-                ids.values[card.path]?.let { id ->
-                    SManga.create().apply {
-                        this.url = id
-                        title = card.title
-                        thumbnail_url = card.thumbnail
-                        memo = mangaMemo(card.path, emptyList())
-                    }
-                }
+                (ids[card.path] ?: resolvePostId(baseUrl.toHttpUrl().resolve(card.path)!!))?.let { card.toSManga(it) }
             },
             false,
         )
     }
 
-    private suspend fun rssIds(query: String, needed: List<String>): RssIds {
+    private fun SearchCard.toSManga(url: String) = SManga(
+        url = url,
+        title = title,
+        thumbnailUrl = thumbnail,
+        memo = mangaMemo(path, emptyList()),
+    )
+
+    private suspend fun rssIds(query: String, needed: List<String>): Map<String, String> {
         val values = mutableMapOf<String, String>()
         for (page in 1..20) {
             val url = baseUrl.toHttpUrl().newBuilder()
@@ -118,11 +104,11 @@ abstract class MadaraNoAjax : MadaraBase() {
             feed.forEach { (id, card) -> values[card.path] = id }
             if (needed.all(values::containsKey) || feed.isEmpty()) break
         }
-        return RssIds(values, needed.all(values::containsKey))
+        return values
     }
 
     private fun parseRss(response: Response): Map<String, SearchCard> {
-        val document = Jsoup.parse(response.body.string(), baseUrl, Parser.xmlParser())
+        val document = response.asJsoup(Parser.xmlParser())
         return document.select("item").mapNotNull { item ->
             val link = item.selectFirst("link")?.text()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
             val id = item.selectFirst("guid")?.text()?.toHttpUrlOrNull()?.queryParameter("p") ?: return@mapNotNull null
@@ -137,12 +123,10 @@ abstract class MadaraNoAjax : MadaraBase() {
         return client.get(url, Fetch.DOCUMENT).asJsoup().mangaId()
     }
 
-    override suspend fun fetchRelatedMangaList(id: String, genres: List<GenreRoute>): List<SManga> = coroutineScope {
+    override suspend fun getRelatedMangaList(id: String, genres: List<GenreRoute>): List<SManga> = coroutineScope {
         val lists = genres.map { genre -> async { archivePage(1, "", genre.path).mangas } }.awaitAll()
         lists.flatten().filterNot { it.url == id }.withIndex().groupBy { it.value.url }.values.sortedWith(compareByDescending<List<IndexedValue<SManga>>> { it.size }.thenBy { it.minOf(IndexedValue<SManga>::index) }).map { it.first().value }.take(PAGE_SIZE)
     }
-
-    private class RssIds(val values: Map<String, String>, val complete: Boolean)
 
     private fun String.shortlinkId(): String? {
         if (!contains("rel=shortlink", ignoreCase = true) && !contains("rel=\"shortlink\"", ignoreCase = true)) return null

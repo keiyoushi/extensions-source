@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.extension.pt.risentoons
 
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -41,10 +41,10 @@ class MangaDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = slug
         title = this@MangaDto.title
-        thumbnail_url = coverImage?.let { baseUrl + it }
+        thumbnailUrl = coverImage?.let { baseUrl + it }
         author = this@MangaDto.author?.takeIf { it.isNotBlank() }
         artist = this@MangaDto.artist?.takeIf { it.isNotBlank() }
-        genre = genres.joinToString()
+        genres = this@MangaDto.genres
         description = buildString {
             synopsis?.let { append(it) }
             if (alternativeNames.isNotEmpty()) {
@@ -54,11 +54,11 @@ class MangaDto(
             }
         }.ifEmpty { null }
         status = when (this@MangaDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "dropped" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "dropped" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
     }
 }
@@ -77,11 +77,11 @@ class ChapterDto(
     @SerialName("created_at") private val createdAt: String? = null,
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        val numberText = number.toString().removeSuffix(".0")
+        val numberText = this@ChapterDto.number.toString().removeSuffix(".0")
         url = "/biblioteca/$mangaSlug/$numberText/read?chapter=$id"
         name = title?.takeIf { it.isNotBlank() } ?: "Capítulo $numberText"
-        chapter_number = number.toFloat()
-        date_upload = dateFormat.tryParseDateTime(createdAt, ZoneOffset.UTC)
+        chapterNumber = this@ChapterDto.number.toFloat()
+        dateUpload = dateFormat.tryParseDateTime(createdAt, ZoneOffset.UTC)
     }
 }
 

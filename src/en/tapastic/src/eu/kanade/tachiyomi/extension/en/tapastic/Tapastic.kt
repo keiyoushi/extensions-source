@@ -5,10 +5,6 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.lib.textinterceptor.TextInterceptor
 import keiyoushi.lib.textinterceptor.TextInterceptorHelper
@@ -16,12 +12,14 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.addCookie
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -56,7 +54,7 @@ abstract class Tapastic :
 
     // ============================== Popular ===================================
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$apiUrl/cosmos/api/v1/landing/ranking".toHttpUrl().newBuilder()
             .addQueryParameter("category_type", "COMIC")
             .addQueryParameter("subtab_id", "17")
@@ -75,7 +73,7 @@ abstract class Tapastic :
 
     // ============================== Latest ====================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$apiUrl/cosmos/api/v1/landing/genre".toHttpUrl().newBuilder()
             .addQueryParameter("category_type", "COMIC")
             .addQueryParameter("sort_option", "NEWEST_EPISODE")
@@ -99,7 +97,7 @@ abstract class Tapastic :
         val mangas = document.select(".search-item-wrap").map { element ->
             SManga.create().apply {
                 title = element.select(".item__thumb img").firstOrNull()?.attr("alt") ?: element.select(".title-section .title a").text()
-                thumbnail_url = element.select(".item__thumb img, .thumb-wrap img").attr("src")
+                thumbnailUrl = element.select(".item__thumb img, .thumb-wrap img").attr("src")
                 description = element.selectFirst(".desc.force.mbm")?.text()
                 this.url = "/series/" + element.selectFirst(".item__thumb a, .title-section .title a")!!.attr("data-series-id")
             }
@@ -130,7 +128,7 @@ abstract class Tapastic :
         }
 
         return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false)
-            .manga
+            .manga()
             .apply {
                 initialized = true
                 this.url = mangaUrl
@@ -141,26 +139,21 @@ abstract class Tapastic :
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl${manga.url}/info"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate {
-        val (manga, chapters) = coroutineScope {
-            val mangaD = async { if (fetchDetails) getMangaDetails(manga) else manga }
-            val chaptersD = async { if (fetchChapters) getChapterList(manga) else chapters }
-            mangaD.await() to chaptersD.await()
-        }
-
-        return SMangaUpdate(manga, chapters)
-    }
+    ): SMangaUpdate = SMangaUpdate(
+        manga = { if (fetchDetails) getMangaDetails(manga) else manga },
+        chapters = { if (fetchChapters) getChapterList(manga) else chapters },
+    )
 
     private suspend fun getMangaDetails(manga: SManga): SManga {
         val document = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
         return SManga.create().apply {
             title = document.selectFirst(".info__right .title")!!.text()
-            thumbnail_url = document.selectFirst(".thumb.js-thumbnail img")?.absUrl("src")
+            thumbnailUrl = document.selectFirst(".thumb.js-thumbnail img")?.absUrl("src")
             description = buildString {
                 append(document.selectFirst(".description__body")?.text())
                 document.selectFirst(".stats > a[href^=\"/static-landing/genre?category=\"]")?.text()?.let {
@@ -171,17 +164,16 @@ abstract class Tapastic :
                 }
             }
 
-            genre = document.select(".genre-btn").map { it.text() }
+            genres = document.select(".genre-btn").map { it.text() }
                 .distinct()
-                .joinToString()
 
             author = document.select(".creator-section .name").joinToString { it.text() }
 
             document.selectFirst(".schedule-ico:has(.sp-ico-updated-line-pwt) + .schedule-label")?.text()?.let {
                 status = when {
-                    it.contains("updates", ignoreCase = true) -> SManga.ONGOING
-                    it.contains("completed", ignoreCase = true) -> SManga.COMPLETED
-                    else -> SManga.UNKNOWN
+                    it.contains("updates", ignoreCase = true) -> SManga.Status.ONGOING
+                    it.contains("completed", ignoreCase = true) -> SManga.Status.COMPLETED
+                    else -> SManga.Status.UNKNOWN
                 }
             }
         }

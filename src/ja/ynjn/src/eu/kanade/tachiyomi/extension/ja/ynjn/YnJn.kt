@@ -4,22 +4,20 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -41,7 +39,7 @@ abstract class YnJn :
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(ImageInterceptor())
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$apiUrl/title/ranking".toHttpUrl().newBuilder()
             .addQueryParameter("id", "1742")
             .addQueryParameter("type", "LIST")
@@ -53,7 +51,7 @@ abstract class YnJn :
         return MangasPage(mangas, false)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val today = currentDateJst
         val featureId = latestFeature?.takeIf { it.first == today }?.second
             ?: client.get("$apiUrl/title/feature?displayLocation=TOP_PAGE_RENSAI", Fetch.XHR).parseAs<DataResponse>()
@@ -99,33 +97,35 @@ abstract class YnJn :
             .data.book?.toSManga()?.apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
+    ): SMangaUpdate {
         val hideLocked = preferences.getBoolean(HIDE_LOCKED_PREF_KEY, true)
-        val details = async {
-            if (!fetchDetails) return@async manga
-            client.get("$apiUrl/book/${manga.url}", Fetch.XHR).parseAs<TitleDetails>().data.book!!.toSManga()
-        }
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    client.get("$apiUrl/book/${manga.url}", Fetch.XHR).parseAs<TitleDetails>().data.book!!.toSManga()
+                } else {
+                    manga
+                }
+            },
+            chapters = {
+                if (fetchChapters) {
+                    val url = "$apiUrl/title/${manga.url}/episode".toHttpUrl().newBuilder()
+                        .addQueryParameter("isGetAll", "true")
+                        .build()
 
-        val chapterList = async {
-            if (!fetchChapters) return@async chapters
-            val url = "$apiUrl/title/${manga.url}/episode".toHttpUrl().newBuilder()
-                .addQueryParameter("isGetAll", "true")
-                .build()
-
-            client.get(url, Fetch.XHR).parseAs<ChapterDetails>().data.episodes
-                .filter { !hideLocked || !it.isLocked }
-                .map { it.toSChapter(manga.url) }
-                .reversed()
-        }
-
-        SMangaUpdate(
-            details.await(),
-            chapterList.await(),
+                    client.get(url, Fetch.XHR).parseAs<ChapterDetails>().data.episodes
+                        .filter { !hideLocked || !it.isLocked }
+                        .map { it.toSChapter(manga.url) }
+                        .reversed()
+                } else {
+                    chapters
+                }
+            },
         )
     }
 

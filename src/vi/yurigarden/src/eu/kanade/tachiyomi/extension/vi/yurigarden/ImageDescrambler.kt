@@ -14,15 +14,23 @@ import okio.Buffer
 class ImageDescrambler : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val response = chain.proceed(chain.request())
-        val fragment = response.request.url.fragment ?: return response
+        val fragment = chain.request().url.fragment ?: return response
         if (!fragment.contains("KEY=")) return response
+        if (chain.request().url.encodedPath.endsWith(".gif", ignoreCase = true)) return response
 
         val key = fragment.substringAfter("KEY=")
-        val bitmap = BitmapFactory.decodeStream(response.body.byteStream())
-            ?: return response
+        val mediaType = response.body.contentType() ?: MEDIA_TYPE
+        val source = Buffer()
+        response.body.source().use { source.writeAll(it) }
 
-        val descrambled = unscrambleImage(bitmap, key)
+        val bitmap = BitmapFactory.decodeStream(source.peek().inputStream())
+            ?: return response.newBuilder().body(source.asResponseBody(mediaType, source.size)).build()
+
+        val descrambled = runCatching { unscrambleImage(bitmap, key) }.getOrNull()
         bitmap.recycle()
+        if (descrambled == null) {
+            return response.newBuilder().body(source.asResponseBody(mediaType, source.size)).build()
+        }
 
         val buffer = Buffer()
         descrambled.compress(Bitmap.CompressFormat.JPEG, 90, buffer.outputStream())
@@ -35,8 +43,9 @@ class ImageDescrambler : Interceptor {
 
     private fun unscrambleImage(bitmap: Bitmap, key: String): Bitmap {
         val strips = computeStrips(key, bitmap.height, PARTS)
+        val outputHeight = strips.sumOf { it.h }
 
-        val result = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+        val result = Bitmap.createBitmap(bitmap.width, outputHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(result)
 
         var dy = 0
@@ -52,13 +61,15 @@ class ImageDescrambler : Interceptor {
     private fun computeStrips(key: String, height: Int, parts: Int): List<Strip> {
         val permutation = decodePermutation(key.substring(4), parts)
         val inverse = invertPermutation(permutation)
-        val stripHeights = distributeHeight(height - 4 * (parts - 1), parts)
+        val usableHeight = height - GAP * (parts - 1)
+        require(usableHeight > 0) { "Invalid encrypted image height" }
+        val stripHeights = distributeHeight(usableHeight, parts)
 
         val mappedHeights = permutation.map { stripHeights[it] }
 
         var cumulative = 0
         val strips = mappedHeights.mapIndexed { i, h ->
-            val y = if (i == 0) 0 else cumulative + 4 * i
+            val y = if (i == 0) 0 else cumulative + GAP * i
             cumulative += h
             Strip(y, h)
         }
@@ -68,6 +79,7 @@ class ImageDescrambler : Interceptor {
 
     /** Key format: H<base58_data><checksum_char>. */
     private fun decodePermutation(encoded: String, parts: Int): List<Int> {
+        require(KEY_REGEX.matches(encoded)) { "Invalid key" }
         val data = encoded.substring(1, encoded.length - 1)
         val checkChar = encoded.last()
         val value = base58Decode(data)
@@ -116,8 +128,11 @@ class ImageDescrambler : Interceptor {
 
     companion object {
         private const val PARTS = 10
+        private const val GAP = 4
 
         private val MEDIA_TYPE = "image/jpeg".toMediaType()
+
+        private val KEY_REGEX = Regex("""^H[1-9A-HJ-NP-Za-km-z]+$""")
 
         /** Base58 alphabet used by scramble keys. */
         private val ALPHABET: String = intArrayOf(

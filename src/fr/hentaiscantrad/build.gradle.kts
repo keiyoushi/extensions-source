@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "Hentai-Scantrad"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
     theme = "madara"
 
     source {

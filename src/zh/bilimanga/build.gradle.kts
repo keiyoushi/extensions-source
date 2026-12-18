@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "BiliManga"
-    versionCode = 16
+    versionCode = 18
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         name = "嗶哩漫畫"
@@ -18,7 +17,6 @@ keiyoushi {
     }
 
     deeplink {
-        host("www.bilimanga.net")
-        path("/detail/.*\\.html")
+        path("/detail/..*\\.html")
     }
 }

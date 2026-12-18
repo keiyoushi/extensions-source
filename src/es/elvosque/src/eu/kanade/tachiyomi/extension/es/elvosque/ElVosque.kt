@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.es.elvosque
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.tryParseDate
@@ -26,9 +26,9 @@ abstract class ElVosque : KeiSource() {
 
     override val supportsLatest = false
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(series(), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(series(), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = MangasPage(series().filter { it.title.contains(query.trim(), ignoreCase = true) }, false)
 
@@ -45,7 +45,7 @@ abstract class ElVosque : KeiSource() {
         }.firstNotNullOfOrNull { it }?.apply { initialized = true }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -62,8 +62,8 @@ abstract class ElVosque : KeiSource() {
             SChapter.create().apply {
                 setUrlWithoutDomain(link.absUrl("href"))
                 name = link.ownText().removePrefix("-").trim()
-                date_upload = DateTimeFormatter.ISO_LOCAL_DATE.tryParseDate(link.selectFirst("i")?.text(), ZONE)
-                chapter_number = (i + 1).toFloat()
+                dateUpload = DateTimeFormatter.ISO_LOCAL_DATE.tryParseDate(link.selectFirst("i")?.text(), ZONE)
+                chapterNumber = (i + 1).toFloat()
             }
         }.reversed()
     }
@@ -80,7 +80,7 @@ abstract class ElVosque : KeiSource() {
             SManga.create().apply {
                 setUrlWithoutDomain(about.selectFirst("a[href*=/archive/]")!!.absUrl("href"))
                 title = cover.selectFirst("p")!!.text()
-                thumbnail_url = cover.selectFirst("img")?.absUrl("src")
+                thumbnailUrl = cover.selectFirst("img")?.absUrl("src")
                 author = "Morán"
                 artist = "Laurielle"
                 description = about.select("> p").fold(MarkdownDescription.Builder()) { builder, paragraph -> builder.description(paragraph) }.build()

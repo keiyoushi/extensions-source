@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.es.manhwaweb
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -24,7 +24,7 @@ class PopularComicDto(
 ) {
     fun toSManga() = SManga.create().apply {
         title = name
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
         url = slug.removePrefix("/").replace("manga/", "manhwa/")
     }
 }
@@ -50,7 +50,7 @@ class LatestComicDto(
 ) {
     fun toSManga() = SManga.create().apply {
         title = name
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
         url = "manhwa/$slug"
     }
 }
@@ -69,7 +69,7 @@ class SearchComicDto(
 ) {
     fun toSManga() = SManga.create().apply {
         title = name
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
         url = "manhwa/$slug"
     }
 }
@@ -91,23 +91,23 @@ class ComicDetailsDto(
     fun toSManga() = SManga.create().apply {
         url = "manhwa/$slug"
         title = this@ComicDetailsDto.title
-        thumbnail_url = thumbnail
+        thumbnailUrl = thumbnail
         description = this@ComicDetailsDto.description
         if (!alternativeName.isNullOrBlank()) {
             if (!description.isNullOrBlank()) description += "\n\n"
             description += "Nombres alternativos: $alternativeName"
         }
         status = parseStatus(this@ComicDetailsDto.status)
-        genre = genres.joinToString { it.values.first() }
+        genres = this@ComicDetailsDto.genres.map { it.values.first() }
         author = authors.joinToString { it.name }.ifEmpty { null }
         artist = artists.joinToString { it.name }.ifEmpty { null }
         initialized = true
     }
 
     private fun parseStatus(status: String) = when (status) {
-        "publicandose" -> SManga.ONGOING
-        "finalizado" -> SManga.COMPLETED
-        else -> SManga.UNKNOWN
+        "publicandose" -> SManga.Status.ONGOING
+        "finalizado" -> SManga.Status.COMPLETED
+        else -> SManga.Status.UNKNOWN
     }
 }
 
@@ -127,11 +127,6 @@ class ChapterVersionDto(
     val link: String,
     val joint: List<CreatorDto> = emptyList(),
     val create: Long? = null,
-)
-
-@Serializable
-class PayloadPageDto(
-    @SerialName("chapter") val data: PageDto,
 )
 
 @Serializable

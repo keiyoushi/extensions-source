@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.extension.tr.merlinmanga
 
 import eu.kanade.tachiyomi.multisrc.madara.Madara
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import okhttp3.HttpUrl
 import org.jsoup.nodes.Document
@@ -29,10 +29,10 @@ abstract class MerlinManga : Madara() {
 
     // Tags are SEO phrases ("<title> manga oku")
     override fun parseDetails(document: Document, id: String, preserveUrl: String?): SManga = super.parseDetails(document, id, preserveUrl).apply {
-        genre = document.select(mangaDetailsSelectorGenre).joinToString { it.text() }.ifEmpty { null }
+        genres = document.select(mangaDetailsSelectorGenre).map { it.text() }
     }
 
-    override fun processThumbnail(url: String?, fromSearch: Boolean): String? = url?.replace(THUMBNAIL_SIZE_REGEX, "")
+    override fun processThumbnail(url: String?, fromSearch: Boolean): String? = url?.withoutWordPressSize()
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         val segments = url.encodedPathSegments.filter(String::isNotEmpty)
@@ -43,21 +43,18 @@ abstract class MerlinManga : Madara() {
 
     override fun chapterFromElement(element: Element, mangaPath: String): SChapter? = super.chapterFromElement(element, mangaPath)?.apply {
         if (element.hasClass("mp-locked")) name = "🔒 $name"
-        date_upload = Instant.tryParse(element.selectFirst("time[datetime]")?.attr("datetime"))
+        dateUpload = Instant.tryParse(element.selectFirst("time[datetime]")?.attr("datetime"))
     }
 
     // The latest chapters of each series are for members (a free account)
     override fun parsePages(document: Document): List<Page> {
         if (document.selectFirst("div.mp-lock") != null) {
-            throw Exception("Log in to the site in WebView to read this chapter (a free account is enough)")
+            throw Exception(intl["login_required"])
         }
         return super.parsePages(document)
     }
 
     companion object {
         private val UPDATING_REGEX = Regex("Güncelleme")
-
-        // WordPress resizes ("-350x476") of the original cover
-        private val THUMBNAIL_SIZE_REGEX = Regex("""-\d+x\d+(?=\.\w+$)""")
     }
 }

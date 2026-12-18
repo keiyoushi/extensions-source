@@ -3,18 +3,20 @@ package eu.kanade.tachiyomi.multisrc.mmrcms
 import android.annotation.SuppressLint
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.lib.i18n.Intl
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.textOrNull
 import keiyoushi.utils.toJsonElement
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.json.JsonElement
@@ -24,7 +26,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Response
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import org.jsoup.select.Elements
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.min
@@ -67,7 +68,7 @@ abstract class MMRCMS : KeiSource() {
 
     protected open fun popularMangaUrl(page: Int) = "$baseUrl/filterList?page=$page&sortBy=views&asc=false"
 
-    override suspend fun getPopularManga(page: Int) = popularMangaParse(client.get(popularMangaUrl(page), Fetch.DOCUMENT).asJsoup())
+    override suspend fun getPopularMangaList(page: Int) = popularMangaParse(client.get(popularMangaUrl(page), Fetch.DOCUMENT).asJsoup())
 
     protected open fun popularMangaParse(document: Document): MangasPage {
         val mangas = document.select(popularMangaSelector()).map { popularMangaFromElement(it) }
@@ -83,7 +84,7 @@ abstract class MMRCMS : KeiSource() {
 
     protected open fun latestUpdatesUrl(page: Int) = "$baseUrl/latest-release?page=$page"
 
-    override suspend fun getLatestUpdates(page: Int) = latestUpdatesParse(client.get(latestUpdatesUrl(page), Fetch.DOCUMENT))
+    override suspend fun getLatestMangaList(page: Int) = latestUpdatesParse(client.get(latestUpdatesUrl(page), Fetch.DOCUMENT))
 
     protected open fun latestUpdatesParse(response: Response): MangasPage {
         val document = response.asJsoup()
@@ -163,7 +164,7 @@ abstract class MMRCMS : KeiSource() {
 
         setUrlWithoutDomain(anchor.absUrl("href"))
         title = anchor.text()
-        thumbnail_url = guessCover(url, element.selectFirst("img")?.imgAttr())
+        thumbnailUrl = guessCover(url, element.selectFirst("img")?.imgAttr())
     }
 
     protected open fun searchMangaNextPageSelector(): String? = ".pagination a[rel=next]"
@@ -174,7 +175,7 @@ abstract class MMRCMS : KeiSource() {
                 SManga.create().apply {
                     url = "/$itemPath/${it.data}"
                     title = it.value
-                    thumbnail_url = guessCover(url, null)
+                    thumbnailUrl = guessCover(url, null)
                 }
             }
         val hasNextPage = (page + 1) * 24 <= searchDirectory.size
@@ -183,13 +184,16 @@ abstract class MMRCMS : KeiSource() {
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.size < 2 || url.pathSegments.first() != itemPath) return null
+        if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host.removePrefix("www.")) return null
+        if (url.pathSegments.size < 2 || url.pathSegments.first() != itemPath) return null
 
-        return mangaDetailsParse(client.get(url, Fetch.DOCUMENT).asJsoup()).apply { setUrlWithoutDomain(url.toString()) }
+        val mangaUrl = "/$itemPath/${url.pathSegments[1]}"
+        val manga = SManga.create().apply { this.url = mangaUrl }
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga().apply { this.url = mangaUrl }
     }
 
     // Details and chapters come from the same page
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -210,30 +214,27 @@ abstract class MMRCMS : KeiSource() {
     @SuppressLint("DefaultLocale")
     protected open fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
         title = document.selectFirst(detailsTitleSelector)!!.text()
-        thumbnail_url = guessCover(
+        thumbnailUrl = guessCover(
             document.location(),
             document.selectFirst(".row img.img-responsive")?.imgAttr(),
         )
-        description = document.select(".row .well").let {
-            it.select("h5").remove()
-            it.textWithNewlines()
-        }
+        description = MarkdownDescription.Builder()
+            .description(document.selectFirst(".row .well")?.apply { select("h5").remove() }, keepNewlines = true)
+            .build()
 
         document.select(".row .dl-horizontal dt").forEach { element ->
             when (element.text().lowercase().removeSuffix(":")) {
-                in detailAuthor -> author = element.nextElementSibling()!!.text()
+                in detailAuthor -> author = element.nextElementSibling()?.textOrNull()
 
-                in detailArtist -> artist = element.nextElementSibling()!!.text()
+                in detailArtist -> artist = element.nextElementSibling()?.textOrNull()
 
-                in detailGenre -> genre = element.nextElementSibling()!!.select("a").joinToString {
-                    it.text()
-                }
+                in detailGenre -> genres = element.nextElementSibling()?.select("a")?.map { it.text() }.orEmpty()
 
-                in detailStatus -> status = when (element.nextElementSibling()!!.text().lowercase()) {
-                    in detailStatusComplete -> SManga.COMPLETED
-                    in detailStatusOngoing -> SManga.ONGOING
-                    in detailStatusDropped -> SManga.CANCELLED
-                    else -> SManga.UNKNOWN
+                in detailStatus -> status = when (element.nextElementSibling()?.text()?.lowercase()) {
+                    in detailStatusComplete -> SManga.Status.COMPLETED
+                    in detailStatusOngoing -> SManga.Status.ONGOING
+                    in detailStatusDropped -> SManga.Status.CANCELLED
+                    else -> SManga.Status.UNKNOWN
                 }
             }
         }
@@ -254,7 +255,7 @@ abstract class MMRCMS : KeiSource() {
         setUrlWithoutDomain(anchor.absUrl("href"))
         name = cleanChapterName(mangaTitle, titleWrapper.text())
         val dateStr = element.selectFirst(".date-chapter-title-rtl")?.text()
-        date_upload = dateFormat.tryParseDate(dateStr)
+        dateUpload = dateFormat.tryParseDate(dateStr)
     }
 
     /**
@@ -416,10 +417,5 @@ abstract class MMRCMS : KeiSource() {
         hasAttr("data-lazy-src") -> absUrl("data-lazy-src")
         hasAttr("data-src") -> absUrl("data-src")
         else -> absUrl("src")
-    }
-
-    protected fun Elements.textWithNewlines() = run {
-        select("p, br").prepend("\\n")
-        text().replace("\\n", "\n").replace("\n ", "\n")
     }
 }

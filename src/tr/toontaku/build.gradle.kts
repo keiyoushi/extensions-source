@@ -8,7 +8,6 @@ keiyoushi {
     name = "Toontaku"
     versionCode = 3
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     source {
         baseUrl = "https://toontaku.com"

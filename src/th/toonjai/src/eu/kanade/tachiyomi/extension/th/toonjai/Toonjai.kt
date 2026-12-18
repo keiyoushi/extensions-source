@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension.th.toonjai
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.extractNextJsRsc
 import keiyoushi.utils.firstInstanceOrNull
 import kotlinx.serialization.json.JsonElement
@@ -24,9 +24,9 @@ abstract class Toonjai : KeiSource() {
 
     private val rscHeaders get() = headersBuilder().set("RSC", "1").build()
 
-    override suspend fun getPopularManga(page: Int) = getMangaList("popular", page)
+    override suspend fun getPopularMangaList(page: Int) = getMangaList("popular", page)
 
-    override suspend fun getLatestUpdates(page: Int) = getMangaList("latest", page)
+    override suspend fun getLatestMangaList(page: Int) = getMangaList("latest", page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val category = filters.firstInstanceOrNull<CategoryFilter>()?.slug.orEmpty()
@@ -46,7 +46,7 @@ abstract class Toonjai : KeiSource() {
         return MangasPage(mangas, hasNextPage)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,

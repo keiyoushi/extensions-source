@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.baozimhorg
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -39,7 +39,7 @@ class AttributesDto(
     fun toSChapter(mangaSlug: String, mangaId: String, chapterId: String) = SChapter.create().apply {
         url = "$mangaSlug/$slug#$mangaId/$chapterId"
         name = title
-        date_upload = Instant.tryParse(updatedAt)
+        dateUpload = Instant.tryParse(updatedAt)
     }
 }
 

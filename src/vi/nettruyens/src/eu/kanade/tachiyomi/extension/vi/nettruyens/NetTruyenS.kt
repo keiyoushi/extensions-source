@@ -3,13 +3,13 @@ package eu.kanade.tachiyomi.extension.vi.nettruyens
 import eu.kanade.tachiyomi.multisrc.wpcomics.WPComics
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
@@ -27,14 +27,14 @@ abstract class NetTruyenS : WPComics() {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(3)
 
-    override suspend fun getPopularManga(page: Int): MangasPage = parseMangaList(
+    override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList(
         "$baseUrl/tim-kiem-nang-cao".toHttpUrl().newBuilder()
             .apply { if (page > 1) addPathSegment(page.toString()) }
             .addQueryParameter("sort", "views")
             .build(),
     )
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = parseMangaList(("$baseUrl/danh-sach-truyen" + if (page > 1) "/$page" else "").toHttpUrl())
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList(("$baseUrl/danh-sach-truyen" + if (page > 1) "/$page" else "").toHttpUrl())
 
     override fun popularMangaNextPageSelector() = "ul.pagination li.active + li a"
 

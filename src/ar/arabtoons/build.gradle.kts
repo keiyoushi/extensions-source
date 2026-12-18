@@ -8,7 +8,6 @@ keiyoushi {
     name = "Arab Toons"
     versionCode = 58
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         name = "عرب تونز"

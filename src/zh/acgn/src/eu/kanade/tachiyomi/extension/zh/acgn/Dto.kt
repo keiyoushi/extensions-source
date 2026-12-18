@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.zh.acgn
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -37,7 +37,7 @@ class CseItemDto(
         return SManga.create().apply {
             this.url = slug
             this.title = title
-            thumbnail_url = metatags.ogImage
+            thumbnailUrl = metatags.ogImage
         }
     }
 }

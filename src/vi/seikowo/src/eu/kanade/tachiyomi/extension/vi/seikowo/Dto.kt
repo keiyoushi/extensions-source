@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.vi.seikowo
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
@@ -69,7 +69,7 @@ class FeedEntryResponseDto(
 @Serializable
 class SeriesMetadataDto(
     @SerialName("series_id")
-    val seriesId: String,
+    val seriesId: String? = null,
     val title: String,
     val author: String? = null,
     val artist: String? = null,
@@ -77,6 +77,7 @@ class SeriesMetadataDto(
     val description: String? = null,
     val coverImage: String? = null,
     val tags: List<String>? = null,
+    val alternativeTitles: List<String>? = null,
     val chapters: List<SeriesChapterDto>? = null,
 )
 
@@ -155,10 +156,10 @@ class CatalogueEntry(
     val statusTerm: String?,
     val genres: Set<String>,
 ) {
-    fun toSManga(): SManga = SManga.create().apply {
-        url = this@CatalogueEntry.url
-        title = this@CatalogueEntry.title
-        thumbnail_url = this@CatalogueEntry.thumbnailUrl
-        memo = buildJsonObject { put("postId", JsonPrimitive(postId)) }
-    }
+    fun toSManga(): SManga = SManga(
+        url = url,
+        title = title,
+        thumbnailUrl = thumbnailUrl,
+        memo = buildJsonObject { put("postId", JsonPrimitive(postId)) },
+    )
 }

@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "LeerMangaEsp"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "es"
@@ -16,8 +15,7 @@ keiyoushi {
     }
 
     deeplink {
-        host("mangalect.org")
-        path("/manga/..*")
-        path("/leer-m/..*")
+        path("/info/..*")
+        path("/lectura/..*")
     }
 }

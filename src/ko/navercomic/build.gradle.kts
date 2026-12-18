@@ -6,9 +6,14 @@ plugins {
 
 keiyoushi {
     name = "Naver Comic"
-    versionCode = 2
+    versionCode = 3
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
+
+    deeplink {
+        host("comic.naver.com")
+        host("m.comic.naver.com")
+        path("/.*/list")
+    }
 
     source {
         name = "Naver Webtoon"

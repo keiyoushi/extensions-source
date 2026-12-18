@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.dmm
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -19,14 +19,14 @@ class DetailsResponse(
         title = this@DetailsResponse.series.title
         author = this@DetailsResponse.volumes.author?.joinToString { it.name }
         description = volumes.synopsis?.let { Jsoup.parse(it).text() }
-        genre = buildList {
+        genres = buildList {
             volumes.genre?.mapTo(this) { it.name }
             volumes.publisher?.name?.let { add(it) }
             volumes.label?.name?.let { add(it) }
             volumes.category?.name?.let { add(it) }
-        }.takeIf { it.isNotEmpty() }?.joinToString()
-        status = if (series.status?.isCompletion == true) SManga.COMPLETED else SManga.ONGOING
-        thumbnail_url = volumes.imageUrls?.pl
+        }
+        status = if (series.status?.isCompletion == true) SManga.Status.COMPLETED else SManga.Status.ONGOING
+        thumbnailUrl = volumes.imageUrls?.pl
     }
 }
 
@@ -114,8 +114,8 @@ class VolumeBook(
         val preview = if (isPreview) "(Preview) " else ""
         url = contentId
         name = lock + preview + title
-        date_upload = Instant.tryParse(contentPublishDate)
-        chapter_number = volumeNumber?.toFloat() ?: -1f
+        dateUpload = Instant.tryParse(contentPublishDate)
+        chapterNumber = volumeNumber?.toFloat() ?: -1f
         memo = buildJsonObject {
             put("seriesId", seriesId)
             val viewerUrl = purchased?.streamingUrl ?: freeStreamingUrl?.firstOrNull() ?: tachiyomiUrl?.takeIf { it.isNotEmpty() }

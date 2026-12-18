@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.tailspace
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -27,10 +27,10 @@ class BrowseComic(
     fun toSManga(coalesce: Boolean) = SManga.create().apply {
         url = slug
         title = if (coalesce) name.seriesTitle() else name
-        thumbnail_url = thumbnailUrl(id, thumbnailVersion)
+        thumbnailUrl = thumbnailUrl(id, thumbnailVersion)
         author = artistName
         artist = artistName
-        genre = genres(listOf(category), listOf(isSfw), tags.orEmpty())
+        genres = genres(listOf(category), listOf(isSfw), tags.orEmpty())
         status = parseStatus(listOf(state))
     }
 }
@@ -123,16 +123,16 @@ fun String.seriesTitle(): String = replace(PART_SUFFIX, "").trim().ifEmpty { thi
 
 fun thumbnailUrl(id: Long, version: Int?) = "$PAGES_PATH/comics/$id/thumbnail-2x.webp?v=${version ?: 0}"
 
-fun genres(categories: List<String?>, sfw: List<Boolean?>, tags: List<Tag>): String? = buildSet {
+fun genres(categories: List<String?>, sfw: List<Boolean?>, tags: List<Tag>): List<String> = buildSet {
     categories.filterNotNullTo(this)
     sfw.filterNotNull().mapTo(this) { if (it) "Safe-ish" else "Explicit" }
     tags.mapTo(this) { it.name }
-}.joinToString().ifEmpty { null }
+}.toList()
 
-fun parseStatus(states: List<String?>): Int = when {
-    states.any { it == "wip" } -> SManga.ONGOING
-    states.isNotEmpty() && states.all { it == "finished" } -> SManga.COMPLETED
-    else -> SManga.UNKNOWN
+fun parseStatus(states: List<String?>): SManga.Status = when {
+    states.any { it == "wip" } -> SManga.Status.ONGOING
+    states.isNotEmpty() && states.all { it == "finished" } -> SManga.Status.COMPLETED
+    else -> SManga.Status.UNKNOWN
 }
 
 const val PAGES_PATH = "https://pics.tailspace.com"

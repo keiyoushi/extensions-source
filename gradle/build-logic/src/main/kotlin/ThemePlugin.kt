@@ -1,6 +1,5 @@
 import com.android.build.api.dsl.LibraryExtension
 import io.github.keiyoushi.gradle.api.dsl.KeiyoushiThemeExtension
-import io.github.keiyoushi.gradle.internal.VALID_LIB_VERSIONS
 import io.github.keiyoushi.gradle.internal.extensions.alias
 import io.github.keiyoushi.gradle.internal.extensions.compileOnly
 import io.github.keiyoushi.gradle.internal.extensions.implementation
@@ -8,7 +7,6 @@ import io.github.keiyoushi.gradle.internal.extensions.kei
 import io.github.keiyoushi.gradle.internal.extensions.libs
 import io.github.keiyoushi.gradle.internal.extensions.lintChecks
 import io.github.keiyoushi.gradle.internal.extensions.plugins
-import io.github.keiyoushi.gradle.internal.extensionsLib
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
@@ -26,7 +24,7 @@ class ThemePlugin : Plugin<Project> {
             alias(kei.plugins.spotless)
         }
 
-        val keiyoushi = extensions.create<KeiyoushiThemeExtension>("keiyoushi")
+        extensions.create<KeiyoushiThemeExtension>("keiyoushi")
 
         android {
             namespace = "eu.kanade.tachiyomi.multisrc.${project.name}"
@@ -46,16 +44,9 @@ class ThemePlugin : Plugin<Project> {
 
         dependencies {
             compileOnly(libs.bundles.common)
-            compileOnly(keiyoushi.libVersion.flatMap { libs.extensionsLib(it) })
+            compileOnly(project(":stub"))
             implementation(project(":core"))
             lintChecks(project(":lint-rules"))
-        }
-
-        afterEvaluate {
-            val libVersionValue = keiyoushi.libVersion.get()
-            check(libVersionValue in VALID_LIB_VERSIONS) {
-                "libVersion $libVersionValue is not supported. Supported versions: $VALID_LIB_VERSIONS"
-            }
         }
     }
 }

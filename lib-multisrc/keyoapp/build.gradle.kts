@@ -2,13 +2,8 @@ plugins {
     alias(kei.plugins.multisrc)
 }
 
-dependencies {
-    api(project(":lib:i18n"))
-}
-
 keiyoushi {
-    baseVersionCode = 26
-    libVersion = "1.6"
+    baseVersionCode = 31
     deeplink {
         path("/series/..*")
     }

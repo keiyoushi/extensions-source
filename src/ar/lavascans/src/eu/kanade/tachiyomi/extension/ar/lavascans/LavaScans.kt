@@ -3,9 +3,9 @@ package eu.kanade.tachiyomi.extension.ar.lavascans
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesiaAlt
 import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesiaPaidChapterHelper
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import org.jsoup.nodes.Element
 
 @Source
@@ -27,7 +27,7 @@ abstract class LavaScans : MangaThemesiaAlt() {
 
     override fun chapterFromElement(element: Element): SChapter = super.chapterFromElement(element).apply {
         name = element.selectFirst(".ch-num")!!.text().ifEmpty { name }
-        date_upload = element.selectFirst(".ch-date")?.text()?.parseChapterDate() ?: date_upload
+        dateUpload = element.selectFirst(".ch-date")?.text()?.parseChapterDate() ?: dateUpload
     }
 
     override fun searchMangaSelector() = ".listupd .manga-card-v"

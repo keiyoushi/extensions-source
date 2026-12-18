@@ -8,7 +8,6 @@ keiyoushi {
     name = "RawDEX"
     versionCode = 57
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         lang = "ko"

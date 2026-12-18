@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.pt.remangas
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -33,14 +33,14 @@ class MangaDto(
     fun toSManga() = SManga.create().apply {
         url = "/manga/$slug"
         title = this@MangaDto.title
-        thumbnail_url = cover
-        genre = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + genres.map(GenreDto::name)).joinToString()
+        thumbnailUrl = cover
+        genres = (listOfNotNull(type?.replaceFirstChar(Char::uppercase)) + this@MangaDto.genres.map(GenreDto::name))
         status = when (this@MangaDto.status) {
-            "ongoing" -> SManga.ONGOING
-            "completed" -> SManga.COMPLETED
-            "hiatus" -> SManga.ON_HIATUS
-            "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "ongoing" -> SManga.Status.ONGOING
+            "completed" -> SManga.Status.COMPLETED
+            "hiatus" -> SManga.Status.ON_HIATUS
+            "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
         description = buildString {
             synopsis?.takeIf(String::isNotBlank)?.let(::appendLine)
@@ -82,7 +82,7 @@ class ChapterUpdateDto(
     fun toSManga() = SManga.create().apply {
         url = "/manga/$comicSlug"
         title = comicTitle
-        thumbnail_url = comicCover
+        thumbnailUrl = comicCover
     }
 }
 
@@ -102,13 +102,13 @@ class ChapterDto(
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
         url = id
         name = buildString {
-            append("Capítulo ", number.formatted())
+            append("Capítulo ", this@ChapterDto.number.formatted())
             title?.trim()
-                ?.takeIf { it.isNotEmpty() && it != number.formatted() && !it.startsWith("Capítulo", ignoreCase = true) }
+                ?.takeIf { it.isNotEmpty() && it != this@ChapterDto.number.formatted() && !it.startsWith("Capítulo", ignoreCase = true) }
                 ?.let { append(" - ", it) }
         }
-        chapter_number = number
-        date_upload = Instant.tryParse(publishedAt)
+        chapterNumber = this@ChapterDto.number
+        dateUpload = Instant.tryParse(publishedAt)
         memo = buildJsonObject {
             put("mangaSlug", mangaSlug)
             put("slug", slug)

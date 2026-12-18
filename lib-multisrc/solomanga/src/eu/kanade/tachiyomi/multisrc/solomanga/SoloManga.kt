@@ -1,14 +1,14 @@
 package eu.kanade.tachiyomi.multisrc.solomanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -30,9 +30,9 @@ abstract class SoloManga : KeiSource() {
         title = mangaTitle
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = MangasPage(listOf(singleManga()), false)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = MangasPage(listOf(singleManga()), false)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = throw UnsupportedOperationException()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val mangas = listOf(singleManga()).filter { it.title.contains(query, ignoreCase = true) }
@@ -44,7 +44,7 @@ abstract class SoloManga : KeiSource() {
         return singleManga()
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -58,7 +58,7 @@ abstract class SoloManga : KeiSource() {
     }
 
     protected open fun mangaDetailsParse(document: Document): SManga = singleManga().apply {
-        thumbnail_url = document.selectFirst("meta[property='og:image']")?.attr("content")
+        thumbnailUrl = document.selectFirst("meta[property='og:image']")?.attr("content")
         description = document.selectFirst("meta[property='og:description']")?.attr("content")
     }
 
@@ -68,7 +68,7 @@ abstract class SoloManga : KeiSource() {
     protected open fun chapterFromElement(element: Element): SChapter = SChapter.create().apply {
         setUrlWithoutDomain(element.absUrl("href"))
         name = chapterName(element)
-        chapterNumberRegex.find(name)?.let { chapter_number = it.groupValues[1].toFloat() }
+        chapterNumberRegex.find(name)?.let { chapterNumber = it.groupValues[1].toFloat() }
     }
 
     protected open fun chapterName(element: Element): String = element.text()

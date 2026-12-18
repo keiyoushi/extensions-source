@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.extension.ru.astramanga
 
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.string
 import kotlinx.coroutines.async
@@ -36,11 +36,11 @@ abstract class AstraManga : KeiSource() {
 
     // ============================== Popular ===============================
 
-    override suspend fun getPopularManga(page: Int): MangasPage = makeCatalogRequest("-popularity", page)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = makeCatalogRequest("-popularity", page)
 
     // ============================== Latest ================================
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = makeCatalogRequest("-updated_at", page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = makeCatalogRequest("-updated_at", page)
 
     // ============================== Search ================================
 
@@ -94,7 +94,7 @@ abstract class AstraManga : KeiSource() {
                 this.url = url.pathSegments[1]
             }
 
-            return fetchMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+            return getMangaUpdate(tmpManga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
         }
 
         return null
@@ -102,7 +102,9 @@ abstract class AstraManga : KeiSource() {
 
     // ============================== Details ===============================
 
-    override suspend fun fetchMangaUpdate(
+    private suspend fun getDetails(slug: String): SManga = client.get("$apiUrl/titles/$slug", Fetch.XHR).parseAs<TitleDetailResponse>().data.toSMangaDetails(mediaUrl)
+
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -110,39 +112,39 @@ abstract class AstraManga : KeiSource() {
     ): SMangaUpdate {
         val slug = manga.url
 
-        val mangaNew = if (fetchDetails || manga.memo["id"]?.string.isNullOrBlank()) {
-            client.get("$apiUrl/titles/$slug", Fetch.XHR).parseAs<TitleDetailResponse>().data.toSMangaDetails(mediaUrl)
-        } else {
-            manga
-        }
+        val needsId = manga.memo["id"]?.string.isNullOrBlank()
+        val resolved = if (fetchChapters && needsId) getDetails(slug) else null
 
-        val chaptersNew = if (fetchChapters) {
-            val titleId = mangaNew.memo["id"]!!.string
-            val branches = client.get("$apiUrl/titles/$titleId/branches", Fetch.XHR)
-                .parseAs<BranchesResponse>().data.branches
+        return SMangaUpdate(
+            manga = { resolved ?: if (fetchDetails) getDetails(slug) else manga },
+            chapters = {
+                if (fetchChapters) {
+                    val titleId = (resolved ?: manga).memo["id"]!!.string
+                    val branches = client.get("$apiUrl/titles/$titleId/branches", Fetch.XHR)
+                        .parseAs<BranchesResponse>().data.branches
 
-            coroutineScope {
-                branches.map { branch ->
-                    async {
-                        val pageSize = branch.countChapters?.takeIf { it > 0 } ?: 0
-                        val totalPages = ceil(pageSize.toDouble() / CHAPTERS_PAGE_SIZE).toInt().coerceAtLeast(1)
-
-                        (1..totalPages).map { page ->
+                    coroutineScope {
+                        branches.map { branch ->
                             async {
-                                val url = "$apiUrl/branches/${branch.id}/chapters?page=$page&page_size=$CHAPTERS_PAGE_SIZE"
-                                client.get(url, Fetch.XHR).parseAs<ChaptersResponse>().data.items
-                            }
-                        }.awaitAll().flatten().map { it.toSChapter(slug, branch.name) }
-                    }
-                }.awaitAll().flatten().sortedWith(
-                    compareByDescending<SChapter> { it.chapter_number }.thenByDescending { it.date_upload },
-                )
-            }
-        } else {
-            chapters
-        }
+                                val pageSize = branch.countChapters?.takeIf { it > 0 } ?: 0
+                                val totalPages = ceil(pageSize.toDouble() / CHAPTERS_PAGE_SIZE).toInt().coerceAtLeast(1)
 
-        return SMangaUpdate(mangaNew, chaptersNew)
+                                (1..totalPages).map { page ->
+                                    async {
+                                        val url = "$apiUrl/branches/${branch.id}/chapters?page=$page&page_size=$CHAPTERS_PAGE_SIZE"
+                                        client.get(url, Fetch.XHR).parseAs<ChaptersResponse>().data.items
+                                    }
+                                }.awaitAll().flatten().map { it.toSChapter(slug, branch.name) }
+                            }
+                        }.awaitAll().flatten().sortedWith(
+                            compareByDescending<SChapter> { it.chapterNumber }.thenByDescending { it.dateUpload },
+                        )
+                    }
+                } else {
+                    chapters
+                }
+            },
+        )
     }
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${manga.url}"

@@ -8,7 +8,6 @@ keiyoushi {
     name = "Ikanmh"
     versionCode = 3
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         name = "漫小肆韓漫"

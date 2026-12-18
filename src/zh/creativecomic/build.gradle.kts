@@ -8,7 +8,6 @@ keiyoushi {
     name = "Creative Comic Collection"
     versionCode = 4
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     source {
         name = "CCC追漫台"

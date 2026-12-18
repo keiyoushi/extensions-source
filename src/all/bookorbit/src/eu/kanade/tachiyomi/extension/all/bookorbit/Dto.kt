@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.bookorbit
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -46,7 +46,7 @@ class SeriesSummaryDto(
         url = id.toString()
         title = name
         author = authors.joinToString()
-        thumbnail_url = coverBookIds.firstOrNull()?.let { thumbnailUrl(baseUrl, it) }
+        thumbnailUrl = coverBookIds.firstOrNull()?.let { thumbnailUrl(baseUrl, it) }
     }
 }
 
@@ -77,8 +77,8 @@ class BookCardDto(
     fun toSChapter() = SChapter.create().apply {
         url = id.toString()
         name = listOfNotNull(seriesIndex?.let { "#$it" }, title).joinToString(" - ")
-        chapter_number = seriesIndex?.toFloatOrNull() ?: -1f
-        date_upload = Instant.tryParse(addedAt)
+        chapterNumber = seriesIndex?.toFloatOrNull() ?: -1f
+        dateUpload = Instant.tryParse(addedAt)
     }
 }
 

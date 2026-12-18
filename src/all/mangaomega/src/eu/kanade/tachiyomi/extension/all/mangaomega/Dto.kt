@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.mangaomega
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -98,11 +98,11 @@ class CachedPost(
         url = id.toString()
         memo = buildJsonObject { put("slug", slug) }
         name = buildString {
-            append(chapterLabel, " ", number)
+            append(chapterLabel, " ", this@CachedPost.number)
             part?.let { append(" ", partLabel, " ", it) }
         }
-        chapter_number = chapterNumber
-        date_upload = date
+        chapterNumber = this@CachedPost.chapterNumber
+        dateUpload = date
     }
 }
 

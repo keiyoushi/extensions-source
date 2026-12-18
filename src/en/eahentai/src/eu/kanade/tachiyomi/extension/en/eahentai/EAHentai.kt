@@ -2,15 +2,15 @@ package eu.kanade.tachiyomi.extension.en.eahentai
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDateTime
@@ -25,9 +25,9 @@ abstract class EAHentai : KeiSource() {
 
     private val apiUrl get() = "$baseUrl/api/image"
 
-    override suspend fun getPopularManga(page: Int): MangasPage = fetchPopular(page, SORT_ALL_TIME)
+    override suspend fun getPopularMangaList(page: Int): MangasPage = fetchPopular(page, SORT_ALL_TIME)
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = "$apiUrl/latest/".toHttpUrl().newBuilder()
             .addQueryParameter("page", (page - 1).toString())
             .addQueryParameter("take", PAGE_SIZE.toString())
@@ -40,7 +40,7 @@ abstract class EAHentai : KeiSource() {
         val sort = filters.firstInstanceOrNull<SortFilter>()?.value ?: SORT_ALL_TIME
         // The search needs a query: without one, the sort picks the latest or a popular list
         if (query.isBlank()) {
-            return if (sort == SORT_LATEST) getLatestUpdates(page) else fetchPopular(page, sort)
+            return if (sort == SORT_LATEST) getLatestMangaList(page) else fetchPopular(page, sort)
         }
 
         val url = "$apiUrl/search/v2/".toHttpUrl().newBuilder()
@@ -77,7 +77,7 @@ abstract class EAHentai : KeiSource() {
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/a/${chapter.url}/0"
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -87,7 +87,7 @@ abstract class EAHentai : KeiSource() {
         val chapter = SChapter.create().apply {
             url = manga.url
             name = "Chapter"
-            date_upload = DATE_FORMAT.tryParseDateTime(album.addDt, ZoneOffset.UTC)
+            dateUpload = DATE_FORMAT.tryParseDateTime(album.addDt, ZoneOffset.UTC)
         }
 
         return SMangaUpdate(album.toDetailsSManga(), listOf(chapter))

@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.id.ryukomik
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -35,7 +35,7 @@ class ItemDto(
 
         return SManga.create().apply {
             this.title = mangaTitle
-            thumbnail_url = thumb
+            thumbnailUrl = thumb
             url = "/komik/$mangaSource/$s"
         }
     }

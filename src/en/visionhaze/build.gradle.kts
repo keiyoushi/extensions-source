@@ -8,7 +8,6 @@ keiyoushi {
     name = "Vision Haze"
     versionCode = 2
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
 
     source {
         baseUrl = "https://www.visionhaze.com"

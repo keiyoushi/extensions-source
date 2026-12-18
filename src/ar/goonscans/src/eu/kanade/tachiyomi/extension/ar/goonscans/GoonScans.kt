@@ -2,13 +2,13 @@ package eu.kanade.tachiyomi.extension.ar.goonscans
 
 import eu.kanade.tachiyomi.multisrc.mangathemesia.MangaThemesia
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
@@ -64,7 +64,7 @@ abstract class GoonScans : MangaThemesia() {
             SManga.create().apply {
                 setUrlWithoutDomain(element.absUrl("href"))
                 title = element.selectFirst(".result-title")!!.text()
-                thumbnail_url = element.selectFirst("img")?.imgAttr()
+                thumbnailUrl = element.selectFirst("img")?.imgAttr()
             }
         }
         return MangasPage(mangas, false)
@@ -74,7 +74,7 @@ abstract class GoonScans : MangaThemesia() {
 
     override fun searchMangaFromElement(element: Element) = SManga.create().apply {
         val img = element.selectFirst("img")!!
-        thumbnail_url = img.imgAttr()
+        thumbnailUrl = img.imgAttr()
         title = img.attrOrNull("alt")!!
         setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
     }
@@ -101,7 +101,7 @@ abstract class GoonScans : MangaThemesia() {
     override fun chapterFromElement(element: Element) = SChapter.create().apply {
         setUrlWithoutDomain(element.selectFirst("a")!!.absUrl("href"))
         name = element.selectFirst(".chapter-number")!!.text()
-        date_upload = element.selectFirst(".chapter-date")?.text().parseChapterDate()
+        dateUpload = element.selectFirst(".chapter-date")?.text().parseChapterDate()
     }
 
     override val supportsFilterFetching = false

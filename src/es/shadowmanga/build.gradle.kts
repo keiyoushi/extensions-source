@@ -8,7 +8,6 @@ keiyoushi {
     name = "Shadow Manga"
     versionCode = 6
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         name = "Shadow Manga"

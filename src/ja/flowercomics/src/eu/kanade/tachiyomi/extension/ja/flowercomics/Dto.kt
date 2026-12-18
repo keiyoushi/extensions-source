@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.flowercomics
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.Serializable
 import java.time.format.DateTimeFormatter
@@ -27,7 +27,7 @@ class Entries(
     fun toSManga(): SManga = SManga.create().apply {
         url = id.toString()
         title = name
-        thumbnail_url = thumbnail?.src
+        thumbnailUrl = thumbnail?.src
     }
 }
 
@@ -67,7 +67,7 @@ class EpisodeEntry(
         val lock = if (isLocked) "🔒 " else ""
         url = id.toString()
         name = lock + title + subTitle
-        date_upload = dateFormat.tryParseDate(updated)
+        dateUpload = dateFormat.tryParseDate(updated)
     }
 }
 

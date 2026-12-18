@@ -8,7 +8,6 @@ keiyoushi {
     name = "Yupmanga"
     versionCode = 4
     contentWarning = ContentWarning.MIXED
-    libVersion = "1.6"
 
     source {
         lang = "es"

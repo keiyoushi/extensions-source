@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.zh.boylove
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -29,13 +29,13 @@ class MangaDto(
         url = id.toString()
         title = this@MangaDto.title
         author = authorName
-        genre = keyword.replace(",", ", ")
+        genres = keyword.split(",").map { it.trim() }.filter { it.isNotEmpty() }
         status = when (mhStatus) {
-            0 -> SManga.ONGOING
-            1 -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            0 -> SManga.Status.ONGOING
+            1 -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
-        thumbnail_url = image.toImageUrl()
+        thumbnailUrl = image.toImageUrl()
         val rawUpdateTime = updateTime
         if (rawUpdateTime == null) {
             description = desc?.trim()
@@ -65,7 +65,7 @@ class ChapterDto(
     fun toSChapter() = SChapter.create().apply {
         url = "/home/book/capter/id/$id"
         name = title.trim()
-        date_upload = dateFormat.tryParseDateTime(createTime)
+        dateUpload = dateFormat.tryParseDateTime(createTime)
     }
 }
 

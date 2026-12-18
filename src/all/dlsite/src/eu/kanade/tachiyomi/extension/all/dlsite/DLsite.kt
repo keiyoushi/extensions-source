@@ -2,10 +2,6 @@ package eu.kanade.tachiyomi.extension.all.dlsite
 
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.XorInterceptor
@@ -13,7 +9,11 @@ import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.decodeHex
@@ -56,7 +56,7 @@ import kotlin.time.Instant
 @Source
 abstract class DLsite : KeiSource() {
 
-    private val language get() = LANGUAGES.getValue(lang)
+    private val siteLanguage get() = LANGUAGES.getValue(lang)
 
     private val sessionMutex = Mutex()
     private var viewerSession: ViewerSession? = null
@@ -75,9 +75,9 @@ abstract class DLsite : KeiSource() {
             },
         )
 
-    override suspend fun getPopularManga(page: Int) = getSearchMangaList(page, "", FilterList())
+    override suspend fun getPopularMangaList(page: Int) = getSearchMangaList(page, "", FilterList())
 
-    override suspend fun getLatestUpdates(page: Int) = getSearchMangaList(page, "", SortFilter.LATEST)
+    override suspend fun getLatestMangaList(page: Int) = getSearchMangaList(page, "", SortFilter.LATEST)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val section = filters.firstInstanceOrNull<SectionFilter>()?.value ?: "maniax"
@@ -90,8 +90,8 @@ abstract class DLsite : KeiSource() {
             // Like the site, spaces are written "+" in the keyword: it answers "%20" with a 403
             if (query.isNotBlank()) addPathSegment("keyword").addEncodedPathSegment(URLEncoder.encode(query.trim(), "UTF-8"))
             types.forEachIndexed { index, type -> param("work_type_category[$index]", type) }
-            if (language.options.size > 1) param("options_and_or", "or")
-            language.options.forEachIndexed { index, option -> param("options[$index]", option) }
+            if (siteLanguage.options.size > 1) param("options_and_or", "or")
+            siteLanguage.options.forEachIndexed { index, option -> param("options[$index]", option) }
             if (filters.firstInstanceOrNull<NoAiFilter>()?.state == true) {
                 AI_OPTIONS.forEachIndexed { index, option -> param("options_not[$index]", option) }
             }
@@ -101,7 +101,7 @@ abstract class DLsite : KeiSource() {
             param("per_page", PAGE_SIZE.toString())
             param("page", page.toString())
             param("show_type", "1")
-            addQueryParameter("locale", language.locale)
+            addQueryParameter("locale", siteLanguage.locale)
         }.build()
 
         // The results come as HTML, in a table for the Japanese locale and in a grid for the others
@@ -122,8 +122,8 @@ abstract class DLsite : KeiSource() {
     private suspend fun library(query: String): MangasPage {
         val worknos = ownedWorknos()
         val mangas = libraryWorks(worknos)
-            .filter { it.workType in READABLE_TYPES && it.title(language.locale).contains(query.trim(), ignoreCase = true) }
-            .map { it.toSManga(language.locale) }
+            .filter { it.workType in READABLE_TYPES && it.title(siteLanguage.locale).contains(query.trim(), ignoreCase = true) }
+            .map { it.toSManga(siteLanguage.locale) }
         return MangasPage(mangas, false)
     }
 
@@ -163,7 +163,7 @@ abstract class DLsite : KeiSource() {
     private fun toSManga(workno: String, link: Element, coverCandidates: String?) = SManga.create().apply {
         url = workno
         title = link.attrOrNull("title") ?: link.text()
-        thumbnail_url = coverCandidates?.let(::coverUrl)
+        thumbnailUrl = coverCandidates?.let(::coverUrl)
         memo = buildJsonObject { put("site", link.absUrl("href").toHttpUrl().pathSegments.first()) }
     }
 
@@ -185,41 +185,48 @@ abstract class DLsite : KeiSource() {
     override fun getMangaUrl(manga: SManga) = workUrl(manga.url, manga.memo["site"]?.stringOrNull)
 
     private fun workUrl(workno: String, site: String?) = "$baseUrl/${site ?: "maniax"}/work/=/product_id/$workno.html".toHttpUrl().newBuilder()
-        .addQueryParameter("locale", language.locale)
+        .addQueryParameter("locale", siteLanguage.locale)
         .build()
         .toString()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = coroutineScope {
-        val page = if (fetchDetails) async { client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup() } else null
+    ): SMangaUpdate {
         val product = fetchProduct(manga.url) ?: throw Exception("This work isn't on sale anymore")
         val editionUrl = { workno: String -> workUrl(workno, product.siteId) }
-        val updatedChapters = if (fetchChapters) {
-            val owned = async { ownedChapters(product) }
-            val trialFiles = product.trialFiles
-            val trials = trialFiles.mapIndexed { index, trial ->
-                async { trialChapters(product, trial, if (trialFiles.size > 1) "Trial ${index + 1}" else "Trial") }
-            }
-            owned.await() + listOfNotNull(product.toFreeChapter()) + trials.awaitAll().flatten() + listOfNotNull(product.toSampleChapter(baseUrl))
-        } else {
-            chapters
-        }
-        val details = if (page != null) {
-            product.toSManga(baseUrl, editionUrl).apply { description = product.description(page.await().selectFirst("[itemprop=description]"), editionUrl) }
-        } else {
-            manga
-        }
-        SMangaUpdate(details, updatedChapters)
+        return SMangaUpdate(
+            manga = {
+                if (fetchDetails) {
+                    val page = client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
+                    product.toSManga(baseUrl, editionUrl).apply { description = product.description(page.selectFirst("[itemprop=description]"), editionUrl) }
+                } else {
+                    manga
+                }
+            },
+            chapters = {
+                if (fetchChapters) {
+                    coroutineScope {
+                        val owned = async { ownedChapters(product) }
+                        val trialFiles = product.trialFiles
+                        val trials = trialFiles.mapIndexed { index, trial ->
+                            async { trialChapters(product, trial, if (trialFiles.size > 1) "Trial ${index + 1}" else "Trial") }
+                        }
+                        owned.await() + listOfNotNull(product.toFreeChapter()) + trials.awaitAll().flatten() + listOfNotNull(product.toSampleChapter(baseUrl))
+                    }
+                } else {
+                    chapters
+                }
+            },
+        )
     }
 
     private suspend fun fetchProduct(workno: String): ProductDto? {
         val url = "$baseUrl/maniax/api/=/product.json".toHttpUrl().newBuilder()
             .addQueryParameter("workno", workno)
-            .addQueryParameter("locale", language.locale)
+            .addQueryParameter("locale", siteLanguage.locale)
             .build()
         return client.get(url, Fetch.XHR).parseAs<List<ProductDto>>().firstOrNull()
     }
@@ -277,7 +284,7 @@ abstract class DLsite : KeiSource() {
         SChapter.create().apply {
             this.url = if (folders.size > 1) "$url/$folder" else url
             name = if (folders.size > 1) "$label - ${folder.substringAfterLast('/').ifEmpty { "/" }}" else label
-            date_upload = product.date
+            dateUpload = product.date
             this.memo = buildJsonObject {
                 memo()
                 put("folder", folder)
@@ -385,7 +392,7 @@ abstract class DLsite : KeiSource() {
     override val supportsRelatedMangas = true
 
     // The work page's same-series, circle and label lists
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = coroutineScope {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = coroutineScope {
         client.get(getMangaUrl(manga), Fetch.DOCUMENT).asJsoup()
             .select(RELATED_LISTS.joinToString { "[data-href*=/type/$it/]" })
             .map { list -> async { client.get(list.absUrl("data-href"), Fetch.XHR).asJsoup() } }
@@ -406,7 +413,7 @@ abstract class DLsite : KeiSource() {
     override val supportsFilterFetching = true
 
     override suspend fun fetchFilterData(): JsonElement {
-        val url = "$baseUrl/maniax/genre/list".toHttpUrl().newBuilder().addQueryParameter("locale", language.locale).build()
+        val url = "$baseUrl/maniax/genre/list".toHttpUrl().newBuilder().addQueryParameter("locale", siteLanguage.locale).build()
         return client.get(url, Fetch.DOCUMENT).asJsoup()
             .select("a[href*=/works/genre/=/genre/]")
             .map { GenreOption(it.text().replace(COUNT_REGEX, ""), it.absUrl("href").toHttpUrl().pathSegments.last()) }

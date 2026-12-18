@@ -2,17 +2,20 @@ package eu.kanade.tachiyomi.extension.all.mitaku
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
+import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.asJsoup
+import keiyoushi.utils.attrOrNull
+import keiyoushi.utils.escapeMarkdown
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.json.JsonElement
@@ -30,13 +33,13 @@ abstract class Mitaku : KeiSource() {
     override val supportsLatest = false
 
     // ========================= Popular =========================
-    override suspend fun getPopularManga(page: Int): MangasPage {
-        val url = "$baseUrl/category/ero-cosplay/page/$page".toHttpUrl()
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
+        val url = "$baseUrl/page/$page".toHttpUrl()
         return parseMangasPage(client.get(url, Fetch.DOCUMENT).asJsoup())
     }
 
     // ========================= Latest =========================
-    override suspend fun getLatestUpdates(page: Int) = throw UnsupportedOperationException()
+    override suspend fun getLatestMangaList(page: Int) = throw UnsupportedOperationException()
 
     // ========================= Search =========================
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -61,7 +64,7 @@ abstract class Mitaku : KeiSource() {
             tagFilter.toUriPart().isNotEmpty() ->
                 "$baseUrl/tag/${tagFilter.toUriPart()}/page/$page".toHttpUrl()
 
-            else -> return getPopularManga(page)
+            else -> return getPopularMangaList(page)
         }
 
         return parseSearch(client.get(url, Fetch.DOCUMENT))
@@ -89,7 +92,7 @@ abstract class Mitaku : KeiSource() {
 
     // ======================= MangaUpdate =======================
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -108,14 +111,35 @@ abstract class Mitaku : KeiSource() {
         title = article.selectFirst("h1")?.text()?.takeIf { it.isNotBlank() }
             ?: throw Exception("Title is mandatory")
         setUrlWithoutDomain(document.location())
-        val categoryGenres = article.select("span.cat-links a").joinToString { it.text() }
-        val tagGenres = article.select("span.tag-links a").joinToString { it.text() }
-        genre = listOf(categoryGenres, tagGenres)
-            .filter { it.isNotEmpty() }
-            .joinToString()
+        genres = article.select("span.cat-links a, span.tag-links a").map { it.text() }
+        thumbnailUrl = document.selectFirst("meta[property=og:image]")?.attrOrNull("content")
 
-        status = SManga.COMPLETED
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        val infoLines = article.select(".entry-content > p").map { p ->
+            p.text().split(":", limit = 2).map(String::trim)
+        }
+        author = infoLines.firstOrNull { it.first() == "Cosplayer" }?.getOrNull(1)
+        description = MarkdownDescription.Builder().apply {
+            val section = mutableListOf<String>()
+            fun addSection() {
+                markdown(section.joinToString("\n"))
+                section.clear()
+            }
+            infoLines.forEach { line ->
+                when {
+                    line.size == 1 && line.first().isEmpty() -> {
+                        addSection()
+                        separator()
+                    }
+                    line.size == 1 -> section += line.first().escapeMarkdown()
+                    line.first() !in DOWNLOAD_LABELS && line.last().isNotEmpty() ->
+                        section += "**${line.first().escapeMarkdown()}:** ${line.last().escapeMarkdown()}"
+                }
+            }
+            addSection()
+        }.build()
+
+        status = SManga.Status.COMPLETED
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         initialized = true
     }
 
@@ -126,14 +150,14 @@ abstract class Mitaku : KeiSource() {
         return listOf(
             SChapter.create().apply {
                 setUrlWithoutDomain(document.location())
-                chapter_number = 1F
+                chapterNumber = 1F
                 name = if (title.endsWith("(Video)")) {
                     "This post is video-only, watch it in WebView"
                 } else {
                     "Gallery"
                 }
                 val date = document.selectFirst(".entry-date")?.attr("datetime")
-                date_upload = Instant.tryParse(date)
+                dateUpload = Instant.tryParse(date)
             },
         )
     }
@@ -141,7 +165,7 @@ abstract class Mitaku : KeiSource() {
     // ========================= Pages =========================
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val response = client.get(getChapterUrl(chapter), Fetch.DOCUMENT)
-        val pages = response.asJsoup().select(PAGE_SELECTOR)
+        return response.asJsoup().select(PAGE_SELECTOR)
             .mapIndexedNotNull { index, element ->
                 val imageUrl = element.absUrl("data-mfp-src").ifBlank { element.absUrl("href") }
                 if (imageUrl.isBlank()) {
@@ -150,12 +174,6 @@ abstract class Mitaku : KeiSource() {
                     Page(index, imageUrl = imageUrl)
                 }
             }
-
-        if (pages.isEmpty()) {
-            throw Exception("Page list not found")
-        }
-
-        return pages
     }
 
     private fun parseMangasPage(document: Document): MangasPage {
@@ -176,7 +194,7 @@ abstract class Mitaku : KeiSource() {
             ?: element.selectFirst("h1, h2, h3")?.text()?.takeIf { it.isNotBlank() }
             ?: throw Exception("Title is mandatory")
 
-        thumbnail_url = element.selectFirst("img")?.absUrl("src")
+        thumbnailUrl = element.selectFirst("img")?.absUrl("src")
     }
 
     private fun isMangaOrChapterPath(pathSegments: List<String>): Boolean {
@@ -191,6 +209,7 @@ abstract class Mitaku : KeiSource() {
         private const val POST_SELECTOR = "div.article-container article"
         private const val NEXT_PAGE_SELECTOR = "div.wp-pagenavi a.page.larger"
         private const val PAGE_SELECTOR = "a.msacwl-img-link"
+        private val DOWNLOAD_LABELS = setOf("Password Download", "Ouo")
         private val NON_POST_PATH_PREFIXES = setOf(
             "category",
             "tag",

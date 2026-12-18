@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.en.hentaikisu
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -12,6 +12,6 @@ class Dto(
     fun toSManga() = SManga.create().apply {
         url = "/g/$id"
         this.title = this@Dto.title
-        thumbnail_url = img
+        thumbnailUrl = img
     }
 }

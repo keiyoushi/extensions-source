@@ -2,10 +2,10 @@ package eu.kanade.tachiyomi.extension.vi.hongtrateam
 
 import eu.kanade.tachiyomi.multisrc.madara.Madara
 import eu.kanade.tachiyomi.multisrc.madara.MadaraBase.ChapterMode
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParseDate
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
@@ -38,9 +38,9 @@ abstract class HongTraTeam : Madara() {
     override fun parseDetails(document: Document, id: String, preserveUrl: String?): SManga = super.parseDetails(document, id, preserveUrl).apply {
         val statusText = document.selectFirst(mangaDetailsSelectorStatus)?.text()?.lowercase().orEmpty()
         status = when {
-            "hoàn thành" in statusText || "hoàn tất" in statusText -> SManga.COMPLETED
-            "đang tiến hành" in statusText || "đang cập nhật" in statusText -> SManga.ONGOING
-            else -> SManga.UNKNOWN
+            "hoàn thành" in statusText || "hoàn tất" in statusText -> SManga.Status.COMPLETED
+            "đang tiến hành" in statusText || "đang cập nhật" in statusText -> SManga.Status.ONGOING
+            else -> SManga.Status.UNKNOWN
         }
     }
 

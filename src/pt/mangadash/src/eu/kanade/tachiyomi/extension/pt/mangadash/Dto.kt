@@ -1,15 +1,16 @@
 package eu.kanade.tachiyomi.extension.pt.mangadash
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Serializable
 class MangaListDto(
-    val items: List<MangaItemDto> = emptyList(),
-    private val pagination: PaginationDto? = null,
+    val items: List<MangaItemDto>,
+    private val pagination: PaginationDto,
 ) {
-    val hasNext get() = pagination?.hasNext ?: false
+    val hasNext get() = pagination.hasNext
 }
 
 @Serializable
@@ -19,26 +20,34 @@ class MangaItemDto(
     private val nome: String,
     private val capa: String,
 ) {
-    fun toSManga(baseUrl: String) = SManga.create().apply {
-        title = nome
-        url = "/manga/$id-$slug"
-        thumbnail_url = capa.replace("../", "$baseUrl/static/")
-    }
+    fun toSManga(baseUrl: String) = SManga(
+        url = "/manga/$id-$slug",
+        title = nome,
+        thumbnailUrl = "$baseUrl/static/covers/".toHttpUrl().resolve(capa)?.toString(),
+    )
 }
 
 @Serializable
 class PaginationDto(
-    @SerialName("has_next") val hasNext: Boolean = false,
+    @SerialName("has_next") val hasNext: Boolean,
 )
 
 @Serializable
 class ChapterDataDto(
-    private val pdfUrl: String? = null,
-    @SerialName("pdf_url") private val pdfUrlSnake: String? = null,
-    private val images: List<String>? = null,
-    private val imagens: List<String>? = null,
-    private val pages: List<String>? = null,
-) {
-    val resolvedImages get() = images ?: imagens ?: pages
-    val resolvedPdfUrl get() = pdfUrl ?: pdfUrlSnake
-}
+    val pdfUrl: String?,
+    val pdfUrlFallback: String?,
+    val capituloId: Int,
+    val isUserLoggedIn: Boolean,
+)
+
+@Serializable
+class FilterDataDto(
+    val categories: List<FilterOptionDto>,
+    val years: List<FilterOptionDto>,
+)
+
+@Serializable
+class FilterOptionDto(
+    val name: String,
+    val value: String,
+)

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.networkshare
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import okio.BufferedSource
 import org.jsoup.Jsoup
@@ -17,10 +17,12 @@ class ComicInfo(private val document: Document) {
         field("Writer")?.let { manga.author = it }
         field("Summary", keepLines = true)?.let { manga.description = MarkdownDescription.Builder().description(it).build() }
         listOfNotNull(field("Genre"), field("Tags"), field("Categories"))
+            .flatMap { it.split(",") }
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
             .distinct()
-            .joinToString()
             .takeIf { it.isNotEmpty() }
-            ?.let { manga.genre = it }
+            ?.let { manga.genres = it }
         listOfNotNull(field("Penciller"), field("Inker"), field("Colorist"), field("Letterer"), field("CoverArtist"))
             .flatMap { it.split(", ") }
             .distinct()
@@ -28,24 +30,24 @@ class ComicInfo(private val document: Document) {
             .takeIf { it.isNotEmpty() }
             ?.let { manga.artist = it }
         manga.status = when (field("PublishingStatusTachiyomi")) {
-            "Ongoing" -> SManga.ONGOING
-            "Completed" -> SManga.COMPLETED
-            "Licensed" -> SManga.LICENSED
-            "Publishing finished" -> SManga.PUBLISHING_FINISHED
-            "Cancelled" -> SManga.CANCELLED
-            "On hiatus" -> SManga.ON_HIATUS
-            else -> SManga.UNKNOWN
+            "Ongoing" -> SManga.Status.ONGOING
+            "Completed" -> SManga.Status.COMPLETED
+            "Licensed" -> SManga.Status.LICENSED
+            "Publishing finished" -> SManga.Status.PUBLISHING_FINISHED
+            "Cancelled" -> SManga.Status.CANCELLED
+            "On hiatus" -> SManga.Status.ON_HIATUS
+            else -> SManga.Status.UNKNOWN
         }
     }
 
     fun applyTo(chapter: SChapter) {
         field("Title")?.let { chapter.name = it }
-        field("Number")?.toFloatOrNull()?.let { chapter.chapter_number = it }
-        field("Translator")?.let { chapter.scanlator = it }
+        field("Number")?.toFloatOrNull()?.let { chapter.chapterNumber = it }
+        field("Translator")?.let { chapter.scanlators = listOf(it) }
         val year = field("Year")?.toIntOrNull()?.takeIf { it > 0 } ?: return
         val month = YearMonth.of(year, field("Month")?.toIntOrNull()?.coerceIn(1, 12) ?: 1)
         val day = field("Day")?.toIntOrNull()?.coerceIn(1, month.lengthOfMonth()) ?: 1
-        chapter.date_upload = month.atDay(day).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        chapter.dateUpload = month.atDay(day).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
     }
 
     private fun field(name: String, keepLines: Boolean = false): String? = document.selectFirst("ComicInfo > *|$name")

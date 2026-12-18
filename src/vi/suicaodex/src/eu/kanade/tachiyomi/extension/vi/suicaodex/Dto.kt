@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.vi.suicaodex
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -61,11 +61,11 @@ class MangaDto(
     fun toSManga(): SManga = SManga.create().apply {
         url = this@MangaDto.id
         title = this@MangaDto.title
-        thumbnail_url = cover?.url
+        thumbnailUrl = cover?.url
         this.description = this@MangaDto.description
         author = authors.joinToString { it.name }.ifEmpty { null }
         artist = artists.joinToString { it.name }.ifEmpty { null }
-        genre = tags.joinToString { it.name }.ifEmpty { null }
+        genres = tags.map { it.name }
         status = parseStatus(this@MangaDto.status)
         memo = buildJsonObject { put("slug", this@MangaDto.slug) }
     }
@@ -73,7 +73,7 @@ class MangaDto(
     fun toListSManga(): SManga = SManga.create().apply {
         url = this@MangaDto.id
         title = this@MangaDto.title
-        thumbnail_url = cover?.url
+        thumbnailUrl = cover?.url
         memo = buildJsonObject { put("slug", this@MangaDto.slug) }
     }
 }
@@ -91,17 +91,17 @@ class ChapterDto(
     fun toSChapter(): SChapter = SChapter.create().apply {
         url = this@ChapterDto.id
         name = buildString {
-            volume?.let { append("Vol. $it ") }
-            number?.let { append("Ch. $it") }
+            this@ChapterDto.volume?.let { append("Vol. $it ") }
+            this@ChapterDto.number?.let { append("Ch. $it") }
             title?.takeIf { it.isNotBlank() }?.let {
                 if (isNotEmpty()) append(" - ")
                 append(it)
             }
             if (isEmpty()) append("Chapter")
         }
-        chapter_number = number?.toFloatOrNull() ?: -1f
-        date_upload = Instant.tryParse(publishedAt)
-        scanlator = groups.joinToString { it.name }.ifEmpty { null }
+        chapterNumber = this@ChapterDto.number?.toFloatOrNull() ?: -1f
+        dateUpload = Instant.tryParse(publishedAt)
+        scanlators = groups.map { it.name }
     }
 }
 
@@ -127,10 +127,10 @@ class ChapterDetailDto(
     val pages: List<PageDto> = emptyList(),
 )
 
-private fun parseStatus(status: String?): Int = when (status) {
-    "ongoing" -> SManga.ONGOING
-    "completed" -> SManga.COMPLETED
-    "hiatus" -> SManga.ON_HIATUS
-    "cancelled" -> SManga.CANCELLED
-    else -> SManga.UNKNOWN
+private fun parseStatus(status: String?): SManga.Status = when (status) {
+    "ongoing" -> SManga.Status.ONGOING
+    "completed" -> SManga.Status.COMPLETED
+    "hiatus" -> SManga.Status.ON_HIATUS
+    "cancelled" -> SManga.Status.CANCELLED
+    else -> SManga.Status.UNKNOWN
 }

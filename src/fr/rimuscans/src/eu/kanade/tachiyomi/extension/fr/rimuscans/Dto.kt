@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.fr.rimuscans
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -24,8 +24,23 @@ class SeriesEntryDto(
     fun toSManga(baseUrl: String) = SManga.create().apply {
         url = "/manga/$slug"
         title = this@SeriesEntryDto.title
-        thumbnail_url = coverUrl.toAbsoluteUrl(baseUrl)
+        thumbnailUrl = coverUrl.toAbsoluteUrl(baseUrl)
     }
+}
+
+// ----- Next.js flight data: home page (latest) -----
+
+@Serializable
+class LatestEntryDto(
+    private val slug: String,
+    private val title: String,
+    private val cover: String,
+    private val chapters: List<NextChapterDto>,
+) {
+    // ISO-8601 UTC strings, so they sort chronologically as text.
+    val lastRelease get() = chapters.maxOfOrNull { it.releaseDate.orEmpty() }.orEmpty()
+
+    fun toSManga(baseUrl: String) = SeriesEntryDto(slug, title, cover).toSManga(baseUrl)
 }
 
 // ----- /api/admin/genres -----
@@ -49,7 +64,7 @@ class ComicSeriesLd(
 ) {
     fun toSManga(baseUrl: String, typeLabel: String?, statusLabel: String?) = SManga.create().apply {
         title = name
-        thumbnail_url = image.toAbsoluteUrl(baseUrl)
+        thumbnailUrl = image.toAbsoluteUrl(baseUrl)
         description = buildString {
             val desc = this@ComicSeriesLd.description.trim()
             if (desc.isNotEmpty()) append(desc)
@@ -63,13 +78,13 @@ class ComicSeriesLd(
         author = this@ComicSeriesLd.author?.name?.trim()?.takeIf { it.isNotEmpty() }
         artist = illustrator?.name?.trim()?.takeIf { it.isNotEmpty() }
         status = when (statusLabel?.lowercase()) {
-            "en cours", "ongoing" -> SManga.ONGOING
-            "terminé", "termine", "completed" -> SManga.COMPLETED
-            "en pause", "hiatus", "on hiatus" -> SManga.ON_HIATUS
-            "annulé", "annule", "abandonné", "abandonne", "cancelled" -> SManga.CANCELLED
-            else -> SManga.UNKNOWN
+            "en cours", "ongoing" -> SManga.Status.ONGOING
+            "terminé", "termine", "completed" -> SManga.Status.COMPLETED
+            "en pause", "hiatus", "on hiatus" -> SManga.Status.ON_HIATUS
+            "annulé", "annule", "abandonné", "abandonne", "cancelled" -> SManga.Status.CANCELLED
+            else -> SManga.Status.UNKNOWN
         }
-        genre = (listOfNotNull(typeLabel.toTypeLabel()) + this@ComicSeriesLd.genre).joinToString()
+        genres = (listOfNotNull(typeLabel.toTypeLabel()) + this@ComicSeriesLd.genre)
     }
 
     private fun String?.toTypeLabel(): String? = when (this?.lowercase()) {
@@ -96,7 +111,7 @@ class NextChapterDto(
     val images: List<ImageDto> = emptyList(),
 ) {
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
-        val numberString = number.toString().substringBefore(".0")
+        val numberString = this@NextChapterDto.number.toString().substringBefore(".0")
         url = "/read/$mangaSlug/$numberString"
         val cleanTitle = title.trim()
         val base = "Chapitre $numberString"
@@ -109,9 +124,9 @@ class NextChapterDto(
         if (type.equals("PREMIUM", ignoreCase = true)) {
             name = "🔒 $name"
         }
-        chapter_number = number.toFloat()
-        scanlator = "Rimu Scans"
-        date_upload = Instant.tryParse(releaseDate)
+        chapterNumber = this@NextChapterDto.number.toFloat()
+        scanlators = listOf("Rimu Scans")
+        dateUpload = Instant.tryParse(releaseDate)
     }
 }
 

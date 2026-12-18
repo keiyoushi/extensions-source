@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.mangaplus
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 
@@ -109,7 +109,7 @@ class Title(
         title = name
         author = this@Title.author?.replace(" / ", ", ")
         artist = author
-        thumbnail_url = portraitImageUrl
+        thumbnailUrl = portraitImageUrl
         url = "#/titles/$titleId"
     }
 }
@@ -132,13 +132,12 @@ class TitleDetailView(
         description = listOf(overview, viewingPeriodDescription)
             .filter(String::isNotEmpty)
             .joinToString("\n\n")
-        genre = (genreList.map(TagName::name) + labelV2?.magazine)
-            .filterNot(String?::isNullOrEmpty)
-            .joinToString()
+        genres = (genreList.map(TagName::name) + listOfNotNull(labelV2?.magazine))
+            .filterNot(String::isEmpty)
         status = when (titleLabels?.releaseSchedule) {
-            SCHEDULE_COMPLETED, SCHEDULE_ONE_SHOT -> SManga.COMPLETED
-            SCHEDULE_HIATUS -> SManga.ON_HIATUS
-            else -> if (nonAppearanceInfo.contains(HIATUS_REGEX)) SManga.ON_HIATUS else SManga.ONGOING
+            SCHEDULE_COMPLETED, SCHEDULE_ONE_SHOT -> SManga.Status.COMPLETED
+            SCHEDULE_HIATUS -> SManga.Status.ON_HIATUS
+            else -> if (nonAppearanceInfo.contains(HIATUS_REGEX)) SManga.Status.ON_HIATUS else SManga.Status.ONGOING
         }
     }
 
@@ -200,6 +199,7 @@ class Chapter(
     @ProtoNumber(2) val chapterId: Int,
     @ProtoNumber(3) val name: String,
     @ProtoNumber(4) val subTitle: String? = null,
+    @ProtoNumber(5) val thumbnailUrl: String? = null,
     @ProtoNumber(6) val startTimeStamp: Int = 0,
 ) {
     val isExpired: Boolean
@@ -211,10 +211,11 @@ class Chapter(
         } else {
             "${this@Chapter.name} - $subTitle"
         }
-        date_upload = 1000L * startTimeStamp
+        dateUpload = 1000L * startTimeStamp
         url = "#/viewer/$chapterId"
-        chapter_number = this@Chapter.name.substringAfter("#").toFloatOrNull() ?: -1f
-        scanlator = "MANGA Plus"
+        chapterNumber = this@Chapter.name.substringAfter("#").toFloatOrNull() ?: -1f
+        scanlators = listOf("MANGA Plus")
+        thumbnail = thumbnailUrl?.let { SChapter.Thumbnail(it, 450.0 / 250) }
     }
 }
 

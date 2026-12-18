@@ -6,13 +6,12 @@ plugins {
 
 keiyoushi {
     name = "Lagoon Scans"
-    versionCode = 0
+    versionCode = 1
     contentWarning = ContentWarning.SAFE
-    libVersion = "1.6"
     theme = "mangathemesia"
 
     source {
         lang = "en"
-        baseUrl = "https://lagoonscans.com"
+        baseUrl = "https://lagoonscans.net"
     }
 }

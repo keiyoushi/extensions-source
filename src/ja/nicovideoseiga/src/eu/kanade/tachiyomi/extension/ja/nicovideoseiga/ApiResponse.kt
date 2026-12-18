@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.ja.nicovideoseiga
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -57,7 +57,7 @@ class PopularManga(
 
         // The thumbnail provided only displays a glimpse of the latest chapter. Not the actual cover
         // We can obtain a better thumbnail when the user clicks into the details
-        this.thumbnail_url = this@PopularManga.thumbnailUrl
+        this.thumbnailUrl = this@PopularManga.thumbnailUrl
 
         // Store id only as we override the url down the chain
         this.url = this@PopularManga.id.toString()
@@ -91,15 +91,15 @@ class Manga(
         // Use display name instead which puts all the people involved together
         author = meta.author
 
-        thumbnail_url = meta.thumbnailUrl
+        thumbnailUrl = meta.thumbnailUrl
 
         // Store id only as we override the url down the chain
         url = id.toString()
 
         status = when (meta.serialStatus) {
-            "serial" -> SManga.ONGOING
-            "concluded" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "serial" -> SManga.Status.ONGOING
+            "concluded" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         initialized = true
     }
@@ -148,11 +148,11 @@ class Chapter(
         name = prefix + meta.title
 
         // Timestamp is in seconds, convert to milliseconds
-        date_upload = meta.createdAt * 1000
+        dateUpload = meta.createdAt * 1000
 
         // While chapters are properly sorted, authors often add promotional material as "chapters" which breaks trackers
         // There's no way to properly filter these as they are treated the same as normal chapters
-        chapter_number = meta.number.toFloat()
+        chapterNumber = meta.number.toFloat()
 
         // Store id only as we override the url down the chain
         url = id.toString()

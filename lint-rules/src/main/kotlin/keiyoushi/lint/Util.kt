@@ -9,7 +9,11 @@ import com.android.tools.lint.detector.api.JavaContext
 import com.android.tools.lint.detector.api.Location
 import com.android.tools.lint.detector.api.Scope
 import com.android.tools.lint.detector.api.Severity
+import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
+import com.intellij.psi.PsiParameter
+import org.jetbrains.kotlin.psi.KtCallElement
+import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.uast.UCallExpression
 import org.jetbrains.uast.UClass
 import org.jetbrains.uast.UElement
@@ -22,15 +26,51 @@ import org.jetbrains.uast.UQualifiedReferenceExpression
 import org.jetbrains.uast.evaluateString
 import org.jetbrains.uast.getParentOfType
 import org.jetbrains.uast.skipParenthesizedExprDown
+import org.jetbrains.uast.tryResolve
 import java.io.File
 
 val KEIYOUSHI: Category = Category.create("Keiyoushi", 75)
 
 const val HTTP_SOURCE = "eu.kanade.tachiyomi.source.online.HttpSource"
 const val KEI_SOURCE = "keiyoushi.source.KeiSource"
-const val SMANGA = "eu.kanade.tachiyomi.source.model.SManga"
-const val SCHAPTER = "eu.kanade.tachiyomi.source.model.SChapter"
+val SMANGA_FQNS = setOf("eu.kanade.tachiyomi.source.model.SManga", "keiyoushi.source.model.SManga")
+val SCHAPTER_FQNS = setOf("eu.kanade.tachiyomi.source.model.SChapter", "keiyoushi.source.model.SChapter")
 const val OKHTTP_INTERCEPTOR = "okhttp3.Interceptor"
+
+/**
+ * The arguments of an `SManga(...)`/`SChapter(...)` constructor call, by the field each one sets.
+ *
+ * Read from the Kotlin PSI: UAST lowers an argument like `t ?: ""` into temporary declarations without source.
+ */
+fun modelConstructorArguments(call: UCallExpression, constructor: PsiMethod): Map<String, KtExpression> {
+    val owner = constructor.containingClass?.qualifiedName
+    if (owner !in SMANGA_FQNS && owner !in SCHAPTER_FQNS) return emptyMap()
+    val arguments = (call.sourcePsi as? KtCallElement)?.valueArguments ?: return emptyMap()
+    val parameters = constructor.parameterList.parameters
+    return arguments.withIndex().mapNotNull { (index, argument) ->
+        val field = argument.getArgumentName()?.asName?.identifier ?: parameters.getOrNull(index)?.name ?: return@mapNotNull null
+        argument.getArgumentExpression()?.let { field to it }
+    }.toMap()
+}
+
+/**
+ * The `SManga`/`SChapter` field [this] refers to (`url`, `manga.url`, the lib's `setUrl`), as its class's qualified
+ * name and the field name, or null when it isn't one.
+ *
+ * A property declared in a constructor resolves to that constructor's parameter when its class is source in the same
+ * module (as in the lint tests), and to its accessors when it is compiled.
+ */
+fun UExpression.modelField(): Pair<String, String>? {
+    val (owner, name) = when (val resolved = tryResolve()) {
+        is PsiMember -> resolved.containingClass?.qualifiedName to resolved.name
+        is PsiParameter -> (resolved.declarationScope as? PsiMethod)?.takeIf { it.isConstructor }?.containingClass?.qualifiedName to resolved.name
+        else -> return null
+    }
+    if (owner == null || name == null || (owner !in SMANGA_FQNS && owner !in SCHAPTER_FQNS)) return null
+    return owner to name.replace(ACCESSOR_PREFIX, "").replaceFirstChar { it.lowercase() }
+}
+
+private val ACCESSOR_PREFIX = Regex("""^(get|set)(?=[A-Z])""")
 
 inline fun <reified T : Detector> issue(
     id: String,

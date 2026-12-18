@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.es.aquellosquetraducen
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
@@ -14,76 +14,47 @@ private val driveIdRegex = Regex("""[-\w]{25,}""")
 fun driveImageUrl(id: String) = "https://lh3.googleusercontent.com/d/$id=s0"
 
 @Serializable
-class WorksDto(
-    val documents: List<WorkDto> = emptyList(),
-    val nextPageToken: String? = null,
-)
-
-@Serializable
 class WorkDto(
-    private val name: String,
-    private val fields: WorkFieldsDto,
+    val titulo: String,
+    private val sinopsis: String?,
+    @SerialName("portadaURL") private val portadaUrl: String?,
+    val tipo: String?,
+    val estado: String?,
+    private val generos: List<String?>?,
+    private val likes: Long?,
+    private val dislikes: Long?,
+    private val visitas: Long?,
+    val driveFolderId: String?,
 ) {
-    val id get() = name.substringAfterLast('/')
-    val title get() = fields.titulo.stringValue
-    val type get() = fields.tipo?.stringValue
-    val status get() = fields.estado?.stringValue
-    val genres get() = fields.generos?.arrayValue?.values.orEmpty().map { it.stringValue }
-    val likes get() = fields.likes?.integerValue?.toLong() ?: 0L
-    val folderId get() = fields.driveFolderId?.stringValue
-    val isNovel get() = type == "Novela"
+    val genres get() = generos.orEmpty().filterNotNull()
+    val likeCount get() = likes ?: 0L
+    val isNovel get() = tipo == "Novela"
 
-    fun toSManga() = SManga.create().apply {
+    fun toSManga(id: String) = SManga.create().apply {
         url = "/obra.html?id=$id"
-        title = this@WorkDto.title
+        title = titulo
         // The site keeps either a Drive file ID or a Drive link
-        thumbnail_url = fields.portadaUrl?.stringValue?.let { cover ->
+        thumbnailUrl = portadaUrl?.let { cover ->
             driveIdRegex.find(cover)?.let { driveImageUrl(it.value) } ?: cover
         }
         description = MarkdownDescription.Builder()
             .info(
-                fields.likes?.let { "👍 ${it.integerValue}" },
-                fields.dislikes?.let { "👎 ${it.integerValue}" },
-                fields.visitas?.let { "${it.integerValue} visitas" },
+                likes?.let { "👍 $it" },
+                dislikes?.let { "👎 $it" },
+                visitas?.let { "$it visitas" },
             )
-            .description(fields.sinopsis?.stringValue)
+            .description(sinopsis)
             .build()
-        genre = (listOfNotNull(type) + genres).joinToString().ifEmpty { null }
-        status = when (this@WorkDto.status) {
-            "emision" -> SManga.ONGOING
-            "pausa" -> SManga.ON_HIATUS
-            "finalizado" -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+        genres = (listOfNotNull(tipo) + this@WorkDto.genres)
+        status = when (estado) {
+            "emision" -> SManga.Status.ONGOING
+            "pausa" -> SManga.Status.ON_HIATUS
+            "finalizado" -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
         initialized = true
     }
 }
-
-@Serializable
-class WorkFieldsDto(
-    val titulo: StringValueDto,
-    val sinopsis: StringValueDto? = null,
-    @SerialName("portadaURL") val portadaUrl: StringValueDto? = null,
-    val tipo: StringValueDto? = null,
-    val estado: StringValueDto? = null,
-    val generos: ArrayValueDto? = null,
-    val likes: IntegerValueDto? = null,
-    val dislikes: IntegerValueDto? = null,
-    val visitas: IntegerValueDto? = null,
-    val driveFolderId: StringValueDto? = null,
-)
-
-@Serializable
-class StringValueDto(val stringValue: String)
-
-@Serializable
-class IntegerValueDto(val integerValue: String)
-
-@Serializable
-class ArrayValueDto(val arrayValue: ValuesDto)
-
-@Serializable
-class ValuesDto(val values: List<StringValueDto> = emptyList())
 
 @Serializable
 class FilesDto(val files: List<FileDto>)
@@ -92,11 +63,11 @@ class FilesDto(val files: List<FileDto>)
 class FileDto(
     val id: String,
     val name: String,
-    private val createdTime: String? = null,
+    private val createdTime: String?,
 ) {
     fun toSChapter(workId: String) = SChapter.create().apply {
         url = "/lector.html?obra=$workId&cap=$id"
         name = "Capítulo ${this@FileDto.name}"
-        date_upload = Instant.tryParse(createdTime)
+        dateUpload = Instant.tryParse(createdTime)
     }
 }

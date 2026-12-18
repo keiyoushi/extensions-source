@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.th.dongmanga
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -25,7 +25,7 @@ class Series(
     fun toSManga() = SManga.create().apply {
         url = fid.toString()
         title = name
-        thumbnail_url = cover
+        thumbnailUrl = cover
     }
 }
 

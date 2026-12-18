@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.tr.monomanga
 
-import eu.kanade.tachiyomi.source.model.SChapter
+import keiyoushi.source.model.SChapter
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -47,13 +47,13 @@ class ChapterDto(
     fun toSChapter(mangaSlug: String) = SChapter.create().apply {
         url = "/manga/$mangaSlug/$slug"
         // Many chapters only carry a story title ("Son Söz") without the number
-        name = if (chapterNumber == null || title.startsWith("Bölüm", ignoreCase = true)) {
+        name = if (this@ChapterDto.chapterNumber == null || title.startsWith("Bölüm", ignoreCase = true)) {
             title
         } else {
-            "Bölüm ${chapterNumber.toString().removeSuffix(".0")}" + title.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()
+            "Bölüm ${this@ChapterDto.chapterNumber.toString().removeSuffix(".0")}" + title.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()
         }
-        chapter_number = chapterNumber ?: -1f
-        date_upload = Instant.tryParse(uploadDate)
+        chapterNumber = this@ChapterDto.chapterNumber ?: -1f
+        dateUpload = Instant.tryParse(uploadDate)
     }
 }
 

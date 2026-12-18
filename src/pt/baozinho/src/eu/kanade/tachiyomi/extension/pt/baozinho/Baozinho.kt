@@ -8,16 +8,16 @@ import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.getTurnstileToken
@@ -71,9 +71,9 @@ abstract class Baozinho :
 
     override fun getChapterUrl(chapter: SChapter) = "$baseUrl/obras/${chapter.url}"
 
-    override suspend fun getPopularManga(page: Int) = fetchWorks(worksUrl(apiUrl, page, POPULAR))
+    override suspend fun getPopularMangaList(page: Int) = fetchWorks(worksUrl(apiUrl, page, POPULAR))
 
-    override suspend fun getLatestUpdates(page: Int) = fetchWorks(worksUrl(apiUrl, page, "atualizadas"))
+    override suspend fun getLatestMangaList(page: Int) = fetchWorks(worksUrl(apiUrl, page, "atualizadas"))
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val url = worksUrl(
@@ -114,23 +114,19 @@ abstract class Baozinho :
 
     private suspend fun fetchWork(slug: String) = client.get("$apiUrl/obras/slug/$slug", Fetch.XHR).parseAs<WorkDto>()
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val knownId = manga.memo["id"]?.stringOrNull?.toIntOrNull()
-        if (knownId == null) {
-            // Entries saved by older versions have no id in memo yet.
-            val work = fetchWork(manga.url)
-            return SMangaUpdate(work.toSManga(), if (fetchChapters) fetchChapterList(work.id, manga.url) else chapters)
-        }
-        return coroutineScope {
-            val details = if (needsDetails(fetchDetails, knownId)) async { fetchWork(manga.url).toSManga() } else null
-            val newChapters = if (fetchChapters) fetchChapterList(knownId, manga.url) else chapters
-            SMangaUpdate(details?.await() ?: manga, newChapters)
-        }
+        // Entries saved by older versions have no id in memo yet.
+        val work = if (knownId == null) fetchWork(manga.url) else null
+        return SMangaUpdate(
+            manga = { work?.toSManga() ?: if (fetchDetails) fetchWork(manga.url).toSManga() else manga },
+            chapters = { if (fetchChapters) fetchChapterList(knownId ?: work!!.id, manga.url) else chapters },
+        )
     }
 
     private suspend fun fetchChapterList(workId: Int, slug: String): List<SChapter> = coroutineScope {

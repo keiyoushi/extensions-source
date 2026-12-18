@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.extension.en.towerofgodmangaonline
 
 import eu.kanade.tachiyomi.multisrc.mangacatalog.MangaCatalog
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
@@ -18,7 +18,7 @@ abstract class TowerOfGodMangaOnline : MangaCatalog() {
     override fun mangaDetailsParse(document: Document): SManga = SManga.create().apply {
         url = baseUrl
         title = "Tower of God"
-        thumbnail_url = document.selectFirst("meta[property='og:image']")?.attr("content")
+        thumbnailUrl = document.selectFirst("meta[property='og:image']")?.attr("content")
         description = document.selectFirst("meta[property='og:description']")?.attr("content")
     }
 
@@ -28,7 +28,7 @@ abstract class TowerOfGodMangaOnline : MangaCatalog() {
         val href = element.attr("abs:href")
         val chapterNum = Regex("chapter-(\\d+)").find(href)?.groupValues?.get(1) ?: "0"
         name = "Chapter $chapterNum"
-        chapter_number = chapterNum.toFloatOrNull() ?: 0f
+        chapterNumber = chapterNum.toFloatOrNull() ?: 0f
         url = href
     }
 
