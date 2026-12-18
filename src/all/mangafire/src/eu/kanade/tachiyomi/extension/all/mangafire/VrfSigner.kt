@@ -12,6 +12,7 @@ import keiyoushi.utils.inflate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebViewBlocking
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -22,7 +23,10 @@ import kotlin.time.Duration.Companion.minutes
 class VrfSigner(private val client: () -> OkHttpClient) {
 
     @Serializable
-    private class Keys(val prefix: String, val sign: String, val data: String)
+    private class Keys(val prefix: String, val sign: String, val data: String) {
+        @Transient
+        val readAt = Clock.System.now()
+    }
 
     fun interceptor(): Interceptor = Interceptor { chain ->
         val request = chain.request()
@@ -46,8 +50,8 @@ class VrfSigner(private val client: () -> OkHttpClient) {
                 .build(),
         )
         if (response.code == 403) {
-            // The site may have changed its keys: the next request reads them again
-            synchronized(Companion) { siteKeys = null }
+            // The site may have changed its keys: the next request reads them again, at most once every 10 minutes
+            synchronized(Companion) { siteKeys = siteKeys?.takeIf { Clock.System.now() - it.readAt < 10.minutes } }
         }
         if (response.header("x-enc") != "1") {
             return@Interceptor response
