@@ -18,12 +18,15 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferences
+import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -142,13 +145,15 @@ abstract class MangaFire :
     private suspend fun fetchMangaDetails(hid: String): SManga = client.get("$baseUrl/api/v2/titles/$hid", Fetch.XHR).parseAs<MangaDetailsResponse>().data.toSManga()
 
     private suspend fun fetchChapters(hid: String, mangaUrl: String): List<SChapter> {
+        val memo = buildJsonObject { put(MEMO_MANGA_URL, mangaUrl) }
+
         if (showAsVolumes) {
             val volumes = fetchAllPages("$baseUrl/api/v2/titles/$hid/volumes") { it.parseAs<ApiResponse<VolumeDto>>() }
-            if (volumes.isNotEmpty()) return volumes.map { it.toSChapter(mangaUrl) }
+            if (volumes.isNotEmpty()) return volumes.map { it.toSChapter(memo) }
         }
 
         val chapters = fetchAllPages("$baseUrl/api/v2/titles/$hid/chapters") { it.parseAs<ApiResponse<ChapterDto>>() }
-            .map { it.toSChapter(mangaUrl) }
+            .map { it.toSChapter(memo) }
 
         if (!mergeChapters) return chapters
 
@@ -177,6 +182,12 @@ abstract class MangaFire :
         first.data + rest.awaitAll().flatten()
     }
 
+    override fun getChapterUrl(chapter: SChapter): String {
+        val mangaUrl = chapter.memo.getStringOrNull(MEMO_MANGA_URL) ?: error("Refresh manga")
+        val path = if (chapter.url.startsWith(VOLUME_PREFIX)) chapter.url else "chapter/${chapter.url}"
+        return "$baseUrl$mangaUrl/$path"
+    }
+
     override val supportsRelatedMangas = true
 
     override val supportRelatedMangasBySearch = true
@@ -192,14 +203,16 @@ abstract class MangaFire :
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val segments = getChapterUrl(chapter).toHttpUrl().pathSegments
-        val endpoint = when (segments.getOrNull(segments.size - 2)) {
-            "chapter" -> "chapters"
-            "volume" -> "volumes"
-            else -> error("Refresh manga")
+        // Older versions saved the chapter's web path
+        if (chapter.url.startsWith("/")) error("Refresh manga")
+
+        val endpoint = if (chapter.url.startsWith(VOLUME_PREFIX)) {
+            "volumes/${chapter.url.removePrefix(VOLUME_PREFIX)}"
+        } else {
+            "chapters/${chapter.url}"
         }
 
-        val data = client.get("$baseUrl/api/v2/$endpoint/${segments.last()}", Fetch.XHR).parseAs<PagesResponse>()
+        val data = client.get("$baseUrl/api/v2/$endpoint", Fetch.XHR).parseAs<PagesResponse>()
         return data.data.pages.items.mapIndexed { index, page ->
             Page(index, imageUrl = page.url)
         }
@@ -313,6 +326,10 @@ abstract class MangaFire :
     }
 
     companion object {
+        // Volume ids have the same form as chapter ids, so the prefix keeps the two apart
+        const val VOLUME_PREFIX = "volume/"
+        private const val MEMO_MANGA_URL = "manga_url"
+
         private const val CONTENT_RATING_PREF = "pref_content_rating"
         private const val PREF_SHOW_AS_VOLUMES = "show_as_volumes"
         private const val PREF_MERGE_CHAPTERS = "merge_chapters"

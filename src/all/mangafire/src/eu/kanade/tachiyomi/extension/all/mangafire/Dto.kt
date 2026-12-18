@@ -5,6 +5,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.utils.MarkdownDescription
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.jsoup.Jsoup
 
@@ -139,12 +140,13 @@ class VolumeDto(
     private val number: Float,
     private val name: String?,
 ) {
-    fun toSChapter(mangaUrl: String): SChapter {
+    fun toSChapter(memo: JsonObject): SChapter {
         val numberText = number.toString().removeSuffix(".0")
         return SChapter(
-            url = "$mangaUrl/volume/$id",
+            url = MangaFire.VOLUME_PREFIX + id,
             name = if (name.isNullOrBlank()) "Vol. $numberText" else "Vol. $numberText - $name",
             chapterNumber = number,
+            memo = memo,
         )
     }
 }
@@ -157,14 +159,15 @@ class ChapterDto(
     @SerialName("created_at") private val createdAt: Long?,
     private val type: String?,
 ) {
-    fun toSChapter(mangaUrl: String): SChapter {
+    fun toSChapter(memo: JsonObject): SChapter {
         val numberText = number.toString().removeSuffix(".0")
         return SChapter(
-            url = "$mangaUrl/chapter/$id",
+            url = id,
             name = if (name.isNullOrBlank()) "Ch. $numberText" else "Ch. $numberText - $name",
             chapterNumber = number,
             scanlators = listOfNotNull(type),
             dateUpload = createdAt?.let { it * 1000 } ?: 0L,
+            memo = memo,
         )
     }
 }
