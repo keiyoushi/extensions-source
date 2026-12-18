@@ -73,7 +73,7 @@ abstract class Submanhwa : KeiSource() {
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.pathSegments.count(String::isNotBlank) < 2) return null
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-        return parseDetails(document, url.encodedPath)
+        return parseDetails(document, url.encodedPath).apply { initialized = true }
     }
 
     override suspend fun getSearchMangaList(
@@ -143,6 +143,13 @@ abstract class Submanhwa : KeiSource() {
             author = meta?.select("dt:contains(Autor(es)) + dd a")?.joinToString { it.text() },
             artist = meta?.select("dt:contains(Artist(s)) + dd a")?.joinToString { it.text() },
             genres = info?.select(".sr-badge.type, .sr-cat, .sr-tag")?.map { it.text() }.orEmpty(),
+            contentRating = info?.selectFirst(".sr-badge.type")?.text()?.let {
+                when {
+                    "🔞" in it -> SManga.ContentRating.Adults
+                    "+15" in it -> SManga.ContentRating.Teen
+                    else -> null
+                }
+            },
         )
     }
 
