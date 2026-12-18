@@ -4,6 +4,7 @@ import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -35,7 +36,6 @@ import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 
 @Source
@@ -144,7 +144,7 @@ abstract class Toonkotsu :
     private val redirectClient by lazy { client.newBuilder().followRedirects(false).build() }
 
     private suspend fun resolveOldId(path: String): String = redirectClient.head("$baseUrl$path", ensureSuccess = false).use { response ->
-        if (!response.isSuccessful && !response.isRedirect) throw IOException("HTTP error ${response.code}")
+        if (!response.isSuccessful && !response.isRedirect) throw HttpException(response.code)
         val segments = response.header("Location")?.let(response.request.url::resolve)?.pathSegments.orEmpty()
         segments.getOrNull(1)?.takeIf { segments.first() == "manga" } ?: throw Exception("This title is no longer on the site, migrate it")
     }
