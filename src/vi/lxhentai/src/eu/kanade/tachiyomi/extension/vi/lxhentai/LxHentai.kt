@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.DEFAULT_CACHE_CONTROL
 import keiyoushi.network.Fetch
+import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
@@ -28,6 +29,8 @@ import keiyoushi.utils.toJsonRequestBody
 import keiyoushi.utils.xor
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -224,10 +227,10 @@ abstract class LxHentai : KeiSource() {
                 val imageUrls = fetchImageManifest(chapterUrl, component, csrfToken, actionToken, viewer.mfKey)
                 if (imageUrls.isEmpty()) return@repeat
 
-                val pageMetadata = encodePageMetadata(chapterUrl, actionToken)
+                val pageUrl = "$chapterUrl#$actionToken"
 
                 return imageUrls.mapIndexed { index: Int, imageUrl: String ->
-                    Page(index, url = pageMetadata, imageUrl = imageUrl)
+                    Page(index, url = pageUrl, imageUrl = imageUrl)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -305,15 +308,16 @@ abstract class LxHentai : KeiSource() {
         if (secondQuote < 0 || secondQuote >= end) return null
         if (secondQuote - firstQuote - 1 > 512) return null
 
-        val hex = StringBuilder(end - start)
-        for (i in start until end) {
-            when (text[i]) {
-                in '0'..'9', in 'a'..'f', in 'A'..'F' -> hex.append(text[i])
-                '"', ',', ' ', '\t', '\n', '\r' -> Unit
-                else -> return null
+        val hex = buildString(end - start) {
+            for (i in start until end) {
+                when (text[i]) {
+                    in '0'..'9', in 'a'..'f', in 'A'..'F' -> append(text[i])
+                    '"', ',', ' ', '\t', '\n', '\r' -> Unit
+                    else -> return null
+                }
             }
         }
-        return hex.toString().takeIf { it.length >= 66 }
+        return hex.takeIf { it.length >= 66 }
     }
 
     private fun decodeHexPayload(hex: String): String? {
@@ -327,11 +331,11 @@ abstract class LxHentai : KeiSource() {
         for (i in out.indices) {
             out[i] = (bytes[i + 32].toInt() xor bytes[i % 32].toInt()).toByte()
         }
-        return String(out, Charsets.UTF_8).takeIf { it.isNotBlank() }
+        return out.decodeToString().takeIf { it.isNotBlank() }
     }
 
     private fun xorB64Decode(payload: String, key: String): String? = try {
-        String(Base64.decode(payload, Base64.DEFAULT).xor(key.toByteArray(Charsets.UTF_8)), Charsets.UTF_8)
+        Base64.decode(payload, Base64.DEFAULT).xor(key.encodeToByteArray()).decodeToString()
     } catch (_: Exception) {
         null
     }
@@ -351,7 +355,6 @@ abstract class LxHentai : KeiSource() {
             .set("Accept", "application/json")
             .set("Content-Type", "application/json")
             .set("X-CSRF-TOKEN", csrfToken)
-            .set("Referer", chapterUrl.toHttpUrlOrNull()?.toString() ?: chapterUrl)
             .set("Origin", baseUrl)
             .build()
 
@@ -362,19 +365,19 @@ abstract class LxHentai : KeiSource() {
             }
         }
 
-        fun TokenResponse.actionToken(): String? {
-            action_token?.takeIf { it.isNotEmpty() }?.let { return it }
+        fun TokenResponse.resolveActionToken(): String? {
+            actionToken?.takeIf { it.isNotEmpty() }?.let { return it }
             val encrypted = e ?: return null
             return xorB64Decode(encrypted, viewer.mfKey)
                 ?.parseAs<EncryptedToken>()
                 ?.at
         }
 
-        val getResponse = client.get(tokenUrl, tokenHeaders, Fetch.XHR, ensureSuccess = false)
+        val getResponse = client.get(tokenUrl, tokenHeaders, Fetch.XHR.from(chapterUrl), ensureSuccess = false)
         if (getResponse.isSuccessful) {
             val data = getResponse.parseAs<TokenResponse>()
-            if (!data.is_bot) {
-                data.actionToken()?.let { return it }
+            if (!data.isBot) {
+                data.resolveActionToken()?.let { return it }
             }
         } else {
             getResponse.close()
@@ -391,11 +394,11 @@ abstract class LxHentai : KeiSource() {
             )
 
             val payload = TurnstilePayload(turnstileResponse = turnstileToken).toJsonRequestBody()
-            val postResponse = client.post(tokenUrl, tokenHeaders, Fetch.XHR, payload, ensureSuccess = false)
+            val postResponse = client.post(tokenUrl, tokenHeaders, Fetch.XHR.from(chapterUrl), payload, ensureSuccess = false)
             if (postResponse.isSuccessful) {
                 val data = postResponse.parseAs<TokenResponse>()
-                if (!data.is_bot) {
-                    data.actionToken()?.let { return it }
+                if (!data.isBot) {
+                    data.resolveActionToken()?.let { return it }
                 }
             } else {
                 postResponse.close()
@@ -406,64 +409,83 @@ abstract class LxHentai : KeiSource() {
     }
 
     private suspend fun fetchImageManifest(chapterUrl: String, component: LivewireInitialData, csrfToken: String, actionToken: String, mfKey: String): List<String> {
-        val message = LivewireMessage(
-            fingerprint = component.fingerprint,
-            serverMemo = component.serverMemo,
-            updates = listOf(
-                LivewireUpdate(
-                    type = "fireEvent",
-                    payload = LivewireUpdatePayload(
-                        id = (1..7).map { "abcdefghijklmnopqrstuvwxyz0123456789".random() }.joinToString(""),
-                        event = "lxViewerImagesUnlock",
-                        params = listOf(actionToken),
-                    ),
-                ),
-            ),
-        )
-
         val manifestHeaders = headersBuilder()
             .set("Accept", "text/html, application/xhtml+xml")
             .set("Content-Type", "application/json")
             .set("X-Livewire", "true")
             .set("X-CSRF-TOKEN", csrfToken)
-            .set("Referer", chapterUrl.toHttpUrlOrNull()?.toString() ?: chapterUrl)
             .set("Origin", baseUrl)
             .build()
 
-        val response = client.post(
-            "$baseUrl/livewire/message/chapter-viewer-images",
-            manifestHeaders,
-            Fetch.XHR,
-            message.toJsonRequestBody(),
-        )
+        val imageUrls = mutableListOf<String>()
+        var cursor: String? = null
+        repeat(20) {
+            val message = LivewireMessage(
+                fingerprint = component.fingerprint,
+                serverMemo = component.serverMemo,
+                updates = listOf(
+                    LivewireUpdate(
+                        type = "fireEvent",
+                        payload = LivewireUpdatePayload(
+                            id = (1..7).map { "abcdefghijklmnopqrstuvwxyz0123456789".random() }.joinToString(""),
+                            event = "lxViewerImagesUnlock",
+                            params = listOf(
+                                JsonPrimitive(actionToken),
+                                cursor?.let { JsonPrimitive(it) } ?: JsonNull,
+                                JsonPrimitive("v2"),
+                            ),
+                        ),
+                    ),
+                ),
+            )
 
-        val manifest = response.parseAs<LivewireResponse>()
-            .effects
-            ?.dispatches
-            ?.firstOrNull { it.event == "lx:srcs" }
-            ?.data
-            ?.data
-            ?.let { xorB64Decode(it, mfKey) }
-            ?.parseAs<ImageManifest>()
-            ?: return emptyList()
+            val response = client.post(
+                "$baseUrl/livewire/message/chapter-viewer-images",
+                manifestHeaders,
+                Fetch.XHR.from(chapterUrl),
+                message.toJsonRequestBody(),
+            )
 
-        return manifest.u.filterIndexed { index, _ -> (manifest.f.getOrNull(index) ?: 0) and 1 == 0 }
+            val dispatch = response.parseAs<LivewireResponse>()
+                .effects
+                ?.dispatches
+                ?.firstOrNull { it.event == "lx:srcs" }
+                ?: return imageUrls
+
+            val manifest = dispatch.data
+                ?.data
+                ?.let { xorB64Decode(it, mfKey) }
+                ?.parseAs<ImageManifest>()
+                ?: return imageUrls
+
+            val chunk = manifest.u.take(manifest.k ?: manifest.u.size)
+            if (manifest.m != 1) imageUrls.clear()
+
+            chunk.forEachIndexed { index, url ->
+                if ((manifest.f.getOrNull(index) ?: 0) and 1 == 0) imageUrls += url
+            }
+
+            cursor = manifest.n?.takeIf { it.isNotEmpty() } ?: return imageUrls
+        }
+
+        return imageUrls
     }
 
     override fun getImageRequest(page: Page): Request {
-        val (chapterUrl, actionToken) = decodePageMetadata(page.url)
         val imageUrl = page.imageUrl ?: throw Exception("Không tìm thấy URL ảnh")
+        val chapterUrl = page.url.substringBefore('#')
+        val actionToken = page.url.substringAfter('#', "")
         return Request.Builder()
             .url(imageUrl)
-            .headers(imageHeaders(chapterUrl, actionToken))
+            .headers(imageHeaders(actionToken))
+            .fetch(Fetch.IMAGE.from(chapterUrl))
             .cacheControl(DEFAULT_CACHE_CONTROL)
             .build()
     }
 
-    private fun imageHeaders(chapterUrl: String, actionToken: String) = super.headersBuilder()
-        .add("Referer", "$baseUrl/")
-        .add("Origin", baseUrl)
-        .add("Token", actionToken.ifEmpty { "x" })
+    private fun imageHeaders(actionToken: String) = super.headersBuilder()
+        .set("Origin", baseUrl)
+        .set("Token", actionToken.ifEmpty { "x" })
         .build()
 
     // ============================== Filters ===============================
@@ -493,19 +515,6 @@ abstract class LxHentai : KeiSource() {
         val rawUrl = backgroundUrlRegex.find(styleValue)?.groupValues?.get(1) ?: return null
         return rawUrl.toHttpUrlOrNull()?.toString()
             ?: "$baseUrl${rawUrl.takeIf { it.startsWith("/") } ?: "/$rawUrl"}"
-    }
-
-    private fun encodePageMetadata(chapterUrl: String, actionToken: String): String = "$chapterUrl\n$actionToken"
-
-    private fun decodePageMetadata(rawMetadata: String): Pair<String, String> {
-        val separatorIndex = rawMetadata.lastIndexOf('\n')
-        if (separatorIndex < 0) {
-            return rawMetadata to ""
-        }
-
-        val chapterUrl = rawMetadata.substring(0, separatorIndex)
-        val actionToken = rawMetadata.substring(separatorIndex + 1)
-        return chapterUrl to actionToken
     }
 
     private var cachedActionTokenSiteKey: String? = null
