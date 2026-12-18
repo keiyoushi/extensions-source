@@ -14,4 +14,10 @@ keiyoushi {
         baseUrl = "https://blossom-scans.fr"
         lang = "fr"
     }
+
+    deeplink {
+        host("blossom-scans.fr")
+        host("www.blossom-scans.fr")
+        path("/serie/..*")
+    }
 }

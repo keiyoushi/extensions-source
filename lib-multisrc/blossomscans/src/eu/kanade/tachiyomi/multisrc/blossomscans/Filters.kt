@@ -6,15 +6,18 @@ open class UriPartFilter(displayName: String, private val vals: Array<Pair<Strin
     fun toUriPart() = vals[state].second
 }
 
-class SortFilter :
+class SortFilter(siteName: String) :
     UriPartFilter(
         "Trier par",
         arrayOf(
             "Popularité" to "popularity",
-            "Récents" to "recents",
+            "Favoris" to "favorites",
+            "Récents" to "recent",
             "Nouvelles séries" to "new",
             "A - Z" to "alphabetical",
-            "🌸 Blossom" to "blossom",
+            // The site's own series: the value stays "blossom" on every site of the theme
+            "🌸 $siteName" to "blossom",
+            "👑 VIP" to "premium",
         ),
     )
 

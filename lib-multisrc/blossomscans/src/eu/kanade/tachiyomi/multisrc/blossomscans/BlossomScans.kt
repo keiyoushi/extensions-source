@@ -14,8 +14,10 @@ import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.getBooleanOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.getString
+import keiyoushi.utils.getStringOrNull
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -46,7 +48,7 @@ abstract class BlossomScans :
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = seriesPage(page, sort = "popularity")
 
-    override suspend fun getLatestMangaList(page: Int): MangasPage = seriesPage(page, sort = "recents")
+    override suspend fun getLatestMangaList(page: Int): MangasPage = seriesPage(page, sort = "recent")
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sort = filters.firstInstanceOrNull<SortFilter>()?.toUriPart() ?: "popularity"
@@ -83,15 +85,14 @@ abstract class BlossomScans :
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
-        if (url.host != baseUrl.toHttpUrl().host) {
+        if (url.host.removePrefix("www.") != baseUrl.toHttpUrl().host) {
             return null
         }
         if (url.pathSegments.getOrNull(0)?.lowercase() != "serie") {
             return null
         }
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
-        val manga = SManga.create().apply { this.url = slug }
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false)
+        return getMangaUpdate(SManga(url = slug, title = ""), emptyList(), fetchDetails = true, fetchChapters = false)
             .manga()
             .apply { this.url = slug }
     }
@@ -106,16 +107,27 @@ abstract class BlossomScans :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val details = client.get("$baseUrl/api/series/${manga.url}", Fetch.XHR).parseAs<SeriesDetailsDto>()
+        val details = fetchSeries(manga.url)
         return SMangaUpdate(
             details.toSManga(baseUrl),
-            details.chapters.filterNot { it.isLocked && hidePremium }.map { it.toSChapter(details.slug) },
+            details.chapters.filterNot { it.isLocked && hidePremium }.map { it.toSChapter(details.slug, details.scanlators) },
         )
     }
 
+    override val supportsRelatedMangas = true
+
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
+        val id = manga.memo.getStringOrNull("id") ?: fetchSeries(manga.url).id
+        return client.get("$baseUrl/api/recommendations?seriesId=$id&limit=$RELATED_LIMIT", Fetch.XHR)
+            .parseAs<List<SeriesDto>>()
+            .map { it.toSManga(baseUrl) }
+    }
+
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val slug = chapter.memo.getString("mangaSlug")
-        val details = client.get("$baseUrl/api/series/$slug", Fetch.XHR).parseAs<SeriesDetailsDto>()
+        if (chapter.memo.getBooleanOrNull("locked") == true) {
+            return emptyList()
+        }
+        val details = fetchSeries(chapter.memo.getString("mangaSlug"))
         val entry = details.chapters.firstOrNull { it.chapterId == chapter.url } ?: return emptyList()
         return entry.pageUrls(baseUrl).mapIndexed { index, imageUrl ->
             Page(index, url = getChapterUrl(chapter), imageUrl = imageUrl)
@@ -130,7 +142,7 @@ abstract class BlossomScans :
         val genres = data?.parseAs<List<String>>().orEmpty()
         return FilterList(
             buildList {
-                add(SortFilter())
+                add(SortFilter(name))
                 add(StatusFilter())
                 if (genres.isNotEmpty()) {
                     add(GenreFilter(genres))
@@ -139,8 +151,11 @@ abstract class BlossomScans :
         )
     }
 
+    private suspend fun fetchSeries(slug: String): SeriesDetailsDto = client.get("$baseUrl/api/series/$slug", Fetch.XHR).parseAs()
+
     companion object {
         private const val PREF_HIDE_PREMIUM = "pref_hide_premium"
         private const val PAGE_SIZE = 36
+        private const val RELATED_LIMIT = 12
     }
 }
