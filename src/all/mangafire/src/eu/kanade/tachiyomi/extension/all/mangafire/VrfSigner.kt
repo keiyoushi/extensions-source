@@ -45,6 +45,10 @@ class VrfSigner(private val client: () -> OkHttpClient) {
                 .url(url.newBuilder().addQueryParameter("vrf", vrf).build())
                 .build(),
         )
+        if (response.code == 403) {
+            // The site may have changed its keys: the next request reads them again
+            synchronized(Companion) { siteKeys = null }
+        }
         if (response.header("x-enc") != "1") {
             return@Interceptor response
         }
@@ -91,7 +95,7 @@ class VrfSigner(private val client: () -> OkHttpClient) {
     """
 
     companion object {
-        // Read once, for the sources of every language
+        // Shared by the sources of every language
         private var siteKeys: Keys? = null
 
         private val SCRIPT_REGEX = Regex("""https:[^"]+/polyfill-[^"]+\.js""")
