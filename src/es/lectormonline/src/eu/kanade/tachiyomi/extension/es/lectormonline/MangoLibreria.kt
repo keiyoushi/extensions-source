@@ -10,260 +10,109 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
-import keiyoushi.utils.asJsoup
-import keiyoushi.utils.getArrayOrNull
-import keiyoushi.utils.getIntOrNull
-import keiyoushi.utils.getObjectOrNull
-import keiyoushi.utils.getStringOrNull
+import keiyoushi.utils.firstInstance
+import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
-import keiyoushi.utils.stringOrNull
-import keiyoushi.utils.tryParse
+import keiyoushi.utils.toJsonElement
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
-import okhttp3.Response
-import java.io.IOException
-import java.net.URLDecoder
-import java.util.concurrent.TimeUnit
-import kotlin.time.Instant
 
 @Source
 abstract class MangoLibreria : KeiSource() {
 
-    override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .addInterceptor { chain ->
-            val request = chain.request()
-            // The image CDN blocks requests without a browser Sec-Fetch header and
-            // serves a placeholder when a Referer is present, so both are fixed here.
-            val newRequest = if (request.url.host != baseUrl.toHttpUrl().host) {
-                request.newBuilder()
-                    .removeHeader("Referer")
-                    .header("Sec-Fetch-Dest", "image")
-                    .build()
-            } else {
-                request
+    override suspend fun getPopularMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.POPULAR)))
+
+    override suspend fun getLatestMangaList(page: Int): MangasPage = getSearchMangaList(page, "", FilterList(SortFilter(SortFilter.LATEST)))
+
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
+        val sort = filters.firstInstance<SortFilter>()
+        val genres = filters.firstInstanceOrNull<GenreFilter>()?.state.orEmpty().filter { it.state }.map { it.name }
+        val url = dataUrl("$baseUrl/comics").newBuilder()
+            .addQueryParameter("page", page.toString())
+            .addQueryParameter("limit", "30")
+            .addQueryParameter("sort", sort.sort)
+            .apply {
+                if (!sort.isDesc) addQueryParameter("isDesc", "false")
+                if (query.isNotEmpty()) addQueryParameter("q", query)
+                if (genres.isNotEmpty()) addQueryParameter("genres", genres.joinToString(","))
             }
-            // Retry transient failures (e.g. stalled connections) before giving up.
-            var lastException: IOException? = null
-            repeat(MAX_RETRIES) { attempt ->
-                try {
-                    return@addInterceptor chain.proceed(newRequest)
-                } catch (e: IOException) {
-                    lastException = e
-                    if (attempt == MAX_RETRIES - 1) throw e
-                }
-            }
-            throw lastException!!
-        }
-
-    // ============================== Popular ==============================
-    // The list pages render card <img> tags without src (covers are set by JS
-    // during hydration), so covers are read from SvelteKit's data endpoint instead.
-    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get(dataJsonUrl(page, sort = "views"), Fetch.XHR).parseAsDataJson()
-
-    // ============================== Latest ===============================
-    override suspend fun getLatestMangaList(page: Int): MangasPage = client.get(dataJsonUrl(page), Fetch.XHR).parseAsDataJson()
-
-    // ============================== Search ===============================
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage = if (query.isBlank()) {
-        client.get(dataJsonUrl(page, sort = "views"), Fetch.XHR).parseAsDataJson()
-    } else {
-        client.get(dataJsonUrl(page, query = query), Fetch.XHR).parseAsDataJson()
+            .build()
+        val results = getData(url).parseAs<ComicsPageDto>().results
+        return MangasPage(results.comics.map { it.toSManga(baseUrl) }, results.hasNextPage())
     }
 
-    private fun dataJsonUrl(page: Int, sort: String? = null, query: String? = null) = "$baseUrl/comics/__data.json".toHttpUrl().newBuilder().apply {
-        addQueryParameter("x-sveltekit-invalidated", "01")
-        addQueryParameter("page", page.toString())
-        sort?.let { addQueryParameter("sort", it) }
-        query?.takeIf { it.isNotBlank() }?.let { addQueryParameter("q", it.trim()) }
-    }.build()
-
-    private fun Response.parseAsDataJson(): MangasPage {
-        val json = parseAs<JsonObject>()
-        val nodes = json.getArrayOrNull("nodes") ?: return MangasPage(emptyList(), false)
-        for (node in nodes) {
-            val data = (node as? JsonObject)?.getArrayOrNull("data") ?: continue
-            // data[0] is the request-params echo; the page payload is the object holding "comics".
-            val rootIndex = data.indexOfFirst { it is JsonObject && "comics" in it }
-            if (rootIndex == -1) continue
-            val root = resolveRef(data, rootIndex) as? JsonObject ?: continue
-            val comics = root.getArrayOrNull("comics") ?: continue
-            val page = root.getIntOrNull("page") ?: 1
-            val totalPages = root.getIntOrNull("totalPages") ?: page
-            val list = comics.mapNotNull { (it as? JsonObject)?.toSManga() }
-            return MangasPage(list, page < totalPages)
-        }
-        return MangasPage(emptyList(), false)
+    override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
+        if (url.host != baseUrl.toHttpUrl().host || url.pathSegments.getOrNull(0) != "comics") return null
+        val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
+        return getComicPage("$baseUrl/comics/$slug").comic.toSManga(baseUrl).apply { initialized = true }
     }
 
-    // SvelteKit serializes page data with devalue: a flat array where object
-    // values and array items are integer indexes pointing back into the array.
-    // The references are resolved manually here since the index graph can't be
-    // expressed as plain @Serializable field mappings. Resolved indexes are
-    // cached so shared references aren't rebuilt repeatedly.
-    private fun resolveRef(data: JsonArray, index: Int, depth: Int = 0, cache: MutableMap<Int, JsonElement> = mutableMapOf()): JsonElement {
-        if (depth > 50) return JsonNull
-        cache[index]?.let { return it }
-        val slot = data.getOrNull(index) ?: return JsonNull
-        val resolved = when (slot) {
-            is JsonObject -> buildJsonObject {
-                slot.forEach { (k, v) ->
-                    val ref = (v as? JsonPrimitive)?.intOrNull
-                    put(k, if (ref != null) resolveRef(data, ref, depth + 1, cache) else v)
-                }
-            }
-            is JsonArray -> buildJsonArray {
-                slot.forEach { v ->
-                    val ref = (v as? JsonPrimitive)?.intOrNull
-                    add(if (ref != null) resolveRef(data, ref, depth + 1, cache) else v)
-                }
-            }
-            else -> slot
-        }
-        cache[index] = resolved
-        return resolved
-    }
-
-    // Devalue encodes some values (e.g. dates) as ["Date", "..."] arrays
-    // instead of plain primitives; this reads either form as text.
-    private fun JsonElement?.asText(): String? = when (this) {
-        is JsonPrimitive -> contentOrNull
-        is JsonArray -> getOrNull(1)?.stringOrNull
-        else -> null
-    }
-
-    private fun JsonObject.toSManga(): SManga? {
-        val name = getStringOrNull("name")
-        val urlPath = getStringOrNull("urlPath")
-        if (name.isNullOrBlank() || urlPath.isNullOrBlank()) return null
-        return SManga.create().apply {
-            title = name
-            url = urlPath
-            // The data holds direct CDN URLs; the site's own image proxy is gone.
-            thumbnailUrl = getStringOrNull("urlCover") ?: getStringOrNull("coverImage")
-        }
-    }
-
-    // ====================== Details & Chapters ======================
     override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = SMangaUpdate(
-        manga = { if (fetchDetails) fetchMangaDetails(manga) else manga },
-        chapters = { if (fetchChapters) fetchChapterList(manga) else chapters },
+    ): SMangaUpdate {
+        val comic = getComicPage(getMangaUrl(manga)).comic
+        return SMangaUpdate(comic.toSManga(baseUrl), comic.toSChapterList())
+    }
+
+    override val supportsRelatedMangas get() = true
+
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = getComicPage(getMangaUrl(manga)).recommendations.map { it.toSManga(baseUrl) }
+
+    private suspend fun getComicPage(pageUrl: String): ComicPageDto = getData(dataUrl(pageUrl)).parseAs<ComicPageDto>()
+
+    override suspend fun getPageList(chapter: SChapter): List<Page> = getData(dataUrl(getChapterUrl(chapter))).parseAs<ChapterPageDto>().toPages(baseUrl)
+
+    override val supportsFilterFetching: Boolean get() = true
+
+    override suspend fun fetchFilterData(): JsonElement = getData(dataUrl("$baseUrl/comics")).parseAs<ComicsPageDto>().results.genres.toJsonElement()
+
+    override fun getFilterList(data: JsonElement?): FilterList = FilterList(
+        buildList {
+            add(SortFilter())
+            data?.parseAs<List<String>>()?.takeIf { it.isNotEmpty() }?.let { add(GenreFilter(it)) }
+        },
     )
 
-    private suspend fun fetchMangaDetails(manga: SManga): SManga {
-        val doc = client.get(baseUrl + manga.url, Fetch.DOCUMENT).asJsoup()
-        return SManga.create().apply {
-            url = manga.url
-            title = doc.selectFirst("h1")?.text().orEmpty()
-            thumbnailUrl = doc.selectFirst("div.relative.mx-auto img")?.attr("abs:src")?.let { url ->
-                // Rendered HTML still wraps covers in the site's (now dead) image proxy.
-                val proxy = "https://mango-proxy-image.zincbaq.workers.dev/?url="
-                if (url.startsWith(proxy)) URLDecoder.decode(url.removePrefix(proxy), "UTF-8") else url
-            }
-            description = doc.selectFirst("div.mt-6 > p")?.text()
-            genres = doc.select("a[href*=\"genres=\"]").map { it.text() }
-            status = parseStatus(doc.selectFirst("p.text-xs.uppercase")?.text())
-        }
+    private fun dataUrl(pageUrl: String): HttpUrl = dataUrl(pageUrl.toHttpUrl())
+
+    private fun dataUrl(pageUrl: HttpUrl): HttpUrl = pageUrl.newBuilder()
+        .addPathSegment("__data.json")
+        .addQueryParameter("x-sveltekit-invalidated", "01")
+        .build()
+
+    private suspend fun getData(url: HttpUrl): JsonElement {
+        val response = client.get(url, Fetch.XHR).parseAs<SvelteDataDto>()
+        // Moved chapters answer with a redirect to their current path.
+        response.location?.let { return getData(dataUrl(baseUrl.toHttpUrl().resolve(it)!!)) }
+        val data = response.getDataNode()
+        return resolve(data, data[0])
     }
 
-    // The detail HTML only renders the 10 most recent chapters per scan group;
-    // the complete per-group lists live in the detail page's data payload.
-    private suspend fun fetchChapterList(manga: SManga): List<SChapter> {
-        val slug = manga.url.substringAfter("/comics/", "").substringBefore("?").substringBefore("/")
-        val dataUrl = if (slug.isBlank()) {
-            baseUrl + manga.url
-        } else {
-            "$baseUrl/comics/$slug/__data.json".toHttpUrl().newBuilder()
-                .addQueryParameter("x-sveltekit-invalidated", "01")
-                .build()
-                .toString()
-        }
-        val json = client.get(dataUrl, Fetch.XHR).parseAs<JsonObject>()
-        val nodes = json.getArrayOrNull("nodes") ?: return emptyList()
-        for (node in nodes) {
-            val data = (node as? JsonObject)?.getArrayOrNull("data") ?: continue
-            val comicIdx = (data.getOrNull(0) as? JsonObject)?.getIntOrNull("comic")
-                ?: data.indexOfFirst { it is JsonObject && "comicScans" in it }
-            if (comicIdx == -1) continue
-            val comic = resolveRef(data, comicIdx) as? JsonObject ?: continue
-            val scans = comic.getArrayOrNull("comicScans") ?: continue
-            val chapters = mutableListOf<SChapter>()
-            scans.forEach { scan ->
-                val scanObj = scan as? JsonObject ?: return@forEach
-                val groupName = scanObj.getObjectOrNull("scanGroup")?.getStringOrNull("name")
-                val chapterArr = scanObj.getArrayOrNull("chapters") ?: return@forEach
-                chapterArr.forEach { ch ->
-                    val c = ch as? JsonObject ?: return@forEach
-                    val path = c.getStringOrNull("chapterPath") ?: return@forEach
-                    val number = c.getStringOrNull("chapterNumber")
-                    chapters += SChapter.create().apply {
-                        url = path
-                        name = "Capítulo ${number ?: "?"}"
-                        chapterNumber = number?.toFloatOrNull() ?: -1f
-                        dateUpload = Instant.tryParse(c["releaseDate"].asText()).takeIf { it != 0L }
-                            ?: Instant.tryParse(c["createdAt"].asText())
-                        scanlators = listOfNotNull(groupName)
-                    }
-                }
-            }
-            val sorted = chapters.sortedByDescending { it.chapterNumber }
-            return sorted
-        }
-        return emptyList()
+    // SvelteKit's devalue payload: object values and array items are indexes into the flat data array,
+    // negative indexes stand for undefined and special numbers, ["Date", iso] for dates.
+    private fun resolve(data: JsonArray, element: JsonElement): JsonElement = when {
+        element is JsonArray && element.firstOrNull() == DEVALUE_DATE -> element[1]
+        element is JsonArray -> JsonArray(element.map { dereference(data, it) })
+        element is JsonObject -> buildJsonObject { element.forEach { (key, value) -> put(key, dereference(data, value)) } }
+        else -> element
     }
 
-    // =============================== Pages ===============================
-    // The reader HTML only inlines real URLs for the first ~14 images; the
-    // rest are rendered without src and filled in client-side from the
-    // chapter's data payload, so the complete page list is read from there.
-    override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val path = chapter.url.substringAfter(baseUrl)
-        val dataUrl = "$baseUrl$path/__data.json".toHttpUrl().newBuilder()
-            .addQueryParameter("x-sveltekit-invalidated", "01")
-            .build()
-        val json = client.get(dataUrl, Fetch.XHR).parseAs<JsonObject>()
-        val nodes = json.getArrayOrNull("nodes") ?: return emptyList()
-        for (node in nodes) {
-            val data = (node as? JsonObject)?.getArrayOrNull("data") ?: continue
-            val chapterIdx = (data.getOrNull(0) as? JsonObject)?.getIntOrNull("chapter")
-                ?: data.indexOfFirst { it is JsonObject && ("url_pages" in it || "urlPages" in it) }
-            if (chapterIdx == -1) continue
-            val chapterObj = resolveRef(data, chapterIdx) as? JsonObject ?: continue
-            val pages = (chapterObj.getArrayOrNull("url_pages") ?: chapterObj.getArrayOrNull("urlPages"))
-                ?.mapNotNull { it.stringOrNull }
-                ?.filterNot { it.contains("banner", ignoreCase = true) }
-                ?: continue
-            if (pages.isEmpty()) continue
-            return pages.mapIndexed { index, imageUrl ->
-                Page(index, imageUrl = imageUrl)
-            }
-        }
-        return emptyList()
-    }
-
-    private fun parseStatus(text: String?): SManga.Status = when {
-        text == null -> SManga.Status.UNKNOWN
-        "ONGOING" in text.uppercase() -> SManga.Status.ONGOING
-        "COMPLETED" in text.uppercase() || "FINALIZADO" in text.uppercase() -> SManga.Status.COMPLETED
-        "HIATUS" in text.uppercase() || "PAUSA" in text.uppercase() -> SManga.Status.ON_HIATUS
-        else -> SManga.Status.UNKNOWN
+    private fun dereference(data: JsonArray, reference: JsonElement): JsonElement {
+        val index = (reference as JsonPrimitive).intOrNull!!
+        return if (index < 0) JsonNull else resolve(data, data[index])
     }
 
     companion object {
-        private const val MAX_RETRIES = 3
+        private val DEVALUE_DATE = JsonPrimitive("Date")
     }
 }
