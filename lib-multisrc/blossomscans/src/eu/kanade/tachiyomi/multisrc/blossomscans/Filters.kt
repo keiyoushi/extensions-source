@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.fr.blossomscans
+package eu.kanade.tachiyomi.multisrc.blossomscans
 
 import eu.kanade.tachiyomi.source.model.Filter
 
