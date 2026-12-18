@@ -11,6 +11,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 class ImageInterceptor(private val fetchPages: suspend (Int, Double) -> List<Page>) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -20,7 +23,7 @@ class ImageInterceptor(private val fetchPages: suspend (Int, Double) -> List<Pag
         // Image links answer an empty 200 after 30 minutes; the app keeps them in its page list cache
         if (response.body.contentLength() == 0L) {
             response.close()
-            val page = runBlocking { fetchPages(mangaId.toInt(), chapterNumber.toDouble()) }[index.toInt()]
+            val page = refreshedPages(mangaId.toInt(), chapterNumber.toDouble())[index.toInt()]
             response = chain.proceed(request.newBuilder().url(page.imageUrl!!).build())
         }
         if (tiles.isEmpty() || !response.isSuccessful) return response
@@ -37,6 +40,23 @@ class ImageInterceptor(private val fetchPages: suspend (Int, Double) -> List<Pag
             .body(buffer.asResponseBody(MEDIA_TYPE, buffer.size))
             .build()
     }
+
+    // Last refreshed chapter, so its other expired pages need no further request
+    private var refreshed: RefreshedPages? = null
+
+    // A refreshed list is reused for 20 of the 30 minutes its links last
+    @Synchronized
+    private fun refreshedPages(mangaId: Int, chapterNumber: Double): List<Page> {
+        refreshed
+            ?.takeIf { it.mangaId == mangaId && it.chapterNumber == chapterNumber && Clock.System.now() - it.fetchedAt < 20.minutes }
+            ?.let { return it.pages }
+        val fetchedAt = Clock.System.now()
+        val pages = runBlocking { fetchPages(mangaId, chapterNumber) }
+        refreshed = RefreshedPages(mangaId, chapterNumber, fetchedAt, pages)
+        return pages
+    }
+
+    private class RefreshedPages(val mangaId: Int, val chapterNumber: Double, val fetchedAt: Instant, val pages: List<Page>)
 
     private fun arrange(image: Bitmap, tiles: List<Int>): Bitmap {
         val result = Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888)
