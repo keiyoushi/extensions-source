@@ -53,7 +53,6 @@ class VrfSigner(
         val current = synchronized(this) {
             if (keys === used) {
                 if (retryAt?.hasNotPassedNow() == true) throw IOException(KEYS_ERROR)
-                retryAt = TimeSource.Monotonic.markNow() + READ_RETRY
                 keys = readKeys(chain)
                 preferences.edit().putString(KEYS_PREF, keys.toJsonString()).apply()
             }
@@ -96,6 +95,11 @@ class VrfSigner(
             }.parseAs()
         } catch (e: WebViewTimeoutException) {
             throw IOException(KEYS_ERROR, e)
+        } finally {
+            // Leaving the screen cancels the read: the next request starts a new one right away
+            if (!chain.call().isCanceled()) {
+                retryAt = TimeSource.Monotonic.markNow() + READ_RETRY
+            }
         }
     }
 
