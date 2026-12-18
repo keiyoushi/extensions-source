@@ -3,10 +3,12 @@ package eu.kanade.tachiyomi.extension.all.luscious
 import android.content.SharedPreferences
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
+import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
+import keiyoushi.network.get
 import keiyoushi.network.post
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
@@ -20,6 +22,7 @@ import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.graphQLBody
 import keiyoushi.utils.graphQLGet
+import keiyoushi.utils.parseAs
 import keiyoushi.utils.parseGraphQLAs
 import keiyoushi.utils.toJsonElement
 import kotlinx.coroutines.async
@@ -45,18 +48,17 @@ abstract class Luscious :
     private val preferences: SharedPreferences by getPreferencesLazy {
         // "position" of older versions, which the API no longer accepts (HTTP 400)
         if (contains(orderPrefKey) && getString(orderPrefKey, null) !in ORDER_VALUES) edit().remove(orderPrefKey).apply()
-        // switch of older versions
-        if (contains("PER_PICTURE_$lang")) edit().remove("PER_PICTURE_$lang").apply()
     }
 
     private val orderPrefKey get() = "SORT_$lang"
+    private val perPicturePrefKey get() = "PER_PICTURE_$lang"
 
     private val apiBaseUrl: String get() = "$baseUrl/graphql/nobatch/"
     private val cdnHost get() = "ah-img." + baseUrl.toHttpUrl().topPrivateDomain()
 
     override fun OkHttpClient.Builder.configureClient() = addInterceptor(videoGifInterceptor)
         .addNetworkInterceptor(rewriteOctetStream)
-        .rateLimit(60, 1.minutes) { it.pathSegments.firstOrNull() == "graphql" }
+        .rateLimit(60, 1.minutes) { it.pathSegments.firstOrNull() in API_PATHS }
 
     // a video's gif is at .gif or .jpg, else the still frame passed in the fragment
     private val videoGifInterceptor = Interceptor { chain ->
@@ -237,11 +239,16 @@ abstract class Luscious :
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val album = getAlbum(albumId(manga.url))
-        return SMangaUpdate(
-            detailsParse(album.album.get, album.picture.list.info.totalItems).apply { url = manga.url },
-            getPartChapters(manga, album, chapters),
-        )
+        val id = albumId(manga.url)
+        val album = getAlbum(id)
+        val listed = album.picture.list.info.totalItems
+        return SMangaUpdate(detailsParse(album.album.get, listed).apply { url = manga.url }) {
+            when {
+                !preferences.getBoolean(perPicturePrefKey, false) -> getPartChapters(manga, album, chapters)
+                fetchChapters -> getPictureChapters(id, listed)
+                else -> chapters
+            }
+        }
     }
 
     private fun detailsParse(data: FullAlbum, listed: Int): SManga {
@@ -288,6 +295,22 @@ abstract class Luscious :
                 relatedItems.map { SManga(url = it.url, title = it.title, thumbnailUrl = it.cover.url) }
             }
         }
+    }
+
+    // one chapter per picture, in the order setting's order
+    private suspend fun getPictureChapters(id: String, listed: Int): List<SChapter> {
+        val order = preferences.getString(orderPrefKey, OLDEST)!!
+        val first = getPicturePages(id, order, 1..listPageOf(listed), PICTURE_CHAPTER_FIELDS)
+        // pages past the album's count, which can be an hour old
+        val rest = getPicturePages(id, order, first.size + 1..listPageOf(first.first().info.totalItems), PICTURE_CHAPTER_FIELDS)
+        return (first + rest).flatMap { it.items }.mapIndexed { i, picture ->
+            SChapter(
+                url = picture.url!!,
+                name = listOfNotNull(i + 1, picture.title?.trim()?.takeIf { it.isNotEmpty() }).joinToString(" - "),
+                chapterNumber = (i + 1).toFloat(),
+                dateUpload = (picture.created?.toLong() ?: 0L) * 1000L,
+            )
+        }.reversed()
     }
 
     // pictures from..to of the album's picture list in that order, 1-based
@@ -376,14 +399,14 @@ abstract class Luscious :
     )
 
     // pages of the album's picture list, several per request
-    private suspend fun getPicturePages(id: String, order: String, pages: IntRange): List<PictureList> = coroutineScope {
+    private suspend fun getPicturePages(id: String, order: String, pages: IntRange, fields: String): List<PictureList> = coroutineScope {
         pages.chunked(PAGES_PER_REQUEST).map { batch ->
             async {
                 val query = buildString {
                     append("query AlbumListOwnPictures(")
                     append(batch.indices.joinToString { "\$p$it: PictureListInput!" })
                     append(") { picture { ")
-                    batch.indices.forEach { append("p$it: list(input: \$p$it) { info { total_items } items { url_to_original url_to_video thumbnails { url width height } } } ") }
+                    batch.indices.forEach { append("p$it: list(input: \$p$it) { info { total_items } items { $fields } } ") }
                     append("} }")
                 }
                 val variables = batch.withIndex().associate { (i, page) -> "p$i" to pictureListInput(id, order, page) }
@@ -395,15 +418,26 @@ abstract class Luscious :
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        // one-picture chapters of older versions
+        if (chapter.url.startsWith("/pictures/")) return listOf(Page(0, imageUrl = getPictureUrl(getPicture(chapter))))
+        // image chapters of older versions
         if (!chapter.url.startsWith("/albums/")) throw Exception("Refresh the chapter list")
 
         val part = part(chapter)
-        val lists = getPicturePages(albumId(chapter.url), part.order, listPageOf(part.from)..listPageOf(part.to))
+        val lists = getPicturePages(albumId(chapter.url), part.order, listPageOf(part.from)..listPageOf(part.to), "url_to_original url_to_video thumbnails { url width height }")
         val pictures = lists.flatMap { it.items }.drop((part.from - 1) % PICTURES_PER_PAGE).take(part.to - part.from + 1)
         // logged-out lists stop at 1000 pictures
         if (pictures.isEmpty() && part.from > lists.first().info.totalItems) throw Exception("Log in via WebView to view these pictures")
         return pictures.mapIndexed { i, picture -> Page(i, imageUrl = getPictureUrl(picture)) }
+    }
+
+    private suspend fun getPicture(chapter: SChapter): Picture {
+        val segments = baseUrl.toHttpUrl().resolve(chapter.url)!!.pathSegments
+        val url = "$baseUrl/api/v1/picture/get".toHttpUrl().newBuilder()
+            .addQueryParameter("id", segments[segments.indexOf("id") + 1])
+            .build()
+        val response = client.get(url, Fetch.XHR.from(getChapterUrl(chapter)), ensureSuccess = false)
+        if (response.code == 404) throw Exception(response.parseAs<ApiError>().error)
+        return response.parseAs<Picture>()
     }
 
     override fun getChapterUrl(chapter: SChapter): String = baseUrl.toHttpUrl().resolve(chapter.url)!!.newBuilder().query(null).build().toString()
@@ -437,19 +471,41 @@ abstract class Luscious :
     override fun getFilterList(data: JsonElement?): FilterList = getSortFilters(POPULAR_DEFAULT_SORT_STATE, lusLang)
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
-        ListPreference(screen.context).apply {
+        val orderPref = ListPreference(screen.context).apply {
             key = orderPrefKey
             title = "Picture order"
-            entries = arrayOf("Oldest first", "Newest first, no updates", "Top rated, no updates")
+            entries = orderEntries(preferences.getBoolean(perPicturePrefKey, false))
             entryValues = ORDER_VALUES
             setDefaultValue(OLDEST)
             summary = "%s"
         }.also(screen::addPreference)
+
+        SwitchPreferenceCompat(screen.context).apply {
+            key = perPicturePrefKey
+            title = "One chapter per picture"
+            setDefaultValue(false)
+            setOnPreferenceChangeListener { _, perPicture ->
+                orderPref.entries = orderEntries(perPicture as Boolean)
+                // redraws the summary with the new entry
+                orderPref.summary = null
+                orderPref.summary = "%s"
+                true
+            }
+        }.also(screen::addPreference)
+    }
+
+    // parts other than oldest first are cut anew on each refresh, so new pictures don't show as new chapters
+    private fun orderEntries(perPicture: Boolean) = if (perPicture) {
+        arrayOf("Oldest first", "Newest first", "Top rated")
+    } else {
+        arrayOf("Oldest first", "Newest first, no updates", "Top rated, no updates")
     }
 
     companion object {
         private const val OLDEST = "date_oldest"
         private const val NEWEST = "date_newest"
         private val ORDER_VALUES = arrayOf(OLDEST, NEWEST, "rating_all_time")
+        private val API_PATHS = setOf("graphql", "api")
+        private const val PICTURE_CHAPTER_FIELDS = "title url created"
     }
 }
