@@ -195,7 +195,7 @@ abstract class MangaFire :
     override fun getChapterUrl(chapter: SChapter): String {
         val mangaUrl = chapter.memo["mangaUrl"]?.stringOrNull ?: error("Refresh manga")
         val isVolume = chapter.memo["isVolume"] != null
-        val chapterUrl = if (isVolume) "volume/${chapter.url}" else chapter.url
+        val chapterUrl = if (isVolume) "volume/${chapter.url}" else "chapter/${chapter.url}"
 
         return "$baseUrl$mangaUrl/$chapterUrl"
     }

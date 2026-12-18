@@ -253,6 +253,8 @@ class SortFilter :
             "Most viewed · 30 days",
             "Most viewed · all time",
             "Most followed",
+            "Rank",
+            "Trending",
         ),
         1,
     ),
@@ -271,6 +273,8 @@ class SortFilter :
             9 -> "views_30d:desc"
             10 -> "views_total:desc"
             11 -> "follows_total:desc"
+            12 -> "rank:asc"
+            13 -> "trending:desc"
             else -> "chapter_updated_at:desc"
         }
         val parts = sortKey.split(":")

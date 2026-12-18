@@ -12,7 +12,7 @@ import org.jsoup.Jsoup
 @Serializable
 class ApiResponse<T>(
     val data: List<T> = emptyList(),
-    val meta: ApiMeta? = null,
+    val meta: ApiMeta?,
 )
 
 @Serializable
@@ -34,9 +34,9 @@ class TagDto(val id: Int, val type: String)
 class MangaDto(
     @SerialName("id")
     private val hid: String,
-    private val slug: String? = null,
+    private val slug: String?,
     private val title: String,
-    private val poster: PosterDto? = null,
+    private val poster: PosterDto?,
 ) {
     fun toSManga() = SManga(
         url = "/title/$hid${slug?.let { "-$it" } ?: ""}",
@@ -52,23 +52,23 @@ class MangaDetailsResponse(val data: MangaDetailsDto)
 class MangaDetailsDto(
     @SerialName("id")
     private val hid: String,
-    private val slug: String? = null,
+    private val slug: String?,
     private val title: String,
-    private val type: String? = null,
-    private val status: String? = null,
-    private val poster: PosterDto? = null,
+    private val type: String?,
+    private val status: String?,
+    private val poster: PosterDto?,
     @SerialName("synopsis_html")
-    private val synopsisHtml: String? = null,
-    private val authors: List<EntityDto>? = null,
-    private val artists: List<EntityDto>? = null,
-    private val genres: List<EntityDto>? = null,
-    private val themes: List<EntityDto>? = null,
-    private val demographics: List<EntityDto>? = null,
-    private val year: Int? = null,
-    private val rating: RatingDto? = null,
+    private val synopsisHtml: String?,
+    private val authors: List<EntityDto>?,
+    private val artists: List<EntityDto>?,
+    private val genres: List<EntityDto>?,
+    private val themes: List<EntityDto>?,
+    private val demographics: List<EntityDto>?,
+    private val year: Int?,
+    private val rating: RatingDto?,
     @SerialName("alt_titles")
-    private val altTitles: List<String>? = null,
-    private val links: List<LinkDto>? = null,
+    private val altTitles: List<String>?,
+    private val links: List<LinkDto>?,
 ) {
     fun toSManga() = SManga(
         url = "/title/$hid${slug?.let { "-$it" } ?: ""}",
@@ -110,15 +110,19 @@ class MangaDetailsDto(
 }
 
 @Serializable
-class PosterDto(val small: String? = null, val medium: String? = null, val large: String? = null)
+class PosterDto(
+    val small: String?,
+    val medium: String?,
+    val large: String?,
+)
 
 @Serializable
 class EntityDto(val name: String)
 
 @Serializable
 class RatingDto(
-    val average: Float? = null,
-    val count: Int? = null,
+    val average: Float?,
+    val count: Int?,
 )
 
 @Serializable
@@ -128,7 +132,7 @@ class LinkDto(val site: String, val url: String)
 class VolumeDto(
     private val id: String,
     private val number: Int,
-    private val name: String? = null,
+    private val name: String?,
     val language: String,
 ) {
     fun toSChapter(mangaUrl: String): SChapter = SChapter(
@@ -152,10 +156,10 @@ class VolumeDto(
 class ChapterDto(
     private val id: String,
     private val number: Float,
-    private val name: String? = null,
+    private val name: String?,
     @SerialName("created_at")
-    private val createdAt: Long? = null,
-    private val type: String? = null,
+    private val createdAt: Long?,
+    private val type: String?,
 ) {
     fun toSChapter(mangaUrl: String, langCode: String): SChapter = SChapter(
         url = id,

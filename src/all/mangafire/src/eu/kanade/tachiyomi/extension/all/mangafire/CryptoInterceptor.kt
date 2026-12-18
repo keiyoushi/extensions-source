@@ -10,6 +10,7 @@ import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import kotlin.time.Clock
 
 class CryptoInterceptor : Interceptor {
 
@@ -39,7 +40,7 @@ class CryptoInterceptor : Interceptor {
     }
 
     private fun sign(path: String): String {
-        val bucket = (System.currentTimeMillis() / 1000 / TIME_STEP_SECONDS).toString(36)
+        val bucket = (Clock.System.now().epochSeconds / TIME_STEP_SECONDS).toString(36)
         val digest = "$bucket\n$path".hmacSha256(VRF_KEY)
 
         val signature = Base64.encodeToString(
