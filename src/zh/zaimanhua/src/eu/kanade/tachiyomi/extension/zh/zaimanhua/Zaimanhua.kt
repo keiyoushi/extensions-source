@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.extension.zh.zaimanhua
 import android.content.SharedPreferences
 import android.util.Base64
 import androidx.preference.EditTextPreference
-import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -45,13 +44,13 @@ abstract class Zaimanhua :
     KeiSource(),
     ConfigurableSource {
 
+    private val useMobileWebApi get() = preferences.getBoolean(MOBILE_WEB_API_PREF, false)
     private val mobileBaseUrl = "https://m.zaimanhua.com"
-    private val apiUrl = "https://v4api.zaimanhua.com/app/v1"
-    private val accountApiUrl = "https://account-api.zaimanhua.com/v1"
+    private val apiUrl get() = if (useMobileWebApi) "$mobileBaseUrl/api/app/v1" else "https://v4api.zaimanhua.com/app/v1"
+    private val accountApiUrl get() = if (useMobileWebApi) "$mobileBaseUrl/lpi/v1" else "https://account-api.zaimanhua.com/v1"
+    private val apiVersion get() = if (useMobileWebApi) MOBILE_API_VERSION else APP_API_VERSION
     private val pcApiUrl get() = "$baseUrl/api/v1/comic2"
     private val pcDetailUrl get() = "$pcApiUrl/comic/detail"
-    private val tryLoginRegex get() = Regex("""$apiUrl|$pcApiUrl""")
-    private val checkCanReadRegex = Regex("""$apiUrl/comic/chapter""")
 
     private val preferences: SharedPreferences = getPreferences()
 
@@ -68,7 +67,7 @@ abstract class Zaimanhua :
         var hasTriedLogin = false
         val url = request.url.toString()
 
-        if (url.contains(tryLoginRegex) && request.header("authorization") == null && username.isNotBlank() && password.isNotBlank()) {
+        if ((url.startsWith(apiUrl) || url.startsWith(pcApiUrl)) && request.header("authorization") == null && username.isNotBlank() && password.isNotBlank()) {
             token = getToken(username, password)
             hasTriedLogin = true
             preferences.edit().apply {
@@ -78,22 +77,25 @@ abstract class Zaimanhua :
                     putString(PASSWORD_PREF, "").apply()
                 } else {
                     putString(TOKEN_PREF, token).apply()
-                    request = request.newBuilder().headers(apiHeaders).build()
+                    request = request.newBuilder().header("authorization", "Bearer $token").build()
                 }
             }
         }
         val response = chain.proceed(request)
-        // Only intercept chapter api requests that need token
-        if (!url.contains(checkCanReadRegex) && !url.startsWith(pcApiUrl)) return response
+        if (!response.isSuccessful) return response
+        // Only intercept detail/chapter api requests that need token
+        val isCheckCanRead = url.startsWith("$apiUrl/comic/chapter") || url.startsWith("$apiUrl/comic/detail")
+        if (!isCheckCanRead && !url.startsWith(pcApiUrl)) return response
 
-        if (url.contains(checkCanReadRegex)) {
-            // If chapter can read, return directly
+        if (isCheckCanRead) {
+            // If chapter/detail can read, return directly
             val responseBody = response.peekBody(Long.MAX_VALUE).stringCompat(response.header("Content-Encoding"))
             val canRead = responseBody.parseAs<ResponseDto<DataWrapperDto<CanReadDto>>>().data.data?.canRead ?: true
             if (canRead) return response
         }
 
-        if (!isValid(token) && !hasTriedLogin) {
+        if (!isValid(token)) {
+            if (hasTriedLogin) return response
             token = getToken(username, password)
             preferences.edit().apply {
                 if (token.isBlank()) {
@@ -121,6 +123,10 @@ abstract class Zaimanhua :
         if (token.isNotBlank()) set("authorization", "Bearer $token")
     }
 
+    private fun HttpUrl.Builder.addMobileApiVersion(): HttpUrl.Builder = apply {
+        if (useMobileWebApi) addQueryParameter("_v", MOBILE_API_VERSION)
+    }
+
     private val apiHeaders get() = headers.newBuilder().setToken(preferences.getString(TOKEN_PREF, "")!!).build()
 
     private fun isValid(token: String): Boolean {
@@ -130,9 +136,12 @@ abstract class Zaimanhua :
         val payload = Base64.decode(parts[1], Base64.URL_SAFE or Base64.NO_WRAP).toString(Charsets.UTF_8).parseAs<JwtPayload>()
         if (payload.expirationTime * 1000 < System.currentTimeMillis()) return false
 
+        val userInfoUrl = "$accountApiUrl/userInfo/get".toHttpUrl().newBuilder()
+            .addMobileApiVersion()
+            .build()
         val response = client.newCall(
             Request.Builder()
-                .url("$accountApiUrl/userInfo/get")
+                .url(userInfoUrl)
                 .headers(headersBuilder().setToken(token).build())
                 .cacheControl(USE_CACHE)
                 .fetch(Fetch.XHR)
@@ -145,8 +154,11 @@ abstract class Zaimanhua :
         if (username.isBlank() || password.isBlank()) return ""
         val passwordEncoded =
             password.md5().toHexString()
-        val formBody: RequestBody = FormBody.Builder().addEncoded("username", username)
-            .addEncoded("passwd", passwordEncoded).build()
+        val formBody: RequestBody = FormBody.Builder()
+            .addEncoded("username", username)
+            .addEncoded("passwd", passwordEncoded)
+            .apply { if (useMobileWebApi) add("_v", MOBILE_API_VERSION) }
+            .build()
         val response = client.newCall(
             Request.Builder()
                 .url("$accountApiUrl/login/passwd")
@@ -169,7 +181,7 @@ abstract class Zaimanhua :
     override fun getMangaUrl(manga: SManga): String = "$mobileBaseUrl/pages/comic/detail?id=${manga.url}"
 
     // path: "/comic/detail/mangaId"
-    private fun getMangaUrl(id: String): HttpUrl = "$apiUrl/comic/detail/$id?_v=2.2.5".toHttpUrl()
+    private fun getMangaUrl(id: String): HttpUrl = "$apiUrl/comic/detail/$id?_v=$apiVersion".toHttpUrl()
 
     private suspend fun fetchMangaDetails(id: String): SManga = client.get(getMangaUrl(id), apiHeaders, Fetch.XHR)
         .parseAs<ResponseDto<DataWrapperDto<MangaDto>>>().unwrap().toSManga()
@@ -205,7 +217,7 @@ abstract class Zaimanhua :
     }
 
     // path: "/comic/chapter/mangaId/chapterId"
-    private fun pageListApiUrl(path: String) = "$apiUrl/comic/chapter/$path?_v=2.2.5"
+    private fun pageListApiUrl(path: String) = "$apiUrl/comic/chapter/$path?_v=$apiVersion"
 
     private val h5Headers get() = apiHeaders.newBuilder().set("Platform", "h5").build()
 
@@ -269,10 +281,15 @@ abstract class Zaimanhua :
     // Popular
     private fun rankApiUrl(): HttpUrl.Builder = "$apiUrl/comic/rank/list".toHttpUrl().newBuilder()
         .addQueryParameter("tag_id", "0")
+        .addMobileApiVersion()
 
     override suspend fun getPopularMangaList(page: Int): MangasPage = parseMangaList(
         client.get(
             rankApiUrl().apply {
+                if (useMobileWebApi) {
+                    addQueryParameter("by_time", "0")
+                    addQueryParameter("rank_type", "0")
+                }
                 addQueryParameter("page", page.toString())
             }.build(),
             apiHeaders,
@@ -282,10 +299,13 @@ abstract class Zaimanhua :
 
     private fun genreApiUrl(): HttpUrl.Builder = "$apiUrl/comic/filter/list".toHttpUrl().newBuilder()
         .addQueryParameter("size", DEFAULT_PAGE_SIZE.toString())
+        .addMobileApiVersion()
 
     // Search
-    private fun searchApiUrl(): HttpUrl.Builder = "$apiUrl/search/index".toHttpUrl().newBuilder().addQueryParameter("source", "0")
+    private fun searchApiUrl(): HttpUrl.Builder = "$apiUrl/search/index".toHttpUrl().newBuilder()
+        .addQueryParameter("source", "0")
         .addQueryParameter("size", DEFAULT_PAGE_SIZE.toString())
+        .addMobileApiVersion()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val ranking = filters.firstInstanceOrNull<RankingGroup>()
@@ -328,7 +348,15 @@ abstract class Zaimanhua :
 
     // Latest
     // "$apiUrl/comic/update/list/1/$page" is same content
-    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList(client.get("$apiUrl/comic/update/list/0/$page", apiHeaders, Fetch.XHR))
+    override suspend fun getLatestMangaList(page: Int): MangasPage = parseMangaList(
+        client.get(
+            "$apiUrl/comic/update/list/0/$page".toHttpUrl().newBuilder()
+                .addMobileApiVersion()
+                .build(),
+            apiHeaders,
+            Fetch.XHR,
+        ),
+    )
 
     private fun parseMangaList(response: Response): MangasPage {
         val mangas = response.parseAs<ResponseDto<List<PageItemDto>?>>().data
@@ -346,10 +374,18 @@ abstract class Zaimanhua :
         GenreGroup(),
     )
 
-    private fun chapterCommentsUrl(comicId: String, chapterId: String) = "$apiUrl/viewpoint/list?comicId=$comicId&chapterId=$chapterId"
+    private fun chapterCommentsUrl(comicId: String, chapterId: String) = "$apiUrl/viewpoint/list".toHttpUrl().newBuilder()
+        .addQueryParameter("comicId", comicId)
+        .addQueryParameter("chapterId", chapterId)
+        .addMobileApiVersion()
+        .build()
+        .toString()
 
     companion object {
         val USE_CACHE = CacheControl.Builder().maxStale(170.seconds).build()
+        const val MOBILE_WEB_API_PREF = "MOBILE_WEB_API"
+        const val APP_API_VERSION = "2.2.5"
+        const val MOBILE_API_VERSION = "15"
         const val USERNAME_PREF = "USERNAME"
         const val PASSWORD_PREF = "PASSWORD"
         const val TOKEN_PREF = "TOKEN"
@@ -360,45 +396,49 @@ abstract class Zaimanhua :
     }
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
-        ListPreference(screen.context).apply {
-            SwitchPreferenceCompat(screen.context).apply {
-                key = COMMENTS_PREF
-                title = "章末吐槽页"
-                summary = "修改后，已加载的章节需要清除章节缓存才能生效。"
-                setDefaultValue(false)
-            }.let(screen::addPreference)
+        SwitchPreferenceCompat(screen.context).apply {
+            key = MOBILE_WEB_API_PREF
+            title = "使用手机端网页接口"
+            setDefaultValue(false)
+        }.let(screen::addPreference)
 
-            EditTextPreference(screen.context).apply {
-                key = USERNAME_PREF
-                title = "用户名"
-                summary = "该配置被修改后，会清空令牌(Token)以便重新登录；如果登录失败，会清空该配置"
-                setOnPreferenceChangeListener { _, _ ->
-                    // clean token after username/password changed
-                    preferences.edit().putString(TOKEN_PREF, "").apply()
-                    true
-                }
-            }.let(screen::addPreference)
+        SwitchPreferenceCompat(screen.context).apply {
+            key = COMMENTS_PREF
+            title = "章末吐槽页"
+            summary = "修改后，已加载的章节需要清除章节缓存才能生效。"
+            setDefaultValue(false)
+        }.let(screen::addPreference)
 
-            EditTextPreference(screen.context).apply {
-                key = PASSWORD_PREF
-                title = "密码"
-                summary = "该配置被修改后，会清空令牌(Token)以便重新登录；如果登录失败，会清空该配置"
-                setOnPreferenceChangeListener { _, _ ->
-                    // clean token after username/password changed
-                    preferences.edit().putString(TOKEN_PREF, "").apply()
-                    true
-                }
-            }.let(screen::addPreference)
+        EditTextPreference(screen.context).apply {
+            key = USERNAME_PREF
+            title = "用户名"
+            summary = "该配置被修改后，会清空令牌(Token)以便重新登录；如果登录失败，会清空该配置"
+            setOnPreferenceChangeListener { _, _ ->
+                // clean token after username/password changed
+                preferences.edit().putString(TOKEN_PREF, "").apply()
+                true
+            }
+        }.let(screen::addPreference)
 
-            EditTextPreference(screen.context).apply {
-                key = TOKEN_PREF
-                title = "令牌(Token)"
-                summary = "当前登录状态：${
-                    if (preferences.getString(TOKEN_PREF, "").isNullOrEmpty()) "未登录" else "已登录"
-                }\n填写用户名和密码后，不会立刻尝试登录，会在下次请求时自动尝试"
+        EditTextPreference(screen.context).apply {
+            key = PASSWORD_PREF
+            title = "密码"
+            summary = "该配置被修改后，会清空令牌(Token)以便重新登录；如果登录失败，会清空该配置"
+            setOnPreferenceChangeListener { _, _ ->
+                // clean token after username/password changed
+                preferences.edit().putString(TOKEN_PREF, "").apply()
+                true
+            }
+        }.let(screen::addPreference)
 
-                setEnabled(false)
-            }.let(screen::addPreference)
-        }
+        EditTextPreference(screen.context).apply {
+            key = TOKEN_PREF
+            title = "令牌(Token)"
+            summary = "当前登录状态：${
+                if (preferences.getString(TOKEN_PREF, "").isNullOrEmpty()) "未登录" else "已登录"
+            }\n填写用户名和密码后，不会立刻尝试登录，会在下次请求时自动尝试"
+
+            setEnabled(false)
+        }.let(screen::addPreference)
     }
 }

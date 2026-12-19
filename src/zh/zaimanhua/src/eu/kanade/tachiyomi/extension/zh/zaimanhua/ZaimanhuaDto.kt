@@ -152,7 +152,7 @@ class PageItemDto(
         url = (this@PageItemDto.comicId?.takeIf { it != 0 } ?: this@PageItemDto.id)!!.toString()
         title = this@PageItemDto.title
         author = authors?.formatList()
-        genres = types?.split("/")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        genres = types?.split('/', ',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         status = parseStatus(this@PageItemDto.status ?: "")
         thumbnailUrl = cover
     }
