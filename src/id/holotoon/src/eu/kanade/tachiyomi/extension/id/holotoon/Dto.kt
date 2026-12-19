@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 class ChallengeDto(
     val challenge: Challenge,
-    val puzzle: Puzzle?,
+    val puzzle: Puzzle,
 )
 
 @Serializable
