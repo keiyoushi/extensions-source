@@ -12,10 +12,11 @@ import keiyoushi.utils.inflate
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.runWebViewBlocking
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -23,10 +24,7 @@ import kotlin.time.Duration.Companion.minutes
 class VrfSigner(private val client: () -> OkHttpClient) {
 
     @Serializable
-    private class Keys(val prefix: String, val sign: String, val data: String) {
-        @Transient
-        val readAt = Clock.System.now()
-    }
+    private class Keys(val prefix: String, val sign: String, val data: String)
 
     fun interceptor(): Interceptor = Interceptor { chain ->
         val request = chain.request()
@@ -36,23 +34,18 @@ class VrfSigner(private val client: () -> OkHttpClient) {
             return@Interceptor chain.proceed(request)
         }
 
-        val keys = synchronized(Companion) { siteKeys ?: readKeys(chain).also { siteKeys = it } }
+        var keys = synchronized(Companion) { siteKeys ?: readKeys(chain).also { siteKeys = it } }
+        var response = chain.proceed(sign(request, keys))
 
-        // Number of 10-minute periods since the epoch, in base 36
-        val period = (Clock.System.now().epochSeconds / 10.minutes.inWholeSeconds).toString(36)
-        val target = url.encodedPath + url.encodedQuery?.let { "?$it" }.orEmpty()
-        val mac = "$period\n$target".hmacSha256(keys.sign.decodeHex())
-        val vrf = "${keys.prefix}.$period." + Base64.encodeToString(mac, Base64.URL_SAFE or Base64.NO_WRAP).take(16)
-
-        val response = chain.proceed(
-            request.newBuilder()
-                .url(url.newBuilder().addQueryParameter("vrf", vrf).build())
-                .build(),
-        )
-        if (response.code == 403) {
-            // The site may have changed its keys: the next request reads them again, at most once every 10 minutes
-            synchronized(Companion) { siteKeys = siteKeys?.takeIf { Clock.System.now() - it.readAt < 10.minutes } }
+        // The site may have rotated its keys: read them again and retry, giving up after a couple of tries
+        var tries = 0
+        while (tries < MAX_TRIES && response.isInvalidToken()) {
+            tries++
+            response.close()
+            keys = synchronized(Companion) { readKeys(chain).also { siteKeys = it } }
+            response = chain.proceed(sign(request, keys))
         }
+
         if (response.header("x-enc") != "1") {
             return@Interceptor response
         }
@@ -64,6 +57,20 @@ class VrfSigner(private val client: () -> OkHttpClient) {
             .inflate(nowrap = true)
         response.newBuilder().body(json.toResponseBody(JSON_MEDIA_TYPE)).build()
     }
+
+    private fun sign(request: Request, keys: Keys): Request {
+        val url = request.url
+        // Number of 10-minute periods since the epoch, in base 36
+        val period = (Clock.System.now().epochSeconds / 10.minutes.inWholeSeconds).toString(36)
+        val target = url.encodedPath + url.encodedQuery?.let { "?$it" }.orEmpty()
+        val mac = "$period\n$target".hmacSha256(keys.sign.decodeHex())
+        val vrf = "${keys.prefix}.$period." + Base64.encodeToString(mac, Base64.URL_SAFE or Base64.NO_WRAP).take(16)
+        return request.newBuilder()
+            .url(url.newBuilder().addQueryParameter("vrf", vrf).build())
+            .build()
+    }
+
+    private fun Response.isInvalidToken() = code == 403 && peekBody(ERROR_PEEK).string().contains(INVALID_TOKEN)
 
     private fun readKeys(chain: Interceptor.Chain): Keys {
         val request = chain.request()
@@ -101,6 +108,10 @@ class VrfSigner(private val client: () -> OkHttpClient) {
     companion object {
         // Shared by the sources of every language
         private var siteKeys: Keys? = null
+
+        private const val MAX_TRIES = 2
+        private const val ERROR_PEEK = 1024L
+        private const val INVALID_TOKEN = "\"invalid_token\""
 
         private val SCRIPT_REGEX = Regex("""https:[^"]+/polyfill-[^"]+\.js""")
         private const val IV_SIZE = 12
