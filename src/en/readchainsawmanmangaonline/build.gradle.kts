@@ -12,6 +12,6 @@ keiyoushi {
 
     source {
         lang = "en"
-        baseUrl = "https://ww6.readchainsawman.com"
+        baseUrl = "https://ww7.readchainsawman.com"
     }
 }
