@@ -10,7 +10,7 @@ internal open class UriPartFilter(
     fun toUriPart() = vals[state].second
 }
 
-// Values are the site's `sorting` query parameter, not the paths of its sort dropdown
+// /search expects sorting values rather than the old listing paths.
 internal class SortFilter :
     UriPartFilter(
         "Sort By",
@@ -23,19 +23,11 @@ internal class SortFilter :
         ),
     )
 
-// One checkbox per tag, so several can be picked at once: the site's own tag picker
-// takes multiples, and a work usually belongs to several categories, and to a studio
-// group alongside the Western catch-all.
-internal class TagCheckBox(name: String) : Filter.CheckBox(name)
+internal class TagCheckBox(name: String, val id: String) : Filter.CheckBox(name)
 
-internal class TagCheckBoxGroup(name: String, tags: List<NamedTag>) : Filter.Group<Filter.CheckBox>(name, tags.map { TagCheckBox(it.name) })
+internal class TagCheckBoxGroup(name: String, tags: List<NamedTag>) : Filter.Group<TagCheckBox>(name, tags.map { TagCheckBox(it.name, it.value) })
 
-// The site's left bar also covers artists and parodies, but there are 10,381 and 1,612
-// of them, far past what a filter list can hold, so they are typed by name. One field,
-// not two: the site filters by tag id and never checks the kind, so after validation was
-// dropped an artist in the parody box and a parody in the artist box did the same thing,
-// and two boxes only allowed sending the same tag twice.
-internal class NameFilter : Filter.Text("Artist / Parody (exact names — comma or semicolon separated)")
+internal class NameFilter : Filter.Text("Artist / Parody")
 
 @Serializable
 internal class TagOption(

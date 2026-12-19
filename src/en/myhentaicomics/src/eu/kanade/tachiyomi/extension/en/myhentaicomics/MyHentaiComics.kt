@@ -15,7 +15,6 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
-import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -23,73 +22,27 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 @Source
 abstract class MyHentaiComics : KeiSource() {
 
-    /** The fetched filter lists; the only thing that survives between searches. */
-    @Volatile
-    private var indexes: TagIndexes? = null
-
-    // =============================== Popular ================================
-
-    // Popular = most viewed
     override suspend fun getPopularMangaList(page: Int): MangasPage = parseComicListing("$baseUrl/views/$page".toHttpUrl())
-
-    // =============================== Latest =================================
 
     override suspend fun getLatestMangaList(page: Int): MangasPage = parseComicListing("$baseUrl/gallery/$page".toHttpUrl())
 
-    // =============================== Search =================================
-
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         val sortFilter = filters.firstInstanceOrNull<SortFilter>()
-
-        val hasTagGroups = filters.any {
-            it is Filter.Group<*> && (it.name == CATEGORY_GROUP || it.name == GROUP_GROUP)
-        }
-        val selectedNames = listOf(CATEGORY_GROUP, GROUP_GROUP).flatMap { groupName ->
+        val selectedTags = listOf(CATEGORY_GROUP, GROUP_GROUP).flatMap { groupName ->
             (filters.firstOrNull { it.name == groupName } as? Filter.Group<*>)
                 ?.state.orEmpty()
-                .filterIsInstance<Filter.CheckBox>()
+                .filterIsInstance<TagCheckBox>()
                 .filter { it.state }
-                .map { it.name }
+                .map { it.id }
         }
-
         val names = filters.firstInstanceOrNull<NameFilter>()?.state?.trim().orEmpty()
-        // The site ANDs repeated tags[], so several names mean "works with all of them":
-        // the collab, or the crossover. No name contains a comma or a semicolon.
-        // A name that is not in the catalogue leaves the search empty instead of being
-        // dropped: dropping it would show the whole catalogue under an active filter.
+
+        // The site ANDs repeated tags[], so each name becomes a separate filter.
         val nameIds = namesIn(names).map { resolveName(it) ?: return MangasPage(emptyList(), false) }
 
-        // A tapped tag arrives as a plain query. Categories and groups have a checkbox to
-        // hit, so their names stay title searches; artists and parodies have no checkbox,
-        // which makes this the only way a tap on one of them can filter.
-        val resolvedQueryId = query
-            .takeIf { it.isNotBlank() }
-            ?.let { resolveName(it) }
-
-        // The indexes turn ticked names into ids and tell whether a resolved query is a
-        // category or group. A plain title search does not pay for them.
-        val tagIndexes = if (selectedNames.isNotEmpty() || resolvedQueryId != null) {
-            loadTagIndexes()
-        } else {
-            TagIndexes(emptyList(), emptyList())
-        }
-        val idByName = buildMap {
-            tagIndexes.categories.forEach { put(it.name, it.value) }
-            tagIndexes.groups.forEach { put(it.name, it.value) }
-        }
-        val selectedTags = selectedNames.mapNotNull { idByName[it] }
-
-        // Categories and groups already have a checkbox, and picking it is what their chip
-        // does, so a query naming one stays a title search. Only names without a checkbox
-        // (artists, parodies) need the query itself resolved.
-        val queryTagId = resolvedQueryId
-            ?.takeIf { !hasTagGroups || !tagIndexes.isCategoryOrGroup(it) }
-
-        // /search accepts the query, tags and sorting together, unlike the listing paths
+        // /search accepts the title query, tag IDs, and sorting in one request.
         val url = "$baseUrl/search/$page".toHttpUrl().newBuilder().apply {
-            if (queryTagId != null) {
-                addEncodedQueryParameter("tags[]", queryTagId)
-            } else if (query.isNotEmpty()) {
+            if (query.isNotEmpty()) {
                 addQueryParameter("query", query)
             }
             selectedTags.forEach { addEncodedQueryParameter("tags[]", it) }
@@ -102,49 +55,27 @@ abstract class MyHentaiComics : KeiSource() {
         return parseComicListing(url)
     }
 
-    /** Splits a name field into the names it holds; no artist or parody name contains a separator. */
     private fun namesIn(raw: String): List<String> = raw.split(',', ';').map(String::trim).filter(String::isNotEmpty)
 
-    /**
-     * Resolves an exact tag name to its id, or null when the catalogue has no such name.
-     *
-     * tags[] only accepts ids, so this conversion is what "sent as tags" needs. It checks
-     * nothing else on purpose: no kind, no suggestions, no message. An unresolved name
-     * leaves the search empty rather than being dropped, because dropping it would show
-     * everything under a filter the user believes is active.
-     */
     private suspend fun resolveName(name: String): String? {
+        // Two characters still cover short catalogue names without the one-character response.
         if (name.length < MIN_TAG_QUERY_LENGTH) return null
         return searchTags(name)
-            ?.firstOrNull { it.text.equals(name, ignoreCase = true) }
+            .firstOrNull { it.text.equals(name, ignoreCase = true) }
             ?.id
             ?.toString()
     }
 
-    /** The site's autocomplete; null when the lookup itself failed (offline, rate limit). */
-    private suspend fun searchTags(term: String): List<TagOption>? = try {
+    private suspend fun searchTags(term: String): List<TagOption> {
         val url = "$baseUrl/tags".toHttpUrl().newBuilder()
             .addQueryParameter("term", term)
             .build()
-        client.get(url, Fetch.XHR).parseAs<List<TagOption>>()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        null
+        return client.get(url, Fetch.XHR).parseAs<List<TagOption>>()
     }
 
-    private suspend fun loadTagIndexes(): TagIndexes {
-        indexes?.let { return it }
-        return try {
-            fetchTagIndexes().also { indexes = it }
-        } catch (_: Exception) {
-            // A failed index fetch must not take the search down with it: without the
-            // indexes every tag name still resolves, only the ticked boxes lose their ids.
-            TagIndexes(emptyList(), emptyList())
-        }
-    }
+    override val supportsFilterFetching: Boolean get() = true
 
-    private suspend fun fetchTagIndexes(): TagIndexes {
+    override suspend fun fetchFilterData(): JsonElement {
         val categories = client.get("$baseUrl/tag/category", Fetch.DOCUMENT).asJsoup()
             .select("div.catagory-inner a[href*='/gallery/category/']")
             .mapNotNull { el ->
@@ -161,63 +92,41 @@ abstract class MyHentaiComics : KeiSource() {
                 if (id.isNotEmpty() && name.isNotEmpty()) NamedTag(name, id) else null
             }
 
-        return TagIndexes(categories, groups).also { indexes = it }
-    }
-
-    // ============================== Filters =================================
-
-    override val supportsFilterFetching: Boolean get() = true
-
-    override suspend fun fetchFilterData(): JsonElement {
-        // Throws on failure so KeiSource retries instead of caching an empty list
-        val data = fetchTagIndexes()
-        return FilterData(data.categories, data.groups).toJsonElement()
+        return FilterData(categories, groups).toJsonElement()
     }
 
     override fun getFilterList(data: JsonElement?): FilterList {
         val parsed = data?.parseAs<FilterData>()
-            ?: indexes?.let { FilterData(it.categories, it.groups) }
-        if (parsed != null) {
-            indexes = TagIndexes(parsed.categories, parsed.groups)
-        }
-
         return FilterList(
             buildList {
                 add(SortFilter())
-
-                if (parsed != null && parsed.categories.isNotEmpty()) {
+                if (parsed?.categories?.isNotEmpty() == true) {
                     add(Filter.Separator())
                     add(TagCheckBoxGroup(CATEGORY_GROUP, parsed.categories))
                 }
-                if (parsed != null && parsed.groups.isNotEmpty()) {
+                if (parsed?.groups?.isNotEmpty() == true) {
                     add(Filter.Separator())
                     add(TagCheckBoxGroup(GROUP_GROUP, parsed.groups))
                 }
-
                 add(Filter.Separator())
+                add(Filter.Header("Exact names; separate with commas or semicolons"))
                 add(NameFilter())
             },
         )
     }
 
-    // =========================== Comic Listing ==============================
-
     private suspend fun parseComicListing(url: HttpUrl): MangasPage {
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
-
         val mangas = document.select("li.item:not(.image-block) .comic-inner a").map { el ->
             SManga(
+                // Keep the existing path format so current library entries remain compatible.
                 url = el.absUrl("href").toHttpUrl().encodedPath,
                 title = el.select("h2.comic-name").text(),
                 thumbnailUrl = el.selectFirst("img")?.absUrl("src")?.encodeSpaces(),
             )
         }
-
-        val hasNextPage = document.selectFirst("li.next a") != null
-        return MangasPage(mangas, hasNextPage)
+        return MangasPage(mangas, document.selectFirst("li.next a") != null)
     }
-
-    // =========================== Manga Details ==============================
 
     override suspend fun getMangaUpdate(
         manga: SManga,
@@ -279,11 +188,6 @@ abstract class MyHentaiComics : KeiSource() {
         return SMangaUpdate(updatedManga, updatedChapters)
     }
 
-    /**
-     * Lets a pasted site URL work from the search box, which otherwise treats the text as
-     * a query. Series pages and reader pages both point at the same work, so both are
-     * accepted and the series page is the canonical [SManga.url].
-     */
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val segments = url.pathSegments
@@ -305,17 +209,7 @@ abstract class MyHentaiComics : KeiSource() {
         )
     }
 
-    // ============================== Page List ===============================
-
-    /**
-     * Only the page numbers are produced here; each image URL is looked up when the reader
-     * asks for it.
-     *
-     * A chapter cannot be rebuilt from one naming rule: the same work mixes stills and
-     * animations, so page 3 can be "003.jpg" while page 4 is "004.gif" or "004.webp", with
-     * prefixes such as "012_001.gif" or "1_001.jpg" on top. Guessing the extension of pages
-     * that were not read produces 404s, so the site's own reader page is asked instead.
-     */
+    // Each reader page names its own file because extensions vary within a chapter.
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
 
@@ -358,36 +252,12 @@ abstract class MyHentaiComics : KeiSource() {
         return imageUrl.encodeSpaces()
     }
 
-    // ============================== Helpers =================================
-
     private fun String.encodeSpaces(): String = replace(" ", "%20")
-
-    private class TagIndexes(
-        val categories: List<NamedTag>,
-        val groups: List<NamedTag>,
-    ) {
-        private val categoryIds = categories.mapTo(HashSet()) { it.value }
-        private val groupIds = groups.mapTo(HashSet()) { it.value }
-        fun isCategoryOrGroup(id: String): Boolean = id in categoryIds || id in groupIds
-    }
 
     companion object {
         private val TAG_COUNT_REGEX = Regex("""\s*\(\d+\)$""")
-
         private const val CATEGORY_GROUP = "Categories"
         private const val GROUP_GROUP = "Groups"
-
-        /** Two, not the picker's three: the endpoint matches shorter names, and the
-         * catalogue has artists called "Fu", "IT" and the like. */
         private const val MIN_TAG_QUERY_LENGTH = 2
-
-        /** Shorter typos have too many neighbours for a suggestion to be a guess worth making. */
-        private const val MIN_SUGGESTION_LENGTH = 3
-
-        private const val MAX_SUGGESTIONS = 3
-
-        private const val MAX_FUZZY_RATIO = 0.34
     }
 }
-
-private const val LOG_TAG = "MyHentaiComics"
