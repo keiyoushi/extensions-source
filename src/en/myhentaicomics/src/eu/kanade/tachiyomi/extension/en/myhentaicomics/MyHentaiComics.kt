@@ -209,47 +209,15 @@ abstract class MyHentaiComics : KeiSource() {
         )
     }
 
-    // Each reader page names its own file because extensions vary within a chapter.
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
-
-        // The comic ID from the request URL: /gallery/show/59109/1
-        val comicId = document.location()
-            .substringAfter("/gallery/show/")
-            .substringBefore("/")
-
-        // The highest page number the reader links to; the site paginates 1..N with no
-        // gaps, so this is also the number of images.
-        val totalPages = document
-            .select("ul li a[href*='/gallery/show/$comicId/']")
-            .mapNotNull { it.attr("href").substringAfterLast("/").toIntOrNull() }
-            .maxOrNull() ?: 1
-
-        // The URL is the reader page, the only place that says what this page's file is.
-        return (1..totalPages).map { page ->
-            Page(page - 1, url = "/gallery/show/$comicId/$page")
+        val comicId = chapter.url.substringAfter("/gallery/show/").substringBefore("/")
+            .takeIf { id -> id.isNotEmpty() && id.all(Char::isDigit) }
+            ?: return emptyList()
+        val document = client.get("$baseUrl/gallery/thumbnails/$comicId", Fetch.DOCUMENT).asJsoup()
+        return document.select(".comic-thumb img[src*='/thumbnail/']").mapIndexed { index, img ->
+            val imageUrl = img.absUrl("src").replace("/thumbnail/", "/original/")
+            Page(index, imageUrl = imageUrl.encodeSpaces())
         }
-    }
-
-    /**
-     * Resolves one page's image from its reader page, which is where the site names the
-     * file: the extension is per page ("004.gif" next to "003.jpg"), so nothing about the
-     * neighbouring pages can be assumed.
-     *
-     * The reader asks for pages as they come into view, so a chapter only pays for what is
-     * actually read or downloaded. No cache here: the reader stores the resolved URL on the
-     * page, so a second map would only duplicate state that already outlives the call.
-     */
-    override suspend fun getImageUrl(page: Page): String {
-        val pageUrl = if (page.url.startsWith("http")) page.url else baseUrl + page.url
-        val slide = client.get(pageUrl, Fetch.DOCUMENT).asJsoup()
-            .selectFirst("ul.gallery-slide")
-
-        val imageUrl = slide?.selectFirst("img")
-            ?.absUrl("src")
-            ?: throw Exception("No image on ${page.url}")
-
-        return imageUrl.encodeSpaces()
     }
 
     private fun String.encodeSpaces(): String = replace(" ", "%20")
