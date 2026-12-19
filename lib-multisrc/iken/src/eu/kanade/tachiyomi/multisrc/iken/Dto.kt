@@ -147,6 +147,7 @@ class Chapter(
     private val mangaPost: MangaPostDto? = null,
     private val price: Int? = 0,
     private val chapterPurchased: Boolean? = false,
+    private val featuredImage: String?,
 ) {
 
     fun isLocked() = (isLocked == true) || (isTimeLocked == true) || (chapterPurchased == false && price != 0)
@@ -158,6 +159,7 @@ class Chapter(
         url = "/series/$seriesSlug/$slug#$id"
         name = "${prefix}Chapter ${this@Chapter.number}$suffix"
         dateUpload = Instant.parseOrNull(createdAt)?.toEpochMilliseconds() ?: 0L
+        thumbnail = featuredImage?.takeUnless { it.isEmpty() }?.let { SChapter.Thumbnail(it) }
         memo = buildJsonObject {
             put("seriesSlug", seriesSlug)
             put("slug", slug)
