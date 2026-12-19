@@ -37,6 +37,8 @@ abstract class CosmicScansID : KeiSource() {
 
     private val apiUrl = "https://cdncid.csmcscns.id/v1/manga"
 
+    private val imageEndpoint = "$apiUrl/img/r".toHttpUrl()
+
     // Next page's cursor and the listing it belongs to
     private var nextCursor: Pair<String, String>? = null
 
@@ -113,15 +115,16 @@ abstract class CosmicScansID : KeiSource() {
         val slug = chapter.url.substringAfterLast('/')
         val data = client.get("$apiUrl/readingPage/$slug", Fetch.XHR).parseAs<ReadingPageResponse>().data
         if (!data.redirectLink.isNullOrEmpty()) return emptyList()
-        return List(imageSession(slug).pageCount) { Page(it, imageUrl = "https://$PAGE_HOST/$slug/$it") }
+        return List(imageSession(slug).pageCount) { Page(it, imageUrl = "$imageEndpoint#$slug:$it") }
     }
 
     // Stable page urls: the site's image tokens expire within minutes of being minted
     private fun imageInterceptor(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        if (request.url.host != PAGE_HOST) return chain.proceed(request)
-        val slug = request.url.pathSegments[0]
-        val index = request.url.pathSegments[1].toInt()
+        val target = request.url.fragment
+        if (target == null || request.url.host != imageEndpoint.host || request.url.encodedPath != imageEndpoint.encodedPath) return chain.proceed(request)
+        val slug = target.substringBeforeLast(':')
+        val index = target.substringAfterLast(':').toInt()
 
         val session = requestImageSession(slug, rejected = null)
         val response = chain.proceed(request.newBuilder().url(session.imageUrl(slug, index)).build())
@@ -153,7 +156,7 @@ abstract class CosmicScansID : KeiSource() {
             val config = imageConfig?.takeIf { rejected == null }
                 ?: client.get("$apiUrl/img/config", Fetch.XHR).parseAs<ImageConfigResponse>().data.also { imageConfig = it }
             // "dev-bypass" is the site reader's token while protection is off
-            val token = if (config.protectionEnabled) getTurnstileToken(baseUrl, config.turnstileSiteKey) else "dev-bypass"
+            val token = if (config.protectionEnabled) getTurnstileToken(baseUrl, config.turnstileSiteKey, cData = slug.replace(INVALID_CDATA, "_").take(255)) else "dev-bypass"
             val keys = ImageSessionKeys()
             val body = ImageSessionRequest(token, slug, keys.publicKey, keys.deviceKey).toJsonRequestBody()
             val sealed = client.post("$apiUrl/img/session", Fetch.XHR, body = body).parseAs<ImageSessionResponse>().data
@@ -214,6 +217,6 @@ abstract class CosmicScansID : KeiSource() {
 
     companion object {
         private const val PAGE_SIZE = 24
-        private const val PAGE_HOST = "cosmicscans.invalid"
+        private val INVALID_CDATA = Regex("[^A-Za-z0-9_-]")
     }
 }
