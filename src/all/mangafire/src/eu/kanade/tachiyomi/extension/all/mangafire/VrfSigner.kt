@@ -37,12 +37,11 @@ class VrfSigner(private val client: () -> OkHttpClient) {
         var keys = synchronized(Companion) { siteKeys ?: readKeys(chain).also { siteKeys = it } }
         var response = chain.proceed(sign(request, keys))
 
-        // The site may have rotated its keys: read them again and retry, giving up after a couple of tries
-        var tries = 0
-        while (tries < MAX_TRIES && response.isInvalidToken()) {
-            tries++
+        // The keys change with the site's daily rebuild: read them again (unless another request already did) and retry once
+        if (response.isKeyRetired()) {
             response.close()
-            keys = synchronized(Companion) { readKeys(chain).also { siteKeys = it } }
+            val used = keys
+            keys = synchronized(Companion) { siteKeys?.takeIf { it !== used } ?: readKeys(chain).also { siteKeys = it } }
             response = chain.proceed(sign(request, keys))
         }
 
@@ -70,7 +69,7 @@ class VrfSigner(private val client: () -> OkHttpClient) {
             .build()
     }
 
-    private fun Response.isInvalidToken() = code == 403 && peekBody(ERROR_PEEK).string().contains(INVALID_TOKEN)
+    private fun Response.isKeyRetired() = code == 403 && peekBody(ERROR_PEEK).string().contains(KEY_RETIRED)
 
     private fun readKeys(chain: Interceptor.Chain): Keys {
         val request = chain.request()
@@ -109,9 +108,8 @@ class VrfSigner(private val client: () -> OkHttpClient) {
         // Shared by the sources of every language
         private var siteKeys: Keys? = null
 
-        private const val MAX_TRIES = 2
         private const val ERROR_PEEK = 1024L
-        private const val INVALID_TOKEN = "\"invalid_token\""
+        private const val KEY_RETIRED = "\"key_retired\""
 
         private val SCRIPT_REGEX = Regex("""https:[^"]+/polyfill-[^"]+\.js""")
         private const val IV_SIZE = 12
