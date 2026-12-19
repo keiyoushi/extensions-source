@@ -17,6 +17,8 @@ import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.utils.asJsoup
+import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.int
 import keiyoushi.utils.parseAs
@@ -75,6 +77,11 @@ abstract class Iken :
      * using the novel ids from `api/posts`.
      */
     protected open val hideNovelsListedAsComics = false
+
+    /**
+     * Fetches chapter pages from the chapter webpage instead of `api/chapter`.
+     */
+    protected open val fetchPagesFromWeb = false
 
     // ============================== Popular ==============================
 
@@ -338,6 +345,10 @@ abstract class Iken :
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
+        if (fetchPagesFromWeb) {
+            return getPageListFromWeb(chapter)
+        }
+
         val id = chapter.memo["id"]?.int ?: throw Exception("Refresh Chapter List")
         val response = client.get("$apiUrl/api/chapter?chapterId=$id", Fetch.XHR)
 
@@ -370,6 +381,33 @@ abstract class Iken :
 
         return sortedPages.mapIndexed { idx, p ->
             Page(idx, imageUrl = p.url.replace(" ", "%20"))
+        }
+    }
+
+    private suspend fun getPageListFromWeb(chapter: SChapter): List<Page> {
+        val document = client.get(getChapterUrl(chapter), Fetch.DOCUMENT).asJsoup()
+        val images = document.select(".comic-images-wrapper img[data-reader-page-image]")
+            .mapNotNull { it.attrOrNull("abs:src")?.replace(" ", "%20") }
+
+        if (images.isEmpty()) {
+            val script = document.select("script:not([src])")
+                .firstOrNull { "\$_TSR.router=" in it.data() }
+                ?.data()
+                .orEmpty()
+
+            when {
+                "isShortLinkLocked:!0" in script -> throw Exception("Chapter locked (short link)")
+                "isLockedByCoins:!0" in script -> throw Exception("Chapter locked (coins required)")
+                "isPermanentlyLocked:!0" in script -> throw Exception("Chapter permanently locked")
+                "isLocked:!0" in script -> throw Exception("Chapter locked")
+                else -> return emptyList()
+            }
+        }
+
+        updateViews(chapterId = chapter.memo["id"]?.int)
+
+        return images.mapIndexed { index, url ->
+            Page(index, imageUrl = url)
         }
     }
 
